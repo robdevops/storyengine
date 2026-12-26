@@ -217,9 +217,9 @@ func sweepUnityIndexesNow() {
 	}
 }
 
-// unityPicture is the picture that name (as unityPictureName gives it)
+// unityPicture is the picture that name (as nodesPictureName gives it)
 // names in the build whose data folder is data: the sprite's part of its
-// texture, or a composite's sprite over its backdrop, drawn no larger
+// texture, drawn no larger
 // than unityPictureSide and fitted to maxPicture, without its outer ring
 // if only that isn't opaque (cropRing), and turned as nodesPictureName
 // says, with the labels of labelledName if there is a font for them all.
@@ -240,24 +240,9 @@ func unityPicture(data, name string) ([]byte, error) {
 			return nil, err
 		}
 	}
-	layer := strings.Split(last, "~")
-	pathID, err2 := strconv.ParseInt(layer[0], 10, 64)
+	pathID, err2 := strconv.ParseInt(last, 10, 64)
 	if err1 != nil || err2 != nil {
 		return nil, fmt.Errorf("no picture %q in a Unity build", name)
-	}
-	var values [6]int64
-	if len(layer) > 1 {
-		if len(layer) != 7 {
-			return nil, fmt.Errorf("invalid Unity overlay")
-		}
-		for i, raw := range layer[1:] {
-			n, err := strconv.ParseInt(raw, 10, 64)
-			if err != nil || i == 0 && (n < 0 || n > math.MaxInt32) ||
-				i >= 2 && (n < -4*overlayUnits || n > 4*overlayUnits) {
-				return nil, fmt.Errorf("invalid Unity overlay")
-			}
-			values[i] = n
-		}
 	}
 	x, done, err := unityIndexOf(data)
 	if err != nil {
@@ -267,22 +252,6 @@ func unityPicture(data, name string) ([]byte, error) {
 	sprite, err := unitySprite(data, x, file, unity.PPtr{FileID: int32(fileID), PathID: pathID})
 	if err != nil {
 		return nil, err
-	}
-	if len(layer) > 1 {
-		base, err := unitySprite(data, x, file, unity.PPtr{FileID: int32(values[0]), PathID: values[1]})
-		if err != nil {
-			return nil, err
-		}
-		bounds := base.Bounds()
-		dst := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-		draw.Draw(dst, dst.Bounds(), base, bounds.Min, draw.Src)
-		target := image.Rect(
-			int(values[2]*int64(bounds.Dx())/overlayUnits), int(values[3]*int64(bounds.Dy())/overlayUnits),
-			int(values[4]*int64(bounds.Dx())/overlayUnits), int(values[5]*int64(bounds.Dy())/overlayUnits))
-		over := resample.RGBA(sprite)
-		resample.Draw(dst, over, over.Rect, float64(target.Min.X), float64(target.Min.Y),
-			float64(target.Dx()), float64(target.Dy()), dst.Rect)
-		sprite = dst
 	}
 	m := shrinkTo(cropRing(sprite), unityPictureSide)
 	if some {

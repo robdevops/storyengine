@@ -266,7 +266,7 @@ func TestInkKnots(t *testing.T) {
 	}
 }
 
-// gardenZip writes the Fungus game of gardenFiles, zipped, its data
+// gardenZip writes the garden game of gardenFiles, zipped, its data
 // folder at data, with more files, and is its path.
 func gardenZip(t *testing.T, data string, more map[string][]byte) string {
 	t.Helper()
@@ -277,51 +277,14 @@ func gardenZip(t *testing.T, data string, more map[string][]byte) string {
 	return p
 }
 
-// gardenFixes are fixes of the garden's lines, a button, a picture's
-// words and a speaker's name.
+// gardenFixes are fixes of the garden's lines, an answer and a
+// speaker's name.
 var gardenFixes = strings.Join([]string{
-	fixLine("S:Garden/Garden.1", "Hello, Bob.", "Hallo, Bob."),
-	fixLine("S:Garden/Garden.3", "Open the gate", "Das Tor öffnen"),
-	fixLine("S:Garden/Garden.5", "A card for you.", "Eine Karte für dich."),
-	fixLine("S:CHARACTER.Alice", "Alice", "Alicia"),
+	fixLine("S:d1/hello", "Hello, Bob.", "Hallo, Bob."),
+	fixLine("S:d1/gate", "I open the gate.", "Ich öffne das Tor."),
+	fixLine("S:d1/card", "A card for you.", "Eine Karte für dich."),
+	fixLine("S:who/alice", "Alice", "Alicia"),
 }, ",")
-
-// TestFungusTranslated: a translation of a Fungus game makes a story in
-// its language, each text by its scene, its flowchart and its item id;
-// what it lacks is in English; a corrections file changes the English.
-func TestFungusTranslated(t *testing.T) {
-	pkg := gardenZip(t, gardenData, nil)
-	putFix(t, pkg, "de", "translation", gardenFixes+","+strings.Join([]string{
-		fixLine("S:Garden/Garden.4", "I open the gate.", "Ich {b}öffne{/b} das Tor."), // code
-		fixLine("S:Garden/Garden.40", "I open the gate.", "Ich öffne das Tor."),       // unknown
-		fixLine("S:Garden/Garden.6", "That was my last card.", "Das war sie."),        // changed
-	}, ","))
-	st, _ := storyIn(t, pkg, "de")
-	if st == nil {
-		t.Fatal("no story in de")
-	}
-	for text, want := range map[string]bool{"Hallo, Bob.": true, "Das Tor öffnen": true, "Eine Karte für dich.": true, "I open the gate.": true,
-		"Hello, Bob.": false, "Open the gate": false, "A card for you.": false} {
-		if storyHas(st, text) != want {
-			t.Errorf("%q: %v", text, !want)
-		}
-	}
-	names := append(slices.Collect(maps.Values(st.Speakers)), st.Plain)
-	if !slices.Contains(names, "Alicia") || slices.Contains(names, "Alice") {
-		t.Errorf("speakers %q", names)
-	}
-	if n := strings.Join(st.Notes, "\n"); !strings.Contains(n, "translation de: 4 applied, 3 skipped (1 changed source, 1 unknown id, 1 code mismatch, 0 other); 4 texts not translated, left in English") {
-		t.Errorf("notes %q", st.Notes)
-	}
-	en, _ := storyIn(t, pkg, "en")
-	if !storyHas(en, "Hello, Bob.") || len(en.Passages) != len(st.Passages) || len(en.Endings()) != len(st.Endings()) {
-		t.Error("the English story is changed, or the German one's shape is not its")
-	}
-	putFix(t, pkg, "en", "corrections", fixLine("S:Garden/Garden.1", "Hello, Bob.", "Good day, Bob."))
-	if en, _ = storyIn(t, pkg, "en"); !storyHas(en, "Good day, Bob.") {
-		t.Error("the English is not corrected")
-	}
-}
 
 // TestTermsTranslated: a translation of a game of I2 terms makes a story
 // in its language by its terms' keys, from the English, or the language
@@ -367,7 +330,7 @@ func TestFixStampKeyed(t *testing.T) {
 	for _, c := range []struct{ pkg, id, en string }{
 		{ink, "T:happy#1", "Alice = See you"},
 		{ink, "S:presence-dozing", "Dozing"},
-		{gardenZip(t, gardenData, nil), "S:Garden/Garden.3", "Open the gate"},
+		{gardenZip(t, gardenData, nil), "S:d1/gate", "I open the gate."},
 		{glueAPK(t, t.TempDir(), "alice", glueLangs("en")), "S:Tag1/hello", "Hello, Bob."},
 	} {
 		path := putFix(t, c.pkg, "de", "translation", `{"id": "`+c.id+`", "text": "x"}, {"id": "S:no such", "text": "x"}`)
@@ -419,7 +382,7 @@ func TestUnityDownloads(t *testing.T) {
 		site := remoteSite(t, map[string]string{"a/translation.de.json": `{"lang": "de", "kind": "translation", "fixes": [` + gardenFixes + `]}`}, entry)
 		site.use(t, nil)
 		st, _ := storyIn(t, pkg, "de")
-		if (st != nil) != (c.platform != "") || st != nil && !storyHas(st, "Hallo, Bob.") {
+		if (st != nil) != (c.platform != "") || st != nil && !strings.Contains(inkLines(t, st, 0), "Hallo, Bob.") {
 			t.Errorf("%s: story in de %v", c.data, st != nil)
 		}
 		if c.platform == "" {
@@ -435,16 +398,15 @@ func TestUnityDownloads(t *testing.T) {
 	}
 }
 
-// playerZip is the garden game's build for a computer, made by Alice &
+// playerZip is the garden game's build for a computer, made by Alice
 // Bob, with its data folder at data, the files beside beside it, and the
 // version given; "" for a build whose version isn't certain.
 func playerZip(t *testing.T, data, version string, beside ...string) string {
 	t.Helper()
+	g := gardenGraph("")
+	g.Player = &unitytest.PlayerSettings{Company: "Alice Bob", Product: "Alice at the Gate", Version: version}
 	files := gardenAt(data)
-	var gm unitytest.File
-	gm.Add(1, 141, unitytest.BuildSettings("Assets/Title.unity", "Assets/Garden.unity"))
-	gm.Add(2, 129, unitytest.PlayerSettings{Company: "Alice & Bob", Product: "Alice at the Gate.", Version: version}.Bytes())
-	files[data+"/globalgamemanagers"] = gm.Bytes()
+	files[data+"/"+unityManager] = gardenBuilt(g)[unityManager]
 	for _, name := range beside {
 		files[path.Join(path.Dir(data), name)] = []byte("program")
 	}
@@ -459,7 +421,7 @@ func playerZip(t *testing.T, data, version string, beside ...string) string {
 // certain; its slim copy is told the same. How packages are grouped, by
 // readAppMeta, knows nothing of it.
 func TestPlayerDownloads(t *testing.T) {
-	const id = "com.AliceBob.AliceattheGate"
+	const id = "com.Alice-Bob.Alice-at-the-Gate"
 	for _, c := range []struct {
 		name, data, version, want string
 		beside                    []string
@@ -496,7 +458,7 @@ func TestPlayerDownloads(t *testing.T) {
 		site := remoteSite(t, map[string]string{"a/translation.de.json": `{"lang": "de", "kind": "translation", "fixes": [` + gardenFixes + `]}`}, entry)
 		site.use(t, nil)
 		st, _ := storyIn(t, pkg, "de")
-		if (st != nil) != (c.want != "") || st != nil && !storyHas(st, "Hallo, Bob.") {
+		if (st != nil) != (c.want != "") || st != nil && !strings.Contains(inkLines(t, st, 0), "Hallo, Bob.") {
 			t.Errorf("%s: story in de %v", c.name, st != nil)
 		}
 		if c.want == "" {

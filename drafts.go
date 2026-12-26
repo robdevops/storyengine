@@ -138,14 +138,6 @@ func lineWaits(line string) (rest string, spans []story.Span, ok bool) {
 	return after, spans, true
 }
 
-// lineUnpaced is line, as a play keeps it, without its beat and its
-// authored wait.
-func lineUnpaced(line string) string {
-	line, _ = lineBeat(line)
-	line, _, _ = lineWaits(line)
-	return line
-}
-
 // authoredWait is the wait before a line and how much of its end shows
 // "typing…", by its authored spans: in fast mode a wait over fastLine
 // is scaled down to it, its typing with it; then by STORY_SPEED.

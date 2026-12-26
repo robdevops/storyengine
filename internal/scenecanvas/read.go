@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
@@ -14,14 +13,13 @@ import (
 
 // The script classes the reader knows, all in the global namespace.
 const (
-	ClassCanvas       = "SceneCanvas"
-	classContact      = "ContactItem"
-	classItem         = "OptionalItem"
-	classItemList     = "OptionalList"
-	classPlayer       = "PlayerHandler"
-	fieldLeadTo       = "leadTo"
-	fieldContentOut   = "outPut" // a ContentNode's, which no other node has
-	sharedAssetsStart = "sharedassets"
+	ClassCanvas     = "SceneCanvas"
+	classContact    = "ContactItem"
+	classItem       = "OptionalItem"
+	classItemList   = "OptionalList"
+	classPlayer     = "PlayerHandler"
+	fieldLeadTo     = "leadTo"
+	fieldContentOut = "outPut" // a ContentNode's, which no other node has
 )
 
 // MaxNodes bounds the windows of all canvases together, matching the
@@ -46,35 +44,6 @@ var kinds = map[string]Kind{
 	"StatisticCalculationNode": StatCalc,
 	"AddContactNode":           AddContact,
 	"SwitchContactNode":        SwitchContact,
-}
-
-// Is reports whether b holds a SceneCanvas graph: a script object of
-// class SceneCanvas in one of its sharedassets files.
-func Is(b *unity.Build) bool {
-	scripts := map[scriptKey]unity.MonoScript{}
-	for _, name := range b.Files() {
-		if !strings.HasPrefix(strings.ToLower(path.Base(name)), sharedAssetsStart) {
-			continue
-		}
-		f, err := b.File(name)
-		if err != nil {
-			continue
-		}
-		for _, o := range f.Objects() {
-			if o.ClassID != unity.ClassMonoBehaviour {
-				continue
-			}
-			mb, err := f.MonoBehaviour(o)
-			if err != nil {
-				continue
-			}
-			s, err := script(b, f, mb, scripts)
-			if err == nil && s.Namespace == "" && s.Class == ClassCanvas {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 type scriptKey struct {

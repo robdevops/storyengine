@@ -11,6 +11,7 @@ import (
 
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/clr/clrtest"
+	"github.com/robdevops/storyengine/internal/crunch"
 	sct "github.com/robdevops/storyengine/internal/scenecanvas/scenecanvastest"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/unitytest"
@@ -267,8 +268,11 @@ const (
 // ClassSprite is the Class of a shared picture, whose Fields, if any, are
 // its "texture", a shared one it is all of, or its "mesh", a []float32
 // (unitytest.Sprite), its "tint", a [4]uint8, its "size", a square's side,
-// and its "border", all four the same. ClassTexture is that of a shared
-// texture, a square whose Fields are its "size" and "tint".
+// its "border", all four the same, and its "from", a [2]float32, where it
+// is cut from its texture. ClassTexture is that of a shared
+// texture, a square whose Fields are its "size" and "tint", or its "dxt1",
+// its pixels, crunched, and if they are in a resource file, from its
+// start, that file's name, "stream".
 const (
 	ClassSprite  = "Sprite"
 	ClassTexture = "Texture2D"
@@ -341,12 +345,16 @@ type Scene struct {
 }
 
 // Build is a build of episodes and the objects they share. Main are
-// things of its first scene, and Sides are more scenes.
+// things of its first scene, and Sides are more scenes. Refers are files
+// its first file refers to and nothing else does, and Player, if given,
+// its player settings.
 type Build struct {
 	Shared   []Object
 	Episodes []Episode
 	Main     []Thing
 	Sides    []Scene
+	Refers   []string
+	Player   *unitytest.PlayerSettings
 }
 
 // stride is how far a node's objects are from the next's, and
@@ -488,6 +496,9 @@ func sprite(v Fields) unitytest.Sprite {
 	border, _ := v["border"].(int)
 	s.Texture.Path = int64(texture.Shared)
 	s.Rect = [4]float32{0, 0, float32(size), float32(size)}
+	if from, ok := v["from"].([2]float32); ok {
+		s.Rect[0], s.Rect[1] = from[0], from[1]
+	}
 	s.TextureRect = s.Rect
 	for i := range s.Border {
 		s.Border[i] = float32(border)
@@ -506,8 +517,13 @@ func (b Build) FS() unitytest.FS {
 	for _, s := range b.Sides {
 		names = append(names, "Assets/Scenes/"+s.Name+".unity")
 	}
-	gm := unitytest.File{Unity: sct.Unity, Externals: []string{scripts}}
+	gm := unitytest.File{Unity: sct.Unity, Externals: append([]string{scripts}, b.Refers...)}
 	gm.Add(1, 141, unitytest.BuildSettings(names...))
+	if b.Player != nil {
+		p := *b.Player
+		p.Unity = "2022.3"
+		gm.Add(2, 129, p.Bytes())
+	}
 	sc := unitytest.File{Unity: sct.Unity}
 	for i, c := range classes {
 		if c.base != "-" {
@@ -540,8 +556,15 @@ func (b Build) FS() unitytest.FS {
 		if o.Class == ClassTexture {
 			size, _ := o.Fields["size"].(int)
 			tint, _ := o.Fields["tint"].([4]uint8)
-			sh.Add(int64(i+1), unity.ClassTexture2D, unitytest.Texture{Unity: "2022.3", Width: int32(size), Height: int32(size), Format: 4, // RGBA32
-				Data: bytes.Repeat(tint[:], size*size)}.Bytes())
+			tex := unitytest.Texture{Unity: "2022.3", Width: int32(size), Height: int32(size), Format: 4, // RGBA32
+				Data: bytes.Repeat(tint[:], size*size)}
+			if px, ok := o.Fields["dxt1"].([]byte); ok {
+				tex.Format, tex.Data = crunch.DXT1Crunched, px
+				if tex.Stream, _ = o.Fields["stream"].(string); tex.Stream != "" {
+					tex.Data, tex.Size = nil, uint32(len(px))
+				}
+			}
+			sh.Add(int64(i+1), unity.ClassTexture2D, tex.Bytes())
 			continue
 		}
 		sh.Add(int64(i+1), 114, component(0, o, false))

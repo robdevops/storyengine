@@ -16,7 +16,6 @@ import (
 
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
 	"github.com/robdevops/storyengine/internal/crunch"
-	"github.com/robdevops/storyengine/internal/fungus/fungustest"
 	"github.com/robdevops/storyengine/internal/i2"
 	"github.com/robdevops/storyengine/internal/i2/i2test"
 	"github.com/robdevops/storyengine/internal/unity"
@@ -414,14 +413,6 @@ func TestSlimFolder(t *testing.T) {
 	}
 }
 
-// TestSlimUnity: a zipped Unity build's slim copy keeps, whole, the files
-// of its data folder storyengine opens, its scenes, its code and the
-// resource file the postcard's pixels stream from, in the zip's layout
-// and stored as they were; not its player, libraries, Mono's files, its
-// sounds' resource file, another resource file, a file of pictures the
-// story never shows, or macOS's copies. It plays the same, as check -v
-// reads it, is the same bytes each time, and is not written if it would
-// not play the same.
 // slimBuildFiles is a Unity build of the garden for a computer, by path
 // from the folder its data folder is in: the files its slim copy keeps,
 // all of them, and the resource file the postcard's pixels stream from.
@@ -429,22 +420,13 @@ func slimBuildFiles() (kept, all map[string][]byte, stream string) {
 	const unused = "sharedassets3.assets"
 	stream = "sharedassets1.resS"
 	files := map[string][]byte{}
-	scenes := gardenScenesStreamed(stream)
-	for name, b := range fungustest.Build(scenes...) {
+	for name, b := range gardenBuilt(gardenGraph(stream)) {
 		files[gardenData+"/"+name] = b
 	}
-	// The build refers to a file of pictures the story never shows.
-	var gm, other unitytest.File
-	gm.Externals = []string{unused}
-	var paths []string
-	for _, sc := range scenes {
-		paths = append(paths, sc.Path)
-	}
-	gm.Add(1, 141, unitytest.BuildSettings(paths...))
-	files[gardenData+"/"+unityManager] = gm.Bytes()
+	var other unitytest.File
 	other.Add(1, unity.ClassTexture2D, unitytest.Texture{Name: "other", Width: 4, Height: 4, Format: crunch.RGBA32, Data: make([]byte, 4*4*4)}.Bytes())
-	for name, b := range fungustest.Assemblies() {
-		files[gardenData+"/Managed/"+name+".dll"] = b
+	for name, b := range gardenCode() {
+		files[gardenData+"/Managed/"+name] = b
 	}
 	files[gardenData+"/"+stream] = gardenCard()
 	dropped := map[string][]byte{
@@ -464,6 +446,14 @@ func slimBuildFiles() (kept, all map[string][]byte, stream string) {
 	return files, all, stream
 }
 
+// TestSlimUnity: a zipped Unity build's slim copy keeps, whole, the files
+// of its data folder storyengine opens, its scenes, its code and the
+// resource file the postcard's pixels stream from, in the zip's layout
+// and stored as they were; not its player, libraries, Mono's files, its
+// sounds' resource file, another resource file, a file of pictures no
+// other file of the build names, or macOS's copies. It plays the same, as
+// check -v reads it, is the same bytes each time, and is not written if
+// it would not play the same.
 func TestSlimUnity(t *testing.T) {
 	files, all, stream := slimBuildFiles()
 	root := t.TempDir()
@@ -473,7 +463,7 @@ func TestSlimUnity(t *testing.T) {
 	out, code := slimOut("-v", pkg)
 	dest := filepath.Join(root, "garden", slimFolder, "game.slim.zip")
 	want := fmt.Sprintf("%d of its %d files kept (%d scene and asset files, %d code, 1 resource files of pictures)",
-		len(files), 2*len(all), len(files)-len(fungustest.Assemblies())-1, len(fungustest.Assemblies()))
+		len(files), 2*len(all), len(files)-len(gardenCode())-1, len(gardenCode()))
 	if code != 0 || !strings.Contains(out, want) || !strings.Contains(out, "plays the same: 1 stories") || !strings.Contains(out, "1 pictures") {
 		t.Fatalf("slim: %d, want %q\n%s", code, want, out)
 	}
@@ -582,7 +572,7 @@ func TestSlimUnityFolder(t *testing.T) {
 	out, code := slimOut("-v", build)
 	dest, _ := filepath.Abs("garden.slim.zip")
 	want := fmt.Sprintf("%d of its %d files kept (%d scene and asset files, %d code, 1 resource files of pictures)",
-		len(files), len(all), len(files)-len(fungustest.Assemblies())-1, len(fungustest.Assemblies()))
+		len(files), len(all), len(files)-len(gardenCode())-1, len(gardenCode()))
 	if code != 0 || !strings.Contains(out, build+": ") || !strings.Contains(out, want) || !strings.Contains(out, dest+": plays the same: 1 stories") || !strings.Contains(out, "1 pictures") {
 		t.Fatalf("slim: %d, want %q\n%s", code, want, out)
 	}

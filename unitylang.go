@@ -377,6 +377,31 @@ func canvasGameOf(data string) (*canvasData, error) {
 	return e.data, e.err
 }
 
+// errDotNet is why canvasGameOf has no build made with Mono.
+var errDotNet = errors.New("its code is .NET code, not IL2CPP")
+
+// dotNetGraphs is the graphs and terms of the build made with Mono whose
+// data folder is data.
+func dotNetGraphs(data string) (*canvasData, error) {
+	ub, err := openUnity(data, true)
+	if err != nil {
+		return nil, err
+	}
+	defer ub.Close()
+	var d clr.Domain
+	for _, b := range ub.dlls {
+		if a, err := clr.Read(b); err == nil {
+			d.Add(a)
+		}
+	}
+	b, err := unity.OpenBuild(ub.fs)
+	if err != nil {
+		return nil, err
+	}
+	defer b.Close()
+	return canvasDataOf(b, layout.CLR(&d))
+}
+
 // buildCanvasGame reads the graphs and terms of the build made with
 // IL2CPP whose data folder is data.
 func buildCanvasGame(data string) (*canvasData, error) {
@@ -387,7 +412,7 @@ func buildCanvasGame(data string) (*canvasData, error) {
 	defer ub.Close()
 	for _, b := range ub.dlls {
 		if _, err := clr.Read(b); err == nil {
-			return nil, errors.New("its code is .NET code, not IL2CPP")
+			return nil, errDotNet
 		}
 	}
 	code := ub.il2cpp

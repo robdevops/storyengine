@@ -138,8 +138,7 @@ format](#the-chat-format).
 
   A line with no tag before its `:` (`: Alice`) names the speaker of
   the untagged lines: where no Telegram reply keyboard is in use, each
-  of them is shown as `**Alice:** line` too. The Fungus reader takes
-  this name from the dialog of the speaker with the most lines.
+  of them is shown as `**Alice:** line` too.
 
   `<<d alice>>…<<endd>>` marks a line as Alice's too: wherever it is on
   the line, the whole line is hers, and it goes on to no other line,
@@ -563,9 +562,9 @@ packages, below).
   folder, below). Hidden files, like `._game.zip`, are not packages.
 - A package file can also go in the stories folder itself, with no
   folder of its own (below).
-- A game for a computer made in Unity with Fungus is a package too: its
-  build, in the game folder or a folder of it, or a zip of the build (Stories in Unity builds with Fungus,
-  below).
+- A game for a computer made in Unity is a package too: its build, in
+  the game folder or a folder of it, or a zip of the build (Stories in
+  Unity builds, below).
 - A nested APK may hold up to 256 MB, a story file 64 MB, and a
   package's story files 256 MB in all.
 - `storyengine check stories/mygame`, or `stories/mygame/game.zip`,
@@ -855,8 +854,8 @@ in the stories folder itself. Each language may have one.
 ```
 
 The packages of waypoints, Twee and compiled-ink stories have these
-ids, and so do Unity builds in a zip or an Android package whose game is
-made with Fungus or keeps its text as I2 Localization terms. Each id is
+ids, and so do Unity builds in a zip or an Android package whose game
+keeps its text as I2 Localization terms. Each id is
 made of names the game's own files give. A game that gives its lines
 none, as a chat game whose story is its code, can have no fix file, and
 `storyengine check` says so; beside any other package, a node-graph
@@ -889,17 +888,8 @@ in a folder, not a zip, has none.
     whole knot (below);
   - `S:KEY`, the strings file's `KEY`. A `text` fix of a key the
     English has and the language's strings file lacks adds it. In a
-    Unity build, the key the game itself has for a text:
-    - `S:CATEGORY/KEY`, of a game with I2 Localization: the term;
-    - of a Fungus game, `S:SCENE/FLOWCHART.ITEMID`: the line of the Say
-      or picture command, or the label of the Menu command, with that
-      item id in that flowchart, as Fungus's own localisation names it,
-      in the scene of that file name (`Garden` for `Garden.unity`);
-      `S:SCENE/MESSAGE`, the label of the thing to click that sends that
-      message there; `S:SCENE/CLASS`, the notice shown there before the
-      pictures of that command of the game's, by its class; and
-      `S:CHARACTER.NAME`, the name of the speaker shown as NAME. A key
-      that two texts have is neither's.
+    Unity build of a game with I2 Localization, `S:CATEGORY/KEY`, the
+    game's own term. A key that two texts have is neither's.
 - **`en`** is the fingerprint of the English text the fix was made
   against: the first 16 hex digits of the SHA-256 of its UTF-8 (of
   `Hello`, `185f8db32271fe25`). For a
@@ -941,8 +931,7 @@ in a folder, not a zip, has none.
   compares or keeps in a variable. The spaces at the piece's ends are
   kept. For an `S` id of a compiled-ink story or a term, the places
   values go (`{0}`, `%d`) and the tags (`<b>`) must be the same, in any
-  order, and in ink's the number of lines too; for one of a Fungus game,
-  its tags (`{w=1}`, `<i>`) and line breaks, in the same order.
+  order, and in ink's the number of lines too.
 - **`note`** is for the owner, and not read.
 
 The fixes are applied as the package's story files are read, before
@@ -1329,7 +1318,7 @@ it makes the owner and group of the folder it is in; run as another
 user, they are that user's.
 
 A zipped Unity build, or one in an Android package (Stories in Unity
-builds with Fungus, and with SceneCanvas graphs), is made slim too: the
+builds, below), is made slim too: the
 copy is a zip of the same layout, its data folder by the same name,
 holding only the files storyengine opens to read its story and its
 pictures, each kept whole, stored or compressed as in the package:
@@ -2129,33 +2118,24 @@ its own id, or else of the first node of the start's default lines,
 if there is one. A checkpoint with no label is left out, and check
 says so.
 
-## Stories in Unity builds with Fungus
+## Stories in Unity builds
 
-Some games are made in Unity with Fungus, a kit of flowcharts whose
-blocks of commands say lines, offer choices and set variables. The
-engine reads such a game as a story as if written in Twee, so endings,
-rewinds and checkpoints work the same.
+Three kinds of game made in Unity are read: a chat game whose story is
+its own C# code, and chat games whose story is SceneCanvas graphs or a
+graph of chat node components, each with a section of its own below.
+This one is how any of them is found and its pictures read. Any other
+Unity game has no story storyengine can read, and check says so.
 
-A Unity build made with Mono whose story is not Fungus data but its
-own C# code, chapters that type the player's replies into a chat and
+A Unity build made with Mono whose story is its own C# code,
+chapters that type the player's replies into a chat and
 wait for the player's answer, is recognised by the shape of that code
 in `Managed/Assembly-CSharp.dll`: a base class with an `int` field for
 the answer and an iterator that sets it to 0 and waits until it is
 set, and classes deriving from it whose iterators call a method taking
-a string and a bool that returns an `IEnumerator`. The build is found
-as below, and played as its code plays (Chat games whose story is
-their code, below).
+a string and a bool that returns an `IEnumerator`. The build is
+found as below, and played as its code plays (Chat games whose story
+is their code, below).
 
-- **Passages:** each block is a passage, `s1 Garden gate` for block
-  `Garden gate` of the scene with build index 1. `s1` is the scene's
-  start: it sets the scene's variables to their saved values, marks its
-  blocks unplayed, and plays the blocks that start with their
-  flowchart or the game (`FlowchartEnabled` and `GameStarted`). A block
-  a Fungus message starts (`MessageReceived`) plays where the message
-  is sent. A block started by any other kind of handler plays only
-  where it is called, and check names the kind. Each scene's start is
-  a checkpoint, `Part 1`, and `Start` plays the first scene that has a
-  flowchart, unless the title's New Game says otherwise (below).
 - **The build:** its data folder, in a game folder or a zip of the
   build, in a game folder or dropped into the stories folder itself.
   The data folder is found by what it holds, `data.unity3d`, or
@@ -2186,7 +2166,7 @@ their code, below).
   Windows or macOS one, can't be read, and check says so. Such a build is
   read only for SceneCanvas graphs and chat node components (Stories in
   Unity builds with SceneCanvas graphs, and with chat node components,
-  below): Fungus and chat games whose story is their code need .NET code.
+  below): a chat game whose story is its code needs .NET code.
 - **Id and title:** in a game folder, the folder's name in English,
   `garden_en`; dropped into the stories folder, its product name's
   (A package in the stories folder itself, above). Its title is, in an
@@ -2195,210 +2175,48 @@ their code, below).
   else the product name, the data folder's or macOS app's name, in title
   case; else the name of the folder or package it was found by.
 - **Languages:** a build made with IL2CPP whose SceneCanvas or chat node
-  lines are I2 Localization terms is a story in each of the I2 sources' languages
-  storyengine has, `garden_en`, `garden_de`…, English first, then in the
-  sources' order, each titled in its language as above, but listed, as
-  an app's stories are, under the title most of them have. A language's
-  I2 code is cut at its first `-` or `_`, so `pt-BR` is `garden_pt`; a
-  second of the same language, one storyengine has none for, and a
-  disabled or unloaded one are left out, and check notes each. With no I2 source it is one story,
-  `garden_en`, each line its term. Any other build, one made with Mono
-  included, is one story, in English. A build's graphs and terms are
-  read once for all its stories, and the codes of its languages are kept
-  in the story cache (`story-cache/unity-langs/`, a line per build, with
-  the unity reader's revision and the zip's size, last change and
-  sha256), so a restart needn't read it to know its stories.
-- **Speakers:** whose a line is follows from the class of the command
-  that says it, stock `Say` or a class of the game's own deriving from
-  it, and from the story's shape. A stock `Say` of a Fungus character
-  in its scene counts as a class of its own, that character's, named
-  by the name the character shows, else by its game object's name. The reader's own lines (`player
-  speaker: me`) are those of the class that starts more than half of the
-  blocks a choice leads to that start with a line, else stock `Say`'s,
-  if another class has lines too; of the rest, the class with the most
-  lines is plain, so a story of one class alone is all plain. Any other
-  has a tag of its own, named by the dialog box its lines are shown in,
-  where the class's code says which: one whose own `OnEnter` stores a
-  dialog box into `setSayDialog` from a static property or field of a
-  script that sits on the box. A box that shows no name beside its
-  lines, no text but the one they are written in, is a voice with no
-  name, as thoughts are. Its lines are posted in italics. One
-  that shows a name, a short text of its own, is named by it; any other
-  class is named after itself. A character's lines are named by the
-  character.
-  A `SetText` of the text in the dialog box that shows the name renames
-  the speaker for the lines said after it, until the scene is left or
-  another `SetText`. A line play can reach both before and after one
-  keeps the speaker's own name.
-  An exchange in which both the reader's lines and another's go on by
-  themselves, with no click between, is one overheard: its lines are
-  nobody's, marked `<<unnamed>>` and posted with no name, unless a
-  character says them. A line that extends the one before it goes on
-  from its own speaker's last, past empty lines of another's box.
-- **Endings:** loading a scene with no flowchart, as the title is,
-  ends the story: at `ending N` for the achievement `N` the game last
-  unlocked, else at `ending`. Once a block marks an ending, unlocking
-  an achievement, and then sets a hotspot active, by its own object or
-  one above it, as an end card's button is, the scene's hotspots are
-  offered only if set active after that point: the card covers the
-  rest. An achievement won by a block that sets no hotspot active after
-  it hides none. Where New Game is read from the title's code (below)
-  and the game marks its endings by achievement, the title loaded with
-  no achievement unlocked is no ending if play can't reach it before
-  an ending is marked: from `Start` or a checkpoint, every way to it is
-  through a hotspot offered only under a game object, or as one, that
-  starts inactive and that only a block sets active once it marks an
-  ending, or just before, with only SetActives, SetVariables and Ifs
-  whose every branch, an Else among them, marks one between, and with
-  no SetActive of a variable's in its scene. Then
-  `ending` plays New Game again, by links, and `StoryEndings` leaves it
-  out; else it stays an ending, as above.
-- **Pace:** such a game waits for a tap after each line, its own
-  writing speed being how fast a line is typed out, not a wait to read
-  it: the story plays at the bot's one pace, as every story does.
-- **Kept:** the saved values a reset of the game's saves keeps, and
-  those saved after one, are `kept:` (Variables, above).
-
-| Fungus | In the story |
-|---|---|
-| `Say` | its lines, one a post: `{wc}`, `{wi}`, `{wp}`, `{c}` and `{x}` start a new one; `{w=2}` is `<<beat 2s>>` before the next, `{i}` to `{/i}` italics, `{b}` to `{/b}` bold, `{$rings}` the variable; other tags are left out; one that extends the line before it joins it |
-| `Menu` | `<<choice [[Open the gate\|s1 Gate]]>>`, offered once the game is idle, hidden once its block has played if Fungus hides it; a block that starts with the reader's own line has it as the choice's reply, said once |
-| `Call` | `<<display "s1 Bell">>`; one that stops its block plays nothing after it, nor does a block's call of itself, in any mode, which Fungus plays as a jump back to its first command; in a block another waits for, that call is left out and the block is played once, so its caller goes on; one that starts its block again, or would show blocks too deep, goes on by a link where no choice is offered |
-| `If`, `ElseIf`, `Else`, `End` | `<<if>>`, `<<elseif>>`, `<<else>>`, `<<endif>>`; a condition in the form Fungus 3.13 and later saves (an `anyVar` or a list of `conditions` in place of the variable) isn't read: it is taken as false, and a note counts it |
-| `SetVariable`, `RandomInteger` | `<<set>>`; a bool is 1 or 0, and a random number never reaches its maximum, as in Unity; a `SetVariable` in the newer form isn't run, and a note counts it |
-| `SaveVariable`, `LoadVariable` | `$pp_KEY`, the value saved under `KEY` |
-| `Wait` | `<<beat>>`, if a second or more |
-| a message a block starts on | plays the blocks that start on it |
-| a hotspot (something clicked that sends a message) | labelled by the caption its button shows (a text on its own game object, or the one text below it, if short enough for a label), else by its message; its label is a choice offered when no other is, the scene's actions, while it and every game object above it are active, as in Unity: a `SetActive` of its own object or of one above it, or a game's own command whose code sets it active or inactive, takes it away or gives it back; each starts as it is in the scene, so one under an object that starts inactive waits for one of them to turn it on, and is never offered if nothing does, which a note counts; an object that starts inactive and that only a `SetActive` of a variable's object or state may turn on is taken as active, and a note counts those |
-| other commands, like moving, fading and sounds | left out, and counted |
-| a command turned off | skipped, as Fungus skips it |
-
-A game's own commands are played as their code shows them, each found
-by its shape, never by its name:
-
-- **Thoughts:** lines from a dialog with no speaker name are marked
-  with `<<thought>>` and shown in italics within square brackets. They keep their story timing
-  without showing a typing indicator.
-- **A picture and a line:** a command whose saved fields are a sprite,
-  a string and perhaps a bool. Its line is posted with its picture,
-  `<<img>>`; one with the bool is the other's, and
-  one without it the reader's own. The converter looks for a command
-  that passes a picture and text to a UI controller. If the controller
-  presents that picture in a panel and the scene's click handlers both
-  dismiss the panel, with one also reading its sprite, the converter uses
-  `<<offerimg NAME>>` to ask whether to accept it. If the command
-  continues the block while the notification is open, the converter
-  pairs two events using `<<picturerequest ID>>`, including for a
-  text-only offer (`<<offertext>>`). The first posts the request and
-  its buttons using the caption from the buttons' shared panel when
-  available. The second waits for a decision
-  on that post after the block's dialogue. Rendering pauses at
-  `<<picturedecision _name>>` and resumes in the same block with the
-  temporary variable set to 1 for Accept or 0 for Decline. Saves and
-  message chains triggered by opening the offer run only on Accept.
-  Decline skips the offered content and opening effects. What an
-  accepted offer holds is posted with no speaker's name, as it comes
-  from the notification, not from the plain speaker. The picture is the
-  sprite's part of its texture: Unity's crunched DXT1 and DXT5 textures,
-  plain DXT1 and DXT5, ETC1 and ETC2 with and without alpha, and 8-,
-  16-, 24- and 32-bit pixels are read, in
-  the texture or streamed from a `.resS` file. Textures and sprites are
-  read as their build's version of Unity lays them out, from
-  Unity 5.5 for textures and 5.6 for sprites; the layouts were checked on
+  lines are I2 Localization terms is a story in each of the I2 sources'
+  languages storyengine has, `garden_en`, `garden_de`…, English first,
+  then in the sources' order, each titled in its language as above, but
+  listed, as an app's stories are, under the title most of them have. A
+  language's I2 code is cut at its first `-` or `_`, so `pt-BR` is
+  `garden_pt`; a second of the same language, one storyengine has none
+  for, and a disabled or unloaded one are left out, and check notes
+  each. With no I2 source it is one story, `garden_en`, each line its
+  term. Any other build, one made with Mono included, is one story, in
+  English. A build's graphs and terms are read once for all its stories,
+  and the codes of its languages are kept in the story cache
+  (`story-cache/unity-langs/`, a line per build, with the unity reader's
+  revision and the zip's size, last change and sha256), so a restart
+  needn't read it to know its stories.
+- **Pictures:** a picture is the sprite's part of its texture: Unity's
+  crunched DXT1 and DXT5 textures, plain DXT1 and DXT5, ETC1 and ETC2
+  with and without alpha, and 8-, 16-, 24- and 32-bit pixels are read,
+  in the texture or streamed from a `.resS` file. Textures and sprites
+  are read as their build's version of Unity lays them out, from Unity
+  5.5 for textures and 5.6 for sprites; the layouts were checked on
   Unity 2017.4 and 2019.1 builds, and later versions' are read from what
   is known of them. A picture is drawn at most 1920 pixels on its longer
   side; a smaller one keeps its size. It is sent as a JPEG, at quality
-  85, to be quick to send and small on the players' phones. A sprite
-  cut from its texture is often see-through on its outer edge. If those
+  85, to be quick to send and small on the players' phones. A sprite cut
+  from its texture is often see-through on its outer edge. If those
   pixels are its only ones that aren't opaque, that edge is cut off, one
   pixel on each side, and the rest sent as a JPEG. A picture with any
-  other pixel that isn't opaque is sent as a PNG instead. So is one under
-  three pixels on a side that isn't opaque. A picture over the bot's 2 MB
-  limit is drawn smaller, its shape kept, till it fits. A picture that
-  can't be read is logged, and its line posted without it; check counts
-  the UI images whose sprites can't be read.
+  other pixel that isn't opaque is sent as a PNG instead. So is one
+  under three pixels on a side that isn't opaque. A picture over the
+  bot's 2 MB limit is drawn smaller, its shape kept, till it fits. A
+  picture that can't be read is logged, and its line posted without it;
+  check counts the UI images whose sprites can't be read.
 - **Reading pictures:** the first picture reads the build's index: which
   file holds each sprite's texture, and where its pixels are. The index
   is a few KB. It is kept until the build is replaced, or 30 minutes
-  after its last use. For a build in a folder, replacing any file of
-  its data folder counts. Each picture is then read from the one file
-  that holds its pixels, and the build is not kept open. `slim` reads
-  each picture from the build itself, so that it keeps only the files
-  the pictures use. Pictures are read
-  one at a time, a few lines ahead of their lines, while other chats go
-  on. A line waits for its picture up to 15 seconds, then is posted
-  without it.
-- **Scene illustrations:** the Unity reader uses the original sprites
-  for an unambiguous opening view and large UI images revealed through
-  activation, a fade-in or a switch to another view. A fade immediately
-  following a thought can use the thought as its caption.
-- **View navigation:** a hotspot that hands off to another block which
-  fades between canvases and deactivates the hotspot's view can advance
-  automatically when it is the only available action. With other
-  actions available, the hotspot stays in the choice list.
-- **A scene load:** code that loads the scene a string field names.
-- **Game objects set active:** a command whose code calls
-  `SetActive` with `true` or `false` on a game object one of its own
-  fields holds, or that a component it holds is on, before it lets its
-  block go on: in `OnEnter`, or in a closure or lambda that runs when
-  something it starts ends, a tween, say, and from which alone the
-  block goes on. It is played as a `SetActive` of each, in the order
-  its code has them. Not counted: one skipped by an `if`, other than a
-  null test, even if both arms set the same; one in a loop or a
-  coroutine; one on a field the command's code sets itself; and one in
-  a delegate when the block may go on before it runs: when `OnEnter`,
-  or code that called the method making the delegate, calls `Continue`
-  anywhere but on a path that ends at once and that only a null test
-  leads to, as a `if (!wait) Continue();` does.
-- **A wipe of the saves:** code that deletes every saved value; the
-  keys it reads before and saves again after are `kept:`.
-- **A numbered message:** code that sends a message made of a prefix
-  and a saved number, `card` and `$pp_cards`. Sent by a command, it is
-  sent where the command is; sent by the game's own code with 1 or
-  more added, it goes on from each picture with a bool once its block
-  ends, unless the bool is set: the chain of messages the game sends
-  as each picture is taken. Any other number that code saves, a
-  constant or a saved number plus a constant, is saved too, where the
-  picture is: `$pp_taken` gets `$pp_hour` in the example game.
-- **An achievement:** a command whose code unlocks an achievement, its
-  id the command's whole number or enum field.
-- **A block started by code:** an `InvokeMethod` of a method of the
-  game's that calls a flowchart's `ExecuteBlock` once, on a flowchart
-  it is given, with a constant or a string it is given, plays as a
-  `Call` of that block. If the method first stops every block of that
-  flowchart (`StopAllBlocks`) and it is the command's own, nothing
-  after the command is played; else the block is played in turn and
-  the rest goes on after it. Any other `InvokeMethod` is left out.
-- **LoadVariable:** a key never saved leaves its variable as it is
-  only if its code asks whether the key is saved, as stock Fungus's
-  does; else it loads 0.
-- **New Game:** where the build's first scene is a title with no
-  flowchart, the calls its buttons' clicks set off, of methods of its
-  scripts, are read, with the methods of the same class they call and
-  the lambdas and closures they leave to run, as a tween's end does, a
-  few calls deep. If exactly one of them loads a scene with a flowchart,
-  by `LoadScene` or `LoadSceneAsync`, by name, path or build index,
-  from one method, each way through which loads one scene of its own,
-  chosen by at most one test of a saved number against a constant
-  (`==`, `!=`, `<`, `<=`, `>`, `>=`, or `brtrue` and `brfalse` as a
-  test against 0), the number read with no default or one of 0,
-  `Start` plays it:
-  `<<if $pp_visits is 2>>[[s2]]<<else>><<display "s1">><<endif>>`.
-  The keys it deletes first, by name or as a loop over an array of
-  them, that the story saves too are set to 0 before. A title where
-  none of the clicks loads such a scene, or two do, another kind of
-  test, a number read with a default other than 0, one load both ways
-  through reach (as a `?:` of scenes is), a scene it can't tell or with
-  no flowchart, a key it deletes or saves without naming it, a wipe of
-  every saved value, a test of a key the story's commands don't save
-  or load, or a save of a key they do, leaves `Start` as above.
-
-`storyengine check` counts what was left out, by class, and the Ifs,
-calls and waits it played another way; `storyengine check -v` counts
-what was derived from the code, by kind, and says how New Game starts
-the story, or why it is not read, and whether the title shown with no
-ending marked is played as New Game or stays an ending. Neither shows any of the game's
-text.
+  after its last use. For a build in a folder, replacing any file of its
+  data folder counts. Each picture is then read from the one file that
+  holds its pixels, and the build is not kept open. `slim` reads each
+  picture from the build itself, so that it keeps only the files the
+  pictures use. Pictures are read one at a time, a few lines ahead of
+  their lines, while other chats go on. A line waits for its picture up
+  to 15 seconds, then is posted without it.
 
 ## Stories in Unity builds with SceneCanvas graphs
 
@@ -2408,8 +2226,8 @@ class, in the order the canvas lists them (its `windows`), each line
 an I2 Localization term translated into the game's languages. The
 engine reads such a game as a story as if written in Twee, one story
 for each language, so endings, rewinds and checkpoints work the same.
-How the build and its terms are found is the Unity read's (Game
-packages, above); this section is how the graphs become a story.
+How the build and its terms are found is the Unity read's (Stories in
+Unity builds, above); this section is how the graphs become a story.
 
 - **Passages:** a day's start is `Start` for the first day and `d2`,
   `d3`… for the others; a node that shows a line is `d` and its day,
@@ -3024,7 +2842,7 @@ Neither shows any of the story's text.
 ## Chat games whose story is their code
 
 A Unity chat game whose story is its own C# code (recognised as in
-Stories in Unity builds with Fungus, above) is played by running that
+Stories in Unity builds, above) is played by running that
 code: the chapters' own coroutines, as compiled, on a virtual clock,
 with nothing of the story turned into Twee. Only the chapters, their
 base class, the class of saved values and the pauses they build run as

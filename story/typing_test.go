@@ -1,7 +1,6 @@
 package story
 
 import (
-	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -108,28 +107,5 @@ func TestTypingPicture(t *testing.T) {
 	r := render(t, s, "Start", Vars{})
 	if len(r.Lines) != 1 || !reflect.DeepEqual(r.Waits, [][]Span{{{D: 2 * time.Second, Typing: true}}}) {
 		t.Errorf("lines %q, waits %v", r.Lines, r.Waits)
-	}
-}
-
-// TestTypingPictureDecision: a <<typing>> before a picture decision is
-// kept, through a restart, for the line after it.
-func TestTypingPictureDecision(t *testing.T) {
-	s := parse(t, ":: Start\n<<offerimg a.png>>A picture.\n<<typing 3s>><<picturedecision _got>>Thanks, Bob.\n")
-	s.Picture = &Picture{Open: func(string) ([]byte, error) { return nil, nil }}
-	first, err := s.RenderInteractive(s.Passages["Start"], Vars{}, Visits{}, "")
-	if err != nil || first.Decision == nil {
-		t.Fatalf("no decision: %v", err)
-	}
-	b, err := json.Marshal(first.Decision)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var saved PictureDecision
-	if err := json.Unmarshal(b, &saved); err != nil {
-		t.Fatal(err)
-	}
-	got, err := s.ResumePicture(s.Passages["Start"], Vars{}, Visits{}, "", &saved, true)
-	if err != nil || len(got.Lines) != 1 || !reflect.DeepEqual(got.Waits, [][]Span{{{D: 3 * time.Second, Typing: true}}}) {
-		t.Errorf("lines %q, waits %v, %v", got.Lines, got.Waits, err)
 	}
 }

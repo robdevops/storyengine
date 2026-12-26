@@ -401,8 +401,6 @@ func (c *checker) turn(seed uint64, i int, s step) {
 	bad("Pictures", slices.Collect(maps.Keys(t.Pictures)))
 	bad("Audio", slices.Collect(maps.Keys(t.Audio)))
 	bad("Voices", slices.Collect(maps.Keys(t.Voices)))
-	bad("PictureOffers", slices.Collect(maps.Keys(t.PictureOffers)))
-	bad("Thoughts", slices.Collect(maps.Keys(t.Thoughts)))
 	bad("Ticks", t.Ticks)
 	if len(t.Beats) > lines {
 		c.fail("%s: %d Beats for %d lines (property 10)", at, len(t.Beats), lines)

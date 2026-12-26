@@ -25,33 +25,7 @@ import (
 
 // play is a chat's playthrough of a story: where it is, its variables,
 // the lines still to send and what follows them.
-type pictureOffer struct {
-	Resumes bool
-	Notice  string
-	Line    string
-	Choices []story.Link
-	Input   *story.Input
-}
-
-type pictureNotice struct {
-	Number int
-	Post   string
-	Prompt string
-}
-
-const pictureOfferMark = "\x1e"
-const pictureDecisionMark = "\x1c"
-const pictureRequestMark = "\x1d"
-
 type play struct {
-	PictureOffer    *pictureOffer            `json:"pictureOffer,omitempty"`
-	PictureDecision *story.PictureDecision   `json:"pictureDecision,omitempty"`
-	PictureNotices  map[string]pictureNotice `json:"pictureNotices,omitempty"`
-	PictureSerial   int                      `json:"pictureSerial,omitempty"`
-	// Unnamed is set while Lines[0] is an accepted offer: it comes from a
-	// notification, not from the plain speaker, so it has no name.
-	Unnamed bool `json:"unnamed,omitempty"`
-
 	// A parser game's play: its autosave's folder, in STORY_STATE_DIR's
 	// ifSaves; the commands typed while its game was answering, or its
 	// answer was still being posted, sent in order; and its status
@@ -307,13 +281,6 @@ const voiceMark = "\x12"
 // (story.Result's Player), the reader's own, after any other mark.
 const playerMark = "\x13"
 
-// thoughtMark identifies an inner dialogue line.
-const thoughtMark = "\x15"
-
-// unnamedMark starts a line of nobody the story names (story.Result's
-// Unnamed), in thoughtMark's place: no line has both.
-const unnamedMark = "\x1a"
-
 // beatMark starts a line with a beat (story.Result's Beats), the least
 // time it comes after the line before it, in milliseconds, between two
 // beatMarks, before any other mark.
@@ -339,7 +306,7 @@ const withoutMark = "\x08"
 // playLines is r's lines as a play keeps them, each with its pace,
 // picture, clip and video (lineParts, lineAudio, lineVideo).
 func playLines(r story.Result) []string {
-	if r.Pace == nil && r.Pictures == nil && r.Audio == nil && r.Videos == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil && r.Thoughts == nil && r.Unnamed == nil &&
+	if r.Pace == nil && r.Pictures == nil && r.Audio == nil && r.Videos == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil &&
 		r.Waits == nil && r.System == nil && r.Drafts == nil && r.Without == nil {
 		return r.Lines
 	}
@@ -390,39 +357,14 @@ func playLines(r story.Result) []string {
 		if tick[i] { // outside the pace, as lineParts reads them
 			out[i] = tickMark + out[i]
 		}
-		switch {
-		case r.Thoughts[i]:
-			out[i] = thoughtMark + out[i]
-		case r.Unnamed[i]:
-			out[i] = unnamedMark + out[i]
-		}
 		if i < len(r.Waits) && r.Waits[i] != nil {
 			out[i] = waitMark + spansText(r.Waits[i]) + waitMark + out[i]
 		}
 		if i < len(r.Beats) && r.Beats[i] > 0 {
 			out[i] = beatMark + strconv.FormatInt(r.Beats[i].Milliseconds(), 10) + beatMark + out[i]
 		}
-		if key := r.PictureRequests[i]; key != "" {
-			out[i] = pictureRequestMark + key + pictureRequestMark + out[i]
-		}
-		if r.PictureOffers[i] {
-			if r.Decision != nil && r.Decision.Line == i {
-				out[i] = pictureDecisionMark + out[i]
-			}
-			out[i] = pictureOfferMark + out[i]
-		}
 	}
-	// An opening backdrop followed directly by a composite over that
-	// same backdrop is one reveal. Keep the composite's authored beat.
-	visible := out[:0]
-	for i, line := range out {
-		if i+1 < len(out) && line == pictureMark+r.Pictures[i]+pictureMark &&
-			!r.PictureOffers[i+1] && unityCompositeOver(r.Pictures[i+1], r.Pictures[i]) {
-			continue
-		}
-		visible = append(visible, line)
-	}
-	return visible
+	return out
 }
 
 // lineBeat is a line as a play keeps it without its beat, and its beat,
@@ -495,11 +437,8 @@ func lineSplit(line string) (text string, pace float64, picture, clip string, vi
 // lineFields is lineSplit, the clip with what more is said of it.
 func lineFields(line string) (text string, pace float64, picture, clip string, video *story.Video) {
 	pace = 1
-	line = strings.TrimPrefix(strings.TrimPrefix(line, pictureOfferMark), pictureDecisionMark)
-	_, line = splitPictureRequest(line)
 	line, _ = lineBeat(line)
 	line, _, _ = lineWaits(line)
-	line = strings.TrimPrefix(strings.TrimPrefix(line, thoughtMark), unnamedMark)
 	line = strings.TrimPrefix(line, tickMark)
 	if rest, ok := strings.CutPrefix(line, paceMark); ok {
 		if p, after, ok := strings.Cut(rest, paceMark); ok {
@@ -629,8 +568,6 @@ func (s *server) lineWait(id string, fast bool, prev, line string) (wait, typing
 	if st := s.stories[id]; st != nil && st.IFPath != "" {
 		return s.scale(systemGap), 0
 	}
-	line = strings.TrimPrefix(strings.TrimPrefix(line, pictureOfferMark), pictureDecisionMark)
-	_, line = splitPictureRequest(line)
 	line, beat := lineBeat(line)
 	if beat > 0 {
 		if fast {
@@ -768,19 +705,17 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 	if st.IFPath != "" {
 		r, err = s.ifStartLocked(st, p)
 	} else {
-		r, err = st.RenderInteractive(ps, p.Vars, p.Visits, prev)
+		r, err = st.RenderAfter(ps, p.Vars, p.Visits, nil, prev)
 	}
 	if err != nil {
 		return err
 	}
-	p.PictureOffer, p.PictureNotices = nil, nil
 	p.Passage, p.Previous = name, prev
 	s.applyRenderLocked(st, p, m, r)
 	return nil
 }
 
 func (s *server) applyRenderLocked(st *story.Story, p *play, m *mapState, r story.Result) {
-	p.PictureDecision, p.Unnamed = r.Decision, false
 	p.SpeechKeys, p.ChoiceKeys = nil, nil
 	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText, p.Offer = playLines(r), r.Choices, r.Input, false, "", "", "", ""
 	p.setViews(r.Views)
@@ -1441,8 +1376,6 @@ func playedLocked(ch *chat) (id string, last *mark, reached []mark, why string) 
 // back: such a one goes back only from an ending, to its checkpoints.
 const noBackText = "Going back opens at this play's ending."
 
-const noRewindText = "Rewind is unavailable for this story."
-
 // rewindLocked is why c's chat can't rewind the story on to a checkpoint,
 // or "": as in the apps, rewinding opens once the chat has reached an
 // ending of the story, in any playthrough, and stays open. A story that
@@ -1450,9 +1383,6 @@ const noRewindText = "Rewind is unavailable for this story."
 // s.mu is held.
 func (s *server) rewindLocked(ch *chat) string {
 	id, _, _, _ := playedLocked(ch)
-	if st := s.stories[id]; st != nil && st.NoRewind {
-		return noRewindText
-	}
 	if ch.Play != nil && chatStory(s.stories[id]) {
 		return noBackText
 	}
@@ -1484,7 +1414,7 @@ func (s *server) againLocked(c *addon.Context, ch *chat, where int) (text string
 	case where >= 0:
 		at = &reached[where]
 	}
-	if at != nil && (at.Passage == st.Start || at.Passage == st.OpeningScene) {
+	if at != nil && at.Passage == st.Start {
 		at = nil // run the story’s start logic afresh
 	}
 	gone := at != nil && !s.markFitsLocked(ch, st, at)
@@ -1575,9 +1505,6 @@ type backItem struct {
 // passes, each mark reached, in the order reached.
 func backMenu(st *story.Story, reached []mark) []backItem {
 	out := []backItem{{label: "Start of Story", at: againStart}}
-	if st.NoRewind {
-		return out
-	}
 	for _, cp := range st.Checkpoints {
 		if cp.Target == st.Start {
 			if cp.Text != "" {
@@ -1709,7 +1636,7 @@ func (s *server) wantKeys(p *play) []string {
 	if p.Open && p.Outgoing != "" {
 		return []string{p.Outgoing}
 	}
-	if !p.Open || len(p.Choices) == 0 || p.Input != nil || p.PictureOffer != nil || s.viewsLocked(p) {
+	if !p.Open || len(p.Choices) == 0 || p.Input != nil || s.viewsLocked(p) {
 		return nil
 	}
 	if s.hasOutgoingMenu(p) {
@@ -1781,7 +1708,7 @@ func stripLegacyMenuKeys(op *addon.Op, keys []string) {
 }
 
 func outgoingReplyText(c story.Link) string {
-	return strings.TrimSpace(cmp.Or(c.KeyboardReply, c.Reply))
+	return strings.TrimSpace(c.Reply)
 }
 
 func (p *play) validReplyKey(key string) bool {
@@ -1813,22 +1740,6 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 		p.AskedAt, p.Reminded = s.clock.Now(), 0
 		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: cmp.Or(ask, dialogueFiller), Images: images})
 		return
-	}
-	if p.PictureOffer != nil && p.PictureOffer.Notice != "" {
-		if notice := p.PictureNotices[p.PictureOffer.Notice]; notice.Post != "" {
-			if !p.Open {
-				p.Step++
-			}
-			p.Open = true
-			p.Due, p.Typing = time.Time{}, time.Time{}
-			p.AskedAt, p.Reminded = s.clock.Now(), 0
-			prompt := notice.Prompt
-			if prompt == "" {
-				prompt = statusLine(story.IncomingPicturePrompt)
-			}
-			p.Ask, p.AskText, p.AskPost = prompt, prompt, notice.Post
-			return
-		}
 	}
 	if !p.Open {
 		s.statusLocked(chat, p)
@@ -1891,7 +1802,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	if buttons {
 		p.AskPost = post
 	}
-	if ch := s.chats[chat]; ch != nil && p.PictureOffer == nil && p.Media == "" {
+	if ch := s.chats[chat]; ch != nil && p.Media == "" {
 		s.rememberLocked(ch, p, p.AskPost, p.AskText)
 	}
 }
@@ -2062,7 +1973,7 @@ func (s *server) chosenLocked(chat string, p *play, n int) {
 			ch.Asked[i].Chose = n
 		}
 	}
-	if len(p.Choices) > maxChoiceButtons || s.stories[p.Story].NoRewind || chatStory(s.stories[p.Story]) {
+	if len(p.Choices) > maxChoiceButtons || chatStory(s.stories[p.Story]) {
 		s.markLocked(chat, p, chosenLabel(p.Choices, n))
 		return
 	}
@@ -2124,16 +2035,7 @@ func (s *server) armLocked(chat string, p *play) {
 	at := due
 	// No typing for a line due past the posting window: it waits for
 	// /story, and the bot would refuse it.
-	// Picture requests and decisions are controls, not lines someone types.
-	// In particular, opening a decision on an existing message sends no post
-	// to clear a typing notification.
-	typingLine := false
-	if len(p.Lines) > 0 {
-		line := lineUnpaced(p.Lines[0])
-		typingLine = !strings.HasPrefix(line, pictureOfferMark) && !strings.HasPrefix(line, pictureRequestMark) &&
-			!strings.HasPrefix(line, thoughtMark)
-	}
-	if !p.Open && (typingLine || p.Waiting && p.Next != "") && now.Before(due) && due.Before(p.Active.Add(postWindow)) && !s.onCallLocked(p) {
+	if !p.Open && (len(p.Lines) > 0 || p.Waiting && p.Next != "") && now.Before(due) && due.Before(p.Active.Add(postWindow)) && !s.onCallLocked(p) {
 		switch {
 		case now.Before(p.Typing): // the line before is still being read
 			at = p.Typing
@@ -2244,31 +2146,6 @@ func (s *server) tick(chat string) {
 		s.dueAfterLocked(p, fast, line, now)
 	case len(p.Lines) > 0:
 		line := p.Lines[0]
-		if picture, incoming := strings.CutPrefix(line, pictureOfferMark); incoming {
-			p.Lines = p.Lines[1:]
-			picture, resumes := strings.CutPrefix(picture, pictureDecisionMark)
-			key, picture := splitPictureRequest(picture)
-			picture, _ = lineBeat(picture)
-			p.PictureOffer = &pictureOffer{Resumes: resumes, Notice: key, Line: picture, Choices: p.Choices, Input: p.Input}
-			p.Choices, p.Input = []story.Link{{Text: "Accept"}, {Text: "Decline"}}, nil
-			prompt := statusLine(story.IncomingPicturePrompt)
-			if key != "" {
-				prompt = statusLine("Accept or decline?")
-			}
-			s.offerLocked(chat, p, prompt)
-			break
-		}
-		if key, prompt := splitPictureRequest(line); key != "" {
-			prompt, _, _ = lineParts(prompt)
-			s.pictureNoticeLocked(chat, p, key, prompt)
-			p.Lines = p.Lines[1:]
-			if p.hasQueuedPictureDecision() {
-				p.Due, p.Typing = now, now
-			} else {
-				s.dueFirst(p, fast, now, "")
-			}
-			break
-		}
 		text, _, pic, clip, vid := lineSplit(line)
 		s.readAheadLocked(p)
 		s.readClipsAheadLocked(p)
@@ -2298,8 +2175,6 @@ func (s *server) tick(chat string) {
 			break
 		}
 		p.Lines = p.Lines[len(pics):]
-		unnamed := p.Unnamed || strings.HasPrefix(lineUnpaced(line), unnamedMark)
-		p.Unnamed = false
 		video := s.takeVideoLocked(chat, p, vid)
 		post := func(op addon.Op) { s.postLocked(p, op) }
 		if video != nil {
@@ -2329,14 +2204,9 @@ func (s *server) tick(chat string) {
 				text = cmp.Or(lineClip(line).Text, text)
 			}
 			text = s.voicedLocked(chat, p, text)
-			if text != "" && strings.HasPrefix(lineUnpaced(line), thoughtMark) {
-				if inner, ok := strings.CutPrefix(text, "_"); ok && strings.HasSuffix(inner, "_") {
-					text = strings.TrimSpace(strings.TrimSuffix(inner, "_"))
-				}
-				text = "_[" + text + "]_"
-			} else if sys {
+			if sys {
 				text = italicLine(text)
-			} else if !mine && !unnamed {
+			} else if !mine {
 				text = s.namedLocked(p, text)
 			}
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
@@ -2457,8 +2327,6 @@ func (s *server) tick(chat string) {
 func (s *server) dueAfterLocked(p *play, fast bool, line string, now time.Time) {
 	next, typing := time.Second, time.Second
 	switch {
-	case p.hasQueuedPictureDecision():
-		next, typing = 0, 0
 	case len(p.Lines) > 0:
 		next, typing = s.linePause(p.Story, fast, line, p.Lines[0])
 	case p.Delay > 0 && !fast && len(p.Choices) == 0 && p.Input == nil: // the wait starts once the line is read, as the apps time it
@@ -2481,7 +2349,7 @@ func isDraftLine(line string) bool {
 // The caller posts the keyboard, either with dialogue or on its own.
 func (s *server) openOutgoingLocked(p *play, line, text string, following []string) bool {
 	key := strings.TrimSpace(text)
-	if !s.cfg.Keyboard || !p.Keyboard || !p.validReplyKey(key) || p.hasQueuedPictureDecision() {
+	if !s.cfg.Keyboard || !p.Keyboard || !p.validReplyKey(key) {
 		return false
 	}
 	lines := []string{key}
@@ -2964,20 +2832,10 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	hasDelay := st.HasPlayDelay()
 	op := addon.Op{Op: "post", Chat: chat}
 	switch {
-	case st.AuthoredNewGame && p.Buttons:
-		op.OnPress = pressTool
-		op.Buttons = [][]addon.Button{{
-			{Label: "New Game", Data: fmt.Sprintf("restart.%d", p.Run)},
-			{Label: "Library", Data: libraryPress},
-		}}
-	case st.AuthoredNewGame:
-		text += "\n/story restart to play again.\n/story list for the library."
 	case p.Buttons:
 		op.OnPress = pressTool
 		var btns []addon.Button
-		if st.NoRewind {
-			btns = append(btns, addon.Button{Label: "New Game", Data: fmt.Sprintf("restart.%d", p.Run)})
-		} else if chatStory(st) { // perhaps with no checkpoint
+		if chatStory(st) { // perhaps with no checkpoint
 			btns = append(btns, addon.Button{Label: "🔄 Start again", Data: fmt.Sprintf("restart.%d", p.Run)})
 		}
 		if hasDelay {
@@ -3013,12 +2871,12 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	default:
 		text += "\n/story restart to play again."
 	}
-	if !p.Buttons && hasDelay && !st.AuthoredNewGame {
+	if !p.Buttons && hasDelay {
 		text += "\n" + paceHint(ch.Fast)
 	}
 	ch.Play = nil // so the commands below are resolved with no play on
 	s.sweepIFLocked()
-	if !p.Buttons && !st.AuthoredNewGame {
+	if !p.Buttons {
 		for _, xid := range extras {
 			x := st.Extras[s.extraAt[xid]]
 			text += "\n" + cmp.Or(x.Reply, "▶️ "+x.Text) + "\n" + s.startCommandLocked(ch, xid)
@@ -3228,11 +3086,10 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 			n = 0
 		}
 		keyboardChoice := n > 0 && n <= len(p.Choices)
-		sentReply, sentCombined := false, false
+		sentReply := false
 		if keyboardChoice {
 			choice := p.Choices[n-1]
-			sentCombined = text == strings.TrimSpace(choice.KeyboardReply)
-			sentReply = sentCombined || text == strings.TrimSpace(choice.Reply)
+			sentReply = text == strings.TrimSpace(choice.Reply)
 		}
 		if !keyboardChoice {
 			n = 0
@@ -3249,7 +3106,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 					s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: why})
 				}
 			} else {
-				s.typedLocked(c, p.Step, n, text, sentCombined)
+				s.typedLocked(c, p.Step, n, text)
 			}
 		} else if s.srv.CanSample() && !s.asking[c.Chat] {
 			s.asking[c.Chat] = true
@@ -3730,8 +3587,8 @@ func (s *server) askOnce(chat string, req addon.SampleRequest, n, try int) readi
 // typedLocked picks choice n of step for text, a typed answer, or says
 // why it can't be. Its reply is posted as a press posts it, unless text
 // already says it (typedReply). s.mu is held.
-func (s *server) typedLocked(c *addon.Context, step, n int, text string, sentKey ...bool) {
-	if _, why := s.chooseHowLocked(c, step, n, false, &text, sentKey...); why != "" {
+func (s *server) typedLocked(c *addon.Context, step, n int, text string) {
+	if _, why := s.chooseHowLocked(c, step, n, false, &text); why != "" {
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: why})
 	}
 }
@@ -3789,8 +3646,6 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 	}
 	kind, runStr, hasRun := strings.Cut(a.Press, ".")
 	switch {
-	case kind == "picture":
-		return s.pictureNoticePress(c, a.Press), nil
 	case kind == placePress:
 		return s.placePressed(c, a.Press), nil
 	case kind == contactPress:
@@ -4012,19 +3867,19 @@ func (s *server) langPress(c *addon.Context, kind, rest string) addon.Result {
 // chooseLocked picks choice n (from 1) for c's chat: from a press of step,
 // or /pick (step -1). It is the choice's text, or why it can't be. s.mu
 // is held.
-func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentKey ...bool) (string, string) {
-	return s.chooseHowLocked(c, step, n, pressed, nil, sentKey...)
+func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (string, string) {
+	return s.chooseHowLocked(c, step, n, pressed, nil)
 }
 
 // typedReply is the line posted for choice c, picked by typing text: its
 // reply, the reader's own line the story goes on from; "" if it has
-// none, text already says it, or it was sent from its keyboard key. A
+// none or text already says it. A
 // press needs no post where the reply is the button's own label, which
 // stays in the chat marked ✓, but a letter, the choice's listed words,
 // /pick or an answer the model reads says only which choice, so the
 // line is posted even then: no line of the story is missed.
-func typedReply(c story.Link, text string, sentKey bool) string {
-	if c.Reply == "" || sentKey || sameWords(c.Reply, text) {
+func typedReply(c story.Link, text string) string {
+	if c.Reply == "" || sameWords(c.Reply, text) {
 		return ""
 	}
 	return c.Reply
@@ -4054,7 +3909,7 @@ func sameWords(a, b string) bool {
 // too (typedReply), except in a compiled-ink or a chat story when the reader's own
 // words picked it (ownWords) and the reply is only the choice's text
 // (saysText): their message stands for it. s.mu is held.
-func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, typed *string, sentKey ...bool) (string, string) {
+func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, typed *string) (string, string) {
 	ch := s.chats[c.Chat]
 	if ch == nil || ch.Play == nil {
 		return "", noStoryPickText
@@ -4102,33 +3957,6 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		p.View = n
 	}
 	// The question's buttons show the choice made.
-	if offer := p.PictureOffer; offer != nil {
-		s.markButtonLocked(c.Chat, p, addon.Button{Label: chosenLabel(p.Choices, n), Data: "done",
-			Highlight: true, Style: pictureButtonStyle(n)})
-		delete(p.PictureNotices, offer.Notice)
-		p.PictureOffer = nil
-		p.Choices, p.Input, p.Open = offer.Choices, offer.Input, false
-		p.Ask, p.AskPost, p.AskText, p.Offer = "", "", "", ""
-		if decision := p.PictureDecision; offer.Resumes && decision != nil {
-			st := s.stories[p.Story]
-			r, err := st.ResumePicture(st.Passages[p.Passage], p.Vars, p.Visits, p.Previous, decision, n == 1)
-			if err != nil {
-				s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
-				ch.Play = nil
-				s.unwatchLocked(c.Chat, p)
-				return "", "This request could not be resumed. Send /story to play again."
-			}
-			s.applyRenderLocked(st, p, ch.mapOfChat(p.Story), r)
-			keep(ch, st, p)
-		}
-
-		if n == 1 {
-			p.Lines, p.Unnamed = slices.Insert(p.Lines, 0, offer.Line), true
-		}
-		s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")
-		s.armLocked(c.Chat, p)
-		return choice.Text, ""
-	}
 	if p.Media != "" {
 		return s.mediaChoseLocked(c.Chat, p, n, now), ""
 	}
@@ -4140,9 +3968,6 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		s.unwatchLocked(c.Chat, p)
 		return "", "That story has a mistake in it, so it stopped."
 	}
-	if len(sentKey) > 0 && sentKey[0] && choice.KeyboardLines <= len(p.Lines) {
-		p.Lines = p.Lines[choice.KeyboardLines:]
-	}
 	if pressed && choice.Reply != "" {
 		if s.cfg.Keyboard && p.Keyboard && p.validReplyKey(strings.TrimSpace(choice.Reply)) {
 			// The menu selected the action. Let the player send its dialogue next.
@@ -4151,7 +3976,7 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(choice.Reply)})
 		}
 	} else if typed != nil && !said {
-		if r := typedReply(choice, *typed, len(sentKey) > 0 && sentKey[0]); r != "" {
+		if r := typedReply(choice, *typed); r != "" {
 			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(r)})
 		}
 	}

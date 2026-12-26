@@ -263,7 +263,7 @@ func TestTelegramOffersFirstLineWhenCombinedReplyIsTooLong(t *testing.T) {
 	const long = "Please leave the spare key on the table beside the front door."
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "partial", ":: StorySettings\nplayer speaker: me\n\n:: Start\nReady?\n"+
-		"<<choice [[Leave^"+first+"\x1f2\x1f"+first+" "+next+" "+long+"|Leave]]>>\n"+
+		"<<choice [[Leave^"+first+"|Leave]]>>\n"+
 		"<<choice [[Stay^I'll stay here.|Stay]]>>\n"+
 		"\n:: Leave\n<me>"+next+"</me>\n<me>"+long+"</me>\nAll right.\n\n:: Stay\nSee you later.\n")
 	r.restart(nil)

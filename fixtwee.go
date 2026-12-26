@@ -265,7 +265,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 // variables of shown to, which the story only shows. chat is whether it is
 // a chat story.
 func sameLineCode(was, text string, shown map[string]bool, chat bool) bool {
-	if strings.ContainsAny(text, "\r\n\x02\x03\x04\x05\x06\x1f") || strings.HasPrefix(text, "::") || strings.HasPrefix(text, "//") {
+	if strings.ContainsAny(text, "\r\n\x02\x03\x04\x05\x06") || strings.HasPrefix(text, "::") || strings.HasPrefix(text, "//") {
 		return false
 	}
 	a, _ := story.LineCodeShown(was, shown, chat)

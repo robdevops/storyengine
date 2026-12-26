@@ -156,7 +156,6 @@ Bob: <<audio b.mp3>>Both<<img c.png>><<img a.png>>
 <<if $seen is 1>><<img yes.png>><<else>><<img no.png>><<endif>>Seen
 <<silently>><<img quiet.png>><<endsilently>>
 <<img two words.png>><<img>><<audio "">><<img "open.png>>
-<<offerimg offered.png>>
 Alice: <<print $n>>, <<display Shown>>
 <<img hat.png>>[ask hat Which hat?]<<audio hat.mp3>>
 [ask skipped What?]<<img skipped.png>>

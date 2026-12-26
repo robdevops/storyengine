@@ -13,7 +13,6 @@ import (
 	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/font"
 	"github.com/robdevops/storyengine/internal/font/fonttest"
-	"github.com/robdevops/storyengine/internal/fungus/fungustest"
 	"github.com/robdevops/storyengine/internal/nodechat"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/unitytest"
@@ -158,13 +157,13 @@ func TestDrawLabels(t *testing.T) {
 // no font can write leaves the picture as it is.
 func TestUnityPictureLabels(t *testing.T) {
 	const w, h = 260, 200
-	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	s := &unitytest.Scene{Path: "Assets/Pictures.unity"}
 	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32,
 		Data: bytes.Repeat([]byte{0, 0, 255, 255}, w*h)}.Bytes())
 	r := [4]float32{0, 0, w, h}
-	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: unitytest.Ref{Path: tex}}.Bytes())
 	files := map[string][]byte{}
-	for name, b := range fungustest.Build(s) {
+	for name, b := range unitytest.Build(s) {
 		files[name] = b
 	}
 	var res unitytest.File

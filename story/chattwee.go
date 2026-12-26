@@ -323,7 +323,7 @@ func (p *tweePlay) show() (*tweeShown, error) {
 		at.lines = append(at.lines, "[checkpoint "+t+"]")
 		sim.chat.line(at.lines[0], at.vars)
 	}
-	r, err := s.render(ps, at.vars, maps.Clone(p.Visits), Vars{}, p.Prev, sim, false, nil)
+	r, err := s.render(ps, at.vars, maps.Clone(p.Visits), Vars{}, p.Prev, sim)
 	if err != nil {
 		return nil, err
 	}

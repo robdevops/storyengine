@@ -32,7 +32,7 @@ const maxViews = 15
 // bot must be able to swap videos too: one before it could would change
 // the buttons alone. s.mu is held.
 func (s *server) viewsLocked(p *play) bool {
-	return p.Views != nil && p.EditVideo && p.Buttons && p.PictureOffer == nil && p.Input == nil && p.Media == "" && p.Outgoing == "" &&
+	return p.Views != nil && p.EditVideo && p.Buttons && p.Input == nil && p.Media == "" && p.Outgoing == "" &&
 		len(p.Views.Clips) <= maxViews && len(p.Choices) == len(p.Views.Clips)+1 && s.srv.EditVideo()
 }
 

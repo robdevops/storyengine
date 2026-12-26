@@ -38,9 +38,6 @@ func (s *server) readAheadLocked(p *play) {
 		return
 	}
 	for _, line := range p.Lines[:min(len(p.Lines), pictureAhead)] {
-		if strings.HasPrefix(line, pictureOfferMark) { // read once it is accepted
-			continue
-		}
 		if _, _, pic := lineParts(line); pic != "" {
 			if ok, _, _ := mapLineOf(pic); !ok {
 				s.loadPictureLocked(p.Story, pic)

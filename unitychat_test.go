@@ -11,20 +11,21 @@ import (
 	"github.com/robdevops/storyengine/internal/chatcode/chattest"
 	"github.com/robdevops/storyengine/internal/chatstory"
 	"github.com/robdevops/storyengine/internal/chatvm/chatvmtest"
-	"github.com/robdevops/storyengine/internal/fungus/fungustest"
+	sct "github.com/robdevops/storyengine/internal/scenecanvas/scenecanvastest"
+	"github.com/robdevops/storyengine/internal/unity/unitytest"
 	"github.com/robdevops/storyengine/story"
 )
 
 // chatFiles is a Unity build of the invented chat game with its data
-// folder at data, its scenes those given: its own scripts made as o
-// says, and the runtime's and engine's assemblies of the garden game.
-func chatFiles(data string, o chattest.Options, scenes ...*fungustest.Scene) map[string][]byte {
+// folder at data: its own scripts made as o says, and the runtime's and
+// the engine's assemblies of the graph kit's test builds.
+func chatFiles(data string, o chattest.Options) map[string][]byte {
 	files := map[string][]byte{}
-	for name, b := range fungustest.Build(scenes...) {
+	for name, b := range unitytest.Build() {
 		files[data+"/"+name] = b
 	}
-	for name, b := range fungustest.Assemblies() {
-		if name != fungustest.Game {
+	for name, b := range sct.Assemblies() {
+		if name != sct.Game {
 			files[data+"/Managed/"+name+".dll"] = b
 		}
 	}
@@ -37,8 +38,8 @@ func chatFiles(data string, o chattest.Options, scenes ...*fungustest.Scene) map
 // data folder, and, its code playing nothing, reported as one
 // storyengine can't play; opened as
 // one, it gives its own assembly as it is, the shape found and its
-// serialized files. A build of no Fungus game whose code lacks the
-// shape is still no Fungus game, and a Fungus game still plays.
+// serialized files. A build whose code lacks the shape, and that has no
+// graphs, is no kind of story storyengine reads.
 func TestUnityChat(t *testing.T) {
 	for _, data := range []string{"Alice at the Gate.app/Contents/Resources/Data", "Alice at the Gate_Data", "Build/Files"} {
 		root := t.TempDir()
@@ -73,7 +74,7 @@ func TestUnityChat(t *testing.T) {
 	dir := filepath.Join(root, "other")
 	writeTree(t, dir, chatFiles("Bob_Data", chattest.Options{NoReset: true}))
 	var out bytes.Buffer
-	if code := checkFiles([]string{"-v", dir}, &out); code != 1 || !strings.Contains(out.String(), "not a Fungus game") || strings.Contains(out.String(), errUnityChat.Error()) {
+	if code := checkFiles([]string{"-v", dir}, &out); code != 1 || !strings.Contains(out.String(), errNoUnityStory.Error()) || strings.Contains(out.String(), errUnityChat.Error()) {
 		t.Errorf("not of the shape: %d\n%s", code, out.String())
 	}
 	if _, err := openUnityChat(filepath.Join(dir, "Bob_Data")); err == nil {

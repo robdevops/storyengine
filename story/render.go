@@ -1,7 +1,6 @@
 package story
 
 import (
-	"crypto/sha256"
 	"fmt"
 	"maps"
 	"math"
@@ -25,10 +24,6 @@ type Link struct {
 	// before: a choice's reply as said once picked, its button showing
 	// Text; or a delay's busy line, "[[delay 2h^Bob is away|Next]]".
 	Reply string `json:"Reply,omitempty"`
-	// KeyboardReply includes opening lines that can be sent with Reply
-	// on one reply key. KeyboardLines counts those extra lines.
-	KeyboardReply string `json:",omitempty"`
-	KeyboardLines int    `json:",omitempty"`
 }
 
 // Said is what the reader says on picking l: its Reply, else its Text.
@@ -80,11 +75,6 @@ type Result struct {
 	// words with it, by its place in Lines, posted where the file can't be:
 	// "**Alice:** [picture]". Only a story in the chat format has them.
 	Without map[int]string `json:",omitempty"`
-	// PictureOffers marks pictures or notes that require a decision before being shown.
-	PictureOffers map[int]bool `json:",omitempty"`
-	// PictureRequests pairs a notification line with its later picture offer.
-	PictureRequests map[int]string   `json:",omitempty"`
-	Decision        *PictureDecision `json:",omitempty"`
 	// Voices are the lines a <<d>> names the speaker of, in a story with
 	// Voices, by their place in Lines: the speaker's id, lowercase. Such a
 	// line is shown without the speaker's name, which a chat adds.
@@ -93,11 +83,6 @@ type Result struct {
 	// Player), by their place in Lines: the reader's own, shown without
 	// a speaker's name.
 	Player map[int]bool `json:",omitempty"`
-	// Thoughts marks inner dialogue, by its place in Lines.
-	Thoughts map[int]bool `json:",omitempty"`
-	// Unnamed are the lines of nobody the story names, by their place in
-	// Lines (<<unnamed>>): shown without the plain speaker's name.
-	Unnamed map[int]bool `json:",omitempty"`
 	// Ticks are the lines of a <<countdown>>, by their place in Lines:
 	// each comes a second after the line before it.
 	Ticks []int `json:",omitempty"`
@@ -127,9 +112,6 @@ type Views struct {
 	Clips  []Video // what each view shows, in the Choices' order
 	Counts int     // the view the story waits for, from 0
 }
-
-// IncomingPicturePrompt is the chat's label for a picture awaiting consent.
-const IncomingPicturePrompt = "Incoming Picture"
 
 // Input is a question the reader answers by typing, as <<textinput $name
 // "[[text|Target]]">> asks it: the answer is stored in the variable, and
@@ -405,21 +387,11 @@ func (e env) chosen(l Link) Link {
 	return l
 }
 
-// replyKeySeparator separates converted choice reply metadata.
-const replyKeySeparator = "\x1f"
-
 // withReply is the link to target with text, cut at its first "^".
 func withReply(text, target string) Link {
 	l := Link{Text: strings.TrimSpace(text), Target: strings.TrimSpace(target)}
 	if t, r, ok := strings.Cut(l.Text, "^"); ok {
 		l.Text, l.Reply = strings.TrimSpace(t), strings.TrimSpace(r)
-		if first, meta, ok := strings.Cut(l.Reply, replyKeySeparator); ok {
-			if count, combined, ok := strings.Cut(meta, replyKeySeparator); ok {
-				if n, err := strconv.Atoi(count); err == nil && n > 0 && combined != "" {
-					l.Reply, l.KeyboardLines, l.KeyboardReply = first, n, combined
-				}
-			}
-		}
 	}
 	return l
 }
@@ -685,23 +657,31 @@ func (s *Story) RenderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev str
 }
 
 func (s *Story) renderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev string, sim *simulation) (Result, error) {
-	return s.renderResult(p, v, seen, temp, prev, sim, false, nil)
+	return s.renderResult(p, v, seen, temp, prev, sim)
 }
 
-func (s *Story) renderResult(p *Passage, v Vars, seen Visits, temp Vars, prev string, sim *simulation, interactive bool, continuation *PictureDecision) (Result, error) {
+// Preview renders with the caller's own copies of the variables and
+// visits. It reports success only if nothing in the passage is random.
+func (s *Story) Preview(p *Passage, v Vars, seen Visits, prev string) (Result, bool) {
+	sim := &simulation{}
+	r, err := s.renderAfter(p, v, seen, nil, prev, sim)
+	return r, err == nil && !sim.random
+}
+
+func (s *Story) renderResult(p *Passage, v Vars, seen Visits, temp Vars, prev string, sim *simulation) (Result, error) {
 	if temp == nil {
 		temp = Vars{}
 	}
-	r, err := s.render(p, v, seen, temp, prev, sim, interactive, continuation)
-	if err == nil && r.Decision == nil {
+	r, err := s.render(p, v, seen, temp, prev, sim)
+	if err == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
-			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Audio: r.Audio, PictureOffers: r.PictureOffers, PictureRequests: r.PictureRequests, Voices: r.Voices, Player: r.Player, Thoughts: r.Thoughts, Unnamed: r.Unnamed, Ticks: r.Ticks, Waits: r.Waits, System: r.System, Drafts: r.Drafts}
+			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Audio: r.Audio, Voices: r.Voices, Player: r.Player, Ticks: r.Ticks, Waits: r.Waits, System: r.System, Drafts: r.Drafts}
 		}
 	}
 	return r, err
 }
 
-func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, sim *simulation, interactive bool, continuation *PictureDecision) (res Result, err error) {
+func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, sim *simulation) (res Result, err error) {
 	var r Result
 	var line strings.Builder
 	var links []Link
@@ -728,11 +708,9 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	var waits [][]Span         // each line's own wait, a <<typing>>'s; nil for the pace's
 	var typing []Span          // a <<typing>>'s, for the next line
 	var pictured []int         // the lines that show a picture
-	offeredContent, thought, unnamed := false, false, false
-	request := ""
-	img := ""       // the package's picture an <<img>> shows on the line being rendered
-	audio := ""     // the package's sound clip an <<audio>> plays on the line being rendered
-	var ticks []int // the lines of a countdown
+	img := ""                  // the package's picture an <<img>> shows on the line being rendered
+	audio := ""                // the package's sound clip an <<audio>> plays on the line being rendered
+	var ticks []int            // the lines of a countdown
 	add := func(t string) {
 		r.Lines = append(r.Lines, t)
 		if sim != nil && sim.chat != nil {
@@ -760,7 +738,6 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			return strings.TrimSpace(strings.ReplaceAll(t, "\n", " ")) // a <br> too
 		}
 		l.Text, l.Reply = entities(show(l.Text)), entities(show(l.Reply))
-		l.KeyboardReply = entities(show(l.KeyboardReply))
 		if l.Text == "" {
 			l.Text = strings.TrimSpace(strings.ReplaceAll(l.Target, "_", " "))
 		}
@@ -784,8 +761,8 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			t, who = bare, said
 		}
 		said = ""
-		pic, sound, offered, key, inner, nobody := img, audio, offeredContent, request, thought, unnamed
-		img, audio, offeredContent, request, thought, unnamed = "", "", false, "", false, false
+		pic, sound := img, audio
+		img, audio = "", ""
 		if asking {
 			input.After, asking = entities(strings.TrimSpace(bare)), false
 			for _, m := range marks { // before the question
@@ -830,13 +807,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 		if who == "" && s.DefaultSpeaker != "" && !Bracketed(strings.TrimSpace(t)) {
 			who = s.DefaultSpeaker
 		}
-		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" || pic != "" || sound != "" || key != "" { // a "|" between or after choices is no text
-			if key != "" {
-				if r.PictureRequests == nil {
-					r.PictureRequests = map[int]string{}
-				}
-				r.PictureRequests[len(r.Lines)] = key
-			}
+		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" || pic != "" || sound != "" { // a "|" between or after choices is no text
 			if pic != "" { // <<img>>: the line, perhaps empty, shows the picture
 				if r.Pictures == nil {
 					r.Pictures = map[int]string{}
@@ -849,29 +820,11 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 				}
 				r.Audio[len(r.Lines)] = sound
 			}
-			if offered {
-				if r.PictureOffers == nil {
-					r.PictureOffers = map[int]bool{}
-				}
-				r.PictureOffers[len(r.Lines)] = true
-			}
 			if pic == "" && sound == "" && s.endMark(bare) {
 				if marked < 0 {
 					marked = len(links)
 				}
 			} else {
-				if inner {
-					if r.Thoughts == nil {
-						r.Thoughts = map[int]bool{}
-					}
-					r.Thoughts[len(r.Lines)] = true
-				}
-				if nobody {
-					if r.Unnamed == nil {
-						r.Unnamed = map[int]bool{}
-					}
-					r.Unnamed[len(r.Lines)] = true
-				}
 				switch {
 				case s.Player != "" && who == s.Player && voice == "": // the reader's own line, in no one's name
 					if r.Player == nil {
@@ -896,23 +849,8 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	if s.Joined { // as its apps play it: up to and including its first line with a link outside any <<if>>
 		pcs, _ = joinedCut(pcs)
 	}
-	start := 0
-	if continuation != nil {
-		start = continuation.Position
-		if continuation.Body != sha256.Sum256([]byte(body)) || start < 1 || start > len(pcs) ||
-			len(continuation.Stack) == 0 || len(continuation.Links) != len(continuation.Groups) ||
-			continuation.Marked < -1 || continuation.Marked > len(continuation.Links) {
-			return r, malformed("stale picture decision", "cannot resume a picture decision after the passage changed")
-		}
-		stack = slices.Clone(continuation.Stack)
-		links, groups = slices.Clone(continuation.Links), slices.Clone(continuation.Groups)
-		between, input = slices.Clone(continuation.Between), continuation.Input
-		marked, open, said = continuation.Marked, continuation.Open, continuation.Said
-		beat, slow, fast, cut = continuation.Beat, continuation.Slow, continuation.Fast, continuation.Cut
-		typing = slices.Clone(continuation.Typing)
-	}
 pieces:
-	for i := start; i < len(pcs); i++ {
+	for i := range pcs {
 		if sim != nil && sim.chat != nil && sim.chat.asked {
 			break
 		}
@@ -1098,54 +1036,11 @@ pieces:
 					ticks = append(ticks, len(r.Lines))
 					add(strconv.Itoa(n))
 				}
-			case "picturedecision":
-				if !active() || silent > 0 {
-					continue
-				}
-				key, ok := pictureDecisionVariable(rest)
-				if !ok {
-					return r, malformed("invalid picture decision", "a picture decision needs a temporary variable")
-				}
-				if !interactive {
-					// Existing analysis and conversion render as if the picture was accepted.
-					e.temp[key] = 1.0
-					continue
-				}
-				flush()
-				if !r.PictureOffers[len(r.Lines)-1] {
-					// The offered content is unavailable.
-					e.temp[key] = 0.0
-					continue
-				}
-				r.Decision = &PictureDecision{
-					Position: i + 1, Line: len(r.Lines) - 1, Body: sha256.Sum256([]byte(body)), Variable: key,
-					Temporary: e.temp, Stack: stack, Links: links, Groups: groups,
-					Between: between, Input: input, Marked: marked, Open: open, Said: said,
-					Beat: beat, Slow: slow, Fast: fast, Cut: cut, Typing: typing,
-				}
-				break pieces
-
-			case "thought":
-				if active() && silent == 0 {
-					thought = true
-				}
-			case "unnamed":
-				if active() && silent == 0 {
-					unnamed = true
-				}
-			case "offertext":
-				if active() && silent == 0 {
-					offeredContent = true
-				}
-			case "picturerequest":
-				if active() && silent == 0 && (interactive || (s.Picture != nil && s.Picture.Open != nil)) {
-					request = strings.TrimSpace(rest)
-				}
-			case "img", "offerimg": // <<img NAME>>: the line shows the package's picture NAME
+			case "img": // <<img NAME>>: the line shows the package's picture NAME
 				if sim != nil && sim.chat != nil && active() && silent == 0 {
 					line.WriteString(chatMacro(name, rest))
 				} else if file := imgName(rest); file != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
-					img, offeredContent = file, name == "offerimg"
+					img = file
 				}
 			case "audio": // <<audio NAME>>: the line plays the package's sound clip NAME
 				if sim != nil && sim.chat != nil && active() && silent == 0 {
@@ -1200,9 +1095,6 @@ pieces:
 			res.Waits = append(waits, make([][]Span, max(len(res.Lines)-len(waits), 0))...)[:len(res.Lines)]
 		}
 	}()
-	if r.Decision != nil {
-		return r, nil
-	}
 	if marked >= 0 { // an end marker: the links after it aren't taken
 		links, groups = links[:marked], groups[:marked]
 	}
@@ -1358,11 +1250,7 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, wai
 			*waits = slices.Delete(*waits, k, k+1)
 			r.Pictures = shifted(r.Pictures, k)
 			r.Audio = shifted(r.Audio, k)
-			r.PictureOffers = shifted(r.PictureOffers, k)
-			r.PictureRequests = shifted(r.PictureRequests, k)
 			r.Player = shifted(r.Player, k)
-			r.Thoughts = shifted(r.Thoughts, k)
-			r.Unnamed = shifted(r.Unnamed, k)
 			r.Voices = shifted(r.Voices, k)
 			for i, n := range r.Ticks {
 				if n > k {

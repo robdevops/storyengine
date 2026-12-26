@@ -18,7 +18,6 @@ Another version of the same game will most likely play too:
 | Dead City | v1.7.14, v1.8.4 | | | de, en, pt, ru | yes |
 | Duskwood | v1.10.25 | | | de, en, es, fr, it, ja, ko, pl, pt, ru | yes |
 | Emily is Away | | | macOS | en | no |
-| Missed Messages | | | v1.2: Windows, macOS, Linux | en | no |
 
 - **iPhone packages** must be 64-bit. A 32-bit one is refused, such
   as Lifeline v1.10, Lifeline: Silent Night v1.2 and some copies of
@@ -167,7 +166,6 @@ computer.
 
 | Checksum | Game | Language | Endings | Errors | Stuck | Never offered |
 |----------|------|----------|--------:|-------:|------:|--------------:|
-| 3f7f6e5cfc88 | Missed Messages | en | 4/4 | 0 | 0 | 37 |
 | 6e2b999ad4d1 | Bury Me, My Love | de | 18/32 | 0 | 0 | 245 |
 | 6e2b999ad4d1 | Bury Me, My Love | en | 18/32 | 0 | 0 | 245 |
 | 6e2b999ad4d1 | Bury Me, My Love | es | 18/32 | 0 | 0 | 245 |
@@ -318,8 +316,6 @@ computer.
 | 52577eaf8ef4 | Lifeline (iPhone), extra 1 | ko | 1/1 | 0 | 0 | 0 |
 | 52577eaf8ef4 | Lifeline (iPhone) | ru | 3/3 | 0 | 0 | 48 |
 | 52577eaf8ef4 | Lifeline (iPhone), extra 1 | ru | 1/1 | 0 | 0 | 0 |
-| fb86ec51ee72 | Missed Messages | en | 4/4 | 0 | 0 | 37 |
-| a1fbe3c96305 | Missed Messages | en | 4/4 | 0 | 0 | 37 |
 | a0159ca4652c | Bury Me, My Love | de | 12/32 | 0 | 0 | 435 |
 | a0159ca4652c | Bury Me, My Love | en | 12/32 | 0 | 0 | 435 |
 | a0159ca4652c | Bury Me, My Love | es | 12/32 | 0 | 0 | 435 |
@@ -353,9 +349,8 @@ computer.
 | 41fd39e9d445 | Duskwood | pl | 1 of 1 | 0 | 0 | 171 |
 | 41fd39e9d445 | Duskwood | ja | 1 of 1 | 0 | 0 | 171 |
 
-Missed Messages packages: 3f7f6e5cfc88 (Linux), a1fbe3c96305 (Windows)
-and fb86ec51ee72 (Mac). Older versions: a0159ca4652c, Bury Me, My Love
-1.0.27, and 3e5e78f5120a, Dead City 1.7.14, a single APK.
+Older versions: a0159ca4652c, Bury Me, My Love 1.0.27, and
+3e5e78f5120a, Dead City 1.7.14, a single APK.
 
 The other Dead City package is a Play Store split zip (versionCode 26):
 91344b3e0351 is the zip as one owner saved it, and its `base.apk`,

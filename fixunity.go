@@ -2,30 +2,20 @@ package main
 
 import (
 	"archive/zip"
-	"cmp"
 	"errors"
 	"fmt"
-	"maps"
 	"path"
-	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
 
-	"github.com/robdevops/storyengine/internal/fungus"
 	"github.com/robdevops/storyengine/internal/unity"
-	"github.com/robdevops/storyengine/internal/unity/layout"
-	"github.com/robdevops/storyengine/story"
 )
 
 // Fix files for a Unity build's package (fix.go): a fix of S:KEY replaces
 // the text the game itself names KEY. Of a build with I2 Localization
-// that is the term; of a Fungus game, whose own localisation names a
-// command's text by its flowchart and its item id there,
-// SCENE/FLOWCHART.ITEMID (fungusTexts). A chat game whose story is its
-// code gives its lines no such names, so no fix file is for one. See
-// docs/FORMAT.md.
+// that is the term. A chat game whose story is its code gives its lines no
+// such names, so no fix file is for one. See docs/FORMAT.md.
 
 // keyedTexts are the texts of a story whose texts have keys.
 type keyedTexts struct {
@@ -90,149 +80,6 @@ func (f *fixSet) left(shown map[string]string) {
 			f.missing++
 		}
 	}
-}
-
-// fungusMenu is the Fungus class of a choice.
-const fungusMenu = "Fungus.Menu"
-
-// fungusNameKey starts the key of a character's name, as Fungus's own
-// localisation has it.
-const fungusNameKey = "CHARACTER."
-
-// fungusText is one text of a Fungus game: what it says, and what sets it.
-type fungusText struct {
-	text string
-	set  func(string)
-}
-
-// fungusTexts are the texts of the Fungus game g, played with opts, by
-// key: SCENE/FLOWCHART.ITEMID for the line of a Say or picture command
-// or the label of a Menu, by its flowchart's name and its item id, as
-// Fungus's own string ids have them; SCENE/MESSAGE for the label
-// of a thing to click that sends that message; and SCENE/CLASS for the
-// notice before the pictures that command shows. A key of two texts is
-// neither's.
-func fungusTexts(g *fungus.Game, opts *story.FungusOptions) map[string]fungusText {
-	out, twice := map[string]fungusText{}, map[string]bool{}
-	add := func(key, text string, set func(string)) {
-		if strings.TrimSpace(text) == "" {
-			return
-		}
-		if _, ok := out[key]; ok {
-			twice[key] = true
-		}
-		out[key] = fungusText{text, set}
-	}
-	for _, s := range g.Scenes {
-		scene := cmp.Or(strings.TrimSuffix(path.Base(s.Path), path.Ext(s.Path)), s.File)
-		if s.Path == "" {
-			scene = s.File
-		}
-		for _, fc := range s.Flowcharts {
-			for _, b := range fc.Blocks {
-				for _, cm := range b.Commands {
-					field := ""
-					if p, ok := opts.Pictures[cm.Class]; ok {
-						field = p.Text
-					} else if cm.Is(fungusSay) {
-						field = "storyText"
-					} else if cm.Class == fungusMenu {
-						field = "text"
-					}
-					id, ok := cm.F.Field("itemId")
-					if field == "" || cm.Off || !ok || id.Kind != layout.KindInt || id.Int < 0 {
-						continue
-					}
-					v, _ := cm.F.Field(field)
-					add(scene+"/"+fc.Name+"."+strconv.FormatInt(id.Int, 10), v.String,
-						func(text string) { cm.F = withString(cm.F, field, text) })
-				}
-			}
-		}
-		labels := map[string]string{} // by message: the first thing's that sends it
-		for _, h := range s.Hotspots {
-			if _, ok := labels[h.Message]; !ok {
-				labels[h.Message] = h.Label
-			}
-		}
-		for _, message := range slices.Sorted(maps.Keys(labels)) {
-			label := labels[message]
-			add(scene+"/"+message, label, func(text string) {
-				for i := range s.Hotspots {
-					if h := &s.Hotspots[i]; h.Message == message && h.Label == label {
-						h.Label = text
-					}
-				}
-			})
-		}
-		for _, class := range slices.Sorted(maps.Keys(opts.PicturePrompts)) {
-			prompts := opts.PicturePrompts[class]
-			add(scene+"/"+class, prompts[s], func(text string) { prompts[s] = text })
-		}
-	}
-	for key := range twice {
-		delete(out, key)
-	}
-	return out
-}
-
-// withString is v with field name's string set to s.
-func withString(v layout.Value, name, s string) layout.Value {
-	v.Fields = slices.Clone(v.Fields)
-	for i := range v.Fields {
-		if v.Fields[i].Name == name {
-			v.Fields[i].Value.String = s
-		}
-	}
-	return v
-}
-
-// parseFungus is story.ParseFungus of g with the fixes f in its texts,
-// and in its speakers' names, each by CHARACTER.NAME.
-func parseFungus(g *fungus.Game, title string, opts story.FungusOptions, f *fixSet) (*story.Story, error) {
-	if f == nil {
-		return story.ParseFungus(g, title, opts)
-	}
-	texts := fungusTexts(g, &opts)
-	// The speakers' names are known once the story is made: with no text
-	// changed, which alone could not change them.
-	named, err := story.ParseFungus(g, title, opts)
-	if err != nil {
-		return nil, err
-	}
-	names := map[string]bool{named.Plain: true}
-	for _, n := range named.Speakers {
-		names[n] = true
-	}
-	delete(names, "")
-	source := func(key string) (string, bool) {
-		if name, ok := strings.CutPrefix(key, fungusNameKey); ok && names[name] {
-			return name, true
-		}
-		t, ok := texts[key]
-		return t.text, ok
-	}
-	fixed := f.applyKeyed(keyedTexts{en: source, was: source, same: func(was, text string) bool {
-		return slices.Equal(story.FungusTags(was), story.FungusTags(text))
-	}})
-	shown := map[string]string{}
-	for key, t := range texts {
-		shown[key] = t.text
-		if text, ok := fixed[key]; ok {
-			t.set(text)
-		}
-	}
-	f.left(shown)
-	st, err := story.ParseFungus(g, title, opts)
-	if err != nil {
-		return nil, err
-	}
-	rename := func(name string) string { return cmp.Or(fixed[fungusNameKey+name], name) }
-	st.Plain = rename(st.Plain)
-	for tag, name := range st.Speakers {
-		st.Speakers[tag] = rename(name)
-	}
-	return st, nil
 }
 
 // termTexts are the texts of an I2 game's terms with f's fixes in them:

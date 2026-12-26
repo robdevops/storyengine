@@ -144,15 +144,8 @@ func TestRead(t *testing.T) {
 	}
 }
 
-func TestIs(t *testing.T) {
-	ub, _ := open(t, garden())
-	if !scenecanvas.Is(ub) {
-		t.Error("Is is false for a build of canvases")
-	}
+func TestReadNone(t *testing.T) {
 	ub, l := open(t, sct.Build{Contacts: []string{"Alice"}, Player: true})
-	if scenecanvas.Is(ub) {
-		t.Error("Is is true for a build of no canvas")
-	}
 	if _, err := scenecanvas.Read(ub, l); !errors.Is(err, scenecanvas.ErrNone) {
 		t.Errorf("Read of no canvas: %v", err)
 	}

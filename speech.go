@@ -19,7 +19,7 @@ type speechKey struct {
 }
 
 func (s *server) speechOptions(p *play) []speechKey {
-	if !s.cfg.Keyboard || !p.Keyboard || p.PictureOffer != nil || p.Input != nil ||
+	if !s.cfg.Keyboard || !p.Keyboard || p.Input != nil ||
 		p.Outgoing != "" || !s.hasOutgoingMenu(p) {
 		return nil
 	}
@@ -44,18 +44,14 @@ func (s *server) speechOptions(p *play) []speechKey {
 
 func (p *play) walkSpeech(st *story.Story, choice story.Link, from, prev string, vars story.Vars, visits story.Visits, route []string, budget *int) []speechKey {
 	if choice.Reply != "" {
-		key := strings.TrimSpace(choice.KeyboardReply)
-		skip := choice.KeyboardLines
-		if !p.validReplyKey(key) {
-			key, skip = strings.TrimSpace(choice.Reply), 0
-		}
+		key := strings.TrimSpace(choice.Reply)
 		if !p.validReplyKey(key) {
 			return nil
 		}
 		if len(route) != 0 {
 			route = append(slices.Clone(route), choice.Target)
 		}
-		return []speechKey{{Text: key, Route: route, Skip: skip}}
+		return []speechKey{{Text: key, Route: route}}
 	}
 	if st == nil || st.IFPath != "" || st.Map != nil || st.Engine != nil || *budget == 0 || len(route) >= 12 || slices.Contains(route, choice.Target) {
 		return nil
@@ -79,8 +75,8 @@ func (p *play) walkSpeech(st *story.Story, choice story.Link, from, prev string,
 	if !st.Continues(from, choice.Target) {
 		prev = st.Origin(from)
 	}
-	r, ok := st.PreviewInteractive(pass, vars, visits, prev)
-	if !ok || r.Decision != nil || len(r.PictureOffers) != 0 || len(r.PictureRequests) != 0 {
+	r, ok := st.Preview(pass, vars, visits, prev)
+	if !ok {
 		return nil
 	}
 	route = append(slices.Clone(route), choice.Target)
@@ -110,7 +106,7 @@ func (p *play) walkSpeech(st *story.Story, choice story.Link, from, prev string,
 
 func (s *server) takeSpeechKeyLocked(c *addon.Context, ch *chat, p *play, key speechKey) {
 	if len(key.Route) == 0 {
-		s.typedLocked(c, p.Step, key.Root, key.Text, key.Skip > 0)
+		s.typedLocked(c, p.Step, key.Root, key.Text)
 		return
 	}
 	s.chosenLocked(c.Chat, p, key.Root)

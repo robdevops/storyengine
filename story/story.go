@@ -10,8 +10,8 @@
 // <<else>>…<<endif>>, <<silently>>…<<endsilently>>; <<display>> shows
 // another passage, <<textinput>> asks for a typed answer and <<d id>>
 // names a line's speaker. A passage with no links ends the story. See
-// docs/FORMAT.md. Stories in other formats, like a Unity game's
-// Fungus flowcharts (ParseFungus), are read as Twee.
+// docs/FORMAT.md. Stories in some other formats, like a Unity game's
+// SceneCanvas graphs (ParseSceneCanvas), are read as Twee.
 package story
 
 import (
@@ -69,12 +69,6 @@ type Story struct {
 	// in its order; Start is always the first, labelled startLabel
 	// unless StoryCheckpoints gives it a label.
 	Checkpoints []Link
-	// OpeningScene is the generated checkpoint that restarts through Start.
-	OpeningScene string `json:",omitempty"`
-	// AuthoredNewGame marks a detected native New Game flow for the ending menu.
-	AuthoredNewGame bool `json:",omitempty"`
-	// NoRewind disables checkpoint and past-choice rewinds for this format.
-	NoRewind bool `json:",omitempty"`
 	// Ends are the passages StoryEndings lists: the story ends at each,
 	// whatever links it has, and its link's text, if any, names it.
 	Ends []Link
@@ -391,7 +385,7 @@ func (s *Story) Media() (pictures, sounds []string) {
 			m, rest := macroName(pc.text)
 			var to *[]string
 			switch m {
-			case "img", "offerimg":
+			case "img":
 				to = &pictures
 			case "audio":
 				to = &sounds

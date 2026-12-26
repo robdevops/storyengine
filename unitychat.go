@@ -9,7 +9,6 @@ import (
 	"github.com/robdevops/storyengine/internal/chatstory"
 	"github.com/robdevops/storyengine/internal/chatvm"
 	"github.com/robdevops/storyengine/internal/clr"
-	"github.com/robdevops/storyengine/internal/fungus"
 	"github.com/robdevops/storyengine/internal/ngui"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/story"
@@ -270,14 +269,4 @@ func (c *unityChat) Close() {
 	if c.ub != nil {
 		c.ub.Close()
 	}
-}
-
-// hasFlowchart reports whether a scene of g has a Fungus flowchart.
-func hasFlowchart(g *fungus.Game) bool {
-	for _, s := range g.Scenes {
-		if len(s.Flowcharts) > 0 {
-			return true
-		}
-	}
-	return false
 }

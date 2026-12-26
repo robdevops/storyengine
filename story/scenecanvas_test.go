@@ -151,8 +151,8 @@ func TestSceneCanvasLinear(t *testing.T) {
 	if !slices.Equal(s.Order, []string{"StorySettings", "StorySpeakers", "StoryCheckpoints", "Start", "d1n2", "d1n3"}) {
 		t.Fatalf("passages %q", s.Order)
 	}
-	if s.DefaultSpeaker != "c1" || s.Speakers["c1"] != "Alice" || s.Title != "Alice" || s.NoRewind {
-		t.Errorf("speaker %q %v, title %q, no rewind %v", s.DefaultSpeaker, s.Speakers, s.Title, s.NoRewind)
+	if s.DefaultSpeaker != "c1" || s.Speakers["c1"] != "Alice" || s.Title != "Alice" {
+		t.Errorf("speaker %q %v, title %q", s.DefaultSpeaker, s.Speakers, s.Title)
 	}
 	r := render(t, s, "Start", Vars{})
 	if !slices.Equal(r.Lines, []string{al("Hi, Bob.")}) || !reflect.DeepEqual(r.Waits, [][]Span{{}}) || r.Next != "d1n2" || r.Delay != 0 {

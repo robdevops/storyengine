@@ -21,13 +21,13 @@ import (
 // with them, a cached result too: a change by which storyengine reads a
 // file of a package it didn't before bumps a revision, or cacheVersion,
 // so that it is found again.
-const cacheVersion = 12
+const cacheVersion = 13
 
 type cacheRevisions struct {
 	unity, twee, graph, waypoints, ink, android int
 }
 
-var readerCacheRevisions = cacheRevisions{unity: 49, twee: 3, waypoints: 1, ink: 13, android: 8}
+var readerCacheRevisions = cacheRevisions{unity: 50, twee: 3, waypoints: 1, ink: 13, android: 8}
 
 func (r cacheRevisions) reader(engine variantEngine) int {
 	switch engine {
@@ -220,10 +220,7 @@ func cachedReadsLeft(path, key string, vs []variant) ([]read, []slimNeed) {
 				return nil, nil
 			}
 		}
-		if x.Picture && v.unity != "" {
-			data := v.unity
-			st.Picture = &story.Picture{Open: func(name string) ([]byte, error) { return unityPicture(data, name) }, Slow: true}
-		} else if x.Macros || x.Picture {
+		if x.Macros || x.Picture {
 			codeRules(v, st)
 			if x.Macros != (len(st.Macros) > 0) || x.Picture != (st.Picture != nil) {
 				return nil, nil

@@ -37,7 +37,7 @@ type canvasData struct {
 func canvasDataOf(b *unity.Build, src layout.Source) (*canvasData, error) {
 	ver, ok := unity.ParseVersion(b.Unity())
 	if !ok {
-		ver = unity.Unity2019 // as fungus.Read takes a build that doesn't say
+		ver = unity.Unity2019 // a build that doesn't say
 	}
 	l := layout.NewFor(src, ver)
 	g, err := scenecanvas.Read(b, l)
@@ -109,8 +109,6 @@ func canvasStory(v variant, d *canvasData) (*story.Story, error) {
 	} else if err := v.fix.refuse(errNoKeys); err != nil {
 		return nil, err
 	}
-	// NoRewind is not set: a day's restart and going back to an earlier
-	// choice are both offered after an ending.
 	st, err := story.ParseSceneCanvas(d.game, story.SceneCanvasOptions{Translate: translate, Title: v.title, Words: words})
 	if err != nil {
 		return nil, err

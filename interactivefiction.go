@@ -668,7 +668,6 @@ func (s *server) ifPlay(chat string, run int, save string, turn ifTurn, timeout 
 	case "other":
 		r.Lines = append([]string{statusLine(ifFileNote)}, r.Lines...)
 	}
-	p.PictureOffer, p.PictureNotices = nil, nil
 	s.applyRenderLocked(s.stories[p.Story], p, ch.mapOfChat(p.Story), r)
 	s.dueFirst(p, s.fastLocked(chat, p), s.clock.Now(), "")
 	s.armLocked(chat, p)

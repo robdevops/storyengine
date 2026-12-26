@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/clr"
-	"github.com/robdevops/storyengine/internal/fungus/fungustest"
 	"github.com/robdevops/storyengine/internal/i2"
 	"github.com/robdevops/storyengine/internal/i2/i2test"
 	"github.com/robdevops/storyengine/internal/il2cpp/il2cpptest"
@@ -193,8 +192,8 @@ func TestUnityCanvasLangs(t *testing.T) {
 				t.Errorf("%s: line %d not in its language", v.id, i)
 			}
 		}
-		if st.NoRewind || len(st.Endings()) != 1 {
-			t.Errorf("%s: NoRewind %v, endings %v", v.id, st.NoRewind, st.Endings())
+		if len(st.Endings()) != 1 {
+			t.Errorf("%s: endings %v", v.id, st.Endings())
 		}
 		if v.title != vs[0].title || v.unity != vs[0].unity {
 			t.Errorf("%s: %+v", v.id, v)
@@ -296,46 +295,6 @@ func TestUnityCanvasMono(t *testing.T) {
 	}
 	if !storyHas(st, glueTexts["en"][0]) || storyHas(st, glueTexts["de"][0]) {
 		t.Error("not read in English")
-	}
-}
-
-// TestUnityCanvasFungus: a Fungus build's variants are unityVariant's,
-// as before, and reading it builds no SceneCanvas game.
-func TestUnityCanvasFungus(t *testing.T) {
-	resetCanvasGames(t)
-	files := map[string][]byte{}
-	for name, b := range fungustest.Build(gardenScenes()...) {
-		files[gardenData+"/"+name] = b
-	}
-	for name, b := range fungustest.Assemblies() {
-		files[gardenData+"/Managed/"+name+".dll"] = b
-	}
-	dir := t.TempDir()
-	writeTree(t, dir, map[string][]byte{"garden.zip": zipTree(t, "Garden", files, false)})
-	p := filepath.Join(dir, "garden.zip")
-	before := canvasBuilds.Load()
-	vs, _ := scanPackage(p, "garden")
-	want := unityVariant(p+"!Garden/"+gardenData, "garden")
-	want.archive = p
-	if len(vs) != 1 || !reflect.DeepEqual(vs[0], want) {
-		t.Fatalf("variants %+v", vs)
-	}
-	if _, err := readVariant(vs[0]); err != nil {
-		t.Fatal(err)
-	}
-	if canvasBuilds.Load() != before {
-		t.Error("a SceneCanvas game was built")
-	}
-	data := filepath.Join(t.TempDir(), gardenData)
-	writeTree(t, data, func() map[string][]byte {
-		m := map[string][]byte{}
-		for n, b := range files {
-			m[strings.TrimPrefix(n, gardenData+"/")] = b
-		}
-		return m
-	}())
-	if got := unityVariants(data, "garden"); !reflect.DeepEqual(got, []variant{unityVariant(data, "garden")}) {
-		t.Errorf("in a folder: %+v", got)
 	}
 }
 

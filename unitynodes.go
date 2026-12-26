@@ -145,6 +145,9 @@ func lazyNodes(v variant) *lazyEngine {
 		v := v
 		v.fix = v.fix.afresh()
 		d, err := canvasGameOf(v.unity)
+		if errors.Is(err, errDotNet) {
+			d, err = dotNetGraphs(v.unity)
+		}
 		if err != nil {
 			return nil, err
 		}

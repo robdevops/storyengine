@@ -43,7 +43,7 @@ In a group, only `/story` (or `/story list`) and starting a story work:
 the bot reacts 📩 (👌 on Telegram) and the list or the story comes to you
 in a DM; other story commands get no answer there.
 
-Unity games support starting over with `/story restart`. Checkpoint rewinds and revisiting past choices are unavailable for Unity games made with Fungus or whose story is their code; a Unity game of SceneCanvas graphs or of chat node components has both after an ending, as a Twee story does.
+Unity games support starting over with `/story restart`. Checkpoint rewinds and revisiting past choices are unavailable for Unity games whose story is their code; a Unity game of SceneCanvas graphs or of chat node components has both after an ending, as a Twee story does.
 
 - **Resetting:** `/story reset The Relay Station` or `/story "The Relay Station" reset`
   clears the game’s saved
@@ -249,7 +249,6 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | Twee story files in a package, `StoryData_XX.txt` for each language | Supported | [Game packages](docs/FORMAT.md#game-packages) |
 | Waypoints/categories JSON, with the app's `engine.js` | Supported, also in the [web player](web/README.md) | [Waypoints/categories JSON](docs/FORMAT.md#stories-in-the-waypointscategories-json-format) |
 | The `.nge` node-graph XML format | Supported | [The `.nge` format](docs/FORMAT.md#stories-in-the-nge-node-graph-xml-format) |
-| Unity builds made with [Fungus](https://github.com/snozbot/fungus) (Mono builds, whose code is .NET IL) | Supported, read from the build | [Unity builds with Fungus](docs/FORMAT.md#stories-in-unity-builds-with-fungus) |
 | Unity chat games whose story is their own C# code (Mono builds) | Supported, played by running that code; needs a chat that can edit posts and show struck-through text; not in the web player | [Chat games whose story is their code](docs/FORMAT.md#chat-games-whose-story-is-their-code) |
 | Unity chat games made with IL2CPP whose story is SceneCanvas node graphs, their lines I2 Localization terms, in an Android package or a zip of split APKs | Supported, read from the build, a story in each of the game's languages | [Unity builds with SceneCanvas graphs](docs/FORMAT.md#stories-in-unity-builds-with-scenecanvas-graphs) |
 | Unity chat games made with IL2CPP whose story is a graph of node components, a scene an episode, several chats at once, their lines I2 Localization terms | Supported, interpreted as it plays, a story in each of the game's languages; its videos posted from the package, a `media` folder beside it, or the game's servers; its voice messages posted as Ogg Vorbis; mini-games are skipped; also in the [web player](web/README.md), with their own look | [Unity builds with chat node components](docs/FORMAT.md#stories-in-unity-builds-with-chat-node-components) |
@@ -560,18 +559,14 @@ that language's story. To leave a language out, or keep a package
 small, make a slim copy of it (Slim packages, above). `storyengine
 check stories/mygame` checks each language.
 
-**A Unity game.** A computer game made in Unity with Fungus is read
-from its build: put the build, for Linux, Windows or macOS, or the
-zip of it, or its Android package if it was made with Mono, in a
-folder of its own, `/story mygame_en`, or
-drop the zip into the stories folder, where its id is its product
-name's (docs/FORMAT.md, Stories in Unity builds with Fungus). Its
-pictures are read from its textures, crunched or not.
-
 **A Unity chat game.** A computer game made in Unity whose story is
-its own C# code, a chat told in chapters, is put in a folder or the
-stories folder the same way. It is played by running that code
-(docs/FORMAT.md, Chat games whose story is their code), in a chat that
+its own C# code, a chat told in chapters, is read from its
+build: put the build, for Linux, Windows or macOS, or the zip of it, or
+its Android package if it was made with Mono, in a folder of its own,
+`/story mygame_en`, or drop the zip into the stories folder, where its
+id is its product name's (docs/FORMAT.md, Stories in Unity builds). It
+is played by running that code (docs/FORMAT.md, Chat games whose story
+is their code), in a chat that
 can edit the bot's posts and show struck-through text; it is not in the
 web player. Where the game asks for the player's name and screen name,
 the name is asked, as the game asks it, and typed; with the add-on's

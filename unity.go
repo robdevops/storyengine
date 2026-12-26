@@ -5,9 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"image"
 	"io"
-	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -17,7 +15,6 @@ import (
 	"time"
 
 	"github.com/robdevops/storyengine/internal/clr"
-	"github.com/robdevops/storyengine/internal/fungus"
 	"github.com/robdevops/storyengine/internal/il2cpp"
 	"github.com/robdevops/storyengine/internal/scenecanvas"
 	"github.com/robdevops/storyengine/internal/unity"
@@ -25,13 +22,13 @@ import (
 	"github.com/robdevops/storyengine/story"
 )
 
-// A game package can also be a Unity build of a Fungus game made with
-// Mono: its data folder, with the game's scenes and its code in Managed/,
-// in a game's folder, or zipped. The data folder is found by what it
+// A game package can also be a Unity build: its data folder, with the
+// game's scenes and, if it was made with Mono, its code in Managed/, in a
+// game's folder, or zipped. The data folder is found by what it
 // holds, wherever the build's platform puts it: NAME_Data for Linux and
 // Windows, NAME.app/Contents/Resources/Data for macOS, assets/bin/Data in
-// an Android package. Its story is read in memory (story.ParseFungus), in
-// English, with the id NAME_en, or, dropped into the stories folder, the
+// an Android package. Its story is read in memory, in English, or in each of
+// its languages (unitylang.go), with the id NAME_en, or, dropped into the stories folder, the
 // product name's id, and titled by the product name, which the data
 // folder or the macOS app is named after.
 
@@ -939,7 +936,12 @@ func (b *unityBuild) Close() {
 	}
 }
 
-// readUnity reads a Unity build's Fungus game as a story.
+// errNoUnityStory is of a build made with Mono that holds no kind of story
+// storyengine reads.
+var errNoUnityStory = errors.New("not a kind of game whose story storyengine can read")
+
+// readUnity reads a Unity build's story: a chat game's own code, or its
+// graphs.
 func readUnity(v variant) (*story.Story, error) {
 	ub, err := openUnity(v.unity, true)
 	if err != nil {
@@ -948,17 +950,13 @@ func readUnity(v variant) (*story.Story, error) {
 	defer ub.Close()
 	var d clr.Domain
 	code := map[*clr.Assembly][]byte{} // each assembly's bytes, for a chat game's (unitychat.go)
-	bad := 0
 	for _, b := range ub.dlls {
 		a, err := clr.Read(b)
-		switch {
-		case errors.Is(err, clr.ErrNotManaged):
-		case err != nil:
-			bad++
-		default:
-			d.Add(a)
-			code[a] = b
+		if err != nil { // not .NET code, or none that can be read
+			continue
 		}
+		d.Add(a)
+		code[a] = b
 	}
 	if len(d.Assemblies()) == 0 {
 		return readUnityIL2CPP(v, ub)
@@ -968,86 +966,24 @@ func readUnity(v variant) (*story.Story, error) {
 		return nil, err
 	}
 	defer b.Close()
-	// SceneCanvas graphs are looked for only where the Fungus and chat
-	// readers both fail, so a build read today keeps its story.
-	orCanvas := func(err error) (*story.Story, error) {
-		if isUnityCanvas(ub) {
-			return readUnityCanvas(v, ub, b, layout.CLR(&d))
+	c, err := unityChatIn(&d, code) // a chat game whose story is its code (unitychat.go)
+	if err != nil {
+		st, err := readUnityCanvas(v, ub, b, layout.CLR(&d))
+		if errors.Is(err, scenecanvas.ErrNone) {
+			return nil, errNoUnityStory
 		}
+		return st, err
+	}
+	if err := v.fix.refuse(errNoKeys); err != nil {
 		return nil, err
 	}
-	g, err := fungus.Read(b, layout.CLR(&d), &d)
-	if err != nil || !hasFlowchart(g) {
-		if c, cerr := unityChatIn(&d, code); cerr == nil { // a chat game whose story is its code (unitychat.go)
-			if err := v.fix.refuse(errNoKeys); err != nil {
-				return nil, err
-			}
-			return readUnityChat(v, c, b)
-		}
-	}
-	if err != nil {
-		return orCanvas(err)
-	}
-	opts, derived := unityRules(&d, g)
-	opts.PictureName = unityPictureName
-	opts.ViewPictureName = unityViewPictureName
-	st, err := parseFungus(g, v.title, opts, v.fix)
-	if err != nil {
-		return orCanvas(err)
-	}
-	st.NoRewind = true
-	if bad > 0 {
-		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d assemblies of its code that can't be read", bad))
-	}
-	if n := sum(g.Unread); n > 0 {
-		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d script objects whose data doesn't fit their class", n))
-	}
-	if g.UnreadArt > 0 {
-		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d pictures of UI images that can't be read, of Unity %s", g.UnreadArt, b.Unity()))
-	}
-	if n := sum(g.Orphans); n > 0 {
-		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d commands and variables in no block or flowchart", n))
-	}
-	if n := st.MacroUses("img") + st.MacroUses("offerimg"); n > 0 {
-		data := v.unity
-		st.Picture = &story.Picture{Open: func(name string) ([]byte, error) { return unityPicture(data, name) }, Slow: true}
-	}
-	st.Derived = append(st.Derived, derived...)
-	return st, nil
-}
-
-// isUnityCanvas reports whether the build ub holds SceneCanvas graphs
-// (scenecanvas.Is). The probe opens files no Fungus read opens, so a
-// file absent from the zip is not passed to missUnity: slim copies of
-// Fungus builds drop such files on purpose.
-func isUnityCanvas(ub *unityBuild) bool {
-	fs := ub.fs
-	if u, ok := fs.(*unityZipFS); ok {
-		fs = unmissedFS{u}
-	}
-	b, err := unity.OpenBuild(fs)
-	if err != nil {
-		return false
-	}
-	defer b.Close()
-	return scenecanvas.Is(b)
-}
-
-// unmissedFS is the data folder of a zipped build as u opens it, but
-// noting no file missed.
-type unmissedFS struct{ u *unityZipFS }
-
-func (m unmissedFS) Open(name string) (io.ReaderAt, int64, error) {
-	if m.u.entry(name) == nil {
-		return nil, 0, fmt.Errorf("%w: %q", unity.ErrMissing, name)
-	}
-	return m.u.Open(name)
+	return readUnityChat(v, c, b)
 }
 
 // readUnityIL2CPP reads the story of the Unity build ub, opened for v,
 // that has no .NET code: by its IL2CPP code, if it has that. Its classes
-// are laid out from that code; the Fungus and chat readers need .NET
-// code, so only its SceneCanvas graphs are read.
+// are laid out from that code; the chat reader needs .NET code, so only
+// its graphs are read.
 func readUnityIL2CPP(v variant, ub *unityBuild) (*story.Story, error) {
 	code := ub.il2cpp
 	switch {
@@ -1066,80 +1002,6 @@ func readUnityIL2CPP(v variant, ub *unityBuild) (*story.Story, error) {
 	}
 	defer b.Close()
 	return readUnityCanvas(v, ub, b, layout.IL2CPP(im))
-}
-
-// unityPictureName names the picture of the sprite p refers to from
-// scene s: FILE/FILEID/PATHID.png, FILE the scene's file.
-func unityPictureName(s *fungus.Scene, p unity.PPtr) string {
-	return fmt.Sprintf("%s/%d/%d.png", s.File, p.FileID, p.PathID)
-}
-
-func unityViewPictureName(s *fungus.Scene, object int64) string {
-	name := strings.TrimSuffix(unityPictureName(s, s.UISprites[object]), ".png")
-	if background, overlay := unityOverlay(s, object); !background.Null() {
-		name += fmt.Sprintf("~%d~%d~%d~%d~%d~%d", background.FileID, background.PathID,
-			overlay.Min.X, overlay.Min.Y, overlay.Max.X, overlay.Max.Y)
-	}
-	return name + ".png"
-}
-
-// overlayUnits keeps normalized placement in the cached picture name.
-const overlayUnits = 1000000
-
-// unityOverlay recognizes a separately revealed child of a scene image when both rectangles have fixed, axis-aligned layouts.
-func unityOverlay(s *fungus.Scene, id int64) (unity.PPtr, image.Rectangle) {
-	parents := s.ArtParents[id]
-	if len(parents) == 0 {
-		return unity.PPtr{}, image.Rectangle{}
-	}
-	background := s.UISprites[parents[0]]
-	child, parent := s.ArtRects[id], s.ArtRects[parents[0]]
-	if background.Null() || background == s.UISprites[id] ||
-		parent.AnchorMin != parent.AnchorMax || child.AnchorMin != child.AnchorMax ||
-		child.Rotation[0] != 0 || child.Rotation[1] != 0 || child.Rotation[2] != 0 {
-		return unity.PPtr{}, image.Rectangle{}
-	}
-	var edges [4]int
-	for axis := range 2 {
-		size, base := float64(child.Size[axis]*child.Scale[axis]), float64(parent.Size[axis])
-		start := float64(child.AnchorMin[axis]) + (float64(child.Position[axis])-size*float64(child.Pivot[axis]))/base
-		if axis == 1 {
-			start = 1 - start - size/base
-		}
-		end := start + size/base
-		if !(base > 0 && size > 0 && start >= -4 && end <= 4) {
-			return unity.PPtr{}, image.Rectangle{}
-		}
-		edges[axis] = int(math.Round(start * overlayUnits))
-		edges[axis+2] = int(math.Round(end * overlayUnits))
-	}
-	rect := image.Rect(edges[0], edges[1], edges[2], edges[3])
-	if rect.Empty() {
-		return unity.PPtr{}, image.Rectangle{}
-	}
-	return background, rect
-}
-
-// unityCompositeOver reports whether the composite already contains the
-// exact backdrop. Both sprite references are relative to the same scene.
-func unityCompositeOver(composite, backdrop string) bool {
-	dir, file, ok := strings.Cut(strings.TrimSuffix(composite, ".png"), "~")
-	if !ok {
-		return false
-	}
-	parts := strings.Split(file, "~")
-	if len(parts) != 6 {
-		return false
-	}
-	return backdrop == path.Join(path.Dir(path.Dir(dir)), parts[0], parts[1]+".png")
-}
-
-func sum(m map[string]int) int {
-	n := 0
-	for _, v := range m {
-		n += v
-	}
-	return n
 }
 
 // unityTitle titles st, the story of v, a Unity build's, as an app's

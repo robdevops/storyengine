@@ -1606,7 +1606,7 @@ func TestPlainPick(t *testing.T) {
 	}
 	// An emoji typed that isn't what the choice says is told apart from it.
 	c := story.Link{Text: "👍", Reply: "🎉"}
-	if saysText(c) || typedReply(c, "👍", false) != "🎉" || typedReply(c, "🎉", false) != "" {
+	if saysText(c) || typedReply(c, "👍") != "🎉" || typedReply(c, "🎉") != "" {
 		t.Error("an emoji reply isn't told from the emoji typed")
 	}
 }
@@ -2422,14 +2422,12 @@ func TestReloadDiscovery(t *testing.T) {
 
 func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 	const message = "Meet me. Bring the key."
-	const first = "Meet me."
-	const second = "Bring the key."
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "reply", ":: StorySettings\nplayer speaker: me\n\n:: Start\nReady?\n"+
 		"<<choice [[Wait outside^I’ll wait outside.|Wait]]>>\n"+
-		"<<choice [[Send a note^"+first+"\x1f1\x1f"+message+"|Send]]>>\n"+
+		"<<choice [[Send a note^"+message+"|Send]]>>\n"+
 		":: Wait\nAlice waits outside.\n"+
-		":: Send\n<me>"+second+"</me>\nSee you there.\n")
+		":: Send\nSee you there.\n")
 	r.restart(map[string]string{"STORY_KEYBOARD": "outgoing"})
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Buttons, ctx.Keyboard = "telegram", true, true

@@ -292,7 +292,7 @@ func TestSlimLeftOutChosen(t *testing.T) {
 		want []string // kept files that must be noted when left out
 	}{
 		{filepath.Join(root, "ink", "g.apk"), []string{"assets/x/strings/strings-en.json", "assets/x/pics/sun.xnb", "assets/x/faces/moon.xnb", "assets/x/pics/beach.xnb", "assets/x/audio/en/hello_1.mp3", "assets/x/data/places.json"}},
-		{filepath.Join(root, "unity", "game.zip"), []string{data + "Managed/Assembly-CSharp.dll", data + "Managed/UnityEngine.CoreModule.dll", data + "Managed/UnityEngine.UI.dll", data + "globalgamemanagers", data + "level0", data + "level1"}},
+		{filepath.Join(root, "unity", "game.zip"), []string{data + "Managed/Assembly-CSharp.dll", data + "Managed/UnityEngine.CoreModule.dll", data + "globalgamemanagers", data + "level0", data + "level1"}},
 	} {
 		made := filepath.Join(t.TempDir(), "g.slim.zip")
 		if out, code := slimOut(c.src, "-o", made); code != 0 {

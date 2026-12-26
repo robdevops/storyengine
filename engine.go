@@ -122,7 +122,6 @@ func (s *server) engineEnterLocked(st *story.Story, p *play, name string, m *map
 		p.Vars = story.Vars{}
 	}
 	p.Visits = nil
-	p.PictureOffer, p.PictureNotices = nil, nil
 	p.Passage, p.Previous = t.Place, ""
 	s.applyRenderLocked(st, p, m, t.Result)
 	return nil

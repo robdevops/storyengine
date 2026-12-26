@@ -18,7 +18,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -28,8 +27,6 @@ import (
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/crunch/crunchtest"
-	"github.com/robdevops/storyengine/internal/fungus"
-	"github.com/robdevops/storyengine/internal/fungus/fungustest"
 	"github.com/robdevops/storyengine/internal/il2cpp"
 	"github.com/robdevops/storyengine/internal/il2cpp/il2cpptest"
 	"github.com/robdevops/storyengine/internal/scenecanvas"
@@ -37,67 +34,11 @@ import (
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
 	"github.com/robdevops/storyengine/internal/unity/unitytest"
-	"github.com/robdevops/storyengine/story"
 )
 
 // gardenData is the garden game's data folder, named after the game:
 // Alice at the Gate.
 const gardenData = "Alice at the Gate_Data"
-
-// gardenScenes are the garden game's scenes: a title with no flowchart,
-// and the garden. Alice says hello, Bob can ring a bell, open the gate
-// and get a postcard, whose taking sends the chain's first message:
-// Alice's thanks, a save, a sweep of the saves that keeps the medals, a
-// medal, then the title scene again, an ending. The postcard's picture
-// is the bottom right quarter of a crunched texture, all of it lime.
-func gardenScenes() []*fungustest.Scene { return gardenScenesStreamed("") }
-
-// gardenScenesStreamed is gardenScenes, the postcard's texture's pixels
-// streamed from the start of the resource file stream if it isn't "":
-// gardenCard's bytes.
-func gardenScenesStreamed(stream string) []*fungustest.Scene {
-	const on, str = 2, 5
-	title := &fungustest.Scene{Path: "Assets/Title.unity"}
-	title.Object("Title", true)
-	s := &fungustest.Scene{Path: "Assets/Garden.unity"}
-	fc := s.Object("Garden", true)
-	visits := s.Add(fc, "Fungus", "IntegerVariable", fungustest.IntVar(0, "visits", 1))
-	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart(visits))
-	start := s.Add(fc, "Fungus", "Block", nil)
-	gate := s.Add(fc, "Fungus", "Block", nil)
-	card := s.Add(fc, "Fungus", "Block", nil)
-	ring := s.Add(fc, "Fungus", "Block", nil)
-	enabled := s.Add(fc, "Fungus", "FlowchartEnabled", fungustest.Handler(start))
-	onCard := s.Add(fc, "Fungus", "MessageReceived", fungustest.Message(card, fungustest.ChainPrefix+"1"))
-	onRing := s.Add(fc, "Fungus", "MessageReceived", fungustest.Message(ring, "ring"))
-	hello := s.Add(fc, "Garden", "AliceSays", fungustest.Say(1, 0, "Hello, Bob.", false))
-	think := s.Add(fc, "Garden", "BobThinks", fungustest.Say(2, 0, "It rings softly.", false))
-	menu := s.Add(fc, "Fungus", "Menu", fungustest.Menu(3, 0, "Open the gate", gate, false))
-	open := s.Add(fc, "Fungus", "Say", fungustest.Say(4, 0, "I open the gate.", false))
-	pixels := unitytest.Texture{Name: "card", Width: 8, Height: 8, Format: crunch.DXT1Crunched, Data: gardenCard()}
-	if stream != "" {
-		pixels.Data, pixels.Stream, pixels.Size = nil, stream, uint32(len(gardenCard()))
-	}
-	tex := s.Raw(unity.ClassTexture2D, pixels.Bytes())
-	sprite := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "card", Rect: [4]float32{4, 0, 4, 4},
-		TextureRect: [4]float32{4, 0, 4, 4}, Texture: fungustest.Ref(tex)}.Bytes())
-	post := s.Add(fc, "Garden", "Postcard", fungustest.Picture(5, 0, sprite, "A card for you.", false))
-	thanks := s.Add(fc, "Garden", "AliceSays", fungustest.Say(6, 0, "That was my first card.", false))
-	save := s.Add(fc, "Fungus", "SaveVariable", fungustest.SaveVariable(7, 0, fungustest.MedalKey, visits))
-	sweep := s.Add(fc, "Garden", "Sweep", fungustest.Command(8, 0))
-	medal := s.Add(fc, "Garden", "Medal", fungustest.Medal(9, 0, 2))
-	home := s.Add(fc, "Garden", "Path", fungustest.Path(10, 0, "Title"))
-	s.Replace(start, fungustest.Block(20, "Start", enabled, hello))
-	s.Replace(ring, fungustest.Block(21, "Ring", onRing, think, menu))
-	s.Replace(gate, fungustest.Block(22, "Gate", 0, open, post))
-	s.Replace(card, fungustest.Block(23, "Card", onCard, thanks, save, sweep, medal, home))
-	s.Dialog("AliceBox", "Alice")
-	s.Dialog("ThoughtBox", "")
-	bell := s.Add(s.Object("Bell", true), "Garden", "Bell", fungustest.Bell(0))
-	s.AddTo(s.Object("Bell button", true), fungustest.UI, "UnityEngine.UI", "Button", true,
-		fungustest.Event(fungustest.Call{Target: bell, Method: "Ring", Mode: str, Arg: "ring", State: on}))
-	return []*fungustest.Scene{title, s}
-}
 
 // gardenCard is the postcard's texture's pixels, crunched.
 func gardenCard() []byte { return crunchtest.Encode(8, 8, false, quarters()) }
@@ -174,20 +115,6 @@ func near(a color.Color, c color.NRGBA) bool {
 	return true
 }
 
-// gardenFiles is the garden game's build, by path from the folder its
-// data folder is in, as a computer's game has it: loose files, and its
-// code in Managed/.
-func gardenFiles() map[string][]byte {
-	files := map[string][]byte{"Alice at the Gate.x86_64": []byte("ELF")}
-	for name, b := range fungustest.Build(gardenScenes()...) {
-		files[gardenData+"/"+name] = b
-	}
-	for name, b := range fungustest.Assemblies() {
-		files[gardenData+"/Managed/"+name+".dll"] = b
-	}
-	return files
-}
-
 // writeTree writes files, by slash-separated path, under dir.
 func writeTree(t *testing.T, dir string, files map[string][]byte) {
 	t.Helper()
@@ -227,92 +154,10 @@ func zipTree(t *testing.T, top string, files map[string][]byte, deflate bool) []
 	return b.Bytes()
 }
 
-// TestUnityRules: what the garden's own commands do is found from their
-// code alone: the pictures, which of them start a chain once taken, the
-// chain sent again, the wipe and what it keeps, the scene load, the
-// achievement, the dialog boxes the Say commands show lines in, and the
-// game objects commands set active: a lamp's own, behind a null test,
-// and a curtain's, by a closure once its tween ends; not a torch's,
-// found by name, a switch's, by a bool it has, a beacon's, set after it
-// goes on, a flare's, set only if its bool is, a fader's, whose block
-// goes on at once unless it waits, a lantern's, whose delegate a helper
-// makes before the lantern goes on itself, a swap's, whose field its
-// code sets first, nor a toggle's, set in both arms of an if.
-func TestUnityRules(t *testing.T) {
-	b, err := unity.OpenBuild(fungustest.Build(gardenScenes()...))
-	if err != nil {
-		t.Fatal(err)
-	}
-	d, err := fungustest.Domain()
-	if err != nil {
-		t.Fatal(err)
-	}
-	g, err := fungus.Read(b, layout.CLR(d), d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Use every command class once, so each rule is looked for.
-	extra := []string{"Garden.Photo", "Garden.Doorbell", "Fungus.LoadVariable",
-		"Garden.Lamp", "Garden.Curtain", "Garden.Torch", "Garden.Switch", "Garden.Beacon", "Garden.Flare",
-		"Garden.Fader", "Garden.Lantern", "Garden.Swap", "Garden.Toggle"}
-	blk := g.Scenes[1].Flowcharts[0].Blocks[0]
-	for _, c := range extra {
-		blk.Commands = append(blk.Commands, &fungus.Cmd{Class: c, Asm: fungustest.Game, Base: []string{"Fungus.Command"}})
-	}
-	o, notes := unityRules(d, g)
-	chain := story.FungusChain{Prefix: fungustest.ChainPrefix, Key: fungustest.ChainKey}
-	taken := chain
-	taken.Add, taken.AtEnd, taken.Final = 1, true, "last"
-	for what, ok := range map[string]bool{
-		"pictures": maps.Equal(o.Pictures, map[string]story.FungusPicture{
-			"Garden.Postcard": {Sprite: "card", Text: "note", Final: "last"}, "Garden.Photo": {Sprite: "photo", Text: "caption"}}),
-		"chains": maps.Equal(o.Chains, map[string]story.FungusChain{"Garden.Doorbell": chain, "Garden.Postcard": taken}),
-		"takes": len(o.Takes) == 1 && slices.Equal(o.Takes["Garden.Postcard"],
-			[]story.FungusSave{{Key: fungustest.TakenKey, From: fungustest.HourKey}}),
-		"wipes":        len(o.Wipes) == 1 && slices.Equal(o.Wipes["Garden.Sweep"], []string{fungustest.MedalKey}),
-		"scene loads":  maps.Equal(o.SceneLoads, map[string]string{"Garden.Path": "scene"}),
-		"achievements": maps.Equal(o.Achievements, map[string]string{"Garden.Medal": "kind"}),
-		"dialogs": o.Speakers == nil && o.Player == "" && maps.Equal(o.Dialogs, map[string]story.FungusDialog{
-			"Garden.AliceSays": {Named: true, Name: "Alice"}, "Garden.BobThinks": {}}),
-		"name texts": len(o.NameTexts) == 1 && len(o.NameTexts["Garden.AliceSays"]) == 1,
-		"runs": maps.Equal(o.Runs, map[string]story.FungusRun{
-			"Garden.Keeper::Close": {Params: 1, Block: "Gate", BlockArg: -1, Stops: true},
-			"Garden.Keeper::Open":  {Params: 2, BlockArg: 1}}),
-		"actives": len(o.Actives) == 2 && slices.Equal(o.Actives["Garden.Lamp"], []story.FungusActive{{Field: "light", On: true}}) &&
-			slices.Equal(o.Actives["Garden.Curtain"], []story.FungusActive{{Field: "shut"}, {Field: "show", On: true}}),
-		"no HasKey": !o.LoadHasKey,
-	} {
-		if !ok {
-			t.Errorf("%s: %+v", what, o)
-		}
-	}
-	if want := "derived from its commands' code: 2 picture commands, 1 scene load, 1 save wipe, 1 saved key a wipe keeps, " +
-		"kept across playthroughs, 1 message chain, 1 picture whose taking sends a chain's next message, " +
-		"1 number saved as a taken picture's chain goes on, 1 achievement command, each id an ending, " +
-		"2 commands that set their own fields' game objects active or inactive, played as SetActive, " +
-		"2 methods that start a block, played as a Call where InvokeMethod calls them"; !slices.Contains(notes, want) {
-		t.Errorf("notes %q", notes)
-	}
-
-	if want := "derived speakers' dialogs: 2 of 3 Say commands, by their code, 1 showing a name"; !slices.Contains(notes, want) {
-		t.Errorf("notes %q", notes)
-	}
-
-	// With no dialog box in its scenes, none is known.
-	for _, s := range g.Scenes {
-		s.Dialogs = nil
-	}
-	if o, _ := unityRules(d, g); o.Dialogs != nil {
-		t.Errorf("dialogs with no box: %+v", o.Dialogs)
-	}
-}
-
 // TestUnityFolder: a Unity build in a game's folder is its story, in
-// English, titled by its product name: Alice says hello, the bell is
-// offered while no choice is, Bob's thought is posted as one, the choice
-// is answered with his own line, the taken postcard is posted with its
-// picture and its chain goes on, and the medal's ending is reached. The medals,
-// which the sweep keeps, are remembered across playthroughs.
+// English, titled by its product name: Alice says hello, the reader's
+// one answer is offered, and taken the postcard is posted with its
+// picture, and the end is reached.
 func TestUnityFolder(t *testing.T) {
 	r := newRig(t, nil)
 	writeTree(t, filepath.Join(r.dir, "stories", "garden", "build"), gardenFiles())
@@ -321,14 +166,13 @@ func TestUnityFolder(t *testing.T) {
 	if st == nil {
 		t.Fatalf("stories %q\n%s", storyIDs(r), r.logs)
 	}
-	if st.Title != "Alice at the Gate" || len(st.Endings()) != 1 || !slices.Equal(st.Kept, []string{"pp_" + fungustest.MedalKey}) {
-		t.Errorf("title %q, endings %q, kept %q", st.Title, st.Endings(), st.Kept)
+	if st.Title != "Alice at the Gate" {
+		t.Errorf("title %q", st.Title)
 	}
 	r.story("garden_en", aliceDM, alice, false)
 	steps := []struct{ pick, want string }{
-		{"", "**Alice:** Hello, Bob.\n\na. _ring_"},
-		{"1", "_[It rings softly.]_\n\na. _Open the gate_"},
-		{"1", "**You**: I open the gate.|[*.jpg image/jpeg] **Alice:** A card for you.|**Alice:** That was my first card.|— The End —"},
+		{"", "**Alice:** Hello, Bob.|_[command unlocked: /story profile shows your contacts]_\n\na. _I open the gate._"},
+		{"1", "[*.jpg image/jpeg] **Alice:**|_[command unlocked: /story evidence shows what you've been sent]_|**Alice:** A card for you.|— The End —"},
 	}
 	var card []byte
 	for _, s := range steps {
@@ -355,9 +199,6 @@ func TestUnityFolder(t *testing.T) {
 	if m := jpegOf(t, card); !solid(m, 4, 4, color.NRGBA{0, 255, 0, 255}) {
 		t.Errorf("the card's picture is %v, not the lime quarter", m.Bounds())
 	}
-	if k := r.chatState(aliceDM).Kept["garden_en"]; story.Format(k["pp_"+fungustest.MedalKey]) != "1" {
-		t.Errorf("kept %v", k)
-	}
 }
 
 // TestUnityZip: a Unity build zipped, in a game's folder or dropped into
@@ -380,16 +221,15 @@ func TestUnityZip(t *testing.T) {
 	}
 	for _, id := range []string{"alice-at-the-gate_en", "garden_en"} {
 		st := r.s.stories[id]
-		if st.Title != "Alice at the Gate" || len(st.Passages) < 5 {
-			t.Errorf("%s: %q, %d passages", id, st.Title, len(st.Passages))
+		if st.Title != "Alice at the Gate" || !strings.Contains(inkLines(t, st, 0), "A card for you.") {
+			t.Errorf("%s: %q", id, st.Title)
 		}
 		// The postcard's picture is read from the zip.
-		var name string
-		for _, p := range st.Passages {
-			if _, rest, ok := strings.Cut(p.Body, "<<img "); ok {
-				name, _, _ = strings.Cut(rest, ">>")
-			}
+		names := st.Imgs()
+		if len(names) != 1 {
+			t.Fatalf("%s: pictures %q", id, names)
 		}
+		name := names[0]
 		b, err := st.Picture.Open(name)
 		if err != nil {
 			t.Fatalf("%s: picture %q: %v", id, name, err)
@@ -401,7 +241,7 @@ func TestUnityZip(t *testing.T) {
 }
 
 // TestUnityCheck: storyengine check reads a build in a folder and in a
-// zip, and tells what it derived and left out in counts; a zip that is
+// zip, with no picture left out; a zip that is
 // neither an app nor a build is still no story.
 func TestUnityCheck(t *testing.T) {
 	root := t.TempDir()
@@ -415,11 +255,6 @@ func TestUnityCheck(t *testing.T) {
 		code := checkFiles([]string{"-v", c.arg}, &out)
 		if want := c.label + ": ok, "; code != 0 || !strings.Contains(out.String(), want) || strings.Contains(out.String(), "picture") {
 			t.Errorf("%s: %d, no %q in, or pictures left out\n%s", c.arg, code, want, out.String())
-		}
-		out.Reset()
-		checkFiles([]string{"-vv", c.arg}, &out)
-		if !strings.Contains(out.String(), "derived from its commands' code: ") {
-			t.Errorf("%s -v:\n%s", c.arg, out.String())
 		}
 	}
 	// A fix file beside a build is read, and check says so.
@@ -545,7 +380,7 @@ func TestUnityPicture(t *testing.T) {
 	}
 	crn := crunchtest.Encode(8, 8, true, dxt5)
 
-	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	s := &unitytest.Scene{Path: "Assets/Pictures.unity"}
 	inData := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: 4, Height: 2, Format: crunch.RGBA32, Data: rgba}.Bytes())
 	streamed := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "b", Width: 8, Height: 8, Format: crunch.DXT5Crunched,
 		Stream: "pictures.resS", Offset: 3, Size: uint32(len(crn))}.Bytes())
@@ -553,18 +388,17 @@ func TestUnityPicture(t *testing.T) {
 		Stream: "pictures.resS", Offset: 4, Size: uint32(len(crn))}.Bytes())
 	bad := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "d", Width: 4, Height: 4, Format: crunch.DXT5Crunched, Data: []byte("Bob")}.Bytes())
 	sprite := func(tex int64, r [4]float32) string {
-		id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+		id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: unitytest.Ref{Path: tex}}.Bytes())
 		return fmt.Sprintf("level0/0/%d.png", id)
 	}
 	top := sprite(inData, [4]float32{1, 1, 2, 1})
-	bottom := sprite(inData, [4]float32{1, 0, 2, 1})
 	turned := func(by string) string { return strings.TrimSuffix(top, ".png") + "@" + by + ".png" }
 	topLeft := sprite(streamed, [4]float32{0, 4, 4, 4})
 	broken := []string{sprite(pastEnd, [4]float32{0, 0, 8, 8}), sprite(bad, [4]float32{0, 0, 4, 4}),
 		"level0/0/999.png", "level9/0/1.png", "level0/x/1.png", "picture.png", turned("4"), turned("x")}
 
 	files := map[string][]byte{"pictures.resS": append([]byte("Bob"), crn...)}
-	for name, b := range fungustest.Build(s) {
+	for name, b := range unitytest.Build(s) {
 		files[name] = b
 	}
 	dir := t.TempDir()
@@ -589,46 +423,6 @@ func TestUnityPicture(t *testing.T) {
 		if !solid(m, want.w, want.h, want.c) {
 			t.Errorf("%s: %v, %v", name, m.Bounds(), m.At(0, 0))
 		}
-	}
-	foreground, err := strconv.ParseInt(strings.TrimSuffix(path.Base(bottom), ".png"), 10, 64)
-	if err != nil {
-		t.Fatal(err)
-	}
-	background, err := strconv.ParseInt(strings.TrimSuffix(path.Base(top), ".png"), 10, 64)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sprites := map[int64]unity.PPtr{1: {PathID: background}, 2: {PathID: foreground}}
-	scene := &fungus.Scene{File: "level0", UISprites: sprites,
-		ArtParents: map[int64][]int64{2: {1}},
-		ArtRects: map[int64]unity.UIRect{
-			1: {Size: [2]float32{2, 1}},
-			2: {AnchorMin: [2]float32{0.5, 0}, AnchorMax: [2]float32{0.5, 0}, Size: [2]float32{1, 1}, Scale: [3]float32{1, 1, 1}},
-		}}
-	layered, err := unityPicture(dir, unityViewPictureName(scene, 2))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// A JPEG shares a pixel's colour with its neighbours', so the
-	// composite is the JPEG of the backdrop's blue on the left and the
-	// sprite's red on the right.
-	drawn := image.NewNRGBA(image.Rect(0, 0, 2, 1))
-	drawn.Set(0, 0, color.NRGBA{0, 0, 255, 255})
-	drawn.Set(1, 0, color.NRGBA{255, 0, 0, 255})
-	b, err := fitPicture(drawn, maxPicture)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, want := jpegOf(t, layered), jpegOf(t, b)
-	if m.Bounds() != image.Rect(0, 0, 2, 1) || !near(m.At(0, 0), color.NRGBAModel.Convert(want.At(0, 0)).(color.NRGBA)) ||
-		!near(m.At(1, 0), color.NRGBAModel.Convert(want.At(1, 0)).(color.NRGBA)) {
-		t.Fatalf("unexpected composite: %v, %v, %v", m.Bounds(), m.At(0, 0), m.At(1, 0))
-	}
-	scene.UISprites[3] = sprites[2]
-	scene.ArtParents[3] = []int64{1}
-	scene.ArtRects[3] = unity.UIRect{Size: [2]float32{1, 1}, Scale: [3]float32{1, 1, 1}}
-	if unityViewPictureName(scene, 2) == unityViewPictureName(scene, 3) {
-		t.Fatal("reused sprites lost their individual placements")
 	}
 	for _, name := range broken {
 		if _, err := unityPicture(dir, name); err == nil {
@@ -659,12 +453,12 @@ func TestUnityPictureFits(t *testing.T) {
 	for i := 3; i < len(px); i += 4 {
 		px[i] = 128
 	}
-	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	s := &unitytest.Scene{Path: "Assets/Pictures.unity"}
 	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: px}.Bytes())
 	r := [4]float32{0, 0, w, h}
-	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: unitytest.Ref{Path: tex}}.Bytes())
 	dir := t.TempDir()
-	writeTree(t, dir, fungustest.Build(s))
+	writeTree(t, dir, unitytest.Build(s))
 	b, err := unityPicture(dir, fmt.Sprintf("level0/0/%d.png", id))
 	if err != nil {
 		t.Fatal(err)
@@ -679,12 +473,12 @@ func TestUnityPictureFits(t *testing.T) {
 // zip of split APKs, its files stored or compressed.
 func TestUnityPictureSplit(t *testing.T) {
 	const w, h = 8, 4
-	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	s := &unitytest.Scene{Path: "Assets/Pictures.unity"}
 	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: noise(w, h)}.Bytes())
 	r := [4]float32{0, 0, w, h}
-	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: unitytest.Ref{Path: tex}}.Bytes())
 	files := map[string][]byte{"AndroidManifest.xml": []byte("x")}
-	for name, b := range fungustest.Build(s) {
+	for name, b := range unitytest.Build(s) {
 		files[glueAndroid+"/"+name] = b
 	}
 	for _, deflate := range []bool{true, false} {
@@ -846,15 +640,15 @@ func TestUnityPictureCrop(t *testing.T) {
 		edge[4*((h-1)*w+x)+3] = 0
 	}
 	inside[4*(h/2*w+w/2)+3] = 0
-	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	s := &unitytest.Scene{Path: "Assets/Pictures.unity"}
 	r := [4]float32{0, 0, w, h}
 	ids := map[string]int64{}
 	for name, px := range map[string][]byte{"edge": edge, "inside": inside} {
 		tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: name, Width: w, Height: h, Format: crunch.RGBA32, Data: px}.Bytes())
-		ids[name] = s.Raw(unity.ClassSprite, unitytest.Sprite{Name: name, Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+		ids[name] = s.Raw(unity.ClassSprite, unitytest.Sprite{Name: name, Rect: r, TextureRect: r, Texture: unitytest.Ref{Path: tex}}.Bytes())
 	}
 	dir := t.TempDir()
-	writeTree(t, dir, fungustest.Build(s))
+	writeTree(t, dir, unitytest.Build(s))
 	b, err := unityPicture(dir, fmt.Sprintf("level0/0/%d.png", ids["edge"]))
 	if err != nil {
 		t.Fatal(err)
@@ -881,17 +675,17 @@ func TestUnityPictureCrop(t *testing.T) {
 func TestUnityPictureForms(t *testing.T) {
 	const w, h = 64, 64
 	pix := noise(w, h)
-	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	s := &unitytest.Scene{Path: "Assets/Pictures.unity"}
 	inData := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: pix}.Bytes())
 	streamed := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "b", Width: w, Height: h, Format: crunch.RGBA32,
 		Stream: "pictures.resS", Offset: 3, Size: uint32(len(pix))}.Bytes())
 	r := [4]float32{8, 8, 32, 16}
 	var names []string
 	for _, tex := range []int64{inData, streamed} {
-		id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+		id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: unitytest.Ref{Path: tex}}.Bytes())
 		names = append(names, fmt.Sprintf("level0/0/%d.png", id))
 	}
-	loose := fungustest.Build(s)
+	loose := unitytest.Build(s)
 	resS := append([]byte("Bob"), pix...)
 	folder := map[string][]byte{"pictures.resS": resS}
 	maps.Copy(folder, loose)
@@ -1019,12 +813,12 @@ func TestUnityPictureSide(t *testing.T) {
 	for range w * h {
 		px = append(px, 0, 128, 0, 255)
 	}
-	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	s := &unitytest.Scene{Path: "Assets/Pictures.unity"}
 	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: px}.Bytes())
 	r := [4]float32{0, 0, w, h}
-	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: unitytest.Ref{Path: tex}}.Bytes())
 	dir := t.TempDir()
-	writeTree(t, dir, fungustest.Build(s))
+	writeTree(t, dir, unitytest.Build(s))
 	b, err := unityPicture(dir, fmt.Sprintf("level0/0/%d.png", id))
 	if err != nil {
 		t.Fatal(err)
@@ -1038,7 +832,7 @@ func TestUnityPictureSide(t *testing.T) {
 // not into memory, so one over the limit of what is read whole still
 // plays; a compressed one over it doesn't.
 func TestUnityBounded(t *testing.T) {
-	fs := fungustest.Build(gardenScenes()...)
+	fs := gardenBuilt(gardenGraph(""))
 	var bundle unitytest.Bundle
 	bundle.Modes = []uint16{0}
 	for _, name := range slices.Sorted(maps.Keys(fs)) {
@@ -1046,8 +840,8 @@ func TestUnityBounded(t *testing.T) {
 	}
 	bundle.Add("filler.resS", make([]byte, 3<<20), false)
 	files := map[string][]byte{gardenData + "/data.unity3d": bundle.Bytes()}
-	for name, b := range fungustest.Assemblies() {
-		files[gardenData+"/Managed/"+name+".dll"] = b
+	for name, b := range gardenCode() {
+		files[gardenData+"/Managed/"+name] = b
 	}
 	defer func(n uint64) { maxEntry = n }(maxEntry)
 	maxEntry = 1 << 20
@@ -1060,7 +854,7 @@ func TestUnityBounded(t *testing.T) {
 			t.Fatalf("variants %+v", vs)
 		}
 		st, err := readVariant(vs[0])
-		if deflate != (err != nil) || !deflate && len(st.Passages) < 5 {
+		if deflate != (err != nil) || !deflate && !strings.Contains(inkLines(t, st, 0), "A card for you.") {
 			t.Errorf("compressed %v: %v", deflate, err)
 		}
 	}
@@ -1113,61 +907,6 @@ func TestUnityZipSizes(t *testing.T) {
 	}
 	if v := unityVariant("/stories/garden/_Data", "garden"); v.title != "garden" {
 		t.Errorf("title %q", v.title)
-	}
-}
-
-func TestPictureOfferDerivedFromClickHandlers(t *testing.T) {
-	d, err := fungustest.Domain()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := func(name string) *clr.Type {
-		t.Helper()
-		c, ok := d.Lookup(fungustest.Game, "Garden", name)
-		if !ok {
-			t.Fatalf("missing synthetic %s command", name)
-		}
-		return c
-	}
-	open := fungus.Click{Class: "Garden.ParcelDesk", Asm: fungustest.Game, Method: "OpenParcel"}
-	close := fungus.Click{Class: "Garden.ParcelDesk", Asm: fungustest.Game, Method: "CloseParcel"}
-	scene := &fungus.Scene{Clicks: []fungus.Click{open, close}}
-	game := &fungus.Game{Scenes: []*fungus.Scene{scene}}
-	offer, _ := pictureOfferIn(game, cmd("Parcel"))
-	postcard, _ := pictureOfferIn(game, cmd("Postcard"))
-	if !offer || postcard {
-		t.Fatal("expected only the command with a choice to offer its picture")
-	}
-	scene.Clicks = []fungus.Click{open}
-	if offer, _ := pictureOfferIn(game, cmd("Parcel")); offer {
-		t.Fatal("one click handler should not imply a choice")
-	}
-}
-
-func TestUnityCompositeReplacesAdjacentBackdrop(t *testing.T) {
-	const background = "scene/8/95.png"
-	const composite = "scene/8/96~8~95~0~0~1000000~1000000.png"
-	result := story.Result{
-		Lines:    []string{"", "", "Alice opened the door."},
-		Pictures: map[int]string{0: background, 1: composite},
-		Beats:    []time.Duration{0, 2 * time.Second},
-	}
-	lines := playLines(result)
-	if len(lines) != 2 {
-		t.Fatalf("expected one image and narration, got %d lines", len(lines))
-	}
-	_, _, picture := lineParts(lines[0])
-	if _, beat := lineBeat(lines[0]); picture != composite || beat != 2*time.Second {
-		t.Fatalf("the finished reveal lost its composite or timing")
-	}
-	result.Lines[0] = "Alice was waiting."
-	if len(playLines(result)) != 3 {
-		t.Fatal("a backdrop with narration was removed")
-	}
-	result.Lines[0] = ""
-	result.Pictures[0] = "other/8/95.png"
-	if len(playLines(result)) != 3 {
-		t.Fatal("a different scene's picture was removed")
 	}
 }
 
@@ -1543,18 +1282,17 @@ func TestUnityOpenRoot(t *testing.T) {
 }
 
 // TestUnityMonoKept: a build with .NET code is read as before, its
-// IL2CPP files never opened: a Fungus build with no flowchart gives the
-// error it gave, and one of SceneCanvas graphs, which no reader of .NET
-// code reads, is read as SceneCanvas graphs.
+// IL2CPP files never opened: one with no story storyengine knows says
+// so, and one of SceneCanvas graphs is read as they are.
 func TestUnityMonoKept(t *testing.T) {
 	root := t.TempDir()
-	title := &fungustest.Scene{Path: "Assets/Title.unity"}
-	title.Object("Title", true)
+	title := &unitytest.Scene{Path: "Assets/Title.unity"}
+	title.Raw(unity.ClassGameObject, unitytest.GameObject("Title"))
 	files := map[string][]byte{gardenData + "/Managed/Metadata/global-metadata.dat": []byte("meta"), "GameAssembly.so": []byte("ELF")}
-	for name, b := range fungustest.Build(title) {
+	for name, b := range unitytest.Build(title) {
 		files[gardenData+"/"+name] = b
 	}
-	for name, b := range fungustest.Assemblies() {
+	for name, b := range sct.Assemblies() {
 		files[gardenData+"/Managed/"+name+".dll"] = b
 	}
 	writeTree(t, root, map[string][]byte{"title.zip": zipTree(t, "Title", files, false)})
@@ -1562,8 +1300,8 @@ func TestUnityMonoKept(t *testing.T) {
 	stop := traceUnityStart(p)
 	_, err := readUnity(variant{unity: p + "!Title/" + gardenData})
 	traced := stop()
-	if err == nil || err.Error() != "not a Fungus game, so storyengine can't read its story" {
-		t.Errorf("no flowchart: %v", err)
+	if !errors.Is(err, errNoUnityStory) {
+		t.Errorf("no story: %v", err)
 	}
 	if len(traced) == 0 || traced["Title/"+gardenData+"/Managed/Metadata/global-metadata.dat"] || traced["Title/GameAssembly.so"] {
 		t.Errorf("traced %v", traced)
