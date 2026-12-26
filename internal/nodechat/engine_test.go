@@ -285,7 +285,27 @@ func TestPuzzles(t *testing.T) {
 	enginetest.Conformance(t, e, enginetest.Options{Seeds: 5})
 }
 
-// TestShows: what a side scene shows is posted in its place. Of several
+// TestSoundWords: each of storyengine's own words for a scene's sounds is
+// there in every language, with what is put into it.
+func TestSoundWords(t *testing.T) {
+	all := map[string][]string{"any": anySound, "tape": tapeWords, "quote": quoteWords}
+	maps.Copy(all, soundWords)
+	for k, l := range all {
+		if len(l) != len(spotLangs) || slices.Contains(l, "") {
+			t.Errorf("%s: %q", k, l)
+		}
+		for _, w := range l {
+			for _, part := range map[string][]string{"tape": {"{0}", "{1}"}, "quote": {"%s"}}[k] {
+				if strings.Count(w, part) != 1 {
+					t.Errorf("%s: %q", k, w)
+				}
+			}
+		}
+	}
+}
+
+// TestShows: what a side scene shows is posted in its place: a tape with
+// its sound and words, a sound without words as a description. Of several
 // views to look at each shows its video as often as asked, the one that
 // counts goes on, and so does going on, with all that was left to find.
 func TestShows(t *testing.T) {
@@ -293,7 +313,7 @@ func TestShows(t *testing.T) {
 	g.ep.Contacts = map[string]Contact{"yard": {Class: "GenericContactSubStateWatcher"}}
 	views := []int{1, 2, 3}
 	g.add(1, starts("a"), 2)
-	g.add(1, Node{Kind: Callback, Flag: "yard", Arg: "note", Shows: []int{0}}, 3)
+	g.add(1, Node{Kind: Callback, Flag: "yard", Arg: "note", Shows: []int{0, 6, 7, 8}}, 3)
 	g.add(1, Node{Kind: Callback, Flag: "yard", Arg: "find", Shows: []int{4}, Views: views, View: 1}, 4)
 	g.add(1, Node{Kind: Callback, Flag: "yard", Arg: "more", Shows: []int{5}, Views: views, View: 2}, 5)
 	g.add(1, says(1, "Seen it."), 6)
@@ -302,6 +322,11 @@ func TestShows(t *testing.T) {
 	for _, v := range []string{"pond", "gate", "shed", "fox", "owl"} {
 		media = append(media, Media{Kind: MediaVideo, Files: map[string]File{"": {Video: v}}})
 	}
+	known := slices.Sorted(maps.Keys(soundWords))[0]
+	media = append(media, Media{Kind: MediaAudio, Clip: known, Files: map[string]File{"": {Sound: Pic{File: "a", ID: 2}}}},
+		Media{Kind: MediaAudio, Clip: "unknown", Files: map[string]File{"": {Sound: Pic{File: "a", ID: 3}}}},
+		Media{Kind: MediaAudio, Files: map[string]File{"": {Sound: Pic{File: "a", ID: 4}, Said: []Said{{Term: "Good night", To: 1}}}}})
+	lines := []string{"[Playing tape 1 of 2]\n[Bob: “Hello”]\n[“A door shuts”]", "[" + soundWords[known][0] + "]", "[A sound]", "[Playing tape 2 of 2]\n[“Good night”]"}
 	e, err := New(&Game{Episodes: []Episode{g.done()}, Media: media, People: []Person{{Ref: "al", Name: "Alice"}}},
 		Options{Text: func(s string) (string, bool) { return s, true }, Lang: "en", Video: func(f File) string { return f.Video }, Sound: func(Pic) string { return "clip.ogg" }})
 	if err != nil {
@@ -322,8 +347,8 @@ func TestShows(t *testing.T) {
 			}
 			got = append(got, strings.Join(l, " "))
 		}
-		if err != nil || !slices.Equal(r.Lines, []string{"[Recording: Bob: Hello]", "[A door shuts]"}) || len(r.Videos)+len(r.Audio) > 0 {
-			t.Fatalf("%q, videos %v, %v", r.Lines, r.Videos, err)
+		if err != nil || !slices.Equal(r.Lines, lines) || len(r.Videos) > 0 || !maps.Equal(r.Audio, map[int]string{0: "clip.ogg", 3: "clip.ogg"}) || len(r.System) != len(lines) {
+			t.Fatalf("%q, videos %v, sounds %v, %v", r.Lines, r.Videos, r.Audio, err)
 		}
 		for _, p := range strings.Fields(x.picks) {
 			if v := r.Views; v == nil || len(v.Clips) != 3 || v.Clips[1] != (story.Video{File: "gate", Text: viewText + "2"}) || v.Counts != 1 && v.Counts != 2 {

@@ -251,6 +251,9 @@ func TestSides(t *testing.T) {
 		}
 		return strings.Join(out, " ")
 	}
+	if horn := g.Episodes[1].Nodes[2].Shows; len(horn) != 1 || g.Media[horn[0]].Clip != nodechat.ClipKey("") {
+		t.Errorf("the horn's sound: %v", horn)
+	}
 	for i, want := range []string{"sound", "sound", "", "fox", ""} {
 		n := g.Episodes[1].Nodes[i+1]
 		views := ""

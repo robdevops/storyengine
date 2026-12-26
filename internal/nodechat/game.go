@@ -295,6 +295,7 @@ type Media struct {
 	Who   int
 	Title string // a term
 	Kind  MediaKind
+	Clip  string // the ClipKey of a sound that a side scene plays by itself
 	Head  string // a story's or link's headline, a term
 	Text  string // a story's text, a term, or a link's address
 	// Files are the package's in each language, "" for all.

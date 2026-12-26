@@ -715,7 +715,11 @@ func (s *side) clip(f *unity.SFile, p unity.PPtr) int {
 	if i, ok := s.r.media[key{g, o.PathID}]; ok {
 		return i
 	}
-	return s.keep(key{g, o.PathID}, Media{Who: -1, Kind: MediaAudio, Files: map[string]File{"": {Sound: pic(f, p)}}})
+	a, err := g.AudioClip(o)
+	if err != nil {
+		return -1
+	}
+	return s.keep(key{g, o.PathID}, Media{Who: -1, Kind: MediaAudio, Clip: ClipKey(a.Name), Files: map[string]File{"": {Sound: pic(f, p)}}})
 }
 
 // picture is the index of the picture p of f, a piece of media of its

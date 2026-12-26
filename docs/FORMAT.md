@@ -2635,14 +2635,17 @@ app's own sound.
 | anything drawn, dragged, searched for in a picture or timed | passed, with the line "Puzzle skipped." |
 
 **Side scenes.** Some chapters have scenes with their own screens: a folder
-of recordings, a live stream, sound from afar. Such a
-scene isn't played in a chat, but what it shows when the story comes to
-it is posted there: the words of its recordings, the sounds it plays
-once, and its videos. A recording found in a scene is no one's message, so
-its subtitles are posted in square brackets, in italics, and its sound
-isn't: as a voice message, it would look like one sent in the chat. They are found by following the events that
-the story raises through the scene's own objects; sounds that go round
-and round are left out. "Go on" at the cameras still posts what the story
+of recordings, a live stream, sound from afar. Such a scene isn't played in a chat, but what it shows when the story comes to
+it is posted there: its recordings, the sounds it plays once, and its
+videos. Nobody in the chat sent these, so they are posted as storyengine's
+own lines, in square brackets and italics, in the game's ten languages. A
+recording with words is one post: its sound, with a caption that says it is
+being played ("Playing tape 1 of 3") and has its words, quoted. For a
+sound without words, which would look like someone's voice message, a
+short description takes its place, like "A door opens"
+(`internal/nodechat/sounds.go`); "A sound" where it has none. All of them
+are found by following the events that the story raises through the
+scene's own objects; sounds that go round and round are left out. "Go on" at the cameras still posts what the story
 had to show at them. More is read from such scenes:
 
 - *Things to send on.* Where a scene waits for the reader to choose from
