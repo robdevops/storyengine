@@ -400,6 +400,13 @@ func TestWebChatPlays(t *testing.T) {
 	// an app's end marker is an ordinary line, which a translation changes
 	busy("over_en", "", "[chat Alice] / game_over / The tea is cold / [[On|Two]]")
 	files["busy-over_en.twee.fix.ko.json"] = `{"kind":"translation","fixes":[` + fixLine("T:Start#1", "game_over", "차가 식었다") + "," + fixLine("T:Start#2", "The tea is cold", "게임오버") + "]}"
+	// a translation can leave out a variable a line only shows, but nothing else, nor add one
+	busy("shown_en", "", "<<set $lamp to 'porch'>> / [chat Alice] / Alice: The <<$lamp>> lamp, $n times. / Alice: <<print $lamp>> and <<print $n + 40>> / Alice: <<$lamp>> again / Alice: <<if $lamp is 'porch'>>Out<<endif>> / [[On|Two]]")
+	files["busy-shown_en.twee.fix.fr.json"] = `{"kind":"translation","fixes":[` + strings.Join([]string{
+		fixLine("T:Start#2", "Alice: The <<$lamp>> lamp, $n times.", "Alice: La lampe, $n fois."),
+		fixLine("T:Start#3", "Alice: <<print $lamp>> and <<print $n + 40>>", "Alice: La lampe seule"),
+		fixLine("T:Start#4", "Alice: <<$lamp>> again", "Alice: Encore $n"),
+		fixLine("T:Start#5", "Alice: <<if $lamp is 'porch'>>Out<<endif>>", "Alice: Dehors")}, ",") + "]}"
 	// ink: a choice whose condition is a number with a point, translated; answers to variables that start as true and false
 	files["numbers_en.json"] = `{"inkVersion":21,"root":[["#","^format: chat","/#","^[chat Alice]","\n","^[ask yes Yes?]","\n","^[ask no No?]","\n","^Alice: ","ev",{"VAR?":"yes"},1,"+","out","/ev","^, ","ev",{"VAR?":"no"},"out","/ev","\n",{"->":"pick"},null],"done",` +
 		`{"pick":["ev","str","^No","/str",0.5,"/ev",{"*":".^.c-0","flg":5},"ev","str","^Yes","/str",1e-5,"/ev",{"*":".^.c-1","flg":5},{"c-0":["\n","end",null],"c-1":["\n","end",null]}],"global decl":["ev",true,{"VAR=":"yes"},false,{"VAR=":"no"},"/ev","end",null]}],"listDefs":{}}`

@@ -120,3 +120,29 @@ func TestShownVars(t *testing.T) {
 		}
 	}
 }
+
+// A line's code can leave out a variable it only shows, and nothing else.
+func TestCodeFits(t *testing.T) {
+	for _, c := range []struct {
+		was, text string
+		fits      bool
+	}{
+		{"The <<$lamp>> lamp, $n times.", "Die Lampe, $n Mal.", true},
+		{"The <<$lamp>> lamp, $n times.", "$n Mal <<$lamp>>.", true},
+		{"The <<print $lamp>> lamp.", "Die Lampe.", true},
+		{"<<if $a>>The <<$lamp>> lamp.<<endif>> $n", "<<if $a>>Die Lampe.<<endif>> $n", true},
+		{"The lamp.", "Die Lampe <<$lamp>>.", false},
+		{"$lamp", "$lamp $lamp", false},
+		{"<<$lamp>><<if $a>>On<<endif>>", "<<if $a>><<$lamp>> an<<endif>>", false},
+		{"<<print $n + 1>> lamps", "Lampen", false},
+		{"<<if $a>>On<<endif>>", "An", false},
+		{"[[On|Two]] | [[Off|Three]]", "[[An|Two]]", false},
+		{"<<set $n = 1>>On", "An", false},
+	} {
+		was, _ := LineCode(c.was, false)
+		text, _ := LineCode(c.text, false)
+		if CodeFits(was, text) != c.fits {
+			t.Errorf("%q %q, %q %q: not %v", c.was, was, c.text, text, c.fits)
+		}
+	}
+}

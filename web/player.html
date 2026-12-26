@@ -20579,7 +20579,13 @@ const CHATS = (() => {
       } else if (p.kind === "link") fixed(link(p.text));
       else for (const c of p.text.matchAll(IN_TEXT)) { if (c[0][0] === "$") run.push("print " + c[0]); else if (!(c[1] && STYLE.test(c[1]))) fixed(c[0]); }
     }
-    return out.concat(run.sort()).join("\n");
+    return out.concat(run.sort());
+  }
+  // Whether a line of code text can take the place of one of code was: the same, but that it can leave out a variable the line only shows (CodeFits).
+  function codeFits(was, text) {
+    let i = 0;
+    for (const c of was) { if (text[i] === c) i++; else if (!/^print \$[A-Za-z_][A-Za-z0-9_]*$/.test(c)) return false; }
+    return i === text.length;
   }
   // The variables a Twee story sets to words and only shows (ShownVars).
   function shownVars(doc) {
@@ -20633,7 +20639,7 @@ const CHATS = (() => {
       const ls = doc.lines.get(p);
       if (seen.has(id) || (TWEE_SPECIAL.has(p) && p !== "StoryTitle") || !ls || ls.length !== from.lines.get(p).length) continue;
       const line = doc.src[ls[n]], was = line.trim();
-      if (/[\r\n\x02-\x06\x1f]/.test(t) || t.startsWith("::") || t.startsWith("//") || chatCode(t)[0] !== chatCode(was)[0] || lineCode(was, words) !== lineCode(t, words)) continue;
+      if (/[\r\n\x02-\x06\x1f]/.test(t) || t.startsWith("::") || t.startsWith("//") || chatCode(t)[0] !== chatCode(was)[0] || !codeFits(lineCode(was, words), lineCode(t, words))) continue;
       doc.src[ls[n]] = line.replace(was, () => t); seen.add(id);
     }
     return doc.src.join("\n");

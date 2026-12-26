@@ -261,16 +261,17 @@ func (f *fixSet) applyTwee(fixes []fix) {
 }
 
 // sameLineCode reports whether text can take the place of was, a line of
-// a Twee passage: one line, its code the same, but for the words it sets
-// variables of shown to, which the story only shows. chat is whether it is
-// a chat story.
+// a Twee passage: one line, its code the same, but for a variable it only
+// shows, which text can leave out, and the words it sets variables of
+// shown to, which the story only shows. chat is whether it is a chat
+// story.
 func sameLineCode(was, text string, shown map[string]bool, chat bool) bool {
 	if strings.ContainsAny(text, "\r\n\x02\x03\x04\x05\x06") || strings.HasPrefix(text, "::") || strings.HasPrefix(text, "//") {
 		return false
 	}
 	a, _ := story.LineCodeShown(was, shown, chat)
 	b, _ := story.LineCodeShown(text, shown, chat)
-	return slices.Equal(a, b)
+	return story.CodeFits(a, b)
 }
 
 // stringsJSON is a JSON strings file of strs.

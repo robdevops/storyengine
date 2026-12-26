@@ -924,7 +924,7 @@ in a folder, not a zip, has none.
   change, and so can the string a `<<set $v = "tea">>` sets, if the
   story does nothing with `$v` but show it (`$v`, `<<$v>>` or
   `<<print $v>>`), never testing it; a variable or a `<<print>>` can move among the words between
-  other code, and `<i>`, `<b>`, `<em>`, `<strong>` and `<u>` anywhere.
+  other code, or a variable the line only shows be left out, and `<i>`, `<b>`, `<em>`, `<strong>` and `<u>` anywhere.
   `[[Garden]]` can become `[[Garten|Garden]]`.
   For a compiled-ink story's `T` id, `text` is the whole piece, one
   line: its speaker, `Alice =`, as it is, else it is skipped, as is a

@@ -238,6 +238,20 @@ func LineCodeShown(line string, shown map[string]bool, chat bool) (code []string
 	return code, words || said
 }
 
+// CodeFits reports whether a line of code text can take the place of one
+// of code was: the same, but that it can leave out a variable the line
+// only shows: its value can be a word in another language.
+func CodeFits(was, text []string) bool {
+	for _, c := range was {
+		if len(text) > 0 && text[0] == c {
+			text = text[1:]
+		} else if e, ok := strings.CutPrefix(c, "print "); !ok || !varOnly.MatchString(e) {
+			return false
+		}
+	}
+	return len(text) == 0
+}
+
 // codeInText is what is code in a line's text: a tag, a variable, or
 // the | between links.
 var codeInText = regexp.MustCompile(`</?([A-Za-z][A-Za-z0-9-]*)\s*/?>|\$[A-Za-z_][A-Za-z0-9_]*|\||\[\[|\]\]|<<|>>`)
