@@ -450,7 +450,7 @@ func (s *server) loadStories() error {
 		}
 		var ids []string
 		var sts []*story.Story
-		reads, hit := s.packageReads(vs, func() { s.reading(in, len(vs)) })
+		reads, hit := s.packageReads(vs, func() { s.reading(in) })
 		for i, v := range vs {
 			file := in + "/" + filepath.Base(v.file())
 			if !s.loadOne(files, file, v.id, func() read { return reads[i] }) {
@@ -468,7 +468,7 @@ func (s *server) loadStories() error {
 			}
 		}
 		shareTitle(ids, sts)
-		s.readIn(in, len(vs), began, hit)
+		s.readIn(in, len(vs), len(ids), began, hit)
 	}
 	apps := map[string]string{} // the game folder whose package each app is
 	for _, e := range entries {
@@ -2041,17 +2041,21 @@ func holdsGame(dir string) bool {
 	})
 }
 
-// reading tells the bot's log that a folder or package with n stories
-// is being read, not taken from the story cache, so that a slow read
-// shows which one it is on.
-func (s *server) reading(name string, n int) {
-	s.log.Log("info", fmt.Sprintf("%s: reading (%s)…", name, plural(n, "story", "stories")))
+// reading logs, for the bot, that reading a folder or package has begun,
+// the story cache having no copy, so that a slow one can be told. How
+// many stories it has is unknown until then.
+func (s *server) reading(name string) {
+	s.log.Log("info", name+": reading…")
 }
 
-// readIn tells the bot's log how long a folder or package took to read,
-// with how many stories it has.
-func (s *server) readIn(name string, n int, began time.Time, hit bool) {
-	line := fmt.Sprintf("%s: (%s) %s", name, plural(n, "story", "stories"), time.Since(began).Round(100*time.Millisecond))
+// readIn logs, for the bot, the time spent on a folder or package with n
+// story variants, and the number loaded.
+func (s *server) readIn(name string, n, loaded int, began time.Time, hit bool) {
+	what := "(" + plural(loaded, "story", "stories") + ")"
+	if n > 0 && loaded == 0 {
+		what = "no story storyengine can read;"
+	}
+	line := fmt.Sprintf("%s: %s %s", name, what, time.Since(began).Round(100*time.Millisecond))
 	if hit {
 		line += " (cached)"
 	}

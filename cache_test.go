@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
+	"github.com/robdevops/storyengine/internal/chatcode/chattest"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -33,7 +34,7 @@ func TestPackageCache(t *testing.T) {
 			t.Fatalf("expected one package log: %s", logs)
 		}
 		// A read, not a cache hit, says first that it has begun.
-		if n := strings.Count(logs, "game.slim.zip: reading (1 story)…"); n != 1 && !hit || n != 0 && hit {
+		if n := strings.Count(logs, "game.slim.zip: reading…"); n != 1 && !hit || n != 0 && hit {
 			t.Fatalf("want a reading line only on a miss (hit %v): %s", hit, logs)
 		}
 		_, timing, ok := strings.Cut(logs, "game.slim.zip: (1 story) ")
@@ -404,5 +405,17 @@ func TestCacheNoProblems(t *testing.T) {
 	}
 	if got := cachedReads(path, "key", []variant{{id: "alice", twee: "a.txt"}}); len(got) != 1 || got[0].problems != 0 {
 		t.Errorf("read back %v", got)
+	}
+}
+
+// TestNoStoryLogged: a game whose story can't be read is said to have
+// none in the bot's log, not counted as one.
+func TestNoStoryLogged(t *testing.T) {
+	r := newRig(t, nil)
+	writeTree(t, filepath.Join(r.dir, "stories", "other"), chatFiles("Bob_Data", chattest.Options{NoReset: true}))
+	r.restart(nil)
+	logs := r.logs.String()
+	if !strings.Contains(logs, "other: reading…") || !strings.Contains(logs, "other: no story storyengine can read; ") || strings.Contains(logs, "other: (") {
+		t.Errorf("log %q", logs)
 	}
 }

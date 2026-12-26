@@ -189,12 +189,6 @@ func Newobj(owner T, args ...T) Ins {
 	return Ins{op: 0x73, member: &member{owner: owner, name: ".ctor", ret: Void, args: args}}
 }
 
-// Ldftn loads a pointer to method name of owner, as a delegate is made
-// from; static if static is set.
-func Ldftn(owner T, name string, static bool, ret T, args ...T) Ins {
-	return Ins{op: 0xfe06, member: &member{owner: owner, name: name, ret: ret, args: args, static: static}}
-}
-
 // Ldfld loads field name, of type typ, of owner.
 func Ldfld(owner T, name string, typ T) Ins {
 	return Ins{op: 0x7b, member: &member{owner: owner, name: name, field: true, typ: typ}}
