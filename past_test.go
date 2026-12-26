@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -318,6 +320,35 @@ func TestAskedAllChats(t *testing.T) {
 	r.s.rememberLocked(b, p, "", "text")
 	if len(b.Asked) != 1 {
 		t.Fatalf("a question without buttons kept: %d", len(b.Asked))
+	}
+}
+
+// TestAskedBytes: questions with large states let the oldest go, so a
+// save stays under its cap, but never the last of a play on.
+func TestAskedBytes(t *testing.T) {
+	r := newRig(t, nil)
+	r.s.mu.Lock()
+	a, b := r.s.chatLocked(aliceDM), r.s.chatLocked(bobChat)
+	b.Play = &play{Story: "test", Passage: "Start", Run: 1, Step: 1, State: []byte("b")}
+	r.s.rememberLocked(b, b.Play, "post", "text")
+	p := &play{Story: "test", Passage: "Start", Run: 1}
+	for i := 1; i <= maxAsked; i++ {
+		r.clock.mu.Lock()
+		r.clock.now = r.clock.now.Add(time.Second)
+		r.clock.mu.Unlock()
+		p.Step, p.State = i, bytes.Repeat([]byte{byte(i), byte(i >> 8)}, 8<<10)
+		r.s.rememberLocked(a, p, "post", "text")
+	}
+	if n := len(a.Asked); n < 50 || n >= maxAsked || a.Asked[n-1].Step != maxAsked || len(a.States) != n || len(b.Asked) != 1 {
+		t.Errorf("kept %d with %d states, and %d", n, len(a.States), len(b.Asked))
+	}
+	err := r.s.doc.Save(saved{Chats: r.s.chats})
+	r.s.mu.Unlock()
+	if err != nil {
+		t.Error(err)
+	}
+	if fi, err := os.Stat(r.s.doc.Path()); err != nil || fi.Size() > maxAskedBytes*21/20 {
+		t.Errorf("the save's size is over the limit: %v %v", fi.Size(), err)
 	}
 }
 

@@ -709,8 +709,8 @@ func (s *server) sweepIFLocked() {
 	}
 	kept := map[string]bool{}
 	for _, ch := range s.chats {
-		if ch.Play != nil && ch.Play.IFSave != "" {
-			kept[ch.Play.IFSave] = true
+		for _, p := range ch.plays() {
+			kept[p.IFSave] = true
 		}
 	}
 	for _, e := range entries {

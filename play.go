@@ -932,6 +932,9 @@ func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
 	p.Run = ch.Run
 	ch.Play, ch.Back, ch.Reached, ch.EndPost, ch.EndText, ch.EndButtons = p, nil, nil, "", "", nil
 	ch.After = nil // playing again: no more posts after the last ending, as in the app
+	if ch.Aside != nil && ch.Aside.Story == p.Story {
+		ch.Aside = nil
+	}
 	s.sweepIFLocked()
 }
 
@@ -1208,6 +1211,9 @@ func (s *server) resetStoryLocked(c *addon.Context, ch *chat, name string) addon
 		}
 	}
 	ch.Asked = slices.DeleteFunc(ch.Asked, func(a asked) bool { return matches(a.Story) })
+	if ch.Aside != nil && matches(ch.Aside.Story) {
+		ch.Aside = nil
+	}
 
 	message := statusLine("Progress erased for " + displayTitle(s.stories[game].Title) + ". Start it again from /story.")
 	clearKeyboard := false

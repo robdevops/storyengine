@@ -319,6 +319,11 @@ func (s *server) reloadProgress(progress func(done, total int, name string)) (re
 		}
 	}
 	s.gamesLocked()
+	for id, c := range s.chats {
+		if s.putBackLocked(c) {
+			s.armLocked(id, s.carryLocked(id, c, c.Play))
+		}
+	}
 	s.log.Printf("reload: added %d stories, updated the text of %d, %d total", n, updated, len(s.stories))
 	return reloaded{added: n, updated: updated, trouble: remote.trouble()}, nil
 }

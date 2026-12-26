@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -9,6 +11,7 @@ import (
 	"time"
 
 	"github.com/robdevops/signalbot/addon"
+	"github.com/robdevops/storyengine/internal/state"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -39,15 +42,30 @@ type asked struct {
 	// Marks (keepMarksLocked), which it keeps in place of Reached: the
 	// questions of a day share it.
 	Marks string `json:"marks,omitempty"`
+
+	size int // askedSize's result, or 0
 }
 
 // What is kept of the questions asked, as long as signalbot remembers a
 // post's buttons: the newest 300 posts with buttons of the addon, in all
-// its chats, each for 7 days.
+// its chats, each for 7 days. Their sizes (askedSize) add up to
+// maxAskedBytes at most, half a save's cap: an engine's states can be
+// large.
 const (
-	maxAsked = 300
-	askedFor = 7 * 24 * time.Hour
+	maxAsked      = 300
+	maxAskedBytes = state.MaxBytes / 2
+	askedFor      = 7 * 24 * time.Hour
 )
+
+// askedSize is about how many bytes a, a question of ch's, takes in a
+// save, with the state it names.
+func (ch *chat) askedSize(a *asked) int {
+	if a.size == 0 {
+		b, _ := json.MarshalIndent(a, "        ", "  ") // as deep as a save has it
+		a.size = len(b) + base64.StdEncoding.EncodedLen(len(ch.States[a.State]))
+	}
+	return a.size
+}
 
 // pastPress starts a question's button's data: c.<run>.<step>.<n>.
 const pastPress = "c"
@@ -90,8 +108,8 @@ func chosenLabel(cs []story.Link, n int) string {
 
 // rememberLocked keeps p's open question, just asked, in ch, as post
 // with text asked it, if post has its buttons: one without can't be
-// pressed. Those asked over askedFor ago, and the oldest past maxAsked in
-// all chats, are let go (pruneAskedLocked). s.mu is held.
+// pressed. Those asked over askedFor ago, and the oldest past maxAsked or
+// maxAskedBytes in all chats, are let go (pruneAskedLocked). s.mu is held.
 func (s *server) rememberLocked(ch *chat, p *play, post, text string) {
 	if s.stories[p.Story].NoRewind || chatStory(s.stories[p.Story]) { // no past choice is open
 		return
@@ -136,25 +154,36 @@ func (a *asked) postText() string {
 
 // pruneAskedLocked lets go of the questions kept that signalbot no longer
 // has the buttons of: those asked over askedFor ago, and, past maxAsked
-// in all chats, the oldest. Each chat's are oldest first. The states no
+// or maxAskedBytes in all chats, the oldest, but for size never the last
+// one of a play on. Each chat's are oldest first. The states no
 // play, checkpoint or question names any more go too. s.mu is held.
 func (s *server) pruneAskedLocked() {
 	now := s.clock.Now()
-	n := 0
+	n, size := 0, 0
 	for _, ch := range s.chats {
 		ch.Asked = slices.DeleteFunc(ch.Asked, func(a asked) bool { return !now.Before(a.At.Add(askedFor)) })
 		if len(ch.Asked) == 0 {
 			ch.Asked = nil
 		}
 		n += len(ch.Asked)
+		for i := range ch.Asked {
+			size += ch.askedSize(&ch.Asked[i])
+		}
 	}
-	for ; n > maxAsked; n-- {
+	for ; n > maxAsked || size > maxAskedBytes; n-- {
 		var oldest *chat
 		for _, ch := range s.chats {
+			if n <= maxAsked && len(ch.Asked) == 1 && ch.Play != nil && ch.Asked[0].Run == ch.Play.Run {
+				continue
+			}
 			if len(ch.Asked) > 0 && (oldest == nil || ch.Asked[0].At.Before(oldest.Asked[0].At)) {
 				oldest = ch
 			}
 		}
+		if oldest == nil {
+			break
+		}
+		size -= oldest.askedSize(&oldest.Asked[0])
 		oldest.Asked = slices.Delete(oldest.Asked, 0, 1)
 	}
 	for _, ch := range s.chats {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -134,5 +135,56 @@ func TestBotReload(t *testing.T) {
 	}
 	if !strings.Contains(r.logs.String(), "reload: Added 1 story") {
 		t.Fatalf("log %q", r.logs.String())
+	}
+}
+
+// TestStoryMissingAtStart: a play whose story is missing at a start is
+// set aside, and goes on at the next start or reload that finds it,
+// unless another story is on.
+func TestStoryMissingAtStart(t *testing.T) {
+	for _, how := range []string{"restart", "reload", "other"} {
+		r := newRig(t, nil)
+		stories := r.s.cfg.StoryDir
+		writeStory(t, stories, "second", strings.Replace(testStory, "The Test", "Second", 1))
+		r.restart(nil)
+		r.story("test", aliceDM, alice, true)
+		r.clock.advance(time.Minute)
+		was := r.playOf(aliceDM)
+		os.Remove(filepath.Join(stories, "test.twee"))
+		r.restart(nil)
+		if r.playOf(aliceDM) != nil {
+			t.Fatal("a play with no story is on")
+		}
+		if how == "other" {
+			r.story("second", aliceDM, alice, true)
+		}
+		r.restart(nil) // still missing
+		writeStory(t, stories, "test", testStory)
+		if how == "reload" {
+			r.s.reload()
+		} else {
+			r.restart(nil)
+		}
+		p := r.playOf(aliceDM)
+		if how == "other" {
+			if p == nil || p.Story != "second" || r.chatState(aliceDM).Aside == nil {
+				t.Fatalf("with another story on: %+v", p)
+			}
+			r.story("test", aliceDM, alice, true)
+			if r.chatState(aliceDM).Aside != nil {
+				t.Fatal("still set aside once its story began afresh")
+			}
+			continue
+		}
+		if p == nil || p.Story != "test" || p.Run != was.Run || p.Step != was.Step || p.Passage != was.Passage || p.Watch == was.Watch {
+			t.Fatalf("%s: put back as %+v", how, p)
+		}
+		r.ops()
+		if got := r.press(choiceData(p.Run, p.Step, 1), aliceDM, alice); got != "" {
+			t.Fatalf("%s: a press %q", how, got)
+		}
+		if r.clock.advance(time.Minute); len(r.ops()) == 0 {
+			t.Fatalf("%s: the play doesn't go on", how)
+		}
 	}
 }

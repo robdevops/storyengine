@@ -131,6 +131,7 @@ type server struct {
 type chat struct {
 	Pending *startQuestion      `json:"pending,omitempty"` // asked before a story starts (question.go)
 	Play    *play               `json:"play,omitempty"`
+	Aside   *play               `json:"aside,omitempty"`   // a play whose story was missing at a start, until it is back (putBackLocked)
 	Found   map[string][]string `json:"found,omitempty"`   // endings by story id
 	Back    *mark               `json:"back,omitempty"`    // after an ending: the last checkpoint reached, for a rewind
 	Reached []mark              `json:"reached,omitempty"` // after an ending: every checkpoint reached, as its buttons number them
@@ -186,6 +187,25 @@ type chat struct {
 	// Marks are the checkpoints its questions of engine stories had
 	// reached, as lists by key (keepMarksLocked): each list once.
 	Marks map[string][]mark `json:"marks,omitempty"`
+}
+
+// plays are ch's play on and the one set aside, those there are.
+func (ch *chat) plays() []*play {
+	return slices.DeleteFunc([]*play{ch.Play, ch.Aside}, func(p *play) bool { return p == nil })
+}
+
+// putBackLocked makes ch's play set aside its Play, if s has the story
+// and ch has no Play, and reports whether it did. Its watch is a
+// new one, as the bot was told to end the old. s.mu is held.
+func (s *server) putBackLocked(ch *chat) bool {
+	if ch.Play != nil || ch.Aside == nil || s.stories[ch.Aside.Story] == nil {
+		return false
+	}
+	ch.Play, ch.Aside = ch.Aside, nil
+	ch.Play.Watch = watchID + "." + strconv.FormatInt(s.clock.Now().UnixNano(), 36)
+	// Clear what an ending of another play left.
+	ch.Back, ch.Reached, ch.EndPost, ch.EndText, ch.EndButtons, ch.After = nil, nil, "", "", nil, nil
+	return true
 }
 
 // saved is story.json.
@@ -313,6 +333,7 @@ func (s *server) finish(st saved) {
 	s.pruneAskedLocked()
 	n := 0
 	for id, c := range s.chats {
+		s.putBackLocked(c)
 		if p := c.Play; p != nil {
 			p.UsedKeys = p.UsedKeys || len(p.Keys) > 0
 			if len(p.Keys) > 0 && p.KeysRun == 0 {
@@ -322,11 +343,11 @@ func (s *server) finish(st saved) {
 				p.KeysRun, p.KeysStep = p.Run, p.Step
 			}
 			if s.stories[p.Story] == nil {
-				s.log.Printf("a playthrough's story is gone; dropped")
+				s.log.Printf("a playthrough's story is missing; set aside")
 				// As unwatchLocked does, but the bot hasn't said yet
 				// whether it takes reply watches.
 				s.queue(addon.Op{Op: "unwatch", Chat: id, Watch: p.watchName()})
-				c.Play = nil
+				c.Play, c.Aside = nil, p
 				continue
 			}
 			p = s.carryLocked(id, c, p) // an engine story's, onto the story read now

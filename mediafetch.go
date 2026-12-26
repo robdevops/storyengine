@@ -690,11 +690,11 @@ func (s *server) mediaExpire() (all bool) {
 		}
 	}
 	unsure, unread := map[string]bool{}, false // the folders of plays whose place isn't known, and whether one is of a package that isn't read
+	var plays []*play
 	for _, ch := range s.chats {
-		p := ch.Play
-		if p == nil {
-			continue
-		}
+		plays = append(plays, ch.plays()...)
+	}
+	for _, p := range plays {
 		st, i := s.stories[p.Story], 0
 		if p.State != nil {
 			i = nodechat.ChapterOf(p.State)
