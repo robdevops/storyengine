@@ -251,8 +251,9 @@ tracks (in an `.apk` they are in `res/raw/`):
 - The story plays as the Go engine plays it: lines, `<<choice>>` and
   plain links (two or more make a choice), `[[delay 2h|…]]` waits,
   `[[either(A, B)]]` (one of them at random), `<<set>>`, `<<if>>` (one
-  left open ends with its passage), `<<silently>>`, `visited()`,
-  `either()`, `random(1, 6)` (a whole number from one to the other),
+  left open ends with its passage), `<<silently>>`, `<<countdown 3000>>`,
+  `visited()`, `either()`, `random(1, 6)` (a whole number from one to
+  the other),
   `null` (read as 0), `StoryInit`, `StoryCheckpoints` (rewind points)
   and `StoryEndings`. Lines wholly in `[brackets]` are shown as system
   lines in the middle.
@@ -352,8 +353,8 @@ tracks (in an `.apk` they are in `res/raw/`):
   character's only); `StorySettings`' `busy: every delay` shows it at
   every wait. A question left open an hour shows `StoryWaiting` below
   it, and again at 23 hours. In both, `_speaker` is the speaker of the last line before.
-- Lists: `<<set $seen to []>>`, `[1, 2]`, `$seen[0]` (0 when out of
-  range), and in a set `$seen.unshift($x)` or `$seen.push($x)` (a new
+- Lists: `<<set $seen to []>>`, `[1, 2]`, `$seen[0]` (nothing when out
+  of range), and in a set `$seen.unshift($x)` or `$seen.push($x)` (a new
   list each time). A list prints as `[a, b]`, is true when it has items,
   and equals only a list with the same items. `$name.toLowerCase()` and
   `.toUpperCase()` work on text.

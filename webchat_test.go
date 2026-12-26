@@ -389,6 +389,20 @@ func TestWebChatPlays(t *testing.T) {
 	busy("rekept", "kept: $n, $met", "<<set $n = $n + 1>> / [chat Alice] / Alice: $n<<set $m = $n>> / [checkpoint Noon] / Alice: $n, $m / <<if $n gt 5>> / Alice: Many / <<endif>> / [ask met Met?] / Alice: $met / <<set $n = $n + 1>> / [checkpoint Dusk] / Alice: $n, $met / [delay 1s] / Alice: $n<<set $n = $n + 1>> / [[On|More]]\n\n:: More / <<set $n = $n + 1>> / Alice: $n / [day Dawn] / Alice: $n / [[On|Two]]")
 	// no-break spaces, and one of no width, as an editor or a web page puts them in
 	busy("spaces", "", "[chat Alice] / Alice:\u00a0Hello / Alice:&nbsp;Hi &nbsp; there / \ufeffAlice: So / \u00a0 / \ufeff / &nbsp; / &#160; / [ask x\u00a0What?] / [ask y&nbsp;And?] / Alice: $x, $y / [profile Alice\u00a0a.png] / <<img gate.png>>Alice:\u202fHere / [[picture\u00a0gate.png\u00a0: Our gate|Two]] / [[picture\u2009gate.png|Two]]")
+	// expressions: a list in a set, a list's end, either( … ) of values as written, a word in typographic quotes
+	busy("values", "", "<<set $l = [1, 2], $x = 3>><<set $q to $l[5]>> / [chat Alice] / Alice: <<print $l>>, $x, <<print $l[1]>>, <<print $l[2]>>, $q, <<print $q + 1>>. / <<if $q is \"\">> / Alice: None / <<endif>> / "+
+		"<<set $pet to either(big dog, big dog, ), $n to 1>> / Alice: A $pet, <<print either(\"a\" b, a b).toUpperCase()>>, <<print \"no \" + either(it's, it's)>>. / <<if either(big dog, big dog) is $pet and $n is 1>> / Alice: Same / <<endif>> / "+
+		"<<set $name = ’Alice’>> / Alice: $name")
+	busy("tags", "", "[chat Alice] / Alice: <b>open / Alice: <i>one / Alice: two</i> <em>and</strong> <u>on / [ask x <b>What?] / [[<b>On|Two]] / [[Off^<b>Off|Two]]")
+	// a countdown's seconds pass in the delay after it
+	busy("countdown", "", "[chat Alice] / Alice: The kettle<<countdown 2500>>Tea! / <<countdown soon>><<countdown -1>><<countdown 3600001>><<silently>><<countdown 1>><<endsilently>> / [[delay 10s|Cups]]\n\n:: Cups / <<countdown 9000>> / [[delay 7s^Alice pours the tea|Spoons]]\n\n:: Spoons / <<countdown 0>> / [delay 2s] / [[On|Two]]")
+	// an app's end marker is an ordinary line, which a translation changes
+	busy("over_en", "", "[chat Alice] / game_over / The tea is cold / [[On|Two]]")
+	files["busy-over_en.twee.fix.ko.json"] = `{"kind":"translation","fixes":[` + fixLine("T:Start#1", "game_over", "차가 식었다") + "," + fixLine("T:Start#2", "The tea is cold", "게임오버") + "]}"
+	// ink: a choice whose condition is a number with a point, translated; answers to variables that start as true and false
+	files["numbers_en.json"] = `{"inkVersion":21,"root":[["#","^format: chat","/#","^[chat Alice]","\n","^[ask yes Yes?]","\n","^[ask no No?]","\n","^Alice: ","ev",{"VAR?":"yes"},1,"+","out","/ev","^, ","ev",{"VAR?":"no"},"out","/ev","\n",{"->":"pick"},null],"done",` +
+		`{"pick":["ev","str","^No","/str",0.5,"/ev",{"*":".^.c-0","flg":5},"ev","str","^Yes","/str",1e-5,"/ev",{"*":".^.c-1","flg":5},{"c-0":["\n","end",null],"c-1":["\n","end",null]}],"global decl":["ev",true,{"VAR=":"yes"},false,{"VAR=":"no"},"/ev","end",null]}],"listDefs":{}}`
+	files["numbers_en.json.fix.fr.json"] = `{"kind":"translation","fixes":[` + fixLine("T:pick#0", "No", "Non") + "," + fixLine("T:pick#1", "Yes", "Oui") + "]}"
 	// what bracket lines do instead isn't read in a chat story
 	files["ignored.twee"] = ":: StorySettings\nformat: chat\ndefault speaker: Tom\n\n:: StoryBusy\n[Tom is out]\n\n:: StoryBusyLong\n[Tom is away]\n\n:: StoryWaiting\n[Tom waits]\n\n:: StoryStatus\nHP 3\n\n" +
 		":: StorySpeakers\nalice: Alice\n\n:: StoryExtras\n[[A note|Two]]\n\n:: StoryAfterEnd\nBye\n\n:: Start\n[chat Alice]\nAlice: One<<beat 5s>> two\n<<beat 5s>>\n<<typing 1s>>\n<<slow>>Alice: Slow<<fast>>\n" +
@@ -408,6 +422,35 @@ func TestWebChatPlays(t *testing.T) {
 		rows += sameChats(t, filepath.Join("testdata", demo), 12)
 	}
 	t.Log(rows, "rows the same")
+}
+
+// TestWebTweeRender: the web player renders a passage of a Twee story that
+// is no chat as storyengine does, a countdown's lines a second apart, by
+// the player's pace and by an app's.
+func TestWebTweeRender(t *testing.T) {
+	const src = ":: Start\nReady, <b>Bob.\n<<countdown 2500>>\n[[delay 4s|Two]]\n\n:: Two\n"
+	st, err := story.Parse(strings.NewReader(src), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := st.Render(st.Passages["Start"], story.Vars{}, story.Visits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprint(r.Lines, r.Ticks, r.Delay.Milliseconds(), " 1000 1000 1000 1000")
+	want += want
+	var got string
+	webChat(t, `
+const s = parseTwee(process.argv[2]);
+console.log(JSON.stringify([null, tweeAppPace()].map((appPace) => {
+  const E = newTweeEngine(s, { appPace }); E.triggerWaypoint("Start");
+  const q = E.getSequence(), said = q.filter((n) => n.type === "text"), ticks = q.filter((n) => n.tick);
+  return "[" + said.map((n) => n.processedValue).join(" ") + "] [" + ticks.map((n) => said.indexOf(n)).join(" ") + "] " + q.find((n) => n.type === "delay").d + " " +
+    ticks.map((n) => n.availableTime - q[q.indexOf(n) - 1].availableTime).join(" ");
+}).join("")));`, &got, src)
+	if got != want {
+		t.Errorf("the player %q, want storyengine's %q", got, want)
+	}
 }
 
 // The web player has each profile as the story has come to it, also gone

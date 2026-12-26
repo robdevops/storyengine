@@ -925,7 +925,8 @@ in a folder, not a zip, has none.
   For a `T` id, `text` is the whole line, with its code: the same
   macros, links' targets, delays, speaker tags and `|`s in the same
   order, else it is skipped, as is a line of the story's settings
-  (`StorySpeakers` and the like), but for its title, and an end marker.
+  (`StorySpeakers` and the like), but for its title, and an end marker,
+  though not one in a chat story, where it ends nothing.
   What a link says (and its `^` reply, or what a delay says while it
   waits), a
   `<<print>>`'s string literals and a `<<textinput>>`'s texts can

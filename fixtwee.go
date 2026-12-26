@@ -213,7 +213,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 			text := strings.TrimSpace(*fx.Text)
 			was, _ := target.line(id.key, id.n)
 			kept, _ := story.ChatCode(was)
-			if now, _ := story.ChatCode(text); !sameLineCode(was, text, shown) || chat && now != kept {
+			if now, _ := story.ChatCode(text); !sameLineCode(was, text, shown, chat) || chat && now != kept {
 				f.counts.code++
 				continue
 			}
@@ -249,7 +249,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 		}
 		for n := range ls {
 			l, _ := en.line(p, n)
-			_, words := story.LineCodeShown(l, shown)
+			_, words := story.LineCodeShown(l, shown, chat)
 			if _, says := story.ChatCode(l); chat && !says {
 				words = false
 			}
@@ -262,13 +262,14 @@ func (f *fixSet) applyTwee(fixes []fix) {
 
 // sameLineCode reports whether text can take the place of was, a line of
 // a Twee passage: one line, its code the same, but for the words it sets
-// variables of shown to, which the story only shows.
-func sameLineCode(was, text string, shown map[string]bool) bool {
+// variables of shown to, which the story only shows. chat is whether it is
+// a chat story.
+func sameLineCode(was, text string, shown map[string]bool, chat bool) bool {
 	if strings.ContainsAny(text, "\r\n\x02\x03\x04\x05\x06\x1f") || strings.HasPrefix(text, "::") || strings.HasPrefix(text, "//") {
 		return false
 	}
-	a, _ := story.LineCodeShown(was, shown)
-	b, _ := story.LineCodeShown(text, shown)
+	a, _ := story.LineCodeShown(was, shown, chat)
+	b, _ := story.LineCodeShown(text, shown, chat)
 	return slices.Equal(a, b)
 }
 
