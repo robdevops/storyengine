@@ -2582,6 +2582,18 @@ function lsDel(k) { try { localStorage.removeItem(LS + k); } catch (e) { /* igno
 const prefs = Object.assign({ music: true, sound: true, lang: {} }, (() => { try { return JSON.parse(lsGet('prefs') || '{}'); } catch (e) { return {}; } })());
 const savePrefs = () => lsSet('prefs', JSON.stringify(prefs));
 
+// Only the tab that opened a game last stores its progress; an older tab reopens the game when looked at (tabSeen).
+const TAB = Math.random().toString(36).slice(2);
+function tabTakes() { lsDel('tab:' + G.gameId); lsSet('tab:' + G.gameId, TAB); } // (first deleted, as full storage can refuse a write)
+function tabKeeps() { const t = lsGet('tab:' + G.gameId); return !t || t === TAB; }
+// Progress put in a database already open and done with at once, as the page can be going.
+function kvKeep(db, k, v, failed) {
+  if (!tabKeeps()) return;
+  const lost = () => { if (failed) failed(); unsaved(); };
+  try { const tx = db.transaction('kv', 'readwrite'); tx.onabort = lost; tx.objectStore('kv').put(v, k); if (tx.commit) tx.commit(); } catch (e) { lost(); }
+}
+function unsaved() { if (!G.saveWarned) { G.saveWarned = true; toast(chatSay('unsaved', 'This browser would not store the progress; it will be lost when the page is closed.')); } }
+
 /* ======================================================================
    State
    ====================================================================== */
@@ -4935,6 +4947,7 @@ function scnSize() {
 function scnFrame(ts) {
   SC.raf = requestAnimationFrame(scnFrame);
   if (!SC.on) return;
+  if (!$("#start").hidden) { SC.last = 0; return; } // (it stands still behind the start screen)
   const dt = SC.last ? Math.min(0.25, (ts - SC.last) / 1000) : 0;
   SC.last = ts;
   SC.clock += dt * 1000;
@@ -13852,16 +13865,17 @@ async function switchLanguage(code) {
    ====================================================================== */
 const saveKey = () => 'save:' + G.gameId + ':' + G.lang;
 async function persist() {
-  if (!E) return;
+  if (!E || !tabKeeps()) return;
   let data;
   try { data = JSON.stringify({ v: 1, t: Date.now(), player: E.getPlayerData(), game: E.getGameData() }); }
   catch (e) { toast('Could not save progress: ' + e.message); return; }
   const key = saveKey();
   if (lsSet(key, data)) return;
   try { await kvSet(key, data); lsSet(key, '@idb'); }
-  catch (e) { if (!G.saveWarned) { G.saveWarned = true; toast('This browser would not store the progress; it will be lost when the page is closed.'); } }
+  catch (e) { unsaved(); }
 }
 async function loadSave() {
+  tabTakes();
   const key = saveKey();
   let raw = lsGet(key);
   if (!raw || raw === '@idb') { try { raw = await kvGet(key); } catch (e) { raw = null; } }
@@ -14241,7 +14255,7 @@ function netRun(own, out) {
     }
     fields() {
       if (this.fl) return this.fl; const l = this.fl = [], a = this.a, [p, q] = a.range(2, this.r, 4, 4);
-      for (let r = p; r < q; r++) { const n = a.str(a.cell(4, r, 1)), fl = a.cell(4, r, 0); l.push({ n, r, st: !!(fl & 16), lit: !!(fl & 64), t: $.ty(a.sigAt(a.cell(4, r, 2)).field, this.args), js: "f" + this.lvl + "_" + n.replace(/[^\w]/g, "_") }); }
+      for (let r = p; r < q; r++) { const n = a.str(a.cell(4, r, 1)), fl = a.cell(4, r, 0); l.push({ n, r, st: !!(fl & 16), lit: !!(fl & 64), t: $.ty(a.sigAt(a.cell(4, r, 2)).field, this.args), js: "f" + this.lvl + "_" + r + "_" + n.replace(/[^\w]/g, "_") }); }
       return l;
     }
     field(n) { for (const f of this.fields()) if (f.n === n) return f; return this.base && this.base.own ? this.base.field(n) : null; }
@@ -15649,11 +15663,7 @@ function netKeep(now) {
   clearTimeout(NET.saver); NET.saver = 0;
   if (!now) { NET.saver = setTimeout(() => netKeep(true), 250); return; }
   if (!NET.dirty || !NET.db) return;
-  NET.dirty = false;
-  try {
-    const tx = NET.db.transaction("kv", "readwrite"), st = tx.objectStore("kv"); st.put([...NET.fs], NET.key);
-    tx.onabort = tx.onerror = () => { NET.dirty = true; if (!G.saveWarned) { G.saveWarned = true; toast("This browser would not store the progress; it will be lost when the page is closed."); } };
-  } catch (e) { NET.dirty = true; }
+  NET.dirty = false; kvKeep(NET.db, NET.key, [...NET.fs], () => { NET.dirty = true; });
 }
 // Work the game leaves to a thread of its own, saving most of all: done soon, or at once when the page can go.
 function netDrain() { const l = NET.jobs; NET.jobs = []; for (const f of l) netTry(f); if (NET.jobs.length) netDrain(); }
@@ -15676,8 +15686,8 @@ async function startNet(files, stored) {
   await setupAssets();
   applySkin();
   NET.files = files; NET.key = "net:" + id; NET.langs = netLangs(files); NET.tr = new Map(); NET.docs = null;
-  try { NET.db = await openDb(); } catch (e) { NET.db = null; toast("This browser would not store the progress; it will be lost when the page is closed."); }
-  let kept = null, trs = null;
+  try { NET.db = await openDb(); } catch (e) { NET.db = null; unsaved(); }
+  let kept = null, trs = null; tabTakes();
   if (NET.db) { try { kept = await kvGet(NET.key); trs = await kvGet(NET.key + ":fixes"); } catch (e) { /* a new game */ } }
   NET.fs = new Map(kept || []);
   for (const t of trs || []) { try { netAddFix(t); } catch (e) { toast(e.message); } }
@@ -17789,7 +17799,7 @@ async function startUni(files, stored) {
   if (!st.days && !(st.v >= UNI_READ)) await uniAgain(files, st, b);
   Object.assign(UC, { files, st, b, key: "uni:" + st.pkg, langs: uniLangs([...files.keys()]), lay: (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm], line: (s) => st.lines[s.cls + "|" + s.ns + "|" + s.asm] || [] });
   UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
-  G.langs = UC.langs; let kept = null; try { kept = await kvGet(UC.key); } catch (e) { toast(UC.st.scene || UC.st.days ? "This browser would not store the progress; it will be lost when the page is closed." : CHATWORDS.of("unsaved", navigator.language)); }
+  G.langs = UC.langs; tabTakes(); let kept = null; try { UC.db = await openDb(); kept = await kvGet(UC.key); } catch (e) { /* told at the first save */ }
   await uniStart(kept, kept && kept.lang);
   if (!stored) {
     try { await storeFiles(files); }
@@ -17817,12 +17827,12 @@ function uniStop(again) {
   if (UC.on) uniKeep(true);
   dayStop(); sideStop(); if (UC.plain) { UC.plain = null; CHATLOOK.stop(); } UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
   if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, map: null, over: 0, overH: 0 });
-  UC.tune = null; if (!again) Object.assign(UC, { files: null, st: null, b: null, begun: false });
+  UC.tune = null; if (again) return; if (UC.db) UC.db.close(); Object.assign(UC, { db: null, files: null, st: null, b: null, begun: false });
 }
 // The game goes on in real time, also while the page is closed, as a phone's messages do.
 const uniNow = () => Date.now() - UC.from;
 function uniKeep(now) {
-  if (!UC.on) return; clearTimeout(UC.saver); const put = () => { UC.saver = 0; if (!UC.on) return; const S = UC.S; S.s = UC.P.s; if (UC.day) { kvSet(UC.key, S).catch(() => {}); return; } S.now = UC.P.now; S.at = UC.from + UC.P.now; kvSet(UC.key, S).catch(() => {}); };
+  if (!UC.on) return; clearTimeout(UC.saver); const put = () => { UC.saver = 0; if (!UC.on) return; const S = UC.S; S.s = UC.P.s; if (!UC.day) { S.now = UC.P.now; S.at = UC.from + UC.P.now; } kvKeep(UC.db, UC.key, S); };
   if (now) put(); else UC.saver = setTimeout(put, 400);
 }
 function uniTick() {
@@ -18096,11 +18106,13 @@ const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title
 const notifyRow = () => ({ label: chatSay("notify", "Notifications"), note: chatSay("notifyWhen", "When a message comes while this page is hidden"), on: notifyMode() !== "off", set: (v) => setNotifyMode(v ? "grouped" : "off", v) });
 const chatOn = (on) => (on ? chatSay("on", "on") : chatSay("off", "off"));
 const uniNotify = (row, again) => { const r = notifyRow(); row(r.label + ": " + r.note[0].toLowerCase() + r.note.slice(1), "seg", [[r.label + ": " + chatOn(r.on), () => { r.set(!r.on); again(); }, r.on ? "on" : ""]]); };
+// (what was waited for can have come while the menu was open)
+function uniSkip() { const q = UC.P.next(); if (q) UC.from -= Math.max(0, q.due - uniNow()); }
 function uniMenu() {
   if (UC.day) return dayMenu(); if (UC.plain) return UPM.settings();
   const sh = $("#sheet"); sh.textContent = ""; const now = UC.P.next(), wait = now && now.due - uniNow();
   const row = uniRow(sh);
-  if (wait > 20000) row(CHATWORDS.english ? "Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min") : word("nextIn", { time: CHATWORDS.long(wait) }), "list", [[chatSay("skipWait", "Skip the wait"), () => { UC.from -= UC.P.next().due - uniNow(); closeMenu(); uniTick(); }]]);
+  if (wait > 20000) row(CHATWORDS.english ? "Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min") : word("nextIn", { time: CHATWORDS.long(wait) }), "list", [[chatSay("skipWait", "Skip the wait"), () => { uniSkip(); closeMenu(); uniTick(); }]]);
   if (UC.langs.length > 1) row(chatSay("language", "Language"), "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
   row(chatSay("sound", "Audio"), "seg", [[chatSay("sound", "Sound") + ": " + chatOn(prefs.sound), () => { prefs.sound = !prefs.sound; savePrefs(); uniHush(); uniMenu(); }, prefs.sound ? "on" : ""],
     [chatSay("music", "Music") + ": " + chatOn(prefs.music), () => { prefs.music = !prefs.music; savePrefs(); uniTune(); uniMenu(); }, prefs.music ? "on" : ""]]);
@@ -21317,7 +21329,7 @@ async function startChat(files, stored) {
   CS.skin = chatSkinRead(S.skin, S.title.slice(0, 40), there); CS.notes = [...notes, ...CS.skin.notes, ...(files.has("cst/media/" + SHEET) && !media.has(SHEET) ? [SHEET + ": it is over 256 KB, so the skin is shown without it"] : []), ...S.faces.filter((n) => !there(n, "picture")).map((n) => `[profile ${n}]: no such picture in the media folder`)];
   document.documentElement.lang = v.code || "en"; document.title = S.title || "Story player";
   S.skip = !csDelays();
-  let kept = null; try { kept = JSON.parse(lsGet("play:" + id) || "null"); } catch (e) { kept = null; }
+  tabTakes(); let kept = null; try { kept = JSON.parse(lsGet("play:" + id) || "null"); } catch (e) { kept = null; }
   try { if (!kept || !csRestore(kept)) csBegin(null); } catch (e) { csBegin(null); }
   $("#start").hidden = true; $("#app").hidden = true;
   CHATLOOK.start(CSM, kept && CS.K === kept ? kept.open : null); csMusic(); csRun();
@@ -21353,7 +21365,7 @@ function csRestore(K) {
   CS.cue = K.cue || "";
   return true;
 }
-function csSave() { if (!CS.on || !CS.K) return; CS.K.path = CS.st.path; if (!lsSet("play:" + CS.id, JSON.stringify(CS.K)) && !G.saveWarned) { G.saveWarned = true; toast(word("unsaved")); } }
+function csSave() { if (!CS.on || !CS.K || !tabKeeps()) return; CS.K.path = CS.st.path; if (!lsSet("play:" + CS.id, JSON.stringify(CS.K))) unsaved(); }
 function csMark(t) { if (t.mark) { CS.marks = CS.marks.filter((m) => m.label !== t.mark.label); CS.marks.push(t.mark); } }
 function csTurn(t) { CS.T = t; csMark(t); CS.K.n = 0; CS.K.path = CS.st.path; CS.K.rem = 0; CS.nudge = null; }
 // One step on: whether the story could take it. An error in it is told, not an ending: a question stays open for another
@@ -21599,7 +21611,7 @@ const UPM = {
     const p = UC.P.next(), wait = p ? p.due - uniNow() : 0;
     chatSettings({ sound: () => UC.snd.mute(!prefs.sound), more: [
       UC.langs.length > 1 ? [{ label: word("language"), value: uniLangName(UC.lang), page: { title: word("language"), groups: () => [UC.langs.map((l) => ({ label: uniLangName(l), picked: l === UC.lang, async pick() { uniKeep(true); await uniStart(UC.S, l); uniKeep(); } }))] } }] : [],
-      [...(wait > 20000 ? [{ label: word("skipWait"), act() { const q = UC.P.next(); if (q) UC.from -= q.due - uniNow(); PANEL.close(); uniTick(); } }] : []),
+      [...(wait > 20000 ? [{ label: word("skipWait"), act() { uniSkip(); PANEL.close(); uniTick(); } }] : []),
         { label: word("restart"), danger: true, async act() { if (!(await confirmBox(word("eraseAsk"), word("restartYes"), word("cancel"), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); } }],
     ] });
   },
@@ -21619,12 +21631,27 @@ function showStart(msg, err) {
   stopFade(true); musicEl.pause(); scnLoopsSync(); netShow(); uniShow(); csShow();
   startMsg(msg, err);
 }
+// The files of the game that is open, if one is.
+const openFiles = () => (CS.on ? CS : NET.on ? NET : UC.on ? UC : E ? G : {}).files || null;
 let loading = false;
+// Back in a tab whose game another tab opened since: reopen it from that tab's progress.
+async function tabSeen() {
+  const files = openFiles();
+  if (loading || document.hidden || !$('#start').hidden || !files || tabKeeps()) return;
+  loading = true;
+  showStart('Opening the story as it was left in another tab …');
+  try { Object.assign(prefs, JSON.parse(lsGet('prefs'))); await startGame(files, true); startMsg(''); } catch (e) { showStart(e.message, true); }
+  loading = false;
+}
+document.addEventListener('visibilitychange', tabSeen);
+window.addEventListener('focus', tabSeen); // (two windows side by side)
+// A tab opened behind the one being played doesn't take the game from it (its opening deletes the mark, then sets it).
+window.addEventListener('storage', (e) => { if (e.key === LS + 'tab:' + G.gameId && !e.oldValue && e.newValue && document.hasFocus() && $('#start').hidden) lsSet('tab:' + G.gameId, TAB); });
 async function handleInput(list) {
   if (loading) return;
   if (!list.length) return;
   loading = true;
-  const was = G.files;
+  const was = openFiles();
   startMsg('Reading files …');
   try {
     const chat = await chatGather(list, (t) => startMsg(t));
@@ -21649,11 +21676,11 @@ async function handleInput(list) {
     await startGame(files, false);
     startMsg('');
   } catch (e) {
-    // (the open story was put away before the new one failed: it is started again from the files kept, if any were)
-    if (G.files !== was || (!E && !NET.on && !UC.on && !CS.on)) { E = null; try { const old = await loadStoredFiles(); if (old.size) await startGame(old, true); } catch (x) { /* no way back */ } showStart(); }
+    // (the open story was put away before the new one failed: it is started again)
+    if (openFiles() !== was) { E = null; try { if (was) await startGame(was, true); } catch (x) { /* no way back */ } showStart(); }
     startMsg(e && e.message ? e.message : String(e), true);
   } finally {
-    loading = false;
+    loading = false; tabSeen();
   }
 }
 
@@ -21677,7 +21704,7 @@ function bindStart() {
       handleInput(list);
     });
   }
-  $('#backToGame').addEventListener('click', () => { if (NET.on) { $('#start').hidden = true; netShow(); } else if (UC.on) { $('#start').hidden = true; uniShow(); } else if (CS.on) { $('#start').hidden = true; csShow(); } else if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); scnLoopsSync(); } });
+  $('#backToGame').addEventListener('click', () => { if (NET.on) { $('#start').hidden = true; netShow(); } else if (UC.on) { $('#start').hidden = true; uniShow(); } else if (CS.on) { $('#start').hidden = true; csShow(); } else if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); scnLoopsSync(); } tabSeen(); });
 }
 
 /* ======================================================================
@@ -21803,7 +21830,7 @@ document.addEventListener('visibilitychange', () => {
   if (E && $('#start').hidden) refresh();
 });
 
-async function boot() { await bootStory(); if (APP) APP.opened(csGo); } // (a tap that started the app waits for the story)
+async function boot() { await bootStory(); tabSeen(); if (APP) APP.opened(csGo); } // (a tap that started the app waits for the story)
 async function bootStory() {
   // (reloaded with a screen of the app's open: back past the history entry its opening added)
   try { if (history.state && history.state.skScreen) history.back(); } catch (e) { /* no history here */ }

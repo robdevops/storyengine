@@ -133,12 +133,12 @@ console.log(JSON.stringify(out));
 // way back if the browser kept no copy of it.
 func TestWebKeepsOpen(t *testing.T) {
 	var got []string
-	webParts(t, []string{"function startMsg(", "function showStart(", "let loading = ", "async function handleInput(", "async function startGame("}, `
-const nodes = {}, $ = (s) => (nodes[s] = nodes[s] || { hidden: true, classList: { toggle() {} } }), none = () => {}, G = {}, NET = {}, UC = {}, CS = {}, SC = {}, APPCODE = "", musicEl = { pause() {} }; let E = null, stored, bad;
-const closeMenu = none, stopFade = none, scnLoopsSync = none, netShow = none, uniShow = none, csShow = none, chatStop = none, netStop = none, uniStop = none, isChatFiles = () => false, chatGather = async () => null, gather = async () => [{ name: "a", cls: "" }], fresh = new Map(), selectFiles = async () => fresh;
-const validate = (f) => ({ missing: f === fresh && bad === "early" ? ["its texts"] : [], twee: true }), loadStoredFiles = async () => stored, startTwee = async (f) => { E = f; if (f === fresh) throw new Error("It cannot run."); $("#start").hidden = true; $("#app").hidden = false; };
-(async () => { const out = [], old = new Map([["story", 1]]); for ([bad, E, stored] of [["late", old, old], ["early", old, old], ["late", old, new Map()], ["late", null, new Map()]]) { showStart(""); await handleInput([{}]); out.push([$("#startMsg").textContent.split("\n")[0], $("#start").hidden ? "gone" : "shown", $("#app").hidden ? "hidden" : "seen", $("#startBack").hidden ? "no way back" : "back", E === old, G.files === fresh, loading].join()); } console.log(JSON.stringify(out)); })();`, &got)
-	want := []string{"It cannot run.,shown,hidden,back,true,false,false", "Some required files are missing:,shown,hidden,back,true,false,false", "It cannot run.,shown,hidden,no way back,false,true,false", "It cannot run.,shown,hidden,no way back,false,true,false"}
+	webParts(t, []string{"function startMsg(", "function showStart(", "const openFiles = ", "let loading = ", "async function handleInput(", "async function startGame("}, `
+const nodes = {}, $ = (s) => (nodes[s] = nodes[s] || { hidden: true, classList: { toggle() {} } }), none = () => {}, G = {}, NET = {}, UC = {}, CS = {}, SC = {}, APPCODE = "", musicEl = { pause() {} }; let E = null, bad, looked;
+const closeMenu = none, stopFade = none, scnLoopsSync = none, netShow = none, uniShow = none, csShow = none, tabSeen = () => { looked = !loading; }, chatStop = none, netStop = none, uniStop = none, isChatFiles = () => false, chatGather = async () => null, gather = async () => [{ name: "a", cls: "" }], fresh = new Map(), selectFiles = async () => fresh;
+const validate = (f) => ({ missing: f === fresh && bad === "early" ? ["its texts"] : [], twee: true }), startTwee = async (f) => { E = f; if (f === fresh) throw new Error("It cannot run."); $("#start").hidden = true; $("#app").hidden = false; };
+(async () => { const out = [], old = new Map([["story", 1]]); for ([bad, E] of [["late", old], ["early", old], ["late", null]]) { G.files = E; looked = false; showStart(""); await handleInput([{}]); out.push([$("#startMsg").textContent.split("\n")[0], $("#start").hidden ? "gone" : "shown", $("#app").hidden ? "hidden" : "seen", $("#startBack").hidden ? "no way back" : "back", E === old, G.files === fresh, looked].join()); } console.log(JSON.stringify(out)); })();`, &got)
+	want := []string{"It cannot run.,shown,hidden,back,true,false,true", "Some required files are missing:,shown,hidden,back,true,false,true", "It cannot run.,shown,hidden,no way back,false,true,true"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}

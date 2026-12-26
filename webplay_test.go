@@ -302,3 +302,111 @@ const o = shown[0].root.lis[button]; skdRun((x) => skdExec(x, o.cls, "onClick(" 
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// madeUni is the page's garden(), which opens a small Unity game of nodes in
+// the player's own look, and come(), which lets its next message come,
+// or answers.
+func madeUni(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	apk, err := os.ReadFile(nodesAPK(t, dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, dir, zipFiles(t, apk))
+	var story json.RawMessage
+	webUni(t, `
+const fs = require("fs"), D = process.argv[2], blob = (p) => new Blob([fs.readFileSync(p)]);
+(async () => {
+  const b = await UNI.Build.open(new Map([["data.unity3d", blob(D + "/assets/bin/Data/data.unity3d")]]));
+  const L = new IL2.Layouts(await IL2.Image.open(blob(D + "/lib/arm64-v8a/libil2cpp.so"), new Uint8Array(fs.readFileSync(D + "/assets/bin/Data/Managed/Metadata/global-metadata.dat")))), lay = (s) => L.script(s); for (const n of b.list()) await b.load(n);
+  const set = NODES.tables(b, lay); console.log(JSON.stringify({ game: new NODES.Reader(b, lay).read(), texts: NODES.texts(set, NODES.languages(set)[0][1]) }));
+})();`, &story, dir)
+	return `
+UNI.Build.open = async () => ({ list: () => [], at: () => null }); setupAssets = async () => {};
+const made = ` + string(story) + `, blob = (o) => ({ blob: new Blob([JSON.stringify(o)]) });
+const garden = () => startGame(new Map([["uni/data.unity3d", { blob: new Blob([]) }], ["uni/story.json", blob({ v: UNI_READ, pkg: "garden", scene: "", game: made.game, nodes: {}, lines: {} })], ["uni/lang/en.json", blob(made.texts)]]), true);
+const come = () => { uniSkip(); uniTick(); const o = UC.P.offers()[0]; if (!o) return; if (o.kind === "type") { UC.P.take(o); UC.P.answer("Bob"); } else uniTake(o, "Yes"); uniLines(); uniKeep(); uniTick(); }, lines = () => Object.values(UC.S.log).reduce((n, l) => n + l.length, 0);
+`
+}
+
+// TestWebTabs checks a game open in two tabs: the one opened last keeps its
+// progress, and the other one, left or closed, leaves that alone and goes on
+// from it once it is looked at again. One opened behind the tab being played
+// takes nothing.
+func TestWebTabs(t *testing.T) {
+	const script = `
+const chat = ":: StorySettings\nformat: chat\nskip delays: on\n\n:: Start\n[chat Alice]\nAlice: One?\n[[Left|Two]]\n[[Right|Two]]\n\n:: Two\nAlice: Two?\n[[Left|Start]]\n[[Right|Start]]\n";
+const twee = ":: Start\nOne?\n<<choice [[Left|Two]]>> | <<choice [[Right|Two]]>>\n\n:: Two\nTwo?\n<<choice [[Left|Start]]>> | <<choice [[Right|Start]]>>\n";
+const kinds = {
+  chat: { open: () => story(chat), on: async () => { csAnswer(0); await sleep(9000); }, at: () => CS.K.path.length, key: () => "play:" + CS.id },
+  twee: { open: () => startGame(new Map([["storydata_en.txt", { blob: new Blob([twee]) }]]), true), on: async () => { await sleep(60000); refresh(); dock.querySelector("button").click(); }, at: () => E.getSequence().length, key: saveKey },
+  unity: { open: garden, on: async () => { for (let i = 0; i < 4; i++) come(); }, at: lines },
+};
+const show = (hidden) => { Object.defineProperty(document, "hidden", { value: hidden, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, out = {};
+for (const [k, { open, on, at, key }] of Object.entries(kinds)) {
+  const get = async () => (key ? lsGet(key()) : JSON.stringify(await kvGet(UC.key))), put = (x) => (key ? lsSet(key(), x) : kvSet(UC.key, JSON.parse(x))), keep = () => { if (UC.on) uniKeep(true); if (E) persist(); };
+  await open(); await on(); keep(); const old = await get(), first = at(); await on(); await on(); keep(); const newer = await get(), last = at();
+  await put(old); if (UC.on) UC.on = false; if (CS.on) CS.on = false; await open(); const again = at(); // (this tab, at the older place)
+  lsSet("tab:" + G.gameId, "another"); await put(newer); show(true); keep(); window.dispatchEvent(new Event("pagehide")); await sleep(9000); const kept = (await get()) === newer;
+  show(false); await sleep(1000); while (loading) await sleep(1000); const seen = at(); await on(); keep(); await sleep(1000);
+  out[k] = [first < last ? "" : "no play", again < last ? "" : "not older", kept ? "kept" : "overwritten", seen >= last ? "newer" : "older", (await get()) !== newer ? "goes on" : "not stored"].join(" ").trim();
+}
+document.hasFocus = () => true; const other = (oldValue) => { lsSet("tab:" + G.gameId, "another"); window.dispatchEvent(new StorageEvent("storage", { key: LS + "tab:" + G.gameId, oldValue, newValue: "another" })); return tabKeeps(); };
+out.behind = other(null) + " " + other(TAB); // (opened behind this tab; taken back by the other)
+return out;`
+	var got map[string]string
+	webPage(t, "", madeUni(t)+script, &got)
+	for _, k := range []string{"chat", "twee", "unity"} {
+		if want := "kept newer goes on"; got[k] != want {
+			t.Errorf("%s: %q, want %q", k, got[k], want)
+		}
+	}
+	if want := "true false"; got["behind"] != want {
+		t.Errorf("the tab being played keeps its progress: %q, want %q", got["behind"], want)
+	}
+}
+
+// TestWebUniReload checks that an answer given in a Unity game just before
+// the page is reloaded is kept.
+func TestWebUniReload(t *testing.T) {
+	const script = `
+if (sessionStorage.said) { await garden(); return [lines(), +sessionStorage.said]; }
+await garden(); UC.S.long = Array(3e5).fill("Alice"); window.setTimeout = () => 0; // (no delayed save)
+for (let i = 0; i < 3; i++) come(); sessionStorage.said = lines(); location.reload(); await new Promise(() => {});`
+	var got []int
+	webPage(t, "", madeUni(t)+script, &got)
+	if len(got) != 2 || got[0] < got[1] || got[1] == 0 {
+		t.Errorf("lines kept, and there before the reload: %v", got)
+	}
+}
+
+// TestWebUniMenu checks the menu's row that skips a wait, also where the
+// message came while the menu was open, and that a Unity game says, once,
+// that its progress can't be stored.
+func TestWebUniMenu(t *testing.T) {
+	const script = `
+await garden(); const put = IDBObjectStore.prototype.put, out = []; IDBObjectStore.prototype.put = function (...a) { put.apply(this, a); this.transaction.abort(); };
+for (let i = 0; i < 3; i++) { come(); uniKeep(true); await sleep(1500); } out.push([...document.querySelectorAll(".toast")].filter((e) => /would not store/.test(e.textContent)).length + " warned");
+UC.plain = null; uniTick = () => {}; let due = uniNow() + 6e6; UC.P.next = () => due && { due };
+for (const after of [due, null]) { due = uniNow() + 6e6; uniMenu(); if (!after) due = null; $("#sheet button").click(); out.push(($("#menu").hidden ? "closed" : "open") + (due && due > uniNow() + 1e5 ? ", waits" : "")); $("#menu").hidden = true; }
+return out;`
+	var got []string
+	webPage(t, "", madeUni(t)+script, &got)
+	if want := []string{"1 warned", "closed", "closed"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// TestWebSceneRests checks that a scene engine's game stands still behind the
+// start screen.
+func TestWebSceneRests(t *testing.T) {
+	const script = `
+SC.on = true; const out = []; for (const hidden of [true, false, true]) { $("#start").hidden = hidden; for (const at of [1000, 1100, 1200]) scnFrame(at + out.length * 1000); out.push(Math.round(SC.clock)); }
+return out;`
+	var got []int
+	webPage(t, "", script, &got)
+	if want := []int{200, 200, 400}; !slices.Equal(got, want) {
+		t.Errorf("the clock went to %v, want %v", got, want)
+	}
+}

@@ -123,6 +123,11 @@ replaces them. Progress (the engine's player data and game data) is saved
 in `localStorage` after every change, per game and language, so real-time
 waits carry on across reloads.
 
+With a game open in two tabs, the one opened last keeps the progress. The
+other stores nothing, and once you look at it again it opens the game anew
+from what was stored, and is then the one that keeps it. A tab opened
+behind the one you are playing in takes nothing until you look at it.
+
 ## How it plays
 
 - Messages appear when the engine says they are available, as the
