@@ -275,6 +275,42 @@ func TestWebPickStory(t *testing.T) {
 	}
 }
 
+// TestWebDropped checks what is kept of a story's files dropped: its media
+// whatever the case of their names and in folders of their own, each exact
+// name first, and all of it once the files are changed on disk; and what an
+// app says of a folder with no chat story, and that its pickers take any file.
+func TestWebDropped(t *testing.T) {
+	const script = `
+const drop = (l) => l.map(([path, text]) => { const file = new File([text === undefined ? new Uint8Array([0x89, 80, 78, 71]) : text], baseName(path)); return { file, path, folder: true }; });
+const list = drop([["gate/gate.twee", ":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: Hello.\n"], ["gate/Media/Gate.PNG"], ["gate/Media/photos/pond.png"], ["gate/Media/lamp.png", "\xff"], ["gate/media/lamp.png"], ["gate/Skin.css", "p {}"], ["gate/notes/barn.png"]]);
+const files = await chatGather(list, () => {}); await startGame(files, true);
+const out = [[...files.keys()].sort().join(), ["gate.png", "Gate.PNG", "photos/pond.png", "lamp.png", "barn.png", "skin.css"].filter(csMedia).join()];
+const f = new File(["Alice"], "a.txt"), copy = await copyOf(f)(); out.push(copy instanceof File ? "the file" : await copy.text());
+const had = document.querySelectorAll("#start input[accept]").length; await boot(); out.push(had + " " + document.querySelectorAll("#start input[accept]").length, $("#startMsg").textContent);
+return out;`
+	var got []string
+	webPage(t, `window.STORY_APP = { ready: null, story: async () => new File(["Bob's notes"], "notes.txt"), ahead() {}, opened() {} };`, script, &got)
+	want := []string{"cst/gate.twee,cst/media/Gate.PNG,cst/media/lamp.png,cst/media/photos/pond.png,cst/media/skin.css", "gate.png,Gate.PNG,photos/pond.png,lamp.png,skin.css", "Alice", "2 0", "There is no chat story in this app's folder."}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// TestWebUniList checks the chats a Unity game lists: a line of the story
+// with nobody on it is none, while nothing is said there; and the preview of
+// a picture of the player's own has their name, and a short colour tag goes.
+func TestWebUniList(t *testing.T) {
+	var got []string
+	webPage(t, "", madeUni(t)+`
+await garden(); const S = UC.S, k = "nobody", out = [];
+S.talk[k] = {}; S.log[k] = [{ say: "Puzzle skipped.", v: "skip", at: 1 }]; out.push([Object.keys(S.log).filter((q) => !uniNobody(q)).includes(k), uniUnread(k)].join());
+S.log[k].push({ say: "Hello.", at: 2 }); out.push([!uniNobody(k), uniUnread(k)].join());
+UC.term = (t) => (t === "Scripted/SendMediaText" ? "{0} has sent something" : t); UC.P.s.n = "Bob"; out.push(uniShort({ me: 1, w: -1, m: 0, say: "" }), UC.P.clean("Ask <#ff8800>Alice</color> now")); return out;`, &got)
+	if want := []string{"false,0", "true,2", "Bob has sent something", "Ask Alice now"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 // TestWebAppSettings: an app's settings whose buttons get their listeners from
 // a class ButterKnife makes work, and where that class was not kept, the
 // player's own menu opens instead.
