@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -610,6 +611,31 @@ func TestCheck(t *testing.T) {
 	}
 	if _, err := New(&Game{}, Options{}); !errors.Is(err, ErrNoStory) {
 		t.Errorf("no episodes: %v", err)
+	}
+}
+
+// TestRunState: Run keeps its state decoded between steps, so a large
+// state costs it far fewer allocations than Step.
+func TestRunState(t *testing.T) {
+	const flags, waits = 200, 50
+	var g graph
+	g.add(1, starts("a"), 2)
+	for i := range flags {
+		n := Node{Kind: Condition, Op: condRemember, Flag: fmt.Sprint(i)}
+		g.add(1, n, i+3)
+	}
+	for i := range waits {
+		g.add(1, Node{Kind: Wait, Secs: 60}, flags+i+3)
+	}
+	g.add(1, Node{Kind: Chapter})
+	e := made(t, g.done())
+	run := testing.AllocsPerRun(1, func() {
+		if r := e.Run(rand.New(rand.NewPCG(1, 0)), checkSteps, nil); r.End != Ending {
+			t.Errorf("ends at %q, %v", r.End, r.Err)
+		}
+	})
+	if step := testing.AllocsPerRun(1, func() { played(t, e) }); run*10 > step {
+		t.Errorf("%v allocations, %v by Step", run, step)
 	}
 }
 

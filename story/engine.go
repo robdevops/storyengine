@@ -46,7 +46,7 @@ type Engine interface {
 	// problems: they go in Story.Notes and Story.Derived, which report
 	// prints. Counts only, never text; each asks for more.
 	Check(each bool) []string
-	// Run plays once with random choices through Step, for Playthrough:
+	// Run plays once with random choices, as Step does, for Playthrough:
 	// at most limit Steps (Turns), as Twee's limit counts passages
 	// entered; delays are skipped.
 	Run(rng *rand.Rand, limit int, kept Vars) RunResult

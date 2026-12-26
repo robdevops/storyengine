@@ -67,6 +67,26 @@ func TestStrings(t *testing.T) {
 	}
 }
 
+// TestStringsRepeated: a small list whose every key and value is the same
+// long string is refused, not read till its end.
+func TestStringsRepeated(t *testing.T) {
+	const n, chars = 200, 100_000
+	b := append([]byte("bplist00"), 0xdf, 0x10, n)
+	b = append(b, bytes.Repeat([]byte{1}, 2*n)...)
+	long := len(b)
+	b = binary.BigEndian.AppendUint32(append(b, 0x6f, 0x12), chars)
+	b = append(b, bytes.Repeat([]byte{0, 'a'}, chars)...)
+	table := len(b)
+	b = binary.BigEndian.AppendUint16(binary.BigEndian.AppendUint16(b, 8), uint16(long))
+	b = append(b, 0, 0, 0, 0, 0, 0, 2, 1)
+	for _, x := range []int{2, 0, table} {
+		b = binary.BigEndian.AppendUint64(b, uint64(x))
+	}
+	if got, err := Strings(b); err == nil {
+		t.Errorf("%d strings", len(got))
+	}
+}
+
 // TestStringsDamaged: a list cut short or changed anywhere gives no
 // panic and doesn't hang.
 func TestStringsDamaged(t *testing.T) {

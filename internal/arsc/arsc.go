@@ -74,6 +74,10 @@ func u32(b []byte, o int) int {
 	return int(binary.LittleEndian.Uint32(b[o:]))
 }
 
+// maxRepeats bounds a string pool's strings, which can share bytes, to
+// so many times its size.
+const maxRepeats = 16
+
 // pool is a string pool chunk's strings.
 func pool(b []byte) []string {
 	n, flags, start := u32(b, 8), u32(b, 16), u32(b, 20)
@@ -81,8 +85,11 @@ func pool(b []byte) []string {
 		return nil
 	}
 	utf8 := flags&0x100 != 0
-	out := make([]string, n)
+	out, total := make([]string, n), 0
 	for i := range n {
+		if total > maxRepeats*len(b) {
+			return nil
+		}
 		o := start + u32(b, 28+4*i)
 		if o < 0 || o >= len(b) {
 			continue
@@ -103,6 +110,7 @@ func pool(b []byte) []string {
 			l := length()
 			if o+l <= len(b) {
 				out[i] = string(b[o : o+l])
+				total += l
 			}
 			continue
 		}
@@ -119,6 +127,7 @@ func pool(b []byte) []string {
 			u[k] = uint16(u16(b, o+2*k))
 		}
 		out[i] = string(utf16.Decode(u))
+		total += l
 	}
 	return out
 }

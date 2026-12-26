@@ -169,4 +169,19 @@ func TestIPAMapSlim(t *testing.T) {
 	if err != nil || err2 != nil || !bytes.Equal(a, b) {
 		t.Errorf("map drawn differently: %v %v", err, err2)
 	}
+	// The check that both are draws each again and again: from pictures
+	// it decodes once.
+	check := func() string {
+		var b bytes.Buffer
+		mapCheck(&b, fm, readOnly(t, dir), map[string]bool{})
+		return b.String()
+	}
+	first, pic := check(), "plan_bob_pond"
+	if fm.ms.ios.kept == nil || fm.ms.ios.kept.pics[pic].m == nil {
+		t.Fatal("no picture kept")
+	}
+	kept := fm.ms.ios.kept.pics[pic].m
+	if again := check(); again != first || fm.ms.ios.kept.pics[pic].m != kept {
+		t.Error("a picture decoded again, or drawn otherwise")
+	}
 }

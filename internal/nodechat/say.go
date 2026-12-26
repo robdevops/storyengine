@@ -197,9 +197,14 @@ func (m *machine) clean(t string) string {
 		}
 	}
 	t = emoji(t)
-	t = breakTag.ReplaceAllString(t, "\n")
+	if strings.Contains(t, "<br") { // breakTag and spaces are slow to find nothing
+		t = breakTag.ReplaceAllString(t, "\n")
+	}
 	t = styleTag.ReplaceAllString(t, "")
-	return strings.TrimSpace(spaces.ReplaceAllString(t, " "))
+	if strings.Contains(t, "  ") || strings.Contains(t, "\t") {
+		t = spaces.ReplaceAllString(t, " ")
+	}
+	return strings.TrimSpace(t)
 }
 
 // oddSprites are the sprites whose name isn't their emoji's: part of its

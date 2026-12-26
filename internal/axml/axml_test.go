@@ -1,6 +1,8 @@
 package axml_test
 
 import (
+	"bytes"
+	"encoding/binary"
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/axml"
@@ -164,5 +166,41 @@ func TestVersion(t *testing.T) {
 	}
 	if _, _, err := axml.Version([]byte("<manifest/>")); err == nil {
 		t.Error("text XML read")
+	}
+}
+
+// TestRepeated: a small file whose every attribute names the same long
+// string is read no further than so much text.
+func TestRepeated(t *testing.T) {
+	const units, attrs = 1 << 20, 1000
+	le := binary.LittleEndian
+	chunk := func(typ, head uint16, body []byte) []byte {
+		b := le.AppendUint16(le.AppendUint16(nil, typ), head)
+		return append(le.AppendUint32(b, uint32(8+len(body))), body...)
+	}
+	ints := func(xs ...uint32) (b []byte) {
+		for _, x := range xs {
+			b = le.AppendUint32(b, x)
+		}
+		return b
+	}
+	pool := ints(1, 0, 0, 32, 0, 0)
+	pool = append(le.AppendUint16(le.AppendUint16(pool, 0x8000|units>>16), units&0xffff), bytes.Repeat([]byte{'a', 0}, units)...)
+	el := append(ints(1, 0xffffffff, 0xffffffff, 0), ints(20|20<<16, attrs, 0)...)
+	el = append(el, bytes.Repeat(ints(0xffffffff, 0, 0, 0x03<<24, 0), attrs)...)
+	b := chunk(0x0003, 8, append(chunk(0x0001, 28, pool), chunk(0x0102, 16, el)...))
+	root, err := axml.Tree(b)
+	if err != nil || len(root.Name) != units || len(root.Attrs) != attrs {
+		t.Fatalf("%v", err)
+	}
+	read := 0
+	for _, a := range root.Attrs {
+		read += len(a.Name) + len(a.Str)
+	}
+	if read > 20*units {
+		t.Errorf("%d characters read", read)
+	}
+	if _, err := axml.Package(b); err != axml.ErrFormat {
+		t.Errorf("package: %v", err)
 	}
 }
