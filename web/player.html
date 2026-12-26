@@ -14226,7 +14226,7 @@ function netRun(own, out) {
     }
     fields() {
       if (this.fl) return this.fl; const l = this.fl = [], a = this.a, [p, q] = a.range(2, this.r, 4, 4);
-      for (let r = p; r < q; r++) { const n = a.str(a.cell(4, r, 1)), fl = a.cell(4, r, 0); l.push({ n, r, st: !!(fl & 16), lit: !!(fl & 64), t: $.ty(a.sigAt(a.cell(4, r, 2)).field, this.args), js: "f" + this.lvl + "_" + n.replace(/[^\w]/g, "_") }); }
+      for (let r = p; r < q; r++) { const n = a.str(a.cell(4, r, 1)), fl = a.cell(4, r, 0); l.push({ n, r, st: !!(fl & 16), lit: !!(fl & 64), t: $.ty(a.sigAt(a.cell(4, r, 2)).field, this.args), js: "f" + this.lvl + "_" + r + "_" + n.replace(/[^\w]/g, "_") }); }
       return l;
     }
     field(n) { for (const f of this.fields()) if (f.n === n) return f; return this.base && this.base.own ? this.base.field(n) : null; }

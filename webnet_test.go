@@ -77,6 +77,7 @@ func TestWebNetRuns(t *testing.T) {
 		{Name: "Name", Flags: override, Ret: clrtest.String, Code: []clrtest.Ins{clrtest.Ldstr("oak"), ret}},
 	}
 	two := []clrtest.T{clrtest.I4, clrtest.I4}
+	sums.Fields = []*clrtest.Field{{Name: "é", Flags: 0x16, Type: clrtest.I4}, {Name: "ö", Flags: 0x16, Type: clrtest.I4}}
 	sums.Methods = []*clrtest.Method{
 		{Name: "To", Flags: static, Ret: clrtest.I4, Args: two[:1], Code: []clrtest.Ins{
 			arg0, op(0x2d, 2), clrtest.LdcI4(0), ret, // 0 for 0
@@ -87,6 +88,9 @@ func TestWebNetRuns(t *testing.T) {
 		{Name: "Pick", Flags: static, Ret: clrtest.String, Args: two[:1], Code: []clrtest.Ins{
 			arg0, clrtest.Switch(6, 12), clrtest.Ldstr("neither"), ret,
 			clrtest.Ldstr("kite"), ret, clrtest.Ldstr("lantern"), ret}},
+		{Name: "Apart", Flags: static, Ret: clrtest.I4, Code: []clrtest.Ins{ // two fields, named by one letter each
+			clrtest.LdcI4(1), clrtest.Stsfld(clrtest.Class(sums), "é", clrtest.I4), clrtest.LdcI4(2), clrtest.Stsfld(clrtest.Class(sums), "ö", clrtest.I4),
+			clrtest.Ldsfld(clrtest.Class(sums), "é", clrtest.I4), ret}},
 	}
 	dll := string((&clrtest.Asm{Name: "Garden.Code", Types: []*clrtest.Type{seed, oak, sums}}).Bytes())
 	other := string((&clrtest.Asm{Name: "Other.Code", Types: []*clrtest.Type{{Namespace: "Other", Name: "Thing", Flags: 1, Base: &object}}}).Bytes())
@@ -102,11 +106,11 @@ const env = { files: new Map(), saveFile() {}, now: () => 0, zone: () => 0 };
 const $ = netRun(all.filter((a) => a.name === "Garden.Code"), netBase(env)), S = "Garden.Sums", oak = $.make("Garden.Oak", 7), seed = $.make("Garden.Seed", 7);
 let fault = ""; try { $.call(S, "Over", 7, 0); } catch (e) { fault = "fault"; }
 const bad = $.compileAll().bad;
-console.log(JSON.stringify({ names: all.map((a) => a.name).sort(), to: $.call(S, "To", 10), times: $.call(S, "Times", 123456789, 1000), wide: String($.call(S, "Wide", 123456789, 1000)),
+console.log(JSON.stringify({ names: all.map((a) => a.name).sort(), to: $.call(S, "To", 10), apart: $.call(S, "Apart"), times: $.call(S, "Times", 123456789, 1000), wide: String($.call(S, "Wide", 123456789, 1000)),
   over: $.call(S, "Over", -7, 2), fault, pick: [0, 1, 2, -1].map((n) => $.call(S, "Pick", n)), oak: $.call("Garden.Seed", "Tell", oak), seed: $.call("Garden.Seed", "Tell", seed),
   height: $.call("Garden.Seed", "Height", oak), bad, missing: [...$.missing] }));`, &got, lib)
 		want := map[string]any{
-			"names": []any{"Garden.Code", "Other.Code"}, "to": 55.0, "times": -1097262584.0, "wide": "123456789000",
+			"names": []any{"Garden.Code", "Other.Code"}, "to": 55.0, "apart": 1.0, "times": -1097262584.0, "wide": "123456789000",
 			"over": -3.0, "fault": "fault", "pick": []any{"kite", "lantern", "neither", "neither"},
 			"oak": "Alice's oak", "seed": "Alice's seed", "height": 107.0, "bad": []any{}, "missing": []any{},
 		}
