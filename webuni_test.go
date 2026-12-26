@@ -591,7 +591,7 @@ func TestWebUniAgain(t *testing.T) {
 	var got []string
 	webParts(t, []string{"const UNI_READ = ", "async function uniAgain(", "async function startUni("}, `
 let read = 0; const NODES = { Reader: class { read() { read++; return { media: [], people: [] }; } } }, b = { list: () => [] }, UNI = { Build: { open: async () => b } }, dbRun = async () => {};
-const none = () => {}, netStop = none, uniStop = none, setupStyles = none, setupAssets = async () => {}, applySkin = none, uniLangs = () => [], kvGet = async () => null, uniStart = async () => {}, SC = {}, G = {}, UC = {}; let E;
+const none = () => {}, netStop = none, uniStop = none, setupStyles = none, setupAssets = async () => {}, applySkin = none, uniLangs = () => [], kvGet = async () => null, uniStart = async () => {}, openDb = async () => null, SC = {}, G = {}, UC = {}; let E;
 (async () => { const reads = []; for (const v of [1, 2, 3]) {
   read = 0; const files = new Map([["uni/story.json", { name: "uni/story.json", blob: new Blob([JSON.stringify({ v, pkg: "garden", scene: "", game: { media: [], people: [] }, nodes: {}, lines: {} })]) }]]);
   for (const stored of [true, true, true]) await startUni(files, stored); reads.push(read === 0 ? "never" : read === 1 ? "once" : "often");
