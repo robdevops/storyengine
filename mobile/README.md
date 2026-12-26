@@ -24,6 +24,17 @@ the app's icon and its opening screen, in place of the campfire. Make it
 square, 512 by 512 pixels, and keep what matters off the corners: phones cut
 it to a circle or a rounded square.
 
+**Name and id:** for an app of your own, give it both:
+
+```sh
+APP_NAME="Night garden" APP_ID=com.example.nightgarden mobile/build.sh STORY_FOLDER
+```
+
+The id is how a phone tells apps apart: with one of its own, your app can be
+installed beside others made with this engine. Base it on a web address you
+own, turned round, and never change it: a new id is a new app, without the
+old one's saves.
+
 A new build installs over the old one and keeps the saves only if both are
 signed with the same key. A test build is signed with the key of the
 computer it was made on (`~/.android/debug.keystore`); to change to a build
