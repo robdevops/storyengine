@@ -22,6 +22,7 @@ public class Notes extends Plugin {
     protected void handleOnNewIntent(Intent in) {
         if (!in.hasExtra(CHAT) || (in.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         notifyListeners("opened", new JSObject().put(CHAT, in.getStringExtra(CHAT)), true);
+        in.removeExtra(CHAT); // so that the screen made anew, as for another font size, doesn't open it again
     }
 
     @PluginMethod

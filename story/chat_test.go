@@ -202,6 +202,12 @@ func TestReadChat(t *testing.T) {
 		{"Alice: Hello: you", chatEvent{kind: "say", who: "Alice", text: "Hello: you"}},
 		{"Zoë: Hi", chatEvent{kind: "say", who: "Zoë", text: "Hi"}},
 		{"Me: Hi", chatEvent{kind: "say", who: "Me", text: "Hi"}},
+		{"Me:Hi", chatEvent{kind: "say", who: "Me", text: "Hi"}},
+		{"Alice:[picture gate.png]", chatEvent{kind: "picture", who: "Alice", file: "gate.png"}},
+		{"Alice:", chatEvent{kind: "say", who: "Alice"}},
+		{"Note:", chatEvent{kind: "say", text: "Note:"}},
+		{"10:30", chatEvent{kind: "say", text: "10:30"}},
+		{"https://example.com", chatEvent{kind: "say", text: "https://example.com"}},
 		{"Alice:\u00a0Hi", chatEvent{kind: "say", who: "Alice", text: "Hi"}},
 		{"\ufeffAlice:\u202fHi", chatEvent{kind: "say", who: "Alice", text: "Hi"}},
 		{"[ask pet\u00a0Name it]", chatEvent{kind: "ask", name: "pet", text: "Name it"}},
@@ -532,6 +538,12 @@ Note: bring water
 [delay 5x]
 [time 25:00]
 [Bob joned]
+[laetr 3h]
+[Delay: 25m]
+[Relay lost 5m]
+Alice:
+10:30
+https://example.com
 [ending Done]
 `)
 	st.Engine.(*ChatEngine).Media = func(kind, file string) string {
@@ -551,12 +563,15 @@ Note: bring water
 		`line 20, "Start": [delay 5x]: "5x" isn't a length`,
 		`line 21, "Start": [time 25:00]: not written like [time 21:14]`,
 		`line 22, "Start": [Bob joned]: "joned" is no keyword`,
+		`line 23, "Start": [laetr]: "laetr" is no keyword, so it is shown as a status, with a wait; perhaps [later …]`,
+		`line 24, "Start": [Delay:]: "Delay:" is no keyword`,
+		`line 26, "Start": Alice: nothing after the name`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q", want)
 		}
 	}
-	if n := strings.Count(got, "\n") + 1; n != 9 {
+	if n := strings.Count(got, "\n") + 1; n != 12 {
 		t.Errorf("%d problems:\n%s", n, got)
 	}
 }

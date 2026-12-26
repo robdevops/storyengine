@@ -1441,7 +1441,7 @@ Me: Go and see. I'll stay on the line.
 
 | Line | What it does |
 |---|---|
-| `Alice: Are you awake?` | A message. A name is a speaker's only if a `chat`, `group` or `joined` line anywhere in the story has it; before any other, the line is text |
+| `Alice: Are you awake?` | A message. A name is a speaker's only if a `chat`, `group` or `joined` line anywhere in the story has it; before any other, the line is text. The space after the colon can be left out, and a line with nothing after it, as where an `<<if>>` in it doesn't hold, is not posted |
 | `Me: Fetching my torch.` | The reader's own message |
 | `[picture gate.png]`, `[picture gate.png: Look!]` | A picture, and its caption. From whoever spoke last, or, after a name (`Bob: [picture gate.png]`), from them; so for the next three. In Twee, `<<img gate.png>>` does the same |
 | `[voice steps.mp3]`, `[voice steps.mp3: I can hear steps]` | A voice message, and its words. The player shows them under it; the bots post them with it, as its caption or as a message right after, whichever the network has |
@@ -1775,6 +1775,7 @@ wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd
 
 - a word that is perhaps a misspelt keyword (`[pictrue gate.png]`), and a
   keyword with something missing after it;
+- a speaker's name with nothing after its colon;
 - a length that isn't one, as in `[delay 20 min]`, or in `reminders`;
 - a name before a colon that no `chat`, `group` or `joined` line has, if
   it is used more than once, is like one that a line has, or has a

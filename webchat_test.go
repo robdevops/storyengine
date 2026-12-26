@@ -365,6 +365,8 @@ func TestWebChatPlays(t *testing.T) {
 	busy("private_en", "", "[chat Alice] / Alice: Hi / [delay 0.5m]")
 	busy("nobody", "", "[chat Alice] / [delay 130m]")
 	busy("reader", "", "[chat Alice] / Alice: Hi / Me: Yo / [delay 130m]")
+	busy("names", "", "[chat Alice] / Alice: / Alice: <<if $met>>Hi again<</if>> / Alice:Hello / Alice:[picture gate.png] / Me: / Me:Yo / Note: / At last: / 10:30 / https://example.com / Alice: [[On|Two]] / [[Off|Two]]")
+	files["names_en.json"] = `{"inkVersion":21,"root":[["#","^format: chat","/#","^[chat Alice]","\n","^Alice: ","\n","^Alice:Hello","\n","^Me:Yo","\n","^10:30","\n","end",null],"done",null],"listDefs":{}}`
 	busy("short", "", "[chat Alice] / Alice: Hi / [delay 29s]")
 	busy("own", "busy: own only", "[chat Alice] / Alice: Hi / [delay 130m]")
 	busy("every", "busy: every delay", "[chat Alice] / Alice: Hi / [delay 7s]")

@@ -255,6 +255,23 @@ return [CHATLOOK.at, String(window.taps.length)];`
 	}
 }
 
+// TestWebAppBack checks the app's back button: it closes the question box as
+// its Cancel does, the menu and the start screen over a story, and has the app
+// left with nothing open.
+func TestWebAppBack(t *testing.T) {
+	const script = `
+await boot(); const out = [String(APP.back())]; await story(":: StorySettings\nformat: chat\n\n:: Start\n[chat Bob]\nBob: Hello.\n");
+const back = (q) => out.push(APP.back() + " " + document.querySelector(q).hidden);
+const said = confirmBox("Sure?"); back("#modalWrap"); out.push(String(await said));
+$("#menu").hidden = false; showStart(""); $("#menu").hidden = false; back("#start"); back("#menu"); out.push(String(!!history.state || APP.back()));
+return out;`
+	var got []string
+	webPage(t, `window.STORY_APP = { ready: null, story: async () => null, ahead() {}, opened() {} };`, script, &got)
+	if want := []string{"false", "true true", "false", "true true", "true true", "false"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 // TestWebPickStory checks that the button for story files offers every kind
 // of file the player reads beside a chat story.
 func TestWebPickStory(t *testing.T) {
