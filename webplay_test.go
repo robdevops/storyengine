@@ -436,6 +436,34 @@ for (let i = 0; i < 3; i++) come(); sessionStorage.said = lines(); location.relo
 	}
 }
 
+// TestWebUniUpdated checks that a play kept of another version of a Unity
+// game asks whether to start again: that it goes on, or starts again, as
+// told; that one the game can't go on from offers it too, and stays kept if
+// refused; and that the same version, or a play kept before this was, asks
+// nothing.
+func TestWebUniUpdated(t *testing.T) {
+	const script = `
+await garden(); for (let i = 0; i < 4; i++) come(); uniKeep(true); await sleep(1000);
+const kept = JSON.stringify(await kvGet(UC.key)), key = UC.key, n = lines(), g = JSON.stringify(made.game), out = [];
+const open = async (label, play, change, press) => {
+  await kvSet(key, JSON.parse(play)); UC.on = false; made.game = JSON.parse(g); change(made.game.episodes[0].nodes); let asked = 0, err = "";
+  const said = garden().catch((e) => { err = " failed"; }); let over = false; said.then(() => { over = true; });
+  while (!over) { await sleep(50); if (!$("#modalWrap").hidden) { $("#modalBtns").children[press[asked++]].click(); } }
+  await sleep(1000); out.push(label + ": " + asked + " asked, " + (err || !UC.on ? "stopped" : lines() >= n ? "goes on" : "starts") + (UC.on ? "" : JSON.stringify(await kvGet(key)) === play ? ", as kept" : ", changed"));
+};
+const none = () => {}, other = (l) => { l[l.length - 1].term += "2"; }, cut = (l) => { l.length = 2; l[1].links = []; }, bare = JSON.stringify({ ...JSON.parse(kept), print: undefined });
+await open("same", kept, none, []); await open("no print", bare, other, []); await open("on", kept, other, [0]); await open("again", kept, other, [1]);
+await open("cut, again", kept, cut, [0, 1]); await open("cut, no", kept, cut, [0, 0]); await open("cut, no print", bare, cut, [1]);
+return out;`
+	var got []string
+	webPage(t, "", madeUni(t)+script, &got)
+	want := []string{"same: 0 asked, goes on", "no print: 0 asked, goes on", "on: 1 asked, goes on", "again: 1 asked, starts",
+		"cut, again: 2 asked, starts", "cut, no: 2 asked, stopped, as kept", "cut, no print: 1 asked, starts"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 // TestWebUniMenu checks the menu's row that skips a wait, also where the
 // message came while the menu was open, and that a Unity game says, once,
 // that its progress can't be stored.

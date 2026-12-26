@@ -57,11 +57,14 @@ key, so every build installs over the last. It needs two secrets in the repo:
 - **Saves** of chat stories are kept in the app's own storage as well as the
   page's, and are put back if the phone clears the page's. The large saves of
   Unity and MonoGame games and the like stay in the page's storage only.
-- **Notifications** come with the app closed, too, but only from chat
-  stories: the next message, once,
-  and then no more until the app has been opened again, but for the
-  reminders of a waiting question. There is never more than one: each takes
-  the place of the one before, and a tap on it opens its chat. The switch is in the settings panel.
+- **Notifications** come with the app closed, too, but only from stories
+  written in storyengine's own [chat format](../web/README.md#chat-stories).
+  The games in [GAMES.md](../GAMES.md) notify only while the app is still
+  running behind another. It is the next message, once, and then no more
+  until the app has been opened again, but for the reminders of a waiting
+  question. There is never more than one: each takes the place of the one
+  before, and a tap on it opens its chat. The switch is in the settings
+  panel.
 - **The back button** closes what is on top (a question, a picture, the menu,
   the start screen) or goes back a step, in a game too, and with nothing open
   leaves the app open behind the others.

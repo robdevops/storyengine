@@ -17801,6 +17801,17 @@ async function uniAgain(files, st, b) {
   } catch (e) { console.warn("story:", e && e.message); } // (it plays as it was kept)
 }
 
+// What a kept play's numbers stand for: each node's kind, ways on and text.
+const uniPrint = (g) => textPrint(JSON.stringify(g.days ? g.days.map((d) => [d.next, d.nodes.map((n) => [n.k, n.n, n.a, n.b, n.o, n.t])]) : g.episodes.map((e) => [e.start, e.nodes.map((n) => [n.kind, n.links, n.term])])));
+// Goes on from a kept play; one of another version of the game only if the player says so, and else, or if it can't, from the start.
+async function uniResume(kept) {
+  const lang = kept && kept.lang, old = !!kept && kept.print !== UC.print, again = (no) => { CHATWORDS.use(uniPick(lang)); return confirmBox(word("updatedAsk"), word("restartYes"), word(no)); };
+  if (old && kept.print && (await again("keepOn"))) kept = null;
+  try { await uniStart(kept, lang); }
+  catch (e) { UC.on = false; if (!old || !kept || !(await again("cancel"))) throw e; kept = null; await uniStart(null, lang); }
+  if (old) uniKeep(true);
+}
+
 async function startUni(files, stored) {
   netStop(); uniStop(); if (SC.on) scnReset();
   E = null; clearTimeout(G.timer);
@@ -17814,7 +17825,7 @@ async function startUni(files, stored) {
   Object.assign(UC, { files, st, b, key: "uni:" + st.pkg, langs: uniLangs([...files.keys()]), lay: (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm], line: (s) => st.lines[s.cls + "|" + s.ns + "|" + s.asm] || [] });
   UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
   G.langs = UC.langs; tabTakes(); let kept = null; try { UC.db = await openDb(); kept = await kvGet(UC.key); } catch (e) { /* told at the first save */ }
-  await uniStart(kept, kept && kept.lang);
+  UC.print = uniPrint(st.game); await uniResume(kept);
   if (!stored) {
     try { await storeFiles(files); }
     catch (e) { try { await dbRun("files", "readwrite", (s) => { s.clear(); }); } catch (e2) { /* ignore */ } toast(chatSay("notKept", "The files could not be kept in this browser's storage; you will need to drop them again next time."), true); }
@@ -17846,7 +17857,7 @@ function uniStop(again) {
 // The game goes on in real time, also while the page is closed, as a phone's messages do.
 const uniNow = () => Date.now() - UC.from;
 function uniKeep(now) {
-  if (!UC.on) return; clearTimeout(UC.saver); const put = () => { UC.saver = 0; if (!UC.on) return; const S = UC.S; S.s = UC.P.s; if (!UC.day) { S.now = UC.P.now; S.at = UC.from + UC.P.now; } kvKeep(UC.db, UC.key, S); };
+  if (!UC.on) return; clearTimeout(UC.saver); const put = () => { UC.saver = 0; if (!UC.on) return; const S = UC.S; S.s = UC.P.s; S.print = UC.print; if (!UC.day) { S.now = UC.P.now; S.at = UC.from + UC.P.now; } kvKeep(UC.db, UC.key, S); };
   if (now) put(); else UC.saver = setTimeout(put, 400);
 }
 function uniTick() {
@@ -19836,6 +19847,8 @@ const CHATWORDS = (() => {
     restart: ["Start the story again", "Geschichte neu starten", "Recommencer l’histoire", "Reiniciar la historia", "Ricomincia la storia", "Recomeçar a história", "Verhaal opnieuw starten", "Zacznij historię od nowa", "Börja om berättelsen", "Hikâyeyi baştan başlat", "Начать историю заново", "Почати історію спочатку", "最初からやり直す", "이야기 처음부터 시작", "重新开始故事"],
     restartAsk: ["Start the story again from its beginning?", "Die Geschichte von vorn beginnen?", "Recommencer l’histoire depuis le début ?", "¿Empezar la historia desde el principio?", "Ricominciare la storia dall’inizio?", "Recomeçar a história do início?", "Het verhaal opnieuw beginnen?", "Zacząć historię od początku?", "Börja om berättelsen från början?", "Hikâye baştan başlasın mı?", "Начать историю с начала?", "Почати історію з початку?", "物語を最初からやり直しますか？", "이야기를 처음부터 다시 시작할까요?", "从头重新开始故事吗？"],
     eraseAsk: ["Erase all progress in this story and start again?", "Den Spielstand löschen und von vorn beginnen?", "Effacer la progression et recommencer ?", "¿Borrar el progreso y empezar de nuevo?", "Cancellare i progressi e ricominciare?", "Apagar o progresso e recomeçar?", "De voortgang wissen en opnieuw beginnen?", "Usunąć postępy i zacząć od nowa?", "Radera allt du gjort och börja om?", "İlerleme silinip baştan başlansın mı?", "Удалить прогресс и начать заново?", "Видалити прогрес і почати спочатку?", "進行状況を消して最初から始めますか？", "진행 상황을 지우고 처음부터 시작할까요?", "清除进度并重新开始吗？"],
+    updatedAsk: ["This game was updated since you last played, so your saved place might not fit. Start again?", "Dieses Spiel wurde seit dem letzten Mal aktualisiert, und dein Spielstand passt womöglich nicht zur neuen Version. Neu starten?", "Ce jeu a été mis à jour depuis ta dernière partie. Ta sauvegarde risque de ne plus correspondre. Recommencer ?", "Este juego se actualizó desde la última vez, y puede que tu partida ya no encaje. ¿Empezar de nuevo?", "Questo gioco è stato aggiornato dall’ultima volta e il tuo salvataggio potrebbe essere incompatibile. Ricominciare?", "Este jogo foi atualizado desde a última vez, e seu progresso pode não servir mais. Recomeçar?", "Dit spel is bijgewerkt sinds de vorige keer. Je voortgang past misschien niet meer. Opnieuw beginnen?", "Ta gra została zaktualizowana od ostatniego razu i twój zapis może już nie pasować. Zacząć od nowa?", "Spelet har uppdaterats sedan du spelade sist, och din sparade plats kanske inte stämmer längre. Börja om?", "Bu oyun son oynadığından beri güncellendi; kaldığın yer artık uymayabilir. Baştan başlansın mı?", "Игра обновилась с прошлого раза, и сохранение может больше не подойти. Начать заново?", "Гра оновилася з минулого разу, і збереження може більше не підійти. Почати спочатку?", "前回のプレイ後にゲームが更新されたため、続きの場所が合わないかもしれません。最初から始めますか？", "지난번 이후 게임이 업데이트되어 저장된 위치가 맞지 않을 수 있어요. 처음부터 시작할까요?", "游戏在你上次玩过之后有更新，保存的进度可能对不上了。要重新开始吗？"],
+    keepOn: ["Keep playing", "Weiterspielen", "Continuer", "Seguir jugando", "Continua", "Continuar", "Doorspelen", "Graj dalej", "Fortsätt spela", "Devam et", "Продолжить", "Продовжити", "続ける", "계속하기", "继续玩"],
     restartYes: ["Start again", "Neu starten", "Recommencer", "Reiniciar", "Ricomincia", "Recomeçar", "Opnieuw starten", "Zacznij od nowa", "Börja om", "Baştan başla", "Начать заново", "Почати спочатку", "やり直す", "다시 시작", "重新开始"],
     cancel: ["Cancel", "Abbrechen", "Annuler", "Cancelar", "Annulla", "Cancelar", "Annuleren", "Anuluj", "Avbryt", "Vazgeç", "Отмена", "Скасувати", "キャンセル", "취소", "取消"],
     other: ["Open another story", "Andere Geschichte öffnen", "Ouvrir une autre histoire", "Abrir otra historia", "Apri un’altra storia", "Abrir outra história", "Ander verhaal openen", "Otwórz inną historię", "Öppna en annan berättelse", "Başka bir hikâye aç", "Открыть другую историю", "Відкрити іншу історію", "別の物語を開く", "다른 이야기 열기", "打开其他故事"],
