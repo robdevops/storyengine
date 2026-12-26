@@ -87,6 +87,20 @@ both files outside the repo and never write them into FOLDER. Use
 `-json` to read the counts in a script, and `-hash` only when updating
 GAMES.md's results table.
 
+## Two players, one behaviour
+
+storyengine plays stories twice: in Go for the chat bots, and in
+JavaScript (`web/player.html`) for the web player and the mobile app.
+When a bug is found or a rule changed in what both do (reading a story
+or package, choices, conditions, waits, endings, what is posted), check
+the other one in the same piece of work, and fix both or say why only
+one needs it.
+
+- A review says of each finding whether the other player has it too.
+- Where practical, one test runs the same story through both.
+- What only one has (bot networks and saves, web layout, the app's own
+  code) needs no check.
+
 ## Merging branches made side by side
 
 Branches made in parallel from one base can each pass and still break
