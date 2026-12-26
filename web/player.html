@@ -16,7 +16,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <!--
-  Story player: plays a chat-style story game in the browser from the game's
+  campfire engine: plays a chat-style story game in the browser from the game's
   own package. Nothing game-specific is built in. Everything (the engine,
   waypoints, choices, styles, strings, fonts, music, images) is read at run
   time from the package the user drops in: an .apk (with its .obb, if any),
@@ -1588,7 +1588,7 @@ async function gather(list, progress) {
   async function addArchive(blob, label, depth, pkg) {
     progress('Reading ' + label + ' …');
     const entries = await listZip(blob), view = ipaView(entries.map((en) => en.name));
-    if (await isOnly32(entries)) throw new Error('a 32-bit iPhone app: storyengine needs a 64-bit one');
+    if (await isOnly32(entries)) throw new Error('a 32-bit iPhone app: campfire engine needs a 64-bit one');
     const phone = !!view || entries.some((en) => en.name === 'Info.plist'); // (or a slim copy of one)
     for (const en of entries) {
       if (view) { if (!view.has(en.name)) continue; en.name = view.get(en.name); }

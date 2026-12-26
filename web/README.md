@@ -1,6 +1,7 @@
-# Story player for the browser
+# campfire engine for the browser
 
-`player.html` plays a chat-style story game, of the kind whose Android
+campfire engine is the web player and the [Android app](../mobile/README.md);
+storyengine is the bot. `player.html` plays a chat-style story game, of the kind whose Android
 package carries an `engine.js` and per-language waypoint JSON files, or,
 for older games of this kind, a Twee story (`StoryData_XX.txt`), from
 the game's own package. It also plays a Twee story of your own, and a chat
@@ -75,7 +76,7 @@ its app's folder, `Payload/NAME.app/`, are taken for those in `assets/`,
 drafts and older copies of the story, are left out. A JSON file in it can
 have a comma after its last item. A 32-bit app, one whose executable has
 no 64-bit code, is refused, as storyengine refuses it: `a 32-bit iPhone
-app: storyengine needs a 64-bit one`.
+app: campfire engine needs a 64-bit one`.
 
 Its look is drawn from the app's own files, as an Android package's is:
 

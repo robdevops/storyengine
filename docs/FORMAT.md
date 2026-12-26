@@ -614,7 +614,8 @@ for it, with these differences:
 code, as those for old iPhones had, is refused, and so is a slim copy
 of one that has its executable. `storyengine check`, `slim` and
 `playthrough`, and the log at a start or a reload, say `a 32-bit iPhone
-app: storyengine needs a 64-bit one`, as the web player does. One with both 32- and 64-bit code
+app: storyengine needs a 64-bit one`, as the web player does in its own
+name. One with both 32- and 64-bit code
 is read. A refused package counts for nothing beside others: a 64-bit
 or Android package of the same game in the folder is read.
 
