@@ -6,7 +6,7 @@ Another version of the same game will most likely play too:
 
 | Game | Android | iPhone | Computer | Languages | Web player |
 |------|---------|--------|----------|-----------|:----------:|
-| Lifeline | v2.3.4 | v1.10, v2.2 | | de, en, es, fr, ja, ko, ru, zh | yes |
+| Lifeline | v2.3.4 | v2.2 | | de, en, es, fr, ja, ko, ru, zh | yes |
 | Lifeline: Silent Night | v1.8.4 | v2.1 | | de, en, fr, ja, ko, ru, zh | yes |
 | Lifeline: Halfway to Infinity | v1.3.2 | v1.0 | | de, en, es, fr, it, ja, ru, zh | yes |
 | Lifeline: Beside You in Time | v1.2.3 | v1.1.2 | | en | yes |
@@ -20,8 +20,9 @@ Another version of the same game will most likely play too:
 | Emily is Away | | | macOS | en | no |
 | Missed Messages | | | v1.2: Windows, macOS, Linux | en | no |
 
-- **iPhone packages** must be 64-bit. A 32-bit one is refused: some
-  copies of Lifeline 2: Bloodline v1.4 and Lifeline: Silent Night v1.2 are.
+- **iPhone packages** must be 64-bit. A 32-bit one is refused, such
+  as Lifeline v1.10, Lifeline: Silent Night v1.2 and some copies of
+  Lifeline 2: Bloodline v1.4.
 - **Languages** are those in the game itself.
 
 ## Game-specific rules
