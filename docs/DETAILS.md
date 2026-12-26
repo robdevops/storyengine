@@ -508,8 +508,10 @@ buttons on the message that asks the question.
   buttons the choices' labels. The keyboard goes up only with the
   question itself, never during the preceding story lines. Its choices
   are lettered underneath it instead of inline buttons, as one message
-  can't carry both. It comes down with the first post after the choice is
-  made. A key sends its label as typed, which picks the choice at once
+  can't carry both. With the first post after the choice is made its
+  buttons go blank, and tapping one does nothing. There are as many blank
+  ones as there were choices, so the keyboard changes size only when the
+  next question needs it to. A key sends its label as typed, which picks the choice at once
   without the model; a key of an older choice is read like any typed
   answer. So is a key left from another story: it never picks by its
   place on the keyboard. A keyboard saved before keys were tied to their

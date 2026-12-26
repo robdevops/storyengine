@@ -2588,7 +2588,8 @@ func (s *server) keysPostedLocked(chat, filler string) {
 func (s *server) postLocked(p *play, op addon.Op) string {
 	want := s.wantKeys(p)
 	if len(want) == 0 && p.UsedKeys {
-		want = []string{blankReplyKey}
+		// As many blank keys as the keyboard had, so it keeps its size.
+		want = slices.Repeat([]string{blankReplyKey}, max(len(p.Keys), 1))
 	}
 	changed := p.Keyboard && !slices.Equal(p.Keys, want)
 	if !changed && p.Keyboard && len(want) > 0 && len(op.Buttons) == 0 && s.deletes() {

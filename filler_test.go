@@ -43,7 +43,7 @@ Bob sits.
 	r.restart(map[string]string{"STORY_KEYBOARD": "on"}) // remembered over a restart
 	ops = say(replyTool, "text", "Tea")
 	at := slices.IndexFunc(ops, func(o outboxOp) bool { return o.Op == deleteOp })
-	if at != 1 || ops[0].Text != "Alice pours." || !slices.Equal(ops[0].Keyboard, []string{blankReplyKey}) || ops[1].Post != first {
+	if at != 1 || ops[0].Text != "Alice pours." || !slices.Equal(ops[0].Keyboard, blankKeys(2)) || ops[1].Post != first {
 		t.Fatalf("the filler isn't deleted after the next keyboard: %+v", ops)
 	}
 	for _, o := range ops[2:] {
@@ -121,5 +121,63 @@ func TestFillerDeleteHeld(t *testing.T) {
 	s.renameLocked(ch, heldPrefix+"1", "p2")
 	if ch.Filler != "p2" {
 		t.Errorf("filler %q", ch.Filler)
+	}
+}
+
+// blankKeys is a keyboard of n blank keys.
+func blankKeys(n int) []string { return slices.Repeat([]string{blankReplyKey}, n) }
+
+// TestBlankKeysKeepSize: a question's keys go blank one for one, through
+// a wait too, and the next question's keys set the new size.
+func TestBlankKeysKeepSize(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "tea", `:: Start
+<<choice [[Tea|Pour]]>> <<choice [[Milk|Pour]]>> <<choice [[Juice|Pour]]>>
+
+:: Pour
+Alice pours.
+Bob sits.
+[[delay 4s|Later]]
+
+:: Later
+And now?
+<<choice [[Drink|Done]]>> <<choice [[Leave|Done]]>>
+
+:: Done
+Alice nods.
+Bob waves.
+<<choice [[Finish|End]]>>
+
+:: End
+`)
+	r.restart(map[string]string{"STORY_KEYBOARD": "on"})
+	say := func(tool, arg, text string) (sizes []int) {
+		ctx := from(aliceDM, alice, r.clock.Now())
+		ctx.Buttons, ctx.Keyboard = true, true
+		r.c.tool(tool, map[string]string{arg: text}, ctx)
+		r.clock.advance(2 * time.Minute)
+		for _, o := range r.ops() {
+			if o.Op != "post" || len(o.Keyboard) == 0 {
+				continue
+			}
+			n := len(o.Keyboard)
+			if o.Keyboard[0] == blankReplyKey {
+				n = -n
+			}
+			sizes = append(sizes, n)
+		}
+		return sizes
+	}
+	if got := say(storyTool, "args", "tea"); !slices.Equal(got, []int{3}) {
+		t.Fatalf("asked %v", got)
+	}
+	if got := say(replyTool, "text", blankReplyKey); got != nil {
+		t.Errorf("a blank key tapped: %v", got)
+	}
+	if got := say(replyTool, "text", "Milk"); !slices.Equal(got, []int{-3, 2}) {
+		t.Errorf("after 3 choices, before 2: %v, want 3 blank keys, then 2", got)
+	}
+	if got := say(replyTool, "text", "Leave"); !slices.Equal(got, []int{-2, 1}) {
+		t.Errorf("after 2 choices, before 1: %v", got)
 	}
 }

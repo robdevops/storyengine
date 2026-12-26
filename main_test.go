@@ -2256,7 +2256,7 @@ func TestKeyboard(t *testing.T) {
 	r.clock.advance(time.Minute)
 	var blanked, down bool
 	for _, o := range r.ops() {
-		blanked = blanked || o.Text == "You went right." && slices.Equal(o.Keyboard, []string{blankReplyKey}) && !o.NoKeyboard
+		blanked = blanked || o.Text == "You went right." && slices.Equal(o.Keyboard, blankKeys(2)) && !o.NoKeyboard
 		down = down || o.NoKeyboard
 	}
 	if !blanked || !down {
@@ -2327,7 +2327,7 @@ Done.
 			posts = append(posts, o)
 		}
 	}
-	if len(posts) != 2 || !slices.Equal(posts[0].Keyboard, []string{blankReplyKey}) || posts[0].NoKeyboard ||
+	if len(posts) != 2 || !slices.Equal(posts[0].Keyboard, blankKeys(2)) || posts[0].NoKeyboard ||
 		!slices.Equal(posts[1].Keyboard, []string{"Left", "Right"}) || posts[1].NoKeyboard ||
 		!strings.Contains(posts[1].Text, "Which way?") {
 		t.Fatalf("next passage %+v", posts)
@@ -2450,7 +2450,7 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 		if op.Op == "post" && (strings.HasPrefix(op.Text, "**You**:") || op.Text == "Alice waits outside.") {
 			t.Fatalf("duplicate reply or wrong branch: %q", op.Text)
 		}
-		continued = continued || op.Op == "post" && op.Text == "See you there." && slices.Equal(op.Keyboard, []string{blankReplyKey})
+		continued = continued || op.Op == "post" && op.Text == "See you there." && slices.Equal(op.Keyboard, blankKeys(2))
 	}
 	if !continued {
 		t.Fatal("typed reply did not continue and clear the keys")
