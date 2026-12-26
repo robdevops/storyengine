@@ -1029,6 +1029,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		result := addon.Text(message)
 		if c.Keyboard && len(p.Keys) > 0 {
 			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: message, NoKeyboard: true})
+			s.keysPostedLocked(c.Chat, "")
 			result = addon.Result{}
 		}
 		s.mu.Unlock()
@@ -1243,6 +1244,7 @@ func (s *server) resetStoryLocked(c *addon.Context, ch *chat, name string) addon
 	}
 	if clearKeyboard {
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: message, NoKeyboard: true})
+		s.keysPostedLocked(c.Chat, "")
 		return addon.Result{}
 	}
 	return addon.Text(message)
@@ -1809,7 +1811,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 		}
 		p.Due, p.Typing = time.Time{}, time.Time{}
 		p.AskedAt, p.Reminded = s.clock.Now(), 0
-		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: cmp.Or(ask, statusLine("Choose your dialogue")), Images: images})
+		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: cmp.Or(ask, dialogueFiller), Images: images})
 		return
 	}
 	if p.PictureOffer != nil && p.PictureOffer.Notice != "" {
@@ -1877,7 +1879,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	}
 	op := addon.Op{Op: "post", Chat: chat, Text: b.String(), Images: images}
 	if strings.TrimSpace(op.Text) == "" && len(images) == 0 {
-		op.Text = statusLine("Choices") // the bot requires content to send a post with buttons
+		op.Text = choicesFiller // the bot requires content to send a post with buttons
 	}
 	p.AskText = op.Text
 	if buttons {
@@ -2418,7 +2420,7 @@ func (s *server) tick(chat string) {
 		if st := s.stories[p.Story]; (p.Delay >= minBusy || st.BusyAlways) && !p.OwnBusy && !st.BusyOwn { // the story's own delay, before STORY_SPEED
 			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
 		} else if p.Keyboard && len(p.Keys) > 0 && p.Keys[0] != blankReplyKey {
-			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: statusLine("Reply keyboard updated.")})
+			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: keyboardFiller})
 		}
 		if !p.Due.Before(p.Active.Add(postWindow)) {
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: statusLine("The story goes on in " + humanDuration(wait) + ". If nobody here has used it since, send /story then to carry on.")})
@@ -2541,6 +2543,44 @@ func (p *play) posts() bool {
 // Telegram rejects it as the entire message text.
 const blankReplyKey = "\u2800"
 
+// The texts of filler posts: Telegram needs a message to change the
+// reply keyboard, or to show buttons under.
+var (
+	dialogueFiller = statusLine("Choose your dialogue")
+	choicesFiller  = statusLine("Choices")
+	keyboardFiller = statusLine("Reply keyboard updated.")
+)
+
+// deleteOp is the outbox's op that deletes a post sent before (its Post),
+// for a bot that says it can (Server.Deletes).
+const deleteOp = "delete"
+
+// deletes reports whether the bot can delete a post.
+func (s *server) deletes() bool { return s.srv != nil && s.srv.Deletes() }
+
+// fills reports whether op is a filler, sent only for the keyboard.
+func fills(op addon.Op) bool {
+	return len(op.Buttons) == 0 && len(op.Images) == 0 && op.Audio == nil && op.Video == nil &&
+		(op.Text == dialogueFiller || op.Text == choicesFiller || op.Text == keyboardFiller)
+}
+
+// keysPostedLocked deletes chat's last filler, now that a later post has
+// set or taken away the reply keyboard, and remembers filler, that post's
+// ID, if it is one itself ("" if not). Telegram's apps drop a keyboard
+// with the message that set it, so the filler holding the keyboard on
+// screen stays until then. s.mu is held.
+func (s *server) keysPostedLocked(chat, filler string) {
+	ch := s.chats[chat]
+	if ch == nil || !s.deletes() {
+		return
+	}
+	old := ch.Filler
+	ch.Filler = filler
+	if old != "" {
+		s.queue(addon.Op{Op: deleteOp, Chat: chat, Post: old})
+	}
+}
+
 // postLocked queues post op of p's: silent, unless a wait has just ended,
 // when it notifies, once. More pictures than a post takes go as several
 // (galleryLocked). It is the op's ID, the last's of several, which has
@@ -2550,13 +2590,23 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 	if len(want) == 0 && p.UsedKeys {
 		want = []string{blankReplyKey}
 	}
-	if p.Keyboard && !slices.Equal(p.Keys, want) {
+	changed := p.Keyboard && !slices.Equal(p.Keys, want)
+	if !changed && p.Keyboard && len(want) > 0 && len(op.Buttons) == 0 && s.deletes() {
+		// The same keys again, so the filler holding them can go.
+		ch := s.chats[op.Chat]
+		changed = ch != nil && ch.Filler != "" || fills(op)
+	}
+	if changed {
 		if len(op.Buttons) == 0 {
 			op.Keyboard, op.NoKeyboard = want, len(want) == 0
 		} else {
 			// Telegram can't replace a reply keyboard and show inline
 			// buttons in the same message.
-			s.queue(addon.Op{Op: "post", Chat: op.Chat, Text: statusLine("Reply keyboard updated."), Keyboard: want, NoKeyboard: len(want) == 0})
+			id := s.queue(addon.Op{Op: "post", Chat: op.Chat, Text: keyboardFiller, Keyboard: want, NoKeyboard: len(want) == 0})
+			s.keysPostedLocked(op.Chat, id)
+			if len(want) == 0 {
+				s.keysPostedLocked(op.Chat, "") // it holds no keyboard
+			}
 		}
 		p.Keys = want
 		p.UsedKeys = p.UsedKeys || len(want) > 0
@@ -2566,7 +2616,18 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 	}
 	op.Silent = op.Op == "post" && !p.Loud
 	p.Loud = false
-	return s.galleryLocked(p.MaxImages, op)
+	id := s.galleryLocked(p.MaxImages, op)
+	if op.Keyboard != nil || op.NoKeyboard {
+		filler := ""
+		if fills(op) {
+			filler = id
+		}
+		s.keysPostedLocked(op.Chat, filler)
+		if op.NoKeyboard {
+			s.keysPostedLocked(op.Chat, "") // it holds no keyboard
+		}
+	}
+	return id
 }
 
 // maxPicture is the most a picture posted may hold: the bot's cap.

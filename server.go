@@ -137,6 +137,11 @@ type chat struct {
 	Reached []mark              `json:"reached,omitempty"` // after an ending: every checkpoint reached, as its buttons number them
 	Run     int                 `json:"run,omitempty"`     // the plays started here, counted: the latest one's run
 
+	// Filler is the post op of the message that holds the DM's reply
+	// keyboard and says nothing else, deleted once another holds it
+	// (keysPostedLocked).
+	Filler string `json:"filler,omitempty"`
+
 	EndPost string `json:"endPost,omitempty"` // the post op of the latest run's ending, if it has buttons
 	EndText string `json:"endText,omitempty"` // that post's text, sent again when its buttons change
 	// EndButtons are that post's buttons, sent again when its pace button changes.

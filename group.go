@@ -354,7 +354,7 @@ func (s *server) dmReport(_ context.Context, _ *addon.Context, raw json.RawMessa
 // Its token count and list count aside.
 func blank(ch *chat) bool {
 	return ch.Play == nil && ch.Back == nil && len(ch.Reached) == 0 && ch.Run == 0 && len(ch.Found) == 0 && ch.After == nil &&
-		len(ch.Asked) == 0 && len(ch.Held) == 0 && !ch.TimerAsked && ch.Lang == "" && ch.ListPost == "" && !ch.Fast && ch.EndPost == "" && ch.Pending == nil
+		len(ch.Asked) == 0 && len(ch.Held) == 0 && !ch.TimerAsked && ch.Lang == "" && ch.ListPost == "" && !ch.Fast && ch.EndPost == "" && ch.Filler == "" && ch.Pending == nil
 }
 
 // reaction is the emoji for a group /story that went on in the DM: 📩,
