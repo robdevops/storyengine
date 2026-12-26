@@ -3,47 +3,47 @@
   "kind": "translation",
   "fixes": [
     {
-      "id": "T:Start#2",
+      "id": "T:Start#1",
       "en": "767d568655de842c",
       "text": "[profile Alice alice.png: Vor allem Tomaten. Zu lange wach.]"
     },
     {
-      "id": "T:Start#3",
+      "id": "T:Start#2",
       "en": "ac66f984f944c9a7",
       "text": "[profile Bob bob.png: Hüter des Ersatzschlüssels.]"
     },
     {
-      "id": "T:Start#4",
+      "id": "T:Start#3",
       "en": "643fdc0036a0b933",
       "text": "[profile Gartenwache keepers.png]"
     },
     {
-      "id": "T:Start#5",
-      "en": "b3667cac7bd59065",
-      "text": "[day Tag 2, Abend]"
+      "id": "T:Start#4",
+      "en": "d67e192bf8970edb",
+      "text": "[day Tag 2]"
     },
     {
-      "id": "T:Start#6",
+      "id": "T:Start#5",
       "en": "4238349c5156af0a",
       "text": "[Alice ist draußen]"
     },
     {
-      "id": "T:Start#7",
+      "id": "T:Start#6",
       "en": "b829f0815c6c32a1",
       "text": "Alice: Bist du wach?"
     },
     {
-      "id": "T:Start#8",
+      "id": "T:Start#7",
       "en": "bc550645d67250b9",
       "text": "Alice: Im Gewächshaus brennt Licht. Da war seit Juni niemand mehr drin."
     },
     {
-      "id": "T:Start#9",
+      "id": "T:Start#8",
       "en": "a22fd0fac7a8d725",
       "text": "[[Bin da. Stehst du drinnen?|inside]]"
     },
     {
-      "id": "T:Start#10",
+      "id": "T:Start#9",
       "en": "b845107d48f2fb62",
       "text": "[[Bestimmt nur die Zeitschaltuhr|timer]]"
     },
@@ -294,8 +294,8 @@
     },
     {
       "id": "T:stay#2",
-      "en": "84af5f3dc86e9583",
-      "text": "[day Tag 3, Morgen]"
+      "en": "7f6e47dddc9094be",
+      "text": "[day Tag 3]"
     },
     {
       "id": "T:stay#4",

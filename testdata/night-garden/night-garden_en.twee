@@ -27,12 +27,11 @@ pictures: round
 message sound: tap.mp3
 
 :: Start
-[time 21:14]
 [chat Alice]
 [profile Alice alice.png: Tomatoes, mostly. Awake too late.]
 [profile Bob bob.png: Keeper of the spare key.]
 [profile Garden keepers keepers.png]
-[day Day 2, evening]
+[day Day 2]
 [Alice is outside]
 Alice: Are you awake?
 Alice: The greenhouse light is on. Nobody’s been in there since June.
@@ -141,7 +140,7 @@ Alice: And a roof, if I turn it round.
 :: stay
 Alice: $pet can stay until spring. Good night.
 [Alice is asleep 8h]
-[day Day 3, morning]
+[day Day 3]
 [music morning.mp3]
 [profile Alice: Tomatoes, and one hedgehog.]
 Alice: [video hedgehog.mp4: Breakfast.]
