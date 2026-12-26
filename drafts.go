@@ -253,6 +253,11 @@ func (s *server) draftLocked(chat string, p *play, line string) bool {
 	}
 	handle, flag, text, _ := lineDraft(line)
 	now := s.clock.Now()
+	// A post that changes the reply keyboard can't be edited, so one to be
+	// edited leaves the keys for the next post.
+	keyboard := p.Keyboard
+	p.Keyboard = keyboard && flag != ""
+	defer func() { p.Keyboard = keyboard }()
 	if d := p.DraftPosts[handle]; p.Edits.editable(d, now) {
 		s.queue(addon.Op{Op: draftEditOp, Chat: chat, Post: d.Post, Text: text})
 		d.Edits++

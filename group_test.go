@@ -432,9 +432,14 @@ func TestGroupResume(t *testing.T) {
 	if h.Text != "Resuming 📖 Test Run" || r.chatState(aliceDM).Play.Paused {
 		t.Fatalf("the DM post %+v", h)
 	}
+	p := r.playOf(aliceDM)
+	p.MaxImages, p.EditVideo, p.EditImages = 4, true, true
 	res := r.report(h.ID, aliceDM, true, "")
 	if res.Meta == nil || res.Meta.Watch == nil {
 		t.Errorf("no watch %+v", res)
+	}
+	if p.MaxImages != 4 || !p.EditVideo || !p.EditImages {
+		t.Error("the report lost what the DM can do")
 	}
 	ops := r.ops()
 	if len(ops) != 3 || ops[0].Op != "react" || ops[2].Op != "post" || ops[2].Chat != aliceDM || len(ops[2].Buttons) != 2 {

@@ -356,6 +356,32 @@ func testDraftsEdited(t *testing.T, network string, turn func(*story.Turn)) {
 	}
 }
 
+// TestDraftsKeyboard: a draft to be edited leaves a change of the reply
+// keyboard to the next post, as a post with one can't be edited.
+func TestDraftsKeyboard(t *testing.T) {
+	r := newEditRig(t, true, "telegram", draftTurn)
+	r.storyIn("chat", draftNets["telegram"])
+	p := r.playOf(bobChat)
+	r.s.mu.Lock()
+	p.Lines = p.Lines[slices.IndexFunc(p.Lines, isDraftLine):]
+	p.Keyboard, p.Keys, p.UsedKeys = true, []string{"Coffee?"}, true
+	r.s.mu.Unlock()
+	r.clock.advance(time.Minute)
+	changed := false
+	for _, o := range r.ops() {
+		if len(o.Keyboard) == 0 {
+			continue
+		}
+		changed = true
+		if strings.HasPrefix(o.Text, "**Draft:**") {
+			t.Errorf("a draft with a keyboard: %+v", o)
+		}
+	}
+	if !changed || !p.Keyboard {
+		t.Error("the keyboard never changed")
+	}
+}
+
 // TestDraftsEditLimits: a draft its message can't take, past the chat's
 // edit limit or window, is posted as a message of its own, which the
 // message's later drafts edit.

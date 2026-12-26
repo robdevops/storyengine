@@ -321,7 +321,7 @@ func (s *server) dmReport(_ context.Context, _ *addon.Context, raw json.RawMessa
 			// One started here waits for this, unless /story in the DM has
 			// picked it up already.
 			if p := ch.Play; !h.Started || p.Paused {
-				s.goLocked(&addon.Context{Chat: h.DM, Buttons: h.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax}, p)
+				s.goLocked(&addon.Context{Chat: h.DM, Buttons: h.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax, MaxImages: p.MaxImages, EditVideo: p.EditVideo, EditImages: p.EditImages}, p)
 			}
 		}
 		s.mu.Unlock()

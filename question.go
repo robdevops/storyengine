@@ -51,12 +51,12 @@ func (s *server) clearQuestionLocked(chat string, ch *chat) {
 	}
 }
 
-// watching is res asking for the watch chat needs now: its question's,
-// else its play's, if either is on. It takes s.mu.
+// watching is res asking for the watch chat needs now: its question's
+// until it lapses, else its play's, if either is on. It takes s.mu.
 func (s *server) watching(chat string, res addon.Result) addon.Result {
 	s.mu.Lock()
 	id, until := s.watchLocked(chat), time.Time{}
-	if ch := s.chats[chat]; ch != nil && ch.Pending != nil {
+	if ch := s.chats[chat]; ch != nil && ch.Pending != nil && s.clock.Now().Before(ch.Pending.Until) {
 		id, until = ch.Pending.Watch, ch.Pending.Until
 	}
 	s.mu.Unlock()
