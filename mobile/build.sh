@@ -33,6 +33,15 @@ rm -rf build/android && npx cap add android
 app=build/android/app/src/main
 rm -rf $app/java $app/res/drawable* $app/res/mipmap* $app/res/values/styles.xml $app/res/values/ic_launcher_background.xml $app/res/layout $app/res/xml/file_paths.xml
 cp -r android/* $app/
+# the story's own icon.png, in its media folder or beside the story, in place of the campfire
+for icon in "$story/media/icon.png" "$story/icon.png"; do
+  [ -f "$icon" ] || continue
+  mkdir -p $app/res/drawable-nodpi
+  cp "$icon" $app/res/drawable-nodpi/icon.png
+  # Android shows the middle two thirds of an icon's layer
+  echo '<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/icon" android:inset="16.67%" />' > $app/res/drawable/campfire.xml
+  break
+done
 sed -i "s/versionCode 1\$/versionCode $(git rev-list --count HEAD)/" build/android/app/build.gradle
 sed -i 's/minSdkVersion = .*/minSdkVersion = 26/' build/android/variables.gradle
 if [ -n "${RELEASE:-}" ]; then

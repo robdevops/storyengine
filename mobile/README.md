@@ -19,6 +19,11 @@ translations and its `media` folder. The story starts in the phone's
 language where it has it. Without a folder the app gets the example story,
 and with `-` none.
 
+**Icon:** an `icon.png` in the `media` folder, or beside the story, becomes
+the app's icon and its opening screen, in place of the campfire. Make it
+square, 512 by 512 pixels, and keep what matters off the corners: phones cut
+it to a circle or a rounded square.
+
 A new build installs over the old one and keeps the saves only if both are
 signed with the same key. A test build is signed with the key of the
 computer it was made on (`~/.android/debug.keystore`); to change to a build
