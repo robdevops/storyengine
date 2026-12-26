@@ -2582,8 +2582,13 @@ function lsDel(k) { try { localStorage.removeItem(LS + k); } catch (e) { /* igno
 const prefs = Object.assign({ music: true, sound: true, lang: {} }, (() => { try { return JSON.parse(lsGet('prefs') || '{}'); } catch (e) { return {}; } })());
 const savePrefs = () => lsSet('prefs', JSON.stringify(prefs));
 
+// Only the tab that opened a game last stores its progress; an older tab reopens the game when looked at (tabSeen).
+const TAB = Math.random().toString(36).slice(2);
+function tabTakes() { lsDel('tab:' + G.gameId); lsSet('tab:' + G.gameId, TAB); } // (first deleted, as full storage can refuse a write)
+function tabKeeps() { const t = lsGet('tab:' + G.gameId); return !t || t === TAB; }
 // Progress put in a database already open and done with at once, as the page can be going.
 function kvKeep(db, k, v, failed) {
+  if (!tabKeeps()) return;
   const lost = () => { if (failed) failed(); unsaved(); };
   try { const tx = db.transaction('kv', 'readwrite'); tx.onabort = lost; tx.objectStore('kv').put(v, k); if (tx.commit) tx.commit(); } catch (e) { lost(); }
 }
@@ -13845,7 +13850,7 @@ async function switchLanguage(code) {
    ====================================================================== */
 const saveKey = () => 'save:' + G.gameId + ':' + G.lang;
 async function persist() {
-  if (!E) return;
+  if (!E || !tabKeeps()) return;
   let data;
   try { data = JSON.stringify({ v: 1, t: Date.now(), player: E.getPlayerData(), game: E.getGameData() }); }
   catch (e) { toast('Could not save progress: ' + e.message); return; }
@@ -13855,6 +13860,7 @@ async function persist() {
   catch (e) { unsaved(); }
 }
 async function loadSave() {
+  tabTakes();
   const key = saveKey();
   let raw = lsGet(key);
   if (!raw || raw === '@idb') { try { raw = await kvGet(key); } catch (e) { raw = null; } }
@@ -15666,7 +15672,7 @@ async function startNet(files, stored) {
   applySkin();
   NET.files = files; NET.key = "net:" + id; NET.langs = netLangs(files); NET.tr = new Map(); NET.docs = null;
   try { NET.db = await openDb(); } catch (e) { NET.db = null; unsaved(); }
-  let kept = null, trs = null;
+  let kept = null, trs = null; tabTakes();
   if (NET.db) { try { kept = await kvGet(NET.key); trs = await kvGet(NET.key + ":fixes"); } catch (e) { /* a new game */ } }
   NET.fs = new Map(kept || []);
   for (const t of trs || []) { try { netAddFix(t); } catch (e) { toast(e.message); } }
@@ -17778,7 +17784,7 @@ async function startUni(files, stored) {
   if (!st.days && !(st.v >= UNI_READ)) await uniAgain(files, st, b);
   Object.assign(UC, { files, st, b, key: "uni:" + st.pkg, langs: uniLangs([...files.keys()]), lay: (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm], line: (s) => st.lines[s.cls + "|" + s.ns + "|" + s.asm] || [] });
   UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
-  G.langs = UC.langs; let kept = null; try { UC.db = await openDb(); kept = await kvGet(UC.key); } catch (e) { /* told at the first save */ }
+  G.langs = UC.langs; tabTakes(); let kept = null; try { UC.db = await openDb(); kept = await kvGet(UC.key); } catch (e) { /* told at the first save */ }
   await uniStart(kept, kept && kept.lang);
   if (!stored) {
     try { await storeFiles(files); }
@@ -21308,7 +21314,7 @@ async function startChat(files, stored) {
   CS.skin = chatSkinRead(S.skin, S.title.slice(0, 40), there); CS.notes = [...notes, ...CS.skin.notes, ...(files.has("cst/media/" + SHEET) && !media.has(SHEET) ? [SHEET + ": it is over 256 KB, so the skin is shown without it"] : []), ...S.faces.filter((n) => !there(n, "picture")).map((n) => `[profile ${n}]: no such picture in the media folder`)];
   document.documentElement.lang = v.code || "en"; document.title = S.title || "Story player";
   S.skip = !csDelays();
-  let kept = null; try { kept = JSON.parse(lsGet("play:" + id) || "null"); } catch (e) { kept = null; }
+  tabTakes(); let kept = null; try { kept = JSON.parse(lsGet("play:" + id) || "null"); } catch (e) { kept = null; }
   try { if (!kept || !csRestore(kept)) csBegin(null); } catch (e) { csBegin(null); }
   $("#start").hidden = true; $("#app").hidden = true;
   CHATLOOK.start(CSM, kept && CS.K === kept ? kept.open : null); csMusic(); csRun();
@@ -21344,7 +21350,7 @@ function csRestore(K) {
   CS.cue = K.cue || "";
   return true;
 }
-function csSave() { if (!CS.on || !CS.K) return; CS.K.path = CS.st.path; if (!lsSet("play:" + CS.id, JSON.stringify(CS.K))) unsaved(); }
+function csSave() { if (!CS.on || !CS.K || !tabKeeps()) return; CS.K.path = CS.st.path; if (!lsSet("play:" + CS.id, JSON.stringify(CS.K))) unsaved(); }
 function csMark(t) { if (t.mark) { CS.marks = CS.marks.filter((m) => m.label !== t.mark.label); CS.marks.push(t.mark); } }
 function csTurn(t) { CS.T = t; csMark(t); CS.K.n = 0; CS.K.path = CS.st.path; CS.K.rem = 0; CS.nudge = null; }
 // One step on: whether the story could take it. An error in it is told, not an ending: a question stays open for another
@@ -21613,6 +21619,17 @@ function showStart(msg, err) {
 // The files of the game that is open, if one is.
 const openFiles = () => (CS.on ? CS : NET.on ? NET : UC.on ? UC : E ? G : {}).files || null;
 let loading = false;
+// Back in a tab whose game another tab opened since: reopen it from that tab's progress.
+async function tabSeen() {
+  const files = openFiles();
+  if (loading || document.hidden || !$('#start').hidden || !files || tabKeeps()) return;
+  loading = true;
+  showStart('Opening the story as it was left in another tab …');
+  try { Object.assign(prefs, JSON.parse(lsGet('prefs'))); await startGame(files, true); startMsg(''); } catch (e) { showStart(e.message, true); }
+  loading = false;
+}
+document.addEventListener('visibilitychange', tabSeen);
+window.addEventListener('focus', tabSeen); // (two windows side by side)
 async function handleInput(list) {
   if (loading) return;
   if (!list.length) return;
@@ -21670,7 +21687,7 @@ function bindStart() {
       handleInput(list);
     });
   }
-  $('#backToGame').addEventListener('click', () => { if (NET.on) { $('#start').hidden = true; netShow(); } else if (UC.on) { $('#start').hidden = true; uniShow(); } else if (CS.on) { $('#start').hidden = true; csShow(); } else if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); scnLoopsSync(); } });
+  $('#backToGame').addEventListener('click', () => { if (NET.on) { $('#start').hidden = true; netShow(); } else if (UC.on) { $('#start').hidden = true; uniShow(); } else if (CS.on) { $('#start').hidden = true; csShow(); } else if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); scnLoopsSync(); } tabSeen(); });
 }
 
 /* ======================================================================

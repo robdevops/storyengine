@@ -330,6 +330,37 @@ const come = () => { uniSkip(); uniTick(); const o = UC.P.offers()[0]; if (!o) r
 `
 }
 
+// TestWebTabs checks a game open in two tabs: the one opened last keeps its
+// progress, and the other one, left or closed, leaves that alone and goes on
+// from it once it is looked at again.
+func TestWebTabs(t *testing.T) {
+	const script = `
+const chat = ":: StorySettings\nformat: chat\nskip delays: on\n\n:: Start\n[chat Alice]\nAlice: One?\n[[Left|Two]]\n[[Right|Two]]\n\n:: Two\nAlice: Two?\n[[Left|Start]]\n[[Right|Start]]\n";
+const twee = ":: Start\nOne?\n<<choice [[Left|Two]]>> | <<choice [[Right|Two]]>>\n\n:: Two\nTwo?\n<<choice [[Left|Start]]>> | <<choice [[Right|Start]]>>\n";
+const kinds = {
+  chat: { open: () => story(chat), on: async () => { csAnswer(0); await sleep(9000); }, at: () => CS.K.path.length, key: () => "play:" + CS.id },
+  twee: { open: () => startGame(new Map([["storydata_en.txt", { blob: new Blob([twee]) }]]), true), on: async () => { await sleep(60000); refresh(); dock.querySelector("button").click(); }, at: () => E.getSequence().length, key: saveKey },
+  unity: { open: garden, on: async () => { for (let i = 0; i < 4; i++) come(); }, at: lines },
+};
+const show = (hidden) => { Object.defineProperty(document, "hidden", { value: hidden, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, out = {};
+for (const [k, { open, on, at, key }] of Object.entries(kinds)) {
+  const get = async () => (key ? lsGet(key()) : JSON.stringify(await kvGet(UC.key))), put = (x) => (key ? lsSet(key(), x) : kvSet(UC.key, JSON.parse(x))), keep = () => { if (UC.on) uniKeep(true); if (E) persist(); };
+  await open(); await on(); keep(); const old = await get(), first = at(); await on(); await on(); keep(); const newer = await get(), last = at();
+  await put(old); if (UC.on) UC.on = false; if (CS.on) CS.on = false; await open(); const again = at(); // (this tab, at the older place)
+  lsSet("tab:" + G.gameId, "another"); await put(newer); show(true); keep(); window.dispatchEvent(new Event("pagehide")); await sleep(9000); const kept = (await get()) === newer;
+  show(false); await sleep(1000); while (loading) await sleep(1000); const seen = at(); await on(); keep(); await sleep(1000);
+  out[k] = [first < last ? "" : "no play", again < last ? "" : "not older", kept ? "kept" : "overwritten", seen >= last ? "newer" : "older", (await get()) !== newer ? "goes on" : "not stored"].join(" ").trim();
+}
+return out;`
+	var got map[string]string
+	webPage(t, "", madeUni(t)+script, &got)
+	for _, k := range []string{"chat", "twee", "unity"} {
+		if want := "kept newer goes on"; got[k] != want {
+			t.Errorf("%s: %q, want %q", k, got[k], want)
+		}
+	}
+}
+
 // TestWebUniReload checks that an answer given in a Unity game just before
 // the page is reloaded is kept.
 func TestWebUniReload(t *testing.T) {
