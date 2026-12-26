@@ -262,7 +262,7 @@ func pruneStatesLocked(ch *chat) {
 			named[m.State] = true
 		}
 	}
-	if p := ch.Play; p != nil {
+	for _, p := range ch.plays() {
 		if p.Mark != nil {
 			marks([]mark{*p.Mark})
 		}

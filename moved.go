@@ -50,7 +50,7 @@ func (s *server) moveSavesLocked() {
 		}
 	}
 	for _, c := range s.chats {
-		if p := c.Play; p != nil {
+		for _, p := range c.plays() {
 			note(p.Story, p.Passage)
 			note(p.Story, p.Next)
 			hint(p.Story, p.Visits, p.Choices)
@@ -132,7 +132,7 @@ func (s *server) moveSavesLocked() {
 		}
 	}
 	for _, c := range s.chats {
-		if p := c.Play; p != nil {
+		for _, p := range c.plays() {
 			move(&p.Story)
 			if p.Mark != nil {
 				move(&p.Mark.Story)

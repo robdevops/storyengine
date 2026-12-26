@@ -277,3 +277,26 @@ func TestQuestionKept(t *testing.T) {
 		t.Errorf("the language after a restart: %q", got)
 	}
 }
+
+// TestQuestionLapsedResume: a story resumed from a group after a question
+// in the DM lapsed asks for the play's own watch, not the question's.
+func TestQuestionLapsedResume(t *testing.T) {
+	r := timerRig(t)
+	writeStory(t, r.s.cfg.StoryDir, "second", strings.Replace(testStory, "The Test", "Second", 1))
+	r.restart(nil)
+	r.story("test", aliceDM, alice, true)
+	r.clock.advance(time.Minute)
+	if got := words(r.timedStory("second", 0)); got != timerQuestionText {
+		t.Fatalf("the question %q", got)
+	}
+	r.clock.advance(49 * time.Hour)
+	r.ops()
+	ctx := from(group, alice, r.clock.Now())
+	ctx.DM = aliceDM
+	r.c.tool(storyTool, map[string]string{"args": ""}, ctx)
+	res := r.report(handoffOf(t, r.ops()).ID, aliceDM, true, "")
+	want := r.clock.Now().Add(watchFor).Format(time.RFC3339)
+	if res.Meta == nil || res.Meta.Watch == nil || res.Meta.Watch.ID != r.playOf(aliceDM).watchName() || res.Meta.Watch.Until != want {
+		t.Fatalf("the report's result %+v", res.Meta)
+	}
+}

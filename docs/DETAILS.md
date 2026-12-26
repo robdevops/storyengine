@@ -607,7 +607,7 @@ buttons on the message that asks the question.
   change a past choice once you've reached an ending" ("Already chosen"
   for the ✓ one); so does the ✓ one of the playthrough on, at any time,
   so a double tap doesn't play its path twice. A question asked over 7
-  days ago, or past the newest 300 in all chats, or whose passage the
+  days ago, or past the newest 300 or 2 MiB saved in all chats, or whose passage the
   story file no longer has, says "That choice is too old to go back to",
   as signalbot keeps the buttons of the addon's newest 300 posts, for 7
   days. A question asked without buttons isn't kept.
@@ -844,6 +844,9 @@ where the play is in the story is the engine's.
     question's text and choices and the post that asked them, each
     checkpoint reached with its label, variables and visit counts, the watch's ID, and
     timings;
+  - a playthrough set aside, its story missing at a start (a package
+    being replaced, say): a later start or reload that finds the story
+    puts it back, unless another story is on;
   - a question asked before a story starts (its language, disappearing
     messages) and when it lapses, until it is answered, a message comes
     after it lapsed, or a story starts;
@@ -873,8 +876,8 @@ where the play is in the story is the engine's.
   - its tokens for signalbot's rate, as of when they were counted and
     when they last filled up, and the posts held for them, each with
     when it was held and the playthrough on then;
-  - each question asked with buttons, the newest 300 in all chats, for
-    7 days, for going back to a past choice: its playthrough and step, when it was asked, the
+  - each question asked with buttons, the newest 300 in all chats
+    and at most 2 MiB of them, for 7 days, for going back to a past choice: its playthrough and step, when it was asked, the
     passage, the variables and visit counts, the checkpoints reached and the last of
     them, the last 6 lines sent, the question's text and choices, the
     post that asked it and the choice its buttons show made;
