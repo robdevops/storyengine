@@ -2693,6 +2693,7 @@ function tweeNum(x) {
   return typeof x === 'string' && tweeNumber(x) || 0;
 }
 const tweeBool = (b) => (b ? 1 : 0);
+const tweeFinite = (x) => (isFinite(x) ? x : 0); // a sum, 0 for one past the largest, which JSON can't save
 // A text that is wholly a number, as it; null for any other.
 function tweeNumber(t) { const n = Number(t); return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(t.trim()) && isFinite(n) ? n : null; }
 // Two values as numbers to compare: both numbers, or one of them and the other a text that is wholly
@@ -2964,10 +2965,10 @@ function tweeEval(n, e) {
         case '+':
           if (typeof l === 'string') return l + tweeFormat(r);
           if (typeof r === 'string') return tweeFormat(l) + r;
-          return tweeNum(l) + tweeNum(r);
-        case '-': return tweeNum(l) - tweeNum(r);
-        case '*': return tweeNum(l) * tweeNum(r);
-        case '/': { const d = tweeNum(r); return d !== 0 ? tweeNum(l) / d : 0; }
+          return tweeFinite(tweeNum(l) + tweeNum(r));
+        case "-": return tweeFinite(tweeNum(l) - tweeNum(r));
+        case "*": return tweeFinite(tweeNum(l) * tweeNum(r));
+        case "/": { const d = tweeNum(r); return d !== 0 ? tweeFinite(tweeNum(l) / d) : 0; }
         case '%': { const d = tweeNum(r); return d !== 0 ? tweeNum(l) % d : 0; }
       }
       return 0;
@@ -3042,16 +3043,12 @@ function tweeSets(s) {
 }
 function tweeApply(a, e) {
   let x = tweeEval(a.value, e);
-  const self = { t: 'var', name: a.name, temp: a.temp };
+  const was = { t: "var", name: a.name, temp: a.temp };
   if (a.op === 'unshift' || a.op === 'push') { // (a new list: the old one may be kept in a checkpoint)
-    const l = tweeEval(self, e), old = Array.isArray(l) ? l : [];
+    const l = tweeEval(was, e), old = Array.isArray(l) ? l : [];
     x = a.op === 'unshift' ? [x].concat(old) : old.concat([x]);
   }
-  if (a.op === '+=') x = tweeEval({ t: 'bin', op: '+', l: self, r: { t: 'lit', v: x } }, e);
-  else if (a.op === '-=') x = tweeNum(tweeEval(self, e)) - tweeNum(x);
-  else if (a.op === '*=') x = tweeNum(tweeEval(self, e)) * tweeNum(x);
-  else if (a.op === '/=') x = tweeEval({ t: 'bin', op: '/', l: self, r: { t: 'lit', v: x } }, e);
-  if (typeof x === 'number' && !isFinite(x)) x = 0; // past what JSON can save
+  if (/^[-+*\/]=$/.test(a.op)) x = tweeEval({ t: "bin", op: a.op[0], l: was, r: { t: "lit", v: x } }, e);
   (a.temp ? e.temp : e.vars)[a.name] = x;
 }
 

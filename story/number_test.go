@@ -1,6 +1,9 @@
 package story
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 // Text that is wholly a number is compared with a number as one, as in
 // Twine; any other pair as before, and + still joins text.
@@ -28,14 +31,14 @@ func TestNumberText(t *testing.T) {
 func TestNumberFinite(t *testing.T) {
 	for set, want := range map[string]any{
 		`$x = "12" - 7`: 5.0, `$x = "inf" - 7`: -7.0, `$x = "nan" * 7`: 0.0, `$x = "Infinity" - 7`: -7.0, `$x = "1e999" - 7`: -7.0,
-		`$x = $big * $big`: 0.0, `$x *= $big`: 0.0,
+		`$x = $big * $big`: 0.0, `$x *= $big`: 0.0, `$x -= 0 - $big`: 2e300, `$x = [$big * $big]`: []any{0.0},
 	} {
 		s, err := ParseSet(set)
 		if err != nil {
 			t.Fatal(set, err)
 		}
 		v := Vars{"big": 1e300, "x": 1e300}
-		if s[0].Apply(v); v["x"] != want {
+		if s[0].Apply(v); !reflect.DeepEqual(v["x"], want) {
 			t.Errorf("%s: %v, want %v", set, v["x"], want)
 		}
 	}

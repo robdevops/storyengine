@@ -195,14 +195,14 @@ func (n binary) eval(e env) any {
 		if rs, ok := r.(string); ok {
 			return Format(l) + rs
 		}
-		return num(l) + num(r)
+		return finite(num(l) + num(r))
 	case "-":
-		return num(l) - num(r)
+		return finite(num(l) - num(r))
 	case "*":
-		return num(l) * num(r)
+		return finite(num(l) * num(r))
 	case "/":
 		if d := num(r); d != 0 {
-			return num(l) / d
+			return finite(num(l) / d)
 		}
 		return 0.0
 	case "%":
@@ -212,6 +212,14 @@ func (n binary) eval(e env) any {
 		return 0.0
 	}
 	return 0.0
+}
+
+// finite is a sum, 0 for one past the largest, which JSON can't save.
+func finite(f float64) float64 {
+	if math.IsInf(f, 0) || math.IsNaN(f) {
+		return 0
+	}
+	return f
 }
 
 // boolVal is a condition's result as a value: 1 or 0.
@@ -948,27 +956,18 @@ func (a Set) Apply(v Vars) { a.apply(env{vars: v, temp: Vars{}}) }
 
 func (a Set) apply(e env) {
 	x := a.value.eval(e)
-	self := varRef{name: a.Name, temp: a.Temp}
+	was := varRef{name: a.Name, temp: a.Temp}
 	switch a.op {
-	case "+=":
-		x = binary{op: "+", l: self, r: lit{x}}.eval(e)
-	case "-=":
-		x = num(self.eval(e)) - num(x)
-	case "*=":
-		x = num(self.eval(e)) * num(x)
-	case "/=":
-		x = binary{op: "/", l: self, r: lit{x}}.eval(e)
+	case "+=", "-=", "*=", "/=":
+		x = binary{op: a.op[:1], l: was, r: lit{x}}.eval(e)
 	case "unshift", "push":
-		l, _ := self.eval(e).([]any)
+		l, _ := was.eval(e).([]any)
 		x = list{}.item(x)
 		if a.op == "unshift" {
 			x = append([]any{x}, l...)
 		} else {
 			x = append(slices.Clone(l), x)
 		}
-	}
-	if f, ok := x.(float64); ok && (math.IsInf(f, 0) || math.IsNaN(f)) { // past what JSON can save
-		x = 0.0
 	}
 	if a.Temp {
 		e.temp[a.Name] = x

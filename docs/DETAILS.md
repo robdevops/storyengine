@@ -633,7 +633,8 @@ answers come to it rather than the bot's model.
 - **At a choice:**
   - a choice's exact text picks it at once, a number, a letter or an emoji
     too, unless two choices share it; else so does a choice's letter (or
-    number), or its words (case and punctuation aside); so do words of 4 letters or more that start only one
+    number), or its words (case and punctuation aside); so do words of 4
+    letters or more that start only one
     choice or are found in only one. A message holding a choice's words
     and more goes to the model, as the rest may say no to it;
   - anything else goes to the bot's model (MCP sampling, charged to the
@@ -844,7 +845,8 @@ where the play is in the story is the engine's.
     checkpoint reached with its label, variables and visit counts, the watch's ID, and
     timings;
   - a question asked before a story starts (its language, disappearing
-    messages), until it is answered or lapses;
+    messages) and when it lapses, until it is answered, a message comes
+    after it lapsed, or a story starts;
   - when the open question was posted and how many reminders of it
     have been posted;
   - after an ending, the story's posts still to come after it

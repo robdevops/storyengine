@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -767,5 +768,27 @@ func TestWebInkNumbers(t *testing.T) {
 	webChat(t, "console.log(JSON.stringify(new INKPLAY.Play(INKPLAY.load(INKPLAY.parseJson(process.argv[2]))).next()));", &got, doc)
 	if got != want || !strings.Contains(got, "0.0001 1E-05 1.5E-05 1234567 1.234568E+07") {
 		t.Errorf("got %q, want storyengine's %q", got, want)
+	}
+}
+
+// TestWebNumberFinite: the player's sums keep no number JSON can't hold
+// either, and are the bot's.
+func TestWebNumberFinite(t *testing.T) {
+	sets := []string{`$x = "inf" - 7`, `$x = "nan" * 7`, `$x = "1e999" - 7`, `$x = "12" - 7`, `$x *= $big`, `$x /= 0.001`, `$x += $x`, `$x -= 7`, `$x = [$big * $big]`}
+	list, err := json.Marshal(sets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []any
+	webChat(t, `console.log(JSON.stringify(JSON.parse(process.argv[2]).map((s) => { const e = { vars: { big: 1e300, x: 1e306 }, temp: {} }; tweeApply(tweeSets(s)[0], e); return e.vars.x; })));`, &got, string(list))
+	for i, set := range sets {
+		s, err := story.ParseSet(set)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := story.Vars{"big": 1e300, "x": 1e306}
+		if s[0].Apply(v); !reflect.DeepEqual(got[i], v["x"]) {
+			t.Errorf("%s: %v, the bot's %v", set, got[i], v["x"])
+		}
 	}
 }
