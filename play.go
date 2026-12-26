@@ -2432,11 +2432,44 @@ func fills(op addon.Op) bool {
 		(op.Text == dialogueFiller || op.Text == choicesFiller || op.Text == keyboardFiller)
 }
 
-// keysPostedLocked deletes chat's last filler, now that a later post has
-// set or taken away the reply keyboard, and remembers filler, that post's
-// ID, if it is one itself ("" if not). Telegram's apps drop a keyboard
-// with the message that set it, so the filler holding the keyboard on
-// screen stays until then. s.mu is held.
+// spent is a filler that no longer holds the keyboard, by its post op, and
+// how many posts have come after it.
+type spent struct {
+	Post  string `json:"post"`
+	Since int    `json:"since,omitempty"`
+}
+
+// outOfSight is how many posts push a filler off a reader's screen, so
+// that the chat doesn't jump under their eyes as it is deleted.
+const outOfSight = 20
+
+// scrolledLocked counts a post in chat, and deletes each spent filler it
+// has pushed out of sight. s.mu is held.
+func (s *server) scrolledLocked(chat string) {
+	ch := s.chats[chat]
+	if ch == nil || len(ch.Spent) == 0 {
+		return
+	}
+	var gone []string
+	ch.Spent = slices.DeleteFunc(ch.Spent, func(f spent) bool { return f.Post == "" }) // never sent
+	for i := range ch.Spent {
+		if ch.Spent[i].Since++; ch.Spent[i].Since >= outOfSight {
+			gone = append(gone, ch.Spent[i].Post)
+		}
+	}
+	ch.Spent = slices.DeleteFunc(ch.Spent, func(f spent) bool { return f.Since >= outOfSight })
+	for _, post := range gone { // (never the one holding the keyboard)
+		if s.deletes() {
+			s.queue(addon.Op{Op: deleteOp, Chat: chat, Post: post})
+		}
+	}
+}
+
+// keysPostedLocked marks chat's last filler as spent, now that a later
+// post has set or taken away the reply keyboard, and remembers filler,
+// that post's ID, if it is one itself ("" if not). Telegram's apps drop a
+// keyboard with the message that set it, so the filler holding the
+// keyboard is never deleted. s.mu is held.
 func (s *server) keysPostedLocked(chat, filler string) {
 	ch := s.chats[chat]
 	if ch == nil || !s.deletes() {
@@ -2445,7 +2478,7 @@ func (s *server) keysPostedLocked(chat, filler string) {
 	old := ch.Filler
 	ch.Filler = filler
 	if old != "" {
-		s.queue(addon.Op{Op: deleteOp, Chat: chat, Post: old})
+		ch.Spent = append(ch.Spent, spent{Post: old})
 	}
 }
 
@@ -2461,7 +2494,7 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 	}
 	changed := p.Keyboard && !slices.Equal(p.Keys, want)
 	if !changed && p.Keyboard && len(want) > 0 && len(op.Buttons) == 0 && s.deletes() {
-		// The same keys again, so the filler holding them can go.
+		// The same keys again, so the filler holding them is spent.
 		ch := s.chats[op.Chat]
 		changed = ch != nil && ch.Filler != "" || fills(op)
 	}

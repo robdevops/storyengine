@@ -138,9 +138,10 @@ type chat struct {
 	Run     int                 `json:"run,omitempty"`     // the plays started here, counted: the latest one's run
 
 	// Filler is the post op of the message that holds the DM's reply
-	// keyboard and says nothing else, deleted once another holds it
-	// (keysPostedLocked).
-	Filler string `json:"filler,omitempty"`
+	// keyboard and says nothing else; once another holds it, it goes to
+	// Spent (keysPostedLocked), to be deleted when out of sight.
+	Filler string  `json:"filler,omitempty"`
+	Spent  []spent `json:"spent,omitempty"`
 
 	EndPost string `json:"endPost,omitempty"` // the post op of the latest run's ending, if it has buttons
 	EndText string `json:"endText,omitempty"` // that post's text, sent again when its buttons change
@@ -1689,7 +1690,13 @@ func (s *server) queue(op addon.Op) string {
 
 // queueLoud adds op to the outbox as it is, once the chat may post it
 // (gateLocked). s.mu is held.
-func (s *server) queueLoud(op addon.Op) string { return s.gateLocked(op) }
+func (s *server) queueLoud(op addon.Op) string {
+	id := s.gateLocked(op)
+	if op.Op == "post" {
+		s.scrolledLocked(op.Chat)
+	}
+	return id
+}
 
 // send adds op to the outbox now.
 func (s *server) send(op addon.Op) string {

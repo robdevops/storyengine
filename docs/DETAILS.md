@@ -518,9 +518,10 @@ buttons on the message that asks the question.
   question is taken as the current question's when the bot starts.
   Telegram changes a keyboard only with a message, so some posts are
   fillers, sent for the keyboard alone (*[Choices]* is one). A filler is
-  deleted when a later post takes the keyboard over, not before: its
-  keyboard would vanish too. This needs a signalbot that offers
-  `deletes`, and Telegram refuses it after 48 hours.
+  deleted once a later post has taken the keyboard over (its keyboard
+  would vanish too) and 20 more have come, so that it is off the screen
+  and nothing on it jumps. This needs a signalbot that offers `deletes`, and
+  Telegram refuses it after 48 hours, so one that old stays.
 - **The story list:** `/story` with no story on, or `/story list`, shows
   each story as a button with its title, which starts it, a row
   each, where they and the flags (Languages, below) fit in one message:
