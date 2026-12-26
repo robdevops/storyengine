@@ -1,6 +1,8 @@
 #!/bin/sh
 # Builds the Android app: the web player, and STORY_FOLDER as its default story (none: the example night-garden; -: no
-# story, so that the app opens with the player's file picker). Needs Node 22, a JDK 21 and ANDROID_HOME. See README.md.
+# story, so that the app opens with the player's file picker). With RELEASE=1 the build is left unsigned, for
+# .github/workflows/nightly.yml to sign; else it is a test build, signed with this computer's own test key. Needs
+# Node 22, a JDK 21 and ANDROID_HOME. See README.md.
 set -eu
 story=${1:-}
 [ -z "$story" ] || [ "$story" = - ] || story=$(cd "$story" && pwd)
@@ -33,6 +35,11 @@ rm -rf $app/java $app/res/drawable* $app/res/mipmap* $app/res/values/styles.xml 
 cp -r android/* $app/
 sed -i "s/versionCode 1\$/versionCode $(git rev-list --count HEAD)/" build/android/app/build.gradle
 sed -i 's/minSdkVersion = .*/minSdkVersion = 26/' build/android/variables.gradle
-(cd build/android && ./gradlew -q assembleDebug)
-cp build/android/app/build/outputs/apk/debug/app-debug.apk build/campfire-engine.apk
+if [ -n "${RELEASE:-}" ]; then
+  (cd build/android && ./gradlew -q assembleRelease)
+  cp build/android/app/build/outputs/apk/release/app-release-unsigned.apk build/campfire-engine.apk
+else
+  (cd build/android && ./gradlew -q assembleDebug)
+  cp build/android/app/build/outputs/apk/debug/app-debug.apk build/campfire-engine.apk
+fi
 echo "mobile/build/campfire-engine.apk"

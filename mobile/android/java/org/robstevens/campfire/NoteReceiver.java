@@ -1,4 +1,4 @@
-package io.github.robdevops.campfireengine;
+package org.robstevens.campfire;
 
 import android.app.AlarmManager;
 import android.app.Notification;

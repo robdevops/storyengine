@@ -19,9 +19,22 @@ translations and its `media` folder. The story starts in the phone's
 language where it has it. Without a folder the app gets the example story,
 and with `-` none.
 
-A new build opens over the old one and keeps the saves, if it is signed on
-the same computer: a test build is signed with that computer's own key
-(`~/.android/debug.keystore`).
+A new build installs over the old one and keeps the saves only if both are
+signed with the same key. A test build is signed with the key of the
+computer it was made on (`~/.android/debug.keystore`); to change to a build
+with another key, uninstall the app first, which deletes its saves.
+
+### Every night
+
+The `nightly` workflow builds main's app each night and puts it on the
+[nightly release](https://github.com/robdevops/storyengine/releases/tag/nightly):
+`campfire-engine.apk` opens on the file picker, and
+`campfire-engine-example.apk` on the example story. Both are the same app to
+the phone, so each installs over the other. They are signed with one lasting
+key, so every build installs over the last. It needs two secrets in the repo:
+
+- `ANDROID_KEYSTORE`: a PKCS12 keystore holding one key, as base64
+- `ANDROID_KEYSTORE_PASSWORD`: its password
 
 ## What the app adds
 

@@ -1,5 +1,5 @@
 {
-  "appId": "io.github.robdevops.campfireengine",
+  "appId": "org.robstevens.campfire",
   "appName": "campfire engine",
   "webDir": "build/www",
   "android": { "path": "build/android" }

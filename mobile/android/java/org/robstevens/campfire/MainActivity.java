@@ -1,4 +1,4 @@
-package io.github.robdevops.campfireengine;
+package org.robstevens.campfire;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
