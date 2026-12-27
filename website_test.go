@@ -83,7 +83,11 @@ func TestSite(t *testing.T) {
 	text += "[[Ring the bell|Hall]]\n\n:: Hall\nAlice: Here.\n[ending The hedgehog: You let it stay.]\n"
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"lines_en.twee": text})
-	writeFiles(t, filepath.Join(dir, "media"), map[string]string{"gate.png": "x"})
+	pic, err := os.ReadFile("starter/media/greenhouse.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFiles(t, filepath.Join(dir, "media"), map[string]string{"gate.png": string(pic)})
 	var got strings.Builder
 	checkFiles([]string{"-v", dir}, &got)
 	if s := got.String(); !strings.Contains(s, "lines_en.twee: ok") {
