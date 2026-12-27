@@ -141,10 +141,11 @@ func mediaRig(t *testing.T, s *mediaSite) *rig {
 }
 
 func (r *rig) media(s *mediaSite) {
-	r.s.mu.Lock()
-	defer r.s.mu.Unlock()
-	r.s.media = s.fetcher(r.s.log.Printf)
-	r.s.media.ended = func() { r.s.mediaExpire() }
+	e := r.s // not r.s in ended: r.restart replaces it
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.media = s.fetcher(e.log.Printf)
+	e.media.ended = func() { e.mediaExpire() }
 }
 
 // english is the story in English.
