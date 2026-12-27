@@ -80,8 +80,11 @@ can be in there too. To count instead, `[set trust + 1]` and
 ## 4. Play it
 
 In Twine, use *Build → Export As Twee*, and put the file in the `starter`
-folder in place of `greenhouse_en.twee`. (Twine's own *Play* button doesn't
-know these lines, and shows them as text.) A text editor only needs to save.
+folder in place of `greenhouse_en.twee`. A text editor only needs to save.
+
+Twine's own *Play* button shows these lines as text until you add our story
+format, which also colours them as you write:
+[A story format for Twine](../web/README.md#a-story-format-for-twine).
 
 Drop the folder on `player.html` again. If a line looks misspelt, it says so:
 *Did you mean [picture …]?* Turn *Delays* off in its settings to test without
@@ -238,6 +241,10 @@ node scripts/storyonly.js web/player.html > index.html
 Zip your story's folder as `story.zip`, and put both files in one folder of
 any web host. The page opens on your story, and offers no other. Without a
 `story.zip` it asks for a story, as the whole player does.
+
+From Twine with [our story format](../web/README.md#a-story-format-for-twine),
+*Build → Publish to File* gives the one page. Put the story's `media` folder
+beside it.
 
 To make it an Android app instead, see
 [campfire engine for Android](../mobile/README.md), which cuts the player

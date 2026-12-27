@@ -64,12 +64,12 @@ func (s *Story) asChat() *Story {
 	return &x
 }
 
-// chatStart is the passage a story in the chat format starts at, by the
-// "start" of its StoryData, which Twine writes in its Twee export: the
-// passages are in order of name there. "" for none, or any other story.
-func (s *Story) chatStart() string {
+// twineStart is the passage a story starts at by the "start" of its
+// StoryData, which Twine writes in its Twee export: the passages are in
+// order of name there. "" for none.
+func (s *Story) twineStart() string {
 	data := s.Passages["StoryData"]
-	if data == nil || !s.chat {
+	if data == nil {
 		return ""
 	}
 	var d struct{ Start string }
@@ -92,11 +92,7 @@ func (c *tweeChat) Digest() string    { return c.digest() }
 func (c *tweeChat) Lines() []ChatLine { return c.lines() }
 
 func (c *tweeChat) Check(each bool) []string {
-	out := c.s.check(each)
-	for _, name := range c.s.sheets {
-		out = append(out, fmt.Sprintf("%q: a passage tagged stylesheet is ignored: the story's style sheet is a file, skin.css, beside the story or in its media folder", clip(name)))
-	}
-	return out
+	return c.s.check(each)
 }
 
 // HasVar is ChatSource's: a Twee variable needs no declaring.

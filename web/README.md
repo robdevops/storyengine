@@ -58,6 +58,31 @@ from `[STORY-ONLY` to `STORY-ONLY]` holds what the cut copy has in their
 place. When you add code only a game's package needs, put it between such
 marks. The script stops when what is left uses something that was cut.
 
+## A story format for Twine
+
+`node scripts/twineformat.js web/player.html > campfire.js` writes the same
+copy as a story format, so that Twine itself plays a chat story and colours
+its lines. Put the file on a web server that compresses what it sends, as
+Twine waits two seconds for it, and give Twine its address under *Twine →
+Story Formats → Add*. Then:
+
+- **Editing**: bracket lines, speakers and links are coloured, and buttons
+  above the passage write a chat, a picture, a choice, a wait, an IF, an
+  ending and more.
+- ***Play* and *Test*** start the story afresh each time, and first list
+  the lines that are perhaps misspelt. *Test* also turns *Delays* off, and
+  *Test From Here* starts at the passage open. Twine has no pictures or
+  sounds of the story: drop its `media` folder on the page, or use *Add
+  pictures and sounds*. The browser keeps them for the next time.
+- ***Publish to File*** makes one web page that plays the story, with the
+  reader's place kept. Its pictures and sounds are looked for in a folder
+  named `media` beside the page.
+- **Style**: Twine's own *Stylesheet* is the story's `skin.css`, when it has
+  no file of that name. Its *JavaScript* isn't run.
+
+The format is plain Twine 2, and tells Twine its version (`version` in the
+script): raise that when it changes, as Twine lists each version by itself.
+
 ## What to drop
 
 Any of these, onto the drop area or through the buttons:

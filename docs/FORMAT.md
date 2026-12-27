@@ -1595,11 +1595,12 @@ with media its own folder, as all stories there share one `media`.
   caption is posted alone, or `[picture]` if it has none, and the log
   says why. Only files in `media` are read.
 - **From Twine**, use *Build → Export As Twee* (Twine 2.6 or later). The
-  file starts at the passage Twine marks as the start, unless one is
-  named `Start`.
+  file starts at the passage Twine marks as the start, or at `Start` when
+  none is marked.
   The story format chosen in Twine doesn't matter, as storyengine plays the
-  story itself; for the same reason Twine's own *Play* and *Publish* show
-  the bracket lines as text.
+  story itself. Twine's own *Play*, *Test* and *Publish* know the bracket
+  lines once [our format](../web/README.md#a-story-format-for-twine) is
+  added to it; under any other format they show them as text.
 - **From Inky**, use *File → Export to JSON*, as an `.ink` file can't be
   read. A `.json` file that
   isn't an exported ink story is ignored. storyengine plays knots,
@@ -1661,8 +1662,8 @@ look nothing like a messenger. No setting names it: it is used if it is
 there, the one in `media` if both are, by every story in the folder.
 [An example](../testdata/field-notes) is a page of a notebook. It
 goes on top of `skin`; a skin the reader picks instead is shown without
-it. The pictures and fonts it uses are in `media`. A Twee passage tagged
-`stylesheet`, where Twine keeps its own, is ignored.
+it. The pictures and fonts it uses are in `media`. Without a `skin.css`, a
+Twee passage tagged `stylesheet`, where Twine keeps its own, is used.
 
 These classes are the parts it can style, and will stay. Tags and
 attributes work too, but only the ones here are sure to stay:
@@ -1833,7 +1834,7 @@ wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd
   picture or the like after it: any other is taken for plain text;
 - a picture, voice message, video, music, sound effect, font or skin's sound that is missing, too large or not of
   its kind;
-- a wrong value in a skin setting, and a Twee passage tagged `stylesheet`;
+- a wrong value in a skin setting;
 - in ink, an `[ask]` whose variable isn't declared;
 - a story with no `[ending]` line, or where nobody can speak;
 - a translation file it ignored, and why, and how many lines of a

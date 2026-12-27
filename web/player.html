@@ -3395,6 +3395,15 @@ function tweeAnswer(text) {
 
 // A Twee story from text. A passage replaces an earlier one of the same name. The first StoryTitle
 // names the story.
+// A header's name without the [tags] and {metadata} after it. A "\" keeps the character after it, as Twine writes a name with brackets.
+function tweeName(h) {
+  let n = "", keep = 0;
+  for (let pos = 0; pos < h.length; pos++) {
+    const c = h[pos], next = h[pos + 1]; if (c === "[" || c === "{") break;
+    if (c === "\\" && next && "[]{}\\ ".includes(next)) { n += next; pos++; keep = n.length; } else n += c;
+  }
+  return n.slice(0, keep) + n.slice(keep).trimEnd();
+}
 function parseTwee(text) {
   const s = { title: '', passages: new Map(), order: [], skipped: [], sheets: [] }; // (sheets: the passages of Twine's own style sheet)
   let titleP = null;
@@ -3414,8 +3423,7 @@ function parseTwee(text) {
           const j = name.indexOf("]]");
           if (j >= 0) name = name.slice(0, j) + name.slice(j + 2);
         }
-        const k = name.search(/[\[{]/);
-        if (k >= 0) name = name.slice(0, k).trim();
+        name = tweeName(name);
         const where = 'line ' + (n + 1);
         // a header with no name: left out with its text, as apps reading Twee have it
         if (!name) { s.skipped.push(where + ': a passage with no name, left out with its text'); cur = null; continue; }
@@ -3427,7 +3435,8 @@ function parseTwee(text) {
         s.passages.set(name, cur);
         continue;
       }
-      if (cur) body.push(/^[ \t]*\/\//.test(line) ? '' : line); // a comment line, as apps reading Twee have it: shown as nothing
+      // (a comment line is shown as nothing, as apps reading Twee have it; "\::" is Twine's export of a line that starts with "::")
+      if (cur) body.push(/^[ \t]*\/\//.test(line) ? '' : line.startsWith("\\::") ? line.slice(1) : line);
     }
     flush();
   };
@@ -3457,7 +3466,9 @@ function parseTwee(text) {
     else if (k === 'busy') s.busyAlways = v.split(/\s+/).join(" ").toLowerCase() === 'every delay';
     else if (k === 'pace') s.pace = tweePace(v);
   }
-  s.start = s.passages.has('Start') ? 'Start' : s.order.find((nm) => !TWEE_SPECIAL.has(nm));
+  let from = ""; // the first passage, as Twine names it in StoryData
+  if (s.passages.has("StoryData")) try { from = JSON.parse(s.passages.get("StoryData").body).start; } catch (e) { /* none */ }
+  s.start = s.passages.has(from) && !TWEE_SPECIAL.has(from) ? from : s.passages.has('Start') ? 'Start' : s.order.find((nm) => !TWEE_SPECIAL.has(nm));
   if (!s.start) throw new Error('The story file has no passages');
   s.checkpoints = [{ text: '', target: s.start }];
   const cp = s.passages.get('StoryCheckpoints');
@@ -20276,7 +20287,7 @@ const CHATS = (() => {
     return !o ? line : o[1] ? "<<set $" + s[1] + " to " + expr(o[3], vars, true) + ">>" : "<<set $" + s[1] + " " + o[2] + "= " + expr(o[3], vars, false) + ">>";
   }
   const macros = (text) => { const v = known(text); return text.split("\n").map((l) => logic(l, v)).join("\n"); };
-  const passageName = (l) => { let n = l.slice(2).trim(); if (n.startsWith("[[")) n = n.slice(2).trim().replace("]]", ""); const k = n.search(/[\[{]/); return k >= 0 ? n.slice(0, k).trim() : n; };
+  const passageName = (l) => { let n = l.slice(2).trim(); if (n.startsWith("[[")) n = n.slice(2).trim().replace("]]", ""); return tweeName(n); };
   // Whether an author's own Twee is a chat story: it says so, or, saying nothing, a line of it opens a chat (IsChat).
   function isChatTwee(text) {
     let at = "", chat = false, set = false;
@@ -20290,12 +20301,8 @@ const CHATS = (() => {
   function twee(text) {
     if (!isChatTwee(text)) return null;
     const s = parseTwee(macros(text)), settings = settingsOf(s);
+    const sheet = s.sheets.map((n) => s.passages.get(n).body).join("\n").trim(); // Twine's own style sheet: the story's, where it has no skin.css
     for (const n of s.sheets) { s.passages.delete(n); s.order = s.order.filter((x) => x !== n); }
-    if (!s.passages.has("Start") && s.passages.has("StoryData")) { // Twine names the first passage there
-      let d = "";
-      try { d = JSON.parse(s.passages.get("StoryData").body).start; } catch (e) { /* none */ }
-      if (s.passages.has(d) && !TWEE_SPECIAL.has(d)) { s.checkpoints = s.checkpoints.filter((c) => c.target !== s.start && c.target !== d); s.start = d; }
-    }
     s.chat = true; s.speakers = null; s.defSpeaker = "";
     const marks = new Map(), ends = new Map();
     for (const c of s.checkpoints) if (c.target !== s.start) marks.set(c.target, (c.text || "").trim());
@@ -20327,7 +20334,7 @@ const CHATS = (() => {
       return out;
     };
     const lines = written();
-    return { title: s.title, settings, lines, hasVar: () => true, open: (seed, kept) => new TweePlay({ s, marks, ends }, seed, kept),
+    return { title: s.title, settings, sheet, lines, hasVar: () => true, open: (seed, kept) => new TweePlay({ s, marks, ends }, seed, kept),
       digest: textPrint(s.start + "\0" + Array.from(s.passages.keys()).sort().filter((n) => n !== "StoryTitle" && n !== "StoryData").map((n) => n + "\0" + s.passages.get(n).body).join("\0\0")) };
   }
   class TweePlay {
@@ -21596,7 +21603,7 @@ async function chatGather(list, progress) {
     for (const s of r.stories) found.push({ dir, fs, s });
   }
   // what its author perhaps meant, told as the story is dropped, but not to a reader of a page or app with its own story
-  const doubt = async (l) => { if (l.length && !G.only && !(APP && APP.only)) await ask("A slip or two, perhaps:\n\n" + l.slice(0, 6).map((x) => "• " + x).join("\n\n") + (l.length > 6 ? "\n\n… and " + (l.length - 6) + " more" : ""), [{ label: "Play", value: 1 }]); };
+  const doubt = async (l) => { if (l.length && (!G.only || (G.tw && G.tw.trial)) && !(APP && APP.only)) await ask("A slip or two, perhaps:\n\n" + l.slice(0, 6).map((x) => "• " + x).join("\n\n") + (l.length > 6 ? "\n\n… and " + (l.length - 6) + " more" : ""), [{ label: "Play", value: 1 }]); };
   if (!found.length) {
     const twee = all.filter((f) => TWEE.includes(extOf(f.path)) && f.text);
     if (!twee.length) for (const f of all) { // a story in a form only its editor reads
@@ -21608,7 +21615,7 @@ async function chatGather(list, progress) {
     if (all.length === 1 && twee.length) await doubt(CHATS.faults(twee[0].text, null));
     // a translation or media for the story that is open
     if (!CS.on || !all.length || !all.every((f) => /\.fix\.[a-z0-9-]+\.json$/i.test(f.path) || Object.values(CHAT_MEDIA).flat().includes(extOf(f.path)))) return null;
-    const files = new Map(CS.files); for (const f of all) { const n = baseName(f.path); await keep(files, extOf(n) === "json" ? "cst/" + n : "cst/media/" + n, f); } return files;
+    const files = new Map(CS.files); for (const f of all) { const n = baseName(f.path), in1 = /(?:^|\/)media\/(.+)$/i.exec(f.path); await keep(files, extOf(n) === "json" ? "cst/" + n : "cst/media/" + (in1 ? in1[1] : n), f); } return files;
   }
   const titled = (x) => { try { return x.s.langs[0].make().title || x.s.title; } catch (e) { return x.s.title; } };
   let x = found[0]; if (found.length > 1) x = found[await ask(chatGuess("whichStory"), found.map((y, i) => ({ label: titled(y), value: i })))];
@@ -21650,7 +21657,7 @@ async function startChat(files, stored) {
   const text = []; for (const [n, f] of files) if (n.startsWith("cst/") && !n.startsWith("cst/media/")) text.push({ name: n.slice(4), text: await f.blob.text() });
   const { stories, notes } = CHATS.stories(text), s = stories[0]; if (!s) throw new Error("There is no chat story in these files.");
   let title = s.title; try { title = s.langs[0].make().title || title; } catch (e) { /* told below */ }
-  const id = "chat:" + fnv(s.id + "\0" + title).toString(36);
+  const id = G.tw ? G.tw.id : "chat:" + fnv(s.id + "\0" + title).toString(36);
   let v = s.langs.find((l) => l.code === (prefs.lang[id] || "-"));
   if (!v && s.langs.length > 1) {
     const mine = (navigator.languages || [navigator.language || "en"]).map((l) => CHATS.langCode(String(l)) || CHATS.langCode(String(l).split("-")[0]));
@@ -21665,6 +21672,9 @@ async function startChat(files, stored) {
   E = null; clearTimeout(G.timer); G.files = new Map(); G.scn = G.twee = false; G.app = null; G.langs = []; G.strings = {}; G.gameId = id; G.title = S.title; G.started = true;
   setupStyles({ story: { default: true, alignment: "left" } }); await setupAssets(); applySkin(); musicEl.pause();
   const media = new Map(); for (const [n, f] of files) if (n.startsWith("cst/media/")) { const k = await chatMediaKind(f.blob, n); if (k) media.set(n.slice(10), { kind: k, blob: f.blob, url: null }); }
+  if (G.tw) await G.tw.beside(media, S);
+  if (S.src.sheet && !files.has("cst/media/" + SHEET)) media.set(SHEET, { kind: "style", blob: new Blob([S.src.sheet]), url: null });
+  if (G.tw && G.tw.quick) S.skip = true;
   Object.assign(CS, { on: true, files, media, S, id, code: v.code, raw: v.raw });
   const there = (n, kind) => { const m = csMedia(n); return !!m && m.kind === kind; };
   CS.skin = chatSkinRead(S.skin, S.title.slice(0, 40), there); CS.notes = [...notes, ...CS.skin.notes, ...(files.has("cst/media/" + SHEET) && !media.has(SHEET) ? [SHEET + ": it is over 256 KB, so the skin is shown without it"] : []), ...S.faces.filter((n) => !there(n, "picture")).map((n) => `[profile ${n}]: no such picture in the media folder`)];
@@ -21676,8 +21686,8 @@ async function startChat(files, stored) {
   CHATLOOK.start(CSM, kept && CS.K === kept ? kept.open : null); csMusic(); csRun();
   for (const n of CS.notes) toast(n, true);
   if (!stored) {
-    try { await storeFiles(files); }
-    catch (e) { try { await dbRun("files", "readwrite", (d) => { d.clear(); }); } catch (e2) { /* ignore */ } toast(word("notKept"), true); }
+    try { await (G.tw ? G.tw.keep(files) : storeFiles(files)); }
+    catch (e) { if (!G.tw) try { await dbRun("files", "readwrite", (d) => { d.clear(); }); } catch (e2) { /* ignore */ } toast(word("notKept"), true); }
   }
 }
 // A media file by the name the story has it by, whatever its case, or its own copy for the language played, FILE_XX.png.
@@ -21908,7 +21918,7 @@ const CSM = {
   face(n) { const p = CS.who.get(n); return p && p.file ? CSM.url(p.file, "picture") : null; },
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
-  get foot() { return [[word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...((APP && APP.only) || G.only ? [] : [[word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]])]; },
+  get foot() { return [...(G.tw ? G.tw.foot : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...((APP && APP.only) || G.only ? [] : [[word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]])]; },
   settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: CSM.look.own && CSM.look.own.layout ? [CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } }))] : [], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
 const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : LOOKS[k].name);
@@ -22033,6 +22043,7 @@ window.addEventListener('storage', (e) => { if (e.key === LS + 'tab:' + G.gameId
 async function handleInput(list) {
   if (loading) return;
   if (!list.length) return;
+  if (G.tw && !(list = list.filter((it) => Object.values(CHAT_MEDIA).flat().includes(extOf(it.file.name)))).length) { startMsg("None of these files is a picture, a sound, a video, a font or a style sheet.", true); return; } // (its story is in the page)
   loading = true;
   const was = openFiles();
   startMsg('Reading files …');
@@ -22101,6 +22112,69 @@ function bindStart() {
   });
 }
 
+/* [STORY-ONLY
+// ----- a page that Twine made (scripts/twineformat.js): its story is in it, as Twine's own data
+// Twine's Play and Test show the page at Twine's own address, and the desktop Twine as a file it names so.
+const twineTrial = () => /^#\/stories\/[^/]+\/(play|test)\b/.exec(location.hash) || (location.protocol === "file:" && /\/(play|test)-[0-9a-f-]{36}\.html$/i.exec(location.pathname));
+// The story as Twine exports it as Twee, beginning at the passage Twine says (that of "Test from here", too).
+function twineTwee(d) {
+  const at = (e, k) => e.getAttribute(k) || "", all = [...d.querySelectorAll("tw-passagedata")].filter((p) => !/^Story(Title|Data)$/.test(at(p, "name")));
+  const head = (n) => n.replace(/[\\[\]{}]/g, "\\$&").replace(/^\s+|\s+$/g, (b) => "\\ ".repeat(b.length)), body = (t) => t.replace(/\r\n?/g, "\n").replace(/^::/gm, "\\::");
+  const from = all.find((p) => at(p, "pid") === at(d, "startnode")) || all[0], out = [":: StoryTitle", body(at(d, "name")), "", ":: StoryData", JSON.stringify({ ifid: at(d, "ifid"), start: from ? at(from, "name") : "" }), ""];
+  for (const p of all) { const tags = at(p, "tags").split(/\s+/).filter(Boolean); out.push(":: " + head(at(p, "name")) + (tags.length ? " [" + tags.map(head).join(" ") + "]" : ""), body(p.textContent), ""); }
+  const css = [...d.querySelectorAll("style")].map((e) => e.textContent).join("\n").trim(); if (css) out.push(":: Twine's story stylesheet [stylesheet]", body(css), "");
+  return out.join("\n");
+}
+// The names of the media that a chat story uses.
+function twineNames(S, text) {
+  const out = new Set([...S.tracks, ...S.faces]), any = Object.values(CHAT_MEDIA).flat();
+  for (const [, n] of text.matchAll(/\[(?:picture|voice|video|sound)\s+([^\[\]:]+)/g)) out.add(n.trim());
+  for (const [, v] of S.skin) if (any.includes(extOf(v))) out.add(v);
+  return [...out].filter((n) => any.includes(extOf(n)) && !n.includes("$"));
+}
+// A media file beside a published page, in the folder media, read when it is shown; null if it isn't there.
+async function twineBeside(name) {
+  const url = "media/" + name.split("/").map(encodeURIComponent).join("/"), e = extOf(name), kind = Object.keys(CHAT_MEDIA).find((k) => CHAT_MEDIA[k].includes(e)), web = /^http/.test(location.protocol);
+  try {
+    if (kind === "font" || kind === "style") { // (a page opened as a file can't read these)
+      const r = web && await fetch(url); return r && r.ok && !/^text\/html/.test(r.headers.get("content-type")) ? { kind, blob: await r.blob(), url: null } : null;
+    }
+    if (web) {
+      const r = await fetch(url, { method: "HEAD" }); if ((!r.ok && r.status !== 405 && r.status !== 501) || /^text\/html/.test(r.headers.get("content-type"))) return null;
+      return { kind: kind === "sound" && +r.headers.get("content-length") > 2097152 ? "music" : kind, url };
+    }
+    return await new Promise((done) => {
+      const x = kind === "picture" ? new Image() : document.createElement(kind === "video" ? "video" : "audio"), yes = () => done({ kind, url });
+      x.onload = x.onloadedmetadata = yes; x.onerror = () => done(null); setTimeout(yes, 5000); x.preload = "metadata"; x.src = url;
+    });
+  } catch (e) { return null; }
+}
+async function twineBoot(d) {
+  const trial = twineTrial(), text = twineTwee(d), key = "twine:" + (d.getAttribute("ifid") || d.getAttribute("name")).toUpperCase(), MEDIA = "cst/media/";
+  G.only = true;
+  G.tw = {
+    id: key + (trial ? ":" + trial[1] : ""), trial: !!trial, quick: !!trial && trial[1] === "test",
+    foot: trial ? [["Add pictures and sounds", () => showStart("Drop or choose the story's media folder, or the files in it.")]] : [],
+    async beside(media, S) {
+      const gone = twineNames(S, text).filter((n) => ![...media.keys()].some((k) => k.toLowerCase() === n.toLowerCase()));
+      if (!trial) { if (!media.has(SHEET)) gone.push(SHEET); for (const [n, m] of await Promise.all(gone.map(async (n) => [n, await twineBeside(n)]))) if (m && (n !== SHEET || m.blob.size <= 262144)) media.set(n, m); }
+      else if (gone.length) toast("Not here yet: " + gone.slice(0, 4).join(", ") + (gone.length > 4 ? " and " + (gone.length - 4) + " more" : "") + ". Drop the story's media folder on this page.");
+    },
+    // what was dropped on a trial, for the next one
+    keep: (files) => kvSet("media:" + key, [...files].filter(([n]) => n.startsWith(MEDIA)).map(([n, f]) => [n, f.blob])),
+  };
+  try {
+    const list = [{ file: new File([text], "story.twee") }], chat = await chatGather(list, () => {}), files = chat || await selectFiles(await gather(list));
+    if (chat && trial) {
+      lsDel("play:" + G.tw.id); // a trial starts at the start
+      for (const [n, blob] of await kvGet("media:" + key).catch(() => null) || []) chat.set(n, { name: n, path: n, blob });
+      window.addEventListener("drop", async (e) => { if (!$("#start").hidden || !CS.on) return; e.preventDefault(); await handleInput(await filesFromDataTransfer(e.dataTransfer)); if ($("#startMsg").classList.contains("err")) toast($("#startMsg").textContent); startMsg(""); });
+    }
+    await startGame(files, true);
+    if (!chat && trial) { await clearSaves(); await bootEngine(); refresh({ full: true }); }
+  } catch (e) { $("#drop").hidden = true; showStart(e && e.message ? e.message : String(e), true); }
+}
+STORY-ONLY] */
 /* ======================================================================
    Menu
    ====================================================================== */
@@ -22191,7 +22265,8 @@ function openMenu() {
     refresh({ full: true });
     skIntro(); // GAMES
   });
-  fl.appendChild(ld); fl.appendChild(rs);
+  if (!G.only) fl.appendChild(ld);
+  fl.appendChild(rs);
   sh.appendChild(fl);
 
   const close = el('button', 'btn close', oneLine(S('dialog_close') || 'Close'));
@@ -22250,6 +22325,7 @@ async function bootStory() {
     catch (e) { showStart(e.message, true); return; }
   }
 /* [STORY-ONLY
+  const tw = document.querySelector("tw-storydata"); if (tw) return twineBoot(tw);
   // a story.zip beside this page: that story, and then no other
   const own = /^http/.test(location.protocol) ? await fetch("story.zip").then((x) => (x.ok ? x.blob() : null)).catch(() => null) : null;
   if (own && own.size > 4 && String.fromCharCode(...await readBytes(own, 0, 2)) === "PK") { // (a host can answer with a page of its own)

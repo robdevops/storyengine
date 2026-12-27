@@ -548,9 +548,9 @@ func parseTwee(r io.Reader, name string, derived io.Reader, own bool) (*Story, e
 	if ae := s.Passages["StoryAfterEnd"]; ae != nil {
 		s.AfterEnd, s.badAfterEnd = afterEnd(ae)
 	}
-	if s.Passages["Start"] != nil {
+	if s.Start = s.twineStart(); s.Start == "" && s.Passages["Start"] != nil {
 		s.Start = "Start"
-	} else if s.Start = s.chatStart(); s.Start == "" {
+	} else if s.Start == "" {
 		for _, name := range s.Order {
 			if !special[name] {
 				s.Start = name
@@ -838,6 +838,9 @@ func (s *Story) read(r io.Reader, file string, title **Passage) error {
 		}
 		if strings.HasPrefix(strings.TrimLeft(line, " \t"), "//") {
 			line = "" // a comment line, as apps reading Twee have it: shown as nothing
+		}
+		if strings.HasPrefix(line, `\::`) {
+			line = line[1:] // Twine's export of a line that starts with "::"
 		}
 		if body.Len()+len(line) > maxBody {
 			return fmt.Errorf("line %d: passage %q is over %d KB", n, clip(cur.Name), maxBody>>10)
@@ -1136,7 +1139,8 @@ var sheetTag = regexp.MustCompile(`\[(?:[^\]]*\s)?stylesheet(?:\s[^\]]*)?\]`)
 // passageName is a header's name: the text after "::", without the
 // [tags] and {metadata} Twee allows after it. A name written as a link,
 // "[[Name", a typo an app reading Twee reads past, is read without the
-// "[[" (and a "]]" after it): fixed says so.
+// "[[" (and a "]]" after it): fixed says so. A "\" keeps the character
+// after it in the name, as Twine writes a name with brackets.
 func passageName(h string) (name string, fixed bool) {
 	h = strings.TrimSpace(h)
 	if rest, ok := strings.CutPrefix(h, "[["); ok {
@@ -1145,10 +1149,23 @@ func passageName(h string) (name string, fixed bool) {
 			h = h[:i] + h[i+2:]
 		}
 	}
-	if i := strings.IndexAny(h, "[{"); i >= 0 {
-		h = h[:i]
+	var b strings.Builder
+	keep := 0 // the length of b with what a "\" kept, blanks too
+	for pos := 0; pos < len(h); pos++ {
+		c := h[pos]
+		if strings.IndexByte("[{", c) >= 0 {
+			break
+		}
+		esc := strings.HasPrefix(h[pos:], `\`) && pos+1 < len(h) && strings.IndexByte(`[]{}\ `, h[pos+1]) >= 0
+		if esc {
+			pos++
+		}
+		if b.WriteByte(h[pos]); esc {
+			keep = b.Len()
+		}
 	}
-	return strings.TrimSpace(h), fixed
+	h = b.String()
+	return h[:keep] + strings.TrimRightFunc(h[keep:], unicode.IsSpace), fixed
 }
 
 // Endings is the passages that end the story that a player can reach:

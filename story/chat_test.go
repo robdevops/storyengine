@@ -596,8 +596,11 @@ func TestChatTwineStart(t *testing.T) {
 	if got := chatLines(chatWalk(t, st, "", 0)); len(got) != 1 || got[0] != "**Alice:** Morning." {
 		t.Errorf("%q", got)
 	}
-	if st, err = Parse(strings.NewReader(src), "x"); err != nil || st.Start != "Attic" {
-		t.Errorf("without the switch: %v, %v", st, err)
+	// so it is in a story of any kind, and over a passage called Start
+	for _, src := range []string{src, src + "\n:: Start\nAlice: Late.\n", src + "\n:: Start\nAlice: Late.\n\n:: StorySettings\nformat: chat\n"} {
+		if st, err = Parse(strings.NewReader(src), "x"); err != nil || (st.Engine == nil && st.Start != "Opening") || (st.Engine != nil && chatLines(chatWalk(t, st, "", 0))[0] != "**Alice:** Morning.") {
+			t.Errorf("%q: starts at %q, %v", src, st.Start, err)
+		}
 	}
 }
 
@@ -683,13 +686,13 @@ func TestChatSkinsArePlayers(t *testing.T) {
 }
 
 // The passage Twine keeps its own style sheet in is no part of a chat
-// story: Check says where a skin's goes.
+// story: only the web player reads it.
 func TestChatStylesheetPassage(t *testing.T) {
 	st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n\n:: Look [stylesheet] {\"position\":\"0,0\"}\n.a { color: red }\n[[b]]\n\n:: Start [style]\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := st.Engine.(*ChatEngine).Check(false); len(got) != 1 || !strings.Contains(got[0], `"Look"`) || !strings.Contains(got[0], "skin.css, beside the story") || st.Passages["Look"] != nil {
+	if got := st.Engine.(*ChatEngine).Check(false); len(got) != 0 || st.Passages["Look"] != nil {
 		t.Errorf("%q", got)
 	}
 }
