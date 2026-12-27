@@ -85,7 +85,9 @@ dialog{border:0;border-radius:18px;padding:24px;background:var(--bg);color:var(-
 <label class="way"><input type="radio" name="way" value="new" checked><span><b>A new app.</b> You get a key file with it, to keep.</span></label>
 <label class="way"><input type="radio" name="way" value="update"><span><b>An update</b> of an app you made here. You need its key file.</span></label></fieldset>
 <div class="icon" id="keyRow" hidden><span><input type="file" id="key" accept=".txt,text/plain"><label for="key">Choose the key file</label></span></div>
-<div class="said" id="keySaid" role="status"></div></li>
+<div class="said" id="keySaid" role="status"></div>
+<div class="said bad" id="iconLost" role="status" hidden><p>The key file doesn't hold the app's icon. Choose it again above, or the app gets the campfire.</p></div>
+<div class="said bad" id="placeLost" role="status"></div></li>
 
 <li><h2 style="font-size:26px">Make it</h2>
 <p><button type="button" id="make" disabled>Make the app</button></p>
@@ -104,7 +106,7 @@ dialog{border:0;border-radius:18px;padding:24px;background:var(--bg);color:var(-
 <div class="more">
 <div><h3>Install it</h3><p>Send the <code>.apk</code> file to an Android phone and open it there. It needs Android 8 or later. The phone asks once whether to allow apps from where you opened it, and can warn that it doesn't know the developer. That is normal for an app from outside a store.</p></div>
 <div><h3>Share it</h3><p>Send the same file to your readers, or put it on a web page or on <a href="https://itch.io">itch.io</a>. Never share the key file.</p></div>
-<div><h3>Update it</h3><p>Change your story, open this page again, choose <em>An update</em> and give the key file. The new app installs over the old one and keeps your readers' place, as long as the story's title and file name stay the same.</p></div>
+<div><h3>Update it</h3><p>Change your story, open this page again, choose <em>An update</em>, and give the key file and the icon. The new app installs over the old one and keeps your readers' place, as long as the story's title and file name stay the same.</p></div>
 <div><h3>Google Play and iPhone</h3><p>Google Play wants another kind of file for new apps, which this page doesn't make. For an iPhone, <a href="../#share">share your story as a web page</a>.</p></div>
 </div>
 </section>
@@ -120,7 +122,8 @@ dialog{border:0;border-radius:18px;padding:24px;background:var(--bg);color:var(-
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id), bytes = async (b) => new Uint8Array(await b.arrayBuffer());
-const now = { story: null, icon: null, iconOwn: false, key: "", busy: false, turn: 0 };
+// made: the app made last on this page, {title, key}, so that making it again gives the same app and not another beside it
+const now = { story: null, title: "", told: [], icon: null, iconOwn: false, plain: true, key: "", made: null, busy: false, turn: 0 };
 const update = () => document.querySelector("[name=way]:checked").value === "update";
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 
@@ -132,20 +135,23 @@ function say(id, text, list = [], bad = false) {
 }
 function ready() {
   $("make").disabled = now.busy || !now.story || !now.icon || !$("name").value.trim() || (update() && !now.key);
+  $("iconLost").hidden = !update() || !now.plain;
+  const was = update() && now.key && now.story && apkbuild.readKey(now.key).story, same = was && now.told.find((t) => t.file === was.file);
+  say("placeLost", !was ? "" : !same ? `The app before had its story in ${was.file}, which isn't in these files. With another file name, readers start again.` : same.title !== was.title ? `The story in the app before was titled “${was.title}”. With another title, readers start again.` : "", [], true);
   $("homeName").textContent = $("name").value.trim() || "My story";
 }
 // a change after the app was made: what is offered would no longer be what the page shows
 function changed() { $("done").hidden = true; say("made", ""); ready(); }
 
 /* the icon: cut to a square, as a PNG of 512 */
-async function setIcon(blob, own) {
+async function setIcon(blob, own, plain = false) {
   const url = URL.createObjectURL(blob), img = new Image();
   try {
     img.src = url; await img.decode();
     const c = document.createElement("canvas"), w = img.naturalWidth || 512, h = img.naturalHeight || 512, s = Math.min(w, h); c.width = c.height = 512;
     c.getContext("2d").drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 512, 512);
     const png = await new Promise((r) => { c.toBlob(r, "image/png"); });
-    now.icon = await bytes(png); now.iconOwn = own;
+    now.icon = await bytes(png); now.iconOwn = own; now.plain = plain;
     URL.revokeObjectURL($("homeIcon").src); $("homeIcon").src = $("iconNow").src = URL.createObjectURL(png); changed();
   } finally { URL.revokeObjectURL(url); }
 }
@@ -176,9 +182,9 @@ async function setStory(list) {
     const media = s.files.filter((f) => f.name.startsWith("media/")).length;
     const odd = [...s.slips, ...s.missing.map((n) => `${n} isn't in the media folder.`)];
     say("story", `${s.title}: ${plural(s.languages, "language")}, ${media ? plural(media, "file") + " in media" : "no pictures or sounds"}.` + (odd.length ? " Worth a look first:" : ""), odd.length > 8 ? [...odd.slice(0, 8), `… and ${odd.length - 8} more`] : odd);
-    now.story = s.files;
+    now.story = s.files; now.title = s.title; now.told = s.told;
     if (!$("name").value.trim() || $("name").dataset.from === "story") { $("name").value = s.title.slice(0, 50); $("name").dataset.from = "story"; }
-    if (!now.iconOwn) await setIcon(s.icon || flame(), false).catch(() => setIcon(flame(), false));
+    if (!now.iconOwn) await setIcon(s.icon || flame(), false, !s.icon).catch(() => setIcon(flame(), false, true));
   } catch (e) { if (turn === now.turn) say("story", e.message || String(e), [], true); }
   ready();
 }
@@ -212,7 +218,8 @@ $("key").addEventListener("change", async (e) => {
 let base = null; // the ready-made app, fetched once
 const save = (a, data, type, name) => { URL.revokeObjectURL(a.href); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; };
 $("make").addEventListener("click", async () => {
-  const name = $("name").value.trim(), old = update() ? now.key : "", turn = now.turn;
+  const name = $("name").value.trim(), up = update(), { turn, story, title, told, icon, key } = now;
+  const old = up ? key : now.made && now.made.title === title ? now.made.key : "";
   now.busy = true; changed(); say("made", "Making the app …");
   try {
     if (!base) {
@@ -220,18 +227,18 @@ $("make").addEventListener("click", async () => {
       if (!r || !r.ok) throw new Error("The ready-made app couldn't be downloaded. Check your connection, then press the button once more.");
       base = await bytes(r);
     }
-    const files = []; for (const f of now.story) files.push({ name: f.name, data: await bytes(f.blob) });
-    const r = await apkbuild.build({ base, files, name, icon: now.icon, keyFile: old });
-    if (turn !== now.turn || name !== $("name").value.trim() || old !== (update() ? now.key : "")) throw new Error("Something was changed meanwhile. Make the app again.");
+    const files = []; for (const f of story) files.push({ name: f.name, data: await bytes(f.blob) });
+    const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: told[0] });
+    if (turn !== now.turn || name !== $("name").value.trim() || icon !== now.icon || up !== update() || (up && key !== now.key)) throw new Error("Something was changed meanwhile. Make the app again.");
     const file = name.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, "-").replace(/^[-.]+|[-.]+$/g, "").toLowerCase() || "app";
     save($("saveApp"), r.apk, "application/vnd.android.package-archive", file + ".apk");
-    if (!old) save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt");
-    $("doneKey").hidden = !!old; $("doneApp").textContent = old ? "Save the app" : "Then save the app"; $("size").textContent = `${file}.apk, ${(r.apk.length / 1e6).toFixed(1)} MB`;
+    if (!up) { now.made = { title, key: r.keyFile }; save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt"); }
+    $("doneKey").hidden = up; $("doneApp").textContent = up ? "Save the app" : "Then save the app"; $("size").textContent = `${file}.apk, ${(r.apk.length / 1e6).toFixed(1)} MB`;
     say("made", ""); $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" });
   } catch (e) { say("made", e.message || String(e), [], true); }
   now.busy = false; ready();
 });
-setIcon(flame(), false).catch(() => {});
+setIcon(flame(), false, true).catch(() => {});
 </script>
 </body>
 </html>

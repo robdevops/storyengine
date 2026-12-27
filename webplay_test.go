@@ -32,16 +32,6 @@ func webPage(t *testing.T, before, script string, out any) {
 // webPageOf is webPage with the player given.
 func webPageOf(t *testing.T, player []byte, before, script string, out any) {
 	t.Helper()
-	chrome := ""
-	for _, n := range []string{"google-chrome", "chromium", "chromium-browser", "chrome"} {
-		if p, err := exec.LookPath(n); err == nil {
-			chrome = p
-			break
-		}
-	}
-	if chrome == "" {
-		t.Skip("no Chrome")
-	}
 	head, tail, ok := strings.Cut(string(player), "\nboot();\n")
 	if !ok {
 		t.Fatal("the player has no boot()")
@@ -54,16 +44,37 @@ const story = async (text) => { chatStop(); prefs.lang = {}; await startChat(new
 const said = () => CS.chats.flatMap((c) => CS.log[c.id]).map((m) => (m.me ? "Me: " : "") + m.text), kept = () => JSON.parse(lsGet("play:" + CS.id));
 (async () => {` + script + `})().catch((e) => String(e.stack)).then((x) => fetch("/result", { method: "POST", body: JSON.stringify(x) }));
 ` + tail
+	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		io.WriteString(w, page)
+	}), out)
+}
+
+// chromePage opens the front page of site in a real browser with a phone's
+// window, and decodes what it posts to /result into out.
+func chromePage(t *testing.T, site http.Handler, out any) {
+	t.Helper()
+	chrome := ""
+	for _, n := range []string{"google-chrome", "chromium", "chromium-browser", "chrome"} {
+		if p, err := exec.LookPath(n); err == nil {
+			chrome = p
+			break
+		}
+	}
+	if chrome == "" {
+		t.Skip("no Chrome")
+	}
 	result := make(chan []byte, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/result" {
 			b, _ := io.ReadAll(r.Body)
 			result <- b
-		} else if r.URL.Path == "/" {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			io.WriteString(w, page)
 		} else {
-			http.NotFound(w, r)
+			site.ServeHTTP(w, r)
 		}
 	}))
 	defer srv.Close()

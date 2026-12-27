@@ -237,6 +237,10 @@ later isn't shown with its old translation. A picture with words in it
 can have its own copy, `gate_de.png`. More is in
 [Translations](FORMAT.md#translations).
 
+If your story is already out as a web page, give the new language's file the
+same title as the first: a reader's place goes by it. The app builder sees to
+this by itself.
+
 ## Put it online
 
 Get the player, `index.html`, from *Share it* on
@@ -263,8 +267,9 @@ folder on it. Give the app a name and an icon, and download it. This happens
 in your browser: the story isn't uploaded.
 
 With a new app you get a key file. Keep it safe and private: the builder asks
-for it to make an update, and there is no other copy. Keep the story's title
-and file name too, or readers start again after an update.
+for it to make an update, and there is no other copy. Keep the icon too, and
+don't change the story's title or file name, or readers start again after an
+update.
 
 To build the app from the code instead, see
 [campfire engine for Android](../mobile/README.md).

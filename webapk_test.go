@@ -11,7 +11,10 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -173,14 +176,9 @@ func apkSigned(t *testing.T, apk []byte) *x509.Certificate {
 	return cert
 }
 
-// TestAppBuilder makes an author's app from a small stand-in for the ready-made
-// one, then an update of it: the name, id, icon and story are the author's,
-// each is signed as Android wants it, and the update has the same key and id.
-func TestAppBuilder(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("no Node")
-	}
+// apkBase is a small stand-in for the ready-made app (mobile/base.sh).
+func apkBase(t *testing.T, same string) []byte {
+	t.Helper()
 	const was, wasName = "ink.campfires.story", "campfire story name"
 	none := uint32(0xffffffff)
 	manifest := apkChunk(3, nil,
@@ -196,7 +194,6 @@ func TestAppBuilder(t *testing.T) {
 	table := apkChunk(2, apkWords(1), apkPool(true, wasName, "Other"), apkChunk(0x200, pkg))
 	var base bytes.Buffer
 	z := zip.NewWriter(&base)
-	same := strings.Repeat("The same. ", 300000)
 	for _, f := range []struct{ name, data string }{
 		{"AndroidManifest.xml", string(manifest)}, {"resources.arsc", string(table)}, {"classes.dex", same}, {"assets/public/default.zip", "x"},
 		{"assets/capacitor.config.json", `{"appId":"x","appName":"y","webDir":"z"}`}, {"res/drawable-nodpi-v4/icon.png", "old icon"},
@@ -208,17 +205,30 @@ func TestAppBuilder(t *testing.T) {
 		io.WriteString(w, f.data)
 	}
 	z.Close()
+	return base.Bytes()
+}
 
+// TestAppBuilder makes an author's app from a small stand-in for the ready-made
+// one, then an update of it: the name, id, icon and story are the author's,
+// each is signed as Android wants it, and the update has the same key and id.
+func TestAppBuilder(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no Node")
+	}
+	const was, wasName = "ink.campfires.story", "campfire story name"
+	same := strings.Repeat("The same. ", 300000)
+	base := apkBase(t, same)
 	const story, name = ":: Start\n[chat Alice]\nAlice: Hi.\n", "Ömlaut & <Bob> 夜 🔥"
 	long := strings.Repeat("garden ", 30) + "end"
-	in, _ := json.Marshal(map[string]string{"base": base64.StdEncoding.EncodeToString(base.Bytes()), "story": story, "name": name, "long": long})
+	in, _ := json.Marshal(map[string]string{"base": base64.StdEncoding.EncodeToString(base), "story": story, "name": name, "long": long})
 	cmd := exec.Command(node, "-e", `
 const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0, "utf8")), enc = new TextEncoder(), b64 = (b) => Buffer.from(b).toString("base64");
 (async () => {
-  const make = (name, keyFile) => a.build({ base: new Uint8Array(Buffer.from(i.base, "base64")), files: [{ name: "gate_en.twee", data: enc.encode(i.story) }, { name: "media/gate.png", data: enc.encode("pic") }], name, icon: enc.encode("new icon"), keyFile });
+  const make = (name, keyFile) => a.build({ base: new Uint8Array(Buffer.from(i.base, "base64")), files: [...(keyFile ? [{ name: "gate_de.twee", data: enc.encode(i.story) }] : []), { name: "gate_en.twee", data: enc.encode(i.story) }, { name: "media/gate.png", data: enc.encode("pic") }], name, icon: enc.encode("new icon"), keyFile, story: { file: "gate_en.twee", title: "The\ngate" } });
   const one = await make(i.name), two = await make(i.long, one.keyFile.replace(/\n/g, "\r\n")), other = await make(i.name), bad = [];
   for (const k of ["hello", one.keyFile.replace(/Id: .*/, "Id: a b"), one.keyFile.replace(/KEY-----\n..../, "KEY-----\n!!!!")]) { try { a.readKey(k); } catch (e) { bad.push(e.message); } }
-  console.log(JSON.stringify({ apks: [one, two, other].map((r) => b64(r.apk)), ids: [one, two, other].map((r) => r.id), bad: bad.length, key: a.readKey(one.keyFile).name }));
+  console.log(JSON.stringify({ apks: [one, two, other].map((r) => b64(r.apk)), ids: [one, two, other].map((r) => r.id), bad: bad.length, key: a.readKey(one.keyFile).name, story: a.readKey(one.keyFile).story }));
 })();`)
 	cmd.Stdin = bytes.NewReader(in)
 	var stderr bytes.Buffer
@@ -228,16 +238,20 @@ const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0,
 		t.Fatalf("%v: %s", err, stderr.String())
 	}
 	var got struct {
-		Apks [][]byte
-		Ids  []string
-		Bad  int
-		Key  string
+		Apks  [][]byte
+		Ids   []string
+		Bad   int
+		Key   string
+		Story struct{ File, Title string }
 	}
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatal(err)
 	}
 	if got.Bad != 3 || got.Key != name {
 		t.Errorf("%d of 3 wrong key files refused; the key is of %q", got.Bad, got.Key)
+	}
+	if got.Story.File != "gate_en.twee" || got.Story.Title != "The gate" {
+		t.Errorf("the key file's story is %+v", got.Story)
 	}
 	if got.Ids[0] != got.Ids[1] || got.Ids[0] == got.Ids[2] || !strings.HasPrefix(got.Ids[0], "story.omlautbob.k") {
 		t.Errorf("ids %q", got.Ids)
@@ -291,11 +305,87 @@ const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0,
 			t.Errorf("package %q", s)
 		}
 		d, err := zip.NewReader(strings.NewReader(files["assets/public/default.zip"]), int64(len(files["assets/public/default.zip"])))
-		if err != nil || len(d.File) != 2 || d.File[0].Name != "gate_en.twee" || d.File[1].Name != "media/gate.png" {
+		if err != nil || len(d.File) != 2+i%2 || d.File[0].Name != "gate_en.twee" || d.File[len(d.File)-1].Name != "media/gate.png" {
 			t.Errorf("the story's zip: %v", err)
 		}
 	}
 	if !certs[0].Equal(certs[1]) || certs[0].Equal(certs[2]) || certs[0].Subject.CommonName != name {
 		t.Errorf("the certificates: %s, %s, %s", certs[0].Subject, certs[1].Subject, certs[2].Subject)
+	}
+}
+
+// TestAppPage uses the app builder's page in a browser: what it says of a
+// story, that making an app again gives the same one, and what an update needs.
+func TestAppPage(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	dir := t.TempDir()
+	base, out := filepath.Join(dir, "base.apk"), filepath.Join(dir, "out")
+	if err := os.WriteFile(base, apkBase(t, "x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := exec.Command("node", "scripts/site.js", out, base).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	name := filepath.Join(out, "app", "index.html")
+	b, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b = append(b, `<script>(async () => {
+  const twee = (title, more = "") => ":: StoryTitle\n" + title + "\n\n:: Start\n[chat Alice]\nAlice: Hi.\n" + more + "[ending The end: Done.]\n";
+  const f = (path, ...data) => ({ file: new File(data, path.split("/").pop()), path, folder: true });
+  const text = (id) => $(id).hidden ? "" : $(id).textContent, got = {}, ids = [];
+  const make = async () => { await new Promise((r) => { const o = new MutationObserver(() => { if (!now.busy && !$("make").disabled) { o.disconnect(); r(); } }); o.observe($("make"), { attributes: true }); $("make").click(); }); if (text("made")) throw new Error(text("made")); };
+  const key = async () => (await fetch($("saveKey").href)).text(), id = (k) => apkbuild.readKey(k).id;
+  await setStory([f("gate/gate_en.twee", twee("The gate"))]);
+  await make(); const first = await key();
+  $("name").value = "Our gate"; changed(); await make(); got.again = id(await key()) === id(first) && !$("doneKey").hidden;
+  await setStory([f("b/bell_en.twee", twee("The bell"))]); await make(); got.other = id(await key()) !== id(first);
+  document.querySelector("[value=update]").click(); got.lost = text("iconLost") !== "";
+  now.key = first; changed(); got.file = text("placeLost");
+  await setStory([f("gate/gate_en.twee", twee("A gate"))]); got.title = text("placeLost");
+  await setStory([f("gate/gate_de.twee", twee("Das Tor")), f("gate/gate_en.twee", twee("The gate")), f("gate/icon.png", now.icon)]);
+  got.kept = text("placeLost"); got.icon = text("iconLost"); await make(); got.up = $("doneKey").hidden;
+  const png = now.icon.slice();
+  await setStory([f("gate/gate.twee", twee("The gate", "Alice: [picture a.webp: A]\nAlice: [picture b.png: B]\nAlice: [picture c.png: C]\n")), f("gate/media/b.png", png, new Uint8Array(2097152))]); got.said = [...$("story").querySelectorAll("li")].map((l) => l.textContent);
+  const z = await fetch("../starter/story.zip"); await setStory([{ file: new File([await z.blob()], "s.zip"), path: "s.zip" }]); got.zip = text("iconLost") !== "";
+  $("make").click(); setStory([f("a.txt", "x")]); await new Promise((r) => setTimeout(r, 1500)); got.race = text("made");
+  return got;
+})().catch((e) => ({ error: String(e.stack) })).then((x) => fetch("/result", { method: "POST", body: JSON.stringify(x) }));</script>`...)
+	if err := os.WriteFile(name, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files := http.FileServer(http.Dir(out))
+	var got struct {
+		Error, File, Title, Kept, Icon, Race string
+		Again, Other, Lost, Up, Zip          bool
+		Said                                 []string
+	}
+	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/app/", http.StatusFound)
+			return
+		}
+		files.ServeHTTP(w, r)
+	}), &got)
+	if got.Error != "" {
+		t.Fatal(got.Error)
+	}
+	if !got.Again || !got.Other {
+		t.Errorf("the same story made again has the same app: %v; another story has another: %v", got.Again, got.Other)
+	}
+	if !got.Lost || !got.Zip || got.Icon != "" || !got.Up {
+		t.Errorf("an update: %+v", got)
+	}
+	if !strings.Contains(got.File, "gate_en.twee") || !strings.Contains(got.Title, "The gate") || got.Kept != "" {
+		t.Errorf("a reader's place: %q, %q, %q", got.File, got.Title, got.Kept)
+	}
+	if len(got.Said) != 3 || !strings.HasPrefix(got.Said[0], "a.webp can't be played") || !strings.HasPrefix(got.Said[1], "b.png can't be used") || !strings.HasPrefix(got.Said[2], "c.png isn't in") {
+		t.Errorf("the story's slips: %q", got.Said)
+	}
+	if !strings.HasPrefix(got.Race, "Something was changed meanwhile") {
+		t.Errorf("a story changed meanwhile: %q", got.Race)
 	}
 }

@@ -50,15 +50,21 @@ window.readStory = async (list, choose) => {
   if (!kept) throw new Error("There is no chat story in these files. A story needs a line like [chat Alice].");
   const files = [...kept.values()].map((f) => ({ name: f.name.slice(4), blob: f.blob })), text = [];
   for (const f of files) if (!f.name.startsWith("media/")) text.push({ name: f.name, text: await f.blob.text() });
-  const [s] = CHATS.stories(text).stories, missing = new Set(); let title = "";
+  const [s] = CHATS.stories(text).stories, missing = new Set(), told = [], any = Object.values(CHAT_MEDIA).flat(), odd = new Set(); let title = "";
   for (const v of s.langs) {
     let S; try { S = v.make(); } catch (e) { throw new Error(v.name + ": " + (e.message || e)); }
     if (!S.chats.length && !S.cast.length) throw new Error(v.name + ": nobody can speak in this story: it needs a [chat Alice] line.");
-    title = title || S.title || s.title;
-    for (const n of twineNames(S, text.find((t) => t.name === v.name).text)) if (!files.some((f) => f.name.toLowerCase() === "media/" + n.toLowerCase())) missing.add(n);
+    title = title || S.title || s.title; told.push({ file: v.name, title: S.title || s.title });
+    const own = text.find((t) => t.name === v.name).text;
+    for (const n of [...S.tracks, ...S.faces, ...[...own.matchAll(/\\[(?:picture|voice|video|sound)\\s+([^\\[\\]:]+)/g)].map((m) => m[1].trim())]) if (/\\.[a-z][a-z0-9]{1,4}$/i.test(n) && !any.includes(extOf(n)) && !n.includes("$")) odd.add(n + " can't be played: pictures are PNG or JPEG, sounds MP3 and videos MP4.");
+    for (const [, n] of own.matchAll(/\\[(?:voice|sound)\\s+([^\\[\\]:]+\\.mp3)/gi)) { const f = files.find((x) => x.name.toLowerCase() === "media/" + n.trim().toLowerCase()); if (f && f.blob.size > 2097152) odd.add(n.trim() + " is too large: a voice message or sound can be up to 2 MB."); }
+    for (const n of twineNames(S, own)) if (!files.some((f) => f.name.toLowerCase() === "media/" + n.toLowerCase())) missing.add(n);
   }
-  const icon = files.find((f) => f.name.toLowerCase() === "media/icon.png"), beside = list.find((f) => /(^|\\/)icon\\.png$/i.test(f.path || f.file.name));
-  return { title, files, languages: s.langs.length, slips, missing: [...missing], icon: icon ? icon.blob : beside ? beside.file : null };
+  for (const f of files) if (f.name.startsWith("media/") && !await chatMediaKind(f.blob, f.name)) odd.add(f.name.slice(6) + " can't be used: it is too large (pictures and fonts can be up to 2 MB, sounds 20 MB, skin.css 256 KB), or isn't what its name says.");
+  let icon = files.find((f) => f.name.toLowerCase() === "media/icon.png"); const mark = (n) => /(^|\\/)icon\\.png$/i.test(n) && !/(^|\\/)(\\.|__MACOSX\\/)/.test(n);
+  icon = icon ? icon.blob : (list.find((f) => mark(f.path || f.file.name)) || {}).file;
+  if (!icon) for (const f of list) if (extOf(f.path || f.file.name) === "zip") { const e = (await listZip(f.file)).find((x) => mark(x.name)); if (e) { icon = await extractZip(e); break; } }
+  return { title, files, told, languages: s.langs.length, slips: [...slips, ...odd], missing: [...missing], icon: icon || null };
 };
 })();
 </script>`);

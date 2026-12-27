@@ -137,13 +137,14 @@ const apkbuild = (() => {
     const pkcs8 = new Uint8Array(await subtle.exportKey("pkcs8", pair.privateKey));
     return { secret: pkcs8, cert: der(0x30, tbs, alg, der(3, [0], sig)) };
   }
-  const writeKey = (k, id, name) => `The key of the app "${name}"\n\nKeep this file safe, and to yourself. Every update of the app needs it, and there is no other copy.\n\nApp: ${name}\nId: ${id}\n\n`
+  const line = (s) => s.replace(/[\0-\x1f\x7f\u2028\u2029]+/g, " ").trim();
+  const writeKey = (k, id, name, story) => `The key of the app "${name}"\n\nKeep this file safe, and to yourself. Every update of the app needs it, and there is no other copy.\n\nApp: ${name}\nId: ${id}\n${story ? `Story: ${story.file}\nTitle: ${line(story.title)}\n` : ""}\n`
     + pem("PRIVATE KEY", k.secret) + pem("CERTIFICATE", k.cert);
-  function readKey(text) { // {id, name, secret, cert}
-    const line = label => (new RegExp(`^${label}: (.+?)\\r?$`, "m").exec(text) || [])[1];
+  function readKey(text) { // {id, name, story, secret, cert}
+    const said = label => (new RegExp(`^${label}: (.+?)\\r?$`, "m").exec(text) || [])[1];
     const part = label => { const m = new RegExp(`-----BEGIN ${label}-----([^-]+)-----END`).exec(text); return m && Uint8Array.from(atob(m[1].replace(/\s/g, "")), (c) => c.charCodeAt(0)); };
     let k = null;
-    try { k = { id: line("Id"), name: line("App"), secret: part("PRIVATE KEY"), cert: part("CERTIFICATE") }; } catch (e) { /* not base64 */ }
+    try { k = { id: said("Id"), name: said("App"), story: said("Story") ? { file: said("Story"), title: said("Title") || "" } : null, secret: part("PRIVATE KEY"), cert: part("CERTIFICATE") }; } catch (e) { /* not base64 */ }
     if (!k || !k.secret || !k.cert || !k.name || !/^[a-z]\w*(\.[a-z]\w*)+$/.test(k.id)) throw new Error("This isn't a key file that this page made.");
     return k;
   }
@@ -169,10 +170,13 @@ const apkbuild = (() => {
     return cat([body, block, dir, last]);
   }
 
-  async function build({ base, files, name, icon, keyFile }) {
-    name = name.replace(/[\0-\x1f\x7f\u2028\u2029]+/g, " ").trim();
+  // story: {file, title} of the story's first file. A reader's place is kept under that file's title (startChat in
+  // web/player.html), so the key file remembers it, and an update puts the same file first, whatever is added beside it.
+  async function build({ base, files, name, icon, keyFile, story }) {
+    name = line(name);
     if (!name) throw new Error("The app needs a name.");
     const old = keyFile ? readKey(keyFile) : null, made = old || await newKey(name), key = await signer(made);
+    if (old && old.story) files = [...files.filter((f) => f.name === old.story.file), ...files.filter((f) => f.name !== old.story.file)];
     // the id: the name for people to know it by, and the key's mark so that no two authors' apps share one
     const mark = [...(await sha(key.spki)).subarray(0, 5)].map((x) => x.toString(16).padStart(2, "0")).join("");
     const id = old ? old.id : `story.${name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^\d+/, "").slice(0, 40) || "chat"}.k${mark}`;
@@ -189,7 +193,7 @@ const apkbuild = (() => {
       if (i < 0) throw new Error("The ready-made app has no " + n);
       entries[i] = stored(n, f(await contents(entries[i])));
     }
-    return { id, apk: await signed(zip(entries), key), keyFile: old ? keyFile : writeKey(made, id, name) };
+    return { id, apk: await signed(zip(entries), key), keyFile: old ? keyFile : writeKey(made, id, name, story) };
   }
   return { build, readKey };
 })();
