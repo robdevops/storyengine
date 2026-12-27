@@ -273,8 +273,9 @@ the app's times, day or night.
   (an app whose notifications carry a name from its own strings is
   titled with its label: that name is not read); the text is the line
   without its markup; the icon is the app's launcher icon (the picture
-  of the manifest's icon Android would pick for a phone). No sound of
-  the player's own: the browser's, if any.
+  of the manifest's icon Android would pick for a phone). It is silent
+  unless *Message sounds* is on in the settings, which it isn't until
+  the reader turns it on, or in a chat story with a `message sound`.
 - A click on one comes back to the page; coming back closes it,
   as the apps clear theirs.
 - The setting is the app's own when its settings have a notifications
@@ -514,8 +515,11 @@ full example: drop that folder on the page.
   *Sound* in the settings turns them off. A browser plays none before the
   first tap on the page.
 - **Settings** open with the gear over the list of chats: *Sound*,
-  *Music* (only in a story that has some), *Notifications*, *Delays* and
-  *Theme*. Light or dark follows the device.
+  *Music* (only in a story that has some), *Notifications*, *Message
+  sounds*, *Delays* and *Theme*. Light or dark follows the device.
+- **A message makes no sound** when it comes, nor does its notification,
+  until the reader turns *Message sounds* on. A story with a `message
+  sound` of its own starts with it on; without one, it is a short chime.
 - **Skins:** *Default*, eight inspired by chat apps people know
   (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
   *Crapchat*, *Telegrim* and *Xitter*), each with a layout and a doodle

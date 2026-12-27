@@ -61,14 +61,29 @@ func webCode(t *testing.T, starts []string) string {
 
 // notifyParts are the player's shared notifications, and notifyStubs what
 // they use of the page.
-var notifyParts = []string{"const NT = ", "function notifyMode(", "function setNotifyMode(", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
+var notifyParts = []string{"const NT = ", "function notifyMode(", "const chimeOn = ", "const chimes = ", "function setNotifyMode(", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
 
 const notifyStubs = `
-const APP = null, prefs = {}, G = { gameId: "made up", app: null, title: null }, appNotifyRow = () => false, savePrefs = () => {}, notifyIcon = () => undefined, decodeEntities = (s) => s, oneLine = (s) => s, toast = () => {};
-const shown = []; class Notification { static permission = "granted"; constructor(title, o) { this.title = title; this.body = o.body; this.shut = false; shown.push(this); } close() { this.shut = true; } }
+const APP = null, prefs = { sound: true }, CS = { on: false }, G = { gameId: "made up", app: null, title: null }, appNotifyRow = () => false, savePrefs = () => {}, notifyIcon = () => undefined, decodeEntities = (s) => s, oneLine = (s) => s, toast = () => {};
+const shown = []; class Notification { static permission = "granted"; constructor(title, o) { this.title = title; this.body = o.body; this.silent = o.silent; this.shut = false; shown.push(this); } close() { this.shut = true; } }
 const window = { Notification, focus() { document.hidden = false; notifyClear(); } }, document = { hidden: false }; globalThis.Notification = Notification;
 const told = () => shown.splice(0).map((n) => n.title + ": " + n.body);
 `
+
+// TestWebChimes checks when a message and a notification are heard: not by
+// default, but with a story's own message sound, or once the reader says so,
+// and never with the sound off.
+func TestWebChimes(t *testing.T) {
+	var got []bool
+	webParts(t, notifyParts, notifyStubs+`
+const out = [], show = () => { notifyShow("Alice", { body: "Hi" }); out.push(!shown.pop().silent); }, story = (sounds) => { CS.on = true; CS.skin = { own: sounds && { sounds } }; };
+show(); story(null); show(); story({}); show(); story({ message: "tap.mp3" }); show();
+prefs.chime = false; show(); story(null); prefs.chime = true; show(); prefs.sound = false; show();
+console.log(JSON.stringify(out));`, &got)
+	if want := []bool{false, false, false, true, false, true, false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("heard: %v, want %v", got, want)
+	}
+}
 
 // TestWebUniNotifies checks what a Unity game of node components notifies:
 // who wrote and what, and who calls, only when turned on, while the page is

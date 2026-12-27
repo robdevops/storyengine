@@ -72,13 +72,13 @@ class Storage { constructor(o) { Object.assign(this, o); } getItem(k) { return k
 globalThis.Storage = Storage;
 globalThis.window = globalThis; globalThis.localStorage = new Storage(JSON.parse(process.argv[3]));
 globalThis.document = { hidden: false, addEventListener: (k, f) => { on[k] = f; } }; globalThis.addEventListener = () => {}; globalThis.location = { reload: () => log.push("reload") };
-globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { if (m === "keys") return { keys: Object.keys(kept) }; if (m === "get") return { value: kept[o.key] }; if (m === "set" && p === "Preferences") kept[o.key] = o.value; if (m === "remove") delete kept[o.key]; if (o.list) log.push("notes " + o.list.map((n) => n.title + ": " + n.body)); return { display: "granted" }; } };
+globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { if (m === "keys") return { keys: Object.keys(kept) }; if (m === "get") return { value: kept[o.key] }; if (m === "set" && p === "Preferences") kept[o.key] = o.value; if (m === "remove") delete kept[o.key]; if (o.list) log.push("notes " + o.list.map((n) => n.title + ": " + n.body + (n.loud ? "!" : ""))); return { display: "granted" }; } };
 `
 	const after = `
 (async () => {
   await Promise.race([STORY_APP.ready, new Promise((r) => setTimeout(r, 50))]);
   if (!log.includes("reload")) { localStorage.setItem("save", "2"); localStorage.removeItem("old"); }
-  new Notification("Alice", { body: "Hi" }); on.visibilitychange();
+  new Notification("Alice", { body: "Hi" }); new Notification("Bob", { body: "Hi", silent: true }); on.visibilitychange();
   console.log(JSON.stringify({ kept, page: { ...localStorage }, log }));
 })();
 `
@@ -87,8 +87,8 @@ globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { i
 		t.Fatal(err)
 	}
 	for _, x := range []struct{ name, kept, page, want string }{
-		{"same", `{"old":"1"}`, `{"old":"1"}`, `{"kept":{"save":"2"},"page":{"save":"2"},"log":["notes ","notes Alice: Hi","notes "]}`},
-		{"lost", `{"save":"1"}`, `{"other":"1"}`, `{"kept":{"save":"1"},"page":{"save":"1"},"log":["notes ","reload","notes Alice: Hi","notes "]}`},
+		{"same", `{"old":"1"}`, `{"old":"1"}`, `{"kept":{"save":"2"},"page":{"save":"2"},"log":["notes ","notes Alice: Hi!","notes Bob: Hi","notes "]}`},
+		{"lost", `{"save":"1"}`, `{"other":"1"}`, `{"kept":{"save":"1"},"page":{"save":"1"},"log":["notes ","reload","notes Alice: Hi!","notes Bob: Hi","notes "]}`},
 	} {
 		b, err := exec.Command(node, file, x.kept, x.page).CombinedOutput()
 		if err != nil {

@@ -76,7 +76,8 @@ key, so every build installs over the last. It needs two secrets in the repo:
   question, or after an ending). There is never more than one: each takes
   the place of the one before. A tap opens its chat, in a story or game
   with several. They are on until turned off, in the settings panel or the
-  player's menu.
+  player's menu, and make no sound until *Message sounds* is turned on there
+  (a story with a `message sound` starts with it on).
 - **The back button** closes what is on top (a question, a picture, the menu,
   the start screen) or goes back a step, in a game too, and with nothing open
   leaves the app open behind the others.

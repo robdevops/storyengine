@@ -21,7 +21,6 @@
 # dark active: a5d48f
 # bubbles: soft
 # pictures: round
-# message sound: tap.mp3
 VAR has_key = 0
 VAR bob = 0
 VAR pet = ""

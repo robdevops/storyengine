@@ -1640,7 +1640,7 @@ message sound: tap.mp3
 | `light NAME`, `dark NAME` | One of the colours below, for light or dark mode: `rgb` or `rrggbb`, with no `#`, which begins a tag in ink |
 | `bubbles`, `pictures` | The corners of the messages and of profile pictures: `round`, `soft` or `square` |
 | `text font`, `title font` | WOFF2, WOFF, TTF or OTF, up to 2 MB |
-| `message sound`, `sent sound`, `choice sound` | For a message that comes, one that is sent, and choices that appear: MP3, up to 2 MB |
+| `message sound`, `sent sound`, `choice sound` | For a message that comes, one that is sent, and choices that appear: MP3, up to 2 MB. With a `message sound`, the reader's *Message sounds* setting starts on: messages and notifications are heard. Without one they are silent until the reader turns it on |
 | `layout` | `log`: one column of text in place of a list of chats, with no header, and the choices under it. The messages of all chats are in it, in order, so it suits a story with one chat |
 
 The colours: `background`, `panel`, `text`, `muted` (small text), `line`,

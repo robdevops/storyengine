@@ -15,11 +15,12 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Shows the notifications of a list, {at, title, body, chat} in order of time, each when it is due, also with the app closed
+ * Shows the notifications of a list, {at, title, body, chat, loud} in order of time, each when it is due, also with the app closed
  * or the phone restarted. All have one id, so each takes the place of the one before.
+ * One that isn't loud makes no sound: Android keeps that with the channel, so there are two.
  */
 public class NoteReceiver extends BroadcastReceiver {
-    private static final String LIST = "list", CHANNEL = "messages";
+    private static final String LIST = "list";
     private static final int ID = 1;
 
     // keep: the one shown stays until the list's next takes its place.
@@ -65,10 +66,13 @@ public class NoteReceiver extends BroadcastReceiver {
 
     private static void show(Context c, JSONObject n) {
         NotificationManager notes = c.getSystemService(NotificationManager.class);
-        notes.createNotificationChannel(new NotificationChannel(CHANNEL, c.getString(R.string.messages), NotificationManager.IMPORTANCE_HIGH));
+        boolean loud = n.optBoolean("loud");
+        NotificationChannel channel = new NotificationChannel(loud ? "messages" : "quiet", c.getString(loud ? R.string.messages : R.string.quiet), NotificationManager.IMPORTANCE_HIGH);
+        if (!loud) channel.setSound(null, null);
+        notes.createNotificationChannel(channel);
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(Notes.CHAT, n.optString("chat"));
         String body = n.optString("body");
-        notes.notify(ID, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.flame).setColor(c.getColor(R.color.ember))
+        notes.notify(ID, new Notification.Builder(c, channel.getId()).setSmallIcon(R.drawable.flame).setColor(c.getColor(R.color.ember))
             .setContentTitle(n.optString("title")).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
             .setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).setAutoCancel(true).build());
     }

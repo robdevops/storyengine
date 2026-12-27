@@ -17,12 +17,12 @@
     open = true;
   })();
 
-  // Notifications: the app shows one at a time, of a list {at, title, body, chat} it goes through even when closed. The
+  // Notifications: the app shows one at a time, of a list {at, title, body, chat, loud} it goes through even when closed. The
   // player gives it the list when the page is hidden; back on the screen, the list is dropped and the one shown goes. (keep: one shown while the app was in use stays.)
   let state = "prompt";
   const show = (list, keep) => call("Notes", "set", { list, keep: !!keep }), ask = async (method) => { state = (await call("Notes", method)).display; return Notification.permission; };
   window.Notification = class {
-    constructor(title, o) { show([{ at: Date.now(), title, body: (o && o.body) || "", chat: (o && o.data) || "" }]); }
+    constructor(title, o) { show([{ at: Date.now(), title, body: (o && o.body) || "", chat: (o && o.data) || "", loud: !(o && o.silent) }]); }
     close() { show([]); }
     static get permission() { return state === "granted" || state === "denied" ? state : "default"; }
     static requestPermission() { return ask("requestPermissions"); }

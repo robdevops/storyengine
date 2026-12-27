@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="messages">Messages</string>
+    <string name="messages">Messages, with sound</string>
+    <string name="quiet">Messages</string>
     <color name="night">#12190F</color>
     <color name="ember">#E8A33D</color>
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
