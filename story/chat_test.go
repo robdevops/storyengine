@@ -236,6 +236,8 @@ func TestReadChat(t *testing.T) {
 		{"[music chase.mp3]", chatEvent{kind: "music", file: "chase.mp3"}},
 		{"[music far away.MP3 once]", chatEvent{kind: "music", file: "far away.MP3", once: true}},
 		{"[music off]", chatEvent{kind: "music"}},
+		{"[sound lamp falls.mp3]", chatEvent{kind: "sound", file: "lamp falls.mp3"}},
+		{"[sound off]", chatEvent{kind: "status", text: "sound off"}},
 		{"[music fades 7s]", chatEvent{kind: "status", text: "music fades", wait: 7 * time.Second, waits: true}},
 		{"[profile Alice alice.png: Up late: always.]", chatEvent{kind: "profile", name: "Alice", file: "alice.png", text: "Up late: always."}},
 		{"[profile Alice:]", chatEvent{kind: "profile", name: "Alice"}},

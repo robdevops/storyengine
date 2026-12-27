@@ -20177,6 +20177,7 @@ const CHATS = (() => {
         if (rest === "off") return { k: word, file: "", once: false };
         break;
       }
+      case "sound": if (isMusic(rest)) return { k: word, file: rest }; break;
       case "profile": { // file and text: "" and null for what it doesn't name, which stays as it was
         const m = FACE.exec(title), name = m ? m[1] : title;
         if ((colon || m) && (cast(name) || chats.includes(name))) return { k: word, name, file: m ? m[2] : "", text: colon ? after : null };
@@ -20561,6 +20562,7 @@ const CHATS = (() => {
             break;
           }
           case "music": add({ k: "music", file: e.file, once: e.once }); break;
+          case "sound": add({ k: "sound", file: e.file }); break;
           case "profile": add({ k: "profile", name: e.name, file: e.file, text: e.text }); break;
           case "day": { const label = this.dawn(st, t, e.text); if (label) { st.mark = label; st.dawn = e.text; t.on = true; return; } } st.day = e.text; add({ k: "day", text: e.text }); break;
           case "question": add({ k: "question", text: e.text }); break;
@@ -20586,7 +20588,7 @@ const CHATS = (() => {
     // The label of the checkpoint a new day is: its own text, or a [checkpoint]'s right after it; "" where it makes none:
     // the day the story opens with, one just after a checkpoint, and the day it is already.
     dawn(st, t, day) {
-      if (!st.begun || day === st.day || (t.mark && !t.events.some((e) => e.k !== "open" && e.k !== "music" && e.k !== "profile"))) return "";
+      if (!st.begun || day === st.day || (t.mark && !t.events.some((e) => e.k !== "open" && e.k !== "music" && e.k !== "sound" && e.k !== "profile"))) return "";
       const s = st.at.clone();
       try {
         const l = s.next(), e = l === null ? null : readLine(shown(l), (x) => this.speaks(x));
@@ -20689,7 +20691,7 @@ const CHATS = (() => {
     const e = readLine(at, () => true);
     code += e.k;
     if (e.k === "picture" || e.k === "voice" || e.k === "video" || e.k === "profile") return [code + " " + e.file, letters(e.text || "")];
-    if (e.k === "wait" || e.k === "time" || e.k === "skip" || e.k === "music") return [at, false];
+    if (e.k === "wait" || e.k === "time" || e.k === "skip" || e.k === "music" || e.k === "sound") return [at, false];
     if (e.k === "ask") return [code + " " + e.name, letters(e.text)];
     if (e.k === "chat" || e.k === "joined" || e.k === "left") return [code, false];
     return [code + " " + (e.wait || 0), letters(at)];
@@ -20853,9 +20855,9 @@ const CHATS = (() => {
   // What a story was perhaps meant to be, a line each, for whoever wrote it: a small part of what "storyengine check" says.
   const KEYS = { picture: "[picture gate.png]", voice: "[voice steps.mp3]", video: "[video fox.mp4]", location: "[location North gate]", chat: "[chat Alice]", group: "[group Garden keepers: Alice, Bob]", wait: "[wait 8s]",
     day: "[day Day 2, evening]", time: "[time 21:14]", skip: "[skip 3h]", question: "[question Did you have the key?]", ask: "[ask pet Name the hedgehog]", checkpoint: "[checkpoint Day 2]", ending: "[ending Still on: Nobody found out.]",
-    music: "[music rain.mp3], [music rain.mp3 once] or [music off]", profile: "[profile Alice alice.png: Keeps the garden.]" };
+    music: "[music rain.mp3], [music rain.mp3 once] or [music off]", sound: "[sound door.mp3], with no name before it; a sound that someone sends is a [voice …]", profile: "[profile Alice alice.png: Keeps the garden.]" };
   const DECIDE = { if: "[if key] or [if trust > 2] (in ink, {key: …})", set: "[set key], [set trust to 3] or [set trust + 1] (in ink, ~ key = true)", else: "[else]", end: "[end if]" };
-  const OTHER = { delay: "wait", pause: "wait", later: "skip", image: "picture", img: "picture", photo: "picture", pic: "picture", audio: "voice", sound: "voice", end: "ending" };
+  const OTHER = { delay: "wait", pause: "wait", later: "skip", image: "picture", img: "picture", photo: "picture", pic: "picture", audio: "voice", sfx: "sound", effect: "sound", end: "ending" };
   const HARLOWE = /\((if|else-if|elseif|else|unless|set|put|link|link-goto|link-reveal|goto|go-to|print|display|live|after):/;
   // whether a is b with a slip of the keys (near in story/chatcheck.go)
   function near(a, b) {
@@ -20872,7 +20874,7 @@ const CHATS = (() => {
     }
     return d[x.length][y.length] <= most;
   }
-  const meantAs = (w, keys) => { const o = w.toLowerCase(), k = has(OTHER, o) && OTHER[o]; return keys.includes(k) ? k : keys.find((n) => near(w, n)) || ""; };
+  const meantAs = (w, keys) => { const o = w.toLowerCase(), k = has(OTHER, o) && OTHER[o]; return keys.includes(k) ? k : keys.find((n) => near(w, n) && !(n === "sound" && o.endsWith("ound"))) || ""; };
   // text is a Twee file's, or null; story, one opened from it, or null
   function faults(text, story) {
     const out = [], say = (l, why) => { const s = (l.length > 60 ? l.slice(0, 60) + "…" : l) + "  " + why; if (!out.includes(s)) out.push(s); };
@@ -20899,7 +20901,7 @@ const CHATS = (() => {
       if ((e.k !== "status" && e.k !== "say") || story.cast.some((n) => n.split(" ")[0] === w)) continue;
       if (e.waits) { const k = meantAs(w, ["wait", "skip"]); if (k) say(at, "Did you mean [" + k + " …]?"); continue; }
       const own = has(KEYS, w) ? KEYS[w] : has(DECIDE, w) ? DECIDE[w] : "";
-      if (own) { if (e.k === "status") say(at, "isn't written like " + own + "."); continue; }
+      if (own) { if (e.k === "status" || w === "sound") say(at, "isn't written like " + own + "."); continue; }
       const k = rest.trim() ? meantAs(w, Object.keys(KEYS)) : meantAs(w, ["else"]);
       if (k) say(at, "Did you mean [" + k + (k === "else" ? "]?" : " …]?"));
     }
@@ -21617,7 +21619,7 @@ async function chatMediaKind(f, name) {
 }
 
 function chatStop() {
-  if (!CS.on) return; csSave(); CS.on = false; clearTimeout(CS.timer); clearTimeout(CS.reminder); CHATLOOK.stop(); stopFade(false); setMusic(null, null, {}); musicEl.loop = true;
+  if (!CS.on) return; csSave(); CS.on = false; clearTimeout(CS.timer); clearTimeout(CS.reminder); csHush(); CHATLOOK.stop(); stopFade(false); setMusic(null, null, {}); musicEl.loop = true;
   for (const m of CS.media.values()) if (m.url) URL.revokeObjectURL(m.url); Object.assign(CS, { files: null, media: null, S: null, st: null, T: null });
 }
 
@@ -21707,6 +21709,7 @@ function csPut(e) {
   if (e.k === "open") { csOpen(e.chat, e.people); const p = CS.pend.splice(0); for (const x of p) csPut(Object.assign({}, x, { chat: e.chat })); return null; }
   if (!e.chat && CS.S.chats.length && (e.k === "day" || e.k === "status")) { CS.pend.push(e); if (e.k === "day") CS.day = e.text; return null; } // (before the first chat: shown in it)
   switch (e.k) {
+    case "sound": return null; // (heard as it comes: csRun)
     case "music": if (e.once) CS.cue = e.file; else { CS.loop = e.file; CS.cue = ""; } return null;
     case "profile": { const p = CS.who.get(e.name) || { file: "", text: "" }; CS.who.set(e.name, { file: e.file || p.file, text: e.text === null ? p.text : e.text }); return null; }
     case "day": CS.day = e.text; return csAdd(e.chat, { k: "day", text: e.text });
@@ -21733,7 +21736,7 @@ function csBack(t) {
   csAdd(e.chat, { k: "gap", text: m ? `${m[1]} was ${m[2]} for ${time}` : CHATWORDS.state(e.text, name) ? word("back", { name, time }) : `${e.text} (${time})` });
 }
 // How long after the last one a thing comes: a pause, then for a message, its typing.
-const csPace = (e) => (e.k === "open" || e.k === "question" || e.k === "last" || e.k === "music" || e.k === "profile" ? [0, 0] : e.me ? [600, 0] : e.who || e.file ? [800, Math.min(3200, 700 + (e.text || "").length * 32)] : [500, 0]);
+const csPace = (e) => (e.k === "open" || e.k === "question" || e.k === "last" || e.k === "music" || e.k === "sound" || e.k === "profile" ? [0, 0] : e.me ? [600, 0] : e.who || e.file ? [800, Math.min(3200, 700 + (e.text || "").length * 32)] : [500, 0]);
 // The music that is on: a [music FILE once] until it ends, or else the one that goes round, and round again after it.
 function csMusic() {
   const of = (n) => { const m = n ? csMedia(n) : null; return m && (m.kind === "sound" || m.kind === "music") ? m : null; }, cue = of(CS.cue), m = cue || of(CS.loop);
@@ -21742,6 +21745,15 @@ function csMusic() {
   musicEl.loop = !cue; if (G.musicFile !== (m ? m.track : null)) setMusic(null, m ? m.track : null, { out: 0.8, in: cue ? 0 : 0.8 }); else playMusic();
 }
 musicEl.addEventListener("ended", () => { if (!CS.on || !CS.cue) return; const m = csMedia(CS.cue); if (!m || G.musicFile !== m.track) return; CS.cue = ""; csMusic(); csSave(); });
+// A [sound FILE], once, over the music and other sounds, up to three at a time; one that comes while nobody sees the story is not heard later.
+// (made as the page opens, as musicEl is: some browsers let only those play that were there at the first tap)
+const soundEls = [new Audio(), new Audio(), new Audio()]; let soundNext = 0;
+function csSound(name) {
+  const u = prefs.sound && !document.hidden && CSM.url(name, "sound"); if (!u) return;
+  const i = soundEls.findIndex((a) => !a.src || a.ended), a = soundEls[i >= 0 ? i : soundNext++ % soundEls.length]; a.src = u; a.play().catch((e) => { if (e.name !== "AbortError") a.removeAttribute("src"); }); // (cut short by a pause or a newer sound, it stays)
+}
+function csHush() { for (const a of soundEls) if (a.src) { a.pause(); a.removeAttribute("src"); } }
+document.addEventListener("visibilitychange", () => { for (const a of soundEls) if (a.src && !a.ended) { if (document.hidden) a.pause(); else a.play().catch(() => {}); } });
 const csHasMusic = () => CS.S.tracks.some((n) => { const m = csMedia(n); return !!m && (m.kind === "sound" || m.kind === "music"); });
 const csWaitLen = (t) => (CS.S.skip ? Math.min(t.full, CHATS.MAX_SKIP) : t.full);
 function csRun() {
@@ -21753,7 +21765,7 @@ function csRun() {
       const x = t.events[K.n], [gap, typing] = csPace(x), due = K.at + gap + typing;
       if (now < K.at + gap) { later(K.at + gap); break; }
       if (now < due) { if (CS.typing[x.chat] !== x.who) { CS.typing = { [x.chat]: x.who }; CHATLOOK.draw(); } later(due); break; }
-      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "open" || x.k === "profile" || (x.k === "day" && !m)) { CHATLOOK.draw(); continue; }
+      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "sound") { if (live) csSound(x.file); continue; } if (x.k === "open" || x.k === "profile" || (x.k === "day" && !m)) { CHATLOOK.draw(); continue; }
       if (m) { CHATLOOK.came(x.chat, m, live); if (m.who && !m.me && document.hidden) { const c = csChat(x.chat); told.push({ chat: x.chat, who: c.title, text: (c.group ? m.who + ": " : "") + CHATLOOK.brief(m) }); } }
     } else if (t.on) {
       if (t.wait !== null) {
@@ -21795,7 +21807,7 @@ function csAnswer(i, words) {
   if (t.choices && words) K.own[CS.said] = words; const m = csSaid(t, step, words); K.at = Date.now(); csSave(); CHATLOOK.came(t.chat, m, true); CHATLOOK.ask(); csRun();
 }
 function csAgain(path) {
-  const S = CS.S, K = CS.K, kept = Object.assign({}, CS.T.kept), read = {};
+  const S = CS.S, K = CS.K, kept = Object.assign({}, CS.T.kept), read = {}; csHush();
   if (!path) csBegin(kept);
   else {
     csClean(); let T = null; const own = K.own; K.own = {};
@@ -21806,7 +21818,7 @@ function csAgain(path) {
   CS.end = null; CS.shown = false; csMusic(); csSave();
   const at = CHATLOOK.at; CHATLOOK.start(CSM, at != null && csChat(at) ? at : CS.at && csChat(CS.at) ? CS.at : null); csRun();
 }
-function csShow() { if (!CS.on) return; const away = !$("#start").hidden; CHATLOOK.hide(away); if (away) { clearTimeout(CS.timer); clearTimeout(CS.reminder); csSave(); } else { csMusic(); csRun(); } }
+function csShow() { if (!CS.on) return; const away = !$("#start").hidden; CHATLOOK.hide(away); if (away) { clearTimeout(CS.timer); clearTimeout(CS.reminder); csHush(); csSave(); } else { csMusic(); csRun(); } }
 addEventListener("pagehide", csSave);
 document.addEventListener("visibilitychange", () => { if (CS.on && $("#start").hidden) { if (!document.hidden) csRun(); else csSave(); } });
 // A message come to another chat than the open one, its balloon gone untouched: a notification, with the page in view,
@@ -21874,7 +21886,7 @@ const CSM = {
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
   get foot() { return [[word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...((APP && APP.only) || G.only ? [] : [[word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]])]; },
-  settings() { chatSettings({ music: csHasMusic(), own: CS.skin.own, more: CSM.look.own && CSM.look.own.layout ? [CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } }))] : [], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
+  settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: CSM.look.own && CSM.look.own.layout ? [CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } }))] : [], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
 const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : LOOKS[k].name);
 // The look chosen for a game: the reader's, or else the one the story starts with.

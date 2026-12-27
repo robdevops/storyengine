@@ -472,6 +472,11 @@ full example: drop that folder on the page.
 - **Music** fades from one piece to the next, pauses while the page is
   hidden, and starts at the first tap where the browser wants one. After a
   reload, a piece that plays once starts again if it hadn't ended.
+- **Sound effects** (`[sound door.mp3]`) play once over the music, up to
+  three at a time, as the story gets to them: none is played late, after a
+  reload or time away. One that is playing pauses while the page is hidden.
+  *Sound* in the settings turns them off. A browser plays none before the
+  first tap on the page.
 - **Settings** open with the gear over the list of chats: *Sound*,
   *Music* (only in a story that has some), *Notifications*, *Delays* and
   *Theme*. Light or dark follows the device.

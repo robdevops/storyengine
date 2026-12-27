@@ -26,6 +26,8 @@ func TestWebFaults(t *testing.T) {
 	cases := []struct{ name, text, want string }{
 		{"near.twee", start + "[pictrue gate.png]\nBob: Look.\n[ending Dusk]\n", "[pictrue gate.png]  Did you mean [picture …]?"},
 		{"slow.twee", start + "[delay 47m]\nAlice: The lamp is lit.\n[ending Dusk]\n", "[delay 47m]  Did you mean [wait …]?"},
+		{"sent.twee", start + "Alice: [sound lamp.mp3]\n[found the lamp]\n[ending Dusk]\n", "a sound that someone sends is a [voice …]"},
+		{"sfx.twee", start + "[sfx lamp.mp3]\n[ending Dusk]\n", "[sfx lamp.mp3]  Did you mean [sound …]?"},
 		{"bare.twee", start + "[wait]\n[ending Dusk]\n", "[wait]  isn't written like [wait 8s]."},
 		{"open.twee", start + "[set key]\n[if key]\nAlice: It is.\n[ending Dusk]\n", "An [if …] in the passage “Start” has no [end if]."},
 		{"hook.twee", start + "(if: $key is 1)[It opens.]\n[ending Dusk]\n", "Harlowe"},

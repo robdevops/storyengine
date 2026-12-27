@@ -1453,6 +1453,7 @@ Me: Go and see. I'll stay on the line.
 | `[ask pet Name the hedgehog]` | Asks for a typed answer, kept in `$pet` (in ink, `pet`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | From here on, this music plays, over and over; or once, and then the music before it again |
 | `[music off]` | No music from here on |
+| `[sound door.mp3]` | A sound effect, heard once as the story gets here, over the music, which goes on. Nothing is shown |
 | `[profile Alice alice.png: Keeps the garden.]` | What the profile of a person or a group shows from here on, in a player that has profiles: the picture, the words after the colon, or both. What a line doesn't name stays as it was, so `[profile Alice night.png]` changes only the picture; `[profile Alice:]` takes the words away. A name that is no group's and can't speak in the story has none: the line is then shown as a status |
 | `[checkpoint The gate]` | One more place an ending can go back to |
 | `[ending Still on: Nobody found out.]` | An ending: its title, and its last words, if any |
@@ -1464,6 +1465,12 @@ Me: Go and see. I'll stay on the line.
   last spoke, like `[Alice is offline]`, stands in its place. In
   `StorySettings`, `busy: own only` shows none, and `busy: every delay`
   one at shorter waits too.
+- **Sound effect or voice message?** `[sound …]` is a door or thunder
+  that the reader hears; a recording sent in the chat is `[voice …]`.
+  Bots leave sound effects out, so let the messages mention them too.
+  Readers never hear one late: not after time away, nor on going back.
+  An effect takes no story time, so add a `[wait 3s]` where it should
+  finish first. Up to three play at once.
 - **The words that start a line** (`picture`, `chat`, `ending`) are
   English in every language, in small letters. A status can be in any:
   `[signal lost 5m]`.
@@ -1583,7 +1590,7 @@ A story can also be a file in the stories folder itself, but give one
 with media its own folder, as all stories there share one `media`.
 
 - **Pictures**, profile pictures too, are PNG or JPEG files up to 2 MB, **voice messages** MP3
-  files up to 2 MB, **music** MP3 files up to 20 MB, and **videos** MP4
+  files up to 2 MB, as **sound effects** are, **music** MP3 files up to 20 MB, and **videos** MP4
   files, up to what the chat service takes. A file missing, too large or of another kind is left out: its
   caption is posted alone, or `[picture]` if it has none, and the log
   says why. Only files in `media` are read.
@@ -1806,7 +1813,7 @@ the checkpoints the play has passed, and to start again.
 
 The [web player](../web/README.md#chat-stories) shows a list of chats and
 the messages in bubbles, with the story's clock beside them, and what the
-bots leave out: profiles, music, skins, and, if the story turns them on, how long a
+bots leave out: profiles, music, sound effects, skins, and, if the story turns them on, how long a
 wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd` are for the bots only.
 
 ### Checking a chat story
@@ -1824,7 +1831,7 @@ wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd
 - a name before a colon that no `chat`, `group` or `joined` line has, if
   it is used more than once, is like one that a line has, or has a
   picture or the like after it: any other is taken for plain text;
-- a picture, voice message, video, music, font or sound that is missing, too large or not of
+- a picture, voice message, video, music, sound effect, font or skin's sound that is missing, too large or not of
   its kind;
 - a wrong value in a skin setting, and a Twee passage tagged `stylesheet`;
 - in ink, an `[ask]` whose variable isn't declared;

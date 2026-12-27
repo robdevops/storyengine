@@ -62,7 +62,7 @@ func webChat(t *testing.T, script string, out any, args ...string) {
 const webChatPlay = `
 const fs = require("fs"), path = require("path"), [dir, seeds] = process.argv.slice(2);
 const line = (S, st, e, said) => {
-  if (e.k === "open" || e.k === "music" || e.k === "profile") return null;
+  if (e.k === "open" || e.k === "music" || e.k === "sound" || e.k === "profile") return null;
   if (["day", "joined", "left", "status"].includes(e.k)) return "[" + e.text + "]";
   if (e.k === "question" || e.k === "last") return e.text;
   let t = (e.k === "location" ? "📍 " : "") + e.text;
@@ -464,7 +464,7 @@ func TestWebChatPlays(t *testing.T) {
 	// a day is a checkpoint, but for the first; one beside it names it
 	busy("days", "", "[day Day 1] / [chat Alice] / Alice: Hi / [day Day 2] / Alice: Up? / [checkpoint Noon] / [day Day 3] / Me: Yes / [day Day 4] / [checkpoint The gate] / Alice: Go / [day Day 4] / [checkpoint Dusk] / Alice: Now / [chat Bob] / [day Day 5] / [[On|Two]] / [[Off|Two]]")
 	busy("firstday", "", "[chat Alice] / [checkpoint Here] / [music rain.mp3] / [day Day 1] / [day Day 2] / Alice: Hi / [checkpoint Then] / [music off] / [day Day 3] / [question So?] / [ask n Name?]")
-	busy("music", "music: rain.mp3\nreminders: 6h, 20m, 6h", "[chat Alice] / [music chase.mp3 once] / Alice: Hi / [music chase.mp3] / [music .mp3] / [music loud] / [music off] / [[On|Two]] / [[Off|Two]]")
+	busy("music", "music: rain.mp3\nreminders: 6h, 20m, 6h", "[chat Alice] / [music chase.mp3 once] / Alice: Hi / [music chase.mp3] / [music .mp3] / [sound lamp.mp3] / [sound loud] / Alice: [sound lamp.mp3] / [music loud] / [music off] / [[On|Two]] / [[Off|Two]]")
 	busy("profile", "skin: whazzup", "[profile Alice alice.png: First] / [chat Alice] / [checkpoint Here] / [profile Alice: Up late] / [day Day 1] / Alice: Hi / [profile Alcie: No one's] / [profile Alice] / [profile class starts 5m] / Alice: [profile Alice: Said] / [profile Team team.jpg] / [profile Alice:] / [[On|Two]] / [[Off|Two]]\n\n:: Else / [group Team: Bob]")
 	busy("quiet_de", "reminders: Off", "[group Team: Alice, Bob] / [[On|Two]] / [[Off|Two]]")
 	busy("tooshort", "reminders: 20m, 59s", "[group Team: Alice, Bob] / Bob: Hi / [[On|Two]] / [[Off|Two]]")

@@ -147,7 +147,7 @@ type chatEvent struct {
 	kind   string // a bracket line's keyword; "say", "joined", "left", "status"
 	who    string // the speaker, chatMe the reader; "" for none
 	text   string // the message, caption, place, title, label or status
-	file   string // a picture's, voice message's or video's
+	file   string // a picture's, voice message's, video's, music's or sound's
 	name   string // an [ask]'s variable; whose a [profile] is
 	people []string
 	wait   time.Duration // a wait's, or how far the story's clock moves
@@ -169,7 +169,7 @@ var (
 	chatAskLine  = regexp.MustCompile(`^` + chatSpace + `*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:` + chatSpace + `+(.+))?\]` + chatSpace + `*$`)
 	chatAskVar   = regexp.MustCompile(`^(` + chatSpace + `*\[ask )\$`)
 	chatKeywords = []string{"picture", "voice", "video", "location", "chat", "group", "wait", "day", "time", "skip",
-		"question", "ask", "checkpoint", "ending", "music", "profile"}
+		"question", "ask", "checkpoint", "ending", "music", "sound", "profile"}
 )
 
 // chatSpan is a length as a bracket line writes it: 5s, 20m, 3h, 1h30m, 1d.
@@ -297,6 +297,10 @@ func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
 			if rest == "off" {
 				return chatEvent{kind: word}
 			}
+		case "sound":
+			if chatMusic(rest) {
+				return chatEvent{kind: word, file: rest}
+			}
 		case "profile": // what it doesn't name stays as it was
 			e := chatEvent{kind: word, name: title, text: after}
 			if m := chatFace.FindStringSubmatch(title); m != nil {
@@ -334,7 +338,7 @@ type ChatEngine struct {
 	voices []string
 	videos []string
 	// Media says what is wrong with a file of the story's, "picture",
-	// "voice", "video" or "music", for Check; "" if nothing. Nil if the story has
+	// "voice", "video", "music" or "sound", for Check; "" if nothing. Nil if the story has
 	// no media folder.
 	Media func(kind, file string) string
 	// Lang is the story's language, by its code, for the words of its
@@ -711,7 +715,7 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said, label string) (sites []s
 				day++
 			}
 			st.Clock = day*86400 + ev.clock*60
-		case "skip", "music", "profile": // music and profiles are for a player: the bots have none
+		case "skip", "music", "sound", "profile": // music, sounds and profiles are for a player: the bots have none
 		case "wait", "status":
 			if ev.kind == "status" {
 				add("[" + ev.text + "]")

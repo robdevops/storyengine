@@ -173,6 +173,8 @@ gate/
   goes round under the whole story. `[music chase.mp3]` changes it from
   that line on, `[music chase.mp3 once]` plays a piece once, and
   `[music off]` stops it. MP3, up to 20 MB each.
+- **Sound effects**, in the browser only too: `[sound door.mp3]` plays once,
+  over the music, and shows nothing. MP3, up to 2 MB each.
 - Use only what you made, or are allowed to use.
 
 ## Choose a look

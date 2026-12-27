@@ -192,6 +192,31 @@ return [says, CHATLOOK.at];`
 	}
 }
 
+// TestWebChatSound checks that a [sound FILE] is heard once, as the story
+// gets to it, with the music going on, and not late, after a reload, with the
+// sound turned off, nor on going back; that a fourth takes the place of the
+// first; and that a restart stops them.
+func TestWebChatSound(t *testing.T) {
+	const script = `
+let T = Date.now(); Date.now = () => T;
+const pass = (secs) => { for (let n = 0; n < secs * 4; n++) { T += 250; csRun(); } };
+const text = ":: StorySettings\nformat: chat\nmusic: rain.mp3\n\n:: Start\n[chat Alice]\nAlice: Listen.\n[sound lamp.mp3]\nAlice: Was that the lamp?\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\n[checkpoint Later]\n[Alice is away 1h]\n[sound lamp.mp3]\nAlice: Again!\n[[Oh|Three]]\n[[Yes|Three]]\n\n:: Three\n[sound lamp.mp3]\n[sound gate.mp3]\n[sound lamp.mp3]\n[sound gate.mp3]\nAlice: All of them.\n[[Bye|Four]]\n[[Yes|Four]]\n\n:: Four\nAlice: Bye.\n";
+const load = async () => { chatStop(); prefs.lang = {}; await startChat(new Map([["cst/gate.twee", { blob: new Blob([text]) }], ...["rain", "lamp", "gate"].map((n) => ["cst/media/" + n + ".mp3", { blob: new Blob(["ID3 " + n]) }])]), true); };
+const out = [], see = (what) => { out.push(what + ": " + played.splice(0).map(([a, src]) => (a === musicEl ? "music" : ["lamp", "gate"].find((n) => src === CSM.url(n + ".mp3", "sound")))).filter((n) => n !== "music").join() + (G.musicFile ? "" : " no music") + " " + soundEls.filter((a) => a.src).length); };
+prefs.sound = prefs.music = true;
+await load(); pass(20); see("first"); await load(); pass(20); see("reloaded");
+csAnswer(0); pass(9); T += 7200000; csRun(); see("late"); pass(9);
+csAnswer(0); pass(9); see("four"); csAgain(CS.marks[0].path); see("back");
+prefs.sound = false; csAgain(null); pass(20); see("off"); return out;`
+	const before = `window.played = []; HTMLMediaElement.prototype.play = function () { played.push([this, this.src]); return Promise.resolve(); };`
+	var got []string
+	webPage(t, before, script, &got)
+	want := []string{"first: lamp 1", "reloaded:  0", "late:  0", "four: lamp,gate,lamp,gate 3", "back:  0", "off:  0"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 // TestWebChatBack checks that each press of the back button does something:
 // after a reload or a restart with screens open, and after a notification has
 // closed them.

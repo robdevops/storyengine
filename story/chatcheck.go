@@ -55,7 +55,7 @@ func (e *ChatEngine) Check(each bool) []string {
 	for _, l := range lines {
 		ev := readChat(l.Text, e.speaks, e.chats...)
 		switch ev.kind {
-		case "picture", "voice", "video", "music", "profile":
+		case "picture", "voice", "video", "music", "sound", "profile":
 			if ev.file == "" { // [music off], or a bio alone
 				continue
 			}
@@ -228,6 +228,7 @@ var chatUses = map[string]string{
 	"chat": "[chat Alice]", "group": "[group Garden keepers: Alice, Bob]", "wait": "[wait 8s]", "day": "[day Day 2, evening]",
 	"time": "[time 21:14]", "skip": "[skip 3h]", "question": "[question Did you have the key?]", "ask": "[ask pet Name the hedgehog]",
 	"checkpoint": "[checkpoint Day 2]", "music": "[music rain.mp3], [music rain.mp3 once] or [music off]", "ending": "[ending Still on: Nobody found out.]",
+	"sound": "[sound door.mp3], with no name before it; a sound that someone sends is a [voice …]",
 	"if": "[if key] or [if trust > 2] (in ink, {key: …})", "set": "[set key], [set trust to 3] or [set trust + 1] (in ink, ~ key = true)",
 	"else": "[else], between [if …] and [end if]", "end": "[end if], after an [if …]",
 	"profile": "[profile Alice alice.png: Keeps the garden.], with the name of a group or of someone who can speak",
@@ -262,7 +263,7 @@ func (e *ChatEngine) badKeyword(in string) string {
 
 // chatOther are words for a keyword that aren't it.
 var chatOther = map[string]string{"delay": "wait", "pause": "wait", "later": "skip", "image": "picture", "img": "picture", "photo": "picture",
-	"pic": "picture", "audio": "voice", "sound": "voice", "end": "ending"}
+	"pic": "picture", "audio": "voice", "sfx": "sound", "effect": "sound", "end": "ending"}
 
 // meantAs is the keyword of keys word was perhaps meant as, "" for none.
 func meantAs(word string, keys []string) string {
@@ -270,6 +271,9 @@ func meantAs(word string, keys []string) string {
 		return k
 	}
 	for _, k := range keys {
+		if k == "sound" && strings.HasSuffix(strings.ToLower(word), "ound") { // "[found the key]", "[round two]"
+			continue
+		}
 		if near(word, k) {
 			return k
 		}
@@ -339,7 +343,7 @@ func ChatCode(line string) (code string, words bool) {
 	switch ev.kind {
 	case "picture", "voice", "video", "profile": // (a name can change, as a [chat]'s can)
 		return code + " " + ev.file, hasLetters(ev.text)
-	case "wait", "time", "skip", "music", "if", "set":
+	case "wait", "time", "skip", "music", "sound", "if", "set":
 		return at, false
 	case "ask":
 		return code + " " + ev.name, hasLetters(ev.text)
