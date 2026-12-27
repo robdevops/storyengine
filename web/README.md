@@ -522,7 +522,9 @@ full example: drop that folder on the page.
 - **A message makes no sound** when it comes, nor does its notification,
   until the reader turns *Message sounds* on. A story with a `message
   sound` of its own starts with it on; without one, it is a short chime.
-- **Skins:** *Default*, eight inspired by chat apps people know
+- **Skins:** *Default*, ten themes of our own (*Bubblegum*, *Paper*,
+  *Wildflower*, *Night garden*, *Neon*, *Terminal*, *Riot*, *Brick*,
+  *Orbit* and *Walnut*), eight inspired by chat apps people know
   (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
   *Crapchat*, *Telegrim* and *Xitter*), each with a layout and a doodle
   of its own, and the story's own, if its

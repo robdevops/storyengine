@@ -1635,8 +1635,8 @@ message sound: tap.mp3
 
 | Setting | What it is |
 |---|---|
-| `skin` | The skin the story starts with: `default`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim` or `xitter`. Any other name is the default one |
-| `skin name` | Makes it the story's own, listed by this name beside those nine. The settings below do so too, by the story's title if it has no such name. It is `skin` with their changes |
+| `skin` | The skin the story starts with: `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim` or `xitter`. Any other name is the default one |
+| `skin name` | Makes it the story's own, listed by this name beside those. The settings below do so too, by the story's title if it has no such name. It is `skin` with their changes |
 | `light NAME`, `dark NAME` | One of the colours below, for light or dark mode: `rgb` or `rrggbb`, with no `#`, which begins a tag in ink |
 | `bubbles`, `pictures` | The corners of the messages and of profile pictures: `round`, `soft` or `square` |
 | `text font`, `title font` | WOFF2, WOFF, TTF or OTF, up to 2 MB |
@@ -1709,7 +1709,21 @@ rules of their own, and nothing else in the player uses them:
 | `.phone-room` | What is behind the phone |
 
 They can't hide or cover the screen. On a phone there is only the
-screen. The phone starts as that of the `skin` it goes on top of.
+screen. The phone starts as that of the `skin` it goes on top of. These
+skins have one of their own; the others share a plain dark phone:
+
+| Skin | Its phone |
+|---|---|
+| `bubblegum` | A pink flip phone with jelly keys and a charm |
+| `paper` | One leaf of white ceramic: the plainest |
+| `wildflower` | Porcelain painted with poppies, cornflowers and daisies |
+| `nightgarden` | Black lacquer with gold peonies, under a big moon |
+| `neon` | An eighties player with grips and a strap; palms and a grid by night |
+| `terminal` | A beige computer terminal: amber by day, green by night |
+| `riot` | Punk: chipped paint, tape, studs and torn posters |
+| `brick` | A nineties phone with an antenna, keys and a one-colour screen |
+| `orbit` | A sheet of glass on a titanium spine, above a planet |
+| `walnut` | A seventies hi-fi in walnut, with a dial and two meters |
 
 The colours are there as `var(--background)`, `var(--bubble-text)` and so
 on, with a `-` for each space. Over a skin other than `default`, some

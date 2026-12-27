@@ -262,6 +262,9 @@ return out;`
 	webPage(t, "", script, &got)
 	const each, last, stamps = "22:00,22:00,06:00,10:00,10:00 /  / 10:00,10:00,10:00 / Alice,Bob", "22:00,06:00,10:00,10:00 /  / 10:00,10:00 / Alice,Bob", "22:00,06:00,10:00,10:00 /  / 10:00 / Alice,Bob"
 	want := map[string]string{"default": each, "whazzup": each, "telegrim": each, "crapchat": strings.Replace(each, " /  / ", " / Alice,Alice,Alice,Alice / ", 1), "xitter": last, "umessage": stamps, "bookface": stamps, "instasham": stamps, "wegossip": stamps}
+	for _, id := range []string{"bubblegum", "paper", "wildflower", "nightgarden", "neon", "terminal", "riot", "brick", "orbit", "walnut"} {
+		want[id] = each
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}

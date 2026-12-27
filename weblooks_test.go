@@ -120,6 +120,41 @@ func TestWebLookSheets(t *testing.T) {
 	}
 }
 
+// TestWebPhones: each phone web/phone.html draws is that of a look of the
+// player, and has both a drawing and rules of its own.
+func TestWebPhones(t *testing.T) {
+	var looks []string
+	webParts(t, []string{"const LOOKS = "}, `console.log(JSON.stringify(Object.keys(LOOKS)));`, &looks)
+	b, err := os.ReadFile("web/phone.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b = regexp.MustCompile(`(?s)<!--.*?-->`).ReplaceAll(b, nil)
+	drawn, ruled := map[string]bool{}, map[string]bool{"plain": true}
+	for _, m := range regexp.MustCompile(`<template id="ph-(\w+)">`).FindAllSubmatch(b, -1) {
+		drawn[string(m[1])] = true
+	}
+	for _, m := range regexp.MustCompile(`(?m)^#ph\.(\w+)`).FindAllSubmatch(b, -1) {
+		ruled[string(m[1])] = true
+	}
+	if len(drawn) < 10 {
+		t.Errorf("only %d phones", len(drawn))
+	}
+	for id := range drawn {
+		if !slices.Contains(looks, id) || !ruled[id] {
+			t.Errorf("the phone %s: a look %v, rules %v", id, slices.Contains(looks, id), ruled[id])
+		}
+	}
+	for id := range ruled {
+		if !drawn[id] && id != "plain" && id != "on" {
+			t.Errorf("rules for the phone %s, which isn't drawn", id)
+		}
+	}
+	if regexp.MustCompile(`(?:src|href)="(?:https?:)?//|url\(["']?https?:`).Match(b) {
+		t.Error("the phones load something from elsewhere")
+	}
+}
+
 // TestWebNamesOnce: no function or class of the player has the name of
 // another, which would take its place without a word.
 func TestWebNamesOnce(t *testing.T) {

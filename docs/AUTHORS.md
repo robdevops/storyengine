@@ -193,7 +193,8 @@ gate/
 
 ## Choose a look
 
-In the browser, the story can start in one of the player's skins, and
+In the browser, the story can start in one of the player's
+[skins](FORMAT.md#a-skin), and
 have its own colours, shapes, fonts and sounds. These are settings too:
 
 ```
