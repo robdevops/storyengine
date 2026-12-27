@@ -1,0 +1,28 @@
+/* What the pages of campfires.ink share */
+@font-face{font-family:Fig;src:url(figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:light dark;--night:#1b2949;--night2:#121b35;
+--bg:light-dark(#fffaf2,#10172a);--bg2:light-dark(#fdeeda,#17213b);--ink:light-dark(#17203a,#e7ecf8);--soft:light-dark(#505a76,#a7b4d1);--line:light-dark(#e6d3b8,#2f3d62);--link:light-dark(#2a4c9c,#9fbdf7);--fire:#f08a3c;--code:light-dark(#fff,#0b1122);--mark:light-dark(#b0470c,#ffb27a)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Fig,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(44px,6vw,88px) max(5vw,18px)}.band>*{max-width:1160px;margin-inline:auto}
+.tint{background:var(--bg2)}
+h1,h2,h3,p,ol,ul,pre{margin:0}
+h1{font-size:clamp(38px,5.4vw,64px);line-height:1.03;font-weight:800;letter-spacing:-.025em;text-wrap:balance}
+h2{font-size:clamp(29px,3.6vw,42px);line-height:1.08;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+h3{font-size:21px;line-height:1.25;font-weight:750}
+.lead{margin-top:12px;color:var(--soft);font-size:18px}.lead span,.top .lead{display:block;max-width:62ch}
+a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--fire);outline-offset:3px;border-radius:6px}
+code,pre{font:15px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{overflow-wrap:anywhere}p code,li code{background:light-dark(#f7dfc0,#28365a);border-radius:5px;padding:1px 5px;font-size:.88em}
+pre{overflow-x:auto;background:var(--code);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:24px;font-weight:700;text-decoration:none;background:var(--fire);color:#26120a}
+.btn:hover{background:#ffa157}.btn.b{background:#121b3573;color:inherit;box-shadow:inset 0 0 0 2px currentColor}.btn.b:hover{background:#ffffff1f}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;padding-block:18px}
+nav a{color:inherit;text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center}nav a:hover{text-decoration:underline}
+nav a:first-child{font-weight:800;font-size:20px;margin-right:auto;gap:9px}nav svg{width:30px;height:30px}
+button{font:700 15px Fig,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);cursor:pointer}
+footer{background:var(--night2);color:#c3cee8}footer.band{padding-block:36px}footer a{color:#fff}footer p+p{margin-top:8px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

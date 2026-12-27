@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /* Builds https://campfires.ink into a folder:
 
-     node scripts/site.js OUT
+     node scripts/site.js OUT [BASE.apk]
 
    index.html     site/index.html, with the player's icon and font
    play/          the player without its parts for commercial games
    starter/       the same, on the starter story (starter/story.zip, also the download)
    example/       the same, on the Night garden story
+   app/           the app builder: a story in, an Android app out, made from BASE.apk (mobile/base.sh), and
+                  reader.html, the player without its screens, which reads and checks the story for it
    campfire.js    the story format for Twine */
 "use strict";
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
@@ -33,13 +35,48 @@ function zipOf(dir) {
   return Buffer.concat([...parts, dirs, Buffer.from("PK\x05\x06"), end]);
 }
 
-function build(out) {
+// The player as the app builder's reader of stories: it opens nothing by itself, and gives readStory(list, choose), which
+// takes what was dropped as the player does and gives the files to put in the app, and dropped(dataTransfer), that list.
+function reader(player) {
+  const end = "\nboot();\n})();\n</script>";
+  if (player.split(end).length !== 2) throw new Error("web/player.html doesn't end as it did");
+  return player.replace(end, () => `
+window.dropped = filesFromDataTransfer;
+window.readStory = async (list, choose) => {
+  const slips = [], bullet = "\\n\\n• ";
+  toast = (s) => { slips.push(s); };
+  ask = async (text, buttons) => { if (buttons.length > 1) return choose(text, buttons); slips.push(...text.split(bullet).slice(1)); return buttons[0].value; };
+  const kept = await chatGather(list, () => {});
+  if (!kept) throw new Error("There is no chat story in these files. A story needs a line like [chat Alice].");
+  const files = [...kept.values()].map((f) => ({ name: f.name.slice(4), blob: f.blob })), text = [];
+  for (const f of files) if (!f.name.startsWith("media/")) text.push({ name: f.name, text: await f.blob.text() });
+  const [s] = CHATS.stories(text).stories, missing = new Set(); let title = "";
+  for (const v of s.langs) {
+    let S; try { S = v.make(); } catch (e) { throw new Error(v.name + ": " + (e.message || e)); }
+    if (!S.chats.length && !S.cast.length) throw new Error(v.name + ": nobody can speak in this story: it needs a [chat Alice] line.");
+    title = title || S.title || s.title;
+    for (const n of twineNames(S, text.find((t) => t.name === v.name).text)) if (!files.some((f) => f.name.toLowerCase() === "media/" + n.toLowerCase())) missing.add(n);
+  }
+  const icon = files.find((f) => f.name.toLowerCase() === "media/icon.png"), beside = list.find((f) => /(^|\\/)icon\\.png$/i.test(f.path || f.file.name));
+  return { title, files, languages: s.langs.length, slips, missing: [...missing], icon: icon ? icon.blob : beside ? beside.file : null };
+};
+})();
+</script>`);
+}
+
+function build(out, base) {
   const put = (name, data) => { const f = path.join(out, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
   const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8"), whole = read("web/player.html");
   const player = cut(whole).replace('content="og.png"', `content="${HOME}og.png"`);
   const icon = /<link rel="icon"[^>]*>/.exec(whole), font = /\n  ChatFig: \["300 900", "([^"]+)"/.exec(whole);
   if (!icon || !font) throw new Error("web/player.html has no icon, or no Figtree, where they were");
-  put("index.html", read("site/index.html").replace("<!-- icon -->", () => icon[0]));
+  const home = read("site/index.html"), flame = /<svg viewBox="24 [^]*?<\/svg>/.exec(home)[0];
+  put("index.html", home.replace("<!-- icon -->", () => icon[0]));
+  put("site.css", read("site/site.css"));
+  put("app/index.html", read("site/app.html").replace("<!-- icon -->", () => icon[0]).replace("<!-- flame -->", () => flame));
+  put("app/reader.html", reader(player));
+  put("app/apk.js", read("site/apk.js"));
+  if (base) put("app/base.apk", fs.readFileSync(base));
   put("figtree.woff2", Buffer.from(font[1], "base64"));
   put("figtree-license.txt", read("web/OFL.txt"));
   put("og.png", fs.readFileSync(path.join(ROOT, "web/og.png")));
@@ -51,7 +88,7 @@ function build(out) {
 }
 
 if (require.main === module) {
-  if (process.argv.length !== 3) { console.error("usage: site.js OUT"); process.exit(2); }
-  try { build(process.argv[2]); } catch (e) { console.error("site: " + e.message); process.exit(1); }
+  if (process.argv.length < 3 || process.argv.length > 4) { console.error("usage: site.js OUT [BASE.apk]"); process.exit(2); }
+  try { build(process.argv[2], process.argv[3]); } catch (e) { console.error("site: " + e.message); process.exit(1); }
 }
 module.exports = { build };

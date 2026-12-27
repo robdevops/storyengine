@@ -3,6 +3,10 @@
 The web player as an Android app, with one story in it. It opens on that
 story; built without one, it opens on the player's file picker.
 
+The easy way to an app of your own is the [app builder](https://campfires.ink/app/):
+it makes one from your story in the browser, with nothing to install. What
+follows is for building it from the code.
+
 ## Build
 
 It needs Linux, Node 22, a JDK 21 and the Android SDK (platform 36), with
@@ -62,6 +66,14 @@ key, so every build installs over the last. It needs two secrets in the repo:
 
 - `ANDROID_KEYSTORE`: a PKCS12 keystore holding one key, as base64
 - `ANDROID_KEYSTORE_PASSWORD`: its password
+
+### The app builder's base
+
+`mobile/base.sh` builds `mobile/base.apk`, which the app builder
+([`site/app.html`](../site/app.html)) starts from. The browser puts the
+author's story, name, icon and id into it, and signs it with a key made there
+for that author ([`site/apk.js`](../site/apk.js)). The base is unsigned and
+has neither our app's id nor our key. The `nightly` workflow puts it on the site.
 
 ## What the app adds
 

@@ -41,6 +41,8 @@ rm -rf build/android && npx cap add android
 app=build/android/app/src/main
 rm -rf $app/java $app/res/drawable* $app/res/mipmap* $app/res/values/styles.xml $app/res/values/ic_launcher_background.xml $app/res/layout $app/res/xml/file_paths.xml
 cp -r android/* $app/
+# an app with an id of its own has nothing of ours in its code's name either
+[ "$id" = org.robstevens.campfire ] || grep -rlF org.robstevens.campfire build/android/app/build.gradle $app | xargs sed -i 's/org\.robstevens\.campfire/ink.campfires.app/g'
 sed -i "s/applicationId .*/applicationId \"$id\"/" build/android/app/build.gradle
 NAME=$name node -e '
   const f = process.argv[1], name = process.env.NAME.replace(/[\\"\x27]/g, "\\$&").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/^[@?]/, "\\$&");
@@ -57,6 +59,7 @@ for icon in "$story/media/icon.png" "$story/icon.png"; do
 done
 sed -i "s/versionCode 1\$/versionCode $(git rev-list --count HEAD)/" build/android/app/build.gradle
 sed -i 's/minSdkVersion = .*/minSdkVersion = 26/' build/android/variables.gradle
+[ -z "${KEEP_NAMES:-}" ] || echo android.enableResourceOptimizations=false >> build/android/gradle.properties # (for base.sh)
 if [ -n "${RELEASE:-}" ]; then
   (cd build/android && ./gradlew -q assembleRelease)
   cp build/android/app/build/outputs/apk/release/app-release-unsigned.apk build/campfire-engine.apk

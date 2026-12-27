@@ -1,0 +1,196 @@
+/* Turns the ready-made app (mobile/base.sh) into an author's own, all in the browser: their story, name, icon and id go
+   in, and it is signed with a key made here for them (APK Signature Scheme v2: enough from Android 7, and the app needs 8).
+
+     const { apk, keyFile, id } = await apkbuild.build({ base, files, name, icon, keyFile })
+
+   base and icon (a PNG) are Uint8Arrays, files is [{name, data}], the story's folder. keyFile is the text that an
+   earlier build gave, for an update of that app; without it the app is a new one, with a key and an id of its own. */
+"use strict";
+const apkbuild = (() => {
+  const WAS = { id: "ink.campfires.story", name: "campfire story name", icon: "res/drawable-nodpi-v4/icon.png" }; // as mobile/base.sh makes it
+  const enc = new TextEncoder(), dec = new TextDecoder(), subtle = crypto.subtle;
+  const cat = (parts) => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) out.set(p, at), at += p.length;
+    return out;
+  };
+  const view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const u16 = (n) => new Uint8Array([n, n >> 8]), u32 = (n) => new Uint8Array([n, n >> 8, n >> 16, n >>> 24]);
+  const sha = async (b) => new Uint8Array(await subtle.digest("SHA-256", b));
+
+  // --- zip: entries are kept as they are stored, so that what isn't changed isn't packed again
+  const crcs = Uint32Array.from({ length: 256 }, (_, n) => { for (let i = 0; i < 8; i++) n = n & 1 ? n >>> 1 ^ 0xEDB88320 : n >>> 1; return n; });
+  const crc = (b) => { let c = -1; for (const x of b) c = c >>> 8 ^ crcs[(c ^ x) & 255]; return ~c >>> 0; };
+  function unzip(b) {
+    const v = view(b);
+    let e = b.length - 22;
+    while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error("not a zip file");
+    const out = [];
+    for (let n = v.getUint16(e + 10, true), at = v.getUint32(e + 16, true); n--;) {
+      const nl = v.getUint16(at + 28, true), size = v.getUint32(at + 20, true), l = v.getUint32(at + 42, true);
+      const from = l + 30 + v.getUint16(l + 26, true) + v.getUint16(l + 28, true);
+      out.push({ name: dec.decode(b.subarray(at + 46, at + 46 + nl)), method: v.getUint16(at + 10, true), crc: v.getUint32(at + 16, true),
+        full: v.getUint32(at + 24, true), data: b.subarray(from, from + size) });
+      at += 46 + nl + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+    }
+    return out;
+  }
+  const stored = (name, data) => ({ name, method: 0, crc: crc(data), full: data.length, data });
+  const through = async (b, s) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
+  const contents = (e) => e.method ? through(e.data, new DecompressionStream("deflate-raw")) : e.data;
+  // {body, dir, end}: Android wants what is stored to start at a multiple of 4 (16384 for its libraries)
+  function zip(entries) {
+    const body = [], dir = [];
+    let at = 0;
+    for (const e of entries) {
+      const name = enc.encode(e.name), to = e.method ? 1 : e.name.endsWith(".so") ? 16384 : 4;
+      const pad = (to - (at + 30 + name.length) % to) % to;
+      const head = cat([u16(20), u16(0x800), u16(e.method), u16(0), u16(0x21), u32(e.crc), u32(e.data.length), u32(e.full), u16(name.length)]);
+      body.push(u32(0x04034b50), head, u16(pad), name, new Uint8Array(pad), e.data);
+      dir.push(u32(0x02014b50), u16(20), head, u16(0), u16(0), u16(0), u16(0), u32(0), u32(at), name);
+      at += 30 + name.length + pad + e.data.length;
+    }
+    if (at > 2e9 || entries.length > 65000) throw new Error("The story is too large for an app.");
+    const d = cat(dir), n = u16(entries.length);
+    return { body: cat(body), dir: d, end: cat([u32(0x06054b50), u16(0), u16(0), n, n, u32(d.length), u32(at), u16(0)]) };
+  }
+
+  // --- Android's binary XML and resource table: swap(string) gives each string's new value
+  function pool(b, at, swap) {
+    const v = view(b), head = v.getUint16(at + 2, true), size = v.getUint32(at + 4, true), n = v.getUint32(at + 8, true);
+    const styles = v.getUint32(at + 12, true), flags = v.getUint32(at + 16, true), from = v.getUint32(at + 20, true), sfrom = v.getUint32(at + 24, true);
+    const utf8 = flags & 256, offs = [], data = [];
+    let len = 0;
+    for (let i = 0; i < n; i++) {
+      let p = at + from + v.getUint32(at + head + 4 * i, true), s;
+      if (utf8) {
+        p += b[p] & 128 ? 2 : 1;
+        let l = b[p++];
+        if (l & 128) l = (l & 127) << 8 | b[p++];
+        s = b.subarray(p, p + l);
+      } else {
+        let l = v.getUint16(p, true); p += 2;
+        if (l & 0x8000) l = (l & 0x7fff) << 16 | v.getUint16(p, true), p += 2;
+        s = b.subarray(p, p + 2 * l);
+      }
+      const old = new TextDecoder(utf8 ? "utf-8" : "utf-16le").decode(s), now = swap(old);
+      let raw = s, chars = old.length;
+      if (now !== old) raw = utf8 ? enc.encode(now) : cat([...Array(now.length)].map((_, j) => u16(now.charCodeAt(j)))), chars = now.length;
+      const l8 = (l) => l > 127 ? [l >> 8 | 128, l & 255] : [l], l16 = (l) => l > 0x7fff ? cat([u16(l >> 16 | 0x8000), u16(l)]) : u16(l);
+      const one = utf8 ? cat([l8(chars), l8(raw.length), raw, [0]]) : cat([l16(raw.length / 2), raw, [0, 0]]);
+      offs.push(u32(len)); data.push(one); len += one.length;
+    }
+    data.push(new Uint8Array(-len & 3)); len += -len & 3;
+    const table = b.subarray(at + head + 4 * n, at + head + 4 * (n + styles)), tail = styles ? b.subarray(at + sfrom, at + size) : [];
+    const start = head + 4 * (n + styles), total = start + len + tail.length;
+    return cat([b.subarray(at, at + 4), u32(total), b.subarray(at + 8, at + 16), u32(flags & ~1), u32(start), u32(styles ? start + len : 0),
+      b.subarray(at + 28, at + head), ...offs, table, ...data, tail]);
+  }
+  // a file is a header and its chunks, the string pool the first of them
+  function chunked(b, swap) {
+    const v = view(b), head = v.getUint16(2, true), p = pool(b, head, swap);
+    const out = cat([b.subarray(0, head), p, b.subarray(head + v.getUint32(head + 4, true))]);
+    view(out).setUint32(4, out.length, true);
+    return out;
+  }
+  function manifest(b, swap, version) {
+    const out = chunked(b, swap), v = view(out);
+    let ids = 0;
+    for (let at = 8; at < out.length; at += v.getUint32(at + 4, true)) {
+      const type = v.getUint16(at, true);
+      if (type === 0x180) { ids = at + 8; continue; }
+      if (type !== 0x102) continue;
+      for (let i = 0, a = at + 16 + v.getUint16(at + 24, true); i < v.getUint16(at + 28, true); i++, a += 20) {
+        const name = v.getUint32(a + 4, true);
+        if (ids + 4 * name < at && v.getUint32(ids + 4 * name, true) === 0x0101021b) { v.setUint32(a + 16, version, true); return out; } // versionCode
+      }
+    }
+    throw new Error("no version in the app");
+  }
+  function resources(b, swap, id) {
+    const out = chunked(b, swap), v = view(out);
+    for (let at = 12; at < out.length; at += v.getUint32(at + 4, true)) {
+      if (v.getUint16(at, true) !== 0x200) continue;
+      for (let i = 0; i < 128; i++) v.setUint16(at + 12 + 2 * i, id.charCodeAt(i) || 0, true); // the package's name
+    }
+    return out;
+  }
+
+  // --- the author's key, and a certificate that says it is its own
+  const der = (tag, ...parts) => {
+    const b = cat(parts), n = b.length;
+    return cat([[tag], n < 128 ? [n] : n < 256 ? [129, n] : [130, n >> 8, n & 255], b]);
+  };
+  const RSA = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+  const pem = (label, b) => `-----BEGIN ${label}-----\n${btoa(String.fromCharCode(...b)).replace(/.{1,64}/g, "$&\n")}-----END ${label}-----\n`;
+  async function newKey(name) { // {secret, cert}
+    const pair = await subtle.generateKey({ ...RSA, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ["sign", "verify"]);
+    const spki = new Uint8Array(await subtle.exportKey("spki", pair.publicKey));
+    const alg = der(0x30, der(6, [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b]), [5, 0]); // sha256WithRSAEncryption
+    const who = der(0x30, der(0x31, der(0x30, der(6, [0x55, 4, 3]), der(12, enc.encode([...name].slice(0, 30).join(""))))));
+    const day = (y) => der(0x18, enc.encode(y + "0101000000Z")), year = new Date().getUTCFullYear();
+    const serial = crypto.getRandomValues(new Uint8Array(8)); serial[0] = serial[0] & 127 | 64;
+    const tbs = der(0x30, der(0xa0, der(2, [0x02])), der(2, serial), alg, who, der(0x30, day(year), day(year + 100)), who, spki);
+    const sig = new Uint8Array(await subtle.sign(RSA, pair.privateKey, tbs));
+    const pkcs8 = new Uint8Array(await subtle.exportKey("pkcs8", pair.privateKey));
+    return { secret: pkcs8, cert: der(0x30, tbs, alg, der(3, [0], sig)) };
+  }
+  const writeKey = (k, id, name) => `The key of the app "${name}"\n\nKeep this file safe, and to yourself. Every update of the app needs it, and there is no other copy.\n\nApp: ${name}\nId: ${id}\n\n`
+    + pem("PRIVATE KEY", k.secret) + pem("CERTIFICATE", k.cert);
+  function readKey(text) { // {id, name, secret, cert}
+    const line = label => (new RegExp(`^${label}: (.+?)\\r?$`, "m").exec(text) || [])[1];
+    const part = label => { const m = new RegExp(`-----BEGIN ${label}-----([^-]+)-----END`).exec(text); return m && Uint8Array.from(atob(m[1].replace(/\s/g, "")), (c) => c.charCodeAt(0)); };
+    let k = null;
+    try { k = { id: line("Id"), name: line("App"), secret: part("PRIVATE KEY"), cert: part("CERTIFICATE") }; } catch (e) { /* not base64 */ }
+    if (!k || !k.secret || !k.cert || !k.name || !/^[a-z]\w*(\.[a-z]\w*)+$/.test(k.id)) throw new Error("This isn't a key file that this page made.");
+    return k;
+  }
+  async function signer({ secret, cert }) {
+    const k = await subtle.importKey("pkcs8", secret, RSA, true, ["sign"]);
+    const { kty, n, e } = await subtle.exportKey("jwk", k);
+    const pub = await subtle.importKey("jwk", { kty, n, e }, RSA, true, ["verify"]);
+    return { sign: (b) => subtle.sign(RSA, k, b).then((s) => new Uint8Array(s)), cert, spki: new Uint8Array(await subtle.exportKey("spki", pub)) };
+  }
+
+  async function signed({ body, dir, end }, key) {
+    const lp = (...p) => { const b = cat(p); return cat([u32(b.length), b]); }, MB = 1 << 20, sums = [];
+    for (const part of [body, dir, end]) for (let i = 0; i < part.length; i += MB) {
+      const c = part.subarray(i, MB + i);
+      sums.push(await sha(cat([[0xa5], u32(c.length), c])));
+    }
+    const alg = u32(0x0103), sum = await sha(cat([[0x5a], u32(sums.length), ...sums]));
+    const data = cat([lp(lp(alg, lp(sum))), lp(lp(key.cert)), lp()]);
+    const signer = lp(lp(lp(data), lp(lp(alg, lp(await key.sign(data)))), lp(key.spki)));
+    const pair = cat([u32(signer.length + 4), u32(0), u32(0x7109871a), signer]), size = cat([u32(pair.length + 24), u32(0)]);
+    const block = cat([size, pair, size, enc.encode("APK Sig Block 42")]), last = end.slice();
+    view(last).setUint32(16, body.length + block.length, true);
+    return cat([body, block, dir, last]);
+  }
+
+  async function build({ base, files, name, icon, keyFile }) {
+    name = name.replace(/[\0-\x1f\x7f\u2028\u2029]+/g, " ").trim();
+    if (!name) throw new Error("The app needs a name.");
+    const old = keyFile ? readKey(keyFile) : null, made = old || await newKey(name), key = await signer(made);
+    // the id: the name for people to know it by, and the key's mark so that no two authors' apps share one
+    const mark = [...(await sha(key.spki)).subarray(0, 5)].map((x) => x.toString(16).padStart(2, "0")).join("");
+    const id = old ? old.id : `story.${name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^\d+/, "").slice(0, 40) || "chat"}.k${mark}`;
+    const swap = (s) => (s === WAS.name ? name : s === WAS.id || s.startsWith(WAS.id + ".") ? id + s.slice(WAS.id.length) : s);
+    const entries = unzip(base), change = {
+      "AndroidManifest.xml": (b) => manifest(b, swap, Math.floor(Date.now() / 60000)), // the version: minutes, so that each build is newer than the last
+      "resources.arsc": (b) => resources(b, swap, id),
+      "assets/capacitor.config.json": (b) => enc.encode(JSON.stringify({ ...JSON.parse(dec.decode(b)), appId: id, appName: name })),
+      "assets/public/default.zip": () => { const z = zip(files.map((f) => stored(f.name, f.data))); return cat([z.body, z.dir, z.end]); },
+      [WAS.icon]: () => icon,
+    };
+    for (const [n, f] of Object.entries(change)) {
+      const i = entries.findIndex((e) => e.name === n);
+      if (i < 0) throw new Error("The ready-made app has no " + n);
+      entries[i] = stored(n, f(await contents(entries[i])));
+    }
+    return { id, apk: await signed(zip(entries), key), keyFile: old ? keyFile : writeKey(made, id, name) };
+  }
+  return { build, readKey };
+})();
+if (typeof module !== "undefined") module.exports = apkbuild; // (for the test)

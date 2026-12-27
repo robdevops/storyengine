@@ -256,6 +256,15 @@ From Twine with [our story format](../web/README.md#a-story-format-for-twine),
 *Build → Publish to File* gives the one page. Put the story's `media` folder
 beside it.
 
-To make it an Android app instead, see
-[campfire engine for Android](../mobile/README.md), which cuts the player
-down by itself.
+## Make it an Android app
+
+Open the [app builder](https://campfires.ink/app/) and drop your story's
+folder on it. Give the app a name and an icon, and download it. This happens
+in your browser: the story isn't uploaded.
+
+With a new app you get a key file. Keep it safe and private: the builder asks
+for it to make an update, and there is no other copy. Keep the story's title
+and file name too, or readers start again after an update.
+
+To build the app from the code instead, see
+[campfire engine for Android](../mobile/README.md).

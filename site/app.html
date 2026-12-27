@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make an Android app: campfires</title>
+<meta name="description" content="Turn a chat story into an Android app of its own, in your browser. Nothing to install and nothing uploaded.">
+<link rel="canonical" href="https://campfires.ink/app/">
+<!-- icon -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Make an Android app">
+<meta property="og:description" content="Turn a chat story into an Android app of its own, in your browser">
+<meta property="og:url" content="https://campfires.ink/app/">
+<meta property="og:image" content="https://campfires.ink/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../site.css">
+<style>
+.head{background:linear-gradient(var(--night2),#2b3d6e 62%,#6d6790 100%);color:#f4f6fd;padding-top:0;padding-bottom:clamp(34px,5vw,60px)}
+.head :focus-visible{outline-color:#fff}.head h1{margin-top:clamp(12px,3vw,34px)}.head .lead{color:#d5def3;max-width:58ch;margin-inline:auto;font-size:19px}
+.head .lead,.head h1{max-width:1160px}.head .lead span{max-width:58ch}
+.make{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:clamp(28px,6vw,90px);align-items:start}
+.steps{display:grid;gap:40px;list-style:none;padding:0;counter-reset:n}
+.steps>li{counter-increment:n;position:relative;padding-left:56px}
+.steps>li::before{content:counter(n);position:absolute;left:0;top:-4px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--fire);color:#26120a;font-weight:800}
+.steps p{margin-top:6px}.soft{color:var(--soft)}
+.drop{margin-top:14px;border:2px dashed var(--line);border-radius:18px;padding:24px 20px;text-align:center;background:var(--code)}
+.drop.over{border-color:var(--fire);background:var(--bg2)}
+.pick{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.pick label,.icon label,.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700;font-size:15px;cursor:pointer}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}
+input[type=file]:focus-visible+label{outline:3px solid var(--fire);outline-offset:3px}
+.said{margin-top:14px;border-left:4px solid var(--fire);padding:2px 0 2px 14px}.said:empty{display:none}.said.bad{border-color:light-dark(#c02c2c,#ff8080)}
+.said ul{margin-top:6px;padding-left:1.1em;color:var(--soft)}.said li{overflow-wrap:anywhere}
+.field{display:block;font-weight:700;margin-top:10px}
+input[type=text]{display:block;width:100%;max-width:420px;margin-top:6px;font:500 17px Fig,system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--soft);background:var(--code);color:var(--ink)}
+.icon img{display:none;width:64px;height:64px;border-radius:50%}
+.icon{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:20px}.icon .soft{flex-grow:1;flex-basis:260px}legend{padding:0;margin-bottom:10px}
+fieldset{border:0;padding:0;margin:12px 0 0;display:grid;gap:10px}
+.way{display:flex;gap:12px;align-items:baseline;cursor:pointer}.way input{accent-color:#c4601c;width:18px;height:18px;flex:none;transform:translateY(3px)}
+.home{background:linear-gradient(#1b2949,#5f6496 70%,#b9808a);border-radius:40px;padding:56px 24px 40px;text-align:center;color:#fff;box-shadow:0 0 0 9px #0a1022,0 0 0 11px #e79a5a99;position:sticky;top:30px;margin:11px}
+.home img{width:92px;height:92px;border-radius:50%;object-fit:cover;background:#121b35;display:block;margin:0 auto 9px}
+.home b{display:block;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home p{margin-top:130px;font-size:14px;color:#e8edfb}
+#make{font-size:17px;min-height:54px;padding:0 28px;border-radius:27px;background:var(--fire);color:#26120a}#make:hover{background:#ffa157}#make:disabled{background:var(--line);color:var(--soft);cursor:default}
+.done{margin-top:22px;border:1px solid var(--line);border-radius:18px;background:var(--code);padding:22px;display:grid;gap:20px}
+.done h3{font-size:20px}.done .btn{margin-top:12px}
+.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px clamp(28px,5vw,72px);margin-top:30px!important}.more p{margin-top:6px}
+dialog{border:0;border-radius:18px;padding:24px;background:var(--bg);color:var(--ink);max-width:min(440px,90vw)}dialog::backdrop{background:#0a1022b3}dialog .pick{justify-content:start}
+[hidden]{display:none!important}
+.make>*{min-width:0}
+@media(max-width:820px){.make,.more{grid-template-columns:minmax(0,1fr)}.home{display:none}.icon img{display:block}.steps>li{padding-left:0}.steps>li::before{position:static;margin-bottom:10px}}
+</style>
+</head>
+<body>
+<header class="head band">
+<nav aria-label="Main">
+<a href="../"><!-- flame -->campfires</a>
+<a href="../#start">Get started</a><a href="../#docs">Docs</a>
+</nav>
+<h1>Make your story an Android app</h1>
+<p class="lead"><span>Add your story, give it a name and an icon, and download the app. It is all done here in your browser: your story isn't uploaded.</span></p>
+</header>
+
+<main>
+<section class="band">
+<noscript><p class="said bad">This page needs JavaScript.</p></noscript>
+<div class="make">
+<ol class="steps">
+<li><h2 style="font-size:26px">Your story</h2>
+<p class="soft">Its folder, with the <code>media</code> folder of its pictures and sounds. No story yet? Try it with <a href="../starter/story.zip" download="starter.zip">the starter story</a>.</p>
+<div class="drop" id="drop"><strong>Drop the folder or a .zip of it here</strong>
+<div class="pick"><span><input type="file" id="folder" webkitdirectory><label for="folder">Choose a folder</label></span><span><input type="file" id="files" multiple><label for="files">Choose files or a .zip</label></span></div></div>
+<div class="said" id="story" role="status"></div></li>
+
+<li><h2 style="font-size:26px">Its name and icon</h2>
+<label class="field" for="name">Name under the icon</label>
+<input type="text" id="name" maxlength="50" autocomplete="off" placeholder="My story">
+<div class="icon"><img id="iconNow" alt="The icon"><span><input type="file" id="icon" accept="image/*"><label for="icon">Choose an icon</label></span><span class="soft">Any square picture, best at 512 by 512. Phones cut off its corners. An <code>icon.png</code> in the story's folder is taken by itself.</span></div>
+<div class="said bad" id="iconSaid" role="status"></div></li>
+
+<li><h2 style="font-size:26px">New, or an update?</h2>
+<fieldset><legend class="soft">Android takes an update only if it is signed with the same key as the app before.</legend>
+<label class="way"><input type="radio" name="way" value="new" checked><span><b>A new app.</b> You get a key file with it, to keep.</span></label>
+<label class="way"><input type="radio" name="way" value="update"><span><b>An update</b> of an app you made here. You need its key file.</span></label></fieldset>
+<div class="icon" id="keyRow" hidden><span><input type="file" id="key" accept=".txt,text/plain"><label for="key">Choose the key file</label></span></div>
+<div class="said" id="keySaid" role="status"></div></li>
+
+<li><h2 style="font-size:26px">Make it</h2>
+<p><button type="button" id="make" disabled>Make the app</button></p>
+<div class="said" id="made" role="status"></div>
+<div class="done" id="done" hidden>
+<div id="doneKey"><h3>First, save the key file</h3><p>Keep it somewhere safe and private. If you lose it, you can't update this app: your readers would have to remove it and lose their place.</p><a class="btn" id="saveKey">Save the key file</a></div>
+<div><h3 id="doneApp">Then save the app</h3><p id="size" class="soft"></p><a class="btn" id="saveApp">Save the app</a></div>
+</div></li>
+</ol>
+<div class="home" aria-hidden="true"><img id="homeIcon" alt=""><b id="homeName">My story</b><p>On a phone's home screen</p></div>
+</div>
+</section>
+
+<section class="band tint">
+<h2>Put it on a phone</h2>
+<div class="more">
+<div><h3>Install it</h3><p>Send the <code>.apk</code> file to an Android phone and open it there. It needs Android 8 or later. The phone asks once whether to allow apps from where you opened it, and can warn that it doesn't know the developer. That is normal for an app from outside a store.</p></div>
+<div><h3>Share it</h3><p>Send the same file to your readers, or put it on a web page or on <a href="https://itch.io">itch.io</a>. Never share the key file.</p></div>
+<div><h3>Update it</h3><p>Change your story, open this page again, choose <em>An update</em> and give the key file. The new app installs over the old one and keeps your readers' place, as long as the story's title and file name stay the same.</p></div>
+<div><h3>Google Play and iPhone</h3><p>Google Play wants another kind of file for new apps, which this page doesn't make. For an iPhone, <a href="../#share">share your story as a web page</a>.</p></div>
+</div>
+</section>
+</main>
+
+<footer class="band">
+<p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
+<p>MIT licence. The font is <a href="../figtree-license.txt">Figtree</a>.</p>
+</footer>
+<dialog id="ask"><p id="askText"></p><div class="pick" id="askButtons"></div></dialog>
+<iframe id="reader" src="reader.html" title="Reads the story" hidden></iframe>
+<script src="apk.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id), bytes = async (b) => new Uint8Array(await b.arrayBuffer());
+const now = { story: null, icon: null, iconOwn: false, key: "", busy: false, turn: 0 };
+const update = () => document.querySelector("[name=way]:checked").value === "update";
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
+
+// what a step has to say: a line, and a list under it
+function say(id, text, list = [], bad = false) {
+  const at = $(id); at.replaceChildren(); at.classList.toggle("bad", bad); if (!text) return;
+  const p = document.createElement("p"); p.textContent = text; at.append(p);
+  if (list.length) { const ul = document.createElement("ul"); for (const l of list) { const li = document.createElement("li"); li.textContent = l; ul.append(li); } at.append(ul); }
+}
+function ready() {
+  $("make").disabled = now.busy || !now.story || !now.icon || !$("name").value.trim() || (update() && !now.key);
+  $("homeName").textContent = $("name").value.trim() || "My story";
+}
+// a change after the app was made: what is offered would no longer be what the page shows
+function changed() { $("done").hidden = true; say("made", ""); ready(); }
+
+/* the icon: cut to a square, as a PNG of 512 */
+async function setIcon(blob, own) {
+  const url = URL.createObjectURL(blob), img = new Image();
+  try {
+    img.src = url; await img.decode();
+    const c = document.createElement("canvas"), w = img.naturalWidth || 512, h = img.naturalHeight || 512, s = Math.min(w, h); c.width = c.height = 512;
+    c.getContext("2d").drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 512, 512);
+    const png = await new Promise((r) => { c.toBlob(r, "image/png"); });
+    now.icon = await bytes(png); now.iconOwn = own;
+    URL.revokeObjectURL($("homeIcon").src); $("homeIcon").src = $("iconNow").src = URL.createObjectURL(png); changed();
+  } finally { URL.revokeObjectURL(url); }
+}
+const flame = () => {
+  const svg = document.querySelector("nav svg").innerHTML;
+  return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108"><path fill="#121b35" d="M0 0H108V108H0Z"/>${svg}</svg>`], { type: "image/svg+xml" });
+};
+
+/* the story: read by the player itself (reader.html), so that what it can't open or finds odd is told here */
+const reader = new Promise((done, no) => {
+  const f = $("reader"), look = () => { const w = f.contentWindow; if (w && w.readStory) done(w.readStory); else if (w && w.document.readyState === "complete" && w.location.href !== "about:blank") no(new Error("The page didn't load whole. Load it again.")); };
+  f.addEventListener("load", look); look();
+});
+reader.catch(() => {});
+function choose(text, buttons) {
+  return new Promise((done) => {
+    const d = $("ask"); let picked = buttons[0].value; $("askText").textContent = text; $("askButtons").replaceChildren();
+    for (const b of buttons) { const e = document.createElement("button"); e.textContent = b.label; e.addEventListener("click", () => { picked = b.value; d.close(); }); $("askButtons").append(e); }
+    d.addEventListener("close", () => done(picked), { once: true }); d.showModal();
+  });
+}
+async function setStory(list) {
+  if (!list.length) return;
+  const turn = ++now.turn; now.story = null; changed(); say("story", "Reading the story …");
+  try {
+    const s = await (await reader)(list, choose);
+    if (turn !== now.turn) return;
+    const media = s.files.filter((f) => f.name.startsWith("media/")).length;
+    const odd = [...s.slips, ...s.missing.map((n) => `${n} isn't in the media folder.`)];
+    say("story", `${s.title}: ${plural(s.languages, "language")}, ${media ? plural(media, "file") + " in media" : "no pictures or sounds"}.` + (odd.length ? " Worth a look first:" : ""), odd.length > 8 ? [...odd.slice(0, 8), `… and ${odd.length - 8} more`] : odd);
+    now.story = s.files;
+    if (!$("name").value.trim() || $("name").dataset.from === "story") { $("name").value = s.title.slice(0, 50); $("name").dataset.from = "story"; }
+    if (!now.iconOwn) await setIcon(s.icon || flame(), false).catch(() => setIcon(flame(), false));
+  } catch (e) { if (turn === now.turn) say("story", e.message || String(e), [], true); }
+  ready();
+}
+const picked = (e) => { const l = [...e.target.files].map((f) => ({ file: f, path: f.webkitRelativePath || f.name, folder: !!f.webkitRelativePath })); e.target.value = ""; return l; };
+for (const id of ["folder", "files"]) $(id).addEventListener("change", (e) => setStory(picked(e)));
+if (!("webkitdirectory" in $("folder")) || matchMedia("(pointer:coarse)").matches) $("folder").parentElement.hidden = true; // (phones can't pick a folder)
+for (const ev of ["dragover", "drop"]) addEventListener(ev, (e) => e.preventDefault());
+for (const ev of ["dragenter", "dragover"]) $("drop").addEventListener(ev, () => $("drop").classList.add("over"));
+for (const ev of ["dragleave", "drop"]) $("drop").addEventListener(ev, () => $("drop").classList.remove("over"));
+$("drop").addEventListener("drop", async (e) => {
+  const got = $("reader").contentWindow.dropped; // (what is dropped can be read only in this very moment)
+  if (got) setStory(await got(e.dataTransfer)); else say("story", "The page is still loading. Drop it again in a moment.", [], true);
+});
+
+$("name").addEventListener("input", () => { $("name").dataset.from = ""; changed(); });
+$("icon").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  say("iconSaid", ""); try { await setIcon(f, true); } catch (x) { say("iconSaid", `${f.name} isn't a picture this browser can read.`, [], true); }
+});
+for (const r of document.querySelectorAll("[name=way]")) r.addEventListener("change", () => { $("keyRow").hidden = !update(); $("keySaid").hidden = !update(); changed(); });
+$("key").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  now.key = "";
+  try {
+    const text = await f.text(), k = apkbuild.readKey(text); now.key = text; say("keySaid", `This is the key of ${k.name}.`);
+    if (!$("name").value.trim() || $("name").dataset.from === "story") { $("name").value = k.name; $("name").dataset.from = ""; }
+  } catch (x) { say("keySaid", x.message, [], true); }
+  changed();
+});
+
+let base = null; // the ready-made app, fetched once
+const save = (a, data, type, name) => { URL.revokeObjectURL(a.href); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; };
+$("make").addEventListener("click", async () => {
+  const name = $("name").value.trim(), old = update() ? now.key : "", turn = now.turn;
+  now.busy = true; changed(); say("made", "Making the app …");
+  try {
+    if (!base) {
+      const r = await fetch("base.apk").catch(() => null);
+      if (!r || !r.ok) throw new Error("The ready-made app couldn't be downloaded. Check your connection, then press the button once more.");
+      base = await bytes(r);
+    }
+    const files = []; for (const f of now.story) files.push({ name: f.name, data: await bytes(f.blob) });
+    const r = await apkbuild.build({ base, files, name, icon: now.icon, keyFile: old });
+    if (turn !== now.turn || name !== $("name").value.trim() || old !== (update() ? now.key : "")) throw new Error("Something was changed meanwhile. Make the app again.");
+    const file = name.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, "-").replace(/^[-.]+|[-.]+$/g, "").toLowerCase() || "app";
+    save($("saveApp"), r.apk, "application/vnd.android.package-archive", file + ".apk");
+    if (!old) save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt");
+    $("doneKey").hidden = !!old; $("doneApp").textContent = old ? "Save the app" : "Then save the app"; $("size").textContent = `${file}.apk, ${(r.apk.length / 1e6).toFixed(1)} MB`;
+    say("made", ""); $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" });
+  } catch (e) { say("made", e.message || String(e), [], true); }
+  now.busy = false; ready();
+});
+setIcon(flame(), false).catch(() => {});
+</script>
+</body>
+</html>

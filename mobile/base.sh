@@ -1,0 +1,14 @@
+#!/bin/sh
+# Builds the app that the app builder on campfires.ink (site/app.html) makes authors' apps from: mobile/base.apk, unsigned,
+# with a name, id, icon and story that site/apk.js finds and puts the author's in place of. Needs what build.sh needs.
+set -eu
+cd "$(dirname "$0")"
+story=$(mktemp -d)
+trap 'rm -rf "$story"' EXIT
+cp ../starter/*.twee "$story/"
+cp ../web/og.png "$story/icon.png"
+# (its files keep their names, so that the icon is always at the same place)
+RELEASE=1 KEEP_NAMES=1 APP_NAME="campfire story name" APP_ID=ink.campfires.story ./build.sh "$story"
+mv build/campfire-engine.apk base.apk
+unzip -l base.apk | grep -q ' res/drawable-nodpi-v4/icon.png$' || { echo "base.sh: the icon isn't where site/apk.js looks for it" >&2; exit 1; }
+echo "mobile/base.apk"

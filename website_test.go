@@ -24,26 +24,34 @@ func TestSite(t *testing.T) {
 	if b, err := exec.Command(node, "scripts/site.js", out).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, b)
 	}
-	b, err := os.ReadFile(filepath.Join(out, "index.html"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	page := string(b)
 	exists := func(name string) bool { _, err := os.Stat(name); return err == nil }
-	for _, m := range regexp.MustCompile(`(?:href|src)="([^"]*)"`).FindAllStringSubmatch(page, all) {
-		link := m[1]
-		file, frag, _ := strings.Cut(link, "#")
-		if repo, ok := strings.CutPrefix(file, "https://github.com/robdevops/storyengine/blob/main/"); ok {
-			doc, err := os.ReadFile(repo)
-			if err != nil || frag != "" && !strings.Contains(headings(string(doc)), "\n"+frag+"\n") {
-				t.Errorf("%s: no such file or heading", link)
+	pages := map[string]string{}
+	for _, name := range []string{"index.html", "app/index.html"} {
+		b, err := os.ReadFile(filepath.Join(out, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pages[name] = string(b)
+	}
+	page := pages["index.html"]
+	for name, page := range pages {
+		for _, m := range regexp.MustCompile(`(?:href|src)="([^"]*)"`).FindAllStringSubmatch(page, all) {
+			link := m[1]
+			file, frag, _ := strings.Cut(link, "#")
+			if repo, ok := strings.CutPrefix(file, "https://github.com/robdevops/storyengine/blob/main/"); ok {
+				doc, err := os.ReadFile(repo)
+				if err != nil || frag != "" && !strings.Contains(headings(string(doc)), "\n"+frag+"\n") {
+					t.Errorf("%s: no such file or heading", link)
+				}
+			} else if file == "" {
+				if !strings.Contains(page, `id="`+frag+`"`) {
+					t.Errorf("%s: no such part", link)
+				}
+			} else if !strings.Contains(file, ":") {
+				if at := filepath.Join(out, filepath.Dir(name), file); !exists(at) || at == out && frag != "" && !strings.Contains(pages["index.html"], `id="`+frag+`"`) {
+					t.Errorf("%s: no such file or part", link)
+				}
 			}
-		} else if file == "" {
-			if !strings.Contains(page, `id="`+frag+`"`) {
-				t.Errorf("%s: no such part", link)
-			}
-		} else if !strings.Contains(file, ":") && !exists(filepath.Join(out, file)) {
-			t.Errorf("%s: no such file", link)
 		}
 	}
 
