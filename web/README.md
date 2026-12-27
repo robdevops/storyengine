@@ -63,7 +63,7 @@ marks. The script stops when what is left uses something that was cut.
 `node scripts/twineformat.js web/player.html > campfire.js` writes the same
 copy as a story format, so that Twine itself plays a chat story and colours
 its lines. The nightly build puts it at
-`https://robdevops.github.io/storyengine/campfire.js`: give Twine that
+`https://campfires.ink/campfire.js`: give Twine that
 address under *Twine → Story Formats → Add*. (For a copy of your own, use a
 web server that compresses what it sends, as Twine waits two seconds for
 it.) Then:

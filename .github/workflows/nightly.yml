@@ -8,7 +8,7 @@ name: nightly
 #   https://github.com/robdevops/storyengine/releases/tag/nightly-android
 # It also puts the Twine story format on GitHub Pages, once Pages is on in
 # the repo's settings (Pages, Source: GitHub Actions):
-#   https://robdevops.github.io/storyengine/campfire.js
+#   https://campfires.ink/campfire.js
 on:
   schedule:
     - cron: "43 3 * * *"

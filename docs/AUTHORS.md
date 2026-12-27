@@ -37,7 +37,7 @@ and makes Twine's own *Play* button play them. Add it once: *Twine → Story
 Formats → Add*, with this address, then choose *Use As Default Story Format*:
 
 ```
-https://robdevops.github.io/storyengine/campfire.js
+https://campfires.ink/campfire.js
 ```
 
 For a story you imported, pick it under *Story → Details* too. *Play* then
