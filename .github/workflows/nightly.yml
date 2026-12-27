@@ -6,6 +6,9 @@ name: nightly
 #   ("signalbot addon install" fetches it by this tag and its file names)
 # - the Android app, campfire engine:
 #   https://github.com/robdevops/storyengine/releases/tag/nightly-android
+# It also puts the Twine story format on GitHub Pages, once Pages is on in
+# the repo's settings (Pages, Source: GitHub Actions):
+#   https://robdevops.github.io/storyengine/campfire.js
 on:
   schedule:
     - cron: "43 3 * * *"
@@ -68,6 +71,52 @@ jobs:
           gh release create nightly dist/* --prerelease --target "$GITHUB_SHA" \
             --title "storyengine, the signalbot addon: nightly $(date -u +%F) ($(git rev-parse --short HEAD))" \
             --notes "The Linux addon for [signalbot](https://github.com/robdevops/signalbot): install it with \`sudo signalbot addon install story\`. The Android app is [its own release](https://github.com/$GITHUB_REPOSITORY/releases/tag/nightly-android). Untested build of main at $GITHUB_SHA, replaced every night. Check the download with: sha256sum -c --ignore-missing SHA256SUMS"
+  # The Twine story format (scripts/twineformat.js), whose address authors
+  # give Twine: Twine reads it there each time it opens.
+  twine:
+    needs: nightly
+    if: needs.nightly.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - name: skip if Pages is off
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" > /dev/null 2> err; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          elif grep -q "HTTP 404" err; then
+            echo "::notice::GitHub Pages is off, so the Twine format isn't published"
+          else
+            cat err
+            exit 1
+          fi
+      - uses: actions/checkout@v5
+        if: steps.pages.outputs.on
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        if: steps.pages.outputs.on
+        with:
+          node-version: 22
+      - name: build
+        if: steps.pages.outputs.on
+        run: |
+          mkdir site
+          node scripts/twineformat.js web/player.html > site/campfire.js
+          node --check site/campfire.js
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.pages.outputs.on
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        if: steps.pages.outputs.on
   # The Android app, signed with the key in the repo's secrets (see
   # mobile/README.md) and published as its own release.
   android:

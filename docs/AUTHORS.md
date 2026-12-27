@@ -27,10 +27,23 @@ Pick one:
 - **Twine**, which shows a story as a map. Open
   [twinery.org](https://twinery.org) and choose *Use in your browser*, then
   *Library → Import* and `greenhouse_en.twee`. Double-click a box to edit
-  it.
+  it. Add our story format too, as below.
 - **A text editor**, Notepad for one: open `greenhouse_en.twee`.
 - **[Inky](https://www.inklestudios.com/ink/)**, if you know ink: open
   `greenhouse.ink`. See [In ink](#in-ink).
+
+**Our format for Twine** colours a story's lines, has buttons that write them,
+and makes Twine's own *Play* button play them. Add it once: *Twine → Story
+Formats → Add*, with this address, then choose *Use As Default Story Format*:
+
+```
+https://robdevops.github.io/storyengine/campfire.js
+```
+
+For a story you imported, pick it under *Story → Details* too. *Play* then
+opens the story in a new tab. Twine doesn't have its pictures and sounds:
+drop the story's `media` folder on that tab, once.
+[More about it](../web/README.md#a-story-format-for-twine).
 
 Each box of the map, a passage, holds lines like these:
 
@@ -79,12 +92,9 @@ can be in there too. To count instead, `[set trust + 1]` and
 
 ## 4. Play it
 
-In Twine, use *Build → Export As Twee*, and put the file in the `starter`
+In Twine, *Play* is enough while you write. To take the story out of it,
+use *Build → Export As Twee*, and put the file in the `starter`
 folder in place of `greenhouse_en.twee`. A text editor only needs to save.
-
-Twine's own *Play* button shows these lines as text until you add our story
-format, which also colours them as you write:
-[A story format for Twine](../web/README.md#a-story-format-for-twine).
 
 Drop the folder on `player.html` again. If a line looks misspelt, it says so:
 *Did you mean [picture …]?* Turn *Delays* off in its settings to test without
