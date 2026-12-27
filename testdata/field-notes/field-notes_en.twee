@@ -2,7 +2,6 @@
 Field notes
 
 :: StorySettings
-format: chat
 skin name: Notebook
 layout: log
 light background: f4eedd
@@ -28,7 +27,7 @@ Alice: I could measure it again tonight, or sit here and watch.
 [[Sit down and watch it.|Watch]]
 
 :: Measure
-[delay 10s]
+[wait 10s]
 Alice: Two hands now. It goes uphill, towards the lamp by the lock.
 [[Turn the lamp off.|Dark]]
 [[Track it uphill.|Lock]]

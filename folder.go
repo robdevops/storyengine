@@ -205,7 +205,7 @@ func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
 		}
 	}
 	if used == "" {
-		return own, notes
+		return own, append(notes, wrongExports(dir, names, own)...)
 	}
 	for _, v := range own { // a game's folder holds the game alone
 		if v.fix == nil {
@@ -547,6 +547,10 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 			} else {
 				shown(out, "%s\n", n)
 			}
+			continue
+		}
+		if isWrongExport(n) {
+			shown(out, "%s\n", n)
 			continue
 		}
 		if strings.HasSuffix(n, slimRemake) { // a slim copy's, shown at every level, as the copy should be remade

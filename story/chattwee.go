@@ -23,7 +23,7 @@ type tweeChat struct {
 	counts func() map[string]bool
 }
 
-// asChat is s, a Twee story whose StorySettings has "format: chat", as a
+// asChat is s, a Twee story in the chat format, as a
 // story its Engine plays.
 func (s *Story) asChat() *Story {
 	s.Speakers, s.Plain, s.Player, s.DefaultSpeaker = nil, "", "", "" // a line's speaker is written before it
@@ -68,16 +68,12 @@ func (s *Story) asChat() *Story {
 // "start" of its StoryData, which Twine writes in its Twee export: the
 // passages are in order of name there. "" for none, or any other story.
 func (s *Story) chatStart() string {
-	data, set := s.Passages["StoryData"], s.Passages["StorySettings"]
-	if data == nil || set == nil {
+	data := s.Passages["StoryData"]
+	if data == nil || !s.chat {
 		return ""
 	}
-	var x Story
-	for l := range strings.SplitSeq(set.Body, "\n") {
-		x.setting(l)
-	}
 	var d struct{ Start string }
-	if !x.chat || json.Unmarshal([]byte(data.Body), &d) != nil || s.Passages[d.Start] == nil || special[d.Start] {
+	if json.Unmarshal([]byte(data.Body), &d) != nil || s.Passages[d.Start] == nil || special[d.Start] {
 		return ""
 	}
 	return d.Start
@@ -126,24 +122,13 @@ func (c *tweeChat) written() []ChatLine {
 					if in, ok := parseInput(rest); ok { // its line is its question, not a message
 						b.WriteString("[ask " + in.Var + " " + in.Text + "]")
 					}
-				} else {
-					b.WriteString(chatMacro(m, rest))
 				}
 			}
 		}
 		for i, line := range strings.Split(b.String(), "\n") {
-			marks, line := chatFiles(line)
 			line = strings.TrimSpace(chatAskVar.ReplaceAllString(line, "${1}"))
-			texts := []string{varInText.ReplaceAllString(line, Unknown)}
-			if marks != nil && chatAskLine.MatchString(line) {
-				texts = append(chatFileLines(marks, ""), texts...)
-			} else if marks != nil {
-				texts = chatFileLines(marks, texts[0])
-			}
-			for _, t := range texts {
-				if t != "" {
-					out = append(out, ChatLine{Where: fmt.Sprintf("line %d, %q", p.Line+1+i, clip(name)), Text: t})
-				}
+			if t := varInText.ReplaceAllString(line, Unknown); t != "" {
+				out = append(out, ChatLine{Where: fmt.Sprintf("line %d, %q", p.Line+1+i, clip(name)), Text: t})
 			}
 		}
 		if t, ok := c.marks[name]; ok {
@@ -347,7 +332,7 @@ func (p *tweePlay) show() (*tweeShown, error) {
 			n := len(at.lines) - 1
 			at.lines[n] = strings.TrimSuffix(at.lines[n], "]") + " " + chatLengthOf(r.Delay) + "]"
 		case at.r.Delay > 0:
-			at.lines = append(at.lines, "[delay "+chatLengthOf(r.Delay)+"]")
+			at.lines = append(at.lines, "[wait "+chatLengthOf(r.Delay)+"]")
 		}
 	}
 	p.at = at

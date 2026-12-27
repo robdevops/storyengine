@@ -523,7 +523,7 @@ func TestChatBusyLangs(t *testing.T) {
 	for _, l := range langs {
 		dir := t.TempDir()
 		path := filepath.Join(dir, "walk_"+l.code+".twee")
-		os.WriteFile(path, []byte(":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: 1\n"+"[delay 45s]\n[ending 2]\n"), 0o600)
+		os.WriteFile(path, []byte(":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: 1\n"+"[wait 45s]\n[ending 2]\n"), 0o600)
 		vs, _ := fileVariants(path)
 		st, err := readOwn(vs[0])
 		if err != nil {

@@ -82,6 +82,7 @@ func looseVariants(dir string, names []string) ([]variant, []string) {
 		vs, more := ownTranslations(vs)
 		out, notes = append(out, vs...), append(notes, more...)
 	}
+	notes = append(notes, wrongExports(dir, names, out)...)
 	slices.SortStableFunc(out, func(a, b variant) int { return strings.Compare(a.id, b.id) })
 	slices.Sort(notes)
 	return out, notes
@@ -138,7 +139,7 @@ func readOwn(v variant) (*story.Story, error) {
 			st, err = parseInkChat(b, v.title)
 		}
 	} else {
-		st, err = story.Parse(f, v.title)
+		st, err = story.ParseOwn(f, v.title)
 	}
 	if err != nil {
 		return nil, err
@@ -285,3 +286,41 @@ func (m ownMedia) wrong(kind, file string) string {
 
 // chatStory reports whether st is a story in the chat format (story/chat.go).
 func chatStory(st *story.Story) bool { return st != nil && st.Chat != nil }
+
+// wrongExports is a note for each file of names, in dir, that is a story
+// in a form storyengine doesn't read, and what to export instead: a web
+// page Twine published or keeps, and Inky's own .ink file. One beside the
+// story it was made of, a file of its name in vs, has none.
+func wrongExports(dir string, names []string, vs []variant) []string {
+	var out []string
+	for _, n := range names {
+		ext := strings.ToLower(filepath.Ext(n))
+		stem, _ := cutLang(strings.ToLower(strings.TrimSuffix(n, filepath.Ext(n))))
+		if slices.ContainsFunc(vs, func(v variant) bool {
+			f := filepath.Base(v.file())
+			have, _ := cutLang(strings.ToLower(strings.TrimSuffix(f, filepath.Ext(f))))
+			return have == stem
+		}) {
+			continue
+		}
+		path := filepath.Join(dir, n)
+		switch ext {
+		case ".ink":
+			out = append(out, path+": Inky's own file, which only Inky reads: use File → Export to JSON there, and give storyengine the .json file")
+		case ".html", ".htm":
+			f, err := os.Open(path)
+			if err != nil {
+				continue
+			}
+			b, _ := io.ReadAll(io.LimitReader(f, 16<<20))
+			f.Close()
+			if bytes.Contains(b, []byte("<tw-storydata")) {
+				out = append(out, path+": a web page from Twine: use Build → Export As Twee there, and give storyengine the .twee file")
+			}
+		}
+	}
+	return out
+}
+
+// isWrongExport reports whether note is one of wrongExports.
+func isWrongExport(note string) bool { return strings.Contains(note, "and give storyengine the .") }

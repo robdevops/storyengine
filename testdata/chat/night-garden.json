@@ -94,7 +94,7 @@ null
 ],
 "look": [
 [
-"^[later 1m]",
+"^[skip 1m]",
 "\n",
 "^Alice: [picture greenhouse-lit.png]",
 "\n",
@@ -102,11 +102,11 @@ null
 "\n",
 "^Alice: [voice rustle.mp3]",
 "\n",
-"^[delay 2s]",
+"^[wait 2s]",
 "\n",
 "^Alice: I’ll ask the others. Give me a bit.",
 "\n",
-"^[delay 25m]",
+"^[wait 25m]",
 "\n",
 "^[group Garden keepers: Alice]",
 "\n",
@@ -196,7 +196,7 @@ null
 ],
 "between_us": [
 [
-"^[later 3m]",
+"^[skip 3m]",
 "\n",
 "^[chat Bob]",
 "\n",
@@ -318,7 +318,7 @@ null
 ],
 "noise": [
 [
-"^[later 3m]",
+"^[skip 3m]",
 "\n",
 "^[chat Alice]",
 "\n",

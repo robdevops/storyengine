@@ -746,10 +746,6 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	flush := func() {
 		raw := line.String()
 		line.Reset()
-		var marks []string // a chat story's pictures and clips on the line
-		if sim != nil && sim.chat != nil {
-			marks, raw = chatFiles(raw)
-		}
 		bare := speakerMark.ReplaceAllString(raw, "") // an end marker is one before a speaker's name is added
 		t, who, after := spoken(raw, open)
 		open = after
@@ -765,9 +761,6 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 		img, audio = "", ""
 		if asking {
 			input.After, asking = entities(strings.TrimSpace(bare)), false
-			for _, m := range marks { // before the question
-				add(m)
-			}
 			return
 		}
 		if s.Picture != nil && s.Picture.Marker != "" && strings.Contains(bare, s.Picture.Marker) {
@@ -784,23 +777,11 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			return
 		}
 		if sim != nil && sim.chat != nil {
-			m := chatAskLine.FindStringSubmatch(entities(t)) // [ask pet …]
-			if marks != nil {
-				said := ""
-				if m == nil {
-					said = entities(strings.TrimRight(strings.TrimSpace(t), "| \t"))
-				}
-				for _, l := range chatFileLines(marks, said) {
-					add(l)
-				}
-			}
-			if m != nil {
+			if m := chatAskLine.FindStringSubmatch(entities(t)); m != nil { // [ask pet …]
 				if !s.NeverAsk[m[1]] {
 					sim.chat.ask(m[1], v)
 					add(entities(strings.TrimSpace(t)))
 				}
-			}
-			if m != nil || marks != nil {
 				return
 			}
 		}
@@ -1037,15 +1018,11 @@ pieces:
 					add(strconv.Itoa(n))
 				}
 			case "img": // <<img NAME>>: the line shows the package's picture NAME
-				if sim != nil && sim.chat != nil && active() && silent == 0 {
-					line.WriteString(chatMacro(name, rest))
-				} else if file := imgName(rest); file != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
+				if file := imgName(rest); file != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
 					img = file
 				}
 			case "audio": // <<audio NAME>>: the line plays the package's sound clip NAME
-				if sim != nil && sim.chat != nil && active() && silent == 0 {
-					line.WriteString(chatMacro(name, rest))
-				} else if file := imgName(rest); file != "" && active() && silent == 0 && s.Sound != nil && s.Sound.Open != nil {
+				if file := imgName(rest); file != "" && active() && silent == 0 && s.Sound != nil && s.Sound.Open != nil {
 					audio = file
 				}
 			case "d": // <<d id>>…<<endd>>: the line is id's
@@ -1060,13 +1037,6 @@ pieces:
 				// The line's text so far asks; the rest of it frames the answer.
 				ask, _, _ := spoken(line.String(), open)
 				line.Reset()
-				if sim != nil && sim.chat != nil {
-					var marks []string
-					marks, ask = chatFiles(ask)
-					for _, m := range marks {
-						add(m)
-					}
-				}
 				in.Ask = strings.TrimSpace(ask)
 				in.Text = shown(Link{Text: in.Text, Target: in.Target}).Text
 				input, asking = &in, true

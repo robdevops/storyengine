@@ -1,8 +1,10 @@
 package story
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -28,10 +30,32 @@ func CheckEach(s *Story) []string { return check(s, true) }
 // check is Check, with each passage no path reaches on a line of its own
 // if each is set.
 func check(s *Story, each bool) []string {
-	if s.Engine != nil {
-		return s.Engine.Check(each)
+	if s.Engine == nil {
+		return s.check(each)
 	}
-	return s.check(each)
+	out := s.Engine.Check(each)
+	if s.brackets {
+		for i, l := range out {
+			out[i] = asBrackets(l)
+		}
+	}
+	return out
+}
+
+var (
+	chatMacroSaid = regexp.MustCompile(`<<(if|elseif|else|endif|set)( .*?)?>>`)
+	chatVarSaid   = regexp.MustCompile(`^\$([A-Za-z_][A-Za-z0-9_]*) is read`)
+)
+
+// asBrackets is problem, of a chat story that decides in bracket lines,
+// with the macros they were read as named as they are written.
+func asBrackets(problem string) string {
+	problem = chatVarSaid.ReplaceAllString(problem, "$1 is read")
+	return chatMacroSaid.ReplaceAllStringFunc(problem, func(m string) string {
+		p := chatMacroSaid.FindStringSubmatch(m)
+		word := map[string]string{"elseif": "else if", "endif": "end if"}[p[1]]
+		return "[" + cmp.Or(word, p[1]) + strings.ReplaceAll(p[2], "$", "") + "]"
+	})
 }
 
 // check is check for a story of passages.
@@ -242,11 +266,15 @@ func (s *Story) check(each bool) []string {
 						out = append(out, fmt.Sprintf("%s: a <<countdown>> that isn't a number of milliseconds up to an hour, left out", where(p)))
 					}
 				case "img":
-					if imgName(rest) == "" {
+					if s.chat {
+						out = append(out, fmt.Sprintf("%s: an <<img>>, left out of a chat story: write [picture gate.png], or Alice: [picture gate.png]", where(p)))
+					} else if imgName(rest) == "" {
 						out = append(out, fmt.Sprintf("%s: an <<img>> that names no picture, a name with no space or one in double quotes, left out", where(p)))
 					}
 				case "audio":
-					if imgName(rest) == "" {
+					if s.chat {
+						out = append(out, fmt.Sprintf("%s: an <<audio>>, left out of a chat story: write [voice steps.mp3], or Alice: [voice steps.mp3]", where(p)))
+					} else if imgName(rest) == "" {
 						out = append(out, fmt.Sprintf("%s: an <<audio>> that names no clip, a name with no space or one in double quotes, left out", where(p)))
 					}
 				case "beat":

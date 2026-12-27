@@ -118,7 +118,7 @@ Alice: Here we are.
 
 :: Four
 Alice: Bob waters the garden.
-[delay 100s]
+[wait 100s]
 [[Nowhere]]
 `
 

@@ -93,7 +93,7 @@ func TestOwnTranslation(t *testing.T) {
 			switch l {
 			case "**Alice:** Are you awake?":
 				l = "**Alice:** Tu dors ?"
-			case "[Alice is busy]": // a [delay]'s own line
+			case "[Alice is busy]": // a [wait]'s own line
 				l = "[Alice n'est pas disponible]"
 			}
 			if lines[i] != l && lines[i] != "[Alice est dans la serre]" {

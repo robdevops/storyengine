@@ -1797,6 +1797,10 @@ func checkPath(path string, dropped, each bool, out io.Writer) int {
 		}
 		return checkVariants(path, vs, notes, each, out)
 	}
+	if wrong := wrongExports(filepath.Dir(path), []string{filepath.Base(path)}, nil); len(wrong) > 0 {
+		critical(out, "%s\n", wrong[0])
+		return 1
+	}
 	id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	if dir := filepath.Dir(path); !isStoriesFolder(dir) { // a folder's file may be left out of its story: an older copy, or one beside a game
 		_, notes := scanFolder(dir)

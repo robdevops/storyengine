@@ -89,7 +89,7 @@ func picksOf(s string) []int {
 }
 
 func TestChatExampleEndings(t *testing.T) {
-	st, err := Parse(strings.NewReader(nightGarden(t)), "x")
+	st, err := ParseOwn(strings.NewReader(nightGarden(t)), "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestChatExampleEndings(t *testing.T) {
 }
 
 func TestChatLines(t *testing.T) {
-	st, err := Parse(strings.NewReader(nightGarden(t)), "x")
+	st, err := ParseOwn(strings.NewReader(nightGarden(t)), "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,8 +223,8 @@ func TestReadChat(t *testing.T) {
 		{"[Carol joined]", chatEvent{kind: "joined", name: "Carol", text: "Carol joined"}},
 		{"[Bob left]", chatEvent{kind: "left", name: "Bob", text: "Bob left"}},
 		{"[Nobody left]", chatEvent{kind: "status", text: "Nobody left"}},
-		{"[delay 7s]", chatEvent{kind: "delay", wait: 7 * time.Second}},
-		{"[later 1h30m]", chatEvent{kind: "later", wait: 90 * time.Minute}},
+		{"[wait 7s]", chatEvent{kind: "wait", wait: 7 * time.Second}},
+		{"[skip 1h30m]", chatEvent{kind: "skip", wait: 90 * time.Minute}},
 		{"[time 21:14]", chatEvent{kind: "time", clock: 21*60 + 14}},
 		{"[day Day 2, evening]", chatEvent{kind: "day", text: "Day 2, evening"}},
 		{"[question Which one?]", chatEvent{kind: "question", text: "Which one?"}},
@@ -261,12 +261,12 @@ func TestReadChat(t *testing.T) {
 
 // Without the switch, a story's bracket lines are its text, as before.
 func TestChatNeedsItsSetting(t *testing.T) {
-	st, err := Parse(strings.NewReader(":: Start\nAlice: Hi\n[delay 7s]\n[ask pet Name it]\n[[On|Two]]\n\n:: Two\n[ending Done]\n"), "x")
+	st, err := Parse(strings.NewReader(":: Start\nAlice: Hi\n[wait 7s]\n[ask pet Name it]\n[[On|Two]]\n\n:: Two\n[ending Done]\n"), "x")
 	if err != nil {
 		t.Fatal(err)
 	}
 	r, err := st.Render(st.Passages["Start"], Vars{}, Visits{})
-	if err != nil || st.Engine != nil || !slices.Equal(r.Lines, []string{"Alice: Hi", "[delay 7s]", "[ask pet Name it]"}) || r.Next != "Two" {
+	if err != nil || st.Engine != nil || !slices.Equal(r.Lines, []string{"Alice: Hi", "[wait 7s]", "[ask pet Name it]"}) || r.Next != "Two" {
 		t.Errorf("engine %v, result %+v, %v", st.Engine, r, err)
 	}
 }
@@ -334,7 +334,7 @@ func TestChatAnswerIsText(t *testing.T) {
 }
 
 func TestChatSkipDelays(t *testing.T) {
-	src := strings.Replace(nightGarden(t), "format: chat", "format: chat\nshow countdown: on\nshow time away: on\nskip delays: on", 1)
+	src := strings.Replace(nightGarden(t), ":: Start\n", ":: StorySettings\nformat: chat\nshow countdown: on\nshow time away: on\nskip delays: on\n\n:: Start\n", 1)
 	st, err := Parse(strings.NewReader(src), "x")
 	if err != nil {
 		t.Fatal(err)
@@ -415,7 +415,7 @@ Alice: Not gone?
 // last saved: a <<set>> above it doesn't change them again, one after it
 // does, also in a play saved since.
 func TestChatKeptMidPassage(t *testing.T) {
-	st := keptChat(t, "$count, $late", ":: Start\n<<set $count = $count + 1>>\n[chat Alice]\nAlice: Hi.\n[checkpoint Noon]\nAlice: Count $count\n[delay 1s]\n<<set $late = $late + 1>>Alice: Late $late\n[ending Done]\n")
+	st := keptChat(t, "$count, $late", ":: Start\n<<set $count = $count + 1>>\n[chat Alice]\nAlice: Hi.\n[checkpoint Noon]\nAlice: Count $count\n[wait 1s]\n<<set $late = $late + 1>>Alice: Late $late\n[ending Done]\n")
 	turns := chatWalk(t, st, "")
 	mark, kept := turns[1].Mark, turns[len(turns)-1].Vars
 	for i := range 3 {
@@ -435,11 +435,11 @@ func TestChatKeptMidPassage(t *testing.T) {
 // an edited story, at the same place.
 func TestChatSaves(t *testing.T) {
 	src := nightGarden(t)
-	st, _ := Parse(strings.NewReader(src), "x")
-	again, _ := Parse(strings.NewReader(src), "x")
-	edited, _ := Parse(strings.NewReader(strings.Replace(strings.Replace(src, "Alice: Are you awake?", "[delay 1s]\nAlice: Are you still awake?", 1),
+	st, _ := ParseOwn(strings.NewReader(src), "x")
+	again, _ := ParseOwn(strings.NewReader(src), "x")
+	edited, _ := ParseOwn(strings.NewReader(strings.Replace(strings.Replace(src, "Alice: Are you awake?", "[wait 1s]\nAlice: Are you still awake?", 1),
 		"[[Not me|nokey]]", "[[Not me!|nokey]]", 1)), "x")
-	short, _ := Parse(strings.NewReader(strings.Replace(src, "[[I’ve still got it|key]]\n", "", 1)), "x")
+	short, _ := ParseOwn(strings.NewReader(strings.Replace(src, "[[I’ve still got it|key]]\n", "", 1)), "x")
 	turns := chatWalk(t, st, "Prickle", 0, 0, 0, 1)
 	vars := Vars{}
 	for i, turn := range turns[:len(turns)-1] {
@@ -477,12 +477,12 @@ func TestChatSaves(t *testing.T) {
 // A checkpoint reached before the story was edited is still that one, not
 // another put in before it since, or a wait.
 func TestChatCarryMark(t *testing.T) {
-	src := ":: Start\n[chat Alice]\nAlice: Tomatoes are up.\n[checkpoint Noon]\nAlice: Beans next.\n[delay 1s]\n[checkpoint Dusk]\nAlice: Peas last.\n[ending Done]\n"
+	src := ":: Start\n[chat Alice]\nAlice: Tomatoes are up.\n[checkpoint Noon]\nAlice: Beans next.\n[wait 1s]\n[checkpoint Dusk]\nAlice: Peas last.\n[ending Done]\n"
 	mark := chatWalk(t, chatOf(t, src), "")[3].Mark
 	for old, edit := range map[string]string{
 		"[checkpoint Dusk]": "[checkpoint Tea]\nAlice: Radishes.\n[checkpoint Dusk]",
-		"[delay 1s]":        "[delay 1s]\nAlice: Radishes.\n[delay 1s]",
-		"[delay 1s]\n":      "",
+		"[wait 1s]":         "[wait 1s]\nAlice: Radishes.\n[wait 1s]",
+		"[wait 1s]\n":       "",
 		"Dusk":              "Evening",
 	} {
 		turn, err := chatOf(t, strings.Replace(src, old, edit, 1)).Engine.Step(mark.State, mark.ID, nil)
@@ -495,7 +495,7 @@ func TestChatCarryMark(t *testing.T) {
 // A kept variable the first passage changes is changed once, also when the
 // play is carried to an edited story.
 func TestChatCarryKeptStart(t *testing.T) {
-	src := ":: Start\n<<set $plays = $plays + 1>>\n[chat Alice]\nAlice: Hi.\n[delay 1s]\nAlice: Play $plays\n[ending Done]\n"
+	src := ":: Start\n<<set $plays = $plays + 1>>\n[chat Alice]\nAlice: Hi.\n[wait 1s]\nAlice: Play $plays\n[ending Done]\n"
 	turn, err := keptChat(t, "$plays", src).Engine.Step(nil, EngineStart, Vars{"plays": 4.0})
 	if err != nil {
 		t.Fatal(err)
@@ -535,10 +535,10 @@ Carol: Two.
 Note: bring water
 [Alice is busy 20min]
 [Alice is offline]
-[delay 5x]
+[wait 5x]
 [time 25:00]
 [Bob joned]
-[laetr 3h]
+[sikp 3h]
 [Delay: 25m]
 [Relay lost 5m]
 Alice:
@@ -554,16 +554,16 @@ https://example.com
 	}
 	got := strings.Join(Check(st), "\n")
 	for _, want := range []string{
-		`line 10, "Start": [pictrue gate.png]: "pictrue" is no keyword, so it is shown as text; perhaps [picture …]`,
+		`line 10, "Start": [pictrue gate.png]: "pictrue" is no keyword, so it is shown as text. Did you mean [picture …]?`,
 		`line 11, "Start": [pictrue gate.png]: "pictrue" is no keyword`,
 		`line 12, "Start": [picture gone.png]: no such file`,
-		`line 14, "Start": "Alcie" is no one who can speak (1 time): shown as text; perhaps "Alice"`,
+		`line 14, "Start": "Alcie" is no one who can speak (1 time): shown as text. Did you mean "Alice"?`,
 		`line 15, "Start": "Carol" is no one who can speak (2 times)`,
 		`line 18, "Start": [Alice is busy 20min]: "20min" isn't a length`,
-		`line 20, "Start": [delay 5x]: "5x" isn't a length`,
+		`line 20, "Start": [wait 5x]: "5x" isn't a length`,
 		`line 21, "Start": [time 25:00]: not written like [time 21:14]`,
 		`line 22, "Start": [Bob joned]: "joned" is no keyword`,
-		`line 23, "Start": [laetr]: "laetr" is no keyword, so it is shown as a status, with a wait; perhaps [later …]`,
+		`line 23, "Start": [sikp]: "sikp" is no keyword, so it is shown as a status, with a wait. Did you mean [skip …]?`,
 		`line 24, "Start": [Delay:]: "Delay:" is no keyword`,
 		`line 26, "Start": Alice: nothing after the name`,
 	} {
@@ -697,7 +697,7 @@ func TestChatStylesheetPassage(t *testing.T) {
 func TestChatDaysAreCheckpoints(t *testing.T) {
 	st := chatOf(t, `:: Start
 [chat Alice]
-[delay 2s]
+[wait 2s]
 [day Monday]
 Alice: One.
 [day Tuesday]
@@ -800,62 +800,27 @@ Me: Our shed. It has a roof.
 	}
 }
 
-// <<img>> and <<audio>> in a Twee chat story are [picture …] and
-// [voice …]: the rest of the line is the caption, or the words; and a
-// voice message's words are its line, beside its clip.
+// A voice message's words are its line, beside its clip; Twee's own
+// <<img>> and <<audio>> are nothing in a chat story, as check says.
 func TestChatFiles(t *testing.T) {
-	const src = `:: StorySettings
-format: chat
-
-:: Start
-[group Gate: Alice, Bob]
-Bob: %s
-Alice: Hi.
-%s
-Me: %s
-[ending Done]
-`
-	play := func(a, b, c string) Turn {
-		st := parse(t, fmt.Sprintf(src, a, b, c))
-		turn, err := st.Engine.Step(nil, EngineStart, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return turn
+	st := chatOf(t, ":: Start\n[group Gate: Alice, Bob]\nBob: [picture gate.png: Look: there!]\n[voice far steps.mp3: I hear &amp; see]\nMe: [voice mine.mp3]\n[ending Done]\n")
+	turn, err := st.Engine.Step(nil, EngineStart, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	brackets := play("[picture gate.png: Look: there!]", "[voice far steps.mp3: I hear &amp; see]", "[voice mine.mp3]")
-	macros := play("<<img gate.png>>Look: there!", `I hear <<audio "far steps.mp3">>&amp; see`, "<<audio mine.mp3>>")
-	want := []string{"**Bob:** Look: there!", "**Alice:** Hi.", "**Alice:** I hear & see", ""}
-	for _, turn := range []Turn{brackets, macros} {
-		if !slices.Equal(turn.Lines, want) || turn.Pictures[0] != "gate.png" || turn.Audio[2] != "far steps.mp3" || turn.Audio[3] != "mine.mp3" || !turn.Player[3] ||
-			turn.Without[2] != "" || turn.Without[3] != "[voice message]" {
-			t.Errorf("lines %q, pictures %v, clips %v, without %v", turn.Lines, turn.Pictures, turn.Audio, turn.Without)
-		}
+	if !slices.Equal(turn.Lines, []string{"**Bob:** Look: there!", "**Bob:** I hear & see", ""}) || turn.Pictures[0] != "gate.png" || turn.Audio[1] != "far steps.mp3" || turn.Audio[2] != "mine.mp3" || !turn.Player[2] ||
+		turn.Without[1] != "" || turn.Without[2] != "[voice message]" {
+		t.Errorf("lines %q, pictures %v, clips %v, without %v", turn.Lines, turn.Pictures, turn.Audio, turn.Without)
 	}
-	both := play(`<<audio b.mp3>>Both<<img a.png>>`, "<<img c.png>>", "x")
-	if !slices.Equal(both.Lines, []string{"**Bob:** Both", "**Bob:**", "**Alice:** Hi.", "**Alice:**", "x"}) || both.Pictures[0] != "a.png" || both.Audio[1] != "b.mp3" || both.Pictures[3] != "c.png" {
-		t.Errorf("both: lines %q, pictures %v, clips %v", both.Lines, both.Pictures, both.Audio)
-	}
-
-	st := parse(t, fmt.Sprintf(src, "<<img gone.png>>", "<<audio gone.mp3>>", "<<img two words.png>>Look"))
-	st.Engine.(*ChatEngine).Media = func(kind, file string) string {
-		if kind == "style" {
-			return ""
-		}
-		return "no such file"
-	}
-	pictures, sounds := st.Engine.Assets()
-	if !slices.Equal(pictures, []string{"gone.png"}) || !slices.Equal(sounds, []string{"gone.mp3"}) {
-		t.Errorf("assets %q, %q", pictures, sounds)
+	st = chatOf(t, ":: Start\n[chat Alice]\nAlice: Hi.<<img gate.png>>\n<<audio steps.mp3>>\n[ending Done]\n")
+	if turn, err = st.Engine.Step(nil, EngineStart, nil); err != nil || !slices.Equal(turn.Lines, []string{"**Alice:** Hi."}) || len(turn.Pictures)+len(turn.Audio) > 0 {
+		t.Errorf("lines %q, pictures %v, clips %v, %v", turn.Lines, turn.Pictures, turn.Audio, err)
 	}
 	problems := strings.Join(Check(st), "\n")
-	for _, w := range []string{"<<img gone.png>>: no such file", "<<audio gone.mp3>>: no such file", "an <<img>> that names no picture"} {
+	for _, w := range []string{"write [picture gate.png]", "write [voice steps.mp3]"} {
 		if strings.Count(problems, w) != 1 {
 			t.Errorf("%q isn't in check once:\n%s", w, problems)
 		}
-	}
-	if strings.Contains(problems, "no sounds to play") {
-		t.Errorf("check:\n%s", problems)
 	}
 	// A voice message's words are to translate, its file is not.
 	code, words := ChatCode("Bob: [voice steps.mp3: I can hear steps]")

@@ -1,9 +1,6 @@
 :: StoryTitle
 Night garden
 
-:: StorySettings
-format: chat
-
 :: Start
 [time 21:14]
 [chat Alice]
@@ -22,13 +19,13 @@ Alice: There’s no timer. I unplugged it myself.
 [[look]]
 
 :: look
-[later 1m]
+[skip 1m]
 Alice: [picture greenhouse-lit.png]
 Alice: Now listen to this.
 Alice: [voice rustle.mp3]
-[delay 2s]
+[wait 2s]
 Alice: I’ll ask the others. Give me a bit.
-[delay 25m]
+[wait 25m]
 [group Garden keepers: Alice]
 Alice: Someone’s in the greenhouse.
 [Bob joined]
@@ -46,26 +43,26 @@ Alice: Then who took it?
 [[between us]]
 
 :: key
-<<set $has_key = 1>>
+[set has_key]
 Me: I’ve still got it. It’s in my coat.
 Alice: So nobody needed a key to get in. Great.
 [[between us]]
 
 :: between us
-[later 3m]
+[skip 3m]
 [chat Bob]
-<<if $has_key is 1>>
+[if has_key]
 Bob: You had the key all along? Then it’s the wind.
-<<else>>
+[else]
 Bob: Between us, it’s the wind. It’s always the wind.
-<<endif>>
+[end if]
 Bob: Should I come over anyway?
 [question Do you want Bob there?]
 [[Yes, come over|come]]
 [[No, get some sleep|sleep]]
 
 :: come
-<<set $bob = 1>>
+[set bob]
 Me: Yes, come over. She’s alone out there.
 Bob: Fine. Boots on.
 Bob: [voice steps.mp3]
@@ -76,7 +73,7 @@ Bob: Best news all day. Night.
 [[noise]]
 
 :: noise
-[later 3m]
+[skip 3m]
 [chat Alice]
 Alice: Back. I can hear something moving behind the tomato plants.
 Alice: I need a plan.
@@ -98,7 +95,11 @@ Alice: $pet can stay until spring.
 [ending The new tenant: $pet moves in behind the tomato plants.]
 
 :: wait
-<<if $bob is 1>>[[both]]<<else>>[[alone]]<<endif>>
+[if bob]
+[[both]]
+[else]
+[[alone]]
+[end if]
 
 :: both
 [Bob is on the way 12m]

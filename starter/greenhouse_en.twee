@@ -1,0 +1,44 @@
+:: StoryTitle
+The greenhouse
+
+:: StoryData
+{
+  "ifid": "6B1F0C52-3D0E-4C1B-9E57-2A7C41D8E903",
+  "start": "Start",
+  "zoom": 1
+}
+
+:: Start {"position":"300,100","size":"100,100"}
+[chat Alice]
+Alice: There's a light on in the greenhouse. Is that you?
+Alice: [picture greenhouse.png: Look!]
+[[It isn't me]]
+[[I'll look for the key|Key]]
+
+:: It isn't me {"position":"200,250","size":"100,100"}
+Alice: Somebody is in there, then!
+[[I'll go and see|Greenhouse]]
+[[I'm staying in bed|Bed]]
+
+:: Key {"position":"400,250","size":"100,100"}
+[set has_key]
+Me: Found it, under the flowerpot.
+Alice: Good. Take the torch with you.
+[[I'll go and see|Greenhouse]]
+[[I'm staying in bed|Bed]]
+
+:: Greenhouse {"position":"300,400","size":"100,100"}
+[wait 10s]
+[if has_key]
+Alice: Did the key fit?
+Me: Yes. It's a hedgehog, sitting on the switch.
+[ending The hedgehog: You let it stay.]
+[else]
+Alice: And?
+Me: It's locked. The light has gone out.
+[ending The locked door: You'll never know who it was.]
+[end if]
+
+:: Bed {"position":"500,400","size":"100,100"}
+Alice: Fine, the plants can look after themselves.
+[ending Good night: The light was still on in the morning.]

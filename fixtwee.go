@@ -129,17 +129,6 @@ func (d tweeDoc) line(p string, n int) (string, bool) {
 	return string(d.src[ls[n].Start:ls[n].End]), true
 }
 
-// chat reports whether d is in the chat format.
-func (d tweeDoc) chat() bool {
-	for n := range d.lines["StorySettings"] {
-		l, _ := d.line("StorySettings", n)
-		if k, v, _ := strings.Cut(l, ":"); strings.EqualFold(strings.TrimSpace(k), "format") {
-			return strings.EqualFold(strings.TrimSpace(v), "chat")
-		}
-	}
-	return false
-}
-
 // readStrs is the strings of the strings file at path, nil if there is
 // none, or it isn't readable.
 func (f *fixSet) readStrs(path string) map[string]string {
@@ -171,8 +160,14 @@ func (f *fixSet) applyTwee(fixes []fix) {
 	} else if b, err := f.rawOpen(f.et); f.hasEn && err == nil {
 		en = newTweeDoc(b)
 	}
-	shown := story.ShownVars(target.src)
-	chat := f.own() && target.chat()
+	chat := f.own() && story.IsChat(string(target.src), true)
+	shownIn, read := story.ShownVars, func(l string) string { return l }
+	if chat { // [if key] and the like as the macros they stand for
+		known := story.ChatVars(string(target.src))
+		shownIn = func(b []byte) map[string]bool { return story.ShownVars([]byte(story.ChatMacros(string(b)))) }
+		read = func(l string) string { return story.ChatLogic(l, known) }
+	}
+	shown := shownIn(target.src)
 	enStrs, strs := f.readStrs(f.es), f.readStrs(f.ts)
 	var edits []fixEdit
 	seen := map[string]bool{}
@@ -212,8 +207,9 @@ func (f *fixSet) applyTwee(fixes []fix) {
 			}
 			text := strings.TrimSpace(*fx.Text)
 			was, _ := target.line(id.key, id.n)
+			was = read(was)
 			kept, _ := story.ChatCode(was)
-			if now, _ := story.ChatCode(text); !sameLineCode(was, text, shown, chat) || chat && now != kept {
+			if now, _ := story.ChatCode(read(text)); !sameLineCode(was, read(text), shown, chat) || chat && now != kept {
 				f.counts.code++
 				continue
 			}
@@ -236,7 +232,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 	if !f.made {
 		return
 	}
-	shown = story.ShownVars(en.src)
+	shown = shownIn(en.src)
 	for p, ls := range en.lines {
 		if story.SettingPassage(p) {
 			continue
@@ -249,6 +245,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 		}
 		for n := range ls {
 			l, _ := en.line(p, n)
+			l = read(l)
 			_, words := story.LineCodeShown(l, shown, chat)
 			if _, says := story.ChatCode(l); chat && !says {
 				words = false

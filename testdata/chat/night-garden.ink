@@ -23,13 +23,13 @@ Alice: There’s no timer. I unplugged it myself.
 -> look
 
 === look ===
-[later 1m]
+[skip 1m]
 Alice: [picture greenhouse-lit.png]
 Alice: Now listen to this.
 Alice: [voice rustle.mp3]
-[delay 2s]
+[wait 2s]
 Alice: I’ll ask the others. Give me a bit.
-[delay 25m]
+[wait 25m]
 [group Garden keepers: Alice]
 Alice: Someone’s in the greenhouse.
 [Bob joined]
@@ -53,7 +53,7 @@ Alice: So nobody needed a key to get in. Great.
 -> between_us
 
 === between_us ===
-[later 3m]
+[skip 3m]
 [chat Bob]
 { has_key == 1:
 Bob: You had the key all along? Then it’s the wind.
@@ -77,7 +77,7 @@ Bob: Best news all day. Night.
 -> noise
 
 === noise ===
-[later 3m]
+[skip 3m]
 [chat Alice]
 Alice: Back. I can hear something moving behind the tomato plants.
 Alice: I need a plan.

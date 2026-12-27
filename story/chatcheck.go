@@ -62,14 +62,10 @@ func (e *ChatEngine) Check(each bool) []string {
 			if key := ev.kind + " " + ev.file; e.Media != nil && !files[key] && !strings.Contains(ev.file, Unknown) {
 				files[key] = true
 				if why := e.Media(ev.kind, ev.file); why != "" {
-					as := "[" + ev.kind + " " + clip(ev.file) + "]"
-					if strings.HasPrefix(l.Text, chatMark) {
-						as = map[string]string{"picture": "<<img ", "voice": "<<audio "}[ev.kind] + clip(ev.file) + ">>"
-					}
-					report(l, "%s: %s", as, why)
+					report(l, "[%s %s]: %s", ev.kind, clip(ev.file), why)
 				}
 			}
-		case "delay", "later":
+		case "wait", "skip":
 			if rest := strings.TrimSpace(strings.TrimSuffix(l.Text, "]")[len(ev.kind)+1:]); !strings.Contains(rest, Unknown) {
 				if _, ok := chatSpan(rest); !ok {
 					report(l, "[%s %s]: %q isn't a length like 5s, 20m, 3h, 1h30m or 1d, up to 30d, so it has none", ev.kind, clip(rest), clip(rest))
@@ -130,7 +126,7 @@ func (e *ChatEngine) Check(each bool) []string {
 		}
 		switch {
 		case like != "":
-			report(u.at, "%q is no one who can speak (%s): shown as text; perhaps %q", clip(name), times(u.n), like)
+			report(u.at, "%q is no one who can speak (%s): shown as text. Did you mean %q?", clip(name), times(u.n), like)
 		case u.n > 1 || u.media:
 			report(u.at, "%q is no one who can speak (%s): no [chat], [group] or [… joined] line names them, so it is shown as text", clip(name), times(u.n))
 		}
@@ -212,10 +208,8 @@ func shownLine(text string) string { return strings.ReplaceAll(text, Unknown, "�
 func (e *ChatEngine) badStatus(ev chatEvent) string {
 	if ev.waits { // "[laetr 3h]", a colon after the word too; of more words it is a status like any other
 		word := strings.TrimSuffix(ev.text, ":")
-		for _, k := range []string{"delay", "later"} {
-			if near(word, k) && !e.speaks(word) {
-				return fmt.Sprintf("%q is no keyword, so it is shown as a status, with a wait; perhaps [%s …]", clip(shownLine(ev.text)), k)
-			}
+		if k := meantAs(word, []string{"wait", "skip"}); k != "" && !e.speaks(word) {
+			return fmt.Sprintf("%q is no keyword, so it is shown as a status, with a wait. Did you mean [%s …]?", clip(shownLine(ev.text)), k)
 		}
 		return ""
 	}
@@ -231,9 +225,11 @@ func (e *ChatEngine) badStatus(ev chatEvent) string {
 // chatUses is how each keyword is written that a line can have wrong.
 var chatUses = map[string]string{
 	"picture": "[picture gate.png]", "voice": "[voice steps.mp3]", "video": "[video fox.mp4]", "location": "[location North gate]",
-	"chat": "[chat Alice]", "group": "[group Garden keepers: Alice, Bob]", "delay": "[delay 8s]", "day": "[day Day 2, evening]",
-	"time": "[time 21:14]", "later": "[later 3h]", "question": "[question Did you have the key?]", "ask": "[ask pet Name the hedgehog]",
+	"chat": "[chat Alice]", "group": "[group Garden keepers: Alice, Bob]", "wait": "[wait 8s]", "day": "[day Day 2, evening]",
+	"time": "[time 21:14]", "skip": "[skip 3h]", "question": "[question Did you have the key?]", "ask": "[ask pet Name the hedgehog]",
 	"checkpoint": "[checkpoint Day 2]", "music": "[music rain.mp3], [music rain.mp3 once] or [music off]", "ending": "[ending Still on: Nobody found out.]",
+	"if": "[if key] or [if trust > 2] (in ink, {key: …})", "set": "[set key], [set trust to 3] or [set trust + 1] (in ink, ~ key = true)",
+	"else": "[else], between [if …] and [end if]", "end": "[end if], after an [if …]",
 	"profile": "[profile Alice alice.png: Keeps the garden.], with the name of a group or of someone who can speak",
 }
 
@@ -244,20 +240,38 @@ func (e *ChatEngine) badKeyword(in string) string {
 	if name, _, _ := strings.Cut(rest, ":"); word == "profile" && strings.Contains(name, Unknown) { // only playing shows whose
 		return ""
 	}
-	if slices.Contains(chatKeywords, word) {
+	if chatUses[word] != "" {
 		return "not written like " + chatUses[word] + ", so it is shown as text"
+	}
+	if k := meantAs(word, []string{"else"}); rest == "" && k != "" && !e.speaks(word) {
+		return fmt.Sprintf("%q is no keyword, so it is shown as text. Did you mean [else]?", clip(shownLine(word)))
 	}
 	if rest == "" {
 		return ""
 	}
-	for _, k := range chatKeywords {
-		if near(word, k) && !e.speaks(word) {
-			return fmt.Sprintf("%q is no keyword, so it is shown as text; perhaps [%s …]", clip(shownLine(word)), k)
-		}
+	if k := meantAs(word, chatKeywords); k != "" && !e.speaks(word) {
+		return fmt.Sprintf("%q is no keyword, so it is shown as text. Did you mean [%s …]?", clip(shownLine(word)), k)
 	}
 	if last := in[strings.LastIndex(in, " ")+1:]; last != "left" && last != "joined" {
 		if near(last, "joined") {
-			return fmt.Sprintf("%q is no keyword, so it is shown as text; perhaps [… joined]", clip(shownLine(last)))
+			return fmt.Sprintf("%q is no keyword, so it is shown as text. Did you mean [… joined]?", clip(shownLine(last)))
+		}
+	}
+	return ""
+}
+
+// chatOther are words for a keyword that aren't it.
+var chatOther = map[string]string{"delay": "wait", "pause": "wait", "later": "skip", "image": "picture", "img": "picture", "photo": "picture",
+	"pic": "picture", "audio": "voice", "sound": "voice", "end": "ending"}
+
+// meantAs is the keyword of keys word was perhaps meant as, "" for none.
+func meantAs(word string, keys []string) string {
+	if k := chatOther[strings.ToLower(word)]; slices.Contains(keys, k) {
+		return k
+	}
+	for _, k := range keys {
+		if near(word, k) {
+			return k
 		}
 	}
 	return ""
@@ -325,7 +339,7 @@ func ChatCode(line string) (code string, words bool) {
 	switch ev.kind {
 	case "picture", "voice", "video", "profile": // (a name can change, as a [chat]'s can)
 		return code + " " + ev.file, hasLetters(ev.text)
-	case "delay", "time", "later", "music":
+	case "wait", "time", "skip", "music", "if", "set":
 		return at, false
 	case "ask":
 		return code + " " + ev.name, hasLetters(ev.text)

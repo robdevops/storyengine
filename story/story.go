@@ -173,7 +173,8 @@ type Story struct {
 	// Chat is the chat format's settings, for a story in it ("format:
 	// chat"), whose Engine is a *ChatEngine; nil for any other.
 	Chat     *ChatFormat `json:",omitempty"`
-	chat     bool        // "format: chat" was read
+	chat     bool        // it is in the chat format (IsChat)
+	brackets bool        // it decides in bracket lines, [if key] (ChatLogic)
 	chatConf ChatFormat
 	// Voices is how the story's app shows who says each line, with a
 	// picture beside it, for a chat to show in its own way; nil for none,
@@ -494,10 +495,31 @@ func Parse(r io.Reader, name string) (*Story, error) {
 // from the story's game package (Derived), read over the story's own:
 // they replace any of the same name.
 func ParseLayered(r io.Reader, name string, derived io.Reader) (*Story, error) {
-	s := &Story{Title: name, Passages: map[string]*Passage{}}
+	return parseTwee(r, name, derived, false)
+}
+
+// ParseOwn is Parse for a story of an author's own, not a game's, which a
+// line that opens a chat makes a chat story (IsChat).
+func ParseOwn(r io.Reader, name string) (*Story, error) { return parseTwee(r, name, nil, true) }
+
+func parseTwee(r io.Reader, name string, derived io.Reader, own bool) (*Story, error) {
+	b, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	src := string(b)
+	s := &Story{Title: name, Passages: map[string]*Passage{}, chat: IsChat(src, own)}
+	if own {
+		s.Skipped = ownFaults(src, s.chat)
+	}
+	if s.chat {
+		with := ChatMacros(src)
+		s.brackets = with != src
+		src = with
+	}
 	s.chatConf.setReminders("")
 	var title *Passage // the first StoryTitle, or the derived one
-	if err := s.read(r, "", &title); err != nil {
+	if err := s.read(strings.NewReader(src), "", &title); err != nil {
 		return nil, err
 	}
 	if derived != nil {
@@ -671,8 +693,6 @@ func (s *Story) setting(line string) {
 		} else if v != "" {
 			s.BadReleased = v
 		}
-	case k == "format":
-		s.chat = strings.EqualFold(v, "chat")
 	case k == "show countdown":
 		s.chatConf.Countdown = settingOn(v)
 	case k == "show time away":

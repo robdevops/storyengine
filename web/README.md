@@ -49,7 +49,7 @@ strings, fonts, music and images all come from the package you drop in.
 `node scripts/storyonly.js web/player.html > index.html` writes a copy
 that plays Twee, chat and ink stories and has no reader of a game's
 package. With a `story.zip` beside it on a web server, it opens on that
-story and offers no other ([Put it online](../docs/AUTHORS.md#7-put-it-online)).
+story and offers no other ([Put it online](../docs/AUTHORS.md#put-it-online)).
 `mobile/build.sh` makes the same cut for an app with a story in it.
 
 The parts cut are marked in `player.html`: from `[GAMES` to `GAMES]`, each
@@ -424,8 +424,8 @@ tracks (in an `.apk` they are in `res/raw/`):
 
 ## Chat stories
 
-A Twee file with `format: chat`, or an ink story exported to JSON with
-that tag, plays as a chat app, by the rules of
+A Twee file with a line that opens a chat (`[chat Alice]`), or an ink story
+exported to JSON with the tag `format: chat`, plays as a chat app, by the rules of
 [the chat format](../docs/FORMAT.md#the-chat-format). For writing one, see
 [Write a chat story](../docs/AUTHORS.md). `testdata/night-garden` is a
 full example: drop that folder on the page.
@@ -438,6 +438,11 @@ full example: drop that folder on the page.
   asks which one, and with several languages, which language, once.
   Translation files and media can also be dropped later, on
   the story that is open.
+- **Slips.** As a story is dropped, a note lists lines that are perhaps
+  misspelt, with a suggestion for each, an `[if …]` with no `[end if]`, and a
+  story with no line that opens a chat. A web page from Twine or an `.ink`
+  file isn't read, and the note says what to export instead. A page or app
+  made with its own story shows none of this to its readers.
 - **Time is real.** Waits go on while the page is closed, and a reload
   goes on from the same place. There is no button to skip a wait. With
   *Delays* off in the settings, none is over 5 seconds.

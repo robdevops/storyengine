@@ -1379,15 +1379,13 @@ lines are the same in Twee, so in Twine, and in
 [ink](https://www.inklestudios.com/ink/), so in Inky.
 [Write a chat story](AUTHORS.md) is a shorter guide for a first one.
 
-In Twee, `format: chat` in `StorySettings` turns it on; with no such
-line, nothing below applies to a story.
+A Twee story is one if a line of it opens a chat: `[chat Alice]`, or
+`[group Neighbours: Alice, Bob]`. A line `format: chat` in its
+`StorySettings` says so as well, and isn't needed.
 
 ```
 :: StoryTitle
 Night walk
-
-:: StorySettings
-format: chat
 
 :: Start
 [chat Alice]
@@ -1404,14 +1402,14 @@ Alice: Its lantern is lit, though.
 
 :: Go
 Me: Go and see. I'll stay on the line.
-[delay 25m]
+[wait 25m]
 [group Garden keepers: Alice, Bob]
 Bob: Who left the gate open?
 [ending Three keepers]
 ```
 
 In ink, the settings are tags that open the file, `title` its
-title:
+title, and `format: chat` has to be there:
 
 ```
 # title: Night walk
@@ -1437,20 +1435,20 @@ Me: Go and see. I'll stay on the line.
 
 | Line | What it does |
 |---|---|
-| `Alice: Are you awake?` | A message. A name is a speaker's only if a `chat`, `group` or `joined` line anywhere in the story has it; before any other, the line is text. The space after the colon can be left out, and a line with nothing after it, as where an `<<if>>` in it doesn't hold, is not posted |
+| `Alice: Are you awake?` | A message. A name is a speaker's only if a `chat`, `group` or `joined` line anywhere in the story has it; before any other, the line is text. The space after the colon can be left out, and a line with nothing after it, as where its variable is empty, is not posted |
 | `Me: Fetching my torch.` | The reader's own message |
-| `[picture gate.png]`, `[picture gate.png: Look!]` | A picture, and its caption. From whoever spoke last, or, after a name (`Bob: [picture gate.png]`), from them; so for the next three. In Twee, `<<img gate.png>>` does the same |
+| `[picture gate.png]`, `[picture gate.png: Look!]` | A picture, and its caption. From whoever spoke last, or, after a name (`Bob: [picture gate.png]`), from them; so for the next three. |
 | `[voice steps.mp3]`, `[voice steps.mp3: I can hear steps]` | A voice message, and its words. The player shows them under it; the bots post them with it, as its caption or as a message right after, whichever the network has |
 | `[video fox.mp4]` | A video; it can have a caption, as a picture can |
 | `[location North gate]` | A place on the map |
 | `[chat Alice]` | What follows is in the private chat with Alice |
 | `[group Garden keepers: Alice, Bob]` | What follows is in that group, of those people. Later, `[group Garden keepers]` goes back to it |
 | `[Bob joined]`, `[Bob left]` | Someone comes into the group, or goes |
-| `[delay 8s]` | A wait. From 30 seconds, in a private chat, it shows `[Alice is busy]` (below) |
-| `[Alice is asleep 8h]` | A status of your own, shown while it waits: any words that end in a length. In a private chat, a plain `[delay …]` says "is busy" by itself; in a group, write `[Alice is busy 25m]` |
+| `[wait 8s]` | A wait. From 30 seconds, in a private chat, it shows `[Alice is busy]` (below) |
+| `[Alice is asleep 8h]` | A status of your own, shown while it waits: any words that end in a length. In a private chat, a plain `[wait …]` says "is busy" by itself; in a group, write `[Alice is busy 25m]` |
 | `[Alice is offline]`, `[Alice is busy]` | A status with no length: shown, with no wait, in a private chat or a group |
 | `[day Day 2, evening]` | A new day, shown, and a checkpoint of that name |
-| `[time 21:14]`, `[later 3h]` | Sets the story's own clock, or moves it on, with no wait. Waits move it too. The bots don't show the clock |
+| `[time 21:14]`, `[skip 3h]` | Sets the story's own clock, or moves it on, with no wait. Waits move it too. The bots don't show the clock |
 | `[question Did you have the key?]` | A question, shown over the choices below it |
 | `[ask pet Name the hedgehog]` | Asks for a typed answer, kept in `$pet` (in ink, `pet`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | From here on, this music plays, over and over; or once, and then the music before it again |
@@ -1460,12 +1458,12 @@ Me: Go and see. I'll stay on the line.
 | `[ending Still on: Nobody found out.]` | An ending: its title, and its last words, if any |
 
 - **Lengths** are `5s`, `20m`, `3h`, `1h30m`, `1d`, up to 30 days.
-- **A delay's busy line** names who the private chat is with; a group
+- **A wait's busy line** names who the private chat is with; a group
   shows none, unless you write a status there. It is in the story's language, by the end of its
   file's name (`_de`), or English with none. A status shown since they
   last spoke, like `[Alice is offline]`, stands in its place. In
   `StorySettings`, `busy: own only` shows none, and `busy: every delay`
-  one at shorter delays too.
+  one at shorter waits too.
 - **The words that start a line** (`picture`, `chat`, `ending`) are
   English in every language, in small letters. A status can be in any:
   `[signal lost 5m]`.
@@ -1490,18 +1488,56 @@ Me: Go and see. I'll stay on the line.
   `[Alice is waiting for you]`. `reminders` (below) gives other times, or
   none.
 - In Twee, most of the rest of this file still works: variables,
-  `<<if>>`, links that wait, `StoryCheckpoints`, `StoryEndings`,
+  links that wait, `StoryCheckpoints`, `StoryEndings`,
   `StoryExtras`, `StoryAfterEnd`. What bracket lines do instead is
   ignored: `StorySpeakers`, `default speaker`, `StoryBusy`,
   `StoryBusyLong`, `StoryWaiting`, `StoryStatus`, `<<beat>>`,
   `<<typing>>`, `<<slow>>` and `<<fast>>`.
-- **`<<img NAME>>` and `<<audio NAME>>`** work in Twee, as elsewhere in
-  this file, but with the story's own files: they are
-  `[picture NAME]` and `[voice NAME]`, a name with a space in double
-  quotes. The rest of the line is the caption, or the voice message's
-  words: `Bob: <<img gate.png>>Look!` is `Bob: [picture gate.png: Look!]`.
-  On a line with both, the picture comes first and has the caption. In
-  ink, write the bracket lines.
+- **`<<img>>` and `<<audio>>`** aren't for a chat story: write
+  `[picture gate.png]` and `[voice steps.mp3]`.
+
+### If: lines shown only sometimes
+
+In Twee, a story remembers with `[set …]`, and `[if …]` shows lines, or
+offers choices, only if something holds. Each is a line of its own:
+
+```
+:: Stone
+[set has_key]
+Me: There's a key under it.
+[[Try the gate|Gate]]
+
+:: Gate
+[if has_key]
+Alice: It opens!
+[[Go in|Garden]]
+[else]
+Alice: Locked.
+[end if]
+[[Go home|Home]]
+```
+
+| Line | What it does |
+|---|---|
+| `[set has_key]` | Notes that it is so |
+| `[set trust to 3]`, `[set pet to "Rose"]` | Keeps a number or words; words are in double quotes |
+| `[set trust + 1]`, `[set trust - 1]` | Adds to a number, or takes from it. A number never set starts at 0 |
+| `[if has_key]`, `[if not has_key]` | What follows is shown only if it was set, or only if it wasn't |
+| `[if trust > 2]`, `[if pet is "Rose"]` | A comparison: `is`, `is not`, `>`, `<`, `>=`, `<=`. `and`, `or` and `not` join them |
+| `[else if trust > 0]` | What to show if nothing above held, and this does |
+| `[else]` | What to show if nothing above held |
+| `[end if]` | The end of it. Every `[if …]` needs one, in the same passage |
+
+- **A name** has letters, digits and `_`, starts with no digit, and has no
+  space: `has_key`. The answer to `[ask pet …]` is kept in one, so
+  `[if pet is "Rose"]` works. To show one in a message, put a `$`
+  before it: `Alice: Come here, $pet!`
+- **An `[if …]` can be inside another**, with its own `[end if]`.
+- These are SugarCube's `<<if $has_key>>`, `<<elseif>>`, `<<else>>`,
+  `<<endif>>` and `<<set $has_key to 1>>`, which can still be written,
+  also within a line. Harlowe's, `(if: $has_key)[…]`, don't work.
+- In ink, use ink's own: `VAR has_key = false` at the top,
+  `~ has_key = true`, and `{has_key: … - else: … }`.
 
 ### Settings
 
@@ -1547,10 +1583,14 @@ with media its own folder, as all stories there share one `media`.
   files, up to what the chat service takes. A file missing, too large or of another kind is left out: its
   caption is posted alone, or `[picture]` if it has none, and the log
   says why. Only files in `media` are read.
-- **From Twine**, use *Build → Export As Twee* (Twine 2.4 or later). The
+- **From Twine**, use *Build → Export As Twee* (Twine 2.6 or later). The
   file starts at the passage Twine marks as the start, unless one is
   named `Start`.
-- **From Inky**, use *File → Export to JSON*. A `.json` file that
+  The story format chosen in Twine doesn't matter, as storyengine plays the
+  story itself; for the same reason Twine's own *Play* and *Publish* show
+  the bracket lines as text.
+- **From Inky**, use *File → Export to JSON*, as an `.ink` file can't be
+  read. A `.json` file that
   isn't an exported ink story is ignored. storyengine plays knots,
   stitches, choices, gathers, variables, conditions, sequences, cycles,
   shuffles, `RANDOM` and `SEED_RANDOM`; it doesn't play functions,
@@ -1722,7 +1762,7 @@ does, with the same ids, `en` and `base`. What differs:
   translation, or changed since, stays as it is in the story's file, and
   `storyengine check` says how many do.
 - A bracket line keeps its first word, its file, its variable, its
-  length: only a caption, a title, a name of a group, a status or a
+  length, and an `[if …]` or `[set …]` line all of it: only a caption, a title, a name of a group, a status or a
   profile's words can change.
 - The story's file must name its language (`_en`), and a story file in a
   language is used over a translation into it. Only `"kind":
@@ -1769,10 +1809,14 @@ wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd
 
 `storyengine check -v` also reports, with the line or the knot:
 
-- a word that is perhaps a misspelt keyword (`[pictrue gate.png]`), and a
-  keyword with something missing after it;
+- a word that is perhaps a misspelt keyword (`[pictrue gate.png]`), with
+  a suggestion, and a keyword with something missing after it;
+- an `[if …]` with no `[end if]`, and the other way round;
+- Harlowe's `(if: …)`, and a story of messages with no line that opens a
+  chat;
+- a web page from Twine, or an `.ink` file, and what to export instead;
 - a speaker's name with nothing after its colon;
-- a length that isn't one, as in `[delay 20 min]`, or in `reminders`;
+- a length that isn't one, as in `[wait 20 min]`, or in `reminders`;
 - a name before a colon that no `chat`, `group` or `joined` line has, if
   it is used more than once, is like one that a line has, or has a
   picture or the like after it: any other is taken for plain text;

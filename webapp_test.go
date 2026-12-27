@@ -25,7 +25,7 @@ format: chat
 [chat Alice]
 Alice: The gate is open.
 Me: Which one?
-[delay 1200s]
+[wait 1200s]
 [group Keepers: Alice, Bob]
 Bob: Both of them.
 Alice: Oh no.

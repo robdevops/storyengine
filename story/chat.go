@@ -127,10 +127,6 @@ type ChatLine struct{ Where, Text string }
 // Unknown stands in a ChatLine for text only playing shows.
 const Unknown = "\x01"
 
-// chatMark brackets, first in a line, what an <<img>> or <<audio>> of a
-// Twee chat story shows, "picture gate.png": a character no text has.
-const chatMark = "\uFDD0"
-
 // chatSpace is a space in a line, no-break ones and the like too, as the
 // web player's \s has them; chatTrim cuts them off its ends.
 const chatSpace = `[\s\p{Z}\x{FEFF}]`
@@ -140,48 +136,11 @@ func chatTrim(line string) string {
 }
 
 var (
-	chatMarked = regexp.MustCompile(chatMark + "(picture|voice) ([^" + chatMark + "]*)" + chatMark)
 	// chatNamed is a line and the name before its colon, a speaker's only
 	// if it is chatMe or in the cast: the space after the colon can be
 	// missing, and all that follows it, as where a condition doesn't hold.
 	chatNamed = regexp.MustCompile(`^([^:\[\]]{1,40}):` + chatSpace + `*(.*)$`)
 )
-
-// chatMacro is the mark of a macro, name and its argument rest, that
-// shows a file as [picture …] or [voice …] does; "" for any other.
-func chatMacro(name, rest string) string {
-	kind := map[string]string{"img": "picture", "audio": "voice"}[name]
-	file := imgName(rest)
-	if kind == "" || file == "" {
-		return ""
-	}
-	return chatMark + kind + " " + file + chatMark
-}
-
-// chatFiles is the marks in line, pictures first, and line without them.
-func chatFiles(line string) (marks []string, rest string) {
-	if !strings.Contains(line, chatMark) {
-		return nil, line
-	}
-	marks = chatMarked.FindAllString(line, -1)
-	slices.SortStableFunc(marks, func(a, b string) int { return strings.Compare(a[:len(chatMark)+1], b[:len(chatMark)+1]) }) // (picture, voice), each kind as written
-	return marks, strings.TrimSpace(chatMarked.ReplaceAllString(line, ""))
-}
-
-// chatFileLines is the lines that show marks' files, one each: the first
-// says text, whoever speaks it, and the rest are from the same person.
-func chatFileLines(marks []string, text string) []string {
-	out := slices.Clone(marks)
-	m := chatNamed.FindStringSubmatch(text)
-	for i := range out {
-		if i == 0 {
-			out[i] += text
-		} else if m != nil && strings.TrimSpace(m[1]) == chatMe { // a line with no name is from who spoke last, never the reader
-			out[i] += chatMe + ":"
-		}
-	}
-	return out
-}
 
 // chatEvent is a chat story's line, read.
 type chatEvent struct {
@@ -209,7 +168,7 @@ var (
 	chatAsk      = regexp.MustCompile(`^\$?([A-Za-z_][A-Za-z0-9_]*)(?:` + chatSpace + `+(.+))?$`)
 	chatAskLine  = regexp.MustCompile(`^` + chatSpace + `*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:` + chatSpace + `+(.+))?\]` + chatSpace + `*$`)
 	chatAskVar   = regexp.MustCompile(`^(` + chatSpace + `*\[ask )\$`)
-	chatKeywords = []string{"picture", "voice", "video", "location", "chat", "group", "delay", "day", "time", "later",
+	chatKeywords = []string{"picture", "voice", "video", "location", "chat", "group", "wait", "day", "time", "skip",
 		"question", "ask", "checkpoint", "ending", "music", "profile"}
 )
 
@@ -273,15 +232,6 @@ func pickLabels(texts []string) []string {
 // chats are the groups that can have a [profile] too.
 func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
 	line = chatTrim(line)
-	if at := chatMarked.FindStringSubmatchIndex(line); at != nil && at[0] == 0 { // <<img gate.png>>, <<audio steps.mp3>>
-		e := chatEvent{kind: line[at[2]:at[3]], file: line[at[4]:at[5]], text: strings.TrimSpace(line[at[1]:])}
-		if m := chatNamed.FindStringSubmatch(e.text); m != nil {
-			if name := strings.TrimSpace(m[1]); name == chatMe || cast(name) {
-				e.who, e.text = name, strings.TrimSpace(m[2])
-			}
-		}
-		return e
-	}
 	who := ""
 	if m := chatNamed.FindStringSubmatch(line); m != nil {
 		if name := strings.TrimSpace(m[1]); name == chatMe || cast(name) {
@@ -322,7 +272,7 @@ func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
 				}
 			}
 			return e
-		case "delay", "later":
+		case "wait", "skip":
 			d, _ := chatSpan(rest) // Check says so where it is none
 			return chatEvent{kind: word, wait: d}
 		case "time":
@@ -761,8 +711,8 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said, label string) (sites []s
 				day++
 			}
 			st.Clock = day*86400 + ev.clock*60
-		case "later", "music", "profile": // music and profiles are for a player: the bots have none
-		case "delay", "status":
+		case "skip", "music", "profile": // music and profiles are for a player: the bots have none
+		case "wait", "status":
 			if ev.kind == "status" {
 				add("[" + ev.text + "]")
 				st.Told = true
@@ -816,10 +766,10 @@ func (e *ChatEngine) dawn(st *chatState, t *Turn, day string) string {
 	return day
 }
 
-// minChatBusy is the shortest [delay] that shows a busy line of itself.
+// minChatBusy is the shortest [wait] that shows a busy line of itself.
 const minChatBusy = 30 * time.Second
 
-// chatBusy is the busy line of a [delay], by language: X stands for the
+// chatBusy is the busy line of a [wait], by language: X stands for the
 // name. None says whether X is a man or a woman, which the story doesn't.
 var chatBusy = map[string]string{
 	"en":     "X is busy",
@@ -840,7 +790,7 @@ var chatBusy = map[string]string{
 	"zh":     "X正在忙",
 }
 
-// busy is the line a [delay] of d shows by itself, "" for none: of a
+// busy is the line a [wait] of d shows by itself, "" for none: of a
 // short one, in a story that wants none, in a group, with nobody to name,
 // just after a status, which says it already, or in a language with no words for it.
 func (e *ChatEngine) busy(st *chatState, d time.Duration) string {

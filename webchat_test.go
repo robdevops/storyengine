@@ -133,8 +133,91 @@ Alice: <<print $kept + 1>>, <<if $kept gt 9>>many<<else>>few<<endif>>.
 [ending Done]
 `
 
-// filesChat is a story of voice messages with words, and of <<img>> and
-// <<audio>> on lines of every kind.
+// logicChat is a story that decides and counts in bracket lines, with
+// nothing that says it is a chat but its first line.
+const logicChat = `:: Start
+[group Gate keepers: Alice, Bob]
+[set key]
+[set trust to 3]
+[set trust + 1]
+[set $trust * 2]
+[set trust -= 0.5]
+[set half = trust / 2]
+[set mood to very happy]
+[set mood2 is happy]
+[set to 3]
+[set colour = "sea green"]
+[set hue to “sea green”]
+[set twin to trust]
+Alice: $key $trust $half $mood $colour $hue $twin <<print $trust + 1>>
+[if key]
+Alice: One
+[end if]
+  [if not key]  
+Alice: No
+[else if trust > 7 and trust is not 8]
+Alice: Two $trust
+[else]
+Alice: No
+[endif]
+[if mood is very happy and key]
+Alice: Three
+[if trust is twin]
+Alice: Four
+[end if]
+[if colour is hue]
+Alice: Five
+[end if]
+[elseif key]
+Alice: No
+[end if]
+[if (trust + 1) * 2 >= 16 or missing]
+Alice: Six
+[end if]
+[if visited("Start") is 1]
+Alice: Seven
+[end if]
+[if colour is “sea green” and mood isnot 'sad']
+Alice: Eight
+[end if]
+[if key = true]
+Alice: Nine
+[end if]
+[if trust != 3]
+Alice: Ten <<if $key>>inline<<else>>never<<endif>> [if key] [else]
+[end if]
+[if missing is no]
+Alice: No
+[end if]
+[ask pet Which pet?]
+[if pet is one]
+Alice: $pet, a number in words
+[else]
+Alice: $pet, then
+[end if]
+[else maybe]
+[end if so]
+[set]
+[if]
+[[Go on|Two]]
+[if key]
+[[With the key|Two]]
+[else]
+[[Never|Two]]
+[end if]
+
+:: Two
+[set trust + 1]
+Bob: $trust
+[if trust > 8]
+[ending Trusted]
+[else]
+[ending Still shut]
+[end if]
+`
+
+// filesChat is a story of pictures and voice messages with words, and of
+// Twee's own <<img>> and <<audio>>, which a chat story leaves out.
 const filesChat = `:: StorySettings
 format: chat
 never ask: $skipped
@@ -145,6 +228,7 @@ never ask: $skipped
 Bob: [voice steps.mp3: I can hear <b>steps</b> &amp; keys: two]
 Me: [voice mine.mp3: $n?]
 [voice bare.mp3]
+Bob: [picture gate.png: Look: there!]
 Bob: <<img gate.png>>Look: there!
 Alice: <<audio "far steps.mp3">>
 Alice: See <<img "a_b &amp; c.png">> this, $n | 
@@ -353,7 +437,8 @@ func TestWebChatPlays(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
 		"garden_en.twee": exampleFile(t, "night-garden.twee"), "inkgarden_en.json": exampleFile(t, "night-garden.json"), "window_de.json": exampleFile(t, "window.json"),
-		"dice.json": exampleFile(t, "dice.json"), "typed.twee": typedChat, "files.twee": filesChat,
+		"dice.json": exampleFile(t, "dice.json"), "starter.twee": starterStory(t), "guide.twee": guideStory, "typed.twee": typedChat, "files.twee": filesChat, "logic_en.twee": logicChat,
+		"near.twee":     ":: StorySettings\nformat: chat\n\n" + strings.Replace(logicChat, "[group Gate", "[grop Gate", 1),
 		"posts_en.twee": gardenChat, "features.twee": webChatStory,
 		"skip.twee":  strings.Replace(webChatStory, "format: chat", "format: chat\nskip delays: on\nbusy: every delay", 1),
 		"twine.twee": ":: StoryData\n{\"start\": \"The gate\"}\n\n:: Another\n[ending No]\n\n:: StorySettings\nformat: chat\n\n:: The gate\n[chat Bob]\nBob: Here.\n[[Another]]\n",
@@ -361,20 +446,20 @@ func TestWebChatPlays(t *testing.T) {
 	busy := func(name, set, body string) {
 		files["busy-"+name+".twee"] = ":: StorySettings\nformat: chat\n" + set + "\n\n:: Start\n" + strings.ReplaceAll(body, " / ", "\n") + "\n\n:: Two\n[ending Done]\n"
 	}
-	busy("private_en", "", "[chat Alice] / Alice: Hi / [delay 0.5m]")
-	busy("nobody", "", "[chat Alice] / [delay 130m]")
-	busy("reader", "", "[chat Alice] / Alice: Hi / Me: Yo / [delay 130m]")
+	busy("private_en", "", "[chat Alice] / Alice: Hi / [wait 0.5m]")
+	busy("nobody", "", "[chat Alice] / [wait 130m]")
+	busy("reader", "", "[chat Alice] / Alice: Hi / Me: Yo / [wait 130m]")
 	busy("names", "", "[chat Alice] / Alice: / Alice: <<if $met>>Hi again<</if>> / Alice:Hello / Alice:[picture gate.png] / Me: / Me:Yo / Note: / At last: / 10:30 / https://example.com / Alice: [[On|Two]] / [[Off|Two]]")
 	files["names_en.json"] = `{"inkVersion":21,"root":[["#","^format: chat","/#","^[chat Alice]","\n","^Alice: ","\n","^Alice:Hello","\n","^Me:Yo","\n","^10:30","\n","end",null],"done",null],"listDefs":{}}`
-	busy("short", "", "[chat Alice] / Alice: Hi / [delay 29s]")
-	busy("own", "busy: own only", "[chat Alice] / Alice: Hi / [delay 130m]")
-	busy("every", "busy: every delay", "[chat Alice] / Alice: Hi / [delay 7s]")
-	busy("skipped", "skip delays: on", "[chat Alice] / Alice: Hi / [delay 130m]")
-	busy("status", "", "[chat Alice] / Alice: Hi / [Alice is offline] / [delay 130m]")
-	busy("since", "", "[chat Alice] / [Alice is offline] / Alice: Hi / [delay 130m]")
-	busy("second", "", "[chat Alice] / Alice: Hi / [Alice is out 1s] / [delay 130m] / [chat Bob] / [delay 61m]")
-	busy("group", "", "[group Team: Alice, Bob] / Alice: Hi / Bob: Hi / [delay 130m] / [chat Bob] / [delay 130m] / [chat Team] / Alice: Yes / [delay 130m] / [chat Bob] / [delay 61m]")
-	busy("left", "", "[group Team: Alice, Bob] / Bob: Bye / [Bob left] / [delay 130m]")
+	busy("short", "", "[chat Alice] / Alice: Hi / [wait 29s]")
+	busy("own", "busy: own only", "[chat Alice] / Alice: Hi / [wait 130m]")
+	busy("every", "busy: every delay", "[chat Alice] / Alice: Hi / [wait 7s]")
+	busy("skipped", "skip delays: on", "[chat Alice] / Alice: Hi / [wait 130m]")
+	busy("status", "", "[chat Alice] / Alice: Hi / [Alice is offline] / [wait 130m]")
+	busy("since", "", "[chat Alice] / [Alice is offline] / Alice: Hi / [wait 130m]")
+	busy("second", "", "[chat Alice] / Alice: Hi / [Alice is out 1s] / [wait 130m] / [chat Bob] / [wait 61m]")
+	busy("group", "", "[group Team: Alice, Bob] / Alice: Hi / Bob: Hi / [wait 130m] / [chat Bob] / [wait 130m] / [chat Team] / Alice: Yes / [wait 130m] / [chat Bob] / [wait 61m]")
+	busy("left", "", "[group Team: Alice, Bob] / Bob: Bye / [Bob left] / [wait 130m]")
 	busy("link", "", "[chat Alice] / Alice: Hi / [[delay 25m|Two]]")
 	// a day is a checkpoint, but for the first; one beside it names it
 	busy("days", "", "[day Day 1] / [chat Alice] / Alice: Hi / [day Day 2] / Alice: Up? / [checkpoint Noon] / [day Day 3] / Me: Yes / [day Day 4] / [checkpoint The gate] / Alice: Go / [day Day 4] / [checkpoint Dusk] / Alice: Now / [chat Bob] / [day Day 5] / [[On|Two]] / [[Off|Two]]")
@@ -387,7 +472,7 @@ func TestWebChatPlays(t *testing.T) {
 	// choices that are pictures
 	busy("picks", "", "[chat Alice] / Alice: Which? / [[picture gate.png|Gate]] / [[Picture gate_two.jpeg|Gate]] / [[Neither|Two]] / [[picture notes.txt|Two]]\n\n:: Gate / Me: [picture gate.png] / Alice: And? / [[picture one.png: Our gate|Third]] / [[picture two.png : The pond^By the pond|Third]] / [[picture three.jpg|Third]]\n\n:: Third / Me: Our gate, please. / Alice: Good. / [[picture gate.png|Two]] / [[On|Two]]")
 	// kept variables a passage changes above and below the checkpoints in it, and an answer
-	busy("rekept", "kept: $n, $met", "<<set $n = $n + 1>> / [chat Alice] / Alice: $n<<set $m = $n>> / [checkpoint Noon] / Alice: $n, $m / <<if $n gt 5>> / Alice: Many / <<endif>> / [ask met Met?] / Alice: $met / <<set $n = $n + 1>> / [checkpoint Dusk] / Alice: $n, $met / [delay 1s] / Alice: $n<<set $n = $n + 1>> / [[On|More]]\n\n:: More / <<set $n = $n + 1>> / Alice: $n / [day Dawn] / Alice: $n / [[On|Two]]")
+	busy("rekept", "kept: $n, $met", "<<set $n = $n + 1>> / [chat Alice] / Alice: $n<<set $m = $n>> / [checkpoint Noon] / Alice: $n, $m / <<if $n gt 5>> / Alice: Many / <<endif>> / [ask met Met?] / Alice: $met / <<set $n = $n + 1>> / [checkpoint Dusk] / Alice: $n, $met / [wait 1s] / Alice: $n<<set $n = $n + 1>> / [[On|More]]\n\n:: More / <<set $n = $n + 1>> / Alice: $n / [day Dawn] / Alice: $n / [[On|Two]]")
 	// no-break spaces, and one of no width, as an editor or a web page puts them in
 	busy("spaces", "", "[chat Alice] / Alice:\u00a0Hello / Alice:&nbsp;Hi &nbsp; there / \ufeffAlice: So / \u00a0 / \ufeff / &nbsp; / &#160; / [ask x\u00a0What?] / [ask y&nbsp;And?] / Alice: $x, $y / [profile Alice\u00a0a.png] / <<img gate.png>>Alice:\u202fHere / [[picture\u00a0gate.png\u00a0: Our gate|Two]] / [[picture\u2009gate.png|Two]]")
 	// expressions: a list in a set, a list's end, either( … ) of values as written, a word in typographic quotes
@@ -396,7 +481,7 @@ func TestWebChatPlays(t *testing.T) {
 		"<<set $name = ’Alice’>> / Alice: $name")
 	busy("tags", "", "[chat Alice] / Alice: <b>open / Alice: <i>one / Alice: two</i> <em>and</strong> <u>on / [ask x <b>What?] / [[<b>On|Two]] / [[Off^<b>Off|Two]]")
 	// a countdown's seconds pass in the delay after it
-	busy("countdown", "", "[chat Alice] / Alice: The kettle<<countdown 2500>>Tea! / <<countdown soon>><<countdown -1>><<countdown 3600001>><<silently>><<countdown 1>><<endsilently>> / [[delay 10s|Cups]]\n\n:: Cups / <<countdown 9000>> / [[delay 7s^Alice pours the tea|Spoons]]\n\n:: Spoons / <<countdown 0>> / [delay 2s] / [[On|Two]]")
+	busy("countdown", "", "[chat Alice] / Alice: The kettle<<countdown 2500>>Tea! / <<countdown soon>><<countdown -1>><<countdown 3600001>><<silently>><<countdown 1>><<endsilently>> / [[delay 10s|Cups]]\n\n:: Cups / <<countdown 9000>> / [[delay 7s^Alice pours the tea|Spoons]]\n\n:: Spoons / <<countdown 0>> / [wait 2s] / [[On|Two]]")
 	// an app's end marker is an ordinary line, which a translation changes
 	busy("over_en", "", "[chat Alice] / game_over / The tea is cold / [[On|Two]]")
 	files["busy-over_en.twee.fix.ko.json"] = `{"kind":"translation","fixes":[` + fixLine("T:Start#1", "game_over", "차가 식었다") + "," + fixLine("T:Start#2", "The tea is cold", "게임오버") + "]}"
@@ -414,15 +499,18 @@ func TestWebChatPlays(t *testing.T) {
 	// what bracket lines do instead isn't read in a chat story
 	files["ignored.twee"] = ":: StorySettings\nformat: chat\ndefault speaker: Tom\n\n:: StoryBusy\n[Tom is out]\n\n:: StoryBusyLong\n[Tom is away]\n\n:: StoryWaiting\n[Tom waits]\n\n:: StoryStatus\nHP 3\n\n" +
 		":: StorySpeakers\nalice: Alice\n\n:: StoryExtras\n[[A note|Two]]\n\n:: StoryAfterEnd\nBye\n\n:: Start\n[chat Alice]\nAlice: One<<beat 5s>> two\n<<beat 5s>>\n<<typing 1s>>\n<<slow>>Alice: Slow<<fast>>\n" +
-		"<<img gate.png>>\n<<audio steps.mp3>>\n[delay 50m]\nAlice: So?\n[[On|Two]]\n[[Off|Two]]\n\n:: Two\n[ending Done]\n"
+		"<<img gate.png>>\n<<audio steps.mp3>>\n[wait 50m]\nAlice: So?\n[[On|Two]]\n[[Off|Two]]\n\n:: Two\n[ending Done]\n"
 	for _, l := range langs { // in each language's own words
-		busy("words_"+l.code, "", "[chat Alice] / Alice: Hi / [delay 130m] / [[On|Two]] / [[Off|Two]]")
+		busy("words_"+l.code, "", "[chat Alice] / Alice: Hi / [wait 130m] / [[On|Two]] / [[Off|Two]]")
 	}
 	files["garden_en.twee.fix.fr.json"] = `{"lang":"fr","kind":"translation","fixes":[` + fixLine("T:Start#3", "Alice: Are you awake?", "Alice: Tu dors ?") + "," +
 		fixLine("T:Start#5", "[[I’m here. Are you inside?|inside]]", "[[Dehors ?|inside]]") + "," + fixLine("T:Start#6", "[[It’s probably just the timer|timer]]", "[[Le minuteur|look]]") + "," +
 		fixLine("T:go in#1", "[Alice is in the greenhouse 4m]", "[Alice est dans la serre 4m]") + "," + fixLine("T:look#1", "Alice: [picture greenhouse-lit.png]", "Alice: [picture x.png]") + "," +
 		fixLine("T:look#0", "changed since", "Quoi") + "," + fixLine("T:StoryTitle#0", "Night garden", "Jardin") + "]}"
 	files["garden_en.twee.fix.it.json"] = `{"lang":"it","kind":"translation","base":"fr","fixes":[]}`
+	// a translation of a story that decides in bracket lines, one line of which it would change
+	files["logic_en.twee.fix.fr.json"] = `{"kind":"translation","fixes":[` + fixLine("T:Start#6", "[set mood to very happy]", "[set mood to sad]") + "," + fixLine("T:Start#13", "Alice: $key $trust $half $mood $colour $hue $twin <<print $trust + 1>>", "Alice: Voilà") + "," +
+		fixLine("T:Start#15", "Alice: One", "Alice: Un") + "," + fixLine("T:Start#14", "[if key]", "[if clef]") + "," + fixLine("T:Two#1", "Bob: $trust", "Bob: Confiance") + "]}"
 	files["window_de.json.fix.fr.json"] = `{"kind":"translation","fixes":[` + fixLine("T:#1", "Alice: Who shut the window?", "Alice: Qui a fermé la fenêtre ?") + "," + fixLine("T:named#3", "Bob: A young cat, then.", "Bob: Un jeune chat.") + "]}"
 	writeFiles(t, dir, files)
 	rows := sameChats(t, dir, 12)
@@ -567,11 +655,11 @@ Me: 😀
 Tom: Hi.
 [Alice left]
 [signal lost 90s]
-[delay 1.5s]
-[delay soon]
+[wait 1.5s]
+[wait soon]
 [time 8:00]
 [day ]
-[later 1d]
+[skip 1d]
 [[Yes^Oh yes|Morning]]
 [[😀|Smile]]
 [[Go &amp; see|See]]
@@ -740,10 +828,10 @@ func chatCarry(t *testing.T, c carriedChat) (out []string) {
 // kept variables it had then.
 func TestWebChatCarry(t *testing.T) {
 	const top = ":: StorySettings\nformat: chat\nkept: $found\n\n:: Start\n[chat Alice]\nAlice: Which way?\n"
-	const ways = top + "[[Wait|Gate]]\n[[Wait|Pond]]\n\n:: Gate\nAlice: At the gate.\n[delay 1s]\nAlice: Gate it is.\n[ending Gate]\n\n:: Pond\nAlice: At the pond.\n[delay 1s]\nAlice: Pond it is.\n[ending Pond]\n"
+	const ways = top + "[[Wait|Gate]]\n[[Wait|Pond]]\n\n:: Gate\nAlice: At the gate.\n[wait 1s]\nAlice: Gate it is.\n[ending Gate]\n\n:: Pond\nAlice: At the pond.\n[wait 1s]\nAlice: Pond it is.\n[ending Pond]\n"
 	const days = top + `[day Day 2]
 Alice: Two.
-[delay 1s]
+[wait 1s]
 [day Day 3]
 <<if $found is 1>>Alice: Apples!<<endif>>
 [[Left|Shed]]
@@ -843,3 +931,52 @@ func TestWebNumberFinite(t *testing.T) {
 		}
 	}
 }
+
+// starterStory is the story docs/AUTHORS.md begins with.
+func starterStory(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("starter/greenhouse_en.twee")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// guideStory has each form of [set …] and [if …] that docs/FORMAT.md lists.
+const guideStory = `:: Start
+[group Garden keepers: Alice, Bob]
+[if trust < 1]
+Alice: A number never set is 0.
+[end if]
+[if not has_key]
+Bob: No key yet.
+[end if]
+[set has_key]
+[set trust to 3]
+[set trust + 1]
+[set trust - 2]
+[set pet to "Rose"]
+[if has_key and trust is 2]
+Alice: Come here, $pet!
+[if pet is "Rose"]
+Bob: $pet has the key.
+[else]
+Bob: Who?
+[end if]
+[else if trust > 0]
+Alice: Not this one.
+[else]
+Alice: Nor this.
+[end if]
+[[Go in]]
+[if trust >= 5 or pet is not "Rose"]
+[[Never offered|Go in]]
+[end if]
+
+:: Go in
+[ask cat What is the other's name?]
+[if cat is "Tom"]
+Alice: Hello, $cat.
+[end if]
+[ending Dusk]
+`

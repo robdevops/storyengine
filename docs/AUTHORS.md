@@ -1,75 +1,101 @@
-# Write a chat story
+# Your first story in ten minutes
 
-A short guide for a first story. You need one free program:
-[Twine](https://twinery.org) or [Inky](https://www.inklestudios.com/ink/).
+A chat story is a list of messages, written like a script: `Alice: Are you
+home?`. You need a web browser, and nothing to install.
+
 Every line and setting is in [The chat format](FORMAT.md#the-chat-format).
-
-A finished example is in the repo: [the Twee story](../testdata/night-garden)
+A longer, finished example is in the repo: [in Twee](../testdata/night-garden)
 with its pictures, sounds, skin and German translation, and
-[the same story in ink](../testdata/night-garden-ink).
+[in ink](../testdata/night-garden-ink).
 
-## 1. Write
+## 1. Get the starter story
 
-Each line is a message, `Alice: text`, or a line in square brackets.
+Download this repo (on its page, *Code → Download ZIP*) and unzip it. You
+need two things in it:
 
-**In Twine**, make a story (any story format will do) with these
-passages:
+- `starter`, a folder with a small story: a picture, choices, an IF, a
+  wait and three endings;
+- `web/player.html`, the player.
 
-- `StorySettings`, with one line in it: `format: chat`
-- `Start`:
+Open `player.html` in your browser and drop the `starter` folder on it. The
+story plays.
+
+## 2. Change it
+
+Pick one:
+
+- **Twine**, which shows a story as a map. Open
+  [twinery.org](https://twinery.org) and choose *Use in your browser*, then
+  *Library → Import* and `greenhouse_en.twee`. Double-click a box to edit
+  it.
+- **A text editor**, Notepad for one: open `greenhouse_en.twee`.
+- **[Inky](https://www.inklestudios.com/ink/)**, if you know ink: open
+  `greenhouse.ink`. See [In ink](#in-ink).
+
+Each box of the map, a passage, holds lines like these:
 
 ```
 [chat Alice]
-Alice: Are you home?
-Alice: [picture gate.png]
-[[I am, why?|home]]
-[[I'm still out|out]]
+Alice: There's a light on in the greenhouse. Is that you?
+Alice: [picture greenhouse.png: Look!]
+[[It isn't me]]
+[[I'll look for the key|Key]]
 ```
 
-- `home`:
+- `Alice: …` is a message from Alice, and `Me: …` one from the reader.
+- A line in **single** square brackets does something: opens a chat, shows
+  a picture, waits, ends the story.
+- A line in **double** square brackets is a choice. `[[It isn't me]]` leads
+  to the passage of that name; `[[I'll look for the key|Key]]` leads to
+  `Key`. In Twine, a new choice makes its passage by itself.
+
+The first line of a story is `[chat Alice]` or, for a group,
+`[group Neighbours: Alice, Bob]`.
+
+## 3. Make it remember: IF
+
+The starter's two doors differ by what the reader did before:
 
 ```
-Alice: The gate is open again.
-[delay 25m]
-Alice: Now it's shut. I didn't touch it.
-[ending The gate]
+:: Key
+[set has_key]
+Me: Found it, under the flowerpot.
 ```
 
-- `out`, which can be as short as `[ending Another day]`.
-
-`[[I am, why?|home]]` is a choice: the words on the button, then
-the passage it leads to.
-
-**In Inky**, the same story is:
-
 ```
-# title: The gate
-# format: chat
-[chat Alice]
-Alice: Are you home?
-Alice: [picture gate.png]
-* [I am, why?] -> home
-* [I'm still out] -> out
-
-== home
-Alice: The gate is open again.
-[delay 25m]
-Alice: Now it's shut. I didn't touch it.
-[ending The gate]
--> END
-
-== out
-[ending Another day]
--> END
+:: Greenhouse
+[if has_key]
+Alice: Did the key fit?
+[else]
+Me: It's locked.
+[end if]
 ```
 
-Lines you'll want soon:
+`[set has_key]` remembers; the name is yours to pick, with no spaces. Each
+of these lines stands alone, and each `[if …]` ends with `[end if]`. Choices
+can be in there too. To count instead, `[set trust + 1]` and
+`[if trust > 2]`. The rest is in
+[If: lines shown only sometimes](FORMAT.md#if-lines-shown-only-sometimes).
+
+## 4. Play it
+
+In Twine, use *Build → Export As Twee*, and put the file in the `starter`
+folder in place of `greenhouse_en.twee`. (Twine's own *Play* button doesn't
+know these lines, and shows them as text.) A text editor only needs to save.
+
+Drop the folder on `player.html` again. If a line looks misspelt, it says so:
+*Did you mean [picture …]?* Turn *Delays* off in its settings to test without
+the waits.
+
+That's all of it. The rest of this page is for when you want more.
+
+## More lines
 
 | Line | For |
 |---|---|
 | `[group Neighbours: Alice, Bob]` | A group chat |
 | `[chat Alice]` | Back to a private one |
-| `[delay 25m]` | A wait: `10s`, `25m`, `3h` |
+| `[wait 25m]` | A wait: `10s`, `25m`, `3h` |
 | `[Alice is asleep 8h]` | A wait with a status in your own words |
 | `[Bob is offline]` | A status with no wait |
 | `[voice hum.mp3]`, `[video cat.mp4]`, `[location The gate]` | Other messages |
@@ -79,7 +105,7 @@ Lines you'll want soon:
 | `[profile Alice alice.png: Keeps the garden.]` | Alice's picture and what her profile says, from then on (in the browser). A group can have one too |
 | `[checkpoint The gate]` | A place to go back to from an ending |
 
-- **Busy.** In a private chat, a `[delay …]` of 30 seconds or more shows
+- **Busy.** In a private chat, a `[wait …]` of 30 seconds or more shows
   `[Alice is busy]` by itself. Write `[Alice is busy]` only for a status
   with no wait, or, with a length (`[Alice is busy 25m]`), in a group.
 - **Days are checkpoints.** After an ending, the reader can go back to
@@ -89,20 +115,48 @@ Lines you'll want soon:
   for you]` after 1 hour and after 24. `reminders: 25m, 6h` in the
   settings gives other times, and `reminders: off` none.
 
-Settings go in `StorySettings`, a line each; in ink, each is a tag at the
-top, like `# reminders: off`.
+Settings go in a passage named `StorySettings`, a line each; in ink, each is
+a tag at the top, like `# reminders: off`.
 
-## 2. Export
+## In ink
 
-- **Twine:** *Build → Export As Twee*.
-- **Inky:** *File → Export to JSON*.
+The starter again, a little shorter, as you would write it in Inky. Its first lines have to say `format: chat`:
 
-End the file's name with the story's language: `gate_en.twee` or
-`gate_en.json`.
+```
+# title: The greenhouse
+# format: chat
 
-## 3. Add pictures and sounds
+VAR has_key = false
 
-A story is one Twee or ink file and its media. Give it a folder, with the
+[chat Alice]
+Alice: There's a light on in the greenhouse. Is that you?
+* [It isn't me] -> greenhouse
+* [I'll look for the key] -> key
+
+== key
+~ has_key = true
+Me: Found it, under the flowerpot.
+-> greenhouse
+
+== greenhouse
+[wait 10s]
+{ has_key:
+    Alice: Did the key fit?
+    [ending The hedgehog]
+- else:
+    Me: It's locked.
+    [ending The locked door]
+}
+-> END
+```
+
+The IF is ink's own. Use *File → Export to JSON*, and drop the `.json` file,
+not the `.ink` one.
+
+## Add pictures and sounds
+
+A story is one Twee or ink file and its media. End the file's name with
+the story's language: `gate_en.twee`, `gate_en.json`. Give it a folder, with the
 pictures, sounds, music, videos, fonts and style sheet in one called `media`:
 
 ```
@@ -121,7 +175,7 @@ gate/
   `[music off]` stops it. MP3, up to 20 MB each.
 - Use only what you made, or are allowed to use.
 
-## 4. Choose a look (optional)
+## Choose a look
 
 In the browser, the story can start in one of the player's skins, and
 have its own colours, shapes, fonts and sounds. These are settings too:
@@ -139,20 +193,19 @@ For a story that shouldn't look like a messenger at all, there are
 it in `media` or beside the story, and it is used. [This example](../testdata/field-notes) is a notebook. All of it
 is in [A skin](FORMAT.md#a-skin).
 
-## 5. Try it
+## Check it, and play it elsewhere
 
 - **Check it:** `storyengine check -v gate` lists misspelt lines, missing
   files and passages nobody can reach.
-- **In a browser:** open [`web/player.html`](../web/player.html) from
-  disk and drop the folder, or a `.zip` of it, on it. Turn *Delays* off
-  in its settings to test without the waits. `skip delays: on` in the
-  story's settings does so for everyone: take it out when you're done.
-- **On a website of your own:** see [Put it online](#7-put-it-online).
+- **Without the waits:** turn *Delays* off in the player's settings.
+  `skip delays: on` in the story's settings does so for everyone: take it
+  out when you're done.
+- **On a website of your own:** see [Put it online](#put-it-online).
 - **On Signal, Telegram, Discord or Slack:** put the folder in the bot's
   stories folder ([README](../README.md)), run `storyengine reload`, and
   send the bot `/story`.
 
-## 6. Translate it (optional)
+## Translate it
 
 Either write the whole story again as `gate_de.twee`, in the same folder,
 or add a file of translated lines, `gate_en.twee.fix.de.json`:
@@ -170,7 +223,7 @@ later isn't shown with its old translation. A picture with words in it
 can have its own copy, `gate_de.png`. More is in
 [Translations](FORMAT.md#translations).
 
-## 7. Put it online
+## Put it online
 
 The player can be cut down to one that plays your own story and holds
 nothing for commercial games: about a third of the size. With

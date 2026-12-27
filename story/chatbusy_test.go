@@ -7,10 +7,10 @@ import (
 	"time"
 )
 
-// A [delay] of 30 seconds or more shows that whoever a private chat is
+// A [wait] of 30 seconds or more shows that whoever a private chat is
 // with is busy, unless the story says otherwise or a status has just said it.
 func TestChatBusy(t *testing.T) {
-	for _, c := range []struct{ name, set, lang, body, wait, want string }{ // body's lines are parted by " / ", and WAIT is a [delay] of wait
+	for _, c := range []struct{ name, set, lang, body, wait, want string }{ // body's lines are parted by " / ", and WAIT is a [wait] of wait
 		{"private", "", "", "[chat Alice] / Alice: Hi / WAIT", "30s", "[Alice is busy]"},
 		{"nobody spoke yet", "", "", "[chat Alice] / WAIT", "2h", "[Alice is busy]"},
 		{"the reader spoke last", "", "", "[chat Alice] / Alice: Hi / Me: Yo / WAIT", "2h", "[Alice is busy]"},
@@ -29,7 +29,7 @@ func TestChatBusy(t *testing.T) {
 		{"German", "", "de", "[chat Alice] / Alice: Hi / WAIT", "2h", "[Alice ist beschäftigt]"},
 		{"a language with no words", "", "xx", "[chat Alice] / Alice: Hi / WAIT", "2h", ""},
 	} {
-		st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n"+c.set+"\n\n:: Start\n"+strings.NewReplacer(" / ", "\n", "WAIT", "[delay "+c.wait+"]").Replace(c.body)+"\n\n:: Two\n[ending Done]\n"), "x")
+		st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n"+c.set+"\n\n:: Start\n"+strings.NewReplacer(" / ", "\n", "WAIT", "[wait "+c.wait+"]").Replace(c.body)+"\n\n:: Two\n[ending Done]\n"), "x")
 		if err != nil {
 			t.Fatal(err)
 		}
