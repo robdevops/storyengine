@@ -23,9 +23,9 @@
 .top .lead{color:#d5def3;font-size:20px;margin-top:18px}
 .hero :focus-visible{outline-color:#fff}
 .f{transform-box:fill-box;transform-origin:50% 100%}
-@media(prefers-reduced-motion:no-preference){.f1{animation:sway 3.400s ease-in-out infinite}.f2{animation:sway 2.600s ease-in-out -1s infinite reverse}.f3{animation:sway 2.100s ease-in-out -.5s infinite}.steam{animation:steam 4s ease-in-out infinite}.glow{animation:glow 5s ease-in-out infinite}.spark{animation:spark 6s linear infinite}.spark:nth-child(2){animation-delay:-1.500s}.spark:nth-child(3){animation-delay:-3s}.spark:nth-child(4){animation-delay:-4.500s}}
+@media(prefers-reduced-motion:no-preference){.f1{animation:sway 3.400s ease-in-out infinite}.f2{animation:sway 2.600s ease-in-out -1s infinite reverse}.f3{animation:sway 2.100s ease-in-out -.5s infinite}.steam{stroke-dasharray:1 3;animation:steam 4s ease-in-out infinite both}.steam+.steam{animation-delay:.700s}.glow{animation:glow 5s ease-in-out infinite}.spark{animation:spark 6s linear infinite}.spark:nth-child(2){animation-delay:-1.500s}.spark:nth-child(3){animation-delay:-3s}.spark:nth-child(4){animation-delay:-4.500s}}
 @keyframes sway{0%,100%{transform:none}30%{transform:scale(.97,1.050) skewX(2deg)}65%{transform:scale(1.030,.95) skewX(-2deg)}}
-@keyframes steam{0%,100%{opacity:.15}50%{opacity:.6}}
+@keyframes steam{0%{stroke-dashoffset:1;opacity:0}4%{stroke-dashoffset:.99;opacity:.6}45%{stroke-dashoffset:0;opacity:.6}86%{stroke-dashoffset:-.99;opacity:.5}90%,100%{stroke-dashoffset:-1;opacity:0}}
 @keyframes glow{0%,100%{opacity:.85}40%{opacity:1}65%{opacity:.9}80%{opacity:1}}
 @keyframes spark{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(12px,-60px)}}
 .phone{position:relative;background:#0a1022;border-radius:44px;padding:11px;box-shadow:0 0 0 2px #e79a5a99,0 0 70px #ff9d4a59}
@@ -67,7 +67,7 @@ td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-c
 <g class="fire"><ellipse class="glow" cx="560" cy="690" rx="330" ry="175" fill="url(#g)"/>
 <g transform="translate(560 716)">
 <path stroke="#4a2f22" stroke-width="26" stroke-linecap="round" d="M-196 4H-118"/><path stroke="#6b4530" stroke-width="7" stroke-linecap="round" d="M-194-4H-122"/><ellipse cx="-112" cy="4" rx="8" ry="13" fill="#c99462"/><ellipse cx="-112" cy="4" rx="4" ry="7" fill="#a87447"/>
-<path fill="#5a3b2a" d="M118-6H158V18C146 23 130 23 118 18Z"/><ellipse cx="138" cy="-6" rx="20" ry="6" fill="#c99462"/><path fill="#e9eefb" d="M130-24H146V-9C146-5 130-5 130-9Z"/><path fill="none" stroke="#e9eefb" stroke-width="3" d="M146-20C154-21 154-11 146-12"/><path class="steam" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".5" d="M135-30C131-36 139-40 135-47M142-30C138-36 146-40 142-47"/>
+<path fill="#5a3b2a" d="M118-6H158V18C146 23 130 23 118 18Z"/><ellipse cx="138" cy="-6" rx="20" ry="6" fill="#c99462"/><path fill="#e9eefb" d="M130-24H146V-9C146-5 130-5 130-9Z"/><path fill="none" stroke="#e9eefb" stroke-width="3" d="M146-20C154-21 154-11 146-12"/><path class="steam" pathLength="1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".5" d="M135-30C131-36 139-40 135-47"/><path class="steam" pathLength="1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".5" d="M142-30C138-36 146-40 142-47"/>
 <ellipse cx="-52" cy="-2" rx="15" ry="9" fill="#5b4a52"/><ellipse cx="-22" cy="-8" rx="15" ry="8" fill="#5b4a52"/><ellipse cx="12" cy="-9" rx="15" ry="8" fill="#65525a"/><ellipse cx="44" cy="-4" rx="15" ry="9" fill="#5b4a52"/>
 <path stroke="#5f3b26" stroke-width="13" stroke-linecap="round" d="M-46 4 40-16M46 4-40-16"/><path stroke="#ff9a4a" stroke-width="4" stroke-linecap="round" d="M-20-3 22-13M20-3-22-13"/>
 <path class="f f1" fill="#ee7d35" d="M0 0C-44 0-56-30-48-56-44-70-34-76-32-94-20-86-16-76-16-66-8-82-6-104 4-124 10-100 34-84 36-62 40-68 42-74 42-82 54-62 56-40 50-26 44-8 24 0 0 0Z"/>
