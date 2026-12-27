@@ -151,7 +151,7 @@ Me: Found it, in my left boot.
 -> food_tent
 
 == food_tent
-[wait 10s]
+[wait 5m]
 { has_torch:
     Alice: Did the torch help?
     [ending The marmot]

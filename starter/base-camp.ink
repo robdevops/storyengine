@@ -22,7 +22,7 @@ Alice: Good. Mind the guy ropes.
 * [I'm staying in my tent] -> bed
 
 == food_tent
-[wait 10s]
+[wait 5m]
 { has_torch:
     Alice: Did the torch help?
     Me: Yes. It's a marmot, sitting on the lantern.

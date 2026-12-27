@@ -28,7 +28,7 @@ Alice: Good. Mind the guy ropes.
 [[I'm staying in my tent|Bed]]
 
 :: Food tent {"position":"300,400","size":"100,100"}
-[wait 10s]
+[wait 5m]
 [if has_torch]
 Alice: Did the torch help?
 Me: Yes. It's a marmot, sitting on the lantern.
