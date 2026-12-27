@@ -1,3 +1,4 @@
 /storyengine
 playthrough-results.json
 __pycache__/
+.claude/worktrees/
