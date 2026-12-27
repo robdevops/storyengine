@@ -38,9 +38,10 @@ Formats → Add*, with this address, then choose *Use As Default Story Format*:
 https://campfires.ink/campfire.js
 ```
 
-For a story you imported, pick it under *Story → Details* too. *Play* then
-opens the story in a new tab. Twine doesn't have its pictures and sounds:
-drop the story's `media` folder on that tab, once.
+For a story you imported or had already begun, pick it under *Story →
+Details* too. Until then, the buttons above a passage are another format's.
+*Play* then opens the story in a new tab. Twine doesn't have its pictures and
+sounds: drop the story's `media` folder on that tab, once.
 [More about it](../web/README.md#a-story-format-for-twine).
 
 Each box of the map, a passage, holds lines like these:
