@@ -120,6 +120,45 @@ console.log(JSON.stringify({ names: all.map((a) => a.name).sort(), to: $.call(S,
 	}
 }
 
+// TestWebNetWhole: a line the story has gone on to but not shown yet is
+// kept when the game saves as a variable changes, and a game that saves
+// at any other time plays as it would by itself.
+func TestWebNetWhole(t *testing.T) {
+	var got map[string]any
+	webNet(t, `
+const play = (early, on) => { // a story of six lines, whose place changes before the third and the fifth
+  const LINES = ["one", "two", "three", "four", "five", "six"], S = "Ink.Runtime.Story", A = "Ink.Runtime.StoryState", types = { [S]: [], [A]: [] };
+  const add = (t, n, k, f) => { const m = { n, gen: 0, pt: Array(k) }; m.f = (...x) => { m.f = f; return m.f(...x); }; types[t].push(m); return m; }; // (made on its first call, as compiled ones are)
+  const story = { st: { at: 0, place: 0 } }; let file = "", points = [], due = false;
+  const save = (point) => { file = json.f(story.st); if (point) points.push(file); };
+  const state = add(S, "get_state", 0, (s) => s.st), copy = add(A, "Copy", 0, (st) => ({ ...st })), json = add(A, "ToJson", 0, (st) => JSON.stringify(st)), load = add(A, "LoadJson", 1, (st, x) => { Object.assign(st, JSON.parse(x)); });
+  const tell = add(S, "VariableStateDidChangeEvent", 2, () => { if (early) save(true); else due = true; });
+  const next = add(S, "Continue", 0, (s) => { const st = state.f(s), n = st.at++; if (n === 2 || n === 4) { st.place++; tell.f(s, "place", st.place); } return LINES[n]; });
+  add(S, "ChooseChoiceIndex", 1, () => {});
+  const $ = { named: (n) => ({ methods: () => types[n] || [] }) }, took = on ? netWhole($) : null;
+  save(); const seen = [];
+  while (story.st.at < 6) {
+    let line = next.f(story); load.f(story.st, file); due = false; // (left before the line is shown, and opened again)
+    if (story.st.at === 6) break;
+    line = next.f(story); seen.push(line); save(due); due = false;
+  }
+  return { took, seen: seen.join(" "), points: points.map((p) => JSON.parse(p).at).join() };
+};
+const none = netWhole({ named: () => ({ methods: () => [] }) });
+console.log(JSON.stringify({ none, was: play(true, false), early: play(true, true), late: play(false, true), bare: play(false, false) }));`, &got)
+	all := "one two three four five six"
+	want := map[string]any{
+		"none":  false,
+		"was":   map[string]any{"took": nil, "seen": "one two four six", "points": "3,5"},
+		"early": map[string]any{"took": true, "seen": all, "points": "3,5"},
+		"late":  map[string]any{"took": true, "seen": all, "points": "3,5"},
+		"bare":  map[string]any{"took": nil, "seen": all, "points": "3,5"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
 // TestWebNetText: a MonoGame game's numbers are written, and its patterns
 // matched, as .NET 8 does it.
 func TestWebNetText(t *testing.T) {

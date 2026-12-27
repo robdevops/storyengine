@@ -15417,6 +15417,29 @@ function netGame(env, O) {
   return O;
 }
 
+// Mends saves made mid-line. ink reports a changed variable from inside Continue(), when its state is already past a
+// line that the page has yet to show; a game saving in that observer would, once reopened, skip the line (and any others
+// it had read ahead for notifications). Such an observer is stopped at its save and run anew after the line is shown,
+// at the game's next save. LoadJson drops it instead, since the line then replays. Saves made elsewhere pass untouched.
+function netWhole($) {
+  const find = (t, n, k) => $.named(t).methods().find((m) => m.n === n && !m.gen && m.pt.length === k), S = "Ink.Runtime.Story", A = "Ink.Runtime.StoryState";
+  let next, tell, choose, save, load, copy, state;
+  try { next = find(S, "Continue", 0); tell = find(S, "VariableStateDidChangeEvent", 2); choose = find(S, "ChooseChoiceIndex", 1); state = find(S, "get_state", 0); save = find(A, "ToJson", 0); load = find(A, "LoadJson", 1); copy = find(A, "Copy", 0); } catch (e) { return false; }
+  if (![next, tell, choose, save, load, copy, state].every(Boolean)) return false;
+  const LATER = new Error("mid-line save"); let held = [], inside = 0, redo = null;
+  const wrap = (m, f) => { let g = m.f; Object.defineProperty(m, "f", { get: () => w, set: (x) => { g = x; } }); const w = (...a) => f((...b) => g(...b), ...a); }; // (the first call compiles it, setting f)
+  const again = () => { const l = held; held = []; for (const h of l) { redo = h; try { tell.f(...h.a); } finally { redo = null; } } };
+  wrap(next, (f, s) => {
+    for (const h of held) if (!h.at) h.at = copy.f(state.f(h.a[0])); // (passed without saving: a catch-up)
+    inside++; try { return f(s); } finally { inside--; }
+  });
+  wrap(tell, (f, ...a) => { try { return f(...a); } catch (e) { if (e !== LATER) throw e; held.push({ a, at: null }); } });
+  wrap(choose, (f, ...a) => { if (!inside) again(); return f(...a); });
+  wrap(save, (f, st) => { if (redo) return f(redo.at || st); if (inside) throw LATER; again(); return f(st); });
+  wrap(load, (f, ...a) => { held = []; return f(...a); });
+  return true;
+}
+
 /* GAMES] */
 /* ---------- a translation file (docs/FORMAT.md, fix files), put into the game's story and strings as fixink.go does ---------- */
 // The first 16 hex digits of the SHA-256 of a text's UTF-8. (crypto.subtle is not there on every page, nor at once.)
@@ -15833,7 +15856,7 @@ function netStart(lang) {
   // the game's program: the package's assembly made with the framework, and the story runtime it uses
   const all = netAssemblies(netRead(code.blob)).map((f) => { try { return new CLR.Asm(f()); } catch (e) { return null; } }).filter(Boolean), ref = (a, re) => a.refs.some((r) => re.test(r.name || r));
   const prog = all.filter((a) => ref(a, /^MonoGame\.Framework$/) && !/^MonoGame\./.test(a.name)), own = [...prog, ...all.filter((a) => /^ink-engine/.test(a.name) && prog.some((q) => ref(q, new RegExp("^" + a.name + "$"))))];
-  const $n = NET.$ = netRun(own, O); $n.own = () => prog.flatMap((a) => [...a.types.keys()]).filter((n) => n !== "<Module>" && !/`/.test(n)); $n.onfault = (e) => { console.error(e); };
+  const $n = NET.$ = netRun(own, O); $n.own = () => prog.flatMap((a) => [...a.types.keys()]).filter((n) => n !== "<Module>" && !/`/.test(n)); $n.onfault = (e) => { console.error(e); }; netWhole($n);
   const A = NET.A = $n.own().find((n) => { for (let t = $n.named(n).base; t; t = t.base) if (t.name === "Microsoft.Xna.Framework.AndroidGameActivity") return true; return false; });
   if (!A) { netStop(); throw new Error("The player cannot run this game's program."); }
   NET.on = true; NET.shown = true;
