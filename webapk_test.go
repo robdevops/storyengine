@@ -340,14 +340,15 @@ func TestAppPage(t *testing.T) {
   const make = async () => { await new Promise((r) => { const o = new MutationObserver(() => { if (!now.busy && !$("make").disabled) { o.disconnect(); r(); } }); o.observe($("make"), { attributes: true }); $("make").click(); }); if (text("made")) throw new Error(text("made")); };
   const key = async () => (await fetch($("saveKey").href)).text(), id = (k) => apkbuild.readKey(k).id;
   await setStory([f("gate/gate_en.twee", twee("The gate"))]);
-  await make(); const first = await key();
-  $("name").value = "Our gate"; changed(); await make(); got.again = id(await key()) === id(first) && !$("doneKey").hidden;
-  await setStory([f("b/bell_en.twee", twee("The bell"))]); await make(); got.other = id(await key()) !== id(first);
+  await make(); const first = await key(); got.held = !$("saveApp").href && !$("wait").hidden;
+  $("saveKey").click(); got.free = $("saveApp").href.startsWith("blob:") && $("wait").hidden;
+  $("name").value = "Our gate"; changed(); await make(); got.again = id(await key()) === id(first) && !$("doneKey").hidden && !!$("saveApp").href;
+  await setStory([f("b/bell_en.twee", twee("The bell"))]); await make(); got.other = id(await key()) !== id(first) && !$("saveApp").href;
   document.querySelector("[value=update]").click(); got.lost = text("iconLost") !== "";
   now.key = first; changed(); got.file = text("placeLost");
   await setStory([f("gate/gate_en.twee", twee("A gate"))]); got.title = text("placeLost");
   await setStory([f("gate/gate_de.twee", twee("Das Tor")), f("gate/gate_en.twee", twee("The gate")), f("gate/icon.png", now.icon)]);
-  got.kept = text("placeLost"); got.icon = text("iconLost"); await make(); got.up = $("doneKey").hidden;
+  got.kept = text("placeLost"); got.icon = text("iconLost"); await make(); got.up = $("doneKey").hidden && !!$("saveApp").href;
   const png = now.icon.slice();
   await setStory([f("gate/gate.twee", twee("The gate", "Alice: [picture a.webp: A]\nAlice: [picture b.png: B]\nAlice: [picture c.png: C]\n")), f("gate/media/b.png", png, new Uint8Array(2097152))]); got.said = [...$("story").querySelectorAll("li")].map((l) => l.textContent);
   const z = await fetch("../starter/story.zip"); await setStory([{ file: new File([await z.blob()], "s.zip"), path: "s.zip" }]); got.zip = text("iconLost") !== "";
@@ -359,9 +360,9 @@ func TestAppPage(t *testing.T) {
 	}
 	files := http.FileServer(http.Dir(out))
 	var got struct {
-		Error, File, Title, Kept, Icon, Race string
-		Again, Other, Lost, Up, Zip          bool
-		Said                                 []string
+		Error, File, Title, Kept, Icon, Race    string
+		Again, Other, Lost, Up, Zip, Held, Free bool
+		Said                                    []string
 	}
 	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
@@ -372,6 +373,9 @@ func TestAppPage(t *testing.T) {
 	}), &got)
 	if got.Error != "" {
 		t.Fatal(got.Error)
+	}
+	if !got.Held || !got.Free {
+		t.Errorf("the app waits for its key file: %v; and is there once that is saved: %v", got.Held, got.Free)
 	}
 	if !got.Again || !got.Other {
 		t.Errorf("the same story made again has the same app: %v; another story has another: %v", got.Again, got.Other)

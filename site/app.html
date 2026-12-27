@@ -45,7 +45,7 @@ fieldset{border:0;padding:0;margin:12px 0 0;display:grid;gap:10px}
 .home p{margin-top:130px;font-size:14px;color:#e8edfb}
 #make{font-size:17px;min-height:54px;padding:0 28px;border-radius:27px;background:var(--fire);color:#26120a}#make:hover{background:#ffa157}#make:disabled{background:var(--line);color:var(--soft);cursor:default}
 .done{margin-top:22px;border:1px solid var(--line);border-radius:18px;background:var(--code);padding:22px;display:grid;gap:20px}
-.done h3{font-size:20px}.done .btn{margin-top:12px}
+.done h3{font-size:20px}.done .btn{margin-top:12px}.done .btn[aria-disabled]{background:var(--line);color:var(--soft);cursor:default}
 .more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px clamp(28px,5vw,72px);margin-top:30px!important}.more p{margin-top:6px}
 dialog{border:0;border-radius:18px;padding:24px;background:var(--bg);color:var(--ink);max-width:min(440px,90vw)}dialog::backdrop{background:#0a1022b3}dialog .pick{justify-content:start}
 [hidden]{display:none!important}
@@ -94,7 +94,7 @@ dialog{border:0;border-radius:18px;padding:24px;background:var(--bg);color:var(-
 <div class="said" id="made" role="status"></div>
 <div class="done" id="done" hidden>
 <div id="doneKey"><h3>First, save the key file</h3><p>Keep it somewhere safe and private. If you lose it, you can't update this app: your readers would have to remove it and lose their place.</p><a class="btn" id="saveKey">Save the key file</a></div>
-<div><h3 id="doneApp">Then save the app</h3><p id="size" class="soft"></p><a class="btn" id="saveApp">Save the app</a></div>
+<div><h3 id="doneApp">Then save the app</h3><p id="size" class="soft"></p><p id="wait" class="soft">Save the key file first.</p><a class="btn" id="saveApp" role="link">Save the app</a></div>
 </div></li>
 </ol>
 <div class="home" aria-hidden="true"><img id="homeIcon" alt=""><b id="homeName">My story</b><p>On a phone's home screen</p></div>
@@ -217,6 +217,9 @@ $("key").addEventListener("change", async (e) => {
 
 let base = null; // the ready-made app, fetched once
 const save = (a, data, type, name) => { URL.revokeObjectURL(a.href); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; };
+// the app waits for its key file to be saved, as there is no other copy of the key
+function lockApp(yes) { const a = $("saveApp"); if (yes) { a.dataset.href = a.href; a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } else { if (!a.href) a.href = a.dataset.href; a.removeAttribute("aria-disabled"); } $("wait").hidden = !yes; }
+$("saveKey").addEventListener("click", () => { now.made.saved = true; lockApp(false); });
 $("make").addEventListener("click", async () => {
   const name = $("name").value.trim(), up = update(), { turn, story, title, told, icon, key } = now;
   const old = up ? key : now.made && now.made.title === title ? now.made.key : "";
@@ -232,8 +235,8 @@ $("make").addEventListener("click", async () => {
     if (turn !== now.turn || name !== $("name").value.trim() || icon !== now.icon || up !== update() || (up && key !== now.key)) throw new Error("Something was changed meanwhile. Make the app again.");
     const file = name.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, "-").replace(/^[-.]+|[-.]+$/g, "").toLowerCase() || "app";
     save($("saveApp"), r.apk, "application/vnd.android.package-archive", file + ".apk");
-    if (!up) { now.made = { title, key: r.keyFile }; save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt"); }
-    $("doneKey").hidden = up; $("doneApp").textContent = up ? "Save the app" : "Then save the app"; $("size").textContent = `${file}.apk, ${(r.apk.length / 1e6).toFixed(1)} MB`;
+    if (!up) { if (!old) now.made = { title, key: r.keyFile, saved: false }; save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt"); }
+    $("doneKey").hidden = up; $("doneApp").textContent = up ? "Save the app" : "Then save the app"; lockApp(!up && !now.made.saved); $("size").textContent = `${file}.apk, ${(r.apk.length / 1e6).toFixed(1)} MB`;
     say("made", ""); $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" });
   } catch (e) { say("made", e.message || String(e), [], true); }
   now.busy = false; ready();
