@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds the Android app: the web player, and STORY_FOLDER as its default story (none: the example night-garden; -: no
-# story, so that the app opens with the player's file picker). With RELEASE=1 the build is left unsigned, for
+# story, so that the app opens with the player's file picker). An app with a story of its own leaves out the player's
+# parts for commercial games (scripts/storyonly.js); ALL_GAMES=1 keeps them. With RELEASE=1 the build is left unsigned, for
 # .github/workflows/nightly.yml to sign; else it is a test build, signed with this computer's own test key. Needs
 # Node 22, a JDK 21 and ANDROID_HOME. APP_NAME and APP_ID are the app's name and id, if not campfire engine's. See README.md.
 set -eu
@@ -27,7 +28,12 @@ licences=build/licences.html
   cat node_modules/xcode/LICENSE # (a tool of Capacitor's under the same licence, whole)
   echo '</script><script src="app.js"></script>'
 } > $licences
-sed "/^<script>\$/e cat $licences" ../web/player.html > build/www/index.html
+page=../web/player.html
+if [ "$story" != - ] && [ -z "${ALL_GAMES:-}" ]; then
+  page=build/player.html
+  node ../scripts/storyonly.js ../web/player.html > $page
+fi
+sed "/^<script>\$/e cat $licences" $page > build/www/index.html
 [ "$story" = - ] || jar -c -M -f build/www/default.zip -C "$story" .
 
 # the project is made anew, from Capacitor's template and the files in android/

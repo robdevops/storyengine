@@ -147,6 +147,7 @@ is in [A skin](FORMAT.md#a-skin).
   disk and drop the folder, or a `.zip` of it, on it. Turn *Delays* off
   in its settings to test without the waits. `skip delays: on` in the
   story's settings does so for everyone: take it out when you're done.
+- **On a website of your own:** see [Put it online](#7-put-it-online).
 - **On Signal, Telegram, Discord or Slack:** put the folder in the bot's
   stories folder ([README](../README.md)), run `storyengine reload`, and
   send the bot `/story`.
@@ -168,3 +169,21 @@ gate_en.twee.fix.de.json`, which fills in `en`, so that a line you change
 later isn't shown with its old translation. A picture with words in it
 can have its own copy, `gate_de.png`. More is in
 [Translations](FORMAT.md#translations).
+
+## 7. Put it online
+
+The player can be cut down to one that plays your own story and holds
+nothing for commercial games: about a third of the size. With
+[Node](https://nodejs.org), in a copy of this repo:
+
+```sh
+node scripts/storyonly.js web/player.html > index.html
+```
+
+Zip your story's folder as `story.zip`, and put both files in one folder of
+any web host. The page opens on your story, and offers no other. Without a
+`story.zip` it asks for a story, as the whole player does.
+
+To make it an Android app instead, see
+[campfire engine for Android](../mobile/README.md), which cuts the player
+down by itself.

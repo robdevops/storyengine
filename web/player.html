@@ -15,6 +15,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<!-- [GAMES -->
 <!--
   campfire engine: plays a chat-style story game in the browser from the game's
   own package. Nothing game-specific is built in. Everything (the engine,
@@ -52,6 +53,7 @@
     *.json                 a fan translation, dropped with the package or added later (optional)
   The package is unpacked in the browser.
 -->
+<!-- GAMES] -->
 <style>
 :root {
   --bg: #0c0e13;
@@ -174,6 +176,7 @@ header .status { font-size: 12px; color: var(--muted); white-space: nowrap; over
 .toast { background: #3a1d22; color: #ffd7d9; border: 1px solid #6b2a31; border-radius: 10px; padding: 9px 12px; font-size: 13px; line-height: 1.35; pointer-events: auto; word-break: break-word; }
 .toast.info { background: #1d2a3a; color: #d7e6ff; border-color: #2c4566; }
 
+/* [GAMES */
 /* ---------- the app's look (a Twee game whose package has one; drawn from its resources) ---------- */
 body.skin #start { background-size: contain; background-color: #000; }
 body.skin #app { background: #000; }
@@ -347,6 +350,7 @@ body.scn #chat, body.scn #live { display: block; }
 @keyframes uniDot { 0%, 60%, 100% { opacity: .35; } 30% { opacity: 1; } }
 @keyframes scn-dot { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
 @keyframes scn-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
+/* GAMES] */
 </style>
 <style id="skinCss"></style>
 <style id="csCss">
@@ -1037,16 +1041,28 @@ body.scn #chat, body.scn #live { display: block; }
 <div id="start" hidden>
   <div class="card">
     <h1>campfire engine</h1>
+<!-- [GAMES -->
     <p>Plays a chat-style story game from the game's own package. Drop in the game's Android package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b> or <b>.apkm</b>), or a <b>.zip</b> of its split APKs, or its iPhone package (<b>.ipa</b>). Or drop a story of your own: a Twee file (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>), or a chat story, from Twine or Inky, with its folder of pictures and sounds.</p>
     <div class="drop" id="drop">
       <strong>Drop the game's package here</strong>
       <p>The package's story, for each language <code>XX</code>: a Twee story, <code>StoryData_XX.txt</code>, or <code>engine.js</code> with <code>waypoints_XX.json</code> and <code>categories_XX.json</code>. Used if present: the strings files, <code>styles.json</code>, fonts, music, images, and the app's own code and resources, for its look. A story file of your own ending <code>_XX</code> is that language's. A game made with MonoGame runs from its own program, <code>libassemblies</code>, and its <code>Content</code> folder; a fan translation of one (<code>.json</code>) is dropped with the package or added later.</p>
+<!-- GAMES] -->
+<!-- [STORY-ONLY
+    <p>Plays an interactive story: a Twee file (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>), or a chat story from Twine or Inky, with its folder of pictures and sounds.</p>
+    <div class="drop" id="drop">
+      <strong>Drop a story here</strong>
+      <p>Its files, its folder, or a <b>.zip</b> of the folder. A file ending <code>_XX</code> is the story in language <code>XX</code>.</p>
+STORY-ONLY] -->
       <div class="btns">
+<!-- [GAMES -->
         <label class="btn primary" for="pickArchive">Choose .apk / .ipa / .zip</label>
+<!-- GAMES] -->
         <label class="btn" for="pickFiles">Choose story files</label>
         <label class="btn" for="pickFolder">Choose a story folder</label>
       </div>
+<!-- [GAMES -->
       <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks,.apkm,.obb,.ipa,.json" multiple hidden>
+<!-- GAMES] -->
       <input type="file" id="pickFiles" accept=".twee,.tw,.txt,.json,.zip,.png,.jpg,.jpeg,.mp3,.mp4,.woff2,.woff,.ttf,.otf,.css" multiple hidden>
       <input type="file" id="pickFolder" webkitdirectory hidden>
     </div>
@@ -1266,8 +1282,11 @@ const MIME = { mp3: 'audio/mpeg', ogg: 'audio/ogg', oga: 'audio/ogg', m4a: 'audi
 const AUDIO = ['mp3', 'ogg', 'oga', 'm4a', 'aac', 'wav'];
 const IMAGE = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
 const FONT = ['ttf', 'otf', 'woff', 'woff2'];
-const ARCHIVE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb'];
-const PACKAGE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb', 'ipa']; // a game's package, as dropped: an .obb is an APK's expansion file
+const ARCHIVE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb']; // GAMES
+const PACKAGE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb', 'ipa']; // a game's package, as dropped: an .obb is an APK's expansion file // GAMES
+/* [STORY-ONLY
+const PACKAGE = [];
+STORY-ONLY] */
 const TWEE = ['twee', 'tw', 'txt']; // an author's story file, as dropped
 
 /* Native names of languages, for the language menu (codes as used in file names). */
@@ -1370,7 +1389,7 @@ async function zipRaw(entry) {
 }
 // A deflated entry's bytes unpacked, as a stream.
 async function inflated(entry) {
-  if (typeof DecompressionStream !== 'function') throw new Error('this browser cannot unzip (no DecompressionStream); open the package in a current browser');
+  if (typeof DecompressionStream !== 'function') throw new Error('this browser cannot unzip (no DecompressionStream): open it in a current one');
   return (await zipRaw(entry)).stream().pipeThrough(new DecompressionStream('deflate-raw'));
 }
 async function extractZip(entry) {
@@ -1386,6 +1405,7 @@ async function extractZip(entry) {
 /* ======================================================================
    Gathering the files the user dropped / picked
    ====================================================================== */
+/* [GAMES */
 // An iPhone package's files by the names an Android package of the same game gives them, as the bot's
 // (ipaView in ipa.go): a file of its app's folder, Payload/NAME.app/, is one of assets/. A file left
 // out has none; null for a package of another kind.
@@ -1576,11 +1596,13 @@ function classify(lname) {
 
 // The name an author's Twee file is read by: storydata_XX.txt if its name ends in a language, _XX or .XX,
 // else storydata.txt (one language).
+/* GAMES] */
 function authorTwee(bn) {
   const m = /[_.]([a-z]{2})$/i.exec(stemOf(bn));
   return m && LANG_NAMES[m[1].toLowerCase()] ? 'storydata_' + m[1].toLowerCase() + '.txt' : 'storydata.txt';
 }
 
+/* [GAMES */
 async function gather(list, progress) {
   // list: [{file, path}] -> candidates [{name, path, size, cls, get(), pkg}], pkg naming the archive a file is in.
   // Only a game's package is read, and an author's Twee story file.
@@ -2278,7 +2300,7 @@ async function foot(file, im) {
   return n < bm.height / 3 ? n * im.sc : 0;
 }
 // Whether a text of colour c can't be read on the picture in file
-async function hidden(c, file) {
+async function hiddenBy(c, file) {
   const cv = document.createElement("canvas"), g = cv.getContext("2d");
   cv.width = cv.height = 1;
   g.fillRect(0, 0, 1, 1);
@@ -2471,13 +2493,13 @@ async function readPhoneSkin(all, mach, progress) {
   const first = T.left.items.find((x) => x.text);
   // (a line its background hides: the code writes it, in a colour of its own, here the player's; and in
   // the fonts it names, if not the layout's)
-  for (const R of all.some((c) => c.cls === "styles") ? [] : [T.left, T.right, T.none]) for (const x of R && !R.items.some((y) => y.pic != null) ? R.items : []) if (await hidden(x.colour, images[S.back[0].pic].blob)) {
+  for (const R of all.some((c) => c.cls === "styles") ? [] : [T.left, T.right, T.none]) for (const x of R && !R.items.some((y) => y.pic != null) ? R.items : []) if (await hiddenBy(x.colour, images[S.back[0].pic].blob)) {
     const said = new TextDecoder("latin1").decode(await bytes(mach)), names = mine.filter((c) => c.cls === "font").map((c) => c.path.replace(/^.*\/|\.\w+$/g, "")), its = names.find((f) => said.includes(f));
     x.colour = null; x.align = 0;
     const f = its && !said.includes(fonts[x.font]) && names.find((y) => y === its.replace(/-.*/, "") || y === its.replace(/-.*/, "-Regular"));
     if (f) x.font = fonts.includes(f) ? fonts.indexOf(f) : fonts.push(f) - 1;
   }
-  for (const x of [...T.choice.items, ...T.end.items]) if (x.text && x.pic != null && await hidden(x.colour, images[x.pic].blob)) x.colour = null;
+  for (const x of [...T.choice.items, ...T.end.items]) if (x.text && x.pic != null && await hiddenBy(x.colour, images[x.pic].blob)) x.colour = null;
   // (how far up the frame before the list hides it: its picture's part at the bottom that can't be seen through)
   for (const it of S.front) if (it.y[1][0] === 1 && !it.y[0][0] && at.y[1][0] === 1) S.foot = Math.max(0, await foot(images[it.pic].blob, imgs[it.pic]) + at.y[1][1] - it.y[1][1]);
   skin.text = { size: first ? first.size : 14, colour: first && first.colour };
@@ -2489,6 +2511,18 @@ async function readPhoneSkin(all, mach, progress) {
   return { skin, images };
 }
 
+/* GAMES] */
+/* [STORY-ONLY
+// The author's Twee story files among those dropped: [{name, path, get()}].
+async function gather(list) {
+  return list.filter((it) => TWEE.includes(extOf(it.file.name))).map((it) => { const bn = baseName(it.file.name); return { name: authorTwee(bn), path: bn, get: copyOf(it.file) }; });
+}
+async function selectFiles(cands) {
+  const files = new Map();
+  for (const c of cands) files.set(c.name, { name: c.name, path: c.path, blob: await c.get() });
+  return files;
+}
+STORY-ONLY] */
 // Twee stories by language: storydata_XX.txt, or storydata.txt alone as "default".
 function tweeLangs(files) {
   const out = [];
@@ -2497,6 +2531,7 @@ function tweeLangs(files) {
   return out.sort();
 }
 const tweeFile = (lang) => (lang === 'default' ? 'storydata.txt' : 'storydata_' + lang + '.txt');
+/* [GAMES */
 function validate(files) {
   const missing = [];
   if ([...files.keys()].some((n) => SCN_STORY.test(n))) {
@@ -2523,6 +2558,13 @@ function validate(files) {
   const partial = wl.filter((l) => !langs.includes(l));
   return { missing, langs, partial };
 }
+/* GAMES] */
+/* [STORY-ONLY
+function validate(files) {
+  const langs = tweeLangs(files);
+  return { missing: langs.length ? [] : ['the story: a Twee file'], langs, partial: [], twee: true };
+}
+STORY-ONLY] */
 
 async function filesFromDataTransfer(dt) {
   // the files dropped, and what is in a folder dropped, marked folder
@@ -2625,8 +2667,9 @@ const S = (key) => {
 };
 
 /* ======================================================================
-   Engine loading (the original engine.js, unmodified)
+   Loading the story and its engine
    ====================================================================== */
+/* [GAMES */
 window.native_logger = {
   info: function () {},
   warn: function () { G.warnings.push(Array.prototype.map.call(arguments, String).join(' ').slice(0, 300)); if (G.warnings.length > 40) G.warnings.shift(); },
@@ -2658,6 +2701,7 @@ function newEngine() {
   return window.engine;
 }
 
+/* GAMES] */
 function engineCall(what, fn) {
   try { return fn(); }
   catch (e) {
@@ -2667,7 +2711,7 @@ function engineCall(what, fn) {
 }
 const lastWarning = () => (G.warnings.length ? ' (' + G.warnings[G.warnings.length - 1] + ')' : '');
 
-// JSON, with a comma after the last item of a list or an object if it has one: an iPhone app's files can.
+// JSON, with a comma after the last item of a list or an object if it has one: some files do.
 function parseJson(text) {
   text = stripBom(text);
   try { return JSON.parse(text); } catch (e) { /* perhaps such a comma */ }
@@ -2680,27 +2724,29 @@ async function readJson(name) {
   catch (e) { throw new Error(name + ' is not valid JSON: ' + e.message); }
 }
 async function loadLangData(lang) {
+/* [GAMES */
   if (G.scn) {
     const L = G.scnLangs.get(lang);
     const [t, loc, root] = await Promise.all([scnText(L.nge), L.loc ? scnText(L.loc) : null, scnText(G.scnRootLoc)]);
     // the strings of the language, else of the top folder (as the engine falls back)
     return { w: parseNge(t), c: null, s: Object.assign({}, root ? scnStrings(root) : {}, loc ? scnStrings(loc) : {}) };
   }
+/* GAMES] */
   if (G.twee) {
     const xml = G.files.get('strings_' + lang + '.xml') || G.files.get('strings_en.xml');
-    const json = xml ? null : ['strings_' + lang + '.json', 'strings_en.json'].find((n) => G.files.has(n)); // (an iPhone app's)
+    const json = xml ? null : ['strings_' + lang + '.json', 'strings_en.json'].find((n) => G.files.has(n));
     const [text, x, j] = await Promise.all([G.files.get(tweeFile(lang)).blob.text(), xml ? xml.blob.text() : '', json ? readJson(json) : null]);
     return { w: appStory(parseTwee(text), lang), c: null, s: x ? parseStringsXml(x) : j || {} };
   }
-  const [w, c, s] = await Promise.all([readJson('waypoints_' + lang + '.json'), readJson('categories_' + lang + '.json'), readJson('strings_' + lang + '.json')]);
-  return { w, c, s: s || {} };
+  const [w, c, s] = await Promise.all([readJson('waypoints_' + lang + '.json'), readJson('categories_' + lang + '.json'), readJson('strings_' + lang + '.json')]); // GAMES
+  return { w, c, s: s || {} }; // GAMES
 }
 
 /* ======================================================================
    Twee stories (older games: assets/StoryData_XX.txt read by native code)
    A port of the Go interpreter in story/story.go, story/render.go and
    story/expr.go, behind the same engine interface the player uses for
-   engine.js games. Text and choices come only from the dropped files.
+   an engine's games. Text and choices come only from the dropped files.
    ====================================================================== */
 const TWEE_SPECIAL = new Set(['StoryTitle', 'StoryAuthor', 'StorySubtitle', 'StoryIncludes', 'StoryInit', 'StoryMenu', 'StorySettings',
   'StoryData', 'StoryBusy', 'StoryWaiting', 'StoryCheckpoints', 'StoryEndings', 'StorySpeakers', 'StoryEndMarker', 'StoryBusyLong',
@@ -4126,6 +4172,7 @@ function newTweeEngine(story, opts) {
   };
 }
 
+/* [GAMES */
 /* ======================================================================
    Games of a scene engine: the story a graph of numbered nodes (a
    narrative.nge file per language under assets/data/narrative/), the app's
@@ -9283,6 +9330,12 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
   }
   return skin.text || skin.choice ? { skin, images } : null;
 }
+/* GAMES] */
+/* [STORY-ONLY
+function appStory(story, lang) { story.lang = lang === 'default' ? '' : lang; story.macros = null; story.picRow = null; return story; }
+const appMusicFor = () => null;
+const speakerColour = (name) => 'hsl(' + (fnv(String(name).toLowerCase()) % 360) + ', 70%, 74%)';
+STORY-ONLY] */
 
 /* ======================================================================
    Assets: images, fonts, audio
@@ -9341,8 +9394,8 @@ async function setupAssets() {
   if (used) {
     const inc = pool.filter((a) => SFX.incoming.test(a.stem));
     if (inc.length > 1) { G.sfx.choice = inc[inc.length - 1]; inc[inc.length - 1].sfx = true; }
-    const lost = pool.find((a) => LOST_SFX.test(a.stem));
-    if (lost) { G.sfx.lost = lost; lost.sfx = true; }
+    const lost = pool.find((a) => LOST_SFX.test(a.stem)); // GAMES
+    if (lost) { G.sfx.lost = lost; lost.sfx = true; } // GAMES
   }
   // fonts
   await setupFonts();
@@ -9444,7 +9497,7 @@ async function setupFonts() {
     if (sk && (n === sk || (n.startsWith(stem) && /^[-_ ]?bold\.[a-z0-9]+$/.test(n.slice(stem.length))))) fams.push("SkinFont");
     // (the fonts the code sets on lines of one kind or another, each as a family of its own)
     ((G.app && G.app.skin && G.app.skin.lines && G.app.skin.lines.fonts) || []).forEach((x, i) => { if (n === x) fams.push("SkinLine" + i); });
-    // (an iPhone app's look: the fonts its layouts name, by their files' names)
+    // (a phone app's look: the fonts its layouts name, by their files' names)
     ((G.app && G.app.skin && G.app.skin.fonts) || []).forEach((x, i) => { if (stemOf(n) === x.toLowerCase()) fams.push("SkinNib" + i); });
     if (sk && n === sk) {
       // Android's font padding (a Button's includeFontPadding): the font's box past its ascent and descent
@@ -9502,7 +9555,7 @@ function musicCands() {
 }
 function findMusic(value) {
   if (value == null) return null;
-  // (an engine.js game whose app's code has a table of tracks: its keys only, another value changes nothing)
+  // (an engine's game whose app's code has a table of tracks: its keys only, another value changes nothing)
   const tb = !G.twee && G.app && G.app.music && G.app.music.length === 1 ? G.app.music[0] : null;
   if (tb && tb.every((p) => G.audio.some((x) => x.file.name === p.file))) {
     const p = tb.find((x) => musicKey(x.key) === musicKey(value));
@@ -9556,7 +9609,7 @@ function defaultMusicKey() {
 function findDefaultMusic() {
   // The app's default track is set in its code; the generic rule: the track of the lowest
   // numbered music_start value ("01…"), else of the most used one, else the only music file.
-  // (An engine.js game whose app's table of tracks has a key "default": that key's track, as the app plays it.)
+  // (An engine's game whose app's table of tracks has a key "default": that key's track, as the app plays it.)
   const tb = !G.twee && G.app && G.app.music && G.app.music.length === 1 ? G.app.music[0] : null;
   if (tb && tb.some((p) => p.key === 'default') && findMusic('default')) return 'default';
   const vals = (G.musicValues || []).filter((v) => findMusic(v));
@@ -9718,6 +9771,7 @@ function makeAvatar(key, st) {
   return d;
 }
 
+/* [GAMES */
 /* ======================================================================
    The app's look, when a Twee game's package has one (see readSkin): its
    background, frame, rows, buttons, font and colours, laid out as on a
@@ -13057,6 +13111,21 @@ function skCellNode(n, i, isLive, w, beforeEl) {
   if (isLive) w.classList.add('sk-in');
   return w;
 }
+/* GAMES] */
+/* [STORY-ONLY
+// What only a game's own look, scenes or program has: none of it here.
+const SK = null, SC = { on: false }, NET = { on: false }, UC = { on: false };
+const applySkin = () => {}, sizeSkin = () => {}, scnLoopsSync = () => {};
+const hudDueAt = (seq, k) => seq[k].availableTime;
+// The story's ending row, drawn (i: its place): from now on past choices can be gone back to, kept with the progress.
+function markEnding(i, isLive) {
+  const first = !rewindUnlocked();
+  if (!first && !isLive) return;
+  engineCall("marking the ending", () => E.setGameOver && E.setGameOver(true));
+  persist();
+  if (first) setTimeout(() => refresh({ changed: (E.getSequence() || []).map((x, j) => (j < i && typeName(x.type) === "choice" && x.input_value != null ? j : -1)).filter((j) => j >= 0) }), 0);
+}
+STORY-ONLY] */
 
 /* ======================================================================
    Safe rich text: everything escaped; only <i> <b> <em> <strong> <br> kept
@@ -13155,8 +13224,8 @@ function actionFor(node) {
 function makeNode(n, i, isLive, beforeEl) {
   const w = el('div', 'node');
   w.dataset.i = i;
-  if (G.scn) return scnNode(n, i, isLive, w);
-  if (SK) { const r = SK.cell ? skCellNode(n, i, isLive, w, beforeEl) : (SK.hdr && hudRowNode(n, i, isLive, w)) || skinNode(n, i, isLive, w, beforeEl); if (r !== undefined) return r; }
+  if (G.scn) return scnNode(n, i, isLive, w); // GAMES
+  if (SK) { const r = SK.cell ? skCellNode(n, i, isLive, w, beforeEl) : (SK.hdr && hudRowNode(n, i, isLive, w)) || skinNode(n, i, isLive, w, beforeEl); if (r !== undefined) return r; } // GAMES
   const type = typeName(n.type);
   const prev = prevSpeaker(beforeEl);
   switch (type) {
@@ -13286,7 +13355,10 @@ async function pickCheckpoint() {
    apps sound a row by its kind, not by its side). While the story is hidden or a screen of the app covers
    it, rows sound nothing; they sound once it is back (as the app lays them out then), one sound for all. */
 function appSounds() { return G.sfxCode || !!(G.twee && G.app && !G.app.phone); } // (rows and answers sound by the app's rules: its code was read)
-function storyCovered() { return document.hidden || !!skScreenEl; }
+function storyCovered() { return document.hidden || !!skScreenEl; } // GAMES
+/* [STORY-ONLY
+function storyCovered() { return document.hidden; }
+STORY-ONLY] */
 function rowSounds(r) {
   if (r && (r.asking || r.incoming || r.outgoing || r.lost || r.pic)) G.held = G.held ? { asking: G.held.asking || r.asking, incoming: G.held.incoming || r.incoming, outgoing: G.held.outgoing || r.outgoing, lost: G.held.lost || r.lost, pic: G.held.pic || r.pic } : r;
   if (!G.held || storyCovered()) return;
@@ -13308,7 +13380,7 @@ function refresh(opts) {
   opts = opts || {};
   clearTimeout(G.timer);
   if (!E) return;
-  if (SK && SK.hdr) hudSync(false);
+  if (SK && SK.hdr) hudSync(false); // GAMES
   let seq;
   try { seq = E.getSequence(); }
   catch (e) { toast('Engine error while reading the story: ' + e.message); return; }
@@ -13324,13 +13396,13 @@ function refresh(opts) {
   for (const j of opts.changed || []) if (j < from) from = j;
   let k = G.shown;
   const isLive = G.started && !opts.full;
-  G.skQuiet = isLive && skFast(); // (the app's fastest speed: rows with no fade and no sound)
+  G.skQuiet = isLive && skFast(); // (the app's fastest speed: rows with no fade and no sound) // GAMES
   let incoming = false, outgoing = false, asking = false, lost = false, pic = false; // (the lost line sounds its own sound, the rest as they would)
   const lostText = G.sfx.lost ? lostLineText() : null;
   while (k < seq.length && !(seq[k].availableTime > now) && !(G.scn && SC.paused)) {
     const n = seq[k];
     chat.appendChild(makeNode(n, k, isLive));
-    if (G.scn) scnRowShown(n, isLive);
+    if (G.scn) scnRowShown(n, isLive); // GAMES
     const t = typeName(n.type);
     if (t === 'text' && n.pic !== undefined && G.app && G.app.picRow) pic = true;
     else if (t === 'text') {
@@ -13351,10 +13423,10 @@ function refresh(opts) {
   }
   G.shown = k;
   rowSounds(isLive && added && !G.skQuiet ? { asking, incoming, outgoing, lost, pic } : null);
-  skRuns(from);
+  skRuns(from); // GAMES
   syncMusic(seq);
   updateDock(seq, k, now);
-  skCorners();
+  skCorners(); // GAMES
   G.started = true;
   if (opts.full || wasNear || added) stickToBottom();
   if (k < seq.length) {
@@ -13412,8 +13484,8 @@ function busyLine(long, n) {
 function setStatus(text) { $('#hdrStatus').textContent = text || ''; }
 
 function showTyping(key) {
-  if (G.scn) { scnTyping(); return; }
-  if (SK && SK.spin) { live.appendChild(skSpinner()); return; }
+  if (G.scn) { scnTyping(); return; } // GAMES
+  if (SK && SK.spin) { live.appendChild(skSpinner()); return; } // GAMES
   const { row, bubble } = speakerRow(key, null, { noName: true });
   row.classList.add('typing');
   row.classList.remove('cont');
@@ -13457,7 +13529,7 @@ function updateDock(seq, k, now) {
       const map = engineCall('reading the choices', () => E.getCategoryMap()), c = map && map[last.processedValue];
       waiting = !!(c && c.actions && c.actions.length > 1);
     }
-    skLights(waiting);
+    skLights(waiting); // GAMES
   }
   if (k < seq.length) {
     const next = seq[k];
@@ -13472,9 +13544,10 @@ function updateDock(seq, k, now) {
       // game's app code was read (its app adds the busy line as a row); else the lost-connection sound)
       const busy = !line || !G.started || G.skQuiet || G.lostFor.has(next) ? null : G.sfx.lost ? (lostHasLine() ? 'incoming' : 'lost') : G.twee && G.sfxCode ? 'incoming' : null;
       if (busy) { G.lostFor.add(next); rowSounds({ [busy]: true }); }
-      if (line && G.scn) scnBusy(line);
-      else if (line && SK) live.appendChild(SK.cell ? skCellSys(line) : skLine(line, true));
-      else if (line) {
+      if (line && G.scn) scnBusy(line); // GAMES
+      else if (line && SK) live.appendChild(SK.cell ? skCellSys(line) : skLine(line, true)); // GAMES
+      else // GAMES
+      if (line) {
         const { row, bubble } = speakerRow(G.roles.system, null, { noName: true });
         row.classList.remove('cont');
         appendRich(bubble, line);
@@ -13515,6 +13588,7 @@ function updateDock(seq, k, now) {
    skdRoles), else the player's menu's, per game. Only while the page is open: no service worker, no buttons. */
 const APP = window.STORY_APP; // in the mobile app (mobile/app.js): its notifications, saves and default story
 const NT = { open: null, here: null, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0 };
+/* [GAMES */
 // whether the app's settings have a row for its notifications: once they are read (skdRoles), the
 // "notify" role; before, whether their code names notifications at all
 function appNotifyRow() {
@@ -13528,6 +13602,10 @@ function appNotifyRow() {
   }
   return SKD.ntRow;
 }
+/* GAMES] */
+/* [STORY-ONLY
+const appNotifyRow = () => false;
+STORY-ONLY] */
 // 'grouped', 'separate' or 'off' (an app with that row: grouped, as the apps; else off until asked)
 function notifyMode() {
   const v = prefs.notify && prefs.notify[G.gameId];
@@ -13624,9 +13702,10 @@ function remindLater(last, now) {
     if (left > 0) { G.timer = setTimeout(() => refresh(), Math.min(left + 15, 1800000)); return; }
     const key = G.gameId + ":" + last.availableTime + ":" + after; // (notified once, when it comes due while hidden)
     if (!NT.seen.has(key)) { NT.seen.add(key); if (G.started) notifyLines([{ text }], true); }
-    if (G.scn) scnBusy(text);
-    else if (SK) live.appendChild(SK.cell ? skCellSys(text) : skLine(text, true));
-    else {
+    if (G.scn) scnBusy(text); // GAMES
+    else if (SK) live.appendChild(SK.cell ? skCellSys(text) : skLine(text, true)); // GAMES
+    else // GAMES
+    {
       const { row, bubble } = speakerRow(G.roles.system, null, { noName: true });
       row.classList.remove('cont');
       appendRich(bubble, text);
@@ -13640,7 +13719,7 @@ function showChoices(node, i) {
   const map = engineCall('reading the choices', () => E.getCategoryMap());
   const cat = map ? map[node.processedValue] : null;
   if (SK && SK.choice && cat && cat.actions && cat.actions.length) return; // the app's look shows them in the story, as a row
-  if (G.scn && cat && cat.actions && cat.actions.length) { scnChoices(node, i); return; }
+  if (G.scn && cat && cat.actions && cat.actions.length) { scnChoices(node, i); return; } // GAMES
   if (!cat || !cat.actions || !cat.actions.length) {
     dock.appendChild(el('div', 'inputlabel', 'The choices for this point are missing from the loaded files.'));
     return;
@@ -13711,9 +13790,9 @@ function sendAnswer(node, i, raw) {
   return true;
 }
 function showInput(node, i) {
-  if (SK && SK.name && G.skAsk !== node.waypoint) return; // (the app's look: asked once its row is tapped)
-  if (SK && !SK.name && skdNameLabel() != null) return; // (the app's own row asks, with its dialog: see skdNameRow)
-  if (SK && SK.hdr && SK.hdr.rows && G.hudAsk === node.waypoint && chat.querySelector(".hud-field:not(:disabled)")) return; // (the row's own text field asks: see hudBindRow)
+  if (SK && SK.name && G.skAsk !== node.waypoint) return; // (the app's look: asked once its row is tapped) // GAMES
+  if (SK && !SK.name && skdNameLabel() != null) return; // (the app's own row asks, with its dialog: see skdNameRow) // GAMES
+  if (SK && SK.hdr && SK.hdr.rows && G.hudAsk === node.waypoint && chat.querySelector(".hud-field:not(:disabled)")) return; // (the row's own text field asks: see hudBindRow) // GAMES
   const hint = inputHint(node);
   if (node.ask) { const lb = el("div", "inputlabel"); appendRich(lb, node.ask + " …"); dock.appendChild(lb); } // a Twee question: the text that asks it
   else if (hint.label) dock.appendChild(el('div', 'inputlabel', oneLine(hint.label)));
@@ -13757,7 +13836,7 @@ async function doRewindChapter(ch, asked) {
   if (!asked && !(await confirmBox(S('dialog_rewind_confirmation') || ('Go back to "' + ch.label + '"? Later progress is lost.'), null, null, true))) return;
   const ok = engineCall('rewinding', () => E.rewindToChapter(ch.id));
   if (!ok) { toast('Could not rewind to that chapter' + lastWarning()); return; }
-  if (SK && SK.hdr) hudRewind();
+  if (SK && SK.hdr) hudRewind(); // GAMES
   persist();
   refresh({ full: true });
 }
@@ -13771,7 +13850,10 @@ function rewindUnlocked() {
   return true;
 }
 // going back to a chapter: with an app's look by its rule (skOpen), else by the same lock as past choices
-function rewindOpen() { return SK ? skOpen() : rewindUnlocked(); }
+function rewindOpen() { return SK ? skOpen() : rewindUnlocked(); } // GAMES
+/* [STORY-ONLY
+const rewindOpen = () => rewindUnlocked();
+STORY-ONLY] */
 async function rewindToChoiceNode(n) {
   if (!rewindUnlocked()) return;
   if (!(await confirmBox((G.twee && S('dialog_rewind_time')) || 'Go back to this choice and choose again? Later progress is lost.', null, null, true))) return;
@@ -13781,7 +13863,7 @@ function backToChoice(n) {
   if (!rewindUnlocked()) return;
   const ok = engineCall('rewinding', () => E.rewindToChoice(String(n.input_value) + String(n.rewindKey)));
   if (!ok) { toast('Could not go back to that choice' + lastWarning()); return; }
-  if (SK && SK.hdr) hudRewind();
+  if (SK && SK.hdr) hudRewind(); // GAMES
   persist();
   refresh({ full: true });
 }
@@ -13792,7 +13874,7 @@ async function doRestart(ask) {
   if (ask && !(await confirmBox(/[?？][\])]?$/.test(q) ? q : q + '?', null, null, true))) return;
   const ok = engineCall('restarting', () => E.rewindToBeginning() && E.triggerWaypoint('Start'));
   if (!ok) { toast('Could not restart the story' + lastWarning()); return; }
-  if (SK && SK.hdr) hudRewind();
+  if (SK && SK.hdr) hudRewind(); // GAMES
   persist();
   refresh({ full: true });
 }
@@ -13815,7 +13897,7 @@ function setSpeed(name) {
   if (ok === false) { toast('Unknown speed: ' + name); return; }
   retimePending();
   persist();
-  if (SK && SK.hdr && HUD.act) for (const mk of SK.hdr.bare) { const p = skdTypes(mk.slice(mk.indexOf("(")))[0]; hudRun(HUD.act, mk, [{ k: "o", cls: p, f: {} }]); }
+  if (SK && SK.hdr && HUD.act) for (const mk of SK.hdr.bare) { const p = skdTypes(mk.slice(mk.indexOf("(")))[0]; hudRun(HUD.act, mk, [{ k: "o", cls: p, f: {} }]); } // GAMES
   refresh();
 }
 // Messages already on their way are brought forward to the new speed (never delayed further).
@@ -13874,7 +13956,7 @@ async function switchLanguage(code) {
   updateHeader();
   sizeSkin();
   if (prevLang !== code) refresh({ full: true });
-  if (G.scn) scnLangChanged();
+  if (G.scn) scnLangChanged(); // GAMES
 }
 
 /* ======================================================================
@@ -13913,8 +13995,9 @@ async function bootEngine() {
   const d = await loadLangData(G.lang);
   G.defaultMusic = undefined;
   G.tweePassages = null; G.tweeDefSpeaker = ""; G.skAsk = null;
-  if (G.scn) return bootScene(d);
+  if (G.scn) return bootScene(d); // GAMES
   if (G.twee) return bootTwee(d);
+/* [GAMES */
   E = newEngine();
   G.strings = d.s;
   G.musicValues = collectMusicValues(d.w);
@@ -13940,6 +14023,7 @@ async function bootEngine() {
   G.shown = 0;
   G.started = false;
   if (SK && SK.hdr) hudStart(); else hudReset();
+/* GAMES] */
 }
 
 async function bootTwee(d) {
@@ -13994,6 +14078,7 @@ async function startGame(files, stored) {
   const v0 = validate(files), { missing, langs, partial } = v0;
   if (missing.length) throw new Error('Some required files are missing:\n• ' + missing.join('\n• '));
   chatStop();
+/* [GAMES */
   if (v0.net) { uniStop(); return startNet(files, stored); }
   if (v0.uni) return startUni(files, stored);
   netStop(); uniStop();
@@ -14004,17 +14089,21 @@ async function startGame(files, stored) {
     return startScene(files, stored, { langs: [...L.keys()] });
   }
   if (SC.on) scnReset();
+/* GAMES] */
   G.scn = false;
   G.files = files;
   G.langs = langs;
   G.twee = !!validate(files).twee;
   G.title = null;
   G.app = null;
+/* [GAMES */
   if (files.has(APPCODE)) { try { G.app = JSON.parse(await files.get(APPCODE).blob.text()); } catch (e) { G.app = null; } }
   G.joined = !!(G.app && G.app.only && G.app.joined);
   if (G.app && G.app.only) G.app = G.app.skin || (G.app.music || []).length ? { skin: G.app.skin, music: G.app.music || [], phone: true } : null; // (an iPhone app: its choices' rule, its music table and its look only)
   else if (!G.twee && G.app) G.app = G.app.skin && (G.app.skin.cell || G.app.skin.hdr) ? { skin: G.app.skin, played: G.app.played, music: G.app.music } : null; // (an engine.js game: its app's look and sounds only)
+/* GAMES] */
   if (G.twee) return startTwee(files, stored);
+/* [GAMES */
   const engineText = stripBom(await files.get('engine.js').blob.text());
   let stylesText = '';
   if (files.has('styles.json')) stylesText = stripBom(await files.get('styles.json').blob.text());
@@ -14050,6 +14139,7 @@ async function startGame(files, stored) {
       try { await dbRun('files', 'readwrite', (st) => { st.clear(); }); } catch (e2) { /* ignore */ }
       toast('The files could not be kept in this browser\'s storage; you will need to drop them again next time.', true); }
   }
+/* GAMES] */
 }
 
 async function startTwee(files, stored) {
@@ -14070,7 +14160,7 @@ async function startTwee(files, stored) {
   $('#start').hidden = true;
   $('#app').hidden = false;
   refresh({ full: true });
-  skIntro();
+  skIntro(); // GAMES
   if (!stored) {
     try { await storeFiles(files); }
     catch (e) {
@@ -14080,6 +14170,7 @@ async function startTwee(files, stored) {
   }
 }
 
+/* [GAMES */
 /* ======================================================================
    .NET games: a game made with MonoGame, its story in compiled ink. The package's own program is
    run: its .NET code is turned into JavaScript here, and what it uses from outside (.NET's library,
@@ -15346,6 +15437,7 @@ function netGame(env, O) {
   return O;
 }
 
+/* GAMES] */
 /* ---------- a translation file (docs/FORMAT.md, fix files), put into the game's story and strings as fixink.go does ---------- */
 // The first 16 hex digits of the SHA-256 of a text's UTF-8. (crypto.subtle is not there on every page, nor at once.)
 const SHA_K = (() => { const k = []; for (let n = 2; k.length < 64; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; } if (p) { const c = Math.cbrt(n); k.push(((c - Math.floor(c)) * 2 ** 32) | 0); } } return k; })();
@@ -15405,6 +15497,7 @@ function inkPieces(doc) {
   return out;
 }
 const pieceText = (p) => p.at[p.i].slice(1);
+/* [GAMES */
 
 // The story's directives, as inkchat's Directives: heads in capitals that at least 5 texts start with, whose arguments nearly all have one shape.
 const INK_SHAPES = [/^\d+\s*[smh](?:\s+\p{Lu}+)?$/u, /^\d{1,2}:\d{1,2}$/, /^\S+$/, /^\d+$/, /^(?:\d+|\p{Lu}+)(?:\s+(?:\d+|\p{Lu}+))*$/u], INK_HEAD = /^(\p{Lu}{3,})\s+(\S.*)$/u;
@@ -18178,8 +18271,10 @@ function uniAfter() {
 function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); if (UC.map) uniMapPlace(); if (UC.side && UC.side.app) UC.side.app.fit(); }
 function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); if (UC.plain) return uniPlainShow(); UC.box.hidden = !$("#start").hidden; uniTune(); if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
 const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
+/* GAMES] */
 // The player's own switch of the notifications, for a game whose settings have none: a row of PANEL, and the same in a menu.
 const notifyRow = () => ({ label: chatSay("notify", "Notifications"), note: chatSay("notifyWhen", "When a message comes while this page is hidden"), on: notifyMode() !== "off", set: (v) => setNotifyMode(v ? "grouped" : "off", v) });
+/* [GAMES */
 const chatOn = (on) => (on ? chatSay("on", "on") : chatSay("off", "off"));
 const uniNotify = (row, again) => { const r = notifyRow(); row(r.label + ": " + r.note[0].toLowerCase() + r.note.slice(1), "seg", [[r.label + ": " + chatOn(r.on), () => { r.set(!r.on); again(); }, r.on ? "on" : ""]]); };
 // (what was waited for can have come while the menu was open)
@@ -19394,6 +19489,7 @@ function dayBack(d) {
   const c = el("button", "btn close", "Back"); c.addEventListener("click", dayMenu); sh.appendChild(c);
 }
 
+/* GAMES] */
 /* CHATS-BEGIN */
 /* ---------- chat stories: a player of compiled ink (inkVersion 16 to 21), a port of storyengine's internal/ink ----------
    As there: no functions, tunnels, threads or lists. Tags are left out of the text, and each
@@ -19966,7 +20062,8 @@ const CHATWORDS = (() => {
     noNotify: ["This browser has no notifications", "Dieser Browser hat keine Mitteilungen", "Ce navigateur n’a pas de notifications", "Este navegador no tiene notificaciones", "Questo browser non ha le notifiche", "Este navegador não tem notificações", "Deze browser heeft geen meldingen", "Ta przeglądarka nie obsługuje powiadomień", "Webbläsaren har inga notiser", "Bu tarayıcıda bildirim yok", "В этом браузере нет уведомлений", "У цьому браузері немає сповіщень", "このブラウザは通知に対応していません", "이 브라우저는 알림을 지원하지 않아요", "此浏览器不支持通知"],
     notifyBlocked: ["Notifications are blocked for this page in the browser’s settings", "Der Browser blockiert Mitteilungen für diese Seite", "Le navigateur bloque les notifications de cette page", "El navegador bloquea las notificaciones de esta página", "Il browser blocca le notifiche di questa pagina", "O navegador bloqueia as notificações desta página", "De browser blokkeert meldingen van deze pagina", "Przeglądarka blokuje powiadomienia z tej strony", "Webbläsaren blockerar notiser från sidan", "Tarayıcı bu sayfanın bildirimlerini engelliyor", "Браузер блокирует уведомления этой страницы", "Браузер блокує сповіщення цієї сторінки", "ブラウザの設定でこのページの通知がブロックされています", "브라우저에서 이 페이지의 알림이 차단되어 있어요", "浏览器已屏蔽此页面的通知"],
     notifyNo: ["Notifications were not allowed: the story goes on without them", "Mitteilungen nicht erlaubt: Es geht ohne weiter", "Notifications refusées : l’histoire continue sans", "Notificaciones no permitidas: la historia sigue sin ellas", "Notifiche non consentite: la storia continua senza", "Notificações não permitidas: a história continua sem elas", "Meldingen niet toegestaan: het verhaal gaat zonder verder", "Brak zgody na powiadomienia: historia toczy się bez nich", "Notiser tilläts inte: berättelsen fortsätter utan dem", "Bildirimlere izin verilmedi: hikâye onlarsız devam ediyor", "Уведомления не разрешены: история продолжится без них", "Сповіщення не дозволено: історія продовжиться без них", "通知は許可されませんでした。通知なしで続きます", "알림이 허용되지 않았어요. 알림 없이 이어져요", "未允许通知，故事会继续"],
-    // what a Unity chat game's story says by itself, where its own tables have no words
+/* [GAMES */
+    // what a chat game's story says by itself, where its own tables have no words
     level: ["Mini-game skipped.", "Minispiel übersprungen.", "Mini-jeu passé.", "Minijuego omitido.", "Minigioco saltato.", "Minijogo pulado.", "Minigame overgeslagen.", "Minigra pominięta.", "Minispelet hoppades över.", "Mini oyun atlandı.", "Мини-игра пропущена.", "Мінігру пропущено.", "ミニゲームをスキップしました", "미니게임을 건너뛰었어요.", "已跳过小游戏"],
     puzzle: ["Puzzle skipped.", "Rätsel übersprungen.", "Énigme passée.", "Acertijo omitido.", "Enigma saltato.", "Enigma pulado.", "Puzzel overgeslagen.", "Zagadka pominięta.", "Gåtan hoppades över.", "Bulmaca atlandı.", "Головоломка пропущена.", "Головоломку пропущено.", "謎解きをスキップしました", "퍼즐을 건너뛰었어요.", "已跳过谜题"],
     code: ["Your code for the next game. Keep it safe:", "Dein Code für das nächste Spiel. Bewahre ihn gut auf:", "Ton code pour le prochain jeu. Conserve-le bien :", "Tu código para el próximo juego. Guárdalo bien:", "Il tuo codice per il prossimo gioco. Conservalo bene:", "Seu código para o próximo jogo. Guarde-o bem:", "Je code voor het volgende spel. Bewaar hem goed:", "Twój kod do następnej gry. Zachowaj go:", "Din kod till nästa spel. Spara den:", "Bir sonraki oyun için kodun. Onu iyi sakla:", "Ваш код для следующей игры. Сохраните его:", "Ваш код для наступної гри. Збережіть його:", "次のゲームで使うコードです。大切に保管してください：", "다음 게임에서 쓸 코드예요. 잘 보관하세요:", "这是下一部游戏要用的代码，请妥善保管："],
@@ -19995,6 +20092,7 @@ const CHATWORDS = (() => {
     failed: ["Not delivered", "Nicht zugestellt", "Non distribué", "No entregado", "Non consegnato", "Não entregue", "Niet bezorgd", "Nie dostarczono", "Inte levererat", "Teslim edilmedi", "Не доставлено", "Не доставлено", "未送信", "전송 실패", "未送达"],
     phoneCall: ["Phone call", "Anruf", "Appel", "Llamada", "Chiamata", "Ligação", "Oproep", "Połączenie", "Samtal", "Arama", "Звонок", "Дзвінок", "通話", "전화", "电话"],
     videoCall: ["Video call", "Videoanruf", "Appel vidéo", "Videollamada", "Videochiamata", "Chamada de vídeo", "Videogesprek", "Połączenie wideo", "Videosamtal", "Görüntülü arama", "Видеозвонок", "Відеодзвінок", "ビデオ通話", "영상 통화", "视频通话"],
+/* GAMES] */
   };
   // the words of a language a story is in, by its code; English for one that has none
   const at = (code) => { let c = String(code || "en").toLowerCase(); c = { cn: "zh", jp: "ja", kr: "ko", tw: "zh", br: "pt" }[c] || c; const i = LANGS.indexOf(c), j = LANGS.indexOf(c.split(/[-_]/)[0]); return i >= 0 ? i : Math.max(j, 0); };
@@ -20015,7 +20113,7 @@ const CHATWORDS = (() => {
     use(code) { L = at(code); tag = String(code).toLowerCase() === "es-419" ? "es-419" : LANGS[L]; rules = new Intl.PluralRules(tag); },
     of: (k, code) => ALL[k][at(code)],
     get(k, o) { const t = ALL[k][L]; return fill(typeof t === "string" ? t : t[rules.select(o.n)] || t.other, o); },
-    // the same for words given in English, where the list has them: a Unity chat game's reader's own
+    // the same for words given in English, where the list has them: a game's reader's own
     own(en) { for (const k in ALL) if (ALL[k][0] === en.replace(/\x27/, "\u2019")) return ALL[k][L]; return en; },
     // a length of time in words, and a time of day
     long(ms) { const n = ms / 60000, h = n >= 90 ? Math.round(n / 6) / 10 : 0; return h ? unit(h, "hour") : n < 1 ? this.get("minute") : unit(Math.round(n), "minute"); },
@@ -20025,8 +20123,11 @@ const CHATWORDS = (() => {
 })();
 const word = (k, o) => CHATWORDS.get(k, o);
 // The player's own words that other games have too, in their English: in the story's language for a chat story and a
-// Unity chat game of nodes.
-const chatSay = (k, en) => (CS.on || uniPlainOn() || (UC.on && !UC.day && !CHATWORDS.english) ? word(k) : en);
+// chat game of nodes.
+const chatSay = (k, en) => (CS.on || uniPlainOn() || (UC.on && !UC.day && !CHATWORDS.english) ? word(k) : en); // GAMES
+/* [STORY-ONLY
+const chatSay = (k, en) => (CS.on ? word(k) : en);
+STORY-ONLY] */
 /* ---------- chat stories: the engine, a port of storyengine's story/chat.go, chattwee.go and chatink.go ----------
    A story whose lines are messages, "Alice: text", and bracket lines, "[picture gate.png]" (docs/FORMAT.md, "The
    chat format"), the same from Twee and from ink. webchat_test.go plays both this and storyengine's own. */
@@ -20718,7 +20819,7 @@ const CHATS = (() => {
   return { ME, stories, sniff, Story, twee, ink, readLine, span, chatCode, cutLang, langCode, MAX_SKIP };
 })();
 /* ---------- chat stories: the look, as a chat app ----------
-   CHATLOOK draws any chats it is given (a chat story's, or a Unity chat game's whose package lacks its screens),
+   CHATLOOK draws any chats it is given (a chat story's, or a chat game's that has no screens of its own),
    PANEL is the settings panel, NAV the back button over both. None of them knows the story. */
 
 // Steps into a screen, undone one by one by the browser's (or the phone's) back button and by go().
@@ -21361,7 +21462,7 @@ async function chatGather(list, progress) {
     const path = it.path || it.file.name, e = extOf(path);
     if (e === "zip") {
       const entries = await listZip(it.file);
-      if (entries.some((en) => en.name === "AndroidManifest.xml" || en.name === "Info.plist" || /^Payload\//.test(en.name) || (extOf(en.name) !== "zip" && PACKAGE.includes(extOf(en.name))))) return null;
+      if (entries.some((en) => en.name === "AndroidManifest.xml" || en.name === "Info.plist" || /^Payload\//.test(en.name) || (extOf(en.name) !== "zip" && PACKAGE.includes(extOf(en.name))))) return null; // GAMES
       for (const en of entries) if (!/[\\/]$/.test(en.name)) all.push({ path: stemOf(path) + "/" + en.name, size: en.uncomp, get: () => extractZip(en) });
     } else if (PACKAGE.includes(e)) return null;
     else all.push({ path, size: it.file.size, get: copyOf(it.file) });
@@ -21431,7 +21532,8 @@ async function startChat(files, stored) {
   v = v || s.langs[0];
   let S; try { S = v.make(); } catch (e) { throw new Error(v.name + ": " + (e && e.message ? e.message : e)); }
   if (!S.chats.length && !S.cast.length) throw new Error(v.name + ": nobody can speak in this story: it needs a [chat Alice] line.");
-  CHATWORDS.use(v.code); chatStop(); netStop(); uniStop(); if (SC.on) scnReset();
+  CHATWORDS.use(v.code); chatStop();
+  netStop(); uniStop(); if (SC.on) scnReset(); // GAMES
   E = null; clearTimeout(G.timer); G.files = new Map(); G.scn = G.twee = false; G.app = null; G.langs = []; G.strings = {}; G.gameId = id; G.title = S.title; G.started = true;
   setupStyles({ story: { default: true, alignment: "left" } }); await setupAssets(); applySkin(); musicEl.pause();
   const media = new Map(); for (const [n, f] of files) if (n.startsWith("cst/media/")) { const k = await chatMediaKind(f.blob, n); if (k) media.set(n.slice(10), { kind: k, blob: f.blob, url: null }); }
@@ -21613,14 +21715,20 @@ function csMissed(c, m) {
 // A notification tapped: its chat, once the lines due by now are in.
 function csGo(chat) { csRun(); if (CS.on && csChat(chat)) CHATLOOK.jump(chat); }
 function gameGo(chat) {
-  if (!UC.on) return csGo(chat); if (UC.day) return; uniTick(); if (!UC.S.log[chat] || UC.call) return;
-  if (UC.plain) CHATLOOK.jump(chat); else { uniShut(true); uniOpen(chat); }
+  if (!UC.on) return csGo(chat); if (UC.day) return; uniTick(); if (!UC.S.log[chat] || UC.call) return; // GAMES
+  if (UC.plain) CHATLOOK.jump(chat); else { uniShut(true); uniOpen(chat); } // GAMES
+/* [STORY-ONLY
+  csGo(chat);
+STORY-ONLY] */
 }
 // What the app is to notify of while it is away, whatever is played, as csAhead has it: the app shows it when it is due,
 // even closed. (Set last of all when the page is hidden, once the game is at rest: below.)
 function gameAhead() {
   if (notifyMode() === "off" || !$("#start").hidden) return []; if (CS.on) return csAhead();
-  const l = NET.on ? netAhead() : UC.on ? (UC.day ? dayAhead() : uniAhead()) : E && G.started ? engineAhead() : [];
+  const l = NET.on ? netAhead() : UC.on ? (UC.day ? dayAhead() : uniAhead()) : E && G.started ? engineAhead() : []; // GAMES
+/* [STORY-ONLY
+  const l = E && G.started ? engineAhead() : [];
+STORY-ONLY] */
   return l.map((x) => ({ at: Math.round(x.at), ...notifyNote(x), chat: x.chat || "" })).filter((x) => x.body).sort((a, b) => a.at - b.at);
 }
 // An engine's: its next message, and the reminders of the question the story stops at, or those after its ending.
@@ -21662,7 +21770,7 @@ const CSM = {
   face(n) { const p = CS.who.get(n); return p && p.file ? CSM.url(p.file, "picture") : null; },
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
-  get foot() { return [[word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...(APP && APP.only ? [] : [[word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]])]; },
+  get foot() { return [[word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...((APP && APP.only) || G.only ? [] : [[word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]])]; },
   settings() { chatSettings({ music: csHasMusic(), own: CS.skin.own, more: CSM.look.own && CSM.look.own.layout ? [CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } }))] : [], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
 const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : LOOKS[k].name);
@@ -21686,6 +21794,7 @@ function chatSettings(o) {
     ...(o.more || []),
   ] });
 }
+/* [GAMES */
 /* ---------- a Unity chat game whose package lacks its own chat screens (UC.st.scene is ""), in the player's own look ---------- */
 const uniPlainOn = () => UC.on && !!UC.plain;
 function uniPlain() {
@@ -21750,6 +21859,7 @@ const UPM = {
     ] });
   },
 };
+/* GAMES] */
 /* CHATS-END */
 
 /* ======================================================================
@@ -21762,7 +21872,8 @@ function showStart(msg, err) {
   $('#app').hidden = true;
   $('#start').hidden = false;
   $('#startBack').hidden = !E && !NET.on && !UC.on && !CS.on;
-  stopFade(true); musicEl.pause(); scnLoopsSync(); netShow(); uniShow(); csShow();
+  stopFade(true); musicEl.pause(); csShow();
+  scnLoopsSync(); netShow(); uniShow(); // GAMES
   startMsg(msg, err);
 }
 // The files of the game that is open, if one is.
@@ -21792,6 +21903,7 @@ async function handleInput(list) {
     if (chat) { startMsg('Starting …'); await startGame(chat, false); startMsg(''); return; }
     list = list.filter((it) => !it.folder); // (of a folder dropped, only a chat story is read)
     const cands = await gather(list, (t) => startMsg(t));
+/* [GAMES */
     if (cands.length && NET.on && cands.every((c) => c.cls === 'fix')) { // (translations for the game that is open)
       const l = []; for (const c of cands) l.push({ path: c.path, blob: await c.get() });
       if (await netFixes(l)) startMsg(''); else if (!$('#start').hidden) startMsg('');
@@ -21801,7 +21913,11 @@ async function handleInput(list) {
       if (!UC.on) throw new Error('These are a game\'s videos: drop the game\'s package first, then this.');
       await uniVideos(cands); startMsg(''); return;
     }
-    if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, a .zip of its split APKs, or an .ipa), or a story of your own (.twee, .tw or .txt; from Inky, a .json file with the tag "format: chat").');
+/* GAMES] */
+    if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, a .zip of its split APKs, or an .ipa), or a story of your own (.twee, .tw or .txt; from Inky, a .json file with the tag "format: chat").'); // GAMES
+/* [STORY-ONLY
+    if (!cands.length) throw new Error('None of these files is a story. Drop a .twee, .tw or .txt file or, from Inky, a .json file with the tag "format: chat".');
+STORY-ONLY] */
     const files = await selectFiles(cands, (t) => startMsg(t));
     const v = validate(files);
     if (v.missing.length) throw new Error('Some required files are missing:\n• ' + v.missing.join('\n• '));
@@ -21831,15 +21947,20 @@ function bindStart() {
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => { if (!drop.contains(e.target)) e.preventDefault(); });
   for (const id of ['pickArchive', 'pickFiles', 'pickFolder']) {
-    const inp = $('#' + id);
-    if (APP) inp.removeAttribute('accept'); // (a phone knows no type for .twee or .ipa, and would refuse them)
+    const inp = $("#" + id); if (!inp) continue;
+    if (APP) inp.removeAttribute('accept'); // (a phone doesn't know every type listed, and would refuse them)
     inp.addEventListener('change', () => {
       const list = Array.from(inp.files || []).map((f) => ({ file: f, path: f.webkitRelativePath || f.name, folder: !!f.webkitRelativePath }));
       inp.value = '';
       handleInput(list);
     });
   }
-  $('#backToGame').addEventListener('click', () => { if (NET.on) { $('#start').hidden = true; netShow(); } else if (UC.on) { $('#start').hidden = true; uniShow(); } else if (CS.on) { $('#start').hidden = true; csShow(); } else if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); scnLoopsSync(); } tabSeen(); });
+  $('#backToGame').addEventListener('click', () => {
+    if (NET.on) { $('#start').hidden = true; netShow(); } else if (UC.on) { $('#start').hidden = true; uniShow(); } else // GAMES
+    if (CS.on) { $('#start').hidden = true; csShow(); } else if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); }
+    scnLoopsSync(); // GAMES
+    tabSeen();
+  });
 }
 
 /* ======================================================================
@@ -21849,10 +21970,10 @@ function closeMenu() {
   if (!$('#menu').hidden) { $('#menu').hidden = true; playSfx('menuclose'); }
 }
 function openMenu() {
-  if (NET.on) { netMenu(); return; }
-  if (UC.on) { uniMenu(); return; }
+  if (NET.on) { netMenu(); return; } // GAMES
+  if (UC.on) { uniMenu(); return; } // GAMES
   if (CS.on) { CSM.settings(); return; }
-  skdCloseAll();
+  skdCloseAll(); // GAMES
   const sh = $('#sheet');
   sh.textContent = '';
   const section = (title) => sh.appendChild(el('h2', null, oneLine(title)));
@@ -21922,7 +22043,7 @@ function openMenu() {
   section('Game files');
   const fl = el('div', 'list');
   const ld = el('button', 'btn', 'Load different files');
-  ld.addEventListener('click', () => showStart('Drop the new game\'s package or story file. The current one stays until the new one loads.'));
+  ld.addEventListener('click', () => showStart('Drop the new story or game. The current one stays until the new one loads.'));
   const rs = el('button', 'btn danger', 'Reset progress');
   rs.addEventListener('click', async () => {
     closeMenu();
@@ -21930,7 +22051,7 @@ function openMenu() {
     await clearSaves();
     try { await bootEngine(); } catch (e) { toast(e.message); return; }
     refresh({ full: true });
-    skIntro();
+    skIntro(); // GAMES
   });
   fl.appendChild(ld); fl.appendChild(rs);
   sh.appendChild(fl);
@@ -21973,10 +22094,10 @@ function appBack() {
   if (!$("#start").hidden) { const open = !$("#startBack").hidden; if (open) $("#backToGame").click(); return open; }
   if (!$("#menu").hidden) { closeMenu(); return true; }
   if (history.state) { history.back(); return true; }
-  if (NET.on && !NET.dead) { NET.O.$back = 1; return true; } // (the game itself leaves at its first screen: env.leave)
-  if (UC.on) return !(UC.side && UC.side.app) && uniEscape(); // (a side scene covers the chats, which stay where they are)
-  if (SC.on) { const s = scnTop(), open = !!s && s !== SC.main; if (open) scnClose(s); return open; }
-  const D = SKD.panel && SKD.panel.D; if (D && D.open) { skdGripTap(); return true; }
+  if (NET.on && !NET.dead) { NET.O.$back = 1; return true; } // (the game itself leaves at its first screen: env.leave) // GAMES
+  if (UC.on) return !(UC.side && UC.side.app) && uniEscape(); // (a side scene covers the chats, which stay where they are) // GAMES
+  if (SC.on) { const s = scnTop(), open = !!s && s !== SC.main; if (open) scnClose(s); return open; } // GAMES
+  const D = SKD.panel && SKD.panel.D; if (D && D.open) { skdGripTap(); return true; } // GAMES
   return false;
 }
 if (APP) APP.back = appBack;
@@ -21990,6 +22111,15 @@ async function bootStory() {
     try { await APP.ready; const f = await APP.story(); if (f) { APP.only = true; const files = await chatGather([{ file: f }], () => {}); if (!files) throw new Error("There is no chat story in this app's folder."); await startGame(files, true); return; } }
     catch (e) { showStart(e.message, true); return; }
   }
+/* [STORY-ONLY
+  // a story.zip beside this page: that story, and then no other
+  const own = /^http/.test(location.protocol) ? await fetch("story.zip").then((x) => (x.ok ? x.blob() : null)).catch(() => null) : null;
+  if (own && own.size > 4 && String.fromCharCode(...await readBytes(own, 0, 2)) === "PK") { // (a host can answer with a page of its own)
+    try { G.only = true; const files = await chatGather([{ file: new File([own], "story.zip") }], () => {}); if (!files) throw new Error("There is no chat story in story.zip."); await startGame(files, true); }
+    catch (e) { showStart(e.message, true); }
+    return;
+  }
+STORY-ONLY] */
   try { files = await loadStoredFiles(); } catch (e) { files = null; }
   if (files && files.size) {
     $('#start').hidden = false;

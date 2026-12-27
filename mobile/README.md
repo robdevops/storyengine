@@ -19,6 +19,11 @@ translations and its `media` folder. The story starts in the phone's
 language where it has it. Without a folder the app gets the example story,
 and with `-` none.
 
+An app with a story in it leaves out what the player has for commercial
+games: the readers of their packages, their looks and the words about them.
+`ALL_GAMES=1 mobile/build.sh STORY_FOLDER` keeps it all. An app built with
+`-` always has it all, as it opens any game.
+
 **Icon:** an `icon.png` in the `media` folder, or beside the story, becomes
 the app's icon and its opening screen, in place of the campfire. Make it
 square, 512 by 512 pixels, and keep what matters off the corners: phones cut

@@ -22,6 +22,16 @@ import (
 // reload; before runs ahead of the player.
 func webPage(t *testing.T, before, script string, out any) {
 	t.Helper()
+	b, err := os.ReadFile(filepath.Join("web", "player.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	webPageOf(t, b, before, script, out)
+}
+
+// webPageOf is webPage with the player given.
+func webPageOf(t *testing.T, player []byte, before, script string, out any) {
+	t.Helper()
 	chrome := ""
 	for _, n := range []string{"google-chrome", "chromium", "chromium-browser", "chrome"} {
 		if p, err := exec.LookPath(n); err == nil {
@@ -32,11 +42,7 @@ func webPage(t *testing.T, before, script string, out any) {
 	if chrome == "" {
 		t.Skip("no Chrome")
 	}
-	b, err := os.ReadFile(filepath.Join("web", "player.html"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	head, tail, ok := strings.Cut(string(b), "\nboot();\n")
+	head, tail, ok := strings.Cut(string(player), "\nboot();\n")
 	if !ok {
 		t.Fatal("the player has no boot()")
 	}

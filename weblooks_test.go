@@ -127,13 +127,20 @@ func TestWebNamesOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// (what stands in for a cut part has the names of that part: scripts/storyonly.js)
+	b = regexp.MustCompile(`(?s)/\* \[STORY-ONLY\n.*?\nSTORY-ONLY\] \*/`).ReplaceAll(b, nil)
+	webNamesOnce(t, b, 500)
+	webNamesOnce(t, ownPlayer(t), 200)
+}
+
+func webNamesOnce(t *testing.T, b []byte, least int) {
 	seen := map[string]int{}
 	for _, m := range regexp.MustCompile(`(?m)^(?:async )?(?:function\*?|class) ([\w$]+)[ (]`).FindAllSubmatch(b, -1) {
 		if seen[string(m[1])]++; seen[string(m[1])] == 2 {
 			t.Errorf("the player has more than one %s", m[1])
 		}
 	}
-	if len(seen) < 500 {
+	if len(seen) < least {
 		t.Errorf("only %d names were found", len(seen))
 	}
 }

@@ -44,6 +44,20 @@ nodes for each day, is drawn from the screens in the game's own files
 Nothing from any game is built in. The engine, story, choices, styles,
 strings, fonts, music and images all come from the package you drop in.
 
+## A player for your own stories only
+
+`node scripts/storyonly.js web/player.html > index.html` writes a copy
+that plays Twee, chat and ink stories and has no reader of a game's
+package. With a `story.zip` beside it on a web server, it opens on that
+story and offers no other ([Put it online](../docs/AUTHORS.md#7-put-it-online)).
+`mobile/build.sh` makes the same cut for an app with a story in it.
+
+The parts cut are marked in `player.html`: from `[GAMES` to `GAMES]`, each
+in a comment on a line of its own, and any line ending `// GAMES`. A comment
+from `[STORY-ONLY` to `STORY-ONLY]` holds what the cut copy has in their
+place. When you add code only a game's package needs, put it between such
+marks. The script stops when what is left uses something that was cut.
+
 ## What to drop
 
 Any of these, onto the drop area or through the buttons:
