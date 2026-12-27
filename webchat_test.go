@@ -514,7 +514,7 @@ func TestWebChatPlays(t *testing.T) {
 	files["window_de.json.fix.fr.json"] = `{"kind":"translation","fixes":[` + fixLine("T:#1", "Alice: Who shut the window?", "Alice: Qui a fermé la fenêtre ?") + "," + fixLine("T:named#3", "Bob: A young cat, then.", "Bob: Un jeune chat.") + "]}"
 	writeFiles(t, dir, files)
 	rows := sameChats(t, dir, 12)
-	for _, demo := range []string{"night-garden", "night-garden-ink"} {
+	for _, demo := range []string{"between-floors", "between-floors-ink"} {
 		rows += sameChats(t, filepath.Join("testdata", demo), 12)
 	}
 	t.Log(rows, "rows the same")

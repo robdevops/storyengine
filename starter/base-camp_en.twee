@@ -10,35 +10,37 @@ Base camp
 
 :: Start {"position":"300,100","size":"100,100"}
 [chat Alice]
-Alice: There's a light by the food tent. Is that you?
-Alice: [picture base-camp.png: Look!]
-[[It isn't me]]
+Alice: Are you awake? Whisper.
+Alice: [picture base-camp.png: Count the tents.]
+[[There are four]]
 [[I'll find my torch|Torch]]
 
-:: It isn't me {"position":"200,250","size":"100,100"}
-Alice: Then who's eating our biscuits?
-[[I'll go and see|Food tent]]
-[[I'm staying in my tent|Bed]]
+:: There are four {"position":"200,250","size":"100,100"}
+Alice: We brought three.
+[[I'll go and look|Fourth tent]]
+[[I'm staying in here|Stay]]
 
 :: Torch {"position":"400,250","size":"100,100"}
 [set has_torch]
 Me: Found it, in my left boot.
-Alice: Good. Mind the guy ropes.
-[[I'll go and see|Food tent]]
-[[I'm staying in my tent|Bed]]
+Alice: Good. There are four. We brought three.
+[[I'll go and look|Fourth tent]]
+[[I'm staying in here|Stay]]
 
-:: Food tent {"position":"300,400","size":"100,100"}
+:: Fourth tent {"position":"300,400","size":"100,100"}
+Alice: I'll keep watch. If I text "biscuits", run.
 [wait 5m]
 [if has_torch]
-Alice: Did the torch help?
-Me: Yes. It's a marmot, sitting on the lantern.
-[ending The marmot: You let it finish the biscuits.]
+Alice: Who's in there?
+Me: Nobody. But the sleeping bag is warm.
+[ending Still warm: Behind you, a light goes on in your own tent.]
 [else]
-Alice: And?
-Me: I tripped on a rope. The light has gone out.
-[ending In the dark: You'll never know who it was.]
+Alice: Biscuits.
+Me: What? It's pitch dark without my torch.
+Alice: Who's that next to you?
+[ending In the dark: Somebody hands you a torch. It's yours.]
 [end if]
 
-:: Bed {"position":"500,400","size":"100,100"}
-Alice: Fine, but you owe the whole camp a breakfast.
-[ending Good night: In the morning, the biscuits were gone.]
+:: Stay {"position":"500,400","size":"100,100"}
+Alice: Me too. Zip it right up.
+[ending Good night: In the morning there are three tents. Yours is tied shut from the outside.]

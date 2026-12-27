@@ -4,9 +4,9 @@ A chat story is a list of messages, written like a script: `Alice: Are you
 home?`. You need a web browser, and nothing to install.
 
 Every line and setting is in [The chat format](FORMAT.md#the-chat-format).
-A longer, finished example is in the repo: [in Twee](../testdata/night-garden)
+A longer, finished example is in the repo: [in Twee](../testdata/between-floors)
 with its pictures, sounds, skin and German translation, and
-[in ink](../testdata/night-garden-ink).
+[in ink](../testdata/between-floors-ink).
 
 ## 1. Get the starter story
 
@@ -48,17 +48,17 @@ Each box of the map, a passage, holds lines like these:
 
 ```
 [chat Alice]
-Alice: There's a light by the food tent. Is that you?
-Alice: [picture base-camp.png: Look!]
-[[It isn't me]]
+Alice: Are you awake? Whisper.
+Alice: [picture base-camp.png: Count the tents.]
+[[There are four]]
 [[I'll find my torch|Torch]]
 ```
 
 - `Alice: …` is a message from Alice, and `Me: …` one from the reader.
 - A line in **single** square brackets does something: opens a chat, shows
   a picture, waits, ends the story.
-- A line in **double** square brackets is a choice. `[[It isn't me]]` leads
-  to the passage of that name; `[[I'll find my torch|Torch]]` leads to
+- A line in **double** square brackets is a choice. `[[There are four]]`
+  leads to the passage of that name; `[[I'll find my torch|Torch]]` leads to
   `Torch`. In Twine, a new choice makes its passage by itself.
 
 The first line of a story is `[chat Alice]` or, for a group,
@@ -66,7 +66,7 @@ The first line of a story is `[chat Alice]` or, for a group,
 
 ## 3. Make it remember: IF
 
-The starter's walk to the food tent differs by what the reader did before:
+The starter's walk to the fourth tent differs by what the reader did before:
 
 ```
 :: Torch
@@ -75,11 +75,12 @@ Me: Found it, in my left boot.
 ```
 
 ```
-:: Food tent
+:: Fourth tent
+[wait 5m]
 [if has_torch]
-Alice: Did the torch help?
+Me: Nobody. But the sleeping bag is warm.
 [else]
-Me: I tripped on a rope.
+Me: What? It's pitch dark without my torch.
 [end if]
 ```
 
@@ -141,22 +142,23 @@ The starter again, a little shorter, as you would write it in Inky. Its first li
 VAR has_torch = false
 
 [chat Alice]
-Alice: There's a light by the food tent. Is that you?
-* [It isn't me] -> food_tent
+Alice: Count the tents.
+* [There are four] -> fourth_tent
 * [I'll find my torch] -> torch
 
 == torch
 ~ has_torch = true
 Me: Found it, in my left boot.
--> food_tent
+-> fourth_tent
 
-== food_tent
+== fourth_tent
+Alice: We brought three. Go and look.
 [wait 5m]
 { has_torch:
-    Alice: Did the torch help?
-    [ending The marmot]
+    Me: Nobody. But the sleeping bag is warm.
+    [ending Still warm]
 - else:
-    Me: I tripped on a rope.
+    Me: It's pitch dark without my torch.
     [ending In the dark]
 }
 -> END

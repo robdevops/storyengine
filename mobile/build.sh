@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Android app: the web player, and STORY_FOLDER as its default story (none: the example night-garden; -: no
+# Builds the Android app: the web player, and STORY_FOLDER as its default story (none: the example between-floors; -: no
 # story, so that the app opens with the player's file picker). An app with a story of its own leaves out the player's
 # parts for commercial games (scripts/storyonly.js); ALL_GAMES=1 keeps them. With RELEASE=1 the build is left unsigned, for
 # .github/workflows/nightly.yml to sign; else it is a test build, signed with this computer's own test key. Needs
@@ -10,7 +10,7 @@ story=${1:-}
 id=${APP_ID:-org.robstevens.campfire} name=${APP_NAME:-campfire engine}
 printf '%s\n' "$id" | LC_ALL=C grep -qxE '[[:alpha:]]\w*(\.[[:alpha:]]\w*)+' || { echo "APP_ID $id is not of the form com.example.nightgarden" >&2; exit 1; }
 cd "$(dirname "$0")"
-[ -n "$story" ] || story=$(cd ../testdata/night-garden && pwd)
+[ -n "$story" ] || story=$(cd ../testdata/between-floors && pwd)
 
 [ -d node_modules ] || npm install --no-package-lock
 rm -rf build/www && mkdir -p build/www

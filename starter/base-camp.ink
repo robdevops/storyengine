@@ -4,37 +4,39 @@
 VAR has_torch = false
 
 [chat Alice]
-Alice: There's a light by the food tent. Is that you?
-Alice: [picture base-camp.png: Look!]
-* [It isn't me] -> not_me
+Alice: Are you awake? Whisper.
+Alice: [picture base-camp.png: Count the tents.]
+* [There are four] -> four
 * [I'll find my torch] -> torch
 
-== not_me
-Alice: Then who's eating our biscuits?
-* [I'll go and see] -> food_tent
-* [I'm staying in my tent] -> bed
+== four
+Alice: We brought three.
+* [I'll go and look] -> fourth_tent
+* [I'm staying in here] -> stay
 
 == torch
 ~ has_torch = true
 Me: Found it, in my left boot.
-Alice: Good. Mind the guy ropes.
-* [I'll go and see] -> food_tent
-* [I'm staying in my tent] -> bed
+Alice: Good. There are four. We brought three.
+* [I'll go and look] -> fourth_tent
+* [I'm staying in here] -> stay
 
-== food_tent
+== fourth_tent
+Alice: I'll keep watch. If I text "biscuits", run.
 [wait 5m]
 { has_torch:
-    Alice: Did the torch help?
-    Me: Yes. It's a marmot, sitting on the lantern.
-    [ending The marmot: You let it finish the biscuits.]
+    Alice: Who's in there?
+    Me: Nobody. But the sleeping bag is warm.
+    [ending Still warm: Behind you, a light goes on in your own tent.]
 - else:
-    Alice: And?
-    Me: I tripped on a rope. The light has gone out.
-    [ending In the dark: You'll never know who it was.]
+    Alice: Biscuits.
+    Me: What? It's pitch dark without my torch.
+    Alice: Who's that next to you?
+    [ending In the dark: Somebody hands you a torch. It's yours.]
 }
 -> END
 
-== bed
-Alice: Fine, but you owe the whole camp a breakfast.
-[ending Good night: In the morning, the biscuits were gone.]
+== stay
+Alice: Me too. Zip it right up.
+[ending Good night: In the morning there are three tents. Yours is tied shut from the outside.]
 -> END

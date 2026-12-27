@@ -48,7 +48,7 @@ strings, fonts, music and images all come from the package you drop in.
 
 `node scripts/site.js OUT` (Node 22) builds <https://campfires.ink> into the
 folder `OUT`: the home page (`site/index.html`), the player for your own
-stories (`play/`), the same on the starter story and on Night garden
+stories (`play/`), the same on the starter story and on Between floors
 (`starter/` and `example/`, each with its `story.zip`), and the format for
 Twine. The nightly build publishes it from `main`. To look at it:
 `python3 -m http.server -d OUT`.
@@ -464,7 +464,7 @@ tracks (in an `.apk` they are in `res/raw/`):
 A Twee file with a line that opens a chat (`[chat Alice]`), or an ink story
 exported to JSON with the tag `format: chat`, plays as a chat app, by the rules of
 [the chat format](../docs/FORMAT.md#the-chat-format). For writing one, see
-[Write a chat story](../docs/AUTHORS.md). `testdata/night-garden` is a
+[Write a chat story](../docs/AUTHORS.md). `testdata/between-floors` is a
 full example: drop that folder on the page.
 
 - **Files:** a story is one Twee or ink file and its `media` folder

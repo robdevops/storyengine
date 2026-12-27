@@ -6,7 +6,7 @@
    index.html     site/index.html, with the player's icon and font
    play/          the player without its parts for commercial games
    starter/       the same, on the starter story (starter/story.zip, also the download)
-   example/       the same, on the Night garden story
+   example/       the same, on the Between floors story
    app/           the app builder: a story in, an Android app out, made from BASE.apk (mobile/base.sh), and
                   reader.html, the player without its screens, which reads and checks the story for it
    campfire.js    the story format for Twine */
@@ -86,7 +86,7 @@ function build(out, base) {
   put("figtree.woff2", Buffer.from(font[1], "base64"));
   put("figtree-license.txt", read("web/OFL.txt"));
   put("og.png", fs.readFileSync(path.join(ROOT, "web/og.png")));
-  for (const [name, story] of [["play"], ["starter", "starter"], ["example", "testdata/night-garden"]]) {
+  for (const [name, story] of [["play"], ["starter", "starter"], ["example", "testdata/between-floors"]]) {
     put(name + "/index.html", player);
     if (story) put(name + "/story.zip", zipOf(path.join(ROOT, story)));
   }

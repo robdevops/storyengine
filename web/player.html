@@ -21308,7 +21308,7 @@ const CHATLOOK = (() => {
     }
     if (m.k === "voice") {
       if (!M.url(m.file, "sound")) return `<div class="km" ${at}>${who}${esc(m.text || "[" + word("voice") + "]")}${t}</div>`;
-      return `<div class="km" ${at}>${who}<span class="vm" style="display:flex;align-items:center;gap:10px"><button class="kpl" data-play="${m.id}" aria-label="${esc(word("play"))}">${chatIcon("play", 19)}</button><span class="kwave" aria-hidden="true">${bars(m.id)}</span><small data-len="${esc(m.file)}">${lens.has(m.file) ? secs(lens.get(m.file)) : ""}</small></span>${m.text ? `<span class="kcap">${esc(m.text)}</span>` : ""}${t}</div>`;
+      return `<div class="km" ${at}>${who}<span class="vm" style="display:flex;align-items:center;gap:10px${m.text ? ";margin-bottom:8px" : ""}"><button class="kpl" data-play="${m.id}" aria-label="${esc(word("play"))}">${chatIcon("play", 19)}</button><span class="kwave" aria-hidden="true">${bars(m.id)}</span><small data-len="${esc(m.file)}">${lens.has(m.file) ? secs(lens.get(m.file)) : ""}</small></span>${m.text ? `<span class="kcap">${esc(m.text)}</span>` : ""}${t}</div>`;
     }
     if (m.k === "location") return `<div class="km loc" ${at}><span class="kpin">${chatIcon("pin", 22)}</span><span><b>${esc(m.text)}</b><br>${esc(m.me ? word("locationMine") : m.who ? word("locationOf", { name: m.who }) : word("location"))}</span>${t}</div>`;
     if (isBig(m.text)) return `<div class="km big" ${at}>${who}${esc(m.text)}${t}</div>`;

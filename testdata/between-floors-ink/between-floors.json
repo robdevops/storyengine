@@ -1,0 +1,2029 @@
+{
+"inkVersion": 21,
+"root": [
+[
+"#",
+"^title: Between floors",
+"/#",
+"#",
+"^format: chat",
+"/#",
+"#",
+"^show countdown: on",
+"/#",
+"#",
+"^show time away: on",
+"/#",
+"#",
+"^music: lounge.mp3",
+"/#",
+"#",
+"^skin name: Lift 2",
+"/#",
+"#",
+"^light background: efe9de",
+"/#",
+"#",
+"^light panel: faf6ee",
+"/#",
+"#",
+"^light button: ece3d2",
+"/#",
+"#",
+"^light line: d8cdb8",
+"/#",
+"#",
+"^light wait: 2a211a",
+"/#",
+"#",
+"^light mine: 7a3b2e",
+"/#",
+"#",
+"^light active: 7a3b2e",
+"/#",
+"#",
+"^light accent: d9952b",
+"/#",
+"#",
+"^dark background: 14110f",
+"/#",
+"#",
+"^dark panel: 211b17",
+"/#",
+"#",
+"^dark bubble: 2e2620",
+"/#",
+"#",
+"^dark button: 2e2620",
+"/#",
+"#",
+"^dark line: 463a30",
+"/#",
+"#",
+"^dark wait: 2e2620",
+"/#",
+"#",
+"^dark mine: 8a4434",
+"/#",
+"#",
+"^dark active: f0b355",
+"/#",
+"#",
+"^dark accent: f0b355",
+"/#",
+"#",
+"^bubbles: soft",
+"/#",
+"#",
+"^pictures: round",
+"/#",
+{
+"->": "start"
+},
+[
+"done",
+{
+"#n": "g-0"
+}
+],
+null
+],
+"done",
+{
+"start": [
+[
+"^[chat Alice]",
+"\n",
+"^[day Thursday night]",
+"\n",
+"^[time 02:06]",
+"\n",
+"^[profile Alice alice.jpg: Stuck in a lift.]",
+"\n",
+"^[profile Bob bob.jpg: Night porter. Nineteen years.]",
+"\n",
+"^You work nights on the emergency line for lifts.",
+"\n",
+"^Alice: Hello? The sticker in here says to text this number if the lift stops.",
+"\n",
+"^Alice: It has stopped.",
+"\n",
+"^Alice: [picture panel.jpg: Somewhere between 4 and 5.]",
+"\n",
+"ev",
+"str",
+"^Anything broken?",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^Which lift are you in?",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "hurt"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "which"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"hurt": [
+"^Alice: Only my dignity. Hotel Aurelia, Lift 2.",
+"\n",
+{
+"->": "music"
+},
+null
+],
+"which": [
+"^Alice: Hotel Aurelia, Lift 2. Not a scratch on me, since you ask.",
+"\n",
+{
+"->": "music"
+},
+null
+],
+"music": [
+[
+"^Alice: The lights went. The flute music didn't. I'd like that on record.",
+"\n",
+"ev",
+"str",
+"^Noted: one passenger, one flute solo",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^Breathe. I'll get you out",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "your_name"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "your_name"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"your_name": [
+[
+"^Alice: Good. If this flute is the last sound I ever hear, I want a name for the complaint.",
+"\n",
+"^[ask name What's your name?]",
+"\n",
+"^Alice: Hello, ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^. I'm Alice.",
+"\n",
+"^Alice: Is it normal that there's a dust sheet over the mirror?",
+"\n",
+"ev",
+"str",
+"^I'll ask the hotel",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "porter"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"porter": [
+[
+"^[music unease.mp3]",
+"\n",
+"^[chat Bob]",
+"\n",
+"^Me: Lift emergency line. You have someone stuck in Lift 2.",
+"\n",
+"^Bob: No, I haven't.",
+"\n",
+"^Bob: Lift 2 has been shut since April. It's empty.",
+"\n",
+"ev",
+"str",
+"^I'm talking to her right now",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^Would you go and look?",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "photo"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "photo"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"photo": [
+[
+"^[wait 5s]",
+"\n",
+"^Bob: [picture lobby.jpg: Shut. See for yourself.]",
+"\n",
+"^[question Look closely at his picture.]",
+"\n",
+"ev",
+"str",
+"^The dial says it's between 4 and 5",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^My mistake. Sorry to bother you",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "dial"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "sorry"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"dial": [
+[
+"^[wait 6s]",
+"\n",
+"^Bob: Close the call, ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^.",
+"\n",
+"ev",
+"str",
+"^I never told you my name",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "gone"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"sorry": [
+[
+"^Bob: No bother. Good night, ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^.",
+"\n",
+"ev",
+"str",
+"^I never told you my name",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^Good night",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "gone"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "close"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"close": [
+[
+"^[wait 4s]",
+"\n",
+"^[chat Alice]",
+"\n",
+"^Alice: Are they coming?",
+"\n",
+"^Alice: Hello?",
+"\n",
+"^[question Bob says the lift is empty.]",
+"\n",
+"ev",
+"str",
+"^I'm still on the line",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^Close the call",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "slip"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "closed"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"closed": [
+"^[music off]",
+"\n",
+"^Alice: Please don't",
+"\n",
+"^[wait 4s]",
+"\n",
+"^[time 02:14]",
+"\n",
+"^02:14. Lift 2. Hotel says nobody is in it. Call closed.",
+"\n",
+"^[ending Call closed: It's the second time you have closed a call about Lift 2.]",
+"\n",
+"end",
+null
+],
+"gone": [
+"^[Bob is offline]",
+"\n",
+"^[wait 3s]",
+"\n",
+"^[chat Alice]",
+"\n",
+{
+"->": "slip"
+},
+null
+],
+"slip": [
+[
+"^[checkpoint the first drop]",
+"\n",
+"^[music off]",
+"\n",
+"^[sound slip.mp3]",
+"\n",
+"^[wait 5s]",
+"\n",
+"^Alice: It dropped. Not far. My stomach is still up there.",
+"\n",
+"^Alice: [voice slip.mp3: (Metal groans. Something bangs. Alice swears.)]",
+"\n",
+"^Alice: Tell me lifts do that.",
+"\n",
+"ev",
+"str",
+"^They don't. Sit on the floor and hold the rail",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^They do that all the time",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "straight"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "soothe"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"straight": [
+"^Alice: Thanks for not saying it's normal.",
+"\n",
+{
+"->": "ask_her"
+},
+null
+],
+"soothe": [
+"^Alice: You're a terrible liar, ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^. Remember that.",
+"\n",
+{
+"->": "ask_her"
+},
+null
+],
+"ask_her": [
+[
+"^[music unease.mp3]",
+"\n",
+"^[question This lift has been shut since April.]",
+"\n",
+"ev",
+"str",
+"^So why are you in it?",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^The porter says nobody's in it",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "brother"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "brother"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"brother": [
+[
+"^[wait 5s]",
+"\n",
+"^Alice: All right. I'm not a guest. I took the key from behind the desk.",
+"\n",
+"^Alice: In April this lift fell two floors. My brother was in it.",
+"\n",
+"^[profile Alice: His sister.]",
+"\n",
+"^[wait 4s]",
+"\n",
+"^Alice: He cleaned here at night. The hotel says he forced the doors. They say nobody ever reported a fault.",
+"\n",
+"^Alice: Last week somebody pushed a note under my door. \"Look behind the mirror.\"",
+"\n",
+"ev",
+"str",
+"^And did you?",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "book"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"book": [
+[
+"^Alice: [picture logbook.jpg: It's the fault book. It's his handwriting.]",
+"\n",
+"^[checkpoint the fault book]",
+"\n",
+"^Alice: They told us there was no book.",
+"\n",
+"^[question Her phone is at 9%.]",
+"\n",
+"ev",
+"str",
+"^Read me the last page",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^Save your battery. Read it when you're out",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "read"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "save"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"read": [
+"ev",
+true,
+"/ev",
+{
+"VAR=": "has_read",
+"re": true
+},
+"^Alice: \"2 March. Brake slips on the way down. Told the manager.\"",
+"\n",
+"^Alice: \"30 March. Worse. Going up it holds. Going down it doesn't. Told the manager.\"",
+"\n",
+"^Alice: \"9 April, 02:14. Rang the emergency line. They said use the stairs. Call closed.\"",
+"\n",
+"^[wait 4s]",
+"\n",
+"^Alice: The lift fell at four.",
+"\n",
+"^[music off]",
+"\n",
+"^[wait 5s]",
+"\n",
+"^Alice: He wrote down who he talked to.",
+"\n",
+"^Alice: ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^, it says ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^.",
+"\n",
+{
+"->": "answer"
+},
+null
+],
+"answer": [
+[
+"ev",
+true,
+"/ev",
+{
+"VAR=": "was_asked",
+"re": true
+},
+"^[question She's waiting.]",
+"\n",
+"ev",
+"str",
+"^It was me",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^It's a common name",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "own_up"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "deny"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"own_up": [
+"ev",
+true,
+"/ev",
+{
+"VAR=": "told_her",
+"re": true
+},
+"^Me: It was me. I had eleven calls that night. I closed his and took the next one.",
+"\n",
+"^[Alice is offline]",
+"\n",
+"^[wait 10s]",
+"\n",
+"^Alice: You could have said it's a common name.",
+"\n",
+"^Alice: I'd have believed you.",
+"\n",
+"ev",
+{
+"VAR?": "is_out"
+},
+"/ev",
+[
+{
+"->": ".^.b",
+"c": true
+},
+{
+"b": [
+"\n",
+{
+"->": "morning"
+},
+{
+"->": "own_up.19"
+},
+null
+]
+}
+],
+[
+{
+"->": ".^.b"
+},
+{
+"b": [
+"\n",
+"^Alice: Now get me out. You owe my family a lift.",
+"\n",
+{
+"->": "bob_is_back"
+},
+{
+"->": "own_up.19"
+},
+null
+]
+}
+],
+"nop",
+"\n",
+null
+],
+"deny": [
+"^Alice: Right. Silly of me.",
+"\n",
+"^[wait 4s]",
+"\n",
+"^Alice: Sorry. It's been a long night.",
+"\n",
+"ev",
+{
+"VAR?": "is_out"
+},
+"/ev",
+[
+{
+"->": ".^.b",
+"c": true
+},
+{
+"b": [
+"\n",
+{
+"->": "common_name"
+},
+{
+"->": "deny.11"
+},
+null
+]
+}
+],
+[
+{
+"->": ".^.b"
+},
+{
+"b": [
+"\n",
+{
+"->": "bob_is_back"
+},
+{
+"->": "deny.11"
+},
+null
+]
+}
+],
+"nop",
+"\n",
+null
+],
+"save": [
+"^Alice: Sensible. I hate sensible.",
+"\n",
+{
+"->": "bob_is_back"
+},
+null
+],
+"bob_is_back": [
+[
+"^[wait 3s]",
+"\n",
+"^[music unease.mp3]",
+"\n",
+"^[chat Bob]",
+"\n",
+"^Bob: I've had my ear to the doors. I can hear that flute.",
+"\n",
+"^Bob: She's in there, isn't she?",
+"\n",
+"ev",
+"str",
+"^Yes, and it's slipping",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^You said it was empty",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "bob_talks"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "bob_talks"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"bob_talks": [
+[
+"^Bob: The note was mine. I hid that book the day the owners came looking for it.",
+"\n",
+"^Bob: I never opened it. I couldn't.",
+"\n",
+"^Bob: I thought you'd tell the owners. So I lied, and I tried to get her out by myself.",
+"\n",
+"^Bob: The doors won't move.",
+"\n",
+"ev",
+"str",
+"^He told you my name",
+"/str",
+{
+"VAR?": "has_read"
+},
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 21
+},
+"ev",
+"str",
+"^Where did you get my name?",
+"/str",
+{
+"VAR?": "has_read"
+},
+"!",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 21
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "bob_knows"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "bob_knows"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"bob_knows": [
+[
+"^Bob: Her brother rang your line that night. Two hours before it fell.",
+"\n",
+"^Bob: He came back laughing. \"",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^ says take the stairs.\" He had forty kilos of towels.",
+"\n",
+"^[wait 5s]",
+"\n",
+"^Bob: Tonight I guessed. You didn't say I was wrong.",
+"\n",
+"^[music off]",
+"\n",
+"^[sound slip.mp3]",
+"\n",
+"^[wait 5s]",
+"\n",
+"^Bob: I heard that from the lobby.",
+"\n",
+"^Bob: The fire brigade needs twenty minutes. That brake hasn't got twenty minutes.",
+"\n",
+"^Bob: There's a wheel in the attic. I can wind her out by hand.",
+"\n",
+"ev",
+"str",
+"^Go. Run",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^Run. And don't tell her it was me",
+"/str",
+{
+"VAR?": "told_her"
+},
+"!",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 21
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "climb"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "no_word"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"no_word": [
+"^Bob: I've kept quiet for eight months. Look where it got us.",
+"\n",
+{
+"->": "climb"
+},
+null
+],
+"climb": [
+[
+"^Bob: I'm sixty-three. I'll go. We'll see about run.",
+"\n",
+"^[music lounge.mp3]",
+"\n",
+"^[chat Alice]",
+"\n",
+"^Alice: It moved again. Talk to me. Anything.",
+"\n",
+"^[question Bob has six floors to climb.]",
+"\n",
+"ev",
+"str",
+"^Tell me about your brother",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^How's the flute?",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "whistle"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "whistle"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"whistle": [
+"^Alice: He used to whistle this stupid tune at breakfast. The lift tune. I threw toast at him.",
+"\n",
+"^Alice: Eight months of quiet breakfasts.",
+"\n",
+"^Alice: And now I'm locked in with it. He'd never let me forget this.",
+"\n",
+"^[checkpoint the climb]",
+"\n",
+"^[group Lift 2: Alice, Bob]",
+"\n",
+"^Bob: Alice, it's Bob, the porter. I'm coming up to wind you out by hand.",
+"\n",
+"^Bob: Third floor. Need a second.",
+"\n",
+"^Alice: Take two. I'm not going anywhere.",
+"\n",
+"^[music slipping.mp3]",
+"\n",
+"^[sound slip.mp3]",
+"\n",
+"^[wait 4s]",
+"\n",
+"^Alice: I take that back.",
+"\n",
+"^[Bob is climbing the stairs 3m]",
+"\n",
+"^Bob: I'm at the wheel.",
+"\n",
+"^Bob: And Alice. The note was me.",
+"\n",
+"^Alice: [video dial.mp4: Bob. It's going.]",
+"\n",
+{
+"->": "which_way"
+},
+null
+],
+"which_way": [
+[
+"^Bob: I let the brake off and wind. One go. 4 is just below her, 5 is a long way up.",
+"\n",
+"^Bob: ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^, you're the lift people. Which way?",
+"\n",
+"ev",
+{
+"VAR?": "has_read"
+},
+"/ev",
+[
+{
+"->": ".^.b",
+"c": true
+},
+{
+"b": [
+"\n",
+"^Alice: I read it to you! My light's gone, I can't see the page. ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^, what did it say?",
+"\n",
+{
+"->": ".^.^.^.13"
+},
+null
+]
+}
+],
+"nop",
+"\n",
+"^[question The brake won't last another minute.]",
+"\n",
+"ev",
+"str",
+"^picture down.jpg: Down to 4",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^picture up.jpg: Up to 5",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+"ev",
+"str",
+"^Alice, open the book. Last page!",
+"/str",
+{
+"VAR?": "has_read"
+},
+"!",
+"/ev",
+{
+"*": ".^.c-2",
+"flg": 21
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "down"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "up"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-2": [
+"^ ",
+{
+"->": "late"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"late": [
+[
+"ev",
+true,
+"/ev",
+{
+"VAR=": "has_read",
+"re": true
+},
+"^Alice: \"Brake slips on the way down.\"",
+"\n",
+"^Alice: \"Going up it holds. Going down it doesn't.\"",
+"\n",
+"^Alice: And there's a name here, who he rang that",
+"\n",
+"^[sound slip.mp3]",
+"\n",
+"^Bob: Up, then. Say the word.",
+"\n",
+"ev",
+"str",
+"^picture up.jpg: Up to 5",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "up"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"up": [
+"^Me: Up! Wind her up!",
+"\n",
+"^Bob: Up. Grab something, love.",
+"\n",
+"^[Bob is winding 20s]",
+"\n",
+"^Alice: I can see a line of light.",
+"\n",
+"^Alice: I can see carpet. Hideous carpet. I've never loved a carpet so much.",
+"\n",
+"^[sound ding.mp3]",
+"\n",
+"^[music landing.mp3]",
+"\n",
+"^[wait 3s]",
+"\n",
+"^Alice: [picture landing.jpg: Fifth floor.]",
+"\n",
+"^Bob: I'm sitting down now. For about a week.",
+"\n",
+"ev",
+true,
+"/ev",
+{
+"VAR=": "is_out",
+"re": true
+},
+"ev",
+{
+"VAR?": "was_asked"
+},
+"/ev",
+[
+{
+"->": ".^.b",
+"c": true
+},
+{
+"b": [
+"\n",
+"ev",
+{
+"VAR?": "told_her"
+},
+"/ev",
+[
+{
+"->": ".^.b",
+"c": true
+},
+{
+"b": [
+"\n",
+{
+"->": "morning"
+},
+{
+"->": ".^.^.^.6"
+},
+null
+]
+}
+],
+[
+{
+"->": ".^.b"
+},
+{
+"b": [
+"\n",
+{
+"->": "common_name"
+},
+{
+"->": ".^.^.^.6"
+},
+null
+]
+}
+],
+"nop",
+"\n",
+{
+"->": "up.29"
+},
+null
+]
+}
+],
+[
+{
+"->": ".^.b"
+},
+{
+"b": [
+"\n",
+{
+"->": "on_the_landing"
+},
+{
+"->": "up.29"
+},
+null
+]
+}
+],
+"nop",
+"\n",
+null
+],
+"on_the_landing": [
+"^[wait 5s]",
+"\n",
+"^[chat Alice]",
+"\n",
+"^Alice: I'm sitting on this hideous carpet, reading.",
+"\n",
+"^Alice: He rang the emergency line that night. 02:14. They closed the call. At four it fell.",
+"\n",
+"^[music off]",
+"\n",
+"^[wait 4s]",
+"\n",
+"^Alice: He wrote down who he talked to. ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^, it says ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^.",
+"\n",
+{
+"->": "answer"
+},
+null
+],
+"common_name": [
+"^[music unease.mp3]",
+"\n",
+"^[wait 5s]",
+"\n",
+"^[group Lift 2]",
+"\n",
+"^Alice: Bob, who did he talk to that night? ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^ says it's a common name.",
+"\n",
+"^Bob: It was this one. I said so to ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^ before I took the stairs.",
+"\n",
+"^[wait 5s]",
+"\n",
+"^Alice: I said sorry to you.",
+"\n",
+"^[Alice left]",
+"\n",
+"^[ending A common name: Every night at 02:14, you look at the phone.]",
+"\n",
+"end",
+null
+],
+"morning": [
+[
+"^[music landing.mp3]",
+"\n",
+"^[Alice is asleep 8h]",
+"\n",
+"^[day Friday]",
+"\n",
+"^[profile Alice: Fifth floor. Never again.]",
+"\n",
+"^[chat Alice]",
+"\n",
+"^Alice: Bob took the book to the police while I slept. They're reopening the case.",
+"\n",
+"^Alice: They want somebody who was on the line that night.",
+"\n",
+"^[question She hasn't asked. She's only telling you.]",
+"\n",
+"ev",
+"str",
+"^I'll be there",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^I can't",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "on_record"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "off_record"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"on_record": [
+"^Alice: Take the stairs, ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^.",
+"\n",
+"^[wait 3s]",
+"\n",
+"^Alice: That was a joke. He'd have liked it.",
+"\n",
+"^[ending On the record: You say it out loud, and his sister is in the front row.]",
+"\n",
+"end",
+null
+],
+"off_record": [
+"^Alice: I know.",
+"\n",
+"^Alice: Then I'll read it to them myself. All of it, with the names.",
+"\n",
+"^[ending Off the record: You turn on the news with the sound off.]",
+"\n",
+"end",
+null
+],
+"down": [
+[
+"^Me: Down! 4 is closer!",
+"\n",
+"^Bob: Down. Letting go of the brake.",
+"\n",
+"^[wait 4s]",
+"\n",
+"^Bob: It's not holding",
+"\n",
+"^[music off]",
+"\n",
+"^[sound fall.mp3]",
+"\n",
+"^[wait 20s]",
+"\n",
+"^Bob: Alice?",
+"\n",
+"^[Bob is running down the stairs 1m]",
+"\n",
+"^Bob: Alice, answer me.",
+"\n",
+"^[wait 8s]",
+"\n",
+"^Alice: I'm out. I got through the doors at 4 as it went.",
+"\n",
+"^Alice: [picture shaft.jpg]",
+"\n",
+"^[music unease.mp3]",
+"\n",
+"^Alice: The book was still in the lift.",
+"\n",
+"^Bob: Then there's nothing left. Nothing to say he ever rang.",
+"\n",
+"^[wait 5s]",
+"\n",
+"ev",
+{
+"VAR?": "told_her"
+},
+"/ev",
+[
+{
+"->": ".^.b",
+"c": true
+},
+{
+"b": [
+"\n",
+"^Alice: There's ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^. ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^ remembers.",
+"\n",
+{
+"->": "down.0.39"
+},
+null
+]
+}
+],
+[
+{
+"->": ".^.b"
+},
+{
+"b": [
+"\n",
+"^Bob: Unless ",
+"ev",
+{
+"VAR?": "name"
+},
+"out",
+"/ev",
+"^ remembers.",
+"\n",
+{
+"->": "down.0.39"
+},
+null
+]
+}
+],
+"nop",
+"\n",
+"^[question 9 April, 02:14. \"Use the stairs.\"]",
+"\n",
+"ev",
+"str",
+"^It was my call",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^I take a lot of calls",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "witness"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "nothing"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"witness": [
+"ev",
+{
+"VAR?": "told_her"
+},
+"/ev",
+[
+{
+"->": ".^.b",
+"c": true
+},
+{
+"b": [
+"\n",
+"^Me: What I told you in there, I'll tell anyone.",
+"\n",
+{
+"->": ".^.^.^.5"
+},
+null
+]
+}
+],
+[
+{
+"->": ".^.b"
+},
+{
+"b": [
+"\n",
+"^Me: It was my call. He rang, I told him to use the stairs, and I closed it.",
+"\n",
+"^[wait 6s]",
+"\n",
+"ev",
+{
+"VAR?": "was_asked"
+},
+"/ev",
+[
+{
+"->": ".^.b",
+"c": true
+},
+{
+"b": [
+"\n",
+"^Alice: Common name, you said.",
+"\n",
+"^Me: I lied.",
+"\n",
+{
+"->": ".^.^.^.10"
+},
+null
+]
+}
+],
+[
+{
+"->": ".^.b"
+},
+{
+"b": [
+"\n",
+"^Alice: That was you?",
+"\n",
+"^Me: That was me.",
+"\n",
+{
+"->": ".^.^.^.10"
+},
+null
+]
+}
+],
+"nop",
+"\n",
+{
+"->": ".^.^.^.5"
+},
+null
+]
+}
+],
+"nop",
+"\n",
+"^[music landing.mp3]",
+"\n",
+"^[wait 6s]",
+"\n",
+"^Alice: Would you tell a judge?",
+"\n",
+"^Me: Yes.",
+"\n",
+"^[ending The only witness: The book is gone. You aren't.]",
+"\n",
+"end",
+null
+],
+"nothing": [
+"^[wait 6s]",
+"\n",
+"ev",
+{
+"VAR?": "told_her"
+},
+"/ev",
+[
+{
+"->": ".^.b",
+"c": true
+},
+{
+"b": [
+"\n",
+"^Alice: You remembered it fine when I was stuck in there.",
+"\n",
+{
+"->": ".^.^.^.7"
+},
+null
+]
+}
+],
+[
+{
+"->": ".^.b"
+},
+{
+"b": [
+"\n",
+"^Alice: I'm sure you do.",
+"\n",
+{
+"->": ".^.^.^.7"
+},
+null
+]
+}
+],
+"nop",
+"\n",
+"^[Alice left]",
+"\n",
+"^[Bob left]",
+"\n",
+"^[ending Nothing on record: At 02:31 the phone rings. You let it ring.]",
+"\n",
+"end",
+null
+],
+"global decl": [
+"ev",
+false,
+{
+"VAR=": "has_read"
+},
+false,
+{
+"VAR=": "was_asked"
+},
+false,
+{
+"VAR=": "told_her"
+},
+false,
+{
+"VAR=": "is_out"
+},
+"str",
+"^",
+"/str",
+{
+"VAR=": "name"
+},
+"/ev",
+"end",
+null
+]
+}
+],
+"listDefs": {}
+}

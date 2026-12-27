@@ -1,0 +1,931 @@
+{
+  "lang": "de",
+  "kind": "translation",
+  "fixes": [
+    {
+      "id": "T:Start#1",
+      "en": "88a0ef6f8c9de588",
+      "text": "[day Donnerstagnacht]"
+    },
+    {
+      "id": "T:Start#3",
+      "en": "560c2126388c1da0",
+      "text": "[profile Alice alice.jpg: Steckt im Aufzug.]"
+    },
+    {
+      "id": "T:Start#4",
+      "en": "06dbc5ef4542b3a6",
+      "text": "[profile Bob bob.jpg: Nachtportier. Seit neunzehn Jahren.]"
+    },
+    {
+      "id": "T:Start#5",
+      "en": "c51bf2578b305fcb",
+      "text": "Du hast Nachtschicht beim Notruf für Aufzüge."
+    },
+    {
+      "id": "T:Start#6",
+      "en": "394963a1350dea09",
+      "text": "Alice: Hallo? Auf dem Aufkleber hier steht, ich soll dieser Nummer schreiben, wenn der Aufzug stehen bleibt."
+    },
+    {
+      "id": "T:Start#7",
+      "en": "3a97a1a2a08283b5",
+      "text": "Alice: Er ist stehen geblieben."
+    },
+    {
+      "id": "T:Start#8",
+      "en": "1cb8bc0ce20777e7",
+      "text": "Alice: [picture panel.jpg: Irgendwo zwischen 4 und 5.]"
+    },
+    {
+      "id": "T:Start#9",
+      "en": "8f7f2e68fa5340c2",
+      "text": "[[Ist was gebrochen?|hurt]]"
+    },
+    {
+      "id": "T:Start#10",
+      "en": "a8ad4f1d623a0fde",
+      "text": "[[In welchem Aufzug bist du?|which]]"
+    },
+    {
+      "id": "T:hurt#0",
+      "en": "84895881d760e25d",
+      "text": "Alice: Nur mein Stolz. Hotel Aurelia, Aufzug 2."
+    },
+    {
+      "id": "T:which#0",
+      "en": "1430f425fee13094",
+      "text": "Alice: Hotel Aurelia, Aufzug 2. Mir fehlt nichts, falls es dich interessiert."
+    },
+    {
+      "id": "T:music#0",
+      "en": "e33303fdf77ab1b5",
+      "text": "Alice: Das Licht ist aus. Die Flötenmusik nicht. Bitte zu Protokoll nehmen."
+    },
+    {
+      "id": "T:music#1",
+      "en": "dd6e4275433deb95",
+      "text": "[[Notiert: eine Person, ein Flötensolo|name]]"
+    },
+    {
+      "id": "T:music#2",
+      "en": "636c9d3f455011a1",
+      "text": "[[Tief durchatmen. Ich hol dich da raus|name]]"
+    },
+    {
+      "id": "T:name#0",
+      "en": "41ee47a9ab394e20",
+      "text": "Alice: Gut. Falls ich als Letztes diese Flöte höre, brauche ich einen Namen für die Beschwerde."
+    },
+    {
+      "id": "T:name#1",
+      "en": "618e1ead77625e21",
+      "text": "[ask name Wie heißt du?]"
+    },
+    {
+      "id": "T:name#2",
+      "en": "a3c33c6a9a8637f2",
+      "text": "Alice: Hallo, $name. Ich bin Alice."
+    },
+    {
+      "id": "T:name#3",
+      "en": "15b34611fea4a284",
+      "text": "Alice: Ist es normal, dass hier ein Tuch über dem Spiegel hängt?"
+    },
+    {
+      "id": "T:name#4",
+      "en": "04938952d1ae82ef",
+      "text": "[[Ich frage im Hotel nach|porter]]"
+    },
+    {
+      "id": "T:porter#2",
+      "en": "59ab440556eff99a",
+      "text": "Me: Aufzugsnotruf. Bei euch steckt jemand in Aufzug 2."
+    },
+    {
+      "id": "T:porter#3",
+      "en": "d56fe016de512f1c",
+      "text": "Bob: Nein, da steckt niemand."
+    },
+    {
+      "id": "T:porter#4",
+      "en": "90156180340407b6",
+      "text": "Bob: Aufzug 2 ist seit April gesperrt. Der ist leer."
+    },
+    {
+      "id": "T:porter#5",
+      "en": "e27044c2763b3f82",
+      "text": "[[Ich schreibe gerade mit ihr|photo]]"
+    },
+    {
+      "id": "T:porter#6",
+      "en": "c79b0246a6663b6c",
+      "text": "[[Kannst du mal nachsehen?|photo]]"
+    },
+    {
+      "id": "T:photo#1",
+      "en": "c48f954763f8fb92",
+      "text": "Bob: [picture lobby.jpg: Gesperrt. Schau selbst.]"
+    },
+    {
+      "id": "T:photo#2",
+      "en": "f21d107ed06d5807",
+      "text": "[question Sieh dir sein Foto genau an.]"
+    },
+    {
+      "id": "T:photo#3",
+      "en": "bd969d2b36f2389e",
+      "text": "[[Der Zeiger steht zwischen 4 und 5|dial]]"
+    },
+    {
+      "id": "T:photo#4",
+      "en": "68c9aa73460fe731",
+      "text": "[[Mein Fehler. Entschuldige die Störung|sorry]]"
+    },
+    {
+      "id": "T:dial#1",
+      "en": "9e44a3f366b90b1c",
+      "text": "Bob: Schließ den Notruf ab, $name."
+    },
+    {
+      "id": "T:dial#2",
+      "en": "1f6556adca324f8f",
+      "text": "[[Meinen Namen habe ich dir nie gesagt|gone]]"
+    },
+    {
+      "id": "T:sorry#0",
+      "en": "6741cb70ee1ebb01",
+      "text": "Bob: Macht nichts. Gute Nacht, $name."
+    },
+    {
+      "id": "T:sorry#1",
+      "en": "1f6556adca324f8f",
+      "text": "[[Meinen Namen habe ich dir nie gesagt|gone]]"
+    },
+    {
+      "id": "T:sorry#2",
+      "en": "a5cf2dd0855126e2",
+      "text": "[[Gute Nacht|close]]"
+    },
+    {
+      "id": "T:close#2",
+      "en": "39066d4880b1f863",
+      "text": "Alice: Kommt jemand?"
+    },
+    {
+      "id": "T:close#3",
+      "en": "bc74c3548c0629fb",
+      "text": "Alice: Hallo?"
+    },
+    {
+      "id": "T:close#4",
+      "en": "1abee571e75e3a64",
+      "text": "[question Bob sagt, der Aufzug ist leer.]"
+    },
+    {
+      "id": "T:close#5",
+      "en": "a5b0858797bf8280",
+      "text": "[[Bin noch dran|slip]]"
+    },
+    {
+      "id": "T:close#6",
+      "en": "8eb50d45f5da8b6c",
+      "text": "[[Notruf abschließen|closed]]"
+    },
+    {
+      "id": "T:closed#1",
+      "en": "c666d07ad91506ad",
+      "text": "Alice: Bitte nicht"
+    },
+    {
+      "id": "T:closed#4",
+      "en": "57cdbbe4a734df06",
+      "text": "02:14 Uhr. Aufzug 2. Laut Hotel niemand drin. Notruf abgeschlossen."
+    },
+    {
+      "id": "T:closed#5",
+      "en": "1a52f6bad73c4664",
+      "text": "[ending Abgeschlossen: Es ist das zweite Mal, dass du einen Notruf zu Aufzug 2 abschließt.]"
+    },
+    {
+      "id": "T:gone#0",
+      "en": "fbe022a6e1929506",
+      "text": "[Bob ist offline]"
+    },
+    {
+      "id": "T:slip#0",
+      "en": "b2074ad18e7fc9c8",
+      "text": "[checkpoint Der erste Ruck]"
+    },
+    {
+      "id": "T:slip#4",
+      "en": "aa65867c9c5f7937",
+      "text": "Alice: Er ist abgesackt. Nur ein Stück. Mein Magen ist noch da oben."
+    },
+    {
+      "id": "T:slip#5",
+      "en": "118ac9addf1f0115",
+      "text": "Alice: [voice slip.mp3: (Metall ächzt. Etwas kracht. Alice flucht.)]"
+    },
+    {
+      "id": "T:slip#6",
+      "en": "ab3e8b19ad4b99f2",
+      "text": "Alice: Sag mir, dass Aufzüge das eben machen."
+    },
+    {
+      "id": "T:slip#7",
+      "en": "080361e3a44f7cb6",
+      "text": "[[Machen sie nicht. Setz dich hin und halt dich am Griff fest|straight]]"
+    },
+    {
+      "id": "T:slip#8",
+      "en": "7b58b7f5081ed2dc",
+      "text": "[[Das machen die ständig|soothe]]"
+    },
+    {
+      "id": "T:straight#0",
+      "en": "4f5cd91159740c26",
+      "text": "Alice: Danke, dass du nicht sagst, das sei normal."
+    },
+    {
+      "id": "T:soothe#0",
+      "en": "b97028f673de4072",
+      "text": "Alice: Du lügst miserabel, $name. Merk dir das."
+    },
+    {
+      "id": "T:ask her#1",
+      "en": "2575ef00ad9d6d87",
+      "text": "[question Dieser Aufzug ist seit April gesperrt.]"
+    },
+    {
+      "id": "T:ask her#2",
+      "en": "5facec9d5eb0eff7",
+      "text": "[[Und wieso bist du dann drin?|brother]]"
+    },
+    {
+      "id": "T:ask her#3",
+      "en": "ea1ac6b5084d86f3",
+      "text": "[[Der Portier sagt, da ist niemand drin|brother]]"
+    },
+    {
+      "id": "T:brother#1",
+      "en": "7e83180d29266e13",
+      "text": "Alice: Na gut. Ich bin kein Gast. Den Schlüssel habe ich vom Empfang mitgehen lassen."
+    },
+    {
+      "id": "T:brother#2",
+      "en": "7f5a375c7da14f67",
+      "text": "Alice: Im April ist dieser Aufzug zwei Stockwerke abgestürzt. Mein Bruder war drin."
+    },
+    {
+      "id": "T:brother#3",
+      "en": "0f7046154947238e",
+      "text": "[profile Alice: Seine Schwester.]"
+    },
+    {
+      "id": "T:brother#5",
+      "en": "deb16f06265ef58a",
+      "text": "Alice: Er hat hier nachts geputzt. Das Hotel sagt, er hat die Türen aufgebrochen. Eine Störung hätte nie jemand gemeldet."
+    },
+    {
+      "id": "T:brother#6",
+      "en": "37e5acea7dcd9e74",
+      "text": "Alice: Letzte Woche hat mir jemand einen Zettel unter der Tür durchgeschoben. „Schau hinter den Spiegel.“"
+    },
+    {
+      "id": "T:brother#7",
+      "en": "dc2e6463a518ecba",
+      "text": "[[Und, hast du?|book]]"
+    },
+    {
+      "id": "T:book#0",
+      "en": "74b6f51fb35a67d3",
+      "text": "Alice: [picture logbook.jpg: Das Störungsbuch. Das ist seine Schrift.]"
+    },
+    {
+      "id": "T:book#1",
+      "en": "8eee87772572290e",
+      "text": "[checkpoint Das Störungsbuch]"
+    },
+    {
+      "id": "T:book#2",
+      "en": "9516d3d5b82ba5c1",
+      "text": "Alice: Uns haben sie gesagt, es gibt kein Buch."
+    },
+    {
+      "id": "T:book#3",
+      "en": "c2233b520a8b2624",
+      "text": "[question Ihr Handy hat noch 9 %.]"
+    },
+    {
+      "id": "T:book#4",
+      "en": "c501bc6aaa56330d",
+      "text": "[[Lies mir die letzte Seite vor|read]]"
+    },
+    {
+      "id": "T:book#5",
+      "en": "70f6612f2a0fda8d",
+      "text": "[[Spar Akku. Lies es, wenn du draußen bist|save]]"
+    },
+    {
+      "id": "T:read#1",
+      "en": "45b8fdb111a52f16",
+      "text": "Alice: „2. März. Bremse rutscht abwärts durch. Der Leitung gemeldet.“"
+    },
+    {
+      "id": "T:read#2",
+      "en": "ab1764e6ccea1c1d",
+      "text": "Alice: „30. März. Schlimmer. Aufwärts hält sie. Abwärts nicht. Der Leitung gemeldet.“"
+    },
+    {
+      "id": "T:read#3",
+      "en": "8af79e1479ba7c66",
+      "text": "Alice: „9. April, 02:14 Uhr. Notruf angerufen. Ich soll die Treppe nehmen. Notruf abgeschlossen.“"
+    },
+    {
+      "id": "T:read#5",
+      "en": "48850bc704b79121",
+      "text": "Alice: Um vier ist der Aufzug abgestürzt."
+    },
+    {
+      "id": "T:read#8",
+      "en": "24c9c8768587a863",
+      "text": "Alice: Er hat aufgeschrieben, mit wem er gesprochen hat."
+    },
+    {
+      "id": "T:read#9",
+      "en": "1f0aac4e66c94215",
+      "text": "Alice: $name, hier steht $name."
+    },
+    {
+      "id": "T:answer#1",
+      "en": "a66ae2e4ae333aa7",
+      "text": "[question Sie wartet.]"
+    },
+    {
+      "id": "T:answer#2",
+      "en": "7c75fe5ba4bf4cd9",
+      "text": "[[Das war ich|own up]]"
+    },
+    {
+      "id": "T:answer#3",
+      "en": "46e4b47fc589d430",
+      "text": "[[So heißen viele|deny]]"
+    },
+    {
+      "id": "T:own up#1",
+      "en": "c9da74d31793f249",
+      "text": "Me: Das war ich. Ich hatte elf Anrufe in der Nacht. Ich habe seinen abgeschlossen und den nächsten angenommen."
+    },
+    {
+      "id": "T:own up#2",
+      "en": "ac22336ea0722e84",
+      "text": "[Alice ist offline]"
+    },
+    {
+      "id": "T:own up#4",
+      "en": "1074a279df613bd7",
+      "text": "Alice: Du hättest sagen können, so heißen viele."
+    },
+    {
+      "id": "T:own up#5",
+      "en": "40649d280f67be37",
+      "text": "Alice: Ich hätte dir geglaubt."
+    },
+    {
+      "id": "T:own up#9",
+      "en": "0fbb13588435d886",
+      "text": "Alice: Jetzt hol mich raus. Eine Fahrt bis ganz rauf schuldest du meiner Familie."
+    },
+    {
+      "id": "T:deny#0",
+      "en": "dd1ff49ee49e6786",
+      "text": "Alice: Klar. Dumm von mir."
+    },
+    {
+      "id": "T:deny#2",
+      "en": "bc9bb99bec2a303c",
+      "text": "Alice: Entschuldige. Es war eine lange Nacht."
+    },
+    {
+      "id": "T:save#0",
+      "en": "1ed1a70575cca23f",
+      "text": "Alice: Vernünftig. Ich hasse vernünftig."
+    },
+    {
+      "id": "T:bob is back#3",
+      "en": "2a78d01f71e9520f",
+      "text": "Bob: Ich hatte das Ohr an der Tür. Ich höre die Flöte."
+    },
+    {
+      "id": "T:bob is back#4",
+      "en": "3f5ff3c3685cceeb",
+      "text": "Bob: Sie ist da drin, oder?"
+    },
+    {
+      "id": "T:bob is back#5",
+      "en": "76fd4380b09c4985",
+      "text": "[[Ja, und er rutscht|bob talks]]"
+    },
+    {
+      "id": "T:bob is back#6",
+      "en": "dede3bbe9f421854",
+      "text": "[[Du hast gesagt, er ist leer|bob talks]]"
+    },
+    {
+      "id": "T:bob talks#0",
+      "en": "50ac9e8ed94cb80e",
+      "text": "Bob: Der Zettel war von mir. Ich habe das Buch versteckt, als die Eigentümer danach gesucht haben."
+    },
+    {
+      "id": "T:bob talks#1",
+      "en": "541af02224f176de",
+      "text": "Bob: Aufgeschlagen habe ich es nie. Ich konnte nicht."
+    },
+    {
+      "id": "T:bob talks#2",
+      "en": "8bcf9705c33da2e1",
+      "text": "Bob: Ich dachte, du sagst es den Eigentümern. Also habe ich gelogen und wollte sie allein rausholen."
+    },
+    {
+      "id": "T:bob talks#3",
+      "en": "cff9666312a0e3d1",
+      "text": "Bob: Die Türen bewegen sich nicht."
+    },
+    {
+      "id": "T:bob talks#5",
+      "en": "d6903f13579dbe9f",
+      "text": "[[Er hat dir meinen Namen gesagt|bob knows]]"
+    },
+    {
+      "id": "T:bob talks#7",
+      "en": "984a27bccfbcae66",
+      "text": "[[Woher kennst du meinen Namen?|bob knows]]"
+    },
+    {
+      "id": "T:bob knows#0",
+      "en": "8b204b7e83d6f745",
+      "text": "Bob: Ihr Bruder hat in der Nacht bei euch angerufen. Zwei Stunden vor dem Absturz."
+    },
+    {
+      "id": "T:bob knows#1",
+      "en": "bb0cb05df242721b",
+      "text": "Bob: Er kam lachend zurück. „$name sagt, ich soll die Treppe nehmen.“ Mit vierzig Kilo Handtüchern."
+    },
+    {
+      "id": "T:bob knows#3",
+      "en": "e880a41d9093ced3",
+      "text": "Bob: Heute Nacht habe ich geraten. Du hast nicht widersprochen."
+    },
+    {
+      "id": "T:bob knows#7",
+      "en": "f94213c6da87b0fd",
+      "text": "Bob: Das habe ich bis in die Lobby gehört."
+    },
+    {
+      "id": "T:bob knows#8",
+      "en": "1bd9e78b2ede1c94",
+      "text": "Bob: Die Feuerwehr braucht zwanzig Minuten. Die Bremse hält keine zwanzig Minuten."
+    },
+    {
+      "id": "T:bob knows#9",
+      "en": "9278bc419ec956f4",
+      "text": "Bob: Auf dem Dachboden ist ein Handrad. Ich kann sie von Hand rauskurbeln."
+    },
+    {
+      "id": "T:bob knows#10",
+      "en": "72b80b38333af4d6",
+      "text": "[[Los. Lauf|climb]]"
+    },
+    {
+      "id": "T:bob knows#12",
+      "en": "e025068f90a9cbcd",
+      "text": "[[Lauf. Und sag ihr nicht, dass ich das war|no word]]"
+    },
+    {
+      "id": "T:no word#0",
+      "en": "3ceb83e2b731048f",
+      "text": "Bob: Ich habe acht Monate geschwiegen. Du siehst ja, was es gebracht hat."
+    },
+    {
+      "id": "T:climb#0",
+      "en": "6da3e2743201b32a",
+      "text": "Bob: Ich bin dreiundsechzig. Ich gehe. Laufen sehen wir dann."
+    },
+    {
+      "id": "T:climb#3",
+      "en": "8db9b51f67e6f57c",
+      "text": "Alice: Er hat sich wieder bewegt. Rede mit mir. Egal was."
+    },
+    {
+      "id": "T:climb#4",
+      "en": "5b8f952be994f8b0",
+      "text": "[question Bob muss sechs Stockwerke hoch.]"
+    },
+    {
+      "id": "T:climb#5",
+      "en": "b852ee9aa7bc4bfa",
+      "text": "[[Erzähl mir von deinem Bruder|whistle]]"
+    },
+    {
+      "id": "T:climb#6",
+      "en": "bcde8f8fff320bc2",
+      "text": "[[Was macht die Flöte?|whistle]]"
+    },
+    {
+      "id": "T:whistle#0",
+      "en": "a9034e31793a9e45",
+      "text": "Alice: Er hat beim Frühstück immer diese blöde Melodie gepfiffen. Die aus dem Aufzug. Ich habe ihn mit Toast beworfen."
+    },
+    {
+      "id": "T:whistle#1",
+      "en": "8582727f19f3b509",
+      "text": "Alice: Seit acht Monaten ist es beim Frühstück still."
+    },
+    {
+      "id": "T:whistle#2",
+      "en": "30ec77177b4878ed",
+      "text": "Alice: Nun sitze ich mit ihr fest. Das würde er mir ewig vorhalten."
+    },
+    {
+      "id": "T:whistle#3",
+      "en": "db11cbc6471e2820",
+      "text": "[checkpoint Der Aufstieg]"
+    },
+    {
+      "id": "T:whistle#4",
+      "en": "776ca4bc650cd39b",
+      "text": "[group Aufzug 2: Alice, Bob]"
+    },
+    {
+      "id": "T:whistle#5",
+      "en": "d3e9ad0d5c92b5e9",
+      "text": "Bob: Alice, hier ist Bob, der Portier. Ich komme hoch und kurble dich von Hand raus."
+    },
+    {
+      "id": "T:whistle#6",
+      "en": "5f9015e5594d39a6",
+      "text": "Bob: Dritter Stock. Brauche einen Moment."
+    },
+    {
+      "id": "T:whistle#7",
+      "en": "c7be65eae081f649",
+      "text": "Alice: Nimm dir zwei. Ich laufe nicht weg."
+    },
+    {
+      "id": "T:whistle#11",
+      "en": "fb4aeeb29be34a3f",
+      "text": "Alice: Ich nehme das zurück."
+    },
+    {
+      "id": "T:whistle#12",
+      "en": "c59f5b94a8d2345f",
+      "text": "[Bob steigt die Treppe hoch 3m]"
+    },
+    {
+      "id": "T:whistle#13",
+      "en": "2aa0303bc92b7de9",
+      "text": "Bob: Ich bin am Rad."
+    },
+    {
+      "id": "T:whistle#14",
+      "en": "dac219ae05b794da",
+      "text": "Bob: Und Alice. Der Zettel war von mir."
+    },
+    {
+      "id": "T:whistle#15",
+      "en": "7b632beaa07a4a92",
+      "text": "Alice: [video dial.mp4: Bob. Es geht los.]"
+    },
+    {
+      "id": "T:which way#0",
+      "en": "50805cfb3f9cedd1",
+      "text": "Bob: Ich löse die Bremse und kurble. Ein Versuch. Die 4 ist direkt unter ihr, zur 5 ist es weit."
+    },
+    {
+      "id": "T:which way#1",
+      "en": "2f39426d31ea7ff1",
+      "text": "Bob: $name, ihr seid die Aufzugsleute. Hoch oder runter?"
+    },
+    {
+      "id": "T:which way#3",
+      "en": "890c1cd67b4ae5cc",
+      "text": "Alice: Ich hab’s dir doch vorgelesen! Mein Licht ist aus, ich sehe die Seite nicht. $name, was stand da?"
+    },
+    {
+      "id": "T:which way#5",
+      "en": "58f072bfb7660fa0",
+      "text": "[question Die Bremse hält keine Minute mehr.]"
+    },
+    {
+      "id": "T:which way#6",
+      "en": "32d09cff04afc1b2",
+      "text": "[[picture down.jpg: Runter zur 4|down]]"
+    },
+    {
+      "id": "T:which way#7",
+      "en": "3d060f8fb18dbf24",
+      "text": "[[picture up.jpg: Hoch zur 5|up]]"
+    },
+    {
+      "id": "T:which way#9",
+      "en": "177328fdd54ed19e",
+      "text": "[[Alice, schlag das Buch auf. Letzte Seite!|late]]"
+    },
+    {
+      "id": "T:late#1",
+      "en": "5bbbb9781b7d2f12",
+      "text": "Alice: „Bremse rutscht abwärts durch.“"
+    },
+    {
+      "id": "T:late#2",
+      "en": "342c088075621d2a",
+      "text": "Alice: „Aufwärts hält sie. Abwärts nicht.“"
+    },
+    {
+      "id": "T:late#3",
+      "en": "7c6376c4d7f2fb7c",
+      "text": "Alice: Und hier steht ein Name, wen er da angeru"
+    },
+    {
+      "id": "T:late#5",
+      "en": "197e73552b523803",
+      "text": "Bob: Also hoch. Ein Wort von dir."
+    },
+    {
+      "id": "T:late#6",
+      "en": "3d060f8fb18dbf24",
+      "text": "[[picture up.jpg: Hoch zur 5|up]]"
+    },
+    {
+      "id": "T:up#0",
+      "en": "3f45631510a41edc",
+      "text": "Me: Hoch! Kurbel sie hoch!"
+    },
+    {
+      "id": "T:up#1",
+      "en": "5ae53414a194f3ea",
+      "text": "Bob: Hoch. Halt dich fest, Mädchen."
+    },
+    {
+      "id": "T:up#2",
+      "en": "4d104c517f81190c",
+      "text": "[Bob kurbelt 20s]"
+    },
+    {
+      "id": "T:up#3",
+      "en": "0b8dc2faf24deaed",
+      "text": "Alice: Ich sehe einen Streifen Licht."
+    },
+    {
+      "id": "T:up#4",
+      "en": "b2d341303c063aa9",
+      "text": "Alice: Ich sehe Teppich. Scheußlichen Teppich. So sehr habe ich noch keinen Teppich geliebt."
+    },
+    {
+      "id": "T:up#8",
+      "en": "36902f7c52ea0893",
+      "text": "Alice: [picture landing.jpg: Fünfter Stock.]"
+    },
+    {
+      "id": "T:up#9",
+      "en": "57d999d7ef5e1de6",
+      "text": "Bob: Ich setze mich jetzt hin. Für eine Woche oder so."
+    },
+    {
+      "id": "T:on the landing#2",
+      "en": "dd00f6cd88bb130d",
+      "text": "Alice: Ich sitze auf dem scheußlichen Teppich und lese."
+    },
+    {
+      "id": "T:on the landing#3",
+      "en": "140956aaaf69d575",
+      "text": "Alice: Er hat in der Nacht den Notruf angerufen. 02:14 Uhr. Abgeschlossen. Um vier ist er abgestürzt."
+    },
+    {
+      "id": "T:on the landing#6",
+      "en": "34a5494f668e4baa",
+      "text": "Alice: Er hat aufgeschrieben, mit wem er gesprochen hat. $name, hier steht $name."
+    },
+    {
+      "id": "T:common name#2",
+      "en": "1da609e54fbc8ea2",
+      "text": "[group Aufzug 2]"
+    },
+    {
+      "id": "T:common name#3",
+      "en": "c157b23687217827",
+      "text": "Alice: Bob, mit wem hat er in der Nacht gesprochen? $name sagt, so heißen viele."
+    },
+    {
+      "id": "T:common name#4",
+      "en": "297bf8d87b4b36d1",
+      "text": "Bob: Mit genau $name hier. Das war klar, bevor ich die Treppe hoch bin."
+    },
+    {
+      "id": "T:common name#6",
+      "en": "3323014a4a534057",
+      "text": "Alice: Ich habe mich bei dir entschuldigt."
+    },
+    {
+      "id": "T:common name#8",
+      "en": "20d6a52c93d38bfe",
+      "text": "[ending So heißen viele: Jede Nacht um 02:14 Uhr siehst du zum Telefon.]"
+    },
+    {
+      "id": "T:morning#1",
+      "en": "7079d366fc125679",
+      "text": "[Alice schläft 8h]"
+    },
+    {
+      "id": "T:morning#2",
+      "en": "22edf554515cd850",
+      "text": "[day Freitag]"
+    },
+    {
+      "id": "T:morning#3",
+      "en": "da885a96061b3989",
+      "text": "[profile Alice: Fünfter Stock. Nie wieder.]"
+    },
+    {
+      "id": "T:morning#5",
+      "en": "3229555a2e63f0dc",
+      "text": "Alice: Als ich geschlafen habe, hat Bob das Buch zur Polizei gebracht. Der Fall wird neu aufgerollt."
+    },
+    {
+      "id": "T:morning#6",
+      "en": "d9ab9135d5f76db6",
+      "text": "Alice: Sie suchen jemanden, der in der Nacht am Telefon war."
+    },
+    {
+      "id": "T:morning#7",
+      "en": "67843aba1f062e80",
+      "text": "[question Sie hat nicht gefragt. Sie erzählt es dir nur.]"
+    },
+    {
+      "id": "T:morning#8",
+      "en": "6ac61719ba6c6214",
+      "text": "[[Ich komme|on record]]"
+    },
+    {
+      "id": "T:morning#9",
+      "en": "74bc402279822b18",
+      "text": "[[Ich kann nicht|off record]]"
+    },
+    {
+      "id": "T:on record#0",
+      "en": "d0245b35ad7216a8",
+      "text": "Alice: Nimm die Treppe, $name."
+    },
+    {
+      "id": "T:on record#2",
+      "en": "505731154c4d5671",
+      "text": "Alice: Das war ein Witz. Ihm hätte er gefallen."
+    },
+    {
+      "id": "T:on record#3",
+      "en": "3556f5497f7db091",
+      "text": "[ending Zu Protokoll: Du sprichst es laut aus, und seine Schwester sitzt in der ersten Reihe.]"
+    },
+    {
+      "id": "T:off record#0",
+      "en": "5cf9045744f27d0c",
+      "text": "Alice: Ich weiß."
+    },
+    {
+      "id": "T:off record#1",
+      "en": "ebafd5a5da56c9e0",
+      "text": "Alice: Dann lese ich es ihnen selbst vor. Alles, mit den Namen."
+    },
+    {
+      "id": "T:off record#2",
+      "en": "4bba6805ed802b36",
+      "text": "[ending Nicht zu Protokoll: Du schaltest die Nachrichten ein, ohne Ton.]"
+    },
+    {
+      "id": "T:down#0",
+      "en": "a68e4cb40bb41802",
+      "text": "Me: Runter! Die 4 ist näher!"
+    },
+    {
+      "id": "T:down#1",
+      "en": "c7efa022304d2c5d",
+      "text": "Bob: Runter. Ich löse die Bremse."
+    },
+    {
+      "id": "T:down#3",
+      "en": "1550a477212c48b1",
+      "text": "Bob: Sie hält nicht"
+    },
+    {
+      "id": "T:down#8",
+      "en": "9af9398caf2da695",
+      "text": "[Bob rennt die Treppe runter 1m]"
+    },
+    {
+      "id": "T:down#9",
+      "en": "2e2d909e424cb95d",
+      "text": "Bob: Alice, antworte."
+    },
+    {
+      "id": "T:down#11",
+      "en": "ce20ba6eb338c343",
+      "text": "Alice: Ich bin draußen. Bei der 4 durch die Türen gesprungen, als er fiel."
+    },
+    {
+      "id": "T:down#14",
+      "en": "21e6acb05e5522b9",
+      "text": "Alice: Das Buch war noch im Aufzug."
+    },
+    {
+      "id": "T:down#15",
+      "en": "883fa9e29e660f5c",
+      "text": "Bob: Dann ist nichts mehr da. Nichts, was zeigt, dass er je angerufen hat."
+    },
+    {
+      "id": "T:down#18",
+      "en": "1af06774f7a49e2d",
+      "text": "Alice: Doch, $name. $name weiß es noch."
+    },
+    {
+      "id": "T:down#20",
+      "en": "f52dbdfc0762b25a",
+      "text": "Bob: Es sei denn, $name weiß es noch."
+    },
+    {
+      "id": "T:down#22",
+      "en": "17113e2ad77d52e9",
+      "text": "[question 9. April, 02:14 Uhr. „Nehmen Sie die Treppe.“]"
+    },
+    {
+      "id": "T:down#23",
+      "en": "694cab3838ead2ca",
+      "text": "[[Das war mein Anruf|witness]]"
+    },
+    {
+      "id": "T:down#24",
+      "en": "bba0797b1e48a613",
+      "text": "[[Ich habe viele Anrufe|nothing]]"
+    },
+    {
+      "id": "T:witness#1",
+      "en": "338e39e6f45a1830",
+      "text": "Me: Was ich dir da drin gesagt habe, sage ich jedem."
+    },
+    {
+      "id": "T:witness#3",
+      "en": "d1e93519ade1b32e",
+      "text": "Me: Das war mein Anruf. Ich habe ihn die Treppe nehmen lassen und abgeschlossen."
+    },
+    {
+      "id": "T:witness#6",
+      "en": "9b07af086cbf31ad",
+      "text": "Alice: So heißen viele, hast du gesagt."
+    },
+    {
+      "id": "T:witness#7",
+      "en": "014c68cdcf9c5e7d",
+      "text": "Me: Ich habe gelogen."
+    },
+    {
+      "id": "T:witness#9",
+      "en": "967bab843b947477",
+      "text": "Alice: Das warst du?"
+    },
+    {
+      "id": "T:witness#10",
+      "en": "006284afc72d7dc8",
+      "text": "Me: Das war ich."
+    },
+    {
+      "id": "T:witness#15",
+      "en": "43e88dda5be1adb8",
+      "text": "Alice: Würdest du das auch vor Gericht sagen?"
+    },
+    {
+      "id": "T:witness#16",
+      "en": "db460a1ecb8d928d",
+      "text": "Me: Ja."
+    },
+    {
+      "id": "T:witness#17",
+      "en": "f55f5fdd357d8f66",
+      "text": "[ending Der einzige Beweis: Das Buch ist weg. Du bist noch da.]"
+    },
+    {
+      "id": "T:nothing#2",
+      "en": "74b2134dda8b3fb3",
+      "text": "Alice: Als ich da drin festsaß, wusstest du es noch genau."
+    },
+    {
+      "id": "T:nothing#4",
+      "en": "26528f741e820089",
+      "text": "Alice: Das glaube ich dir."
+    },
+    {
+      "id": "T:nothing#8",
+      "en": "4563101900e331a9",
+      "text": "[ending Nichts im Protokoll: Um 02:31 Uhr klingelt das Telefon. Du lässt es klingeln.]"
+    }
+  ]
+}

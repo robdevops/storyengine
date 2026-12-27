@@ -36,7 +36,7 @@ it to a circle or a rounded square.
 **Name and id:** for an app of your own, give it both:
 
 ```sh
-APP_NAME="Night garden" APP_ID=com.example.nightgarden mobile/build.sh STORY_FOLDER
+APP_NAME="Between floors" APP_ID=com.example.betweenfloors mobile/build.sh STORY_FOLDER
 ```
 
 The id is how a phone tells apps apart: with one of its own, your app can be

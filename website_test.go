@@ -57,7 +57,7 @@ func TestSite(t *testing.T) {
 
 	for name, want := range map[string][]string{
 		"starter": {"starter/base-camp.ink", "starter/base-camp_en.twee", "starter/media/base-camp.png"},
-		"example": {"night-garden/night-garden_en.twee", "night-garden/night-garden_en.twee.fix.de.json", "night-garden/media/hedgehog.mp4"},
+		"example": {"between-floors/between-floors_en.twee", "between-floors/between-floors_en.twee.fix.de.json", "between-floors/media/dial.mp4"},
 	} {
 		z, err := zip.OpenReader(filepath.Join(out, name, "story.zip"))
 		if err != nil {

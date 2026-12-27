@@ -135,7 +135,7 @@ func TestStoryOnlyPlays(t *testing.T) {
 const folder = (o) => Object.entries(o).map(([path, b]) => ({ file: new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], baseName(path)), path, folder: true }));
 const out = {};
 Math.random = () => 0.4;
-for (const [name, l] of [["twee", folder(` + storyFolder(t, "testdata/night-garden") + `)], ["ink", folder(` + storyFolder(t, "testdata/night-garden-ink") + `)], ["skin", folder(` + storyFolder(t, "testdata/field-notes") + `)]]) {
+for (const [name, l] of [["twee", folder(` + storyFolder(t, "testdata/between-floors") + `)], ["ink", folder(` + storyFolder(t, "testdata/between-floors-ink") + `)], ["skin", folder(` + storyFolder(t, "testdata/field-notes") + `)]]) {
   prefs.lang = {}; const kept = ask; let done = false;
   const press = setInterval(() => { const b = !$("#modalWrap").hidden && $("#modalBtns").firstChild; if (b) b.click(); }, 50);
   await handleInput(l); clearInterval(press);
@@ -180,7 +180,7 @@ return out;`
 func TestStoryOnlyHosted(t *testing.T) {
 	var b bytes.Buffer
 	z := zip.NewWriter(&b)
-	if err := z.AddFS(os.DirFS("testdata/night-garden")); err != nil {
+	if err := z.AddFS(os.DirFS("testdata/between-floors")); err != nil {
 		t.Fatal(err)
 	}
 	z.Close()

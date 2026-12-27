@@ -32,7 +32,7 @@ func TestWebFaults(t *testing.T) {
 		{"open.twee", start + "[set key]\n[if key]\nAlice: It is.\n[ending Dusk]\n", "An [if …] in the passage “Start” has no [end if]."},
 		{"hook.twee", start + "(if: $key is 1)[It opens.]\n[ending Dusk]\n", "Harlowe"},
 		{"well.twee", start + "[set key]\n[if key]\nAlice: It is.\n[else]\nAlice: It isn't.\n[end if]\n[Alice is asleep 5m]\n[ending Dusk]\n", ""},
-		{"night-garden_en.twee", read("testdata/night-garden/night-garden_en.twee"), ""},
+		{"between-floors_en.twee", read("testdata/between-floors/between-floors_en.twee"), ""},
 		{"field-notes_en.twee", read("testdata/field-notes/field-notes_en.twee"), ""},
 		{"night-garden.json", read("testdata/chat/night-garden.json"), ""},
 		{"caps.twee", ":: Start\n[Chat Alice]\nAlice: Is the gate open?\nAlice: Hello?\n", "[Chat Alice]  isn't written like [chat Alice]"},
