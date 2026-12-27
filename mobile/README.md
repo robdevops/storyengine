@@ -49,7 +49,7 @@ with another key, uninstall the app first, which deletes its saves.
 ### Every night
 
 The `nightly` workflow builds main's app each night and puts it on the
-[nightly release](https://github.com/robdevops/storyengine/releases/tag/nightly):
+[its own nightly release](https://github.com/robdevops/storyengine/releases/tag/nightly-android):
 `campfire-engine.apk` opens on the file picker, and
 `campfire-engine-example.apk` on the example story. Both are the same app to
 the phone, so each installs over the other. They are signed with one lasting
