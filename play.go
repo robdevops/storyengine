@@ -1627,9 +1627,36 @@ func choiceLabels(cs []story.Link) []string {
 	return labels
 }
 
+// slashMark is put before a key that starts with a slash: such a text on
+// its own is a command, to the bot and to Telegram, which drops a space
+// there. It is a zero-width space, so it isn't seen.
+const slashMark = "\u200b"
+
+// markSlash is key as the keyboard shows it.
+func markSlash(key string) string {
+	if strings.HasPrefix(key, "/") {
+		return slashMark + key
+	}
+	return key
+}
+
 // wantKeys are the labels p's DM keyboard should show: the waiting
 // choice's, or none until the question is actually open, or there are too many.
 func (s *server) wantKeys(p *play) []string {
+	keys := s.replyKeys(p)
+	for i, key := range keys {
+		keys[i] = markSlash(key)
+	}
+	return keys
+}
+
+// showsOutgoing reports whether p's keyboard can show its next line.
+func (s *server) showsOutgoing(p *play) bool {
+	return slices.Equal(s.replyKeys(p), []string{p.Outgoing})
+}
+
+// replyKeys are wantKeys' keys as the story has them.
+func (s *server) replyKeys(p *play) []string {
 	if !s.cfg.Keyboard || !p.Keyboard {
 		return nil
 	}
@@ -1712,8 +1739,8 @@ func outgoingReplyText(c story.Link) string {
 }
 
 func (p *play) validReplyKey(key string) bool {
-	return key != "" && !strings.HasPrefix(key, "/") &&
-		!strings.ContainsAny(key, "\r\n") && utf8.RuneCountInString(key) <= cmp.Or(p.KeyMax, maxLabel)
+	return key != "" && !strings.ContainsAny(key, "\r\n") &&
+		utf8.RuneCountInString(markSlash(key)) <= cmp.Or(p.KeyMax, maxLabel)
 }
 
 // maxKeys is the most keys a reply keyboard takes.
@@ -1728,7 +1755,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	p.ChoiceKeys = nil
 	if p.Outgoing != "" {
 		p.Open = true
-		if !slices.Equal(s.wantKeys(p), []string{p.Outgoing}) {
+		if !s.showsOutgoing(p) {
 			// The keyboard can't show it now: it goes as the bot's post.
 			if ask != "" || len(images) > 0 {
 				s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: ask, Images: images})
@@ -3071,7 +3098,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	if !fromChat(c) || c.Group { // a group's: only a watch from before stories left groups
 		return addon.Result{}, nil
 	}
-	text := strings.TrimSpace(a.Text)
+	text := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(a.Text), slashMark))
 	if text == blankReplyKey {
 		return addon.Result{}, nil
 	}
@@ -3101,7 +3128,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	case p.Outgoing != "":
 		if slices.Equal(strings.Fields(text), strings.Fields(p.Outgoing)) {
 			s.sendOutgoingLocked(c.Chat, p, text)
-		} else if !slices.Equal(s.wantKeys(p), []string{p.Outgoing}) {
+		} else if !s.showsOutgoing(p) {
 			s.sendOutgoingLocked(c.Chat, p, "") // its key is gone: nothing else could send it
 		}
 	case text == "":
@@ -3110,11 +3137,11 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 		s.answerLocked(c, p, text)
 	default:
 		keys := p.liveKeys()
-		if i := slices.IndexFunc(p.SpeechKeys, func(k speechKey) bool { return k.Text == text }); i >= 0 && slices.Contains(keys, text) {
+		if i := slices.IndexFunc(p.SpeechKeys, func(k speechKey) bool { return k.Text == text }); i >= 0 && slices.Contains(keys, markSlash(text)) {
 			s.takeSpeechKeyLocked(c, ch, p, p.SpeechKeys[i])
 			break
 		}
-		n := slices.Index(keys, text) + 1
+		n := slices.Index(keys, markSlash(text)) + 1
 		if len(p.SpeechKeys) != 0 {
 			n = 0
 		}
@@ -3951,7 +3978,7 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 	switch {
 	case !p.Open:
 		return "", "There's no choice to make right now."
-	case p.Outgoing != "" && !slices.Equal(s.wantKeys(p), []string{p.Outgoing}):
+	case p.Outgoing != "" && !s.showsOutgoing(p):
 		if step >= 0 && step != p.Step {
 			return "", "That choice has passed."
 		}

@@ -2455,6 +2455,42 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 	}
 }
 
+// TestSlashReplyKeys: a reply that starts with a slash is a key too, with an
+// unseen mark before it, so that sending it is no command. It counts with the
+// mark, or without it if the network drops it.
+func TestSlashReplyKeys(t *testing.T) {
+	for _, tc := range []struct{ name, story, key, next string }{
+		{"a line of the reader's", ":: Start\nHush.\n<me>/shrug</me>\nFine.\n", "/shrug", "Fine."},
+		{"a choice", ":: Start\nReady?\n<<choice [[Sulk^/shrug|Sulk]]>>\n<<choice [[Go^Off we go.|Go]]>>\n:: Sulk\nFine.\n:: Go\nGood.\n", "/shrug", "Fine."},
+	} {
+		for _, sent := range []string{slashMark + tc.key, tc.key} {
+			t.Run(tc.name, func(t *testing.T) {
+				r := newRig(t, nil)
+				writeStory(t, filepath.Join(r.dir, "stories"), "reply", ":: StorySettings\nplayer speaker: me\n\n"+tc.story)
+				r.restart(map[string]string{"STORY_KEYBOARD": "outgoing"})
+				tool := func(name string, args map[string]string) (ops []addon.Op) {
+					ctx := from(aliceDM, alice, r.clock.Now())
+					ctx.Network, ctx.Buttons, ctx.Keyboard = "telegram", true, true
+					r.c.tool(name, args, ctx)
+					r.clock.advance(time.Minute)
+					return r.ops()
+				}
+				ops := tool(storyTool, map[string]string{"args": "reply"})
+				if len(ops) == 0 || !slices.Contains(ops[len(ops)-1].Keyboard, slashMark+tc.key) {
+					t.Fatalf("no key for %q: %+v", tc.key, ops)
+				}
+				ops = tool(replyTool, map[string]string{"text": sent})
+				if !slices.ContainsFunc(ops, func(op addon.Op) bool { return op.Text == tc.next }) {
+					t.Fatalf("%q did not carry on: %+v", sent, ops)
+				}
+				if slices.ContainsFunc(ops, func(op addon.Op) bool { return strings.Contains(op.Text, tc.key) }) {
+					t.Fatalf("the bot posted the reader's line too: %+v", ops)
+				}
+			})
+		}
+	}
+}
+
 func TestOutgoingReplyKeysKeepMessagesIntact(t *testing.T) {
 	s := &server{cfg: config{Keyboard: true}}
 	p := &play{Open: true, Keyboard: true, Choices: []story.Link{
