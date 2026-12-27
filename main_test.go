@@ -852,7 +852,7 @@ func (c *client) request(method string, params any) response {
 	select {
 	case r := <-ch:
 		return r
-	case <-time.After(15 * time.Second):
+	case <-time.After(time.Minute): // (a map drawn under the race detector on a busy machine takes over 15 s)
 		c.t.Fatalf("no answer to %s", method)
 	}
 	return response{}
