@@ -350,10 +350,10 @@ Or by hand:
    Linux amd64 and arm64):
 
    ```
-   curl -fsSLO https://github.com/robdevops/storyengine/releases/download/nightly/storyengine-linux-amd64.tar.gz
+   curl -fsSLO https://github.com/robdevops/storyengine/releases/download/nightly/storyengine-addon-linux-amd64.tar.gz
    curl -fsSLO https://github.com/robdevops/storyengine/releases/download/nightly/SHA256SUMS
    sha256sum -c --ignore-missing SHA256SUMS
-   tar -xzf storyengine-linux-amd64.tar.gz && sudo install -D -m 755 storyengine-linux-amd64/storyengine /opt/signalbot-addons/storyengine
+   tar -xzf storyengine-addon-linux-amd64.tar.gz && sudo install -D -m 755 storyengine-addon-linux-amd64/storyengine /opt/signalbot-addons/storyengine
    ```
 
    **Startup cache.** The first load converts and reads each story package,
