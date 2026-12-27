@@ -25,6 +25,7 @@ and with `-` none.
 
 An app with a story in it leaves out what the player has for commercial
 games: the readers of their packages, their looks and the words about them.
+If the story [locks its skin](../docs/FORMAT.md#lock-the-skin), the other skins are left out too.
 `ALL_GAMES=1 mobile/build.sh STORY_FOLDER` keeps it all. An app built with
 `-` always has it all, as it opens any game.
 

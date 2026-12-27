@@ -352,6 +352,10 @@ func TestAppPage(t *testing.T) {
   const png = now.icon.slice();
   await setStory([f("gate/gate.twee", twee("The gate", "Alice: [picture a.webp: A]\nAlice: [picture b.png: B]\nAlice: [picture c.png: C]\n")), f("gate/media/b.png", png, new Uint8Array(2097152))]); got.said = [...$("story").querySelectorAll("li")].map((l) => l.textContent);
   const z = await fetch("../starter/story.zip"); await setStory([{ file: new File([await z.blob()], "s.zip"), path: "s.zip" }]); got.zip = text("iconLost") !== "";
+  const cut = window.oneSkin, build = apkbuild.build; let skin = ""; window.oneSkin = (p, id) => { skin = id; return p; };
+  apkbuild.build = (o) => { got.page = o.page ? o.page("p") + skin : ""; return build({ ...o, page: null }); };
+  await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nformat: chat\nskin: neon\nlock skin: on\n")]); $("name").value = "Gate"; document.querySelector("[name=way]:not([value=update])").click(); changed(); await make(); got.locked = got.page;
+  await setStory([f("gate/gate_en.twee", twee("The gate"))]); await make(); got.open = got.page; window.oneSkin = cut; apkbuild.build = build;
   $("make").click(); setStory([f("a.txt", "x")]); await new Promise((r) => setTimeout(r, 1500)); got.race = text("made");
   return got;
 })().catch((e) => ({ error: String(e.stack) })).then((x) => fetch("/result", { method: "POST", body: JSON.stringify(x) }));</script>`...)
@@ -361,6 +365,7 @@ func TestAppPage(t *testing.T) {
 	files := http.FileServer(http.Dir(out))
 	var got struct {
 		Error, File, Title, Kept, Icon, Race    string
+		Locked, Open                            string
 		Again, Other, Lost, Up, Zip, Held, Free bool
 		Said                                    []string
 	}
@@ -385,6 +390,9 @@ func TestAppPage(t *testing.T) {
 	}
 	if !strings.Contains(got.File, "gate_en.twee") || !strings.Contains(got.Title, "The gate") || got.Kept != "" {
 		t.Errorf("a reader's place: %q, %q, %q", got.File, got.Title, got.Kept)
+	}
+	if got.Locked != "pneon" || got.Open != "" {
+		t.Errorf("the app of a story that locks its skin is cut to %q, of another to %q", got.Locked, got.Open)
 	}
 	if len(got.Said) != 3 || !strings.HasPrefix(got.Said[0], "a.webp can't be played") || !strings.HasPrefix(got.Said[1], "b.png can't be used") || !strings.HasPrefix(got.Said[2], "c.png isn't in") {
 		t.Errorf("the story's slips: %q", got.Said)

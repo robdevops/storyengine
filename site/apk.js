@@ -1,10 +1,11 @@
 /* Turns the ready-made app (mobile/base.sh) into an author's own, all in the browser: their story, name, icon and id go
    in, and it is signed with a key made here for them (APK Signature Scheme v2: enough from Android 7, and the app needs 8).
 
-     const { apk, keyFile, id } = await apkbuild.build({ base, files, name, icon, keyFile })
+     const { apk, keyFile, id } = await apkbuild.build({ base, files, name, icon, keyFile, page })
 
    base and icon (a PNG) are Uint8Arrays, files is [{name, data}], the story's folder. keyFile is the text that an
-   earlier build gave, for an update of that app; without it the app is a new one, with a key and an id of its own. */
+   earlier build gave, for an update of that app; without it the app is a new one, with a key and an id of its own.
+   page, if given, takes the text of the player's page in the app and gives what to put in its place. */
 "use strict";
 const apkbuild = (() => {
   const WAS = { id: "ink.campfires.story", name: "campfire story name", icon: "res/drawable-nodpi-v4/icon.png" }; // as mobile/base.sh makes it
@@ -174,7 +175,7 @@ const apkbuild = (() => {
   const idOf = async (name, spki) => `story.${name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^\d+/, "").slice(0, 40) || "chat"}.k${[...(await sha(spki)).subarray(0, 5)].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
   // story: {file, title} of the story's first file. A reader's place is kept under that file's title (startChat in
   // web/player.html), so the key file remembers it, and an update puts the same file first, whatever is added beside it.
-  async function build({ base, files, name, icon, keyFile, story }) {
+  async function build({ base, files, name, icon, keyFile, story, page }) {
     name = line(name);
     if (!name) throw new Error("The app needs a name.");
     const old = keyFile ? readKey(keyFile) : null, made = old || await newKey(name), key = await signer(made);
@@ -188,6 +189,7 @@ const apkbuild = (() => {
       "assets/capacitor.config.json": (b) => enc.encode(JSON.stringify({ ...JSON.parse(dec.decode(b)), appId: id, appName: name })),
       "assets/public/default.zip": () => pack(files),
       [WAS.icon]: () => icon,
+      ...(page ? { "assets/public/index.html": (b) => enc.encode(page(dec.decode(b))) } : {}),
     };
     for (const [n, f] of Object.entries(change)) {
       const i = entries.findIndex((e) => e.name === n);

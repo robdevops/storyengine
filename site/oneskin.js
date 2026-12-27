@@ -1,0 +1,71 @@
+/* Leaves one skin in the player: the one a story locks ("lock skin: on" in docs/FORMAT.md), for a page or an app that
+   holds only that story. Used by the app builder (site/app.html) and by scripts/storyonly.js.
+
+     oneSkin(page, "neon")   the page without the other skins' rules, colours, doodles and fonts
+
+   It fails when a part isn't where it was, or the page has no such skin. */
+"use strict";
+function oneSkin(page, id) {
+  const cutAt = (text, from, to) => {
+    const a = text.indexOf(from), b = a < 0 ? -1 : text.indexOf(to, a + from.length);
+    if (b < 0 || text.indexOf(from, b) >= 0) throw new Error("the player has not one " + from.trim());
+    return [text.slice(0, a + from.length), text.slice(a + from.length, b), text.slice(b)];
+  };
+  const mine = (n) => n === id, looks = cutAt(page, "\nconst LOOKS = {\n", "\n};\n"), all = new Set();
+  // each skin is "  name: { name: …", and lines after it that are further in; the default one is what the page starts from
+  const kept = looks[1].split(/\n(?=  \w)/).filter((l) => { const n = /^ *(\w+): \{ name: /.exec(l)[1]; all.add(n); return mine(n) || n === "default"; });
+  if (!all.has(id)) throw new Error("the player has no skin " + id);
+  page = looks[0] + kept.join("\n") + looks[2];
+  const doodles = cutAt(page, "\nconst DOODLES = {\n", "\n};\n");
+  doodles[1] = doodles[1].split(/\n(?=  \w)/).filter((l) => mine(/^ *(\w+):/.exec(l)[1])).join("\n");
+  page = doodles.join("");
+
+  const css = cutAt(page, "/* CS-BEGIN */", "/* CS-END */");
+  css[1] = rules(css[1]);
+  page = css.join("");
+  // its movements and fonts that nothing left uses
+  const uses = (n, s) => new RegExp("(?<![\\w-])" + n + "(?![\\w-])").test(s);
+  page = page.replace(/^@keyframes ([\w-]+)(?=\{)[^\n]*\n/gm, (all, n, at, whole) => (uses(n, whole.slice(0, at) + whole.slice(at + all.length)) ? all : ""));
+  const fonts = cutAt(page, "\nconst CHAT_FONTS = {\n", "\n};\n"), own = kept[kept.length - 1] + css[1];
+  fonts[1] = fonts[1].split("\n").filter((l) => uses(/^ *(\w+): \[/.exec(l)[1], own)).join("\n");
+  return fonts.join("");
+
+  // The rules of a style sheet, without those that are only for other skins.
+  function rules(s) {
+    let out = "", at = 0, from = 0; // from: where the rule being read begins
+    const QUOTED = /"(?:\\[^]|[^"\\])*"|\x27(?:\\[^]|[^\x27\\])*\x27/y;
+    const skip = () => { // past one comment, string or character
+      if (s.startsWith("/*", at)) { at = s.indexOf("*/", at) + 2; if (at < 2) throw new Error("unclosed comment"); }
+      else if (/["\x27]/.test(s[at])) { QUOTED.lastIndex = at; const m = QUOTED.exec(s); if (!m) throw new Error("unclosed string"); at += m[0].length; }
+      else at++;
+    };
+    while (at < s.length) {
+      if (s[at] === ";") { at++; out += s.slice(from, at); from = at; continue; }
+      if (s[at] !== "{") { skip(); continue; }
+      const head = s.slice(from, at), begin = at + 1; let depth = 0;
+      do { if (s[at] === "{") depth++; else if (s[at] === "}") depth--; skip(); if (at > s.length) throw new Error("a rule that does not end"); } while (depth);
+      const body = s.slice(begin, at - 1), space = /^(?:\s|\/\*[^]*?\*\/)*/.exec(head)[0], sel = head.slice(space.length); from = at;
+      const told = space.replace(/\/\*[^]*?\*\/[ \t]*\n?/g, ""); // (the comments are on the skins)
+      if (/^@(?:media|supports)/.test(sel)) { const b = rules(body); if (b.trim()) out += told + sel + "{" + b + "}"; }
+      else if (sel[0] === "@") out += told + head.slice(space.length) + "{" + body + "}";
+      else { const left = split(sel).map(only).filter(Boolean); if (left.length) out += told + left.join(",") + "{" + body + "}"; }
+    }
+    return out + s.slice(from);
+  }
+  function split(sel) { // at the commas that are in no brackets
+    const out = [""]; let depth = 0;
+    for (const c of sel) { if ("([".includes(c)) depth++; else if (")]".includes(c)) depth--; if (c === "," && !depth) out.push(""); else out[out.length - 1] += c; }
+    return out;
+  }
+  function only(sel) { // the selector as it is with the one skin, "" if it is for others
+    let gone = false;
+    const s = sel.replace(/:is\(((?:\.\w+,?)+)\)/g, (was, list) => {
+      const names = list.split(",").map((n) => n.slice(1)); if (!names.some((n) => all.has(n))) return was;
+      const left = names.filter((n) => mine(n) || !all.has(n)); if (!left.length) gone = true;
+      return left.length === 1 ? "." + left[0] : ":is(" + left.map((n) => "." + n).join(",") + ")";
+    });
+    for (const [, n] of s.matchAll(/#cs\.(\w+)/g)) if (all.has(n) && !mine(n)) gone = true;
+    return gone ? "" : s;
+  }
+}
+if (typeof module !== "undefined") module.exports = { oneSkin };

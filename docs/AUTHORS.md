@@ -205,6 +205,11 @@ dark background: 1a1118
 dark mine: 8d4a7e
 ```
 
+`mode: time` makes the story light by day and dark by night, by its own
+clock (`[time 23:40]`); `mode: dark` keeps it dark. With `lock skin: on`
+the reader can't change the skin, and an app made of the story holds no
+other.
+
 For a story that shouldn't look like a messenger at all, there are
 `layout: log` and a style sheet of your own: name it `skin.css` and put
 it in `media` or beside the story, and it is used. It can dress the phone
@@ -253,7 +258,7 @@ and holds nothing for commercial games. Or make it from a copy of
 this repo, with [Node](https://nodejs.org):
 
 ```sh
-node scripts/storyonly.js web/player.html > index.html
+node scripts/storyonly.js web/player.html STORY_FOLDER > index.html
 ```
 
 Zip your story's folder as `story.zip`, and put both files in one folder of

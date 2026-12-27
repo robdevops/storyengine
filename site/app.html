@@ -90,11 +90,12 @@
 <dialog id="ask"><p id="askText"></p><div class="pick" id="askButtons"></div></dialog>
 <iframe id="reader" src="../reader.html" title="Reads the story" hidden></iframe>
 <script src="../apk.js"></script>
+<script src="../oneskin.js"></script>
 <script src="../story.js"></script>
 <script>
 "use strict";
 // made: the app made last on this page, {title, key}, so that making it again gives the same app and not another beside it
-const now = { story: null, title: "", told: [], icon: null, iconOwn: false, plain: true, key: "", made: null, busy: false, turn: 0 };
+const now = { story: null, title: "", told: [], skin: "", icon: null, iconOwn: false, plain: true, key: "", made: null, busy: false, turn: 0 };
 const update = () => document.querySelector("[name=way]:checked").value === "update";
 
 function ready() {
@@ -119,7 +120,7 @@ const flame = () => {
 
 const setStory = takeStory(() => { now.turn++; now.story = null; changed(); }, async (s) => {
   if (s) {
-    now.story = s.files; now.title = s.title; now.told = s.told;
+    now.story = s.files; now.title = s.title; now.told = s.told; now.skin = s.skin;
     if (!$("name").value.trim() || $("name").dataset.from === "story") { $("name").value = s.title.slice(0, 50); $("name").dataset.from = "story"; }
     if (!now.iconOwn) await setIcon(s.icon || flame(), false, !s.icon).catch(() => setIcon(flame(), false, true));
   }
@@ -147,7 +148,7 @@ let base = null; // the ready-made app, fetched once
 function lockApp(yes) { const a = $("saveApp"); if (yes) { a.dataset.href = a.href; a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } else { if (!a.href) a.href = a.dataset.href; a.removeAttribute("aria-disabled"); } $("wait").hidden = !yes; }
 $("saveKey").addEventListener("click", () => { now.made.saved = true; lockApp(false); });
 $("make").addEventListener("click", async () => {
-  const name = $("name").value.trim(), up = update(), { turn, story, title, told, icon, key } = now;
+  const name = $("name").value.trim(), up = update(), { turn, story, title, told, skin, icon, key } = now;
   const old = up ? key : now.made && now.made.title === title ? now.made.key : "";
   now.busy = true; changed(); say("made", "Making the app …");
   try {
@@ -157,7 +158,7 @@ $("make").addEventListener("click", async () => {
       base = await bytes(r);
     }
     const files = []; for (const f of story) files.push({ name: f.name, data: await bytes(f.blob) });
-    const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: told[0] });
+    const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: told[0], page: skin ? (p) => oneSkin(p, skin) : null });
     if (turn !== now.turn || name !== $("name").value.trim() || icon !== now.icon || up !== update() || (up && key !== now.key)) throw new Error("Something was changed meanwhile. Make the app again.");
     const file = fileName(name) || "app";
     save($("saveApp"), r.apk, "application/vnd.android.package-archive", file + ".apk");

@@ -176,6 +176,87 @@ return out;`
 	}
 }
 
+// TestStoryOnlyOneSkin checks that the page cut for a story that locks its
+// skin has no other skin's rules, looks the same as the whole player, offers
+// no other skin, and goes from day to night by the story's own clock.
+func TestStoryOnlyOneSkin(t *testing.T) {
+	page := ownPlayer(t)
+	cut := func(set string) []byte {
+		t.Helper()
+		dir := t.TempDir()
+		writeFiles(t, dir, map[string]string{"gate_en.twee": skinStory(set)})
+		b, err := exec.Command("node", "scripts/storyonly.js", "web/player.html", dir).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	if b := cut("skin: neon"); !bytes.Equal(b, page) {
+		t.Error("a story that locks nothing has its page cut")
+	}
+	cmd := exec.Command("node", "-e", `
+const { oneSkin } = require("./site/oneskin.js"), page = require("fs").readFileSync(0, "utf8"), of = (s, a) => { const at = s.indexOf(a); return s.slice(at, s.indexOf("\n};", at)); };
+const names = (s) => [...of(s, "\nconst LOOKS = {").matchAll(/\n  (\w+): \{/g)].map((m) => m[1]), all = names(page), out = [];
+for (const id of all) {
+  const p = oneSkin(page, id), left = new Set([...p.matchAll(/#cs\.(\w+)/g)].map((m) => m[1]).filter((n) => all.includes(n)));
+  if (names(p).join() !== (id === "default" ? id : "default," + id) || [...left].some((n) => n !== id) || (of(p, "\nconst DOODLES = {").match(/\n  \w+:/g) || []).join().trim() !== (id === "default" ? "" : id + ":") || p.length > page.length * 0.85) out.push([id, names(p), [...left], p.length]);
+}
+try { oneSkin(page, "lamp"); out.push("a skin there is not"); } catch (e) { /* as it should */ }
+console.log(JSON.stringify([all.length, out]));`)
+	cmd.Stdin = bytes.NewReader(page)
+	b, err := cmd.CombinedOutput()
+	if err != nil || strings.TrimSpace(string(b)) != "[19,[]]" {
+		t.Errorf("each skin alone: %v, %s", err, b)
+	}
+	const play = `
+await handleInput([{ file: new File([STORY], "gate.twee"), path: "gate.twee" }]); if (!CS.on) return { error: $("#startMsg").textContent };
+prefs.look = { [G.gameId]: "paper" }; CHATLOOK.dress(); const cs = $("#cs"), at = [CS.next, CS.clock], out = { looks: [] };
+CS.next = 1; CS.clock = 0; out.first = CSM.mode; [CS.next, CS.clock] = at;
+const look = () => out.looks.push([getComputedStyle(cs).colorScheme, [...document.querySelectorAll("#cs, #cs *")].map((e) => { const c = getComputedStyle(e), v = ["color", "background", "font", "border", "borderRadius", "boxShadow", "padding", "animation"].map((k) => c[k]); return e.tagName + "." + e.id + v.join(); }).join("\n")]);
+await sleep(5000); look();
+for (let n = 0; n < 40 && CS.end === null; n++) await sleep(20000); look();
+CSM.settings(); await sleep(100); out.theme = [...document.querySelectorAll("dialog[open] button")].some((b) => /Theme/.test(b.textContent));
+const m = [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => r.media && /99999px|min-width: 0px/.test(r.media.mediaText)).length; out.led = m > 0;
+return out;`
+	type played struct {
+		Error      string
+		First      string
+		Looks      [][2]string
+		Theme, Led bool
+	}
+	for _, id := range []string{"nightgarden", "riot"} {
+		t.Run(id, func(t *testing.T) {
+			t.Parallel()
+			set := "skin: " + id + "\nlock skin: on\nmode: time"
+			story, _ := json.Marshal(skinStory(set))
+			script := strings.Replace(play, "STORY", string(story), 1)
+			var one, whole played
+			webPageOf(t, cut(set), "", script, &one)
+			webPageOf(t, page, "", script, &whole)
+			if one.Error != "" || len(one.Looks) != 2 || one.First != "light" || one.Looks[0][0] != "light" || one.Looks[1][0] != "dark" || one.Theme || !one.Led {
+				t.Fatalf("%s: %s, %d looks, %.20q, the themes offered: %v, dark rules led: %v", id, one.Error, len(one.Looks), one.Looks, one.Theme, one.Led)
+			}
+			if !reflect.DeepEqual(one, whole) {
+				for i := range one.Looks {
+					a, b := strings.Split(one.Looks[i][1], "\n"), strings.Split(whole.Looks[i][1], "\n")
+					for j := range a {
+						if j < len(b) && a[j] != b[j] {
+							t.Errorf("%s, look %d: %.400s\nwant %.400s", id, i, a[j], b[j])
+							break
+						}
+					}
+				}
+				t.Errorf("%s: the cut page looks unlike the whole one", id)
+			}
+		})
+	}
+}
+
+// skinStory is a story from just before seven in the evening to after it.
+func skinStory(set string) string {
+	return ":: StoryTitle\nThe gate\n\n:: StorySettings\nformat: chat\n" + set + "\n\n:: Start\n[chat Alice]\n[time 18:59]\nAlice: Hi.\n[wait 2m]\nAlice: Dark now.\n[ending Done: Bye.]\n"
+}
+
 // TestStoryOnlyHosted checks that the cut page plays the story.zip beside it
 // at once and offers no other, that it opens as usual where the host has none
 // or answers with a page, and that the whole player asks for none.

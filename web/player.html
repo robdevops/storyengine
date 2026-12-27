@@ -21008,7 +21008,7 @@ const CHATS = (() => {
   }
 
   // The settings of a story's look, which chatSkinRead reads.
-  const SKIN = /^(?:skin(?: name)?|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|layout|(?:light|dark) .+)$/;
+  const SKIN = /^(?:(?:lock )?skin|skin name|mode|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|layout|(?:light|dark) .+)$/;
 
   /* A story to play, of a source. A play st is {at: the script, path, open, ask, mark, chat, last, told, groups, day,
      dawn: the day the next step opens with, begun: a message was shown, clock: the story's own, in seconds from its first midnight,
@@ -21646,13 +21646,15 @@ function chatFont(name) {
 
 const SHEET = "skin.css"; // a story's style sheet, used if it is there: in its media folder, or beside the story
 /* A story's skin, of its settings [[key, value]] and its style sheet: {id: the look it starts with, own: what it changes of it, or null if
-   nothing}. What they can't be is left out and told in notes. have: whether the media folder has a file of a kind. */
+   nothing, lock: whether the reader can pick no other, mode: "light", "dark", "time" or, as the reader's device has it, ""}. What they can't be is left out and told in notes. have: whether the media folder has a file of a kind. */
 function chatSkinRead(set, title, have) {
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), notes = [], own = { name: "", light: {}, dark: {}, fonts: {}, sounds: {}, bubbles: "", pictures: "", sheet: "", layout: "" };
-  let id = "default", any = false;
+  let id = "default", lock = false, mode = "", any = false;
   for (const [k, v] of set) {
     const at = k.indexOf(" "), a = k.slice(0, at), b = k.slice(at + 1).replace(/ /g, ""), lo = v.toLowerCase(); let why = "";
     if (k === "skin") { if (has(LOOKS, lo)) id = lo; else why = `"${v}" is no skin, so it is the default one; there are ${Object.keys(LOOKS).join(", ")}`; }
+    else if (k === "lock skin") { lock = lo === "on"; if (!lock && lo !== "off") why = `"${v}" is neither on nor off`; }
+    else if (k === "mode") { if (/^(?:light|dark|time)$/.test(lo)) mode = lo; else why = `"${v}" isn't light, dark or time`; }
     else if (k === "skin name") { own.name = v.slice(0, 40); any = any || !!v; }
     else if (k === "bubbles" || k === "pictures") { if (has(LOOK_SHAPES, lo)) own[k] = lo; else why = `"${v}" isn't ${Object.keys(LOOK_SHAPES).join(", ")}`; }
     else if (k === "layout") { if (lo === "log") own.layout = lo; else why = `"${v}" isn't log, the only one there is`; }
@@ -21661,11 +21663,16 @@ function chatSkinRead(set, title, have) {
       const c = Object.keys(LOOK_VARS).find((n) => n.toLowerCase() === b);
       if (!c) why = `no colour is called "${k.slice(at + 1)}"`; else if (!/^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(lo)) why = `"${v}" isn't a colour like e6ecd9 (in ink, with no # before it)`; else own[a][c] = "#" + lo.replace("#", "");
     }
-    if (why) notes.push(k + ": " + why); else if (k !== "skin" && k !== "skin name") any = true;
+    if (why) notes.push(k + ": " + why); else if (!/^(?:(?:lock )?skin(?: name)?|mode)$/.test(k)) any = true;
   }
   if (have(SHEET, "style")) { own.sheet = SHEET; any = true; }
   own.name = own.name || title;
-  return { id, own: any ? own : null, notes };
+  return { id, own: any ? own : null, lock, mode, notes };
+}
+// The skin that all of a story's languages lock, "" if they don't: a page or an app of that story needs no other (site/oneskin.js).
+function chatSkinLock(langs) {
+  const got = langs.map((l) => { const s = chatSkinRead(l.make().skin, "", () => true); return s.lock ? s.id : ""; });
+  return got.every((x) => x === got[0]) ? got[0] || "" : "";
 }
 
 /* The parts a story's style sheet can name, as classes (docs/FORMAT.md, "A style sheet"), and what they are here. */
@@ -21785,8 +21792,21 @@ const CHATLOOK = (() => {
     v["color-scheme"] = dark ? "dark" : "light";
     return v;
   }
+  // whether it is dark: as the story has it, or else the reader's device
+  const isDark = () => { const m = M && M.mode; return m ? m === "dark" : night.matches; };
+  // Has the style sheets' own rules for dark and light mode follow the story's; with none of its own, the device's again.
+  const schemes = new WeakMap(); let forced = false;
+  function scheme() {
+    const m = (M && M.mode) || ""; if (!m && !forced) return; forced = !!m;
+    const walk = (rules) => { for (const r of rules) {
+      if (r.media && /prefers-color-scheme/.test(schemes.get(r) || r.media.mediaText)) { if (!schemes.has(r)) schemes.set(r, r.media.mediaText); const was = schemes.get(r), now = m ? was.replace(/\(\s*prefers-color-scheme\s*:\s*(\w+)\s*\)/g, (_, k) => (k === m ? "(min-width: 0px)" : "(min-width: 99999px)")) : was; if (r.media.mediaText !== now) r.media.mediaText = now; }
+      if (r.cssRules && r.cssRules.length) walk(r.cssRules);
+    } };
+    const docs = [document]; if (window.parent !== window) try { if (window.parent.campfireLook) docs.push(window.parent.document); } catch (e) { /* no phone around this page */ }
+    for (const d of docs) for (const s of d.styleSheets) try { walk(s.cssRules); } catch (e) { /* not ours to read */ }
+  }
   function dress() {
-    dark = night.matches; L = LOOKS[M.look.id] || LOOKS.default; chatFont(L.text); chatFont(L.title);
+    dark = isDark(); scheme(); L = LOOKS[M.look.id] || LOOKS.default; chatFont(L.text); chatFont(L.title);
     for (const k of Object.keys(LOOKS)) root.classList.toggle(k, LOOKS[k] === L); root.style.cssText = ""; tab = "all";
     for (const [k, v] of Object.entries(vars())) root.style.setProperty(k, v);
     for (const [k, v] of Object.entries(LOOK_VARS)) if (k !== v) root.style.setProperty("--" + k.replace(/[A-Z]/g, (x) => "-" + x.toLowerCase()), `var(--${v})`); // (their names for a style sheet)
@@ -21798,7 +21818,7 @@ const CHATLOOK = (() => {
     if (ID("csSheetCss")) ID("csSheetCss").remove(); const e = document.head.appendChild(Object.assign(document.createElement("style"), { id: "csSheetCss" })), me = M, o = M.look.own;
     let ph = null; if (window.parent !== window) try { ph = window.parent.campfireSheet(); } catch (e) { /* no phone around this page */ }
     if (!o || !o.sheet) return; const css = await (await M.blob(o.sheet)).text(); if (M !== me || M.look.own !== o || !e.sheet) return;
-    const file = (n) => M.url(n, "picture") || M.url(n, "font"), notes = skinSheet(css, e.sheet, file); if (ph && ph.sheet) skinSheet(css, ph.sheet, file, PHONE_PARTS, "#ph"); if (told !== o) for (const n of notes.slice(0, 4)) toast(o.sheet + ": " + n, true); told = o; if (stick) ID("csLog").scrollTop = 1e9;
+    const file = (n) => M.url(n, "picture") || M.url(n, "font"), notes = skinSheet(css, e.sheet, file); if (ph && ph.sheet) skinSheet(css, ph.sheet, file, PHONE_PARTS, "#ph"); scheme(); if (told !== o) for (const n of notes.slice(0, 4)) toast(o.sheet + ": " + n, true); told = o; if (stick) ID("csLog").scrollTop = 1e9;
   }
   async function ownFonts() { // the skin's, from the story's media
     for (const f of [...document.fonts]) if (/^"?ChatOwn/.test(f.family)) document.fonts.delete(f);
@@ -22090,7 +22110,9 @@ const CHATLOOK = (() => {
   ID("csMsgs").addEventListener("load", () => { if (stick) ID("csLog").scrollTop = 1e9; }, true);
   document.addEventListener("visibilitychange", () => { if (on() && !document.hidden && open != null && seen(open)) { drawRows(); M.changed(); } });
   wide.addEventListener("change", () => { if (!M || M !== base) return; if (wide.matches && open == null && M.chats.length) show(M.asks.length ? M.asks[0].chat : M.chats[0].id); else draw(); });
-  night.addEventListener("change", () => { if (M) { dress(); blocks = []; shown = ""; draw(); } });
+  const turned = () => { const t = tab; dress(); tab = t; blocks = []; shown = ""; }; // day has become night, or night day
+  const light = () => { if (isDark() !== dark) turned(); }; // (a story's clock can turn it, with any message)
+  night.addEventListener("change", () => { if (M) { turned(); draw(); } });
   setInterval(() => { if (on() && M.wait && M.countdown) { for (const a of root.querySelectorAll(".kwait .karc")) a.setAttribute("stroke-dasharray", `${94.2 * left(M.wait)} 95`); if (!M.wait.back) for (const p of root.querySelectorAll(".kwait p")) p.textContent = remain(M.wait); } }, 500);
   for (const [id, n] of [["csBack", "back"], ["csOut", "gear"]]) ID(id).innerHTML = chatIcon(n);
   ID("csOut").onclick = () => { if (M) M.settings(); }; // outside #cs: no style sheet reaches it
@@ -22105,16 +22127,17 @@ const CHATLOOK = (() => {
     stop() { if (!M) return; stopVoice(); PANEL.close(); NAV.clear(); for (const d of root.querySelectorAll("dialog")) { d.up = false; if (d.open) d.close(); } if (ID("csBan")) ID("csBan").remove(); M = base = null; open = null; ID("csOut").hidden = true; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
     hide(x) { if (M) { root.hidden = x; if (x) ID("csOut").hidden = true; else dress(); if (x) stopVoice(); else { shown = tray = "\0"; draw(); } } },
     dress() { if (!M) return; const was = M; dress(); ownFonts(); ownSheet(); blocks = []; shown = tray = "\0"; if (was !== M) show(wide.matches && M.chats.length ? M.chats[0].id : null); else draw(); },
-    draw() { if (M) draw(); },
+    draw() { if (!M) return; light(); draw(); },
+    get dark() { return isDark(); },
     // a message has come to a chat: live, as it is seen to come
     came(id, m, live) {
-      if (!M) return; if (M !== base) id = ALL; const c = chatOf(id), at = seeing(id); if (at) seen(id);
+      if (!M) return; light(); if (M !== base) id = ALL; const c = chatOf(id), at = seeing(id); if (at) seen(id);
       if (open == null && wide.matches) show(id);
       if (live && m.who && !m.me) { ID("csLive").textContent = m.who + ": " + brief(m); sound("message"); if (!at && !document.hidden && !root.hidden) banner(c, m); }
       if (live && m.me) sound("sent");
       drawRows(); if (open === id) { drawLog(live ? m.id : 0); if (!stick && m.who && !m.me) ID("csDown").hidden = false; }
     },
-    ask(live) { draft = hint = ""; if (M) { draw(); if (live && M.asks.length) sound("choice"); } },
+    ask(live) { draft = hint = ""; if (M) { light(); draw(); if (live && M.asks.length) sound("choice"); } },
     brief, vars, go(id) { if (M) go(id); },
     // straight to a chat, from whatever is open over it
     jump(id) { if (M) NAV.out(() => { if (open !== id) go(id); }); },
@@ -22293,7 +22316,8 @@ function csOpen(title, people) {
 function csAdd(title, m) { const c = csOpen(title); m.id = CS.next++; CS.log[c.id].push(m); return m; }
 // One thing of the story, put where it shows: the message it adds, if any.
 function csPut(e) {
-  CS.clock = e.clock; CS.at = e.chat;
+  if (!e.waits) CS.clock = e.clock; // (a wait's has the time after it)
+  CS.at = e.chat;
   if (e.k === "open") { csOpen(e.chat, e.people); const p = CS.pend.splice(0); for (const x of p) csPut(Object.assign({}, x, { chat: e.chat })); return null; }
   if (!e.chat && CS.S.chats.length && (e.k === "day" || e.k === "status")) { CS.pend.push(e); if (e.k === "day") CS.day = e.text; return null; } // (before the first chat: shown in it)
   switch (e.k) {
@@ -22468,6 +22492,11 @@ const CSM = {
   log: (id) => CS.log[id] || [],
   get asks() { const t = CS.T; if (!t || CS.K.n < t.events.length || !(t.choices || t.input)) return []; csOpen(t.chat); return [{ chat: t.chat, question: CS.q, choices: t.choices ? csNames(t.choices) : null, pics: t.choices ? t.choices.map((c) => (c.pic ? c.pic.file : "")) : [], bare: t.choices ? t.choices.map((c) => !!c.pic && !c.pic.text) : [], input: t.input ? t.input.text : null }]; },
   get look() { return csLook(); },
+  // "dark" or "light", as the story has it, or by its own clock from seven to seven; else "", as the device has it
+  get mode() {
+    const m = CS.skin.mode, first = CS.next < 2 && CS.T && CS.T.events.find((e) => e.k !== "open" && !e.waits), h = Math.floor((first ? first.clock : CS.clock) / 3600) % 24; // (first: before any message, the time of the first)
+    return m !== "time" ? m : !CS.timed ? "" : h < 7 || h >= 19 ? "dark" : "light";
+  },
   url(name, kind) { const m = csMedia(name || ""); if (!m || m.kind !== (kind === "voice" ? "sound" : kind)) return null; return m.url || (m.url = URL.createObjectURL(m.blob.slice(0, m.blob.size, { sound: "audio/mpeg", video: "video/mp4", picture: /png$/i.test(name) ? "image/png" : "image/jpeg" }[m.kind]))); },
   blob: (name) => csMedia(name).blob,
   face(n) { const p = CS.who.get(n); return p && p.file ? CSM.url(p.file, "picture") : null; },
@@ -22477,16 +22506,16 @@ const CSM = {
   settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: CSM.look.own && CSM.look.own.layout ? [CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } }))] : [], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
 const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : LOOKS[k].name);
-// The look chosen for a game: the reader's, or else the one the story starts with.
+// The look chosen for a game: the reader's, unless the story locks its own, or else the one the story starts with.
 function csLook() {
-  const p = prefs.look && prefs.look[G.gameId]; return p && LOOKS[p] ? { id: p, own: null } : CS.on ? { id: CS.skin.id, own: CS.skin.own } : { id: LOOK_DEFAULT, own: null };
+  const p = !(CS.on && CS.skin.lock) && prefs.look && prefs.look[G.gameId]; return p && LOOKS[p] ? { id: p, own: null } : CS.on ? { id: CS.skin.id, own: CS.skin.own } : { id: LOOK_DEFAULT, own: null };
 }
 // The settings of a chat story, or of another game shown with these screens: o.delays {on, set} for its waits, o.music
 // if it has music, o.sound(): its sound was turned off or on, o.own its own skin, o.more its own rows.
 function chatSettings(o) {
   const pick = (v) => { prefs.look = prefs.look || {}; prefs.look[G.gameId] = v; savePrefs(); CHATLOOK.dress(); CHATLOOK.draw(); }, is = (v) => { const l = csLook(); return v === "own" ? !!l.own : !l.own && l.id === v; };
   // a skin without a doodle (Default, the story's own) is shown by two of its colours
-  const swatch = (id, own) => { const d = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", c = { ...(LOOKS[id] || LOOKS.default)[d], ...(own && own[d]) }; return `<i class="pdef" style="background:linear-gradient(135deg,${c.accent} 50%,${c.active} 50%)"></i>`; };
+  const swatch = (id, own) => { const d = CHATLOOK.dark ? "dark" : "light", c = { ...(LOOKS[id] || LOOKS.default)[d], ...(own && own[d]) }; return `<i class="pdef" style="background:linear-gradient(135deg,${c.accent} 50%,${c.active} 50%)"></i>`; };
   // our own themes first, then the ones after chat apps
   const theme = (k) => ({ label: lookName(k), icon: doodle(k, 40) || swatch(k), picked: is(k), pick: () => pick(k) }), ours = Object.keys(LOOKS).slice(0, Object.keys(LOOKS).indexOf("umessage"));
   const named = () => { const l = csLook(); return l.own ? l.own.name : lookName(l.id); };
@@ -22495,7 +22524,7 @@ function chatSettings(o) {
     [flip(word("sound"), "sound", o.sound), ...(o.music ? [flip(word("music"), "music", () => (prefs.music ? playMusic() : musicEl.pause()))] : []),
       notifyRow(), chimeRow()],
     o.delays ? [{ label: word("delays"), note: word("delaysOff"), on: o.delays.on, set(v) { o.delays.on = v; o.delays.set(v); } }] : [],
-    [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [ours.map(theme), Object.keys(LOOKS).slice(ours.length).map(theme), [...(o.own ? [{ label: o.own.name, icon: swatch(CS.on && CS.skin.id, o.own), note: word("ownTheme"), picked: is("own"), pick: () => pick("own") }] : [])]] } }],
+    CS.on && CS.skin.lock ? [] : [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [ours.map(theme), Object.keys(LOOKS).slice(ours.length).map(theme), [...(o.own ? [{ label: o.own.name, icon: swatch(CS.on && CS.skin.id, o.own), note: word("ownTheme"), picked: is("own"), pick: () => pick("own") }] : [])]] } }],
     ...(o.more || []),
     G.place ? [{ label: word("report"), act: reportStory }] : [], // (here too, where a story's own style can't hide it)
   ] });

@@ -1636,6 +1636,8 @@ message sound: tap.mp3
 | Setting | What it is |
 |---|---|
 | `skin` | The skin the story starts with: `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim` or `xitter`. Any other name is the default one |
+| `lock skin` | `on`: the reader can pick no other skin, and an app or page made of the story leaves the others out ([Lock the skin](#lock-the-skin)) |
+| `mode` | `light` or `dark`: the story is always so. `time`: light from 07:00 to 19:00 by the story's own clock and dark at night, as its `[time …]` lines and its waits have it; a story without a `[time …]` follows the reader's device. Without this setting every story does |
 | `skin name` | Makes it the story's own, listed by this name beside those. The settings below do so too, by the story's title if it has no such name. It is `skin` with their changes |
 | `light NAME`, `dark NAME` | One of the colours below, for light or dark mode: `rgb` or `rrggbb`, with no `#`, which begins a tag in ink |
 | `bubbles`, `pictures` | The corners of the messages and of profile pictures: `round`, `soft` or `square` |
@@ -1651,8 +1653,30 @@ wait's card).
 
 Fonts and sounds are read from `media` only. A setting that can't be is
 left out, with a note on opening the story, and `storyengine check` says
-so. The reader can pick another skin at any time, and keeps it. People's
+so. The reader can pick another skin at any time, and keeps it, unless the
+story locks its own. People's
 pictures are in [`[profile …]` lines](#messages-and-bracket-lines).
+
+### Lock the skin
+
+`lock skin: on` keeps the story in the skin it starts with: the player's
+settings have no *Theme* then, and a skin the reader picked before isn't
+used. It locks the story's own colours and `skin.css` too, as those go on
+top of `skin`.
+
+```
+skin: neon
+lock skin: on
+mode: time
+```
+
+An Android app of that story, made on the site or with
+[`mobile/build.sh`](../mobile/README.md), and a page made with
+`node scripts/storyonly.js web/player.html STORY_FOLDER` then hold no
+other skin, which takes about a quarter off the player's page. With
+several languages, each file must lock the same skin. A page Twine
+publishes and one in the stories library keep all skins in them, but show
+only the locked one.
 
 ### A style sheet
 
@@ -1664,6 +1688,7 @@ there, the one in `media` if both are, by every story in the folder.
 goes on top of `skin`; a skin the reader picks instead is shown without
 it. The pictures and fonts it uses are in `media`. Without a `skin.css`, a
 Twee passage tagged `stylesheet`, where Twine keeps its own, is used.
+Its rules in `@media (prefers-color-scheme: dark)` go by the story's `mode`, if it has one.
 
 These classes are the parts it can style, and will stay. Tags and
 attributes work too, but only the ones here are sure to stay:

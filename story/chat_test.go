@@ -654,7 +654,9 @@ func TestChatSkin(t *testing.T) {
 		"skin: chatty": `skin: "chatty" is no skin`, "bubbles: oval": `bubbles: "oval" isn't round, soft, square`,
 		"light sky: fff": `light sky: no colour is called "sky"`, "dark mine: red": `dark mine: "red" isn't a colour`, "dark mine:": "in ink, with no #",
 		"title font: hand.css": `title font: "hand.css" isn't a font file's name`, "message sound: gone.mp3": "message sound: gone.mp3: gone",
-		"layout: grid": `layout: "grid" isn't log`,
+		"layout: grid":                          `layout: "grid" isn't log`,
+		"Lock Skin: on\nskin: neon\nMode: Time": "", "lock skin: off\nmode: dark": "",
+		"lock skin: neon": `lock skin: "neon" is neither on nor off`, "mode: night": `mode: "night" isn't light, dark or time`,
 	} {
 		st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n"+set+"\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
 		if err != nil {

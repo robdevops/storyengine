@@ -3,7 +3,9 @@
    what is left: a campfire engine that plays an author's own stories (Twee, chat
    stories in Twee or ink) and holds no reader of a game's package.
 
-     node scripts/storyonly.js web/player.html > index.html
+     node scripts/storyonly.js web/player.html [STORY_FOLDER] > index.html
+
+   With the folder of a story that locks its skin, the page has no other skin.
 
    The marks in the page, each on a line of its own, but for the last:
      [GAMES ... GAMES]            in a comment each: what is between them is cut
@@ -64,9 +66,25 @@ function missing(page, gone) {
   return out;
 }
 
+// The skin that the stories in a folder lock, as the page itself reads them, "" if they don't all lock the same one.
+function lockedIn(page, dir) {
+  const fs = require("fs"), path = require("path");
+  const files = fs.readdirSync(dir, { recursive: true }).filter((n) => /\.(?:twee|json)$/i.test(n)).sort().map((n) => ({ name: path.basename(n), text: fs.readFileSync(path.join(dir, n), "utf8") }));
+  const part = (from, to) => { const a = page.indexOf(from), b = page.indexOf(to, a); if (a < 0 || b < 0) throw new Error("the page has no " + from.trim()); return page.slice(a, b + 1); };
+  const code = part("\nconst stripBom", ";\n") + part("\nconst TWEE_SPECIAL", "\n/* ====") + part("\nconst SHA_K", "\n// The story's directives") + part("\nconst INKPLAY = ", "\n/* ---------- chat stories: the look")
+    + part("\nconst LOOKS = ", "\n/* A doodle") + part("\nconst LOOK_VARS = ", "\n// The looks' fonts") + part("\nconst SHEET = ", "\n/* The parts a story's style sheet");
+  try {
+    const locks = Function("files", '"use strict";' + code + "return CHATS.stories(files).stories.map((s) => chatSkinLock(s.langs));")(files);
+    return locks.every((x) => x === locks[0]) ? locks[0] || "" : "";
+  } catch (e) { console.error("storyonly: the story can't be read, so every skin stays: " + e.message); return ""; }
+}
+
 if (require.main === module) {
-  if (process.argv.length !== 3) { console.error("usage: storyonly.js player.html > index.html"); process.exit(2); }
-  try { process.stdout.write(cut(require("fs").readFileSync(process.argv[2], "utf8"))); }
+  if (process.argv.length < 3 || process.argv.length > 4) { console.error("usage: storyonly.js player.html [STORY_FOLDER] > index.html"); process.exit(2); }
+  try {
+    const whole = require("fs").readFileSync(process.argv[2], "utf8"), page = cut(whole), skin = process.argv[3] ? lockedIn(whole, process.argv[3]) : "";
+    process.stdout.write(skin ? require("../site/oneskin.js").oneSkin(page, skin) : page);
+  }
   catch (e) { console.error("storyonly: " + e.message); process.exit(1); }
 }
 module.exports = { cut };

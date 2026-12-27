@@ -66,7 +66,7 @@ window.readStory = async (list, choose) => {
   let icon = files.find((f) => f.name.toLowerCase() === "media/icon.png"); const mark = (n) => /(^|\\/)icon\\.png$/i.test(n) && !/(^|\\/)(\\.|__MACOSX\\/)/.test(n);
   icon = icon ? icon.blob : (list.find((f) => mark(f.path || f.file.name)) || {}).file;
   if (!icon) for (const f of list) if (extOf(f.path || f.file.name) === "zip") { const e = (await listZip(f.file)).find((x) => mark(x.name)); if (e) { icon = await extractZip(e); break; } }
-  return { title, files, told, languages: s.langs.length, slips: [...slips, ...odd], missing: [...missing], icon: icon || null };
+  return { title, files, told, skin: chatSkinLock(s.langs), languages: s.langs.length, slips: [...slips, ...odd], missing: [...missing], icon: icon || null };
 };
 })();
 </script>`);
@@ -84,7 +84,7 @@ function build(out, base, library) {
   put("index.html", page(home));
   put("app/index.html", page(read("site/app.html")));
   if (library) for (const [name, from] of [["publish/index.html", "publish.html"], ["stories/index.html", "stories.html"], ["stories/admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, page(read("site/" + from)));
-  for (const f of ["site.css", "make.css", "story.js", "apk.js", ...(library ? ["library.js"] : [])]) put(f, read("site/" + f));
+  for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", ...(library ? ["library.js"] : [])]) put(f, read("site/" + f));
   put("reader.html", reader(player));
   if (base) put("app/base.apk", fs.readFileSync(base));
   put("figtree.woff2", Buffer.from(font[1], "base64"));

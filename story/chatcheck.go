@@ -180,6 +180,14 @@ func (e *ChatEngine) badSkin(k, v string) string {
 		if !slices.Contains(chatSkins, strings.ToLower(v)) {
 			return fmt.Sprintf("%q is no skin, so it is the default one; there are %s", clip(v), strings.Join(chatSkins, ", "))
 		}
+	case k == "lock skin":
+		if !settingOn(v) && !strings.EqualFold(v, "off") {
+			return fmt.Sprintf("%q is neither on nor off", clip(v))
+		}
+	case k == "mode":
+		if !slices.Contains([]string{"light", "dark", "time"}, strings.ToLower(v)) {
+			return fmt.Sprintf("%q isn't light, dark or time", clip(v))
+		}
 	case k == "skin name":
 	case k == "layout":
 		if strings.ToLower(v) != "log" {

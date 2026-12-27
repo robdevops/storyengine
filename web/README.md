@@ -518,7 +518,8 @@ full example: drop that folder on the page.
   first tap on the page.
 - **Settings** open with the gear over the list of chats: *Sound*,
   *Music* (only in a story that has some), *Notifications*, *Message
-  sounds*, *Delays* and *Theme*. Light or dark follows the device.
+  sounds*, *Delays* and *Theme*. Light or dark follows the device, or the story's
+  own `mode`, which can go by its clock.
 - **A message makes no sound** when it comes, nor does its notification,
   until the reader turns *Message sounds* on. A story with a `message
   sound` of its own starts with it on; without one, it is a short chime.
@@ -530,7 +531,8 @@ full example: drop that folder on the page.
   of its own, and the story's own, if its
   settings or a `skin.css` in its folder or `media` make one
   ([A skin](../docs/FORMAT.md#a-skin)); a story starts
-  with its own. What the reader picks is kept. The
+  with its own. What the reader picks is kept. A story
+  can [lock its skin](../docs/FORMAT.md#lock-the-skin): *Theme* isn't in the settings then. The
   [style sheet](../docs/FORMAT.md#a-style-sheet) reaches the chats
   only and loads nothing from elsewhere; with one, the gear is then outside them, at
   the top right.

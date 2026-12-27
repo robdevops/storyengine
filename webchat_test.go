@@ -571,6 +571,8 @@ func TestWebChatSkin(t *testing.T) {
 	var got []struct {
 		ID    string
 		Own   json.RawMessage
+		Lock  bool
+		Mode  string
 		Notes []string
 	}
 	twee := func(set string) string {
@@ -584,19 +586,22 @@ func TestWebChatSkin(t *testing.T) {
 	webChat(t, webCode(t, []string{"const LOOKS = {", "const LOOK_VARS = ", "const LOOK_SHAPES = ", "const SHEET = ", "function chatSkinRead("})+`
 const out = process.argv.slice(2).map((text, i) => { const S = CHATS.stories([{ name: "a" + (text[0] === "{" ? ".json" : ".twee"), text }]).stories[0].langs[0].make(); return chatSkinRead(S.skin, "The gate", (n, kind) => n === "tap.mp3" && kind === "sound" || n === "skin.css" && kind === "style" && i === 3); });
 console.log(JSON.stringify(out));`, &got, twee("skin: WhazzUp"), twee("skin: chatty\nlight mineText: #A1B2C3\ndark sky: fff"), twee("message sound: tap.mp3\ntext font: a.woff2\nbubbles: oval"),
-		twee("choice sound: tap.mp3\nlayout: log")+"\n:: Look [stylesheet]\n.a { color: red }\n", twee("layout: grid"), inkJSON, twee(all))
+		twee("choice sound: tap.mp3\nlayout: log")+"\n:: Look [stylesheet]\n.a { color: red }\n", twee("layout: grid"), inkJSON, twee(all),
+		twee("Lock Skin: ON\nskin: neon\nmode: Time"), strings.Replace(inkJSON, "^skin name: Dusk", "^lock skin: on", 1), twee("lock skin: neon\nmode: night"))
 	type want struct {
 		id, own string
 		notes   int
+		told    string // the lock and the mode
 	}
-	for i, w := range []want{{"whazzup", "null", 0},
-		{"default", `{"name":"The gate","light":{"mineText":"#a1b2c3"},"dark":{},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2},
-		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"message":"tap.mp3"},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2},
-		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"choice":"tap.mp3"},"bubbles":"","pictures":"","sheet":"skin.css","layout":"log"}`, 0},
-		{"default", "null", 1},
-		{"default", `{"name":"Dusk","light":{},"dark":{"bubbleText":"#abc"},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 0}, {"telegrim", "", 0}} {
-		if g := got[i]; g.ID != w.id || w.own != "" && string(g.Own) != w.own || len(g.Notes) != w.notes {
-			t.Errorf("%d: %s %s %q", i, g.ID, g.Own, g.Notes)
+	for i, w := range []want{{"whazzup", "null", 0, "false"},
+		{"default", `{"name":"The gate","light":{"mineText":"#a1b2c3"},"dark":{},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2, "false"},
+		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"message":"tap.mp3"},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2, "false"},
+		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"choice":"tap.mp3"},"bubbles":"","pictures":"","sheet":"skin.css","layout":"log"}`, 0, "false"},
+		{"default", "null", 1, "false"},
+		{"default", `{"name":"Dusk","light":{},"dark":{"bubbleText":"#abc"},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 0, "false"}, {"telegrim", "", 0, "false"},
+		{"neon", "null", 0, "true time"}, {"default", "", 0, "true"}, {"default", "null", 2, "false"}} {
+		if g := got[i]; g.ID != w.id || w.own != "" && string(g.Own) != w.own || len(g.Notes) != w.notes || w.told != strings.TrimSpace(fmt.Sprint(g.Lock, " ", g.Mode)) {
+			t.Errorf("%d: %s %s %v %q %q", i, g.ID, g.Own, g.Lock, g.Mode, g.Notes)
 		}
 	}
 }
