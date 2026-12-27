@@ -200,6 +200,33 @@ func TestRemoteNoMatch(t *testing.T) {
 	}
 }
 
+// TestRemoteEnglish: corrections to a game's own English are fetched and
+// applied too, those of the other languages still checked against the
+// English as the game has it; an index with none for it says nothing.
+func TestRemoteEnglish(t *testing.T) {
+	files := map[string]string{"a/one.json": remoteFix("Hallo."), "a/en.json": strings.Replace(remoteFix("Good evening, Bob."), `"cn"`, `"en"`, 1)}
+	cn := cnEntry("a/one.json", pkgFor("1.0", 1, true))
+	en := cnEntry("a/en.json", pkgFor("1.0", 1, true))
+	en["lang"] = "en"
+	for _, both := range []bool{true, false} {
+		pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
+		entries := []map[string]any{cn}
+		if both {
+			entries = append(entries, en)
+		}
+		site := remoteSite(t, files, entries...)
+		site.use(t, nil)
+		out, _ := checkOut("-vv", pkg)
+		if !strings.Contains(out, "fixes cn: 1 applied, 0 skipped") || strings.Contains(out, "fixes en: 1 applied, 0 skipped") != both || strings.Contains(out, "en: the index has no") {
+			t.Errorf("both %v:\n%s", both, out)
+		}
+		st, _ := storyIn(t, pkg, "en")
+		if st == nil || strings.Contains(st.Passages["Start"].Body, "Good evening, Bob.") != both {
+			t.Errorf("both %v: the English isn't right", both)
+		}
+	}
+}
+
 // TestRemoteTranslationOver: a translation the index lists for the very
 // package, its platform, version and build, takes the place of the
 // package's own story in the language, over corrections to it, the story

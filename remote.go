@@ -661,9 +661,6 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 	hand0 := slices.Sorted(maps.Keys(hand))
 	want = slices.DeleteFunc(want, func(i int) bool {
 		id := vs[i].id
-		if code, _ := langOf(id); code == "en" { // English is what fixes are checked against
-			return true
-		}
 		if c := slices.IndexFunc(hand0, func(c string) bool { return sameLang(id, c) }); c >= 0 {
 			note(i, "none for %s, as %s, beside the package, is used", ownCode(id), filepath.Base(hand[hand0[c]]))
 			return true
@@ -700,6 +697,9 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 			return
 		}
 		f, p, ok := idx.pick(kind, id, meta)
+		if !ok && sameLang(id, "en") { // most games' English has none
+			return
+		}
 		if !ok {
 			note(i, "%s: the index has no %s for app %s", ownCode(id), kind, meta.id)
 			return
@@ -734,7 +734,7 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 	}
 	for _, i := range want {
 		kind := kindCorrections
-		if idx != nil && idx.translates(vs[i].id, meta) && englishOf(vs) >= 0 {
+		if idx != nil && !sameLang(vs[i].id, "en") && idx.translates(vs[i].id, meta) && englishOf(vs) >= 0 {
 			kind = kindTranslation
 		}
 		fetch(i, kind, vs[i].id)

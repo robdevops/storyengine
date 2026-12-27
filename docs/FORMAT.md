@@ -1038,7 +1038,7 @@ At `ADDRESS/index.json` is an index of the files there:
   digits, `-`, `_` and `.` between `/`, none starting with `.`, ending
   `.json`; any other entry is left out.
 - **`kind`** is `corrections`, a fix file (above) for a language the
-  game has, or `translation`, a whole language, one the game lacks or
+  game has, its English too, or `translation`, a whole language, one the game lacks or
   one to read in place of its own, whose file says so too (its own
   `kind`).
 - **`lang`** is the language's code as the game's story files have it.
@@ -1073,12 +1073,12 @@ index over 1 MiB, and it isn't read at all.
 
 For each game package read, in the stories folder or in a game's
 folder, its platform, app id and version are read from it. For
-each language its story has, but English, if it is of a kind fix files
+each language its story has, if it is of a kind fix files
 are for, with no fix file of the owner's beside the package, a
 translation is picked if one
 lists that very package, its app id, version and, where both are known,
 build: whoever keeps the index says by that to read it in place of the
-game's own text. With none, the corrections file is picked
+game's own text; English takes corrections only. With none, the corrections file is picked
 of those listing that platform and app id, and for each other language those files
 have a translation into, the translation: the one listed for its version (its build
 too, if it can be), else the one made against another version, else
