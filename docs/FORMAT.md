@@ -1483,6 +1483,10 @@ Me: Go and see. I'll stay on the line.
   starting again is always offered. `[checkpoint …]` adds others, for
   example before the last decision. Right before or after a `[day …]`
   line, it only gives that day's checkpoint another name.
+- **A flashback, or a trip through time:** `[day …]` takes any words and
+  `[time …]` any time of day, an earlier one too: `[day Ten years ago]`,
+  then `[time 09:30]`. The reader's list of messages goes on in the order
+  told, and what `[set …]` keeps stays as it is.
 - **Reminders** follow an unanswered question, at 1 hour and at 24, in a
   group too. They name the last speaker, using the story's language:
   `[Alice is waiting for you]`. `reminders` (below) gives other times, or
