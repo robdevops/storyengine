@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stories: campfires</title>
+<meta name="description" content="Stories told in chat messages, written by their readers. Play one in your browser.">
+<link rel="canonical" href="https://campfires.ink/stories/">
+<!-- icon -->
+<meta property="og:title" content="Stories on campfires">
+<meta property="og:description" content="Stories told in chat messages. Play one in your browser">
+<meta property="og:image" content="https://campfires.ink/og.png">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../make.css">
+<style>
+.list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:30px 34px}
+.list a{display:grid;grid-template-columns:96px 1fr;gap:16px;color:inherit;text-decoration:none}.list a:hover h2{text-decoration:underline;text-decoration-thickness:2px}
+.list img,.list i{width:96px;height:96px;border-radius:14px;object-fit:cover;background:var(--night2)}.list i{display:grid;place-items:center}.list i svg{width:58px;height:58px}
+.list h2{font-size:21px;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}.list p{overflow-wrap:anywhere}.list .soft{font-size:15px}.list .about{margin-top:4px;font-size:16px;line-height:1.4}
+</style>
+</head>
+<body>
+<header class="head band">
+<nav aria-label="Main">
+<a href="../"><!-- flame -->campfires</a>
+<a href="../#start">Get started</a><a href="../publish/">Publish</a><a href="../#docs">Docs</a>
+</nav>
+<h1>Stories</h1>
+<p class="lead"><span>Told in chat messages. Pick one and it plays right here in your browser.</span></p>
+<div class="btns"><a class="btn" href="../publish/">Publish your own</a></div>
+</header>
+<main>
+<section class="band">
+<noscript><p class="said bad">This page needs JavaScript.</p></noscript>
+<div class="said" id="said" role="status"></div>
+<ul class="list" id="list"></ul>
+</section>
+</main>
+<footer class="band">
+<p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
+<p>MIT licence. The font is <a href="../figtree-license.txt">Figtree</a>.</p>
+</footer>
+<script>
+"use strict";
+const AT = "LIBRARY", said = document.getElementById("said"), el = (tag, text, name) => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
+const names = new Intl.DisplayNames(["en"], { type: "language" }), language = (l) => { try { return names.of(l); } catch (e) { return l; } };
+(async () => {
+  said.textContent = "Loading the stories …";
+  try {
+    const r = await fetch(AT + "/api/stories"); if (!r.ok) throw new Error();
+    const { stories } = await r.json(); said.textContent = stories.length ? "" : "No stories here yet. Yours could be the first.";
+    for (const s of stories) {
+      const li = el("li"), a = el("a"), words = el("div"); a.href = `${AT}/${s.id}/`; let pic;
+      if (s.cover) { pic = el("img"); pic.src = `${AT}/${s.id}/cover?${s.changed}`; pic.alt = ""; pic.loading = "lazy"; } else { pic = el("i"); pic.append(document.querySelector("nav svg").cloneNode(true)); }
+      const by = [s.author, ...(s.langs ? [s.langs.split(" ").map(language).join(", ")] : [])].join(" · ");
+      words.append(el("h2", s.title), el("p", by, "soft")); if (s.about) words.append(el("p", s.about, "about")); a.append(pic, words); li.append(a); document.getElementById("list").append(li);
+    }
+  } catch (e) { said.textContent = "The stories can't be loaded right now. Wait a little and reload the page."; said.classList.add("bad"); }
+})();
+</script>
+</body>
+</html>

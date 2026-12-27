@@ -1,0 +1,168 @@
+// The library's Worker in Cloudflare's own runtime, on this machine: node build.js && node --test test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+const HERE = path.dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
+const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve("wrangler/package.json"))("miniflare");
+globalThis.apkbuild = require("../site/apk.js");
+const library = require("../site/library.js");
+
+const AT = "https://stories.test", keys = {};
+const owner = await apkbuild.makeKey("Owner"), alice = await apkbuild.makeKey("Alice"), bob = await apkbuild.makeKey("Bob");
+const read = (f) => fs.readFileSync(path.join(HERE, f), "utf8");
+async function open(extra = {}) {
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    modules: [{ type: "ESModule", path: path.join(HERE, "worker.js"), contents: read("worker.js") }, { type: "ESModule", path: path.join(HERE, "out/page.js"), contents: read("out/page.js") }], modulesRoot: HERE,
+    compatibilityDate: "2026-12-01", d1Databases: ["DB"], r2Buckets: ["FILES"],
+    serviceBindings: { ASSETS: () => new Response(read("out/files/player.txt")) },
+    bindings: { SITE: "https://site.test", SALT: "0123456789abcdef0123456789abcdef", ADMIN_KEY: await library.fingerprint(owner), ...extra },
+  }));
+  const db = await mf.getD1Database("DB"), files = await mf.getR2Bucket("FILES");
+  for (const q of read("schema.sql").replace(/--.*$/gm, "").split(";")) if (q.trim()) await db.prepare(q).run();
+  let ip = "10.0.0.1";
+  const go = (url, how = {}) => mf.dispatchFetch(url, { redirect: "manual", ...how, headers: { "cf-connecting-ip": ip, ...(how.body && how.body.length !== undefined && { "content-length": String(Buffer.byteLength(how.body)) }), ...how.headers } });
+  globalThis.fetch = go; // (what library.js calls)
+  return { mf, db, files, go, from: (n, at = `10.0.0.${n}`) => { ip = at; }, keys: async () => (await files.list()).objects.map((o) => o.key), row: (id) => db.prepare("SELECT * FROM stories WHERE id = ?").bind(id).first() };
+}
+const enc = new TextEncoder(), JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const story = (o = {}) => ({ title: "The gate", author: "Alice", about: "Who left it open?", langs: ["en"], files: [{ name: "gate_en.twee", data: enc.encode(":: Start\n[chat Alice]\nAlice: " + (o.words || "Hello.") + "\n") }], cover: JPEG, ...o.said });
+const says = (re) => (e) => { assert.match(e.message, re); return true; };
+const admin = (m) => library.call(AT, "admin", owner, m);
+
+test("publish, read, update, delete", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const { id, listed } = await library.publish(AT, alice, story());
+  assert.match(id, /^[a-z0-9]{8}$/); assert.equal(listed, false);
+  const page = await L.go(`${AT}/${id}/`), html = await page.text();
+  assert.equal(page.status, 200); assert.match(html, /<title>The gate<\/title>/); assert.match(html, new RegExp(`campfire-story" content="${id}"`));
+  assert.equal(html.match(/<title>/g).length, 1); assert.ok(html.length > 5e5); assert.match(html, /<\/html>\s*$/);
+  assert.match(page.headers.get("content-security-policy"), /connect-src 'self'/);
+  const zip = await L.go(`${AT}/${id}/story.zip`); assert.equal((await zip.text()).slice(0, 2), "PK");
+  assert.equal((await L.go(`${AT}/${id}/story.zip`, { headers: { "if-none-match": zip.headers.get("etag") } })).status, 304);
+  assert.equal((await L.go(`${AT}/${id}/story.zip`, { headers: { "sec-fetch-site": "none" } })).status, 302);
+  assert.equal((await L.go(`${AT}/${id}`)).headers.get("location"), `${AT}/${id}/`);
+  assert.deepEqual(new Uint8Array(await (await L.go(`${AT}/${id}/cover`)).arrayBuffer()), JPEG);
+  assert.equal((await library.publish(AT, alice, { ...story({ words: "Hello again." }), id, cover: null })).id, id);
+  assert.equal((await L.go(`${AT}/${id}/cover`)).status, 200); // (it keeps the picture it had)
+  assert.equal((await L.keys()).length, 1);
+  assert.equal((await library.call(AT, "author", alice, { do: "mine" })).stories.length, 1);
+  assert.equal((await library.call(AT, "author", bob, { do: "mine" })).stories.length, 0);
+  await assert.rejects(library.publish(AT, bob, { ...story(), id }), says(/no such story/));
+  await assert.rejects(library.call(AT, "author", bob, { do: "delete", id }), says(/no such story/));
+  await library.call(AT, "author", alice, { do: "delete", id });
+  assert.deepEqual(await L.keys(), []); assert.equal((await L.go(`${AT}/${id}/`)).status, 404);
+  assert.equal((await L.row(id)).title, "");
+  await assert.rejects(library.publish(AT, alice, { ...story(), id }), says(/no such story/));
+});
+
+test("what isn't signed right is refused", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const key = await apkbuild.signer(alice), b64 = (b) => Buffer.from(b).toString("base64");
+  const raw = async (m, sign, k = key.spki) => { const text = JSON.stringify(m), r = await L.go(`${AT}/api/author`, { method: "POST", body: JSON.stringify({ m: text, key: b64(k), sign: b64(sign || await key.sign(enc.encode(text))) }) }); return r.status; };
+  const m = { do: "mine", to: "stories.test", at: Date.now() };
+  assert.equal(await raw(m), 200);
+  assert.equal(await raw(m, new Uint8Array(256)), 403);
+  assert.equal(await raw({ ...m, to: "elsewhere.test" }), 403);
+  assert.equal(await raw({ ...m, at: Date.now() - 7e5 }), 400);
+  assert.equal(await raw(m, null, new Uint8Array(294)), 403);
+  assert.equal(await raw(m, null, new Uint8Array(9)), 400);
+  for (const body of ["", "{", "null", "[]", JSON.stringify({ m: "null" }), JSON.stringify({ m: "{}", key: 1, sign: 2 })]) assert.equal((await L.go(`${AT}/api/publish`, { method: "POST", body })).status, 400, body);
+  assert.equal((await L.go(`${AT}/api/publish`, { method: "POST", body: "x".repeat(3e5) })).status, 413);
+  await assert.rejects(library.call(AT, "admin", alice, { do: "list", what: "new" }), says(/owner's key/));
+  // the same signed request sent twice makes one story
+  const seen = [], was = globalThis.fetch; globalThis.fetch = (u, h) => { seen.push([u, h]); return was(u, h); };
+  await library.publish(AT, alice, story());
+  const again = await L.go(...seen[0]); assert.equal(again.status, 409);
+  assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM stories").first()).n, 1);
+});
+
+test("an upload must be the file that was signed", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const files = story().files, zip = apkbuild.pack(files), sum = Buffer.from(await crypto.subtle.digest("SHA-256", zip)).toString("hex");
+  const { id } = await library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", sha: sum, size: zip.length });
+  assert.equal((await L.go(`${AT}/${id}/`)).status, 404); // (nothing there yet)
+  const put = async (b, s = sum) => (await L.go(`${AT}/api/upload/${id}?sha=${s}`, { method: "PUT", body: b })).status, other = zip.slice(); other[40] ^= 1;
+  assert.equal(await put(other), 400); assert.equal(await put(zip.slice(1)), 400); assert.equal(await put(zip, "0".repeat(64)), 404);
+  assert.deepEqual(await L.keys(), []);
+  assert.equal(await put(zip), 200); assert.equal(await put(zip), 404); // (used up)
+  const r = await library.call(AT, "publish", alice, { do: "publish", id, title: "A", author: "B", sha: "a".repeat(64), size: zip.length });
+  for (let i = 0; i < 5; i++) assert.equal((await L.go(`${AT}/api/upload/${r.id}?sha=${"a".repeat(64)}`, { method: "PUT", body: zip })).status, 400);
+  assert.equal((await L.go(`${AT}/api/upload/${r.id}?sha=${"a".repeat(64)}`, { method: "PUT", body: zip })).status, 404);
+  assert.equal((await L.go(`${AT}/${id}/`)).status, 200); // (the version before is still there)
+});
+
+test("limits", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const ask = (o) => library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", sha: "a".repeat(64), size: 100, ...o });
+  await assert.rejects(ask({ size: 26e6 }), says(/up to 25 MB/)); await assert.rejects(ask({ title: " \n" }), says(/title/)); await assert.rejects(ask({ author: "" }), says(/author/));
+  await assert.rejects(library.publish(AT, alice, { ...story(), cover: enc.encode("<svg>") }), says(/picture/));
+  for (let i = 0; i < 10; i++) await ask();
+  await assert.rejects(ask(), says(/one day/)); L.from(2); await ask();
+  for (let at = 1; at <= 30; at++) { L.from(0, `2001:db8:1:${at}::7`); await ask(); }
+  L.from(0, "2001:db8:1:99::7"); await assert.rejects(ask(), says(/one day/)); L.from(2);
+  await L.db.prepare("UPDATE stories SET size = 9000000000 WHERE rowid = 1").run();
+  await assert.rejects(ask(), says(/full/));
+  await L.db.prepare("UPDATE hits SET n = 100 WHERE who = 'all'").run(); L.from(3);
+  await assert.rejects(ask(), says(/today/));
+});
+
+test("the owner's page and reports", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const { id } = await library.publish(AT, alice, story());
+  const index = async () => { await L.mf.getCaches().then((c) => c.default.delete(`${AT}/api/stories`)); return (await (await L.go(`${AT}/api/stories`)).json()).stories.map((s) => s.id); };
+  const report = async (n, o = {}) => { L.from(n); return (await L.go(`${AT}/${id}/report`, { method: "POST", body: "reason=harm&words=%3Cb%3Eoh", headers: { origin: AT, "content-type": "application/x-www-form-urlencoded", ...o } })).status; };
+  const one = async (what) => (await admin({ do: "list", what })).stories.find((s) => s.id === id);
+  assert.deepEqual(await index(), []);
+  const seen = await one("new"); assert.equal(seen.title, "The gate");
+  await admin({ do: "approve", id, changed: seen.changed }); assert.deepEqual(await index(), [id]);
+  assert.equal(await report(11, { origin: "https://elsewhere.test" }), 403);
+  for (const n of [11, 11, 12, 13, 14]) assert.equal(await report(n), 200);
+  assert.equal((await L.go(`${AT}/${id}/`)).status, 200); // (approved: reports wait for the owner)
+  assert.equal((await one("reported")).reports.length, 4); assert.equal((await one("reported")).reports[0].words, "<b>oh");
+  await admin({ do: "approve", id, changed: seen.changed }); assert.equal(await one("reported"), undefined);
+  // an update leaves the index, and three reports hide it
+  L.from(1); await library.publish(AT, alice, { ...story({ words: "New." }), id }); assert.deepEqual(await index(), []);
+  await assert.rejects(admin({ do: "approve", id, changed: seen.changed }), says(/just changed/));
+  for (const n of [21, 22]) await report(n); assert.equal((await L.row(id)).status, "live");
+  await report(23); assert.equal((await L.row(id)).status, "hidden"); assert.equal((await L.go(`${AT}/${id}/`)).status, 404); assert.equal((await L.go(`${AT}/${id}/story.zip`)).status, 404);
+  const { path: peek } = await admin({ do: "peek", id });
+  assert.equal((await L.go(AT + peek)).status, 200); assert.equal((await L.go(AT + peek + "story.zip")).status, 200);
+  const seen2 = await admin({ do: "peek", id });
+  assert.equal((await L.go(AT + peek.replace(/~\d{13}/, "~" + (Date.now() + 9e7)))).status, 404);
+  L.from(1); await library.publish(AT, alice, { ...story({ words: "Newer." }), id }); assert.equal((await L.row(id)).status, "hidden"); // (an update doesn't bring it back)
+  assert.equal((await L.go(AT + seen2.path)).status, 404); // (it was for the version before)
+  await admin({ do: "unlist", id }); await report(24); assert.equal((await L.row(id)).status, "live"); await admin({ do: "hide", id });
+  // an author the owner trusts stays in the index
+  await admin({ do: "trust", id }); await admin({ do: "approve", id, changed: (await one("hidden")).changed });
+  await library.publish(AT, alice, { ...story({ words: "Newest." }), id }); assert.deepEqual(await index(), [id]);
+  await admin({ do: "block", id }); assert.deepEqual(await index(), []); await assert.rejects(library.publish(AT, alice, story()), says(/can't publish/));
+  await admin({ do: "delete", id }); assert.deepEqual(await L.keys(), []);
+});
+
+test("text of a story can't be code on its page", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const { id } = await library.publish(AT, alice, story({ said: { title: '</title><script>alert(1)</script>"', author: "<b>", about: '"><img src=x>', langs: ["en", "<i>"] } }));
+  const html = await (await L.go(`${AT}/${id}/`)).text();
+  assert.ok(!html.includes("<script>alert(1)") && !html.includes("<img src=x>")); assert.equal((await L.row(id)).langs, "en");
+  assert.ok(!(await (await L.go(`${AT}/${id}/report`)).text()).includes("<b>"));
+  for (const p of ["/x", "/" + "a".repeat(8) + "/", `/${id}/other`, "/api/x", "/player.txt", `/${id}~1/`, "/api/constructor"]) assert.equal((await L.go(AT + p)).status, 404, p);
+});
+
+test("the daily cleaning", async (t) => {
+  const L = await open({ SWEEP_ALL: "yes" }); t.after(() => L.mf.dispose());
+  await library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", sha: "a".repeat(64), size: 100 });
+  const { id } = await library.publish(AT, bob, story());
+  await L.db.prepare("UPDATE uploads SET signed = signed - 99999999").run(); await L.db.prepare("UPDATE stories SET made = made - 99999999").run();
+  const live = await L.keys(); await L.files.put("abcdefgh/1", "lost"); // (an upload that broke off)
+  const w = await L.mf.getWorker(); await w.scheduled({ cron: "17 16 * * *" });
+  assert.deepEqual((await L.db.prepare("SELECT id FROM stories").all()).results, [{ id }]); assert.deepEqual(await L.keys(), live);
+  assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM uploads").first()).n, 0);
+});
+
+test("no secret, no library", async (t) => {
+  const L = await open({ SALT: "" }); t.after(() => L.mf.dispose());
+  await assert.rejects(library.publish(AT, alice, story()), says(/set up/));
+});

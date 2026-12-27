@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"io/fs"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -205,5 +207,44 @@ func TestStoryOnlyHosted(t *testing.T) {
 		if got != x.want {
 			t.Errorf("%s: %s, want %s", x.name, got, x.want)
 		}
+	}
+}
+
+// TestStoryOnlyLibrary opens the page as the stories library serves it: a
+// story can be reported, whatever its own style hides, and keeps its place
+// apart from another of the same title and text at the same address.
+func TestStoryOnlyLibrary(t *testing.T) {
+	story := zipOf(t, map[string]string{
+		"gate_en.twee":   ":: StoryTitle\nThe gate\n\n:: StorySettings\nformat: chat\nskip delays: on\n\n:: Start\n[chat Alice]\nAlice: Shut it?\n[[Yes|Shut]]\n[[No|Open]]\n\n:: Shut\nAlice: Thanks.\n[ending Shut: Done.]\n\n:: Open\nAlice: Cold.\n[ending Open: Done.]\n",
+		"media/skin.css": "[data-foot] { display: none !important; }",
+	})
+	const probe = `<script>(async () => {
+  const wait = async (f) => { for (let n = 0; n < 200; n++) { const x = f(); if (x) return x; await new Promise((r) => setTimeout(r, 50)); } throw new Error("waited: " + f); };
+  const picks = () => document.querySelectorAll("#csTray button[data-pick]");
+  const row = await wait(() => document.querySelector(".krow")); row.click();
+  if (location.pathname === "/two/") { await wait(() => picks().length === 2); location.href = "/one/?again"; return; }
+  if (location.search) { await wait(() => /Thanks/.test(document.getElementById("csMsgs").textContent)); window.open = (u) => { opened = u; }; let opened = "";
+    document.getElementById("csGear").click(); const b = await wait(() => [...document.querySelectorAll("button")].find((x) => x.offsetParent && /Report this story/.test(x.textContent))); b.click(); return { opened, kept: true }; }
+  (await wait(() => picks()[0])).click(); await wait(() => /Thanks/.test(document.getElementById("csMsgs").textContent)); await new Promise((r) => setTimeout(r, 1200)); location.href = "/two/";
+})().catch((e) => ({ error: String(e.stack) })).then((x) => x && fetch("/result", { method: "POST", body: JSON.stringify(x) }));</script>`
+	page := string(ownPlayer(t)) + probe
+	var got struct {
+		Error, Opened string
+		Kept          bool
+	}
+	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch id := strings.Trim(r.URL.Path, "/"); id {
+		case "":
+			http.Redirect(w, r, "/one/", http.StatusFound)
+		case "one", "two":
+			io.WriteString(w, strings.Replace(page, "<title>", `<meta name="campfire-story" content="`+id+`"><title>`, 1))
+		case "one/story.zip", "two/story.zip":
+			io.WriteString(w, story)
+		default:
+			http.NotFound(w, r)
+		}
+	}), &got)
+	if got.Error != "" || got.Opened != "report" || !got.Kept {
+		t.Errorf("got %+v", got)
 	}
 }

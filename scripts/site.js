@@ -7,8 +7,10 @@
    play/          the player without its parts for commercial games
    starter/       the same, on the starter story (starter/story.zip, also the download)
    example/       the same, on the Between floors story
-   app/           the app builder: a story in, an Android app out, made from BASE.apk (mobile/base.sh), and
-                  reader.html, the player without its screens, which reads and checks the story for it
+   app/           the app builder: a story in, an Android app out, made from BASE.apk (mobile/base.sh)
+   reader.html    the player without its screens, which reads and checks a story for the app builder and publish/
+   publish/, stories/, 404.html
+                  the stories library's pages, only when LIBRARY says where it runs: LIBRARY=https://stories.campfires.ink
    campfire.js    the story format for Twine */
 "use strict";
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
@@ -70,18 +72,20 @@ window.readStory = async (list, choose) => {
 </script>`);
 }
 
-function build(out, base) {
+function build(out, base, library) {
   const put = (name, data) => { const f = path.join(out, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
   const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8"), whole = read("web/player.html");
   const player = cut(whole).replace('content="og.png"', `content="${HOME}og.png"`);
   const icon = /<link rel="icon"[^>]*>/.exec(whole), font = /\n  ChatFig: \["300 900", "([^"]+)"/.exec(whole);
   if (!icon || !font) throw new Error("web/player.html has no icon, or no Figtree, where they were");
   const home = read("site/index.html"), flame = /<svg viewBox="24 [^]*?<\/svg>/.exec(home)[0];
-  put("index.html", home.replace("<!-- icon -->", () => icon[0]));
-  put("site.css", read("site/site.css"));
-  put("app/index.html", read("site/app.html").replace("<!-- icon -->", () => icon[0]).replace("<!-- flame -->", () => flame));
-  put("app/reader.html", reader(player));
-  put("app/apk.js", read("site/apk.js"));
+  // what is only for the library stands between <!-- library --> and <!-- /library -->
+  const page = (html) => html.replace(/<!-- library -->([^]*?)<!-- \/library -->/g, library ? "$1" : "").replaceAll("LIBRARY", () => library || "").replace("<!-- icon -->", () => icon[0]).replace("<!-- flame -->", () => flame);
+  put("index.html", page(home));
+  put("app/index.html", page(read("site/app.html")));
+  if (library) for (const [name, from] of [["publish/index.html", "publish.html"], ["stories/index.html", "stories.html"], ["stories/admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, page(read("site/" + from)));
+  for (const f of ["site.css", "make.css", "story.js", "apk.js", ...(library ? ["library.js"] : [])]) put(f, read("site/" + f));
+  put("reader.html", reader(player));
   if (base) put("app/base.apk", fs.readFileSync(base));
   put("figtree.woff2", Buffer.from(font[1], "base64"));
   put("figtree-license.txt", read("web/OFL.txt"));
@@ -95,6 +99,6 @@ function build(out, base) {
 
 if (require.main === module) {
   if (process.argv.length < 3 || process.argv.length > 4) { console.error("usage: site.js OUT [BASE.apk]"); process.exit(2); }
-  try { build(process.argv[2], process.argv[3]); } catch (e) { console.error("site: " + e.message); process.exit(1); }
+  try { build(process.argv[2], process.argv[3], (process.env.LIBRARY || "").replace(/\/$/, "")); } catch (e) { console.error("site: " + e.message); process.exit(1); }
 }
 module.exports = { build };

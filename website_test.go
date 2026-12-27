@@ -15,23 +15,35 @@ import (
 // of the site, or to a file and heading of this repo. The lines it teaches
 // must be lines a story can have.
 func TestSite(t *testing.T) {
+	t.Run("without the stories library", func(t *testing.T) { testSite(t, "", "index.html", "app/index.html") })
+	t.Run("with it", func(t *testing.T) {
+		testSite(t, "https://stories.campfires.ink", "index.html", "app/index.html", "publish/index.html", "stories/index.html", "stories/admin/index.html", "404.html")
+	})
+}
+
+func testSite(t *testing.T, library string, names ...string) {
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("no Node")
 	}
 	const all = -1 // every match
 	out := t.TempDir()
-	if b, err := exec.Command(node, "scripts/site.js", out).CombinedOutput(); err != nil {
+	cmd := exec.Command(node, "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY="+library)
+	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, b)
 	}
 	exists := func(name string) bool { _, err := os.Stat(name); return err == nil }
 	pages := map[string]string{}
-	for _, name := range []string{"index.html", "app/index.html"} {
+	for _, name := range names {
 		b, err := os.ReadFile(filepath.Join(out, name))
 		if err != nil {
 			t.Fatal(err)
 		}
 		pages[name] = string(b)
+		if s := string(b); strings.Contains(s, "LIBRARY") || strings.Contains(s, "<!--") || library == "" && strings.Contains(s, "publish/") {
+			t.Errorf("%s: something of the library is left in it", name)
+		}
 	}
 	page := pages["index.html"]
 	for name, page := range pages {
@@ -46,6 +58,10 @@ func TestSite(t *testing.T) {
 			} else if file == "" {
 				if !strings.Contains(page, `id="`+frag+`"`) {
 					t.Errorf("%s: no such part", link)
+				}
+			} else if link := strings.TrimPrefix(file, "/"); link != file {
+				if !exists(filepath.Join(out, link)) {
+					t.Errorf("%s: no such file", file)
 				}
 			} else if !strings.Contains(file, ":") {
 				if at := filepath.Join(out, filepath.Dir(name), file); !exists(at) || at == out && frag != "" && !strings.Contains(pages["index.html"], `id="`+frag+`"`) {

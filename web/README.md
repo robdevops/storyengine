@@ -51,7 +51,9 @@ folder `OUT`: the home page (`site/index.html`), the player for your own
 stories (`play/`), the same on the starter story and on Between floors
 (`starter/` and `example/`, each with its `story.zip`), and the format for
 Twine. The nightly build publishes it from `main`. To look at it:
-`python3 -m http.server -d OUT`.
+`python3 -m http.server -d OUT`. With `LIBRARY` set to where the
+[stories library](../library/README.md) runs, it gets that library's pages
+too; it isn't set up yet, so the nightly build leaves them out.
 
 ## A player for your own stories only
 

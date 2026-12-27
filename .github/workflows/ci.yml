@@ -6,6 +6,18 @@ on:
 permissions:
   contents: read
 jobs:
+  library:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: library
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts
+      - run: npm test
   test:
     runs-on: ubuntu-latest
     env:

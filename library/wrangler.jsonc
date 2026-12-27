@@ -1,0 +1,15 @@
+{
+  // The stories library (library/README.md). ADMIN_KEY and SALT are secrets, set with "wrangler secret put".
+  "name": "campfire-stories",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "stories.campfires.ink", "custom_domain": true }],
+  "build": { "command": "node build.js" },
+  "assets": { "directory": "out/files", "binding": "ASSETS", "run_worker_first": true },
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "campfire-stories" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "campfire-stories", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "triggers": { "crons": ["17 16 * * *"] },
+  "vars": { "SITE": "https://campfires.ink" },
+  "observability": { "enabled": false }
+}

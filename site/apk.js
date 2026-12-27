@@ -170,6 +170,8 @@ const apkbuild = (() => {
     return cat([body, block, dir, last]);
   }
 
+  const pack = (files) => { const z = zip(files.map((f) => stored(f.name, f.data))); return cat([z.body, z.dir, z.end]); };
+  const idOf = async (name, spki) => `story.${name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^\d+/, "").slice(0, 40) || "chat"}.k${[...(await sha(spki)).subarray(0, 5)].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
   // story: {file, title} of the story's first file. A reader's place is kept under that file's title (startChat in
   // web/player.html), so the key file remembers it, and an update puts the same file first, whatever is added beside it.
   async function build({ base, files, name, icon, keyFile, story }) {
@@ -178,14 +180,13 @@ const apkbuild = (() => {
     const old = keyFile ? readKey(keyFile) : null, made = old || await newKey(name), key = await signer(made);
     if (old && old.story) files = [...files.filter((f) => f.name === old.story.file), ...files.filter((f) => f.name !== old.story.file)];
     // the id: the name for people to know it by, and the key's mark so that no two authors' apps share one
-    const mark = [...(await sha(key.spki)).subarray(0, 5)].map((x) => x.toString(16).padStart(2, "0")).join("");
-    const id = old ? old.id : `story.${name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^\d+/, "").slice(0, 40) || "chat"}.k${mark}`;
+    const id = old ? old.id : await idOf(name, key.spki);
     const swap = (s) => (s === WAS.name ? name : s === WAS.id || s.startsWith(WAS.id + ".") ? id + s.slice(WAS.id.length) : s);
     const entries = unzip(base), change = {
       "AndroidManifest.xml": (b) => manifest(b, swap, Math.floor(Date.now() / 60000)), // the version: minutes, so that each build is newer than the last
       "resources.arsc": (b) => resources(b, swap, id),
       "assets/capacitor.config.json": (b) => enc.encode(JSON.stringify({ ...JSON.parse(dec.decode(b)), appId: id, appName: name })),
-      "assets/public/default.zip": () => { const z = zip(files.map((f) => stored(f.name, f.data))); return cat([z.body, z.dir, z.end]); },
+      "assets/public/default.zip": () => pack(files),
       [WAS.icon]: () => icon,
     };
     for (const [n, f] of Object.entries(change)) {
@@ -195,6 +196,11 @@ const apkbuild = (() => {
     }
     return { id, apk: await signed(zip(entries), key), keyFile: old ? keyFile : writeKey(made, id, name, story) };
   }
-  return { build, readKey };
+  // For the stories library (site/library.js): an author's key file without an app, and what signs with a key file.
+  async function makeKey(name) {
+    name = line(name); const k = await newKey(name), text = writeKey(k, await idOf(name, (await signer(k)).spki), name);
+    return `The key of ${name} in the stories library of campfires.ink\n\nKeep this file safe, and to yourself. Whoever has it can change or delete the stories published with it,\nand there is no other copy.\n` + text.slice(text.indexOf("\n\nApp: ") + 1);
+  }
+  return { build, readKey, makeKey, signer: (text) => signer(readKey(text)), pack };
 })();
 if (typeof module !== "undefined") module.exports = apkbuild; // (for the test)

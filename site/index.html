@@ -28,8 +28,12 @@
 @keyframes steam{0%,100%{opacity:.15}50%{opacity:.6}}
 @keyframes glow{0%,100%{opacity:.85}40%{opacity:1}65%{opacity:.9}80%{opacity:1}}
 @keyframes spark{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(12px,-60px)}}
-.phone{background:#0a1022;border-radius:44px;padding:11px;box-shadow:0 0 0 2px #e79a5a99,0 0 70px #ff9d4a59}
+.phone{position:relative;background:#0a1022;border-radius:44px;padding:11px;box-shadow:0 0 0 2px #e79a5a99,0 0 70px #ff9d4a59}
 .phone iframe{display:block;width:100%;height:600px;border:0;border-radius:34px;background:light-dark(#dee5f2,#111728)}
+.swipe{position:absolute;left:50%;top:50%;width:104px;height:195px;margin:-97px 0 0 -52px;pointer-events:none;filter:drop-shadow(0 2px 7px #000a);transition:opacity .35s}.swipe.gone{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+.swipe g{stroke:light-dark(#7d879e,#dfe3ea)}.swipe .hand{animation:swipe 2.6s ease-in-out infinite}.swipe .up{animation:nudge 2.6s ease-in-out infinite}.swipe .down{animation:nudge 2.6s ease-in-out -1.3s infinite}
+@keyframes swipe{0%,100%{transform:translateY(12px)}50%{transform:translateY(-12px)}}@keyframes nudge{0%,100%{opacity:.35}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.swipe *{animation:none!important}}
 .cap{margin-top:16px;text-align:center;font-size:15px;color:#d5def3}
 
 .two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:30px!important;align-items:start}
@@ -75,7 +79,7 @@ td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-c
 </svg>
 <nav aria-label="Main">
 <a href="#top" id="top"><svg viewBox="24 26 60 60" aria-hidden="true"><path fill="#e8a33d" d="M55 27C58 38 73 44 73 58C73 69 65 75 54 75C43 75 35 69 35 58C35 51 39 47 42 41C44 45 46 46 48 46C50 40 51 34 55 27Z"/><path fill="#f7e3a1" d="M55 49C57 55 63 58 63 65C63 71 59 75 54 75C49 75 45 71 45 65C45 61 48 59 49 56C51 58 52 58 53 58C54 55 54 52 55 49Z"/><path stroke="#9b6b43" stroke-width="6" stroke-linecap="round" d="M37 72L72 80M72 72L37 80"/></svg>campfires</a>
-<a href="#start">Get started</a><a href="#lines">Lines</a><a href="#share">Share</a><a href="#docs">Docs</a><a href="#build">Build</a><a href="https://github.com/robdevops/storyengine">GitHub</a>
+<a href="#start">Get started</a><a href="#lines">Lines</a><a href="#share">Share</a><!-- library --><a href="stories/">Stories</a><!-- /library --><a href="#docs">Docs</a><a href="#build">Build</a><a href="https://github.com/robdevops/storyengine">GitHub</a>
 </nav>
 <div class="top">
 <div>
@@ -84,7 +88,8 @@ td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-c
 <div class="btns"><a class="btn" href="#start">Write your first story</a><a class="btn b" href="example/">Play a longer example</a></div>
 </div>
 <div>
-<div class="phone"><iframe src="starter/" title="The starter story, playing in campfire engine"></iframe></div>
+<div class="phone"><iframe src="starter/" title="The starter story, playing in campfire engine"></iframe>
+<svg class="swipe" id="swipe" viewBox="0 0 80 150" aria-hidden="true"><g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path class="up" d="M26 24 40 10 54 24"/><path class="down" d="M26 126 40 140 54 126"/></g><path class="hand" fill="#dfe3ea" stroke="#3a4256" stroke-width="2.500" stroke-linejoin="round" d="M33 47c0-8 11-8 11 0v19c1-6 10-5 10 1v2c1-5 10-4 10 2v3c2-4 9-3 9 2v12c0 14-8 23-21 23-10 0-15-4-20-12L20 81c-4-7 4-12 9-6l4 5Z"/></svg></div>
 <p class="cap">The starter story, live. Open it and answer.</p>
 </div>
 </div>
@@ -165,7 +170,8 @@ Alice: Good. There are four. We brought three.
 <section class="band tint" id="share">
 <h2>Share it</h2>
 <div class="out">
-<div><h3>As a web page, from Twine</h3><p><em>Build → Publish to File</em> gives one page that plays your story. Put it on any web host, with your <code>media</code> folder beside it.</p></div>
+<!-- library --><div><h3>In the stories library</h3><p><a href="publish/">Publish your story</a> here with one button, and get a link to send. There is no account to make. <a href="stories/">See the stories</a>.</p></div>
+<!-- /library --><div><h3>As a web page, from Twine</h3><p><em>Build → Publish to File</em> gives one page that plays your story. Put it on any web host, with your <code>media</code> folder beside it.</p></div>
 <div><h3>As a web page, from a folder</h3><p><a href="play/index.html" download="index.html">Download the player</a>, zip your story's folder as <code>story.zip</code>, and put both in one place on any web host. The page opens on your story.</p></div>
 <div><h3>As an Android app</h3><p><a href="app/">Make the app</a> in your browser: give it your story, a name and an icon, and download it. To see one first, install <a href="https://github.com/robdevops/storyengine/releases/download/nightly-android/campfire-engine-example.apk">the example app</a>.</p></div>
 <div><h3>On Signal, Telegram, Discord or Slack</h3><p>The same story plays in a real messenger, through <a href="https://github.com/robdevops/storyengine#readme">storyengine</a> and its bot.</p></div>
@@ -207,6 +213,15 @@ node scripts/twineformat.js web/player.html &gt; campfire.js</pre>
 </section>
 </main>
 
+<script>
+// the hand on the phone goes once the reader points at it, taps it or scrolls in it
+{
+  const hand = document.getElementById("swipe"), phone = hand.parentElement, frame = phone.querySelector("iframe"), gone = () => hand.classList.add("gone");
+  phone.addEventListener("pointerenter", gone);
+  const inside = () => { for (const e of ["pointerdown", "touchstart", "wheel", "keydown"]) frame.contentWindow.addEventListener(e, gone, { capture: true, passive: true }); };
+  frame.addEventListener("load", inside); if (frame.contentWindow) inside();
+}
+</script>
 <footer class="band">
 <p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
 <p>MIT licence. The font is <a href="figtree-license.txt">Figtree</a>.</p>

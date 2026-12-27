@@ -1,0 +1,10 @@
+{
+  "name": "campfire-stories",
+  "private": true,
+  "scripts": {
+    "test": "node build.js && node --test test.mjs",
+    "dev": "wrangler dev --persist-to .wrangler",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": { "wrangler": "4.177.0" }
+}

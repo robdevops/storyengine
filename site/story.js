@@ -1,0 +1,66 @@
+/* What the pages that take a story share (app.html, publish.html): choosing or dropping it, reading it with the player
+   itself (reader.html), and saying what is odd in it. */
+"use strict";
+const $ = (id) => document.getElementById(id), bytes = async (b) => new Uint8Array(await b.arrayBuffer());
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
+const save = (a, data, type, name) => { URL.revokeObjectURL(a.href); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; };
+const fileName = (name) => name.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, "-").replace(/^[-.]+|[-.]+$/g, "").toLowerCase();
+
+// what a step has to say: a line, and a list under it
+function say(id, text, list = [], bad = false) {
+  const at = $(id); at.replaceChildren(); at.classList.toggle("bad", bad); if (!text) return;
+  const p = document.createElement("p"); p.textContent = text; at.append(p);
+  if (list.length) { const ul = document.createElement("ul"); for (const l of list) { const li = document.createElement("li"); li.textContent = l; ul.append(li); } at.append(ul); }
+}
+// a picture cut to a square of this size
+async function square(blob, size, type, quality) {
+  const url = URL.createObjectURL(blob), img = new Image();
+  try {
+    img.src = url; await img.decode();
+    const c = document.createElement("canvas"), w = img.naturalWidth || size, h = img.naturalHeight || size, s = Math.min(w, h); c.width = c.height = size;
+    c.getContext("2d").drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+    return await new Promise((r) => { c.toBlob(r, type, quality); });
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* the story: read by the player itself (reader.html), so that what it can't open or finds odd is told here */
+const reader = new Promise((done, no) => {
+  const f = $("reader"), look = () => { const w = f.contentWindow; if (w && w.readStory) done(w.readStory); else if (w && w.document.readyState === "complete" && w.location.href !== "about:blank") no(new Error("The page didn't load whole. Load it again.")); };
+  f.addEventListener("load", look); look();
+});
+reader.catch(() => {});
+function choose(text, buttons) {
+  return new Promise((done) => {
+    const d = $("ask"); let picked = buttons[0].value; $("askText").textContent = text; $("askButtons").replaceChildren();
+    for (const b of buttons) { const e = document.createElement("button"); e.textContent = b.label; e.addEventListener("click", () => { picked = b.value; d.close(); }); $("askButtons").append(e); }
+    d.addEventListener("close", () => done(picked), { once: true }); d.showModal();
+  });
+}
+
+// Calls start() when a story is chosen, then done(story, how the reader found it) or done(null).
+// Returns what takes a list of files.
+function takeStory(start, done) {
+  let turn = 0;
+  async function take(list) {
+    if (!list.length) return;
+    const mine = ++turn; start(); say("story", "Reading the story …");
+    let s = null;
+    try {
+      s = await (await reader)(list, choose); if (mine !== turn) return;
+      const media = s.files.filter((f) => f.name.startsWith("media/")).length, odd = [...s.slips, ...s.missing.map((n) => `${n} isn't in the media folder.`)];
+      say("story", `${s.title}: ${plural(s.languages, "language")}, ${media ? plural(media, "file") + " in media" : "no pictures or sounds"}.` + (odd.length ? " Worth a look first:" : ""), odd.length > 8 ? [...odd.slice(0, 8), `… and ${odd.length - 8} more`] : odd);
+    } catch (e) { if (mine !== turn) return; say("story", e.message || String(e), [], true); }
+    await done(s);
+  }
+  const picked = (e) => { const l = [...e.target.files].map((f) => ({ file: f, path: f.webkitRelativePath || f.name, folder: !!f.webkitRelativePath })); e.target.value = ""; return l; };
+  for (const id of ["folder", "files"]) $(id).addEventListener("change", (e) => take(picked(e)));
+  if (!("webkitdirectory" in $("folder")) || matchMedia("(pointer:coarse)").matches) $("folder").parentElement.hidden = true; // (phones can't pick a folder)
+  for (const ev of ["dragover", "drop"]) addEventListener(ev, (e) => e.preventDefault());
+  for (const ev of ["dragenter", "dragover"]) $("drop").addEventListener(ev, () => $("drop").classList.add("over"));
+  for (const ev of ["dragleave", "drop"]) $("drop").addEventListener(ev, () => $("drop").classList.remove("over"));
+  $("drop").addEventListener("drop", async (e) => {
+    const got = $("reader").contentWindow.dropped; // (what is dropped can be read only in this very moment)
+    if (got) take(await got(e.dataTransfer)); else say("story", "The page is still loading. Drop it again in a moment.", [], true);
+  });
+  return take;
+}

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Look after the stories: campfires</title>
+<!-- icon -->
+<link rel="stylesheet" href="../../site.css">
+<link rel="stylesheet" href="../../make.css">
+<style>
+main{padding-top:10px}.item{border-top:1px solid var(--line);padding:18px 0}.item h2{font-size:21px;overflow-wrap:anywhere}.item p,.item li{overflow-wrap:anywhere}.item .pick{justify-content:start}
+[aria-pressed=true]{background:var(--fire);color:#26120a}
+</style>
+</head>
+<body>
+<main class="band">
+<nav aria-label="Main"><a href="../"><!-- flame -->Stories</a></nav>
+<h1 style="font-size:34px">Look after the stories</h1>
+<div class="icon"><span><input type="file" id="key" accept=".txt,text/plain"><label for="key">Choose your key file</label></span><span class="soft">Only the owner's key opens this page. It stays in this tab and is asked for each time.</span></div>
+<div class="said" id="said" role="status"></div>
+<div class="pick" id="lists" style="justify-content:start" hidden><button type="button" value="new">New</button><button type="button" value="reported">Reported</button><button type="button" value="hidden">Hidden</button><button type="button" value="listed">In the list</button></div>
+<div id="items"></div>
+</main>
+<dialog id="ask"><p id="askText"></p><div class="pick" id="askButtons"></div></dialog>
+<script src="../../apk.js"></script>
+<script src="../../library.js"></script>
+<script src="../../story.js"></script>
+<script>
+"use strict";
+const AT = "LIBRARY"; let key = "", what = "new", turn = 0; const played = new Map(); // id: the version that was played
+const el = (tag, text, name) => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
+const run = (m) => library.call(AT, "admin", key, m);
+const SURE = { delete: "Delete this story for good?", block: "Block this author? All their stories are hidden, and their key can't publish any more." };
+async function load(before) {
+  const mine = ++turn; for (const b of $("lists").children) b.setAttribute("aria-pressed", String(b.value === what));
+  try {
+    const r = await run({ do: "list", what, before }); if (mine !== turn) return;
+    $("lists").hidden = false; say("said", `${plural(r.stories.length, "story", "stories")}. ${(r.used / 1e9).toFixed(2)} of ${r.most / 1e9} GB used.`); $("items").replaceChildren(...r.stories.map(item));
+    if (r.stories.length === 100) { const b = el("button", "Older ones"); b.type = "button"; b.addEventListener("click", () => load(r.stories[99].changed)); $("items").append(b); }
+  } catch (e) { if (mine === turn) say("said", e.message, [], true); }
+}
+function item(s) {
+  const at = el("article", "", "item"), row = el("div", "", "pick"), button = (text, act) => { const b = el("button", text); b.type = "button"; b.addEventListener("click", act); row.append(b); };
+  at.append(el("h2", s.title), el("p", [s.author, s.langs, `${(s.size / 1e6).toFixed(1)} MB`, new Date(s.changed).toLocaleString(), s.status === "hidden" ? "hidden" : "", s.trusted ? "trusted author" : "", s.blocked ? "blocked author" : ""].filter(Boolean).join(" · "), "soft"), el("p", s.about));
+  if (s.reports.length) { const ul = el("ul"); for (const r of s.reports) ul.append(el("li", `${new Date(r.at).toLocaleString()}: ${r.reason}${r.words ? ", " + r.words : ""}`)); at.append(ul); }
+  const act = (what_, more = {}) => async () => {
+    if (SURE[what_] && await choose(SURE[what_], [{ label: "Cancel", value: false }, { label: "Yes", value: true }]) !== true) return;
+    try { await run({ do: what_, id: s.id, ...more }); await load(); } catch (e) { say("said", e.message, [], true); }
+  };
+  button("Play", async () => {
+    const w = open("", "_blank"); if (w) w.opener = null; // (opened in the click itself, or the browser stops it)
+    try { const r = await run({ do: "peek", id: s.id }), to = AT + r.path; played.set(s.id, r.changed); if (w) w.location = to; else location.href = to; } catch (e) { if (w) w.close(); say("said", e.message, [], true); }
+  });
+  if (!s.listed || s.reports.length) button("Approve: put it in the list", () => (played.has(s.id) ? act("approve", { changed: played.get(s.id) })() : say("said", `Play ${s.title} first.`, [], true)));
+  if (s.listed) button("Take out of the list", act("unlist"));
+  if (s.status === "live") button("Hide", act("hide")); else button("Show again, unlisted", act("unlist"));
+  button("Delete", act("delete"));
+  button(s.trusted ? "Stop trusting the author" : "Trust the author's updates", act(s.trusted ? "untrust" : "trust"));
+  button(s.blocked ? "Unblock the author" : "Block the author", act(s.blocked ? "unblock" : "block"));
+  at.append(row); return at;
+}
+$("key").addEventListener("change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { const t = await f.text(); apkbuild.readKey(t); key = t; } catch (x) { return say("said", x.message, [], true); }
+  await load(); if ($("lists").hidden) { const p = el("p", "This key's mark, for the library's ADMIN_KEY: "); p.append(el("code", await library.fingerprint(key))); $("said").append(p); } });
+for (const b of $("lists").children) b.addEventListener("click", () => { what = b.value; load(); });
+</script>
+</body>
+</html>

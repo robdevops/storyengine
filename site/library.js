@@ -1,0 +1,27 @@
+/* Talks to the stories library (library/worker.js) with an author's key file. The key stays in the browser: only its
+   public half and signatures are sent. Needs apk.js. */
+"use strict";
+const library = (() => {
+  const enc = new TextEncoder(), base = (b) => { let s = ""; for (let at = 0; at < b.length; at += 8192) s += String.fromCharCode(...b.subarray(at, at + 8192)); return btoa(s); };
+  const sha = async (b) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  async function send(url, how) {
+    let r, x;
+    try { r = await fetch(url, how); x = await r.json(); } catch (e) { throw new Error("The stories library can't be reached. Check your connection, then press the button once more."); }
+    if (!r.ok) throw new Error(x.error || "The stories library had a problem. Wait a little and repeat it.");
+    return x;
+  }
+  // at: the library's address; path: "publish", "author" or "admin"; m: what is signed; more: what goes beside it
+  async function call(at, path, keyFile, m, more = {}) {
+    const key = await apkbuild.signer(keyFile), text = JSON.stringify({ ...m, to: new URL(at).host, at: Date.now() });
+    return send(`${at}/api/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...more, m: text, key: base(key.spki), sign: base(await key.sign(enc.encode(text))) }) });
+  }
+  // story: {id (of an update), title, author, about, langs, files: [{name, data}], cover (a JPEG)}
+  async function publish(at, keyFile, { files, cover, id, ...said }, more = {}) {
+    const zip = apkbuild.pack(files), sum = await sha(zip);
+    const r = await call(at, "publish", keyFile, { do: "publish", ...said, ...(id && { id }), sha: sum, size: zip.length, ...(cover && { cover: await sha(cover) }) }, { ...more, ...(cover && { cover: base(cover) }) });
+    return send(`${at}/api/upload/${r.id}?sha=${sum}`, { method: "PUT", body: zip });
+  }
+  const fingerprint = async (keyFile) => sha((await apkbuild.signer(keyFile)).spki);
+  return { call, publish, fingerprint };
+})();
+if (typeof module !== "undefined") module.exports = library; // (for the test)
