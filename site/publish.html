@@ -169,8 +169,8 @@ $("publish").addEventListener("click", async () => {
   now.busy = true; changed(); say("made", "Publishing …");
   try {
     const files = []; for (const f of now.story) files.push({ name: f.name, data: await bytes(f.blob) });
-    const r = await library.publish(AT, now.key, { ...said, langs, files, id: id || undefined, cover: now.cover }), link = `${AT}/${r.id}/`;
-    say("made", ""); $("doneTitle").textContent = id ? "The update is out" : "Your story is out"; $("link").textContent = link.replace(/^https?:\/\/|\/$/g, ""); $("link").href = link;
+    const r = await library.publish(AT, now.key, { ...said, langs, files, id: id || undefined, cover: now.cover }), link = new URL(`../stories/${r.id}`, location.href).href;
+    say("made", ""); $("doneTitle").textContent = id ? "The update is out" : "Your story is out"; $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link;
     $("doneSaid").textContent = r.listed ? "It is in the list of stories too." : "Anyone with the link can play it now. It joins the list of stories here once it has been looked at.";
     $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" }); $("copy").textContent = "Copy the link";
     await mine(r.id).catch(() => {}); // (so that the next press updates this story)

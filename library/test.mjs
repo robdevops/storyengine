@@ -35,7 +35,7 @@ const admin = (m) => library.call(AT, "admin", owner, m);
 test("publish, read, update, delete", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const { id, listed } = await library.publish(AT, alice, story());
-  assert.match(id, /^[a-z0-9]{8}$/); assert.equal(listed, false);
+  assert.match(id, /^[A-HJ-NP-Za-km-z2-9]{6}$/); assert.equal(listed, false);
   const page = await L.go(`${AT}/${id}/`), html = await page.text();
   assert.equal(page.status, 200); assert.match(html, /<title>The gate<\/title>/); assert.match(html, new RegExp(`campfire-story" content="${id}"`));
   assert.equal(html.match(/<title>/g).length, 1); assert.ok(html.length > 5e5); assert.match(html, /<\/html>\s*$/);
@@ -148,7 +148,7 @@ test("text of a story can't be code on its page", async (t) => {
   const html = await (await L.go(`${AT}/${id}/`)).text();
   assert.ok(!html.includes("<script>alert(1)") && !html.includes("<img src=x>")); assert.equal((await L.row(id)).langs, "en");
   assert.ok(!(await (await L.go(`${AT}/${id}/report`)).text()).includes("<b>"));
-  for (const p of ["/x", "/" + "a".repeat(8) + "/", `/${id}/other`, "/api/x", "/player.txt", `/${id}~1/`, "/api/constructor"]) assert.equal((await L.go(AT + p)).status, 404, p);
+  for (const p of ["/x", "/" + "a".repeat(6) + "/", `/${id}/other`, `/${id}x/`, "/api/x", "/player.txt", `/${id}~1/`, "/api/constructor"]) assert.equal((await L.go(AT + p)).status, 404, p);
 });
 
 test("the daily cleaning", async (t) => {
