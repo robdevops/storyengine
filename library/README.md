@@ -7,7 +7,7 @@ files. The pages are in [`site/`](../site): `publish.html`, `stories.html`
 (the list), `admin.html` (the owner's) and `library.js`, which talks to it.
 
 The link to send is `campfires.ink/stories/ID`: six random letters and digits,
-case and all, never used twice. The site's `404.html` sends it on.
+case and all, never used twice; longer ones once six run short. The site's `404.html` sends it on.
 
 There are no accounts. The author's browser makes a key file, and every
 request is signed with it: whoever holds the key that published a story can

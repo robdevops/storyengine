@@ -30,7 +30,9 @@ const unbase = (s) => { try { return Uint8Array.from(atob(s), (c) => c.charCodeA
 const line = (s, most) => (typeof s === "string" ? [...s.replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+/gu, " ").replace(/ +/g, " ").trim()].slice(0, most).join("") : "");
 // a story's address: six letters and digits, without those that look alike (0 O, 1 l I)
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-const newId = () => { let s = ""; while (s.length < 6) s += LETTERS[crypto.getRandomValues(new Uint8Array(1))[0] & 63] || ""; return s; };
+const newId = (long) => { let s = ""; while (s.length < long) s += LETTERS[crypto.getRandomValues(new Uint8Array(1))[0] & 63] || ""; return s; };
+// one that no story ever had: three taken in a row mean that this length is filling up, so the next is a letter longer
+async function freeId(taken) { for (let n = 0; ; n++) { const id = newId(Math.min(6 + Math.floor(n / 3), 12)); if (!await taken(id)) return id; } }
 
 const SAFE = { "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "x-frame-options": "DENY", "cross-origin-opener-policy": "same-origin", "strict-transport-security": "max-age=31536000" };
 const PLAIN = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -109,8 +111,7 @@ async function publish(req, env) {
   const sum = (what) => `(SELECT COALESCE(SUM(${what}), 0) FROM stories) + (SELECT COALESCE(SUM(${what}), 0) FROM uploads WHERE id <> ?1)`;
   const { n, pics } = await env.DB.prepare(`SELECT ${sum("size")} AS n, ${sum("LENGTH(cover)")} AS pics`).bind(old ? old.id : "").first();
   if (n + m.size > ALL || pics > PICTURES) refuse(507, "The library is full. Nothing was published.");
-  let id = old ? old.id : newId(); while (!old && await story(env, id)) id = newId();
-  const todo = [];
+  const id = old ? old.id : await freeId((x) => story(env, x)), todo = [];
   if (old) todo.push(env.DB.prepare("UPDATE stories SET signed = ?2 WHERE id = ?1 AND signed < ?2").bind(id, m.at));
   else todo.push(env.DB.prepare("INSERT INTO stories (id, key, status, made, changed, signed) VALUES (?1, ?2, 'wait', ?3, ?3, ?3)").bind(id, key, m.at));
   todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, cover) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, cover));
@@ -220,7 +221,7 @@ async function report(req, env, s) {
 }
 
 async function read(req, env, ctx, url) {
-  const m = /^\/([A-Za-z0-9]{6})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(story\.zip|cover|report)?)?$/.exec(url.pathname);
+  const m = /^\/([A-Za-z0-9]{6,12})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(story\.zip|cover|report)?)?$/.exec(url.pathname);
   if (!m) return gone(env);
   const [, id, till, sign, what] = m, s = await story(env, id);
   const peek = !!s && !!till && +till > Date.now() && sign === await mac(env, `peek ${id} ${till} ${s.changed}`);
@@ -265,7 +266,7 @@ export default {
       }
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
       if (url.pathname === "/api/stories" && req.method === "GET") return await index(req, env, ctx);
-      const up = /^\/api\/upload\/([A-Za-z0-9]{6})$/.exec(url.pathname);
+      const up = /^\/api\/upload\/([A-Za-z0-9]{6,12})$/.exec(url.pathname);
       if (up && req.method === "PUT") { const done = upload(req, env, up[1]); ctx.waitUntil(done.catch(() => {})); return json(200, await done); } // (finished even if the author leaves)
       const [how, run] = (Object.hasOwn(API, url.pathname) && API[url.pathname]) || [];
       if (!run || req.method !== how) refuse(404, "There is nothing here.");

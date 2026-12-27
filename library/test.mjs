@@ -166,3 +166,11 @@ test("no secret, no library", async (t) => {
   const L = await open({ SALT: "" }); t.after(() => L.mf.dispose());
   await assert.rejects(library.publish(AT, alice, story()), says(/set up/));
 });
+
+test("an address grows when its length fills up", async () => {
+  const src = read("worker.js"), part = src.slice(src.indexOf("const LETTERS"), src.indexOf("\n", src.indexOf("async function freeId")));
+  const freeId = new Function(part + "; return freeId;")(), tried = [];
+  assert.equal((await freeId(() => false)).length, 6);
+  assert.equal((await freeId((id) => { tried.push(id.length); return id.length < 8; })).length, 8);
+  assert.deepEqual(tried, [6, 6, 6, 7, 7, 7, 8]);
+});
