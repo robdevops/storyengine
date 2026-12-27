@@ -229,7 +229,7 @@ var chatUses = map[string]string{
 	"time": "[time 21:14]", "skip": "[skip 3h]", "question": "[question Did you have the key?]", "ask": "[ask pet Name the hedgehog]",
 	"checkpoint": "[checkpoint Day 2]", "music": "[music rain.mp3], [music rain.mp3 once] or [music off]", "ending": "[ending Still on: Nobody found out.]",
 	"sound": "[sound door.mp3], with no name before it; a sound that someone sends is a [voice …]",
-	"if": "[if key] or [if trust > 2] (in ink, {key: …})", "set": "[set key], [set trust to 3] or [set trust + 1] (in ink, ~ key = true)",
+	"if":    "[if key] or [if trust > 2] (in ink, {key: …})", "set": "[set key], [set trust to 3] or [set trust + 1] (in ink, ~ key = true)",
 	"else": "[else], between [if …] and [end if]", "end": "[end if], after an [if …]",
 	"profile": "[profile Alice alice.png: Keeps the garden.], with the name of a group or of someone who can speak",
 }
