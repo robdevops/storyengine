@@ -10,15 +10,13 @@ with its pictures, sounds, skin and German translation, and
 
 ## 1. Get the starter story
 
-Download this repo (on its page, *Code → Download ZIP*) and unzip it. You
-need two things in it:
+Download the [starter story](https://campfires.ink/starter/story.zip) and
+unzip it. It is a folder, `starter`, with a small story: a picture, choices,
+an IF, a wait and three endings.
 
-- `starter`, a folder with a small story: a picture, choices, an IF, a
-  wait and three endings;
-- `web/player.html`, the player.
-
-Open `player.html` in your browser and drop the `starter` folder on it. The
-story plays.
+Open [the player](https://campfires.ink/play/) and drop the `starter` folder
+on it. The story plays. It stays on your computer: the player uploads
+nothing. (Both are in this repo too: `starter` and `web/player.html`.)
 
 ## 2. Change it
 
@@ -96,7 +94,7 @@ In Twine, *Play* is enough while you write. To take the story out of it,
 use *Build → Export As Twee*, and put the file in the `starter`
 folder in place of `greenhouse_en.twee`. A text editor only needs to save.
 
-Drop the folder on `player.html` again. If a line looks misspelt, it says so:
+Drop the folder on [the player](https://campfires.ink/play/) again. If a line looks misspelt, it says so:
 *Did you mean [picture …]?* Turn *Delays* off in its settings to test without
 the waits.
 
@@ -240,9 +238,10 @@ can have its own copy, `gate_de.png`. More is in
 
 ## Put it online
 
-The player can be cut down to one that plays your own story and holds
-nothing for commercial games: about a third of the size. With
-[Node](https://nodejs.org), in a copy of this repo:
+Get the player, `index.html`, from *Share it* on
+[campfires.ink](https://campfires.ink/#share). It plays stories of your own
+and holds nothing for commercial games. Or make it from a copy of
+this repo, with [Node](https://nodejs.org):
 
 ```sh
 node scripts/storyonly.js web/player.html > index.html

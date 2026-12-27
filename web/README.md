@@ -44,6 +44,15 @@ nodes for each day, is drawn from the screens in the game's own files
 Nothing from any game is built in. The engine, story, choices, styles,
 strings, fonts, music and images all come from the package you drop in.
 
+## The site, campfires.ink
+
+`node scripts/site.js OUT` (Node 22) builds <https://campfires.ink> into the
+folder `OUT`: the home page (`site/index.html`), the player for your own
+stories (`play/`), the same on the starter story and on Night garden
+(`starter/` and `example/`, each with its `story.zip`), and the format for
+Twine. The nightly build publishes it from `main`. To look at it:
+`python3 -m http.server -d OUT`.
+
 ## A player for your own stories only
 
 `node scripts/storyonly.js web/player.html > index.html` writes a copy

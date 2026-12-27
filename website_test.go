@@ -1,0 +1,101 @@
+package main
+
+import (
+	"archive/zip"
+	"html"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// TestSite builds campfires.ink and follows the home page's links: to a file
+// of the site, or to a file and heading of this repo. The lines it teaches
+// must be lines a story can have.
+func TestSite(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no Node")
+	}
+	const all = -1 // every match
+	out := t.TempDir()
+	if b, err := exec.Command(node, "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	b, err := os.ReadFile(filepath.Join(out, "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(b)
+	exists := func(name string) bool { _, err := os.Stat(name); return err == nil }
+	for _, m := range regexp.MustCompile(`(?:href|src)="([^"]*)"`).FindAllStringSubmatch(page, all) {
+		link := m[1]
+		file, frag, _ := strings.Cut(link, "#")
+		if repo, ok := strings.CutPrefix(file, "https://github.com/robdevops/storyengine/blob/main/"); ok {
+			doc, err := os.ReadFile(repo)
+			if err != nil || frag != "" && !strings.Contains(headings(string(doc)), "\n"+frag+"\n") {
+				t.Errorf("%s: no such file or heading", link)
+			}
+		} else if file == "" {
+			if !strings.Contains(page, `id="`+frag+`"`) {
+				t.Errorf("%s: no such part", link)
+			}
+		} else if !strings.Contains(file, ":") && !exists(filepath.Join(out, file)) {
+			t.Errorf("%s: no such file", link)
+		}
+	}
+
+	for name, want := range map[string][]string{
+		"starter": {"starter/greenhouse.ink", "starter/greenhouse_en.twee", "starter/media/greenhouse.png"},
+		"example": {"night-garden/night-garden_en.twee", "night-garden/night-garden_en.twee.fix.de.json", "night-garden/media/hedgehog.mp4"},
+	} {
+		z, err := zip.OpenReader(filepath.Join(out, name, "story.zip"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		has := map[string]bool{}
+		for _, f := range z.File {
+			has[f.Name] = true
+			if strings.Contains(f.Name, "results") {
+				t.Errorf("%s has %s", name, f.Name)
+			}
+		}
+		for _, n := range want {
+			if !has[n] {
+				t.Errorf("%s has no %s", name, n)
+			}
+		}
+		z.Close()
+	}
+
+	_, table, _ := strings.Cut(page, "<table>")
+	table, _, _ = strings.Cut(table, "</table>")
+	text := ":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: Hello.\n"
+	for _, m := range regexp.MustCompile(`<tr><td>(.*?)</td>`).FindAllStringSubmatch(table, all) {
+		for _, c := range regexp.MustCompile(`<code>(.*?)</code>`).FindAllStringSubmatch(m[1], all) {
+			if line := html.UnescapeString(c[1]); !strings.HasPrefix(line, "[[") && !strings.HasPrefix(line, "[ending") {
+				text += line + "\nAlice: So.\n"
+			}
+		}
+	}
+	text += "[[Ring the bell|Hall]]\n\n:: Hall\nAlice: Here.\n[ending The hedgehog: You let it stay.]\n"
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"lines_en.twee": text})
+	writeFiles(t, filepath.Join(dir, "media"), map[string]string{"gate.png": "x"})
+	var got strings.Builder
+	checkFiles([]string{"-v", dir}, &got)
+	if s := got.String(); !strings.Contains(s, "lines_en.twee: ok") {
+		t.Errorf("the page's lines: %s", s)
+	}
+}
+
+// headings are the addresses GitHub gives a page's headings, a line each.
+func headings(md string) string {
+	out := "\n"
+	for _, m := range regexp.MustCompile(`(?m)^#+ (.*)$`).FindAllStringSubmatch(md, -1) {
+		out += strings.ReplaceAll(regexp.MustCompile(`[^a-z0-9 _-]`).ReplaceAllString(strings.ToLower(m[1]), ""), " ", "-") + "\n"
+	}
+	return out
+}

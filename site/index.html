@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>campfire engine</title>
+<meta name="description" content="Write a story told in chat messages, with choices, pictures, sounds and real waits. Plain text in, a web page or an Android app out. Free and open source.">
+<link rel="canonical" href="https://campfires.ink/">
+<!-- icon -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="campfire engine">
+<meta property="og:description" content="Write stories told in chat messages, and play them in a browser">
+<meta property="og:url" content="https://campfires.ink/">
+<meta property="og:image" content="https://campfires.ink/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face{font-family:Fig;src:url(figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:light dark;--night:#0e2b28;--night2:#0a201e;--pale:#e4efe6;
+--bg:light-dark(#fbfcf7,#0f1f1c);--bg2:light-dark(#e9f1e4,#152a26);--ink:light-dark(#14282a,#e8f0e6);--soft:light-dark(#46605c,#a9bfb6);--line:light-dark(#c9d8c8,#2c4640);--link:light-dark(#0b625a,#8fd6c2);--fire:#f08a3c;--code:light-dark(#fff,#0a1816);--mark:light-dark(#b0470c,#ffb27a)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Fig,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(44px,6vw,88px) max(5vw,18px)}.band>*{max-width:1160px;margin-inline:auto}
+.tint{background:var(--bg2)}
+h1,h2,h3,p,ol,ul,pre{margin:0}
+h1{font-size:clamp(38px,5.4vw,64px);line-height:1.03;font-weight:800;letter-spacing:-.025em;text-wrap:balance}
+h2{font-size:clamp(29px,3.6vw,42px);line-height:1.08;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+h3{font-size:21px;line-height:1.25;font-weight:750}
+.lead{margin-top:12px;color:var(--soft);font-size:18px}.lead span,.top .lead{display:block;max-width:62ch}
+a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--fire);outline-offset:3px;border-radius:6px}
+code,pre{font:15px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{overflow-wrap:anywhere}p code,li code{background:light-dark(#dfead9,#23403a);border-radius:5px;padding:1px 5px;font-size:.88em}
+pre{overflow-x:auto;background:var(--code);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:24px;font-weight:700;text-decoration:none;background:var(--fire);color:#26120a}
+.btn:hover{background:#ffa157}.btn.b{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}.btn.b:hover{background:#ffffff1f}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+
+.hero{position:relative;isolation:isolate;background:linear-gradient(var(--night2),#17473f 72%);color:#f3f8ef;overflow:hidden;padding-top:0;padding-bottom:0}
+.hero .sky{position:absolute;inset:auto 0 0;width:100%;max-width:none;height:min(100%,760px);z-index:-1}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;padding-block:18px}
+nav a{color:inherit;text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center}nav a:hover{text-decoration:underline}
+nav a:first-child{font-weight:800;font-size:20px;margin-right:auto;gap:9px}nav svg{width:30px;height:30px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:clamp(28px,6vw,96px);align-items:center;padding-block:clamp(18px,3vw,40px) 56px}
+.top .lead{color:#c6dbcf;font-size:20px;margin-top:18px}
+.hero :focus-visible{outline-color:#fff}
+.phone{background:#071512;border-radius:44px;padding:11px;box-shadow:0 0 0 2px #31574e,0 26px 0 -12px #06110f88}
+.phone iframe{display:block;width:100%;height:600px;border:0;border-radius:34px;background:#dfe9e6}
+.cap{margin-top:16px;text-align:center;font-size:15px;color:#d5e6db}
+
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:30px!important;align-items:start}
+.two pre{font-size:16px}
+pre b{font-weight:700;color:var(--mark)}pre i{font-style:normal;color:var(--link);font-weight:600}
+dl{margin:0;display:grid;gap:18px}dt{font-weight:750}dd{margin:2px 0 0;color:var(--soft)}
+.ways{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:clamp(24px,3.4vw,48px);margin-top:36px!important}
+.ways ol{padding-left:1.25em;margin-top:12px;display:grid;gap:11px}.ways li::marker{color:var(--mark);font-weight:800}
+.ways h3+p{color:var(--soft);margin-top:4px}
+.copy{display:flex;gap:8px;margin-top:8px}.copy code{flex:1;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;display:flex;align-items:center}
+button{font:700 15px Fig,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:26px!important}
+td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-child{width:46%;padding-right:24px}td code{color:var(--mark);font-weight:600}
+.out{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px clamp(28px,5vw,72px);margin-top:34px!important}
+.out p{margin-top:8px}.out pre{margin-top:12px}.out ol{margin-top:8px;padding-left:1.25em}
+.docs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,72px);margin-top:26px!important}
+.docs li{border-top:1px solid var(--line);padding:15px 0}.docs a{font-weight:750;font-size:19px}.docs span{display:block;color:var(--soft)}
+footer{background:var(--night2);color:#c6dbcf}footer.band{padding-block:36px}footer a{color:#fff}footer p+p{margin-top:8px}
+@media(max-width:940px){.fire{display:none}.top{grid-template-columns:minmax(0,1fr)}.phone{width:min(372px,100%);margin-inline:auto}.two{grid-template-columns:minmax(0,1fr)}.ways{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.out,.docs{grid-template-columns:minmax(0,1fr)}nav{gap:0 18px}nav a:last-child{display:none}nav a:first-child{width:100%}.two pre,pre{font-size:14px}td{display:block;border:0;padding:0}td:first-child{width:auto;border-top:1px solid var(--line);padding:12px 0 2px}td:last-child{padding-bottom:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="hero band">
+<svg class="sky" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><radialGradient id="g"><stop offset="0" stop-color="#ffb35c" stop-opacity=".6"/><stop offset="1" stop-color="#ffb35c" stop-opacity="0"/></radialGradient></defs>
+<g fill="#dff0dd"><circle cx="90" cy="150" r="2"/><circle cx="250" cy="60" r="1.500"/><circle cx="420" cy="190" r="1.700"/><circle cx="610" cy="90" r="2.200"/><circle cx="760" cy="210" r="1.400"/><circle cx="905" cy="55" r="1.800"/><circle cx="1330" cy="120" r="2.200"/><circle cx="1240" cy="40" r="1.400"/><circle cx="1405" cy="260" r="1.600"/><circle cx="40" cy="330" r="1.500"/></g>
+<path fill="#1d5548" d="M0 560C190 470 330 500 500 545S840 470 1010 500 1300 440 1440 500V760H0Z"/>
+<path fill="#143f37" d="M0 640C160 560 300 600 470 622S800 560 960 600 1260 560 1440 610V760H0Z"/>
+<g fill="#0f342e"><path d="M60 700C78 620 92 560 100 500 108 560 124 620 142 700Z"/><path d="M130 710C146 650 156 610 162 560 170 610 182 650 198 710Z"/><path d="M1330 700C1350 620 1362 570 1370 505 1380 570 1394 620 1412 700Z"/></g>
+<path fill="#0a2622" d="M0 706C240 664 420 700 640 690S1100 664 1440 700V760H0Z"/>
+<ellipse class="fire" cx="560" cy="700" rx="250" ry="120" fill="url(#g)"/>
+<g class="fire" transform="translate(476 582) scale(1.550)"><path fill="#e8a33d" d="M55 27C58 38 73 44 73 58C73 69 65 75 54 75C43 75 35 69 35 58C35 51 39 47 42 41C44 45 46 46 48 46C50 40 51 34 55 27Z"/><path fill="#f7e3a1" d="M55 49C57 55 63 58 63 65C63 71 59 75 54 75C49 75 45 71 45 65C45 61 48 59 49 56C51 58 52 58 53 58C54 55 54 52 55 49Z"/><path stroke="#6d4526" stroke-width="6" stroke-linecap="round" d="M37 72L72 80M72 72L37 80"/></g>
+</svg>
+<nav aria-label="Main">
+<a href="#top" id="top"><svg viewBox="24 26 60 60" aria-hidden="true"><path fill="#e8a33d" d="M55 27C58 38 73 44 73 58C73 69 65 75 54 75C43 75 35 69 35 58C35 51 39 47 42 41C44 45 46 46 48 46C50 40 51 34 55 27Z"/><path fill="#f7e3a1" d="M55 49C57 55 63 58 63 65C63 71 59 75 54 75C49 75 45 71 45 65C45 61 48 59 49 56C51 58 52 58 53 58C54 55 54 52 55 49Z"/><path stroke="#9b6b43" stroke-width="6" stroke-linecap="round" d="M37 72L72 80M72 72L37 80"/></svg>campfire engine</a>
+<a href="#start">Get started</a><a href="#lines">Lines</a><a href="#share">Share</a><a href="#docs">Docs</a><a href="#build">Build</a><a href="https://github.com/robdevops/storyengine">GitHub</a>
+</nav>
+<div class="top">
+<div>
+<h1>Write stories told in chat messages</h1>
+<p class="lead">You write plain text. campfire engine plays it as a chat, with choices, pictures, sounds and waits that take real time. It runs in any browser, or as an Android app. Free and open source.</p>
+<div class="btns"><a class="btn" href="#start">Write your first story</a><a class="btn b" href="example/">Play a longer example</a></div>
+</div>
+<div>
+<div class="phone"><iframe src="starter/" title="The starter story, playing in campfire engine"></iframe></div>
+<p class="cap">The starter story, live. Open the chat and answer.</p>
+</div>
+</div>
+</header>
+
+<main>
+<section class="band">
+<h2>This is how that story begins</h2>
+<div class="two">
+<pre tabindex="0" aria-label="The start of the starter story"><i>:: Start</i>
+<b>[chat Alice]</b>
+Alice: There's a light on in the greenhouse. Is that you?
+Alice: <b>[picture greenhouse.png: Look!]</b>
+<i>[[It isn't me]]</i>
+<i>[[I'll look for the key|Key]]</i>
+
+<i>:: Key</i>
+<b>[set has_key]</b>
+Me: Found it, under the flowerpot.
+Alice: Good. Take the torch with you.
+<i>[[I'll go and see|Greenhouse]]</i>
+<i>[[I'm staying in bed|Bed]]</i></pre>
+<dl>
+<div><dt>A name and a colon is a message</dt><dd><code>Me:</code> is the reader. Anyone else is a character.</dd></div>
+<div><dt>Single brackets do something</dt><dd>They open a chat, show a picture, wait, remember a fact or end the story.</dd></div>
+<div><dt>Double brackets are a choice</dt><dd><code>[[I'll look for the key|Key]]</code> shows the words before the bar and goes to the part named <code>Key</code>.</dd></div>
+<div><dt>Two colons start a new part</dt><dd>Twine calls it a passage and shows each one as a box on a map.</dd></div>
+</dl>
+</div>
+</section>
+
+<section class="band tint" id="start">
+<h2>Get started in ten minutes</h2>
+<p class="lead"><span>First <a href="starter/story.zip" download="starter.zip">download the starter story</a> and unzip it. It is a folder with a small story and a <code>media</code> folder for its picture. Then pick the way you like to write.</span></p>
+<div class="ways">
+<div><h3>In Twine</h3><p>Best for a first story: you see it as a map.</p>
+<ol>
+<li>Open <a href="https://twinery.org">twinery.org</a> and choose <em>Use in your browser</em>.</li>
+<li>Under <em>Twine → Story Formats → Add</em>, give this address. Then choose <em>Use As Default Story Format</em>.
+<div class="copy"><code id="address">https://campfires.ink/campfire.js</code><button type="button" id="copy">Copy</button></div></li>
+<li><em>Library → Import</em>, and pick <code>greenhouse_en.twee</code>. Open it, and choose our format under <em>Story → Details</em>.</li>
+<li>Double-click a box and change a line. The buttons above it add choices, pictures and waits.</li>
+<li>Press <em>Build → Play</em>, and drop the <code>media</code> folder on the page that opens.</li>
+</ol></div>
+<div><h3>In a text editor</h3><p>Nothing to set up.</p>
+<ol>
+<li>Open <code>greenhouse_en.twee</code> in Notepad or any other.</li>
+<li>Change a line and save.</li>
+<li>Open <a href="play/">the player</a> and drop the whole folder on it. If a line looks misspelt, it tells you.</li>
+</ol></div>
+<div><h3>In ink</h3><p>If you already know it.</p>
+<ol>
+<li>Open <code>greenhouse.ink</code> in <a href="https://www.inklestudios.com/ink/">Inky</a>.</li>
+<li>Change a line, then <em>File → Export to JSON</em>.</li>
+<li>Drop the <code>.json</code> file and the <code>media</code> folder together on <a href="play/">the player</a>.</li>
+</ol></div>
+</div>
+<p style="margin-top:32px">Your story stays on your computer: the player reads it in the browser and uploads nothing.</p>
+</section>
+
+<section class="band" id="lines">
+<h2>The lines you'll use most</h2>
+<p class="lead">Each stands on a line of its own.</p>
+<table>
+<tr><td><code>[chat Alice]</code></td><td>Opens a private chat</td></tr>
+<tr><td><code>[group Neighbours: Alice, Bob]</code></td><td>Opens a group chat</td></tr>
+<tr><td><code>[[Ring the bell|Hall]]</code></td><td>A choice, and the part it leads to</td></tr>
+<tr><td><code>[wait 25m]</code></td><td>A pause in real time: seconds, minutes or hours, even with the page closed</td></tr>
+<tr><td><code>Alice: [picture gate.png: Our gate]</code></td><td>A picture with a caption. <code>[voice …]</code>, <code>[video …]</code> and <code>[sound …]</code> work alike</td></tr>
+<tr><td><code>[set trust + 1]</code></td><td>Remembers or counts something</td></tr>
+<tr><td><code>[if trust &gt; 2]</code> … <code>[else]</code> … <code>[end if]</code></td><td>Lines shown only sometimes</td></tr>
+<tr><td><code>[ask name What's your name?]</code></td><td>An answer the reader types</td></tr>
+<tr><td><code>[ending The hedgehog: You let it stay.]</code></td><td>Ends the story. The reader can go back and find the others</td></tr>
+</table>
+<p style="margin-top:22px"><a href="https://github.com/robdevops/storyengine/blob/main/docs/FORMAT.md#the-chat-format">Every line and setting</a></p>
+</section>
+
+<section class="band tint" id="share">
+<h2>Share it</h2>
+<div class="out">
+<div><h3>As a web page, from Twine</h3><p><em>Build → Publish to File</em> gives one page that plays your story. Put it on any web host, with your <code>media</code> folder beside it.</p></div>
+<div><h3>As a web page, from a folder</h3><p><a href="play/index.html" download="index.html">Download the player</a>, zip your story's folder as <code>story.zip</code>, and put both in one place on any web host. The page opens on your story.</p></div>
+<div><h3>As an Android app</h3><p>One command puts your story in an app of its own, with your name and icon: see <a href="#build">Build</a>. To see one first, install <a href="https://github.com/robdevops/storyengine/releases/download/nightly-android/campfire-engine-example.apk">the example app</a>.</p></div>
+<div><h3>On Signal, Telegram, Discord or Slack</h3><p>The same story plays in a real messenger, through <a href="https://github.com/robdevops/storyengine#readme">storyengine</a> and its bot.</p></div>
+</div>
+</section>
+
+<section class="band" id="docs">
+<h2>Docs</h2>
+<ul class="docs">
+<li><a href="https://github.com/robdevops/storyengine/blob/main/docs/AUTHORS.md">Your first story</a><span>The guide: IFs, pictures, sounds, checking, publishing</span></li>
+<li><a href="https://github.com/robdevops/storyengine/blob/main/docs/FORMAT.md#the-chat-format">The chat format</a><span>Every line and setting, in full</span></li>
+<li><a href="https://github.com/robdevops/storyengine/blob/main/docs/FORMAT.md#a-skin">Looks</a><span>Ready skins, your own colours and fonts, or a style sheet</span></li>
+<li><a href="https://github.com/robdevops/storyengine/blob/main/docs/FORMAT.md#translations">Translations</a><span>One story in several languages</span></li>
+<li><a href="https://github.com/robdevops/storyengine/blob/main/web/README.md#a-story-format-for-twine">The Twine format</a><span>What Play, Test and Publish do</span></li>
+<li><a href="https://github.com/robdevops/storyengine/blob/main/mobile/README.md">The Android app</a><span>Name, icon, signing and builds</span></li>
+</ul>
+</section>
+
+<section class="band tint" id="build">
+<h2>Build it yourself</h2>
+<p class="lead"><span>You only need this for an app, or to change the engine. The code is on <a href="https://github.com/robdevops/storyengine">GitHub</a> under the MIT licence.</span></p>
+<div class="out">
+<div><h3>Your story as an Android app</h3><p>Needs Linux, Node 22, JDK 21 and the Android SDK, platform 36.</p>
+<pre tabindex="0">git clone https://github.com/robdevops/storyengine
+cd storyengine
+APP_NAME="My story" APP_ID=com.example.mystory \
+  mobile/build.sh path/to/my-story</pre>
+<p>The app is <code>mobile/build/campfire-engine.apk</code>.</p></div>
+<div><h3>The web player and Twine format</h3><p>Needs Node 22.</p>
+<pre tabindex="0">node scripts/storyonly.js web/player.html &gt; index.html
+node scripts/twineformat.js web/player.html &gt; campfire.js</pre>
+<p>Or this whole site: <code>node scripts/site.js OUT</code></p></div>
+<div><h3>The bot and the checker</h3><p>Needs Go.</p>
+<pre tabindex="0">go build .
+./storyengine check -v path/to/my-story</pre>
+<p>The check lists misspelt lines, missing files and parts nobody can reach.</p></div>
+<div><h3>Ready builds</h3><p>Made from the latest code every night: <a href="https://github.com/robdevops/storyengine/releases/tag/nightly-android">the Android app</a> and <a href="https://github.com/robdevops/storyengine/releases/tag/nightly">the bot addon</a>. Found a bug? <a href="https://github.com/robdevops/storyengine/issues">Open an issue</a>.</p></div>
+</div>
+</section>
+</main>
+
+<footer class="band">
+<p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
+<p>MIT licence. The font is <a href="figtree-license.txt">Figtree</a>.</p>
+</footer>
+<script>
+document.getElementById("copy").addEventListener("click", async (e) => {
+  const a = document.getElementById("address");
+  try { await navigator.clipboard.writeText(a.textContent); e.target.textContent = "Copied"; setTimeout(() => { e.target.textContent = "Copy"; }, 2000); }
+  catch (x) { getSelection().selectAllChildren(a); }
+});
+</script>
+</body>
+</html>
