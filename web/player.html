@@ -511,7 +511,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .kact .pri {background:var(--key);color:var(--keyink)}
 /* sheets */
 #cs dialog {border:0;color:var(--ink);background:var(--card);font:inherit;padding:20px 18px 24px;width:min(100%,460px);max-width:none;max-height:88%;border-radius:26px 26px 0 0;margin:auto auto 0;overflow-y:auto}
-#cs dialog::backdrop {background:#0a1416a6}
+#cs dialog::backdrop {background:#0a1020a6}
 #cs dialog h2 {font:700 23px/1.15 var(--khead);margin-bottom:12px;padding-right:44px;overflow-wrap:anywhere}
 #cs dialog h3 {font-size:16px;font-weight:650;margin:14px 0 8px}
 #cs dialog .kx {position:absolute;right:12px;top:12px}
@@ -21044,8 +21044,8 @@ const PANEL = (() => {
 /* The looks to choose from, by name (Default's is translated), and what a story's settings change of one (docs/FORMAT.md, "A skin"). */
 const LOOKS = {
   default: { name: "Default", bubbles: "round", pictures: "soft", text: "ChatFig", title: "ChatBri",
-    light: { background: "#dfe9e6", panel: "#fbfdfc", text: "#16282c", muted: "#50666a", line: "#c5d5d1", button: "#e9f1ee", bubble: "#fbfdfc", bubbleText: "#16282c", mine: "#0f5f59", mineText: "#ffffff", accent: "#ffc247", accentText: "#2b1d00", active: "#0c6f67", wait: "#16282c", waitText: "#ffffff" },
-    dark: { background: "#10191c", panel: "#1b282b", text: "#e8f0ee", muted: "#9db1b0", line: "#2f4144", button: "#27373a", bubble: "#203033", bubbleText: "#e8f0ee", mine: "#1b7a70", mineText: "#ffffff", accent: "#ffc247", accentText: "#2b1d00", active: "#6fd3c6", wait: "#22363a", waitText: "#ffffff" } },
+    light: { background: "#dee5f2", panel: "#fbfcff", text: "#172039", muted: "#505c7a", line: "#c2cce1", button: "#e8edf7", bubble: "#fbfcff", bubbleText: "#172039", mine: "#2f4f8f", mineText: "#ffffff", accent: "#ffc247", accentText: "#2b1d00", active: "#2c4e97", wait: "#172039", waitText: "#ffffff" },
+    dark: { background: "#111728", panel: "#1b243a", text: "#e7ecf8", muted: "#9fabc8", line: "#303c5a", button: "#27324f", bubble: "#212b45", bubbleText: "#e7ecf8", mine: "#3d60a8", mineText: "#ffffff", accent: "#ffc247", accentText: "#2b1d00", active: "#96b6f6", wait: "#232e4b", waitText: "#ffffff" } },
   umessage: { name: "uMessage", bubbles: "round", pictures: "round", key: "50%", face: "#8b93a1", text: "ChatInt", title: "ChatInt",
     light: { background: "#ffffff", panel: "#ffffff", text: "#000000", muted: "#6c6c72", line: "#c9c9cc", button: "#f3f2f7", bubble: "#ecebf2", bubbleText: "#000000", mine: "#4059cf", mineText: "#ffffff", accent: "#4059cf", accentText: "#ffffff", active: "#3a52c4", wait: "#ececef", waitText: "#000000" },
     dark: { background: "#0c0c10", panel: "#191920", text: "#ffffff", muted: "#9a9aa0", line: "#38383b", button: "#22222a", bubble: "#2a2a33", bubbleText: "#ffffff", mine: "#4a62d6", mineText: "#ffffff", accent: "#4a62d6", accentText: "#ffffff", active: "#9aaaff", wait: "#2a2a33", waitText: "#ffffff" } },
