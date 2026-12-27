@@ -1,0 +1,68 @@
+<!-- The phone that a hosted story is shown in on a wide screen: scripts/phone.js puts this before the player's own
+     code. The player runs in a frame on the phone's screen and says which look it has (campfireLook); each look has a
+     phone of its own here: #ph.LOOK in the style sheet, and its drawings in a <template id="ph-LOOK">, with
+     data-at="room" (behind the phone), "back" (the case, under the screen) or "front" (over it, never touchable).
+     On a phone, and in another page's frame, none of this is used. All of it is our own drawing. -->
+<style>
+/* PHONE-BEGIN */
+#ph {position:fixed;inset:0;overflow:hidden;display:grid;place-items:center;isolation:isolate;opacity:0;background:var(--room,#0f1730);
+  /* the case around the screen: how far it reaches out on each side, and its corners */
+  --pt:16px;--pr:16px;--pb:16px;--pl:16px;--case:52px;--glass:38px;--wide:384px;--tall:820px;--gap:28px}
+body:has(>#ph)>:not(#ph) {display:none!important}
+#ph.on {opacity:1;transition:opacity .25s}
+#ph .phroom, #ph .phback, #ph .phfront {position:absolute;inset:0}
+#ph .phroom {overflow:hidden}
+#ph .phfront {z-index:2}
+#ph .phroom, #ph .phfront {pointer-events:none}
+#ph svg {position:absolute;overflow:visible}
+#ph .phcase {position:relative;box-sizing:border-box;width:calc(clamp(320px,var(--wide),440px) + var(--pl) + var(--pr));height:min(100dvh - 2*var(--gap),var(--tall) + var(--pt) + var(--pb));padding:var(--pt) var(--pr) var(--pb) var(--pl);border-radius:var(--case)}
+#ph .phback {border-radius:inherit}
+#ph .phglass {position:relative;width:100%;height:100%;border-radius:var(--glass);overflow:hidden;background:var(--bg,#111728)}
+#ph iframe {display:block;width:100%;height:100%;border:0}
+/* a story's own style sheet can dress the phone, but not hide or cover the screen */
+@layer keep {
+#ph iframe {width:100%!important;height:100%!important;margin:0!important;inset:auto!important}
+#ph .phcase, #ph .phglass, #ph iframe {position:relative!important;display:block!important;visibility:visible!important;opacity:1!important;transform:none!important;translate:none!important;scale:none!important;rotate:none!important;filter:none!important;clip-path:none!important;mask:none!important;pointer-events:auto!important}
+#ph .phback, #ph .phroom {position:absolute!important;pointer-events:none!important;isolation:isolate}
+#ph .phback {z-index:0!important}
+#ph .phglass {z-index:1!important}
+#ph .phroom {z-index:-1!important}
+@media(max-width:560px),(max-height:440px){
+#ph .phroom, #ph .phback, #ph .phfront {display:none!important}
+#ph .phcase {width:100%!important;height:100%!important;padding:0!important}
+#ph .phglass {border-radius:0!important}
+}
+}
+@media(prefers-reduced-motion:reduce){#ph *, #ph ::before, #ph ::after {animation:none!important}}
+/* any look without a phone of its own, and a story's own look: a dark slab lit in the look's colours */
+#ph.plain {--room:radial-gradient(90% 70% at 50% 108%,color-mix(in srgb,var(--key) 34%,transparent),transparent),radial-gradient(70% 60% at 50% 45%,color-mix(in srgb,var(--live) 30%,#0f1730),#0f1730)}
+#ph.plain .phback {background:linear-gradient(115deg,#39425e,#12182c 22%,#0a0f1f 70%,#2b3350);box-shadow:inset 0 0 0 1.5px #ffffff2e,inset 0 0 0 5px #070b17,0 0 80px color-mix(in srgb,var(--key) 26%,transparent),0 40px 80px #0009}
+/* PHONE-END */
+</style>
+<script>
+(() => {
+  // a phone's screen shows the player itself, and so does a frame (the home page's phone)
+  if (window.top !== window || Math.min(screen.width, screen.height) < 600) return;
+  window.campfirePhone = true; // (the player on this page then does nothing: web/player.html, boot)
+  const el = (name, to) => { const e = document.createElement("div"); e.className = name; to.append(e); return e; };
+  addEventListener("DOMContentLoaded", () => {
+    const ph = el("", document.body), room = (ph.id = "ph", el("phroom", ph)), box = el("phcase", ph), back = el("phback", box), glass = el("phglass", box), front = el("phfront", box), f = document.createElement("iframe");
+    let was = "";
+    // the look of the player: its name, its colours {"--bg": ..}, and whether it is the dark one
+    window.campfireLook = (id, vars, dark) => {
+      const art = document.getElementById("ph-" + id), name = art ? id : "plain";
+      for (const [k, v] of Object.entries(vars)) ph.style.setProperty(k, v);
+      if (was !== name) { was = name; for (const [at, to] of [["room", room], ["back", back], ["front", front]]) to.replaceChildren(...(art ? [...art.content.querySelectorAll(`[data-at="${at}"]`)].map((x) => x.cloneNode(true)) : [])); }
+      ph.className = name + " on" + (dark ? " dark" : "");
+    };
+    // an empty style sheet for a story's own rules (skinSheet)
+    window.campfireSheet = () => { const old = document.getElementById("phSheet"); if (old) old.remove(); return document.head.appendChild(Object.assign(document.createElement("style"), { id: "phSheet" })); };
+    f.title = document.title; f.allow = "autoplay; fullscreen; clipboard-write"; f.src = location.pathname + "?phone"; glass.append(f);
+    f.addEventListener("load", () => {
+      f.contentWindow.focus(); const t = f.contentDocument.querySelector("title"), tell = () => { document.title = f.contentDocument.title; };
+      if (t) new MutationObserver(tell).observe(t, { childList: true, characterData: true, subtree: true }); tell();
+      setTimeout(() => ph.classList.contains("on") || window.campfireLook("plain", {}, true), 1500); // (it says no look, as when the story can't be played)
+    });
+  });
+})();
+</script>

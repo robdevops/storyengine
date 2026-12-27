@@ -2509,6 +2509,17 @@ func (s *server) keysPostedLocked(chat, filler string) {
 	}
 }
 
+// awayLocked reports whether p is at a long wait, its lines before it all
+// posted: one that shows a busy line, or would if the story had one.
+// s.mu is held.
+func (s *server) awayLocked(p *play) bool {
+	st := s.stories[p.Story]
+	if st == nil || p.Delay <= 0 || len(p.Lines) > 0 {
+		return false
+	}
+	return p.OwnBusy || p.Delay >= minBusy || st.BusyAlways && !st.BusyOwn
+}
+
 // postLocked queues post op of p's: silent, unless a wait has just ended,
 // when it notifies, once. More pictures than a post takes go as several
 // (galleryLocked). It is the op's ID, the last's of several, which has
@@ -2516,8 +2527,13 @@ func (s *server) keysPostedLocked(chat, filler string) {
 func (s *server) postLocked(p *play, op addon.Op) string {
 	want := s.wantKeys(p)
 	if len(want) == 0 && p.UsedKeys {
-		// As many blank keys as the keyboard had, so it keeps its size.
-		want = slices.Repeat([]string{blankReplyKey}, max(len(p.Keys), 1))
+		// As many blank keys as the keyboard had, so it keeps its size,
+		// but one over a long wait, when nothing is to be picked for a while.
+		n := max(len(p.Keys), 1)
+		if s.awayLocked(p) {
+			n = 1
+		}
+		want = slices.Repeat([]string{blankReplyKey}, n)
 	}
 	changed := p.Keyboard && !slices.Equal(p.Keys, want)
 	if !changed && p.Keyboard && len(want) > 0 && len(op.Buttons) == 0 && s.deletes() {

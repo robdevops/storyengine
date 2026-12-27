@@ -30,10 +30,10 @@
 @keyframes spark{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(12px,-60px)}}
 .phone{position:relative;background:#0a1022;border-radius:44px;padding:11px;box-shadow:0 0 0 2px #e79a5a99,0 0 70px #ff9d4a59}
 .phone iframe{display:block;width:100%;height:600px;border:0;border-radius:34px;background:light-dark(#dee5f2,#111728)}
-.swipe{position:absolute;left:50%;top:50%;width:104px;height:195px;margin:-97px 0 0 -52px;pointer-events:none;filter:drop-shadow(0 2px 7px #000a);transition:opacity .35s}.swipe.gone{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
-.swipe g{stroke:light-dark(#7d879e,#dfe3ea)}.swipe .hand{animation:swipe 2.6s ease-in-out infinite}.swipe .up{animation:nudge 2.6s ease-in-out infinite}.swipe .down{animation:nudge 2.6s ease-in-out -1.3s infinite}
-@keyframes swipe{0%,100%{transform:translateY(12px)}50%{transform:translateY(-12px)}}@keyframes nudge{0%,100%{opacity:.35}50%{opacity:1}}
-@media(prefers-reduced-motion:reduce){.swipe *{animation:none!important}}
+.tap{position:absolute;left:58%;top:112px;width:78px;height:98px;pointer-events:none;filter:drop-shadow(0 2px 7px #000a);transition:opacity .35s;overflow:visible}.tap.gone{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+.tap .hand{transform-origin:38px 41px;animation:press 2.200s ease-in-out infinite}.tap .ring{transform-origin:38px 41px;opacity:0;animation:ring 2.200s ease-out infinite}
+@keyframes press{0%,30%,75%,100%{transform:translate(5px,9px)}45%,55%{transform:scale(.93)}}@keyframes ring{0%,46%{transform:scale(.2);opacity:0}50%{opacity:.9}85%,100%{transform:scale(1.150);opacity:0}}
+@media(prefers-reduced-motion:reduce){.tap *{animation:none!important}}
 .cap{margin-top:16px;text-align:center;font-size:15px;color:#d5def3}
 
 .two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:30px!important;align-items:start}
@@ -89,7 +89,7 @@ td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-c
 </div>
 <div>
 <div class="phone"><iframe src="starter/" title="The starter story, playing in campfire engine"></iframe>
-<svg class="swipe" id="swipe" viewBox="0 0 80 150" aria-hidden="true"><g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path class="up" d="M26 24 40 10 54 24"/><path class="down" d="M26 126 40 140 54 126"/></g><path class="hand" fill="#dfe3ea" stroke="#3a4256" stroke-width="2.500" stroke-linejoin="round" d="M33 47c0-8 11-8 11 0v19c1-6 10-5 10 1v2c1-5 10-4 10 2v3c2-4 9-3 9 2v12c0 14-8 23-21 23-10 0-15-4-20-12L20 81c-4-7 4-12 9-6l4 5Z"/></svg></div>
+<svg class="tap" id="tap" viewBox="8 36 62 78" aria-hidden="true"><circle class="ring" cx="38" cy="41" r="17" fill="none" style="stroke:light-dark(#2c4e97,#dfe3ea)" stroke-width="3"/><path class="hand" fill="#dfe3ea" stroke="#3a4256" stroke-width="2.500" stroke-linejoin="round" d="M33 47c0-8 11-8 11 0v19c1-6 10-5 10 1v2c1-5 10-4 10 2v3c2-4 9-3 9 2v12c0 14-8 23-21 23-10 0-15-4-20-12L20 81c-4-7 4-12 9-6l4 5Z"/></svg></div>
 <p class="cap">The starter story, live. Open it and answer.</p>
 </div>
 </div>
@@ -214,9 +214,9 @@ node scripts/twineformat.js web/player.html &gt; campfire.js</pre>
 </main>
 
 <script>
-// the hand on the phone goes once the reader points at it, taps it or scrolls in it
+// the hand points at the conversation to open, and goes once the reader's own pointer or finger is there
 {
-  const hand = document.getElementById("swipe"), phone = hand.parentElement, frame = phone.querySelector("iframe"), gone = () => hand.classList.add("gone");
+  const hand = document.getElementById("tap"), phone = hand.parentElement, frame = phone.querySelector("iframe"), gone = () => hand.classList.add("gone");
   phone.addEventListener("pointerenter", gone);
   const inside = () => { for (const e of ["pointerdown", "touchstart", "wheel", "keydown"]) frame.contentWindow.addEventListener(e, gone, { capture: true, passive: true }); };
   frame.addEventListener("load", inside); if (frame.contentWindow) inside();

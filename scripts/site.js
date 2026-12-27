@@ -14,7 +14,7 @@
    campfire.js    the story format for Twine */
 "use strict";
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
-const { cut } = require("./storyonly.js"), { format } = require("./twineformat.js");
+const { cut } = require("./storyonly.js"), { inPhone } = require("./phone.js"), { format } = require("./twineformat.js");
 const ROOT = path.join(__dirname, ".."), HOME = "https://campfires.ink/";
 
 // A zip of a folder's story and media, in a folder of its name.
@@ -91,7 +91,7 @@ function build(out, base, library) {
   put("figtree-license.txt", read("web/OFL.txt"));
   put("og.png", fs.readFileSync(path.join(ROOT, "web/og.png")));
   for (const [name, story] of [["play"], ["starter", "starter"], ["example", "testdata/between-floors"]]) {
-    put(name + "/index.html", player);
+    put(name + "/index.html", story ? inPhone(player) : player);
     if (story) put(name + "/story.zip", zipOf(path.join(ROOT, story)));
   }
   put("campfire.js", format(whole));

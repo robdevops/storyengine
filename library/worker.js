@@ -12,13 +12,13 @@
 
    There are no accounts. A signed request is {m, key, sign}: m is JSON as text, key the author's public key and sign
    its signature of m. Whoever holds the key that published a story can change it, and nobody else but the owner. */
-import { BEFORE, HASHES } from "./out/page.js";
+import { BEFORE, HASHES, GENRES } from "./out/page.js";
 
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
 const LIMITS = { publish: 10, author: 100, report: 10 }, EVERYONE = 100; // a day: from one address, and stories published in all
 const PICTURES = 3e8; // all covers, in the database
 const HIDE = 3; // reports that hide a story the owner hasn't approved
-const REASONS = { copied: "It copies someone else's work", harm: "It is hateful, or harms someone", adult: "It is sexual or very violent", person: "It is about a real person", other: "Something else" };
+const REASONS = { copied: "It copies someone else's work", harm: "It is hateful, or harms someone", adult: "It is sexual or very violent, and not marked as adult", person: "It is about a real person", other: "Something else" };
 const enc = new TextEncoder();
 
 class Refused extends Error { constructor(status, text) { super(text); this.status = status; } }
@@ -37,7 +37,7 @@ async function freeId(taken) { for (let n = 0; ; n++) { const id = newId(Math.mi
 const SAFE = { "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "x-frame-options": "DENY", "cross-origin-opener-policy": "same-origin", "strict-transport-security": "max-age=31536000" };
 const PLAIN = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 // the player can run its own code only, and reach nothing but this address
-const PLAYER = `default-src 'none'; script-src ${HASHES}; style-src 'unsafe-inline' blob:; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+const PLAYER = `default-src 'none'; script-src ${HASHES}; style-src 'unsafe-inline' blob:; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-src 'self'; frame-ancestors 'self'`;
 
 function page(status, title, body) {
   return new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
@@ -85,7 +85,7 @@ async function countAddress(req, env, what, most) {
   await count(env, at, what, most); if (near !== at) await count(env, near, what + " near", 3 * most);
 }
 const keyRow = async (env, key) => (await env.DB.prepare("SELECT blocked, trusted FROM keys WHERE key = ?").bind(key).first()) || { blocked: 0, trusted: 0 };
-const story = (env, id) => env.DB.prepare("SELECT id, key, status, listed, title, author, about, langs, sha, file, size, changed, signed, cover IS NOT NULL AS pic FROM stories WHERE id = ?").bind(id).first();
+const story = (env, id) => env.DB.prepare("SELECT id, key, status, listed, title, author, about, langs, genre, tags, sha, file, size, changed, signed, cover IS NOT NULL AS pic FROM stories WHERE id = ?").bind(id).first();
 
 async function publish(req, env) {
   const { m, key, more } = await signed(req, env);
@@ -93,8 +93,10 @@ async function publish(req, env) {
   const known = await keyRow(env, key);
   if (known.blocked) refuse(403, "This key can't publish here any more.");
   const title = line(m.title, 80), author = line(m.author, 40), about = line(m.about, 300), langs = (Array.isArray(m.langs) ? m.langs : []).filter((l) => /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(l)).slice(0, 40).join(" ");
+  const tags = [...new Set((Array.isArray(m.tags) ? m.tags : []).map((t) => line(t, 30).replace(/[#,]/g, "").trim().toLowerCase()).filter(Boolean))].slice(0, 10).join(",");
   if (!title) refuse(400, "The story needs a title.");
   if (!author) refuse(400, "The story needs an author's name. It can be made up.");
+  if (!GENRES.includes(m.genre)) refuse(400, "The story needs a main genre.");
   if (!/^[0-9a-f]{64}$/.test(m.sha) || !Number.isSafeInteger(m.size) || m.size < 22) refuse(400, "This request is damaged.");
   if (m.size > MAX) refuse(413, `The story is ${(m.size / 1e6).toFixed(1)} MB. The library takes up to ${MAX / 1e6} MB.`);
   let cover = null;
@@ -114,7 +116,7 @@ async function publish(req, env) {
   const id = old ? old.id : await freeId((x) => story(env, x)), todo = [];
   if (old) todo.push(env.DB.prepare("UPDATE stories SET signed = ?2 WHERE id = ?1 AND signed < ?2").bind(id, m.at));
   else todo.push(env.DB.prepare("INSERT INTO stories (id, key, status, made, changed, signed) VALUES (?1, ?2, 'wait', ?3, ?3, ?3)").bind(id, key, m.at));
-  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, cover) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, cover));
+  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags, cover) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, m.genre, tags, cover));
   try { await env.DB.batch(todo); } catch (e) { if (/UNIQUE/.test(e.message)) refuse(409, "This was sent already."); throw e; }
   return { id };
 }
@@ -131,7 +133,7 @@ async function upload(req, env, id) {
   // an update leaves the index until the owner has seen it, unless they trust this author
   const [r] = await env.DB.batch([
     env.DB.prepare(`UPDATE stories SET file = ?3, status = CASE status WHEN 'wait' THEN 'live' ELSE status END, listed = CASE WHEN ?5 = 1 THEN listed ELSE 0 END, changed = ?4,
-      (sha, size, title, author, about, langs, cover) = (SELECT sha, size, title, author, about, langs, COALESCE(cover, stories.cover) FROM uploads WHERE id = ?1)
+      (sha, size, title, author, about, langs, genre, tags, cover) = (SELECT sha, size, title, author, about, langs, genre, tags, COALESCE(cover, stories.cover) FROM uploads WHERE id = ?1)
       WHERE id = ?1 AND status <> 'deleted' AND EXISTS (SELECT 1 FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3)`).bind(id, up.sha, up.signed, Date.now(), trusted),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3").bind(id, up.sha, up.signed),
   ]);
@@ -146,7 +148,7 @@ async function erase(env, s) {
   // the row stays, so that the address is never another story's
   const [had, sent] = await env.DB.batch([
     env.DB.prepare("SELECT file FROM stories WHERE id = ?").bind(s.id), env.DB.prepare("SELECT signed AS file FROM uploads WHERE id = ?").bind(s.id),
-    env.DB.prepare("UPDATE stories SET status = 'deleted', listed = 0, title = '', author = '', about = '', langs = '', sha = '', file = 0, size = 0, cover = NULL WHERE id = ?").bind(s.id),
+    env.DB.prepare("UPDATE stories SET status = 'deleted', listed = 0, title = '', author = '', about = '', langs = '', genre = '', tags = '', sha = '', file = 0, size = 0, cover = NULL WHERE id = ?").bind(s.id),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(s.id), env.DB.prepare("DELETE FROM reports WHERE id = ?").bind(s.id)]);
   await env.FILES.delete([...had.results, ...sent.results].map((x) => `${s.id}/${x.file}`));
 }
@@ -154,7 +156,7 @@ async function erase(env, s) {
 async function author(req, env) {
   const { m, key } = await signed(req, env);
   await countAddress(req, env, "author", LIMITS.author);
-  if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, status, listed, changed FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
+  if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, changed FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
   if (m.do !== "delete") refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
   if (!s || s.key !== key || s.status === "deleted") refuse(403, "This key has no such story.");
@@ -169,7 +171,7 @@ async function admin(req, env) {
   const run = (sql, ...with_) => env.DB.prepare(sql).bind(...with_).run();
   if (m.do === "list") {
     if (!Object.hasOwn(LISTS, m.what)) refuse(400, "No such list.");
-    const { results } = await env.DB.prepare(`SELECT s.id, s.key, status, listed, title, author, about, langs, size, changed, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.blocked, 0) AS blocked,
+    const { results } = await env.DB.prepare(`SELECT s.id, s.key, status, listed, title, author, about, langs, genre, tags, size, changed, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.blocked, 0) AS blocked,
       (SELECT json_group_array(json_object('reason', reason, 'words', words, 'at', at)) FROM reports r WHERE r.id = s.id) AS reports
       FROM stories s LEFT JOIN keys k ON k.key = s.key WHERE ${LISTS[m.what]} AND changed < ? ORDER BY changed DESC LIMIT 100`).bind(Number.isSafeInteger(m.before) ? m.before : 9e15).all();
     const { n } = await env.DB.prepare("SELECT COALESCE(SUM(size), 0) AS n FROM stories").first();
@@ -187,6 +189,7 @@ async function admin(req, env) {
   }
   else if (m.do === "unlist") { await run("UPDATE stories SET status = 'live', listed = 0 WHERE id = ? AND status IN ('live', 'hidden')", s.id); await run("DELETE FROM reports WHERE id = ?", s.id); }
   else if (m.do === "hide") await run("UPDATE stories SET status = 'hidden', listed = 0 WHERE id = ? AND status IN ('live', 'hidden')", s.id);
+  else if (m.do === "adult") await run("UPDATE stories SET genre = 'adult' WHERE id = ?", s.id);
   else if (m.do === "delete") await erase(env, s);
   else if (m.do === "trust") await trust("trusted", 1);
   else if (m.do === "untrust") await trust("trusted", 0);
@@ -200,7 +203,7 @@ async function admin(req, env) {
 async function index(req, env, ctx) {
   const at = new URL("/api/stories", req.url).href, kept = await caches.default.match(at);
   if (kept) return kept;
-  const { results } = await env.DB.prepare("SELECT id, title, author, about, langs, changed, cover IS NOT NULL AS cover FROM stories WHERE listed = 1 AND status = 'live' ORDER BY changed DESC LIMIT 300").all();
+  const { results } = await env.DB.prepare("SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE listed = 1 AND status = 'live' ORDER BY changed DESC LIMIT 1000").all();
   const r = new Response(JSON.stringify({ stories: results }), { headers: { ...SAFE, "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=60" } });
   ctx.waitUntil(caches.default.put(at, r.clone()));
   return r;
@@ -226,6 +229,11 @@ async function read(req, env, ctx, url) {
   const [, id, till, sign, what] = m, s = await story(env, id);
   const peek = !!s && !!till && +till > Date.now() && sign === await mac(env, `peek ${id} ${till} ${s.changed}`);
   if (!s || !(s.status === "live" || (s.status === "hidden" && peek)) || (till && !peek)) return gone(env);
+  if (s.genre === "adult" && !what && !peek && url.pathname.endsWith("/") && !/(^|;\s*)adult=yes(;|$)/.test(req.headers.get("cookie") || "")) {
+    // asked once in each browser
+    if (req.method === "POST" && req.headers.get("origin") === url.origin) return new Response(null, { status: 303, headers: { ...SAFE, location: `${url.origin}/${id}/`, "set-cookie": "adult=yes; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax", "cache-control": "no-store" } });
+    return page(200, "This story is for adults", `<p>It can be sexual or very violent. Play it only if you are 18 or older.</p><form method="post"><button>I am 18 or older</button></form><p><a href="${esc(env.SITE)}/stories/">See other stories</a></p>`);
+  }
   if (req.method === "POST" && what !== "report") refuse(405, "This can't be done here.");
   if (what === "report") return report(req, env, s);
   if (what === "cover") {
@@ -247,7 +255,7 @@ async function read(req, env, ctx, url) {
   const rest = await env.ASSETS.fetch(new URL("/player.txt", url)), { readable, writable } = new TransformStream();
   if (!rest.ok) throw new Error("no player");
   ctx.waitUntil((async () => { const w = writable.getWriter(); await w.write(enc.encode(head)); w.releaseLock(); await rest.body.pipeTo(writable); })().catch(() => {})); // (a reader can leave before the end)
-  return new Response(readable, { headers: { ...SAFE, "content-type": "text/html; charset=utf-8", "content-security-policy": PLAYER, "cache-control": "private, max-age=60" } });
+  return new Response(readable, { headers: { ...SAFE, "x-frame-options": "SAMEORIGIN", "content-type": "text/html; charset=utf-8", "content-security-policy": PLAYER, "cache-control": "private, max-age=60" } });
 }
 
 const API = { "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };

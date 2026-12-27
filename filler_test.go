@@ -208,3 +208,53 @@ Bob waves.
 		t.Errorf("after 2 choices, before 1: %v", got)
 	}
 }
+
+// TestBlankKeysLongWait: a long wait leaves one blank key, from the post
+// that shows it till the next question, and a short one leaves them all.
+func TestBlankKeysLongWait(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "bus", `:: Start
+<<choice [[Tea|Pour]]>> <<choice [[Milk|Pour]]>> <<choice [[Juice|Now]]>>
+
+:: Pour
+Alice pours.
+Bob leaves for his bus.
+[[delay 21m|Later]]
+
+:: Now
+[[delay 47m|Later]]
+
+:: Later
+Bob is back.
+And now?
+<<choice [[Drink|Start]]>> <<choice [[Leave|Start]]>>
+`)
+	r.restart(map[string]string{"STORY_KEYBOARD": "on"})
+	keys := map[string]int{}
+	say := func(tool, arg, text string) {
+		clear(keys)
+		ctx := from(aliceDM, alice, r.clock.Now())
+		ctx.Buttons, ctx.Keyboard = true, true
+		r.c.tool(tool, map[string]string{arg: text}, ctx)
+		r.clock.advance(time.Hour)
+		now := 0
+		for _, o := range r.ops() {
+			if len(o.Keyboard) > 0 {
+				if now = len(o.Keyboard); o.Keyboard[0] == blankReplyKey {
+					now = -now
+				}
+			}
+			keys[o.Text] = now // (0: as it was)
+		}
+	}
+	say(storyTool, "args", "bus")
+	say(replyTool, "text", "Milk")
+	if keys["Alice pours."] != -3 || keys["Bob leaves for his bus."] != -1 || keys["Bob is back."] != -1 {
+		t.Errorf("a long wait after two lines: %v", keys)
+	}
+	say(replyTool, "text", "Drink")
+	say(replyTool, "text", "Juice")
+	if away := keys[styled(defaultBusy)]; away != -1 || keys["Bob is back."] != -1 {
+		t.Errorf("a long wait at once: %v", keys)
+	}
+}

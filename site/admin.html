@@ -42,7 +42,7 @@ async function load(before) {
 }
 function item(s) {
   const at = el("article", "", "item"), row = el("div", "", "pick"), button = (text, act) => { const b = el("button", text); b.type = "button"; b.addEventListener("click", act); row.append(b); };
-  at.append(el("h2", s.title), el("p", [s.author, s.langs, `${(s.size / 1e6).toFixed(1)} MB`, new Date(s.changed).toLocaleString(), s.status === "hidden" ? "hidden" : "", s.trusted ? "trusted author" : "", s.blocked ? "blocked author" : ""].filter(Boolean).join(" · "), "soft"), el("p", s.about));
+  at.append(el("h2", s.title), el("p", [library.name(s.genre), s.author, s.langs, `${(s.size / 1e6).toFixed(1)} MB`, new Date(s.changed).toLocaleString(), s.status === "hidden" ? "hidden" : "", s.trusted ? "trusted author" : "", s.blocked ? "blocked author" : ""].filter(Boolean).join(" · "), "soft"), el("p", s.about), el("p", s.tags.split(",").join(", "), "soft"));
   if (s.reports.length) { const ul = el("ul"); for (const r of s.reports) ul.append(el("li", `${new Date(r.at).toLocaleString()}: ${r.reason}${r.words ? ", " + r.words : ""}`)); at.append(ul); }
   const act = (what_, more = {}) => async () => {
     if (SURE[what_] && await choose(SURE[what_], [{ label: "Cancel", value: false }, { label: "Yes", value: true }]) !== true) return;
@@ -55,6 +55,7 @@ function item(s) {
   if (!s.listed || s.reports.length) button("Approve: put it in the list", () => (played.has(s.id) ? act("approve", { changed: played.get(s.id) })() : say("said", `Play ${s.title} first.`, [], true)));
   if (s.listed) button("Take out of the list", act("unlist"));
   if (s.status === "live") button("Hide", act("hide")); else button("Show again, unlisted", act("unlist"));
+  if (s.genre !== "adult") button("Mark as adult", act("adult"));
   button("Delete", act("delete"));
   button(s.trusted ? "Stop trusting the author" : "Trust the author's updates", act(s.trusted ? "untrust" : "trust"));
   button(s.blocked ? "Unblock the author" : "Block the author", act(s.blocked ? "unblock" : "block"));

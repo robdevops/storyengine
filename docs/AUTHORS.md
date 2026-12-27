@@ -206,7 +206,8 @@ dark mine: 8d4a7e
 
 For a story that shouldn't look like a messenger at all, there are
 `layout: log` and a style sheet of your own: name it `skin.css` and put
-it in `media` or beside the story, and it is used. [This example](../testdata/field-notes) is a notebook. All of it
+it in `media` or beside the story, and it is used. It can dress the phone
+around a hosted story as well. [This example](../testdata/field-notes) is a notebook. All of it
 is in [A skin](FORMAT.md#a-skin).
 
 ## Check it, and play it elsewhere

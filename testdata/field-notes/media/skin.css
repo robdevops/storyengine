@@ -36,3 +36,12 @@
   .chat { background: linear-gradient(90deg, transparent 100px, var(--accent) 100px 101px, transparent 101px), repeating-linear-gradient(transparent 0 31px, var(--rule) 31px 32px); }
 }
 @media (prefers-reduced-motion: reduce) { .message { animation: none; } }
+/* On a computer, a story hosted on campfires.ink is shown in a phone: here in a leather cover on a wooden table. */
+.phone { --pt: 26px; --pr: 26px; --pb: 26px; --pl: 44px; --case: 14px 24px 24px 14px; --glass: 3px 10px 10px 3px; }
+.phone-case {
+  background: linear-gradient(90deg, #0006, transparent 22px, #fff2 27px, transparent 34px), linear-gradient(135deg, #8a4b2c, #5f2f1b 55%, #44200f);
+  box-shadow: inset 0 0 0 1px #fff2, inset 0 -3px 8px #0006, 0 3px 4px #0006, 0 26px 50px #0009;
+}
+.phone-case::after { content: ""; position: absolute; inset: 9px 9px 9px 36px; border: 2px dashed #e2b48a99; border-radius: 6px 17px 17px 6px; }
+.phone-screen { box-shadow: 0 0 0 1px #0006, 3px 3px 0 #e9dfc6, 6px 6px 0 #cbbf9f, 7px 8px 6px #0007; }
+.phone-room { background: radial-gradient(70% 60% at 30% 20%, #ffdca033, transparent), repeating-linear-gradient(91deg, #0000 0 170px, #0005 170px 173px), linear-gradient(170deg, #6b4a30, #3a2415); }

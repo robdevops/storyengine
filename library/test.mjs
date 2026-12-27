@@ -28,7 +28,7 @@ async function open(extra = {}) {
   return { mf, db, files, go, from: (n, at = `10.0.0.${n}`) => { ip = at; }, keys: async () => (await files.list()).objects.map((o) => o.key), row: (id) => db.prepare("SELECT * FROM stories WHERE id = ?").bind(id).first() };
 }
 const enc = new TextEncoder(), JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
-const story = (o = {}) => ({ title: "The gate", author: "Alice", about: "Who left it open?", langs: ["en"], files: [{ name: "gate_en.twee", data: enc.encode(":: Start\n[chat Alice]\nAlice: " + (o.words || "Hello.") + "\n") }], cover: JPEG, ...o.said });
+const story = (o = {}) => ({ title: "The gate", author: "Alice", about: "Who left it open?", genre: "mystery", tags: ["Snow", " #ghosts, ", "snow", ""], langs: ["en"], files: [{ name: "gate_en.twee", data: enc.encode(":: Start\n[chat Alice]\nAlice: " + (o.words || "Hello.") + "\n") }], cover: JPEG, ...o.said });
 const says = (re) => (e) => { assert.match(e.message, re); return true; };
 const admin = (m) => library.call(AT, "admin", owner, m);
 
@@ -39,7 +39,7 @@ test("publish, read, update, delete", async (t) => {
   const page = await L.go(`${AT}/${id}/`), html = await page.text();
   assert.equal(page.status, 200); assert.match(html, /<title>The gate<\/title>/); assert.match(html, new RegExp(`campfire-story" content="${id}"`));
   assert.equal(html.match(/<title>/g).length, 1); assert.ok(html.length > 5e5); assert.match(html, /<\/html>\s*$/);
-  assert.match(page.headers.get("content-security-policy"), /connect-src 'self'/);
+  assert.match(page.headers.get("content-security-policy"), /connect-src 'self'/); assert.equal(page.headers.get("x-frame-options"), "SAMEORIGIN"); assert.match(html, /id="ph"|campfirePhone/);
   const zip = await L.go(`${AT}/${id}/story.zip`); assert.equal((await zip.text()).slice(0, 2), "PK");
   assert.equal((await L.go(`${AT}/${id}/story.zip`, { headers: { "if-none-match": zip.headers.get("etag") } })).status, 304);
   assert.equal((await L.go(`${AT}/${id}/story.zip`, { headers: { "sec-fetch-site": "none" } })).status, 302);
@@ -82,13 +82,13 @@ test("what isn't signed right is refused", async (t) => {
 test("an upload must be the file that was signed", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const files = story().files, zip = apkbuild.pack(files), sum = Buffer.from(await crypto.subtle.digest("SHA-256", zip)).toString("hex");
-  const { id } = await library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", sha: sum, size: zip.length });
+  const { id } = await library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", genre: "drama", sha: sum, size: zip.length });
   assert.equal((await L.go(`${AT}/${id}/`)).status, 404); // (nothing there yet)
   const put = async (b, s = sum) => (await L.go(`${AT}/api/upload/${id}?sha=${s}`, { method: "PUT", body: b })).status, other = zip.slice(); other[40] ^= 1;
   assert.equal(await put(other), 400); assert.equal(await put(zip.slice(1)), 400); assert.equal(await put(zip, "0".repeat(64)), 404);
   assert.deepEqual(await L.keys(), []);
   assert.equal(await put(zip), 200); assert.equal(await put(zip), 404); // (used up)
-  const r = await library.call(AT, "publish", alice, { do: "publish", id, title: "A", author: "B", sha: "a".repeat(64), size: zip.length });
+  const r = await library.call(AT, "publish", alice, { do: "publish", id, title: "A", author: "B", genre: "drama", sha: "a".repeat(64), size: zip.length });
   for (let i = 0; i < 5; i++) assert.equal((await L.go(`${AT}/api/upload/${r.id}?sha=${"a".repeat(64)}`, { method: "PUT", body: zip })).status, 400);
   assert.equal((await L.go(`${AT}/api/upload/${r.id}?sha=${"a".repeat(64)}`, { method: "PUT", body: zip })).status, 404);
   assert.equal((await L.go(`${AT}/${id}/`)).status, 200); // (the version before is still there)
@@ -96,8 +96,8 @@ test("an upload must be the file that was signed", async (t) => {
 
 test("limits", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
-  const ask = (o) => library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", sha: "a".repeat(64), size: 100, ...o });
-  await assert.rejects(ask({ size: 26e6 }), says(/up to 25 MB/)); await assert.rejects(ask({ title: " \n" }), says(/title/)); await assert.rejects(ask({ author: "" }), says(/author/));
+  const ask = (o) => library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", genre: "drama", sha: "a".repeat(64), size: 100, ...o });
+  await assert.rejects(ask({ size: 26e6 }), says(/up to 25 MB/)); await assert.rejects(ask({ title: " \n" }), says(/title/)); await assert.rejects(ask({ author: "" }), says(/author/)); for (const genre of [undefined, "", "Drama", "other"]) await assert.rejects(ask({ genre }), says(/main genre/));
   await assert.rejects(library.publish(AT, alice, { ...story(), cover: enc.encode("<svg>") }), says(/picture/));
   for (let i = 0; i < 10; i++) await ask();
   await assert.rejects(ask(), says(/one day/)); L.from(2); await ask();
@@ -151,9 +151,23 @@ test("text of a story can't be code on its page", async (t) => {
   for (const p of ["/x", "/" + "a".repeat(6) + "/", `/${id}/other`, `/${id}x/`, "/api/x", "/player.txt", `/${id}~1/`, "/api/constructor"]) assert.equal((await L.go(AT + p)).status, 404, p);
 });
 
+test("genre, tags, and stories for adults", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const { id } = await library.publish(AT, alice, story()), at = `${AT}/${id}/`;
+  assert.equal((await L.row(id)).genre, "mystery"); assert.equal((await L.row(id)).tags, "snow,ghosts");
+  const seen = (await admin({ do: "list", what: "new" })).stories[0]; await admin({ do: "approve", id, changed: seen.changed });
+  const [s] = (await (await L.go(`${AT}/api/stories`)).json()).stories; assert.equal(s.genre + ":" + s.tags, "mystery:snow,ghosts");
+  await admin({ do: "adult", id }); const ask = await L.go(at), html = await ask.text();
+  assert.match(html, /18 or older/); assert.ok(html.length < 5e3 && !html.includes("The gate"));
+  assert.equal((await (await L.go(at, { method: "POST" })).text()).length, html.length); // (not from the page itself)
+  const yes = await L.go(at, { method: "POST", headers: { origin: AT } }); assert.equal(yes.status, 303); assert.equal(yes.headers.get("location"), at);
+  const cookie = yes.headers.get("set-cookie").split(";")[0]; assert.match(await (await L.go(at, { headers: { cookie } })).text(), /<title>The gate<\/title>/);
+  assert.match(await (await L.go(AT + (await admin({ do: "peek", id })).path)).text(), /<title>The gate<\/title>/); // (the owner isn't asked)
+});
+
 test("the daily cleaning", async (t) => {
   const L = await open({ SWEEP_ALL: "yes" }); t.after(() => L.mf.dispose());
-  await library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", sha: "a".repeat(64), size: 100 });
+  await library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", genre: "drama", sha: "a".repeat(64), size: 100 });
   const { id } = await library.publish(AT, bob, story());
   await L.db.prepare("UPDATE uploads SET signed = signed - 99999999").run(); await L.db.prepare("UPDATE stories SET made = made - 99999999").run();
   const live = await L.keys(); await L.files.put("abcdefgh/1", "lost"); // (an upload that broke off)

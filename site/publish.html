@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="../make.css">
 <style>
+select{display:block;margin-top:6px;font:500 17px Fig,system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--soft);background:var(--code);color:var(--ink)}
 textarea{display:block;width:100%;max-width:560px;margin-top:6px;font:500 17px/1.45 Fig,system-ui,sans-serif;min-height:92px;padding:10px 14px;border-radius:10px;border:1px solid var(--soft);background:var(--code);color:var(--ink)}
 .icon img{display:block;border-radius:14px;width:84px;height:84px;object-fit:cover}.icon img:not([src]){display:none}
 .mine{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;justify-content:space-between;max-width:560px}.mine .way{flex-grow:1;flex-basis:240px}.mine .way span{overflow-wrap:anywhere}
@@ -54,6 +55,10 @@ textarea{display:block;width:100%;max-width:560px;margin-top:6px;font:500 17px/1
 <input type="text" id="title" maxlength="80" autocomplete="off">
 <label class="field" for="about">What it is about, in a sentence or two</label>
 <textarea id="about" maxlength="300"></textarea>
+<label class="field" for="genre">Main genre</label>
+<select id="genre"><option value="">Choose one</option></select>
+<label class="field" for="tags">Tags, with commas between them: up to 10 words that readers can search for. They are optional.</label>
+<input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="icon"><img id="coverNow" alt="The picture"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a picture</label></span><span class="soft">Any square picture. It is optional: an update then keeps the one it has.</span></div>
 <div class="said bad" id="coverSaid" role="status"></div></li>
 
@@ -76,7 +81,7 @@ textarea{display:block;width:100%;max-width:560px;margin-top:6px;font:500 17px/1
 <h2>The rules</h2>
 <div class="more">
 <div><h3>Your own work</h3><p>Publish only what you made or have the right to use. Nothing from a game, film, book or song that belongs to someone else.</p></div>
-<div><h3>Kind to people</h3><p>No hate, no threats, nothing sexual about anyone under 18, and nothing about a real person that they wouldn't want. Say what a dark story holds in what it is about.</p></div>
+<div><h3>Kind to people</h3><p>No hate, no threats, nothing sexual about anyone under 18, and nothing about a real person that they wouldn't want. Say what a dark story holds in what it is about. The main genre of a sexual or very violent one must be <em>Adult</em>: readers are asked their age first.</p></div>
 <div><h3>Anyone can play it</h3><p>Whoever has the link can play the story and save its files. A photo can hold the place where it was taken: leave out what should stay private.</p></div>
 <div><h3>Reports</h3><p>Every story has a <em>Report</em> button. A story that breaks these rules is taken down.</p></div>
 </div>
@@ -99,7 +104,7 @@ const now = { story: null, told: [], cover: null, coverOwn: false, key: "", busy
 const target = () => (document.querySelector("[name=which]:checked") || { value: "" }).value;
 function ready() {
   $("newKey").disabled = now.busy || !!now.key || !$("author").value.trim();
-  $("publish").disabled = now.busy || !now.story || !now.key || !$("author").value.trim() || !$("title").value.trim() || !$("own").checked || !$("rules").checked;
+  $("publish").disabled = now.busy || !now.story || !now.key || !$("author").value.trim() || !$("title").value.trim() || !$("genre").value || !$("own").checked || !$("rules").checked;
   $("publish").textContent = target() ? "Publish the update" : "Publish";
 }
 const changed = () => { $("done").hidden = true; say("made", ""); ready(); };
@@ -117,7 +122,7 @@ async function mine(pick = "") {
   }
   ready();
 }
-function chosen() { const s = now.mine.find((x) => x.id === target()); if (s) { for (const k of ["title", "about", "author"]) $(k).value = s[k]; $("title").dataset.from = ""; } changed(); }
+function chosen() { const s = now.mine.find((x) => x.id === target()); if (s) { for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("title").dataset.from = ""; } changed(); }
 async function remove(s) {
   if (await choose(`Delete ${s.title}? Its link stops working for everyone. This can't be undone.`, [{ label: "Keep it", value: false }, { label: "Delete it", value: true }]) !== true) return;
   try { await library.call(AT, "author", now.key, { do: "delete", id: s.id }); await mine(); changed(); say("keySaid", `${s.title} is deleted.`); } catch (e) { say("keySaid", e.message, [], true); }
@@ -151,7 +156,8 @@ $("cover").addEventListener("change", async (e) => {
   say("coverSaid", ""); try { await setCover(f, true); } catch (x) { say("coverSaid", `${f.name} isn't a picture this browser can read.`, [], true); }
 });
 $("title").addEventListener("input", () => { $("title").dataset.from = ""; });
-for (const id of ["title", "about", "author", "own", "rules"]) $(id).addEventListener("input", changed);
+for (const g of library.GENRES) $("genre").append(new Option(g === "adult" ? "Adult (18+)" : library.name(g), g));
+for (const id of ["title", "about", "author", "genre", "tags", "own", "rules"]) $(id).addEventListener("input", changed);
 
 const setStory = takeStory(() => { now.story = null; changed(); }, async (s) => {
   if (s) {
@@ -163,7 +169,7 @@ const setStory = takeStory(() => { now.story = null; changed(); }, async (s) => 
 });
 
 $("publish").addEventListener("click", async () => {
-  const id = target(), said = { title: $("title").value.trim(), author: $("author").value.trim(), about: $("about").value.trim() };
+  const id = target(), said = { title: $("title").value.trim(), author: $("author").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: $("tags").value.split(",") };
   // (a story_LANG.twee says its language)
   const langs = now.told.map((t) => (/_([a-z]{2,3}(?:-[a-z0-9]+)?)\.\w+$/i.exec(t.file) || [])[1]).filter(Boolean);
   now.busy = true; changed(); say("made", "Publishing …");

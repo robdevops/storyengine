@@ -1697,6 +1697,20 @@ puts it away. The skins themselves are style sheets of this kind, one
 block each in [the player](../web/player.html), and examples to start
 from; they use the page's own names for the parts.
 
+On a computer or a tablet, a story hosted on campfires.ink, as in its
+stories library, is shown in a phone. These classes are parts of it, for
+rules of their own, and nothing else in the player uses them:
+
+| Class | What it is |
+|---|---|
+| `.phone` | The phone. `--pt`, `--pr`, `--pb` and `--pl` are how far its case reaches past the screen at the top, right, bottom and left, `--case` and `--glass` the corners of the case and of the screen, and `--wide` and `--tall` the screen's size at most (320 to 440 pixels wide) |
+| `.phone-case` | What is drawn of the case, under the screen. `::before` and `::after` can add to it |
+| `.phone-screen` | The edge of the screen |
+| `.phone-room` | What is behind the phone |
+
+They can't hide or cover the screen. On a phone there is only the
+screen. The phone starts as that of the `skin` it goes on top of.
+
 The colours are there as `var(--background)`, `var(--bubble-text)` and so
 on, with a `-` for each space. Over a skin other than `default`, some
 rules need `!important`. A rule can be for the classes above, in `@media` or

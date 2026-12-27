@@ -9,6 +9,14 @@ files. The pages are in [`site/`](../site): `publish.html`, `stories.html`
 The link to send is `campfires.ink/stories/ID`: six random letters and digits,
 case and all, never used twice; longer ones once six run short. The site's `404.html` sends it on.
 
+A story has one main genre, from the list in `site/library.js`, and up to ten
+tags of its author's own; the list of stories is filtered by the one and
+searched by both. Adult stories show up only when that genre is chosen, and
+their page asks for the reader's age first, once in each browser.
+
+On a computer or tablet a story is shown in a phone (`web/phone.html`), on a
+phone it fills the screen.
+
 There are no accounts. The author's browser makes a key file, and every
 request is signed with it: whoever holds the key that published a story can
 change or delete it. The owner's page is the same with the owner's key.

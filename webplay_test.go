@@ -55,8 +55,8 @@ const said = () => CS.chats.flatMap((c) => CS.log[c.id]).map((m) => (m.me ? "Me:
 }
 
 // chromePage opens the front page of site in a real browser with a phone's
-// window, and decodes what it posts to /result into out.
-func chromePage(t *testing.T, site http.Handler, out any) {
+// window, or that of flags, and decodes what it posts to /result into out.
+func chromePage(t *testing.T, site http.Handler, out any, flags ...string) {
 	t.Helper()
 	chrome := ""
 	for _, n := range []string{"google-chrome", "chromium", "chromium-browser", "chrome"} {
@@ -78,7 +78,8 @@ func chromePage(t *testing.T, site http.Handler, out any) {
 		}
 	}))
 	defer srv.Close()
-	cmd := exec.Command(chrome, "--headless", "--no-sandbox", "--disable-gpu", "--disable-background-networking", "--window-size=500,800", "--lang=en", "--user-data-dir="+t.TempDir(), "--remote-debugging-port=0", srv.URL)
+	args := append([]string{"--headless", "--no-sandbox", "--disable-gpu", "--disable-background-networking", "--window-size=500,800", "--lang=en", "--user-data-dir=" + t.TempDir(), "--remote-debugging-port=0"}, flags...)
+	cmd := exec.Command(chrome, append(args, srv.URL)...)
 	cmd.WaitDelay = 5 * time.Second
 	if err := cmd.Start(); err != nil {
 		t.Skipf("Chrome doesn't run here: %v", err)

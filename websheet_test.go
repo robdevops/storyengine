@@ -140,6 +140,12 @@ $("#result").textContent = JSON.stringify(out);</script>`
 func TestWebSkinParts(t *testing.T) {
 	var parts map[string]string
 	webParts(t, []string{"const SKIN_PARTS = "}, `console.log(JSON.stringify(SKIN_PARTS));`, &parts)
+	var phone map[string]string
+	webParts(t, []string{"const PHONE_PARTS = "}, `console.log(JSON.stringify(PHONE_PARTS));`, &phone)
+	around, err := os.ReadFile("web/phone.html")
+	if err != nil {
+		t.Fatal(err)
+	}
 	doc, err := os.ReadFile("docs/FORMAT.md")
 	if err != nil {
 		t.Fatal(err)
@@ -153,8 +159,13 @@ func TestWebSkinParts(t *testing.T) {
 		}
 	}
 	for _, n := range said {
-		if parts[n] == "" {
+		if parts[n]+phone[n] == "" {
 			t.Errorf("the docs name .%s, not among the parts", n)
+		}
+	}
+	for n, sel := range phone {
+		if !slices.Contains(said, n) || !strings.Contains(string(around), `el("`+sel[1:]+`"`) {
+			t.Errorf("the docs lack .%s, or no phone has it", n)
 		}
 	}
 	b, err := os.ReadFile(filepath.Join("web", "player.html"))

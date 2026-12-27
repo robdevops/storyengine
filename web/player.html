@@ -21138,11 +21138,14 @@ function chatSkinRead(set, title, have) {
 const SKIN_PARTS = { story: "#cs", chats: "#csList", "chat-row": ".krow", chat: "#csChat", header: "#csChat>header", title: "#csTitle", search: "#csQ", filters: "#csTabs", people: "#csFaces", buttons: "#csBar", scroll: "#csLog", messages: "#csMsgs", turn: ".kg", "turn-body": ".kg>div",
   message: ".km,.ksys", name: ".km em", time: ".km time", photo: ".km.pic img,.km.pic video", face: ".kface", typing: ".km.typ", intro: ".kint", stamp: ".kat", sent: ".ksent", choices: "#csTray", question: ".kq", choice: ".kopt", answer: ".kown", wait: ".kwait", ending: ".kact",
   profile: ".kprof", "profile-photo": ".kbig", bio: ".kbio" };
+// The same for the phone around a hosted story on a wide screen (web/phone.html).
+const PHONE_PARTS = { phone: ".phcase", "phone-case": ".phback", "phone-screen": ".phglass", "phone-room": ".phroom" };
 /* A story's style sheet, css, put into the sheet out: only rules for the chats' screens, with no address but of a file in
    media, which file(name) gives. What is left out is told in the notes returned. Each rule is made anew: its selector
-   can choose only what is in #cs, and its declarations are set one by one, so none can end the rule it is in. */
-function skinSheet(css, out, file) {
-  const notes = new Set(), src = new CSSStyleSheet(), BASE = "#cs#cs#cs", quoted = /(?<mark>[\x22\x27])(?:\\[^]|(?!\k<mark>)[^\\])*\k<mark>/g, plain = (n) => n.trim().replace(/^[\x22\x27]|[\x22\x27]$/g, "");
+   can choose only what is in #cs, and its declarations are set one by one, so none can end the rule it is in.
+   With PHONE_PARTS and #ph it is the rules for the phone that are put there, and only those. */
+function skinSheet(css, out, file, parts = SKIN_PARTS, root = "#cs") {
+  const notes = new Set(), src = new CSSStyleSheet(), BASE = root.repeat(3), quoted = /(?<mark>[\x22\x27])(?:\\[^]|(?!\k<mark>)[^\\])*\k<mark>/g, plain = (n) => n.trim().replace(/^[\x22\x27]|[\x22\x27]$/g, "");
   // the parts of a text between marks that stand in no string or bracket; null if one is left open
   const split = (t, mark) => {
     const all = [""]; let deep = 0;
@@ -21172,9 +21175,10 @@ function skinSheet(css, out, file) {
     for (const p of ["animation-name", "font-family"]) { const v = to.getPropertyValue(p); if (v) to.setProperty(p, v.split(",").map(own).join(","), to.getPropertyPriority(p)); }
   };
   const choose = (sel) => {
+    if (/\.phone(?![\w])/.test(sel) !== (parts === PHONE_PARTS)) return ""; // (a rule for the other of the two)
     let no = ""; const l = (split(sel, ",") || []).map((s) => {
-      s = s.trim().replace(/"(?:\\[^]|[^"\\])*"|\\[^]|([.#])((?:[-\w]|[^\0-\x7f]|\\[^])+)/g, (x, dot, n) => { if (!dot) return x; if (dot === "." && Object.prototype.hasOwnProperty.call(SKIN_PARTS, n)) return n === "story" ? "\0" : `:where(${SKIN_PARTS[n]}):not(._)`; no = x; return x; });
-      return s.startsWith("\0") ? BASE + s.slice(1).replace(/\0/g, "#cs") : BASE + " " + s.replace(/\0/g, "#cs");
+      s = s.trim().replace(/"(?:\\[^]|[^"\\])*"|\\[^]|([.#])((?:[-\w]|[^\0-\x7f]|\\[^])+)/g, (x, dot, n) => { if (!dot) return x; if (dot === "." && Object.prototype.hasOwnProperty.call(parts, n)) return n === "story" ? "\0" : `:where(${parts[n]}):not(._)`; no = x; return x; });
+      return s.startsWith("\0") ? BASE + s.slice(1).replace(/\0/g, root) : BASE + " " + s.replace(/\0/g, root);
     });
     if (no) notes.add(`"${no}" is no part of the chats: ${sel.slice(0, 60)}`); return no ? "" : l.join(",");
   };
@@ -21253,12 +21257,14 @@ const CHATLOOK = (() => {
     for (const [k, v] of Object.entries(vars())) root.style.setProperty(k, v);
     for (const [k, v] of Object.entries(LOOK_VARS)) if (k !== v) root.style.setProperty("--" + k.replace(/[A-Z]/g, (x) => "-" + x.toLowerCase()), `var(--${v})`); // (their names for a style sheet)
     const o = M.look.own, log = !!o && o.layout === "log"; ID("csOut").hidden = !(o && (o.sheet || log)); if (root.classList.toggle("log", log) !== (M !== base)) { M = log ? thread(base) : base; if (open != null) open = log ? ALL : null; }
+    if (window.parent !== window) try { window.parent.campfireLook(M.look.id, vars(), dark); } catch (e) { /* no phone around this page (web/phone.html) */ }
     PANEL.draw();
   }
   async function ownSheet() { // the skin's style sheet
     if (ID("csSheetCss")) ID("csSheetCss").remove(); const e = document.head.appendChild(Object.assign(document.createElement("style"), { id: "csSheetCss" })), me = M, o = M.look.own;
+    let ph = null; if (window.parent !== window) try { ph = window.parent.campfireSheet(); } catch (e) { /* no phone around this page */ }
     if (!o || !o.sheet) return; const css = await (await M.blob(o.sheet)).text(); if (M !== me || M.look.own !== o || !e.sheet) return;
-    const notes = skinSheet(css, e.sheet, (n) => M.url(n, "picture") || M.url(n, "font")); if (told !== o) for (const n of notes.slice(0, 4)) toast(o.sheet + ": " + n, true); told = o; if (stick) ID("csLog").scrollTop = 1e9;
+    const file = (n) => M.url(n, "picture") || M.url(n, "font"), notes = skinSheet(css, e.sheet, file); if (ph && ph.sheet) skinSheet(css, ph.sheet, file, PHONE_PARTS, "#ph"); if (told !== o) for (const n of notes.slice(0, 4)) toast(o.sheet + ": " + n, true); told = o; if (stick) ID("csLog").scrollTop = 1e9;
   }
   async function ownFonts() { // the skin's, from the story's media
     for (const f of [...document.fonts]) if (/^"?ChatOwn/.test(f.family)) document.fonts.delete(f);
@@ -22345,6 +22351,7 @@ async function bootStory() {
     catch (e) { showStart(e.message, true); return; }
   }
 /* [STORY-ONLY
+  if (window.campfirePhone) return; // (this page is the phone around the player: web/phone.html)
   const tw = document.querySelector("tw-storydata"); if (tw) return twineBoot(tw);
   // a story.zip beside this page: that story, and then no other
   const own = /^http/.test(location.protocol) ? await fetch("story.zip").then((x) => (x.ok ? x.blob() : null)).catch(() => null) : null;
