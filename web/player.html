@@ -2642,11 +2642,19 @@ const TAB = Math.random().toString(36).slice(2);
 function tabTakes() { lsDel('tab:' + G.gameId); lsSet('tab:' + G.gameId, TAB); } // (first deleted, as full storage can refuse a write)
 function tabKeeps() { const t = lsGet('tab:' + G.gameId); return !t || t === TAB; }
 // Progress put in a database already open and done with at once, as the page can be going.
+// Browsers sometimes drop a write made while closing, so localStorage (synchronous) holds a copy until the database confirms it.
+let pageGoes = false;
+window.addEventListener('pagehide', () => { pageGoes = true; }); window.addEventListener('pageshow', () => { pageGoes = false; });
 function kvKeep(db, k, v, failed) {
   if (!tabKeeps()) return;
   const lost = () => { if (failed) failed(); unsaved(); };
-  try { const tx = db.transaction('kv', 'readwrite'); tx.onabort = lost; tx.objectStore('kv').put(v, k); if (tx.commit) tx.commit(); } catch (e) { lost(); }
+  if (pageGoes || document.hidden) { lsDel('late:' + k); try { lsSet('late:' + k, latePack(v)); } catch (e) { /* the database alone */ } }
+  try { const tx = db.transaction('kv', 'readwrite'); tx.onabort = lost; tx.oncomplete = () => lsDel('late:' + k); tx.objectStore('kv').put(v, k); if (tx.commit) tx.commit(); } catch (e) { lost(); }
 }
+const latePack = (v) => JSON.stringify(v, (_, x) => { if (!(x instanceof Uint8Array)) return x; let t = ''; for (let at = 0; at < x.length; at += 8192) t += String.fromCharCode(...x.subarray(at, at + 8192)); return { bytes64: btoa(t) }; });
+const lateUnpack = (t) => JSON.parse(t, (_, x) => (x && typeof x.bytes64 === 'string' ? Uint8Array.from(atob(x.bytes64), (c) => c.charCodeAt(0)) : x));
+// The progress kvKeep kept.
+async function kvKept(k) { const t = lsGet('late:' + k); if (t) { try { return lateUnpack(t); } catch (e) { /* the database's */ } } return kvGet(k); }
 function unsaved() { if (!G.saveWarned) { G.saveWarned = true; toast(chatSay('unsaved', 'This browser would not store the progress; it will be lost when the page is closed.')); } }
 
 /* ======================================================================
@@ -15815,7 +15823,7 @@ async function startNet(files, stored) {
   NET.files = files; NET.key = "net:" + id; NET.langs = netLangs(files); NET.tr = new Map(); NET.docs = null;
   try { NET.db = await openDb(); } catch (e) { NET.db = null; unsaved(); }
   let kept = null, trs = null; tabTakes();
-  if (NET.db) { try { kept = await kvGet(NET.key); trs = await kvGet(NET.key + ":fixes"); } catch (e) { /* a new game */ } }
+  if (NET.db) { try { kept = await kvKept(NET.key); trs = await kvGet(NET.key + ":fixes"); } catch (e) { /* a new game */ } }
   NET.fs = new Map(kept || []);
   for (const t of trs || []) { try { netAddFix(t); } catch (e) { toast(e.message); } }
   if (fixes.length) await netFixes(fixes);
@@ -17964,7 +17972,7 @@ async function startUni(files, stored) {
   if (!st.days && !(st.v >= UNI_READ)) await uniAgain(files, st, b);
   Object.assign(UC, { files, st, b, key: "uni:" + st.pkg, langs: uniLangs([...files.keys()]), lay: (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm], line: (s) => st.lines[s.cls + "|" + s.ns + "|" + s.asm] || [] });
   UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
-  G.langs = UC.langs; tabTakes(); let kept = null; try { UC.db = await openDb(); kept = await kvGet(UC.key); } catch (e) { /* told at the first save */ }
+  G.langs = UC.langs; tabTakes(); let kept = null; try { UC.db = await openDb(); kept = await kvKept(UC.key); } catch (e) { /* told at the first save */ }
   UC.print = uniPrint(st.game); await uniResume(kept);
   if (!stored) {
     try { await storeFiles(files); }

@@ -464,17 +464,33 @@ return out;`
 	}
 }
 
-// TestWebUniReload checks that an answer given in a Unity game just before
-// the page is reloaded is kept.
+// TestWebUniReload checks that a Unity game's last answer survives a reload,
+// even with the database write dropped while closing, and that the spare copy
+// is deleted once the database confirms.
 func TestWebUniReload(t *testing.T) {
-	const script = `
-if (sessionStorage.said) { await garden(); return [lines(), +sessionStorage.said]; }
+	for _, drop := range []string{"", "IDBObjectStore.prototype.put = function () { this.transaction.abort(); };"} {
+		script := `
+if (sessionStorage.said) { await garden(); const n = lines(); uniKeep(true); await sleep(5000); return [n, +sessionStorage.said, Object.keys(localStorage).filter((k) => /late:/.test(k)).length]; }
 await garden(); UC.S.long = Array(3e5).fill("Alice"); window.setTimeout = () => 0; // (no delayed save)
-for (let i = 0; i < 3; i++) come(); sessionStorage.said = lines(); location.reload(); await new Promise(() => {});`
-	var got []int
-	webPage(t, "", madeUni(t)+script, &got)
-	if len(got) != 2 || got[0] < got[1] || got[1] == 0 {
-		t.Errorf("lines kept, and there before the reload: %v", got)
+for (const _ of [1, 2, 3]) come(); sessionStorage.said = lines(); ` + drop + ` location.reload(); await new Promise(() => {});`
+		var got []int
+		webPage(t, "", madeUni(t)+script, &got)
+		if len(got) != 3 || got[0] < got[1] || got[1] == 0 || got[2] != 0 {
+			t.Errorf("dropping %q: lines after, lines before, spare copies: %v", drop, got)
+		}
+	}
+}
+
+// TestWebLateCopy checks that a game's files survive packing into
+// localStorage unchanged.
+func TestWebLateCopy(t *testing.T) {
+	var got []string
+	webPage(t, "", `
+const big = Uint8Array.from({ length: 70000 }, (_, at) => at * 7), fs = [["save", big], ["none", new Uint8Array(0)]];
+lsSet("late:net:x", latePack(fs)); const back = new Map(await kvKept("net:x"));
+return [String(back.get("save") instanceof Uint8Array && back.get("save").join() === big.join()), String(back.get("none").length), String(await kvKept("net:y"))];`, &got)
+	if want := []string{"true", "0", "undefined"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
 	}
 }
 
