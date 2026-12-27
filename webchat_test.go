@@ -935,7 +935,7 @@ func TestWebNumberFinite(t *testing.T) {
 // starterStory is the story docs/AUTHORS.md begins with.
 func starterStory(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile("starter/greenhouse_en.twee")
+	b, err := os.ReadFile("starter/base-camp_en.twee")
 	if err != nil {
 		t.Fatal(err)
 	}

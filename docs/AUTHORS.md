@@ -24,11 +24,11 @@ Pick one:
 
 - **Twine**, which shows a story as a map. Open
   [twinery.org](https://twinery.org) and choose *Use in your browser*, then
-  *Library → Import* and `greenhouse_en.twee`. Double-click a box to edit
+  *Library → Import* and `base-camp_en.twee`. Double-click a box to edit
   it. Add our story format too, as below.
-- **A text editor**, Notepad for one: open `greenhouse_en.twee`.
+- **A text editor**, Notepad for one: open `base-camp_en.twee`.
 - **[Inky](https://www.inklestudios.com/ink/)**, if you know ink: open
-  `greenhouse.ink`. See [In ink](#in-ink).
+  `base-camp.ink`. See [In ink](#in-ink).
 
 **Our format for Twine** colours a story's lines, has buttons that write them,
 and makes Twine's own *Play* button play them. Add it once: *Twine → Story
@@ -47,42 +47,42 @@ Each box of the map, a passage, holds lines like these:
 
 ```
 [chat Alice]
-Alice: There's a light on in the greenhouse. Is that you?
-Alice: [picture greenhouse.png: Look!]
+Alice: There's a light by the food tent. Is that you?
+Alice: [picture base-camp.png: Look!]
 [[It isn't me]]
-[[I'll look for the key|Key]]
+[[I'll find my torch|Torch]]
 ```
 
 - `Alice: …` is a message from Alice, and `Me: …` one from the reader.
 - A line in **single** square brackets does something: opens a chat, shows
   a picture, waits, ends the story.
 - A line in **double** square brackets is a choice. `[[It isn't me]]` leads
-  to the passage of that name; `[[I'll look for the key|Key]]` leads to
-  `Key`. In Twine, a new choice makes its passage by itself.
+  to the passage of that name; `[[I'll find my torch|Torch]]` leads to
+  `Torch`. In Twine, a new choice makes its passage by itself.
 
 The first line of a story is `[chat Alice]` or, for a group,
 `[group Neighbours: Alice, Bob]`.
 
 ## 3. Make it remember: IF
 
-The starter's two doors differ by what the reader did before:
+The starter's walk to the food tent differs by what the reader did before:
 
 ```
-:: Key
-[set has_key]
-Me: Found it, under the flowerpot.
+:: Torch
+[set has_torch]
+Me: Found it, in my left boot.
 ```
 
 ```
-:: Greenhouse
-[if has_key]
-Alice: Did the key fit?
+:: Food tent
+[if has_torch]
+Alice: Did the torch help?
 [else]
-Me: It's locked.
+Me: I tripped on a rope.
 [end if]
 ```
 
-`[set has_key]` remembers; the name is yours to pick, with no spaces. Each
+`[set has_torch]` remembers; the name is yours to pick, with no spaces. Each
 of these lines stands alone, and each `[if …]` ends with `[end if]`. Choices
 can be in there too. To count instead, `[set trust + 1]` and
 `[if trust > 2]`. The rest is in
@@ -92,7 +92,7 @@ can be in there too. To count instead, `[set trust + 1]` and
 
 In Twine, *Play* is enough while you write. To take the story out of it,
 use *Build → Export As Twee*, and put the file in the `starter`
-folder in place of `greenhouse_en.twee`. A text editor only needs to save.
+folder in place of `base-camp_en.twee`. A text editor only needs to save.
 
 Drop the folder on [the player](https://campfires.ink/play/) again. If a line looks misspelt, it says so:
 *Did you mean [picture …]?* Turn *Delays* off in its settings to test without
@@ -134,29 +134,29 @@ a tag at the top, like `# reminders: off`.
 The starter again, a little shorter, as you would write it in Inky. Its first lines have to say `format: chat`:
 
 ```
-# title: The greenhouse
+# title: Base camp
 # format: chat
 
-VAR has_key = false
+VAR has_torch = false
 
 [chat Alice]
-Alice: There's a light on in the greenhouse. Is that you?
-* [It isn't me] -> greenhouse
-* [I'll look for the key] -> key
+Alice: There's a light by the food tent. Is that you?
+* [It isn't me] -> food_tent
+* [I'll find my torch] -> torch
 
-== key
-~ has_key = true
-Me: Found it, under the flowerpot.
--> greenhouse
+== torch
+~ has_torch = true
+Me: Found it, in my left boot.
+-> food_tent
 
-== greenhouse
+== food_tent
 [wait 10s]
-{ has_key:
-    Alice: Did the key fit?
-    [ending The hedgehog]
+{ has_torch:
+    Alice: Did the torch help?
+    [ending The marmot]
 - else:
-    Me: It's locked.
-    [ending The locked door]
+    Me: I tripped on a rope.
+    [ending In the dark]
 }
 -> END
 ```

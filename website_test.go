@@ -48,7 +48,7 @@ func TestSite(t *testing.T) {
 	}
 
 	for name, want := range map[string][]string{
-		"starter": {"starter/greenhouse.ink", "starter/greenhouse_en.twee", "starter/media/greenhouse.png"},
+		"starter": {"starter/base-camp.ink", "starter/base-camp_en.twee", "starter/media/base-camp.png"},
 		"example": {"night-garden/night-garden_en.twee", "night-garden/night-garden_en.twee.fix.de.json", "night-garden/media/hedgehog.mp4"},
 	} {
 		z, err := zip.OpenReader(filepath.Join(out, name, "story.zip"))
@@ -83,7 +83,7 @@ func TestSite(t *testing.T) {
 	text += "[[Ring the bell|Hall]]\n\n:: Hall\nAlice: Here.\n[ending The hedgehog: You let it stay.]\n"
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"lines_en.twee": text})
-	pic, err := os.ReadFile("starter/media/greenhouse.png")
+	pic, err := os.ReadFile("starter/media/base-camp.png")
 	if err != nil {
 		t.Fatal(err)
 	}

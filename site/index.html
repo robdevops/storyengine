@@ -46,9 +46,12 @@ nav a:first-child{font-weight:800;font-size:20px;margin-right:auto;gap:9px}nav s
 .top{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:clamp(28px,6vw,96px);align-items:center;padding-block:clamp(18px,3vw,40px) 56px}
 .top .lead{color:#d5def3;font-size:20px;margin-top:18px}
 .hero :focus-visible{outline-color:#fff}
-@media(prefers-reduced-motion:no-preference){.glow{animation:glow 5s ease-in-out infinite}.spark{animation:spark 6s linear infinite}.spark:nth-child(2){animation-delay:-1.500s}.spark:nth-child(3){animation-delay:-3s}.spark:nth-child(4){animation-delay:-4.500s}}
+.f{transform-box:fill-box;transform-origin:50% 100%}
+@media(prefers-reduced-motion:no-preference){.f1{animation:sway 3.400s ease-in-out infinite}.f2{animation:sway 2.600s ease-in-out -1s infinite reverse}.f3{animation:sway 2.100s ease-in-out -.5s infinite}.steam{animation:steam 4s ease-in-out infinite}.glow{animation:glow 5s ease-in-out infinite}.spark{animation:spark 6s linear infinite}.spark:nth-child(2){animation-delay:-1.500s}.spark:nth-child(3){animation-delay:-3s}.spark:nth-child(4){animation-delay:-4.500s}}
+@keyframes sway{0%,100%{transform:none}30%{transform:scale(.97,1.050) skewX(2deg)}65%{transform:scale(1.030,.95) skewX(-2deg)}}
+@keyframes steam{0%,100%{opacity:.15}50%{opacity:.6}}
 @keyframes glow{0%,100%{opacity:.85}40%{opacity:1}65%{opacity:.9}80%{opacity:1}}
-@keyframes spark{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(16px,-75px)}}
+@keyframes spark{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(12px,-60px)}}
 .phone{background:#0a1022;border-radius:44px;padding:11px;box-shadow:0 0 0 2px #e79a5a99,0 0 70px #ff9d4a59}
 .phone iframe{display:block;width:100%;height:600px;border:0;border-radius:34px;background:light-dark(#dee5f2,#111728)}
 .cap{margin-top:16px;text-align:center;font-size:15px;color:#d5def3}
@@ -69,7 +72,7 @@ td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-c
 .docs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,72px);margin-top:26px!important}
 .docs li{border-top:1px solid var(--line);padding:15px 0}.docs a{font-weight:750;font-size:19px}.docs span{display:block;color:var(--soft)}
 footer{background:var(--night2);color:#c3cee8}footer.band{padding-block:36px}footer a{color:#fff}footer p+p{margin-top:8px}
-@media(max-width:940px){.fire{display:none}.top{grid-template-columns:minmax(0,1fr)}.phone{width:min(372px,100%);margin-inline:auto}.two{grid-template-columns:minmax(0,1fr)}.ways{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:940px){.fire{transform:translate(160px)}.cap{width:fit-content;margin-inline:auto;padding:4px 10px;border-radius:16px;background:#121b35b3;color:#fff}.top{padding-bottom:190px;grid-template-columns:minmax(0,1fr)}.phone{width:min(372px,100%);margin-inline:auto}.two{grid-template-columns:minmax(0,1fr)}.ways{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.out,.docs{grid-template-columns:minmax(0,1fr)}nav{gap:0 18px}nav a:last-child{display:none}nav a:first-child{width:100%}.two pre,pre{font-size:14px}td{display:block;border:0;padding:0}td:first-child{width:auto;border-top:1px solid var(--line);padding:12px 0 2px}td:last-child{padding-bottom:12px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -84,9 +87,20 @@ footer{background:var(--night2);color:#c3cee8}footer.band{padding-block:36px}foo
 <g fill="#1a274a"><path d="M60 700C78 620 92 560 100 500 108 560 124 620 142 700Z"/><path d="M130 710C146 650 156 610 162 560 170 610 182 650 198 710Z"/><path d="M1330 700C1350 620 1362 570 1370 505 1380 570 1394 620 1412 700Z"/></g>
 <path fill="#131d39" d="M0 706C240 664 420 700 640 690S1100 664 1440 700V760H0Z"/>
 <ellipse cx="620" cy="690" rx="760" ry="330" fill="url(#w)"/>
-<g class="fire"><ellipse class="glow" cx="560" cy="690" rx="300" ry="150" fill="url(#g)"/>
-<g fill="#ffc777"><circle class="spark" cx="548" cy="600" r="2.500"/><circle class="spark" cx="572" cy="606" r="2"/><circle class="spark" cx="560" cy="596" r="1.800"/><circle class="spark" cx="582" cy="600" r="2.200"/></g></g>
-<g class="fire" transform="translate(476 582) scale(1.550)"><path fill="#e8a33d" d="M55 27C58 38 73 44 73 58C73 69 65 75 54 75C43 75 35 69 35 58C35 51 39 47 42 41C44 45 46 46 48 46C50 40 51 34 55 27Z"/><path fill="#f7e3a1" d="M55 49C57 55 63 58 63 65C63 71 59 75 54 75C49 75 45 71 45 65C45 61 48 59 49 56C51 58 52 58 53 58C54 55 54 52 55 49Z"/><path stroke="#6d4526" stroke-width="6" stroke-linecap="round" d="M37 72L72 80M72 72L37 80"/></g>
+<g><path fill="#c8743a" d="M318 606 392 704H244Z"/><path fill="#ffc87a" d="M318 606 346 704H290Z"/><path fill="none" stroke="#2a2036" stroke-width="3" stroke-linejoin="round" d="M318 606 392 704H244ZM318 606V704"/></g>
+<g class="fire"><ellipse class="glow" cx="560" cy="690" rx="330" ry="175" fill="url(#g)"/>
+<g transform="translate(560 716)">
+<path stroke="#4a2f22" stroke-width="26" stroke-linecap="round" d="M-196 4H-118"/><path stroke="#6b4530" stroke-width="7" stroke-linecap="round" d="M-194-4H-122"/><ellipse cx="-112" cy="4" rx="8" ry="13" fill="#c99462"/><ellipse cx="-112" cy="4" rx="4" ry="7" fill="#a87447"/>
+<path fill="#b5452f" d="M-184-10H-146L-142 20C-154 24-172 24-186 19Z"/><path stroke="#f3cf95" stroke-width="3" fill="none" d="M-176-10-177 21M-154-10-151 21M-185 2-144 3M-186 12-143 13"/>
+<path fill="#5a3b2a" d="M118-6H158V18C146 23 130 23 118 18Z"/><ellipse cx="138" cy="-6" rx="20" ry="6" fill="#c99462"/><path fill="#e9eefb" d="M130-24H146V-9C146-5 130-5 130-9Z"/><path fill="none" stroke="#e9eefb" stroke-width="3" d="M146-20C154-21 154-11 146-12"/><path class="steam" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".5" d="M135-30C131-36 139-40 135-47M142-30C138-36 146-40 142-47"/>
+<ellipse cx="-52" cy="-2" rx="15" ry="9" fill="#5b4a52"/><ellipse cx="-22" cy="-8" rx="15" ry="8" fill="#5b4a52"/><ellipse cx="12" cy="-9" rx="15" ry="8" fill="#65525a"/><ellipse cx="44" cy="-4" rx="15" ry="9" fill="#5b4a52"/>
+<path stroke="#5f3b26" stroke-width="13" stroke-linecap="round" d="M-46 4 40-16M46 4-40-16"/><path stroke="#ff9a4a" stroke-width="4" stroke-linecap="round" d="M-20-3 22-13M20-3-22-13"/>
+<path class="f f1" fill="#ee7d35" d="M0 0C-44 0-56-30-48-56-44-70-34-76-32-94-20-86-16-76-16-66-8-82-6-104 4-124 10-100 34-84 36-62 40-68 42-74 42-82 54-62 56-40 50-26 44-8 24 0 0 0Z"/>
+<path class="f f2" fill="#ffb14a" d="M0 0C-30 0-38-20-32-40-28-52-18-58-14-74-6-64-4-58-4-50 4-60 6-72 10-82 16-64 30-52 32-34 34-12 20 0 0 0Z"/>
+<path class="f f3" fill="#ffe7a8" d="M0 0C-18 0-22-12-18-24-14-34-6-38-2-52 6-40 18-30 18-18 18-6 10 0 0 0Z"/>
+<ellipse cx="-70" cy="8" rx="16" ry="11" fill="#7d6466"/><ellipse cx="-40" cy="14" rx="18" ry="11" fill="#8c6f6c"/><ellipse cx="-4" cy="17" rx="19" ry="11" fill="#9a7a72"/><ellipse cx="33" cy="14" rx="18" ry="11" fill="#8c6f6c"/><ellipse cx="66" cy="8" rx="16" ry="11" fill="#7d6466"/>
+<g fill="#ffd08a"><circle class="spark" cx="-14" cy="-104" r="2.500"/><circle class="spark" cx="16" cy="-98" r="2"/><circle class="spark" cx="0" cy="-112" r="1.800"/><circle class="spark" cx="26" cy="-104" r="2.200"/></g>
+</g></g>
 </svg>
 <nav aria-label="Main">
 <a href="#top" id="top"><svg viewBox="24 26 60 60" aria-hidden="true"><path fill="#e8a33d" d="M55 27C58 38 73 44 73 58C73 69 65 75 54 75C43 75 35 69 35 58C35 51 39 47 42 41C44 45 46 46 48 46C50 40 51 34 55 27Z"/><path fill="#f7e3a1" d="M55 49C57 55 63 58 63 65C63 71 59 75 54 75C49 75 45 71 45 65C45 61 48 59 49 56C51 58 52 58 53 58C54 55 54 52 55 49Z"/><path stroke="#9b6b43" stroke-width="6" stroke-linecap="round" d="M37 72L72 80M72 72L37 80"/></svg>campfire engine</a>
@@ -100,7 +114,7 @@ footer{background:var(--night2);color:#c3cee8}footer.band{padding-block:36px}foo
 </div>
 <div>
 <div class="phone"><iframe src="starter/" title="The starter story, playing in campfire engine"></iframe></div>
-<p class="cap">The starter story, live. Open the chat and answer.</p>
+<p class="cap">The starter story, live. Open it and answer.</p>
 </div>
 </div>
 </header>
@@ -111,21 +125,21 @@ footer{background:var(--night2);color:#c3cee8}footer.band{padding-block:36px}foo
 <div class="two">
 <pre tabindex="0" aria-label="The start of the starter story"><i>:: Start</i>
 <b>[chat Alice]</b>
-Alice: There's a light on in the greenhouse. Is that you?
-Alice: <b>[picture greenhouse.png: Look!]</b>
+Alice: There's a light by the food tent. Is that you?
+Alice: <b>[picture base-camp.png: Look!]</b>
 <i>[[It isn't me]]</i>
-<i>[[I'll look for the key|Key]]</i>
+<i>[[I'll find my torch|Torch]]</i>
 
-<i>:: Key</i>
-<b>[set has_key]</b>
-Me: Found it, under the flowerpot.
-Alice: Good. Take the torch with you.
-<i>[[I'll go and see|Greenhouse]]</i>
-<i>[[I'm staying in bed|Bed]]</i></pre>
+<i>:: Torch</i>
+<b>[set has_torch]</b>
+Me: Found it, in my left boot.
+Alice: Good. Mind the guy ropes.
+<i>[[I'll go and see|Food tent]]</i>
+<i>[[I'm staying in my tent|Bed]]</i></pre>
 <dl>
 <div><dt>A name and a colon is a message</dt><dd><code>Me:</code> is the reader. Anyone else is a character.</dd></div>
 <div><dt>Single brackets do something</dt><dd>They open a chat, show a picture, wait, remember a fact or end the story.</dd></div>
-<div><dt>Double brackets are a choice</dt><dd><code>[[I'll look for the key|Key]]</code> shows the words before the bar and goes to the part named <code>Key</code>.</dd></div>
+<div><dt>Double brackets are a choice</dt><dd><code>[[I'll find my torch|Torch]]</code> shows the words before the bar and goes to the part named <code>Torch</code>.</dd></div>
 <div><dt>Two colons start a new part</dt><dd>Twine calls it a passage and shows each one as a box on a map.</dd></div>
 </dl>
 </div>
@@ -140,19 +154,19 @@ Alice: Good. Take the torch with you.
 <li>Open <a href="https://twinery.org">twinery.org</a> and choose <em>Use in your browser</em>.</li>
 <li>Under <em>Twine → Story Formats → Add</em>, give this address. Then choose <em>Use As Default Story Format</em>.
 <div class="copy"><code id="address">https://campfires.ink/campfire.js</code><button type="button" id="copy">Copy</button></div></li>
-<li><em>Library → Import</em>, and pick <code>greenhouse_en.twee</code>. Open it, and choose our format under <em>Story → Details</em>.</li>
+<li><em>Library → Import</em>, and pick <code>base-camp_en.twee</code>. Open it, and choose our format under <em>Story → Details</em>.</li>
 <li>Double-click a box and change a line. The buttons above it add choices, pictures and waits.</li>
 <li>Press <em>Build → Play</em>, and drop the <code>media</code> folder on the page that opens.</li>
 </ol></div>
 <div><h3>In a text editor</h3><p>Nothing to set up.</p>
 <ol>
-<li>Open <code>greenhouse_en.twee</code> in Notepad or any other.</li>
+<li>Open <code>base-camp_en.twee</code> in Notepad or any other.</li>
 <li>Change a line and save.</li>
 <li>Open <a href="play/">the player</a> and drop the whole folder on it. If a line looks misspelt, it tells you.</li>
 </ol></div>
 <div><h3>In ink</h3><p>If you already know it.</p>
 <ol>
-<li>Open <code>greenhouse.ink</code> in <a href="https://www.inklestudios.com/ink/">Inky</a>.</li>
+<li>Open <code>base-camp.ink</code> in <a href="https://www.inklestudios.com/ink/">Inky</a>.</li>
 <li>Change a line, then <em>File → Export to JSON</em>.</li>
 <li>Drop the <code>.json</code> file and the <code>media</code> folder together on <a href="play/">the player</a>.</li>
 </ol></div>

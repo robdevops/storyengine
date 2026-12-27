@@ -1,0 +1,44 @@
+:: StoryTitle
+Base camp
+
+:: StoryData
+{
+  "ifid": "6B1F0C52-3D0E-4C1B-9E57-2A7C41D8E903",
+  "start": "Start",
+  "zoom": 1
+}
+
+:: Start {"position":"300,100","size":"100,100"}
+[chat Alice]
+Alice: There's a light by the food tent. Is that you?
+Alice: [picture base-camp.png: Look!]
+[[It isn't me]]
+[[I'll find my torch|Torch]]
+
+:: It isn't me {"position":"200,250","size":"100,100"}
+Alice: Then who's eating our biscuits?
+[[I'll go and see|Food tent]]
+[[I'm staying in my tent|Bed]]
+
+:: Torch {"position":"400,250","size":"100,100"}
+[set has_torch]
+Me: Found it, in my left boot.
+Alice: Good. Mind the guy ropes.
+[[I'll go and see|Food tent]]
+[[I'm staying in my tent|Bed]]
+
+:: Food tent {"position":"300,400","size":"100,100"}
+[wait 10s]
+[if has_torch]
+Alice: Did the torch help?
+Me: Yes. It's a marmot, sitting on the lantern.
+[ending The marmot: You let it finish the biscuits.]
+[else]
+Alice: And?
+Me: I tripped on a rope. The light has gone out.
+[ending In the dark: You'll never know who it was.]
+[end if]
+
+:: Bed {"position":"500,400","size":"100,100"}
+Alice: Fine, but you owe the whole camp a breakfast.
+[ending Good night: In the morning, the biscuits were gone.]
