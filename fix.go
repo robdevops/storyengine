@@ -457,17 +457,18 @@ func planOne(fx fix, target, en wpDocs, seen map[string]bool) (*jfile, fixEdit, 
 	if !strings.EqualFold(fx.En, fingerprint(src)) {
 		return nil, fixEdit{}, fixChanged
 	}
-	jf, n := target.find(id, en)
+	at := id
+	if id.kind == idW {
+		if at.n, ok = lineIn(target.w, en.w, id); !ok {
+			return nil, fixEdit{}, fixOther
+		}
+	}
+	jf, n := target.find(at, en)
 	if n == nil {
 		if e, ok := target.addString(id, fx); ok {
 			return target.s, e, fixApplied
 		}
 		return nil, fixEdit{}, fixUnknown
-	}
-	if id.kind == idW && textEntries(target.w, id.key) != textEntries(en.w, id.key) {
-		// The language's lines don't line up with the English's in this
-		// waypoint: its Nth may be another line's.
-		return nil, fixEdit{}, fixOther
 	}
 	if id.kind != idW {
 		if fx.JS != nil || n.kind != chQuote {
@@ -664,23 +665,52 @@ func (d wpDocs) addString(id fixID, fx fix) (fixEdit, bool) {
 	return fixEdit{at, at, v}, true
 }
 
-// textEntries is how many "text" entries waypoint key of waypoints
-// file d has, -1 if d has no such waypoint.
-func textEntries(d *jfile, key string) int {
+// lineIn finds English "text" entry id.n of en, in waypoint id.key, in d:
+// its index there. It is false if the two waypoints don't line up, as the
+// Nth of one can be another's in the other. Where the entry counts differ,
+// only entries with code are counted: a bare ";" shows nothing. If d has
+// no such waypoint, id.n is returned, and find then finds nothing.
+func lineIn(d, en *jfile, id fixID) (int, bool) {
+	theirs, ours := textEntries(d, id.key), textEntries(en, id.key)
+	if theirs == nil || len(theirs) == len(ours) {
+		return id.n, true
+	}
+	if id.n >= len(ours) || !ours[id.n] {
+		return 0, false
+	}
+	said := func(es []bool) (at []int) {
+		for i, says := range es {
+			if says {
+				at = append(at, i)
+			}
+		}
+		return at
+	}
+	to, from := said(theirs), said(ours)
+	if len(to) != len(from) {
+		return 0, false
+	}
+	return to[slices.Index(from, id.n)], true
+}
+
+// textEntries is, for each "text" entry of waypoint key of waypoints
+// file d, whether it has any code; nil if d has no such waypoint.
+func textEntries(d *jfile, key string) []bool {
 	if d == nil {
-		return -1
+		return nil
 	}
 	es := d.get(d.root, key)
 	if es == nil || es.kind != chArray {
-		return -1
+		return nil
 	}
-	n := 0
+	says := []bool{}
 	for _, e := range es.kids {
 		if s, ok := d.str(d.get(e, "type")); ok && s == "text" {
-			n++
+			js := d.get(e, "js")
+			says = append(says, js == nil || strings.Trim(d.jsOf(js), "; \t\r\n") != "")
 		}
 	}
-	return n
+	return says
 }
 
 // find is the node of id's value in d: a text entry's js, an action's

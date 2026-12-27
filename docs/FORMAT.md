@@ -867,8 +867,9 @@ in a folder, not a zip, has none.
   - `W:WAYPOINT#N`, the Nth `text` entry of that waypoint, from 0,
     counting only its `text` entries. N counts in the English, and the
     fix goes to the language's Nth; where the language's waypoint has
-    another number of `text` entries than the English's, its lines may
-    not line up, and the fix is skipped;
+    another number of `text` entries than the English's, only
+    entries with code are counted (a bare `;` has none). Where those
+    counts differ too, the lines might not line up, and the fix is skipped;
   - `C:CATEGORY#I.FIELD`, the field, `title`, `short` or `full`, of the
     action at index I, from 0, of that category's `actions` in the
     *English* categories file. The language's action is the one with

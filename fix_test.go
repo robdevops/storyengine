@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -360,6 +362,60 @@ func TestFixMisaligned(t *testing.T) {
 	}
 	if out, _ := checkOut("-vv", dir); !strings.Contains(out, ": fixes cn: 2 applied, 2 skipped (0 changed source, 0 unknown id, 0 code mismatch, 2 other)\n") {
 		t.Errorf("check:\n%s", out)
+	}
+}
+
+// TestFixBlankLine: fixes apply on both sides of an entry without code
+// that only one language's waypoint has; a fix of that entry is skipped.
+func TestFixBlankLine(t *testing.T) {
+	const gate = `"Gate": [`
+	const blank = `
+	{"type": "text", "js": "\"%s\";"},
+	{"type": "text", "js": " ; "},`
+	const line = `
+	{"type": "text", "js": "\"%s\";"},`
+	en := fixWaypoints("Hello, Bob.", "Hi ", ", Bob here.", "At the gate.", "Bye")
+	cn := fixWaypoints("Halo Bob.", "Hai ", ", hier Bob.", "Am Tor.", "Tschau")
+	with := func(s, entries, text string) string {
+		return strings.Replace(s, gate, gate+fmt.Sprintf(entries, text), 1)
+	}
+	for _, c := range []struct {
+		name, en, cn string
+		after        int // the English number of the line after
+	}{
+		{"English", with(en, blank, "Before the gate."), with(cn, line, "Vor dem Tor."), 2},
+		{"the language", with(en, line, "Before the gate."), with(cn, blank, "Vor dem Tor."), 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "alice")
+			writeFiles(t, dir, map[string]string{"game.apk": apkOf(t, map[string]string{
+				"waypoints_en.json":  c.en,
+				"waypoints_cn.json":  c.cn,
+				"categories_en.json": fixCategoriesEn,
+				"categories_cn.json": fixCategoriesCn,
+				"strings_en.json":    `{"ui_ok": "Yes"}`,
+				"strings_cn.json":    `{"ui_ok": "Gut"}`,
+			})})
+			fixes := `[
+	{"id": "W:Gate#0", "en": "` + fp("Before the gate.") + `", "text": "Vorm alten Tor."},
+	{"id": "W:Gate#` + strconv.Itoa(c.after) + `", "en": "` + fp("At the gate.") + `", "text": "Am alten Tor."}`
+			want := ": fixes cn: 2 applied, 0 skipped "
+			if c.after == 2 {
+				fixes += `,
+	{"id": "W:Gate#1", "en": "` + fp(";") + `", "text": "Nichts."}`
+				want = ": fixes cn: 2 applied, 1 skipped (0 changed source, 0 unknown id, 0 code mismatch, 1 other)\n"
+			}
+			writeFix(t, filepath.Join(dir, "game.apk"), fixes+"]")
+			files, _ := cnFiles(t, dir)
+			w := files["waypoints"]
+			first, second := strings.Index(w, "Vorm alten Tor."), strings.Index(w, "Am alten Tor.")
+			if first < 0 || second < first || strings.Contains(w, "Vor dem Tor.") || strings.Contains(w, "Am Tor.") || strings.Contains(w, "Nichts.") {
+				t.Errorf("waypoints:\n%s", w)
+			}
+			if out, _ := checkOut("-vv", dir); !strings.Contains(out, want) {
+				t.Errorf("check:\n%s", out)
+			}
+		})
 	}
 }
 
