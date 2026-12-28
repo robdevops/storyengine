@@ -410,6 +410,8 @@ func (s *server) loadStories() error {
 		s.warnStoryAccess(err)
 		return err
 	}
+	newStoryZips()
+	defer oldStoryZips()
 	files := map[string]string{} // the file each id was taken from
 	scan := s.scanSteps(entries)
 	for _, e := range entries {

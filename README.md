@@ -514,6 +514,13 @@ like notes or a licence, is ignored, but any other `.txt` there is read
 as a story. The folder's name is the stories' id, so use letters,
 digits, `-` and `_`.
 
+The folder can also be one zip file, like the one a story's page on
+[campfires.ink](https://campfires.ink/stories/) offers: put `the-gate.zip` in the
+stories folder as it is, and its stories are named as those of a folder
+`stories/the-gate/` would be. The zip holds the story files, and a `media` folder
+with its pictures and sounds. A new version under the same name keeps the
+saves.
+
 **Moving story files into a folder.** If a story's files, say
 `Story_en.txt`, are in the stories folder itself, move them into a folder of their own, like `stories/mystory/`. Their ids
 change, from `story_en` to `mystory_en`, and saved progress moves with

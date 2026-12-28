@@ -109,7 +109,9 @@ func main() {
 			fmt.Println(msg)
 			return
 		case "playthrough":
-			os.Exit(playthrough(os.Args[2:], os.Stdout, os.Stderr))
+			code := playthrough(os.Args[2:], os.Stdout, os.Stderr)
+			dropStoryZips()
+			os.Exit(code)
 		case "help", "-h", "--help", "-help":
 			fmt.Print(helpText)
 			os.Exit(0)
@@ -121,7 +123,9 @@ func main() {
 			fmt.Println(err)
 		}
 		remote = r
-		os.Exit(checkFiles(os.Args[2:], os.Stdout))
+		code := checkFiles(os.Args[2:], os.Stdout)
+		dropStoryZips()
+		os.Exit(code)
 	}
 	if len(os.Args) > 1 && os.Args[1] == "fixstamp" {
 		os.Exit(fixStamp(os.Args[2:], os.Stdout))

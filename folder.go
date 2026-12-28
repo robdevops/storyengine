@@ -38,6 +38,7 @@ import (
 // variant is one language of a folder story: its id, and its files.
 type variant struct {
 	archive    string // package path for startup caching
+	zipped     string // the zip an author's story is unpacked from (storyzip.go), "" for others
 	id, title  string
 	waypoints  string              // "" for a Twee file's
 	categories string              // "" if it has none
@@ -109,6 +110,11 @@ func (v variant) file() string {
 // label is v's file as check names it: with its language, if it is
 // another language's file, translated.
 func (v variant) label() string {
+	if v.zipped != "" {
+		dir := filepath.Dir(v.file())
+		v.zipped, v.twee, v.inkOwn = "", strings.Replace(v.twee, dir, v.zipped, 1), strings.Replace(v.inkOwn, dir, v.zipped, 1)
+		return v.label()
+	}
 	if v.fix != nil && (v.fix.made || v.fix.base != "") {
 		return v.file() + " (" + v.fix.lang + ")"
 	}

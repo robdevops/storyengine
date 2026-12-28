@@ -118,6 +118,9 @@ func packagesIn(dir string, entries []os.DirEntry) []string {
 // app has its package id. A .txt file in it with no passage line is left
 // out without a note: packages ship such files.
 func scanPackage(pkg, name string, report ...func(error)) ([]variant, []string) {
+	if vs, notes := scanStoryZip(pkg, name); len(vs) > 0 || len(notes) > 0 { // an author's
+		return vs, notes
+	}
 	vs, notes, meta := packageStories(pkg, name, report...)
 	for i := range vs {
 		vs[i].archive = pkg
@@ -592,6 +595,9 @@ func packageVariants(path string) ([]variant, []string) {
 	}
 	if dir := filepath.Dir(path); isStoriesFolder(dir) {
 		return droppedVariants(dir, path)
+	}
+	if vs, notes := scanStoryZip(path, strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))); len(vs) > 0 {
+		return vs, notes
 	}
 	vs, notes := scanFolder(filepath.Dir(path))
 	in := filepath.Join(path, "assets") + string(filepath.Separator)

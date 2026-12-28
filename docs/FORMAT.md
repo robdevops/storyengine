@@ -562,6 +562,10 @@ packages, below).
   folder, below). Hidden files, like `._game.zip`, are not packages.
 - A package file can also go in the stories folder itself, with no
   folder of its own (below).
+- A `.zip` with a story file at its top, or in the one folder it holds,
+  and nothing of a game's package, is an author's own story, read as its
+  folder would be, `media` folder and all. It is unpacked into the
+  engine's cache, up to 2 GB.
 - A game for a computer made in Unity is a package too: its build, in
   the game folder or a folder of it, or a zip of the build (Stories in
   Unity builds, below).
