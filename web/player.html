@@ -21064,12 +21064,12 @@ const CHATS = (() => {
   const SETS = /^\$?([A-Za-z_][A-Za-z0-9_]*)\s*(.*)$/, SET_OP = /^(?:(to\b|==?)|([-+*\/])=?)\s*(.+)$/;
   const known = (text) => new Set(Array.from(text.matchAll(/\$([A-Za-z_][A-Za-z0-9_]*)|^[^\S\n]*\[(?:set|ask) ([A-Za-z_][A-Za-z0-9_]*)/gm), (m) => m[1] || m[2]));
   const wordOp = (w) => { w = w.toLowerCase(); return has(TWEE_WORDS, w) ? TWEE_WORDS[w] : ""; };
-  // the expression s, of names with no $, as a macro has it: a word after "is", "=" or "to" that is no variable known is its own text
+  // the expression s, of names with no $, as a macro has it: a word after "is", "=" or "to" that is no variable known is its own text; any space between words is a plain one
   function expr(s, vars, text) {
     let b = "", is = false, said = false;
     while (s) {
-      const c = s[0], w = /^[A-Za-z0-9_]*/.exec(s)[0];
-      if (c === " " || c === "\t") { b += c; s = s.slice(1); continue; }
+      const c = s[0], w = /^[\p{L}\p{M}\p{N}_]*/u.exec(s)[0];
+      if (/\s/.test(c)) { b += " "; s = s.slice(1); continue; }
       if (/["'\u201c\u201d]/.test(c)) {
         const plain = c === "\x22" || c === "\x27", shut = plain ? c : "\u201d", i = s.indexOf(shut, 1), q = plain ? c : "\x22";
         if (i < 0) return b + s;
@@ -21085,7 +21085,7 @@ const CHATS = (() => {
         const op = wordOp(w);
         if (op === "==" || op === "!=" || (op === "not" && is)) { b += w; is = op === "=="; text = true; said = false; continue; }
         if (op || /^[0-9]/.test(w) || s.trim().startsWith("(")) b += w; // an operator, a number, visited("gate")
-        else if (said) { b = b.replace(/[ \t]+$/, "").replace(/"$/, "") + " " + w + "\x22"; continue; }
+        else if (said) { b = b.replace(/ +$/, "").replace(/"$/, "") + " " + w + "\x22"; continue; }
         else if (text && !vars.has(w)) { b += "\x22" + w + "\x22"; is = text = false; said = true; continue; }
         else b += "$" + w;
       }
@@ -21723,7 +21723,10 @@ const CHATS = (() => {
         if (h) { foreign = true; say(l, "has (" + h[1] + ":), of Twine's story format Harlowe. Write [if key], [else], [end if] and [set key], each on a line of its own."); }
         if (!opens && /^\[\s*(?:chat|group)\b[^\[\]]*\]$/i.test(l)) { say(l, "isn't written like [chat Alice] or [group Neighbours: Alice, Bob], so it opens no chat."); said = -1e9; }
         if (/^[^:\[\]<>]{1,40}:\s+.+$/u.test(l)) said++;
-        for (const x of logic(l, vars).matchAll(/<<\s*(if|endif|\/if)\b/g)) { if (x[1] === "if") open++; else open--; }
+        const x = logic(l, vars);
+        for (const m of x.matchAll(/<<\s*(if|endif|\/if)\b/g)) { if (m[1] === "if") open++; else open--; }
+        const [name, rest] = chat && x !== l ? tweeMacroName(inner(inner(x))) : [""], set = name === "set";
+        if (set || name === "if" || name === "elseif") try { if (set) tweeSets(rest); else tweeCond(rest); } catch (e) { say(l, "isn't readable: the player " + (set ? "skips it" : "takes it as false") + ". Put words in double quotes, as in [if mood is \"very happy\"]."); }
       }
       end();
       if (!opens && said > 1) out.push("No line opens a chat. If this is to be a chat story, start it with a line like [chat Alice] or [group Neighbours: Alice, Bob].");
