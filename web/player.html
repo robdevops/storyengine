@@ -21485,22 +21485,23 @@ const CHATS = (() => {
     // replay plays a saved play's path again, on this build of the story or another: {st, t: its last turn, turns, exact}.
     // On another, a choice is found by its text, in its place or as the only one, or else by its place, and a checkpoint
     // gone back to by its label, or, of none such in the story (another language's), by its place; waits put in or taken out don't matter.
-    // old: a path possibly kept when single links were no buttons yet, but followed without a step. The reading that
-    // fits all its texts is used, buttons first; each hears which taps were put in.
+    // old: a path possibly kept when single links were no buttons yet, but followed without a step. If it comes to one,
+    // it is read both ways, and the reading that more of its texts fit is used; each hears which taps were put in.
     replay(seed, start, path, same, each, old) {
       let bare = false, words = false;
-      if (old) {
-        const ways = (same ? [true] : [true, false]).flatMap((w) => [[false, w], [true, w]]);
-        [bare, words] = ways.find(([b, w]) => this.walk(seed, start, path, same, null, b, w).exact) || [false, same];
+      const first = old && this.walk(seed, start, path, same);
+      if (first && (first.lone || !first.exact)) {
+        const [a, b] = [false, true].map((x) => this.walk(seed, start, path, same, null, x, same));
+        bare = a.exact === b.exact ? b.hits >= a.hits : b.exact; words = same;
       }
       return this.walk(seed, start, path, same, each, bare, words);
     }
-    // bare: links alone are followed by themselves; words: a choice is found by its text only.
+    // bare: links alone are followed by themselves; words: a choice is found by its text only. Of it, too: whether it came to a link alone, and how many texts fit.
     walk(seed, start, path, same, each, bare, words) {
-      let st = this.start(seed, start), t = this.play(st, {}), exact = true;
+      let st = this.start(seed, start), t = this.play(st, {}), exact = true, lone = false, hits = 0;
       if (each) each(t, null);
       const go = (step, put) => { t = this.play(st, step); if (each) each(t, step, put); };
-      const on = () => { for (let n = 0; n < BUDGET && bare && st.open && st.at.lone && st.at.lone(); n++) go({ c: 0 }, true); return t.on; };
+      const on = () => { for (let n = 0; n < BUDGET && st.open && st.at.lone && st.at.lone(); n++) { lone = true; if (!bare) break; go({ c: 0 }, true); } return t.on; };
       const reach = () => { for (let n = 0; n < BUDGET && on(); n++) go({ g: 1 }); return !t.on && t.end === null; };
       try {
         path.forEach((p, i) => {
@@ -21518,13 +21519,13 @@ const CHATS = (() => {
             if (!same && !reach()) { exact = false; return; }
             const open = st.open || [], i = same ? -1 : open.indexOf(p.t), here = i < 0 || open[p.c] === p.t, k = here ? p.c : i;
             const told = i < 0 ? !words || (same && open[p.c] === p.t) : here ? !p.o || p.o === open.length : !p.o && !open.includes(p.t, i + 1); // which of two alike it was
-            if (told && k < open.length) go({ c: k }); else exact = false;
+            if (told && k < open.length) { if (open[k] === p.t) hits++; go({ c: k }); } else exact = false;
           } else if (!same && !reach()) exact = false;
           else if (!st.ask) exact = false;
           else go({ a: p.a });
         });
       } catch (e) { exact = false; }
-      return { st, t, exact };
+      return { st, t, exact, lone, hits };
     }
   }
 
@@ -22629,8 +22630,8 @@ function csBegin(vars) {
 function csRestore(K) {
   const S = CS.S, same = K.digest === S.digest && K.lang === CS.code; if (K.v !== 1 || !Array.isArray(K.path)) return false;
   csClean(); let T = null; const flush = () => { if (T) { for (const e of T.events) csPut(e); if (T.wait !== null && T.on) csBack(T); } };
-  const own = {}; let put = 0; // (put: the taps not in the path, which move the numbers of the answers after them)
-  const r = S.replay(K.seed, K.start, K.path, same, (t, step, extra) => { flush(); if (step) { const w = !extra && "c" in step && K.own[CS.said - put]; if (w) own[CS.said] = w; if (extra) put++; csSaid(T, step, w); } T = t; csMark(t); }, !K.lone);
+  const own = {}; let put = 0; // (put: the taps not in the path, which move the numbers of the answers and messages after them)
+  const r = S.replay(K.seed, K.start, K.path, same, (t, step, extra) => { flush(); if (step) { const w = !extra && "c" in step && K.own[CS.said - put]; if (w) own[CS.said] = w; if (extra) { put++; if (K.read[T.chat] > (CS.log[T.chat] || []).length) K.read[T.chat]++; } csSaid(T, step, w); } T = t; csMark(t); }, !K.lone);
   if (!r.exact && !r.st.path.length) return false;
   CS.st = r.st; CS.T = r.t; CS.K = K; Object.assign(K, { digest: S.digest, lang: CS.code, path: r.st.path, own, lone: 1, n: r.exact ? Math.min(K.n, r.t.events.length) : r.t.events.length });
   if (!r.exact) { K.at = Date.now(); toast(word("changed"), true); }

@@ -690,7 +690,7 @@ prefs.sound = false; savePrefs(); return JSON.parse(lsGet("prefs"));`
 func TestWebLoneSaved(t *testing.T) {
 	const script = `
 const text = ":: StorySettings\nskip delays: on\n\n:: Start\n[chat Alice]\nAlice: Hello.\n[wait 1s]\n[[Go on|Two]]\n\n:: Two\nAlice: Which way?\n[wait 1s]\n[[Left|Shed]]\n[[Right|Pond]]\n\n:: Shed\nAlice: The shed.\n[[Knock|End]]\n[[Look in|Pond]]\n\n:: Pond\nAlice: The pond.\n\n:: End\nAlice: Nobody.\n", out = {};
-await story(text); const fresh = kept();
+await story(text); let fresh = kept();
 const open = async (name, path, more, now = text) => {
   CS.on = false; const K = { ...fresh, path, n: 9, own: {}, ...more }; if (!K.lone) delete K.lone; lsSet("play:" + CS.id, JSON.stringify(K)); await story(now);
   out[name] = said().join(" ") + (Object.keys(CS.K.own).length ? " " + JSON.stringify(CS.K.own) : "") + (CS.K.lone ? "" : " unmarked");
@@ -699,6 +699,9 @@ const old = [{ g: 2 }, { c: 0, t: "Left" }, { c: 1, t: "Look in" }], since = [{ 
 await open("old", old, { lone: 0, own: { 1: "Peek in" } }); await open("old, edited", old, { lone: 0 }, text.replace("Hello.", "Hello!"));
 await open("since", since, { lone: 0, own: { 1: "To the right" } }); await open("marked", since, {});
 await open("reworded", since, {}, text.replace("Go on", "Onward")); await open("reworded, unmarked", since, { lone: 0 }, text.replace("Go on", "Onward"));
+await open("answer reworded", old, { lone: 0 }, text.replace("Look in", "Peep in"));
+await open("read, list", old, { lone: 0, open: null, read: { Alice: 5 } }); out["read, list"] = String(CS.K.read.Alice);
+await story(text.replace("[[Go on|Two]]", "[[Two]]")); fresh = kept(); await open("none alone", [{ g: 2 }, { c: 0, t: "Lefts" }], { lone: 0 }, text.replace("[[Go on|Two]]", "[[Two]]"));
 return out;`
 	var got map[string]string
 	webPage(t, "", script, &got)
@@ -708,6 +711,9 @@ return out;`
 		"since":              `Hello. Me: Go on Which way? Me: To the right The pond. {"1":"To the right"}`,
 		"marked":             "Hello. Me: Go on Which way? Me: Right The pond.",
 		"reworded":           "Hello. Me: Onward Which way? Me: Right The pond.",
+		"answer reworded":    "Hello. Me: Go on Which way? Me: Left The shed. Me: Peep in The pond.",
+		"read, list":         "6",
+		"none alone":         "Hello. Which way? Me: Left The shed.",
 		"reworded, unmarked": "Hello. Me: Onward Which way? Me: Right The pond.",
 	}
 	for k, w := range want {
