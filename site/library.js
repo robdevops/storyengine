@@ -18,7 +18,7 @@ const library = (() => {
     const key = await apkbuild.signer(keyFile), text = JSON.stringify({ ...m, to: new URL(at).host, at: Date.now() });
     return send(`${at}/api/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...more, m: text, key: base(key.spki), sign: base(await key.sign(enc.encode(text))) }) });
   }
-  // story: {id (of an update), title, author, about, genre, tags: [], langs, files: [{name, data}], cover (a JPEG)}. With an Android
+  // story: {id (of an update), title, author, about, genre, tags: [], unlisted, support: {label, to}, langs, files: [{name, data}], cover (a JPEG)}. With an Android
   // app of it, zip and app as apkbuild.build gave them, in place of files.
   async function publish(at, keyFile, { files, zip = apkbuild.pack(files), cover, id, ...said }, more = {}) {
     const sum = await sha(zip);
@@ -27,8 +27,13 @@ const library = (() => {
   }
   // what a page's fields say, and the languages of the story's files (a story_LANG.twee says its own)
   const LANG = /_([a-z]{2,3}(?:-[a-z0-9]+)?)\.\w+$/i, tagsOf = (text) => text.split(","), langsOf = (files) => files.map((f) => (LANG.exec(f) || [])[1]).filter(Boolean);
+  // where the author takes donations: the two fields of a page, and filling them again for an update
+  const gifts = ($) => ({ label: $("supportLabel").value.trim(), to: $("support").value.trim() });
+  const setGifts = ($, was) => { const { label = "", to = "" } = was ? JSON.parse(was) : {}; $("support").value = to; $("supportLabel").value = label; $("gifts").open = !!to; };
+  // where readers find it, once it is out
+  const found = (r) => r.hidden ? "It is taken down for now: its link works once the site's owner has looked at it." : r.unlisted ? "It is unlisted: only people with the link can find it." : r.listed ? "It is in the list of stories too." : "It joins the list of stories here once it has been looked at.";
   const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? "Adult (18+)" : name(g), g)); };
   const fingerprint = async (keyFile) => sha((await apkbuild.signer(keyFile)).spki);
-  return { call, publish, fingerprint, GENRES, name, tagsOf, langsOf, fillGenres };
+  return { call, publish, fingerprint, GENRES, name, tagsOf, langsOf, gifts, setGifts, found, fillGenres };
 })();
 if (typeof module !== "undefined") module.exports = library; // (for the test)

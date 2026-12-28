@@ -9,7 +9,7 @@
      GET  /.well-known/assetlinks.json  tells Android which app opens the links
      GET  /open.js         the script of a story's page (library/open.js)
      GET  /app/SHA.apk     a ready-made app of the site's, which that script puts a story in
-     GET  /api/stories     the index: the stories the owner approved
+     GET  /api/stories     the index: the stories in the list, but for those their authors keep out of it (unlisted)
      POST /api/publish     a new story or an update, signed: answers {id}, and then takes
      PUT  /api/upload/ID   its zip, whose SHA-256 was in what was signed
      POST /api/author      an author's own: "mine", "delete"
@@ -102,7 +102,7 @@ async function countAddress(req, env, what, most) {
   await count(env, at, what, most); if (near !== at) await count(env, near, what + " near", 3 * most);
 }
 const keyRow = async (env, key) => (await env.DB.prepare("SELECT blocked, trusted FROM keys WHERE key = ?").bind(key).first()) || { blocked: 0, trusted: 0 };
-const story = (env, id) => env.DB.prepare("SELECT id, key, status, listed, title, author, about, langs, genre, tags, sha, file, size, changed, signed, app, cover IS NOT NULL AS pic FROM stories WHERE id = ?").bind(id).first();
+const story = (env, id) => env.DB.prepare("SELECT id, key, status, listed, title, author, about, langs, genre, tags, sha, file, size, changed, signed, app, unlisted, support, cover IS NOT NULL AS pic FROM stories WHERE id = ?").bind(id).first();
 
 // The Android app an author made of the story on the site (site/apk.js). Only what a reader's browser needs to make the same
 // one is kept: its name and number, which ready-made app it was made from, and its author's signature. No app is taken in.
@@ -111,6 +111,17 @@ function appOf(a) {
   if (typeof id !== "string" || id.length > 100 || !/^story(\.[a-z][a-z0-9]*){2}$/.test(id) || line(name, 50) !== name || !name || !Number.isSafeInteger(version) || version < 1 || version > 2e9
     || !/^\w{0,30}$/.test(skin) || !/^[0-9a-f]{64}$/.test(base) || typeof block !== "string" || block.length > 8e3 || !atobSafe(block).endsWith("APK Sig Block 42")) refuse(400, "The app can't be used. Make it once more.");
   return JSON.stringify({ id, name, version, skin, base, block });
+}
+// Where an author takes donations: an https link, or anything else (a wallet's address, say), only shown to be copied.
+function supportOf(x) {
+  const { label, to } = x && typeof x === "object" ? x : {}, name = line(label, 40);
+  let at = line(to, 400); if (!at && !name) return null;
+  if (!at) refuse(400, "The donations have a label, but no link or wallet.");
+  if (/^(www\.[\w-]+(\.[\w-]+)+|[\w-]+(\.[\w-]+)+\/)\S*$/.test(at)) at = "https://" + at;
+  if (/^https?:/i.test(at)) { const u = URL.canParse(at) ? new URL(at) : null; if (!u || u.protocol !== "https:" || u.username || u.password) refuse(400, "The donation link must be a whole one that begins with https://"); at = u.href; }
+  else if (!name) refuse(400, "Name the kind of wallet in the label, so that nobody sends the wrong money.");
+  if (at.length > 300) refuse(400, "The donation link or wallet is too long."); // (never cut short: money would go astray)
+  return JSON.stringify({ label: name, to: at });
 }
 const atobSafe = (s) => { try { return atob(s); } catch (e) { return ""; } };
 // The ready-made app it was made from, fetched from the site itself: every build of the site can have another (its sum in the address keeps an older one, cached on the way, out).
@@ -138,7 +149,7 @@ async function publish(req, env) {
     cover = unbase(String(more.cover || ""));
     if (cover.length > COVER || await sha(cover) !== m.cover || !(cover[0] === 0xff && cover[1] === 0xd8 && cover[2] === 0xff)) refuse(400, "The picture can't be used.");
   }
-  const app = m.app == null ? null : appOf(m.app);
+  const app = m.app == null ? null : appOf(m.app), support = supportOf(m.support);
   let old = m.id == null ? null : await story(env, String(m.id));
   if (m.id != null && (!old || old.key !== key || old.status === "deleted")) refuse(403, "This key has no such story.");
   // a new story can have the address of one that its author deleted, or never got to upload
@@ -154,7 +165,7 @@ async function publish(req, env) {
   const id = old ? old.id : await freeId(title, (x) => story(env, x)), todo = [];
   if (old) todo.push(env.DB.prepare("UPDATE stories SET signed = ?2, status = CASE status WHEN 'deleted' THEN 'wait' ELSE status END WHERE id = ?1 AND signed < ?2").bind(id, m.at));
   else todo.push(env.DB.prepare("INSERT INTO stories (id, key, status, made, changed, signed) VALUES (?1, ?2, 'wait', ?3, ?3, ?3)").bind(id, key, m.at));
-  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags, cover, app) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, m.genre, tags, cover, app));
+  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags, cover, app, unlisted, support) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, m.genre, tags, cover, app, m.unlisted === true ? 1 : 0, support));
   try { await env.DB.batch(todo); } catch (e) { if (/UNIQUE/.test(e.message)) refuse(409, "This was sent already."); throw e; }
   return { id };
 }
@@ -168,25 +179,27 @@ async function upload(req, env, id) {
   const at = `${id}/${up.signed}`;
   try { await env.FILES.put(at, req.body, { sha256: up.sha, httpMetadata: { contentType: "application/zip" } }); } catch (e) { console.log("upload: " + e.message); refuse(400, "The upload was damaged on its way. Publish once more."); }
   const old = await story(env, id), trusted = old ? (await keyRow(env, old.key)).trusted : 0;
-  // an update leaves the index until the owner has seen it, unless they trust this author
+  // an update leaves the index until the owner has seen it, unless they trust this author. With AUTO_APPROVE it stays, and
+  // a new story joins at once, both as ones the owner hasn't seen (2); what was taken down (-1) stays out, deleted and sent again too
   const [r] = await env.DB.batch([
-    env.DB.prepare(`UPDATE stories SET file = ?3, status = CASE status WHEN 'wait' THEN 'live' ELSE status END, listed = CASE WHEN ?5 = 1 THEN listed ELSE 0 END, changed = ?4,
-      (sha, size, title, author, about, langs, genre, tags, app, cover) = (SELECT sha, size, title, author, about, langs, genre, tags, app, COALESCE(cover, stories.cover) FROM uploads WHERE id = ?1)
-      WHERE id = ?1 AND status <> 'deleted' AND EXISTS (SELECT 1 FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3)`).bind(id, up.sha, up.signed, Date.now(), trusted),
+    env.DB.prepare(`UPDATE stories SET file = ?3, status = CASE status WHEN 'wait' THEN 'live' ELSE status END, listed = CASE WHEN ?5 = 1 AND listed > 0 THEN listed WHEN ?6 = 1 AND (listed > 0 OR status = 'wait' AND listed = 0) THEN 2 ELSE MIN(listed, 0) END, changed = ?4,
+      (sha, size, title, author, about, langs, genre, tags, app, unlisted, support, cover) = (SELECT sha, size, title, author, about, langs, genre, tags, app, unlisted, support, COALESCE(cover, stories.cover) FROM uploads WHERE id = ?1)
+      WHERE id = ?1 AND status <> 'deleted' AND EXISTS (SELECT 1 FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3)`).bind(id, up.sha, up.signed, Date.now(), trusted, env.AUTO_APPROVE === "yes" ? 1 : 0),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3").bind(id, up.sha, up.signed),
   ]);
   const now = await story(env, id);
   if (!now || now.file !== up.signed) await env.FILES.delete(at);
   if (!r.meta.changes) refuse(409, "The story was changed meanwhile. Publish again.");
   if (old.file && old.file !== now.file) await env.FILES.delete(`${id}/${old.file}`);
-  return { id, listed: !!now.listed };
+  const live = now.status === "live";
+  return { id, listed: live && now.listed > 0 && !now.unlisted, unlisted: !!now.unlisted, ...(!live && { hidden: true }) };
 }
 
-async function erase(env, s) {
+async function erase(env, s, down = false) {
   // the row stays, so that the address is never another author's
   const [had, sent] = await env.DB.batch([
     env.DB.prepare("SELECT file FROM stories WHERE id = ?").bind(s.id), env.DB.prepare("SELECT signed AS file FROM uploads WHERE id = ?").bind(s.id),
-    env.DB.prepare("UPDATE stories SET status = 'deleted', listed = 0, title = '', author = '', about = '', langs = '', genre = '', tags = '', sha = '', file = 0, size = 0, cover = NULL, app = NULL WHERE id = ?").bind(s.id),
+    env.DB.prepare("UPDATE stories SET status = 'deleted', listed = CASE WHEN ?2 = 1 OR listed < 0 THEN -1 ELSE 0 END, title = '', author = '', about = '', langs = '', genre = '', tags = '', sha = '', file = 0, size = 0, cover = NULL, app = NULL, unlisted = 0, support = NULL WHERE id = ?1").bind(s.id, down ? 1 : 0),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(s.id), env.DB.prepare("DELETE FROM reports WHERE id = ?").bind(s.id)]);
   await env.FILES.delete([...had.results, ...sent.results].map((x) => `${s.id}/${x.file}`));
 }
@@ -194,7 +207,7 @@ async function erase(env, s) {
 async function author(req, env) {
   const { m, key } = await signed(req, env);
   await countAddress(req, env, "author", LIMITS.author);
-  if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, changed, json_extract(app, '$.id') AS app FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
+  if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, json_extract(app, '$.id') AS app FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
   if (m.do !== "delete") refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
   if (!s || s.key !== key || s.status === "deleted") refuse(403, "This key has no such story.");
@@ -202,14 +215,14 @@ async function author(req, env) {
   return {};
 }
 
-const LISTS = { "new": "status = 'live' AND listed = 0", reported: "status <> 'deleted' AND EXISTS (SELECT 1 FROM reports r WHERE r.id = s.id)", hidden: "status = 'hidden'", listed: "status = 'live' AND listed = 1" };
+const LISTS = { "new": "status = 'live' AND listed <> 1", reported: "status <> 'deleted' AND EXISTS (SELECT 1 FROM reports r WHERE r.id = s.id)", hidden: "status = 'hidden'", listed: "status = 'live' AND listed > 0" };
 async function admin(req, env) {
   const { m, key } = await signed(req, env);
   if (!env.ADMIN_KEY || key !== env.ADMIN_KEY) refuse(403, "This isn't the owner's key.");
   const run = (sql, ...with_) => env.DB.prepare(sql).bind(...with_).run();
   if (m.do === "list") {
     if (!Object.hasOwn(LISTS, m.what)) refuse(400, "No such list.");
-    const { results } = await env.DB.prepare(`SELECT s.id, s.key, status, listed, title, author, about, langs, genre, tags, size, changed, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.blocked, 0) AS blocked,
+    const { results } = await env.DB.prepare(`SELECT s.id, s.key, status, listed, unlisted, support, title, author, about, langs, genre, tags, size, changed, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.blocked, 0) AS blocked,
       (SELECT json_group_array(json_object('reason', reason, 'words', words, 'at', at)) FROM reports r WHERE r.id = s.id) AS reports
       FROM stories s LEFT JOIN keys k ON k.key = s.key WHERE ${LISTS[m.what]} AND changed < ? ORDER BY changed DESC LIMIT 100`).bind(Number.isSafeInteger(m.before) ? m.before : 9e15).all();
     const { n } = await env.DB.prepare("SELECT COALESCE(SUM(size), 0) AS n FROM stories").first();
@@ -225,14 +238,14 @@ async function admin(req, env) {
     if (!r.meta.changes) refuse(409, "The author has just changed this story. Load the list again.");
     await run("DELETE FROM reports WHERE id = ?", s.id);
   }
-  else if (m.do === "unlist") { await run("UPDATE stories SET status = 'live', listed = 0 WHERE id = ? AND status IN ('live', 'hidden')", s.id); await run("DELETE FROM reports WHERE id = ?", s.id); }
-  else if (m.do === "hide") await run("UPDATE stories SET status = 'hidden', listed = 0 WHERE id = ? AND status IN ('live', 'hidden')", s.id);
+  else if (m.do === "unlist") { await run("UPDATE stories SET status = 'live', listed = -1 WHERE id = ? AND status IN ('live', 'hidden')", s.id); await run("DELETE FROM reports WHERE id = ?", s.id); }
+  else if (m.do === "hide") await run("UPDATE stories SET status = 'hidden', listed = -1 WHERE id = ? AND status IN ('live', 'hidden')", s.id);
   else if (m.do === "adult") await run("UPDATE stories SET genre = 'adult' WHERE id = ?", s.id);
-  else if (m.do === "delete") await erase(env, s);
+  else if (m.do === "delete") await erase(env, s, true);
   else if (m.do === "trust") await trust("trusted", 1);
   else if (m.do === "untrust") await trust("trusted", 0);
   else if (m.do === "unblock") await trust("blocked", 0);
-  else if (m.do === "block") { await trust("blocked", 1); await run("DELETE FROM uploads WHERE id IN (SELECT id FROM stories WHERE key = ?)", s.key); await run("UPDATE stories SET status = 'hidden', listed = 0 WHERE key = ? AND status = 'live'", s.key); }
+  else if (m.do === "block") { await trust("blocked", 1); await run("DELETE FROM uploads WHERE id IN (SELECT id FROM stories WHERE key = ?)", s.key); await run("UPDATE stories SET status = 'hidden', listed = -1 WHERE key = ? AND status = 'live'", s.key); }
   else refuse(400, "No such thing to do.");
   await caches.default.delete(new URL("/api/stories", req.url).href);
   return {};
@@ -241,7 +254,7 @@ async function admin(req, env) {
 async function index(req, env, ctx) {
   const at = new URL("/api/stories", req.url).href, kept = await caches.default.match(at);
   if (kept) return kept;
-  const { results } = await env.DB.prepare("SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE listed = 1 AND status = 'live' ORDER BY changed DESC LIMIT 1000").all();
+  const { results } = await env.DB.prepare("SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE listed > 0 AND unlisted = 0 AND status = 'live' ORDER BY changed DESC LIMIT 1000").all();
   const r = new Response(JSON.stringify({ stories: results }), { headers: { ...SAFE, "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=60" } });
   ctx.waitUntil(caches.default.put(at, r.clone()));
   return r;
@@ -250,7 +263,7 @@ async function index(req, env, ctx) {
 // A story's own page, where its link leads: what it is, and the ways to play it.
 const APP = "https://localhost";
 function landing(req, env, url, s, id) {
-  const site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || `A chat story by ${s.author}`), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null;
+  const site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || `A chat story by ${s.author}`), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null, give = s.support ? JSON.parse(s.support) : null, pay = give && give.to.startsWith("https://") ? new URL(give.to) : null;
   // on Android the campfire engine app can open the story itself; without it, this page comes back with ?app=none
   const engine = "https://github.com/robdevops/storyengine/releases/tag/nightly-android", none = url.searchParams.get("app") === "none";
   const ours = !/Android/.test(agent) ? "" : none ? `<li><div><h2>The campfire engine app didn't open</h2><p>It isn't on this phone, or it is an old version. Install the newest one, then open this page again.</p></div><a class="btn" href="${engine}">Get campfire engine</a></li>`
@@ -270,7 +283,7 @@ main{max-width:46rem;margin:0 auto;padding:28px 20px 60px}h2{font-size:20px;line
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border:0;border-radius:23px;font:700 16px Fig,system-ui,sans-serif;text-decoration:none;cursor:pointer;background:var(--ink);color:light-dark(#fff,#121b35)}
 .btn[disabled]{opacity:.6;cursor:default}.play{background:#ff8f3f;color:#26120a;font-size:19px;min-height:58px;padding:0 34px;border-radius:29px;margin-top:26px}
 .ways{list-style:none;padding:0;border-top:1px solid var(--line)}.ways li{padding:22px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center}.ways p{color:var(--soft);font-size:16px;margin-top:4px}
-.said{grid-area:auto/1/auto/-1}.said:empty{display:none}.foot{margin-top:26px;color:var(--soft);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 22px}[hidden]{display:none!important}
+code{font:15px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;color:var(--ink)}.said{grid-area:auto/1/auto/-1}.said:empty{display:none}.foot{margin-top:26px;color:var(--soft);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 22px}[hidden]{display:none!important}
 @media(max-width:560px){.story img{width:104px;height:104px;border-radius:20px}.story{gap:16px}.play{width:100%}.ways li{grid-template-columns:minmax(0,1fr);justify-items:start}.ways .btn{margin-top:8px}}</style></head>
 <body><header><p class="site"><a href="${site}/">${FLAME}campfires</a></p>
 <div class="story${s.pic ? "" : " bare"}">${s.pic ? '<img src="cover" alt="" width="148" height="148">' : ""}<div><h1>${t}</h1><p class="by">by ${esc(s.author)}</p></div></div>
@@ -279,9 +292,10 @@ ${s.about ? `<p class="about">${esc(s.about)}</p>` : ""}<p class="tags">${[genre
 <main><ul class="ways">
 ${app ? `<li id="app" data-app="${esc(JSON.stringify(app))}" data-file="${nameOf(app.name) || "app"}"><div><h2>Get it as an Android app</h2><p>For Android 8 or later. It plays without a connection, and tells you when a message comes.</p></div><button class="btn" id="get" type="button">Get the app</button><p class="said" id="said" role="status"></p></li>` : ""}
 ${ours}<li><div><h2>Download it for your own player</h2><p>The story as a .zip. Open it in the <a href="${engine}">campfire engine app</a> on Android, or put it in the stories folder of your <a href="https://github.com/robdevops/storyengine#readme">storyengine bot</a>.</p></div><a class="btn" href="story.zip" download>Download the .zip</a></li>
+${give ? `<li id="support"><div><h2>Support the author</h2><p>${pay ? `${give.label ? esc(give.label) + ", at" : "At"} <b>${esc(pay.host)}</b>` : `${esc(give.label)}:<br><code id="wallet">${esc(give.to)}</code>`}</p><p>It goes to the author. campfires has no part in it.</p></div>${pay ? `<a class="btn" href="${esc(pay.href)}" target="_blank" rel="noopener noreferrer nofollow ugc">Donate</a>` : '<button class="btn" id="copy" type="button">Copy</button>'}</li>` : ""}
 </ul>
 <p class="foot"><a href="${site}/stories/">More stories</a><a href="${site}/publish/">Publish your own</a><a href="report">Report this story</a></p></main>
-${app ? '<script src="/open.js"></script>' : ""}</body></html>`;
+${app || (give && !pay) ? '<script src="/open.js"></script>' : ""}</body></html>`;
   return new Response(body, { headers: { ...SAFE, "x-frame-options": "DENY", "content-type": "text/html; charset=utf-8", vary: "user-agent", "cache-control": "private, no-cache",
     "content-security-policy": `default-src 'none'; script-src ${url.origin}/open.js; style-src 'unsafe-inline'; img-src 'self' data:; font-src ${env.SITE}; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` } });
 }
@@ -294,7 +308,7 @@ async function report(req, env, s) {
     await countAddress(req, env, "report", LIMITS.report);
     await env.DB.prepare("INSERT OR IGNORE INTO reports VALUES (?, ?, ?, ?, ?)").bind(s.id, from, reason, line(f.get("words"), 500), Date.now()).run();
     // hidden till the owner looks, unless they have approved this very version
-    await env.DB.prepare("UPDATE stories SET status = 'hidden' WHERE id = ?1 AND status = 'live' AND listed = 0 AND (SELECT COUNT(*) FROM reports WHERE id = ?1) >= ?2").bind(s.id, HIDE).run();
+    await env.DB.prepare("UPDATE stories SET status = 'hidden', listed = -1 WHERE id = ?1 AND status = 'live' AND listed <> 1 AND (SELECT COUNT(*) FROM reports WHERE id = ?1) >= ?2").bind(s.id, HIDE).run();
     return page(200, "Your report is sent", "<p>The owner of this site will look at it.</p>");
   }
   return page(200, "Report this story", `<p>${esc(s.title)}, by ${esc(s.author)}</p><form method="post">${Object.entries(REASONS).map(([k, t]) => `<label><input type="radio" name="reason" value="${k}" required> ${esc(t)}</label>`).join("")}<label>Anything else we should know?<textarea name="words" maxlength="500"></textarea></label><button>Send</button></form>`);

@@ -47,10 +47,18 @@ change or delete it. The owner's page is the same with the owner's key.
 Keys are RSA of 3072 bits, made by the browser's own generator; the first ones,
 of 2048 bits, still work.
 
-- A new story can be played by anyone who has its link. It joins the list
-  once the owner has approved it. An update leaves the list until the owner
-  has seen it, unless they trust its author.
+- A new story can be played by anyone who has its link. For now it joins the
+  list at once, and an update stays there (`AUTO_APPROVE` in `wrangler.jsonc`).
+  Without that, a story joins the list only once the owner has approved it, and
+  an update leaves it until the owner has seen it, unless they trust its author.
+  Either way the owner's page shows what they haven't looked at under *New*, and
+  a story they took down or out of the list stays out, even if its author deletes
+  it and publishes it again under that title.
+- A story its author ticked *Unlisted* for is never in the list, approved or not.
 - Three reports hide a story the owner hasn't approved, until they look.
+- An author can add a link or a wallet's address for donations, with a label. The
+  story's page shows it under *Support the author*: an `https` link with the name of the site it
+  leads to, anything else as text to copy.
 - One story is up to 25 MB, and the library stops taking stories at 9 GB,
   below the 10 GB that R2 keeps for nothing. An address can publish 10 times
   a day, and everyone but trusted authors together 100 times.
@@ -89,5 +97,7 @@ npm run deploy
 
 `.github/workflows/nightly.yml` builds the site with
 `LIBRARY=https://stories.campfires.ink`. Without `LIBRARY` the site has no trace of the library. After a change to the player or the Worker,
-`npm run deploy` again. A database made before stories had apps needs the
-`ALTER TABLE` lines at the top of `schema.sql` first.
+`npm run deploy` again. An older database needs the `ALTER TABLE` lines at the top
+of `schema.sql` that it hasn't had yet, before the Worker is deployed, and the
+Worker comes before a site that sends it anything new: an older Worker ignores
+what it doesn't know.

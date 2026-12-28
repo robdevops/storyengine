@@ -11,6 +11,7 @@
   "durable_objects": { "bindings": [{ "name": "BELLS", "class_name": "Bell" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Bell"] }],
   "triggers": { "crons": ["17 16 * * *"] },
-  "vars": { "SITE": "https://campfires.ink" },
+  // AUTO_APPROVE "yes": a new story joins the list at once, before the owner has seen it. Without it, only once they approve it
+  "vars": { "SITE": "https://campfires.ink", "AUTO_APPROVE": "yes" },
   "observability": { "enabled": false }
 }

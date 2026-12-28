@@ -1,8 +1,13 @@
 /* A published story's page (landing in library/worker.js): makes the Android app its author made, here in the reader's
-   browser, from the ready-made app, the story's zip and the author's signature. After site/apk.js and site/oneskin.js. */
+   browser, from the ready-made app, the story's zip and the author's signature. It also copies the address of an author's wallet. After site/apk.js and site/oneskin.js. */
 "use strict";
 (() => {
-  const at = document.getElementById("app"), get = document.getElementById("get"), said = document.getElementById("said"), app = JSON.parse(at.dataset.app);
+  const copy = document.getElementById("copy"), wallet = document.getElementById("wallet");
+  if (copy) copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(wallet.textContent); copy.textContent = "Copied"; } catch (e) { getSelection().selectAllChildren(wallet); } });
+})();
+(() => {
+  const at = document.getElementById("app"); if (!at) return;
+  const get = document.getElementById("get"), said = document.getElementById("said"), app = JSON.parse(at.dataset.app);
   const fetched = async (url) => { const r = await fetch(url).catch(() => null); if (!r || !r.ok) throw new Error("It couldn't be downloaded. Check your connection, then press the button once more."); return new Uint8Array(await r.arrayBuffer()); };
   let made = ""; // the app's address, once it is made
   get.addEventListener("click", async () => {

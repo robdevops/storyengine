@@ -277,8 +277,14 @@ get the app there as well.
 
 The key file is how the page knows the story is yours, so keep it safe and
 private: an update or a removal asks for it. An update keeps the link, even
-under a new title. Once it has been looked at, the
-story is listed under [Stories](https://campfires.ink/stories/) too.
+under a new title. The story is also listed under
+[Stories](https://campfires.ink/stories/), unless you tick *Unlisted*: then only
+people with the link can find it. To change that, publish an update.
+
+Under *Accept donations* there is room for a link (your page on a donation site, say) or a
+wallet's address, and a label that says what it is. The story's page then
+shows it under *Support the author*. Check the address twice: money sent to a
+wrong one can't be brought back.
 
 ## Put it online
 

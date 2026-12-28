@@ -181,6 +181,60 @@ test("genre, tags, and stories for adults", async (t) => {
   assert.equal((await (await L.go(at + "story.json")).json()).adult, true); // (the app asks by itself)
 });
 
+test("an unlisted story", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const list = async () => (await (await L.go(`${AT}/api/stories`)).json()).stories.map((s) => s.id);
+  const approve = async (id) => { const s = (await admin({ do: "list", what: "new" })).stories.find((x) => x.id === id); await admin({ do: "approve", id, changed: s.changed }); return s; };
+  const first = await library.publish(AT, alice, story({ said: { unlisted: true } })), { id } = first;
+  assert.deepEqual(first, { id: "the-gate", listed: false, unlisted: true });
+  assert.equal((await library.call(AT, "author", alice, { do: "mine" })).stories[0].unlisted, 1);
+  assert.equal((await approve(id)).unlisted, 1); assert.deepEqual(await list(), []); // (the owner has seen it, and it stays out)
+  assert.equal((await L.go(`${AT}/${id}/`)).status, 200);
+  await admin({ do: "trust", id });
+  assert.deepEqual(await library.publish(AT, alice, { ...story(), id }), { id, listed: true, unlisted: false });
+  assert.deepEqual(await library.publish(AT, alice, { ...story({ said: { unlisted: "yes" } }), id }), { id, listed: true, unlisted: false }); // (only a true one counts)
+  assert.deepEqual(await library.publish(AT, alice, { ...story({ said: { unlisted: true } }), id }), { id, listed: false, unlisted: true });
+});
+
+test("stories listed without waiting for the owner", async (t) => {
+  const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose());
+  const list = async () => { await L.mf.getCaches().then((c) => c.default.delete(`${AT}/api/stories`)); return (await (await L.go(`${AT}/api/stories`)).json()).stories.map((s) => s.id); };
+  const fresh = async () => (await admin({ do: "list", what: "new" })).stories, report = async (n) => { L.from(n); await L.go(`${AT}/${id}/report`, { method: "POST", body: "reason=harm", headers: { origin: AT, "content-type": "application/x-www-form-urlencoded" } }); L.from(1); };
+  const { id, listed } = await library.publish(AT, alice, story()); assert.equal(listed, true); assert.deepEqual(await list(), [id]);
+  // the owner still finds it under New, till they approve it; an update goes back there, and stays in the list
+  const [seen] = await fresh(); assert.equal(seen.listed, 2); await admin({ do: "approve", id, changed: seen.changed }); assert.deepEqual(await fresh(), []);
+  assert.equal((await library.publish(AT, alice, { ...story(), id })).listed, true); assert.equal((await fresh())[0].id, id);
+  // three reports hide one the owner hasn't seen, and an update doesn't bring it back
+  for (const n of [11, 12, 13]) await report(n);
+  assert.deepEqual(await list(), []); assert.deepEqual(await library.publish(AT, alice, { ...story(), id }), { id, listed: false, unlisted: false, hidden: true }); assert.deepEqual(await list(), []);
+  // what the owner took out stays out, even an update of a trusted author's
+  await admin({ do: "unlist", id }); assert.equal((await library.publish(AT, alice, { ...story(), id })).listed, false);
+  // nor does deleting it and publishing it once more bring it back, whoever deleted it; approving it does
+  const again = async () => assert.deepEqual(await library.publish(AT, alice, story()), { id, listed: false, unlisted: false });
+  await library.call(AT, "author", alice, { do: "delete", id }); await again(); await admin({ do: "approve", id, changed: (await fresh())[0].changed }); assert.deepEqual(await list(), [id]);
+  await admin({ do: "delete", id }); await again(); assert.deepEqual(await list(), []);
+  await admin({ do: "trust", id }); assert.equal((await library.publish(AT, alice, { ...story(), id })).listed, false); assert.deepEqual(await list(), []);
+  const own = (await library.publish(AT, bob, story({ said: { title: "Loud" } }))).id; await library.call(AT, "author", bob, { do: "delete", id: own }); assert.equal((await library.publish(AT, bob, story({ said: { title: "Loud" } }))).listed, true); // (never taken down)
+  await library.call(AT, "author", bob, { do: "delete", id: own });
+  assert.deepEqual(await library.publish(AT, bob, story({ said: { title: "Quiet", unlisted: true } })), { id: "quiet", listed: false, unlisted: true }); assert.deepEqual(await list(), []);
+});
+
+test("donations", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const put = async (support, id) => library.publish(AT, alice, { ...story({ said: { support } }), id }), { id } = await put({ label: "", to: "" });
+  const page = async () => { const r = await L.go(`${AT}/${id}/`); return r.text(); }, kept = async () => (await library.call(AT, "author", alice, { do: "mine" })).stories[0].support;
+  assert.equal(await kept(), null); assert.ok(!(await page()).includes("Support the author"));
+  await put({ label: "<b>Tips", to: "pay.example/alice?a=1&b=2" }, id);
+  assert.deepEqual(JSON.parse(await kept()), { label: "<b>Tips", to: "https://pay.example/alice?a=1&b=2" });
+  let html = await page(); assert.match(html, /Support the author/); assert.match(html, /<b>pay\.example<\/b>/); assert.match(html, /href="https:\/\/pay\.example\/alice\?a=1&#38;b=2"[^>]*rel="noopener/); assert.ok(!html.includes("<b>Tips") && !html.includes("/open.js\"></script>"));
+  L.from(2); await put({ label: "Made-up coin", to: 'abc"><script>123' }, id); html = await page();
+  assert.match(html, /Made-up coin:<br><code id="wallet">abc&#34;&#62;&#60;script&#62;123<\/code>/); assert.match(html, /id="copy"/); assert.ok(html.includes('<script src="/open.js">'));
+  await put({ label: "Odd", to: "javascript:alert(1)" }, id); assert.ok(!(await page()).includes('href="javascript'));
+  for (const [x, re] of [[{ label: "Coin", to: "" }, /no link or wallet/], [{ to: "abc123" }, /the kind of wallet/], [{ label: "a", to: "http://pay.example/" }, /https/], [{ label: "a", to: "https://bank.example@pay.example/" }, /https/], [{ label: "a", to: "x".repeat(301) }, /too long/], [{ label: "a", to: "https://pay.example/" + "é".repeat(60) }, /too long/]]) await assert.rejects(put(x, id), says(re));
+  await put(undefined, id); assert.equal(await kept(), null);
+  L.from(3); await put({ label: "Coin", to: "abc" }, id); await library.call(AT, "author", alice, { do: "delete", id }); assert.equal((await L.row(id)).support, null);
+});
+
 test("the daily cleaning", async (t) => {
   const L = await open({ vars: { SWEEP_ALL: "yes" } }); t.after(() => L.mf.dispose());
   await library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", genre: "drama", sha: "a".repeat(64), size: 100 });

@@ -58,10 +58,18 @@
 <label class="field" for="tags">Tags, with commas between them: up to 10 words that readers can search for. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="icon"><img id="coverNow" alt="The picture"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a picture</label></span><span class="soft">Any square picture. It is optional: an update then keeps the one it has.</span></div>
+<details id="gifts" class="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
+<p class="soft">Shown on the story's page under <em>Support the author</em>. Anyone can see it. The money never passes through campfires.</p>
+<label class="field" for="support">A link, or a wallet's address</label>
+<input type="text" id="support" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
+<label class="field" for="supportLabel">Label: the site's name, or the kind of wallet and its network</label>
+<input type="text" id="supportLabel" maxlength="40" autocomplete="off">
+</details>
 <div class="said bad" id="coverSaid" role="status"></div></li>
 
 <li><h2 style="font-size:26px">Publish it</h2>
 <fieldset><legend hidden>Before you publish</legend>
+<div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it.</span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
 <label class="way"><input type="checkbox" id="own"><span>I made this story, or have the right to publish all that is in it: words, pictures and sounds.</span></label>
 <label class="way"><input type="checkbox" id="rules"><span>It keeps to <a href="#what">the rules</a>.</span></label></fieldset>
 <p style="margin-top:18px"><button type="button" class="big" id="publish" disabled>Publish</button></p>
@@ -111,7 +119,7 @@ const changed = () => { $("done").hidden = true; say("made", ""); ready(); };
 /* the key file, and the stories published with it */
 async function mine(pick = "") {
   now.mine = (await library.call(AT, "author", now.key, { do: "mine" })).stories;
-  const box = $("which"), legend = box.querySelector("legend"); box.replaceChildren(legend); box.hidden = !now.mine.length;
+  const had = target(), box = $("which"), legend = box.querySelector("legend"); box.replaceChildren(legend); box.hidden = !now.mine.length;
   if (now.mine.length) for (const s of [{ id: "", title: "A new story" }, ...now.mine]) {
     const row = document.createElement("div"), label = document.createElement("label"), radio = document.createElement("input"), text = document.createElement("span");
     row.className = "mine"; label.className = "way"; radio.type = "radio"; radio.name = "which"; radio.value = s.id; radio.checked = s.id === pick; radio.addEventListener("change", chosen);
@@ -119,11 +127,12 @@ async function mine(pick = "") {
     if (s.id) { const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = "Delete"; b.setAttribute("aria-label", "Delete " + s.title); b.addEventListener("click", () => remove(s)); row.append(b); }
     box.append(row);
   }
+  if (had && !pick) { $("unlisted").checked = false; library.setGifts($, null); } // (they were the other story's)
   appNote(); ready();
 }
 // an update without its app: the link would give an app of the version before
 const appNote = () => say("hasApp", (now.mine.find((x) => x.id === target()) || {}).app ? "Readers can get this story as an Android app now. Published from here, its link stops offering the app. To keep it, make the update on the Android app page and publish it from there." : "", [], true);
-function chosen() { const s = now.mine.find((x) => x.id === target()); if (s) { for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("title").dataset.from = ""; } appNote(); changed(); }
+function chosen() { const s = now.mine.find((x) => x.id === target()); if (s) { for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); library.setGifts($, s.support); $("title").dataset.from = ""; } $("unlisted").checked = !!(s && s.unlisted); appNote(); changed(); }
 async function remove(s) {
   if (await choose(`Delete ${s.title}? Its link stops working for everyone. This can't be undone.`, [{ label: "Keep it", value: false }, { label: "Delete it", value: true }]) !== true) return;
   try { await library.call(AT, "author", now.key, { do: "delete", id: s.id }); await mine(); changed(); say("keySaid", `${s.title} is deleted.`); } catch (e) { say("keySaid", e.message, [], true); }
@@ -158,7 +167,7 @@ $("cover").addEventListener("change", async (e) => {
 });
 $("title").addEventListener("input", () => { $("title").dataset.from = ""; });
 library.fillGenres($("genre"));
-for (const id of ["title", "about", "author", "genre", "tags", "own", "rules"]) $(id).addEventListener("input", changed);
+for (const id of ["title", "about", "author", "genre", "tags", "unlisted", "support", "supportLabel", "own", "rules"]) $(id).addEventListener("input", changed);
 
 const setStory = takeStory(() => { now.story = null; changed(); }, async (s) => {
   if (s) {
@@ -170,13 +179,13 @@ const setStory = takeStory(() => { now.story = null; changed(); }, async (s) => 
 });
 
 $("publish").addEventListener("click", async () => {
-  const id = target(), said = { title: $("title").value.trim(), author: $("author").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: library.tagsOf($("tags").value) };
+  const id = target(), said = { title: $("title").value.trim(), author: $("author").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: library.tagsOf($("tags").value), unlisted: $("unlisted").checked, support: library.gifts($) };
   now.busy = true; changed(); say("made", "Publishing …");
   try {
     const files = []; for (const f of now.story) files.push({ name: f.name, data: await bytes(f.blob) });
     const r = await library.publish(AT, now.key, { ...said, langs: library.langsOf(now.told.map((t) => t.file)), files, id: id || undefined, cover: now.cover }), link = new URL(`../stories/${r.id}`, location.href).href;
     say("made", ""); $("doneTitle").textContent = id ? "The update is out" : "Your story is out"; $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link;
-    $("doneSaid").textContent = r.listed ? "Whoever opens the link can play it there or download it as a .zip. It is in the list of stories too." : "Whoever opens the link can play it there or download it as a .zip. It joins the list of stories here once it has been looked at.";
+    $("doneSaid").textContent = (r.hidden ? "" : "Whoever opens the link can play it there or download it as a .zip. ") + library.found(r);
     $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" }); $("copy").textContent = "Copy the link";
     await mine(r.id).catch(() => {}); // (so that the next press updates this story)
   } catch (e) { say("made", e.message || String(e), [], true); }
