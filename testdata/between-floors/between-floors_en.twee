@@ -3,7 +3,6 @@ Between floors
 
 :: StoryData
 {
-  "ifid": "91BD9175-552B-430B-9640-27B23C9F2BC1",
   "format": "Campfire",
   "format-version": "1.0.0",
   "start": "Start"

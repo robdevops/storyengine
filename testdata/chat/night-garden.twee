@@ -3,7 +3,6 @@ Night garden
 
 :: StoryData
 {
-  "ifid": "81E2CAD3-19B7-426C-A152-2FD18C1D41FA",
   "format": "Campfire",
   "format-version": "1.0.0",
   "start": "Start"

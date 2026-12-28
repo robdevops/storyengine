@@ -3,7 +3,6 @@ Base camp
 
 :: StoryData
 {
-  "ifid": "6B1F0C52-3D0E-4C1B-9E57-2A7C41D8E903",
   "format": "Campfire",
   "format-version": "1.0.0",
   "start": "Start",
