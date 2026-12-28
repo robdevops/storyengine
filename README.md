@@ -50,7 +50,6 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 /story profile Alice show a contact's picture, status and what they gave you
 /story evidence      list what you've been given, the latest 40 (all with "all")
 /story evidence 3    show one of those again, by its number
-/story status        show a parser game's status line
 /story stop          stop the story (also /story end, /story cancel, /story quit)
 /pick b              choose option b
 ```
@@ -275,56 +274,12 @@ Android package or in a folder, can be made slim with `storyengine slim` ([Slim
 packages](docs/FORMAT.md#slim-packages)).
 
 Being looked at, not started: games built with XNA (`.xnb` content),
-parser games, and other Unity games that keep their story in a node
-graph of their own.
+and other Unity games that keep their story in a node graph of their
+own.
 
 A story in any format plays the same way: as if written in Twee, so
 endings, rewinds and checkpoints work alike. A short sample,
 [`stories/relay.twee`](stories/relay.twee), comes with it.
-
-### interactive fiction (IF)
-
-Put your own Glulx (`.ulx`) or Z-code (`.z1` through `.z8`) file in the
-stories directory. Blorb containers for either format work too.
-The library lists both under **interactive fiction (IF)** and uses the
-Blorb title when available. Start a game with `/story`, then type
-commands in the DM. For a single-key prompt, type the key or reply `enter`.
-Commands typed while the game is still answering wait their turn and
-go to it in the order typed. Commands still waiting when the bot stops
-are sent once it starts again.
-
-Type `status`, or send `/story status`, to see the game's status line
-as it was last shown. The game is not sent the command. With no parser
-game on, `/story status` says there's no status line, unless a story is
-called `status`, which it starts.
-
-The chat keeps the game's place after every command, so the game's own
-`save` and `restore` are not needed: they get a note saying so. Any
-other file the game asks for, such as a transcript, is refused.
-
-On the bot host, use interpreters built with
-[RemGlk](https://github.com/erkyrath/remglk). For Glulx, install
-[Glulxe](https://github.com/erkyrath/glulxe) as `glulxe-remglk` or set
-`STORY_GLULXE` to its path. For Z-code, install
-[Bocfel](https://www.bocfel.org/) as `bocfel-remglk` or set
-`STORY_BOCFEL` to its path in the add-on environment. Both need their
-autosave support, which recent builds with RemGlk have.
-This integration supports text and keyboard input.
-
-Each command runs the interpreter once. It picks the game up from its
-autosave, kept in the `interactive` folder in `STORY_STATE_DIR`, one
-folder for each game being played, and saves it again. The folder goes
-when the game is stopped or replaced. A game begun before autosaves
-replays its saved commands once, with the fixed random seed it was
-played with, then goes on from an autosave. If the game's file changes
-so its autosave can't be restored, each command fails and the play is
-kept. Put the old file back to go on, or `/story restart` to start
-again. Graphics, audio, and file prompts are outside the text-mode
-integration.
-
-If the interpreter fails, the player is told it isn't working, not that
-the game's file has a mistake. What it wrote to stderr goes in the log,
-with the game's and the save folder's paths left out.
 
 ## Quick start
 

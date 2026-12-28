@@ -85,8 +85,6 @@ type server struct {
 	stopped      bool                   // no more timers once the session ends
 	asking       map[string]bool        // chats whose typed answer the model is reading
 	asks         sync.WaitGroup         // the model's readings of typed answers under way, their saves included
-	ifBusy       map[string]bool        // parser games' autosave folders whose game is answering a command
-	ifTurns      sync.WaitGroup         // those commands under way, their saves included
 	pictures     map[string]addon.Image // by story and file; empty Data records a failed read
 	pictureOrder []string               // least recently used first
 	pictureBytes int                    // total encoded attachment bytes
@@ -252,7 +250,7 @@ func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, erro
 		loaded: make(chan struct{}),
 		cfg:    cfg, clock: clk,
 		doc:     state.Open(cfg.StateDir, "story"),
-		stories: map[string]*story.Story{}, asking: map[string]bool{}, ifBusy: map[string]bool{},
+		stories: map[string]*story.Story{}, asking: map[string]bool{},
 		chats:  map[string]*chat{},
 		timers: map[string]stopper{}, flushers: map[string]stopper{},
 		handoffs:   map[string]*handoff{},
@@ -378,12 +376,6 @@ func (s *server) finish(st saved) {
 		}
 	}
 	s.unbuildLocked()
-	for id, c := range s.chats { // parser game commands still waiting, sent now as no turn runs
-		if c.Play != nil {
-			s.ifNextLocked(id, c.Play)
-		}
-	}
-	s.sweepIFLocked()
 	s.mu.Unlock()
 	s.log.Printf("started: %d stories, %d playthroughs, %d ops held", len(s.stories), n, len(outbox))
 	s.log.Log("notice", fmt.Sprintf("ready: %d stories, %d playthroughs, in %s", len(s.stories), n, time.Since(began).Round(100*time.Millisecond)))
@@ -416,15 +408,6 @@ func (s *server) loadStories() error {
 	scan := s.scanSteps(entries)
 	for _, e := range entries {
 		ext := filepath.Ext(e.Name())
-		if !e.IsDir() && isIF(ext) {
-			scan.next(e.Name())
-			id := cutID(cleanID(strings.TrimSuffix(e.Name(), ext)))
-			s.loadOne(files, e.Name(), id, func() read {
-				st, err := readIF(filepath.Join(s.cfg.StoryDir, e.Name()), id)
-				return read{st: st, err: err}
-			})
-			continue
-		}
 		if e.IsDir() || ext != ".twee" && ext != ".txt" && ext != ".tw" {
 			continue
 		}
@@ -585,7 +568,7 @@ func (s *server) scanSteps(entries []os.DirEntry) *scanCount {
 	}
 	for _, e := range entries {
 		ext := filepath.Ext(e.Name())
-		if e.IsDir() || isIF(ext) || ext == ".twee" || ext == ".txt" || ext == ".tw" || isPackage(e.Name()) {
+		if e.IsDir() || ext == ".twee" || ext == ".txt" || ext == ".tw" || isPackage(e.Name()) {
 			c.total++
 		}
 	}
@@ -1644,7 +1627,7 @@ func (s *server) toolList() []addon.Tool {
 	bot := []string{"bot"}
 	args := json.RawMessage(`{"type":"object","properties":{"args":{"type":"string"}}}`)
 	return []addon.Tool{
-		{Name: storyTool, Description: "/story: list the stories, or start, resume, stop, restart or reset one, show its map, contacts or evidence, or show a parser game's status line.", Schema: args, Visibility: bot, Call: s.storyCommand},
+		{Name: storyTool, Description: "/story: list the stories, or start, resume, stop, restart or reset one, or show its map, contacts or evidence.", Schema: args, Visibility: bot, Call: s.storyCommand},
 		{Name: pickTool, Description: "/pick a: choose what happens next.", Schema: args, Visibility: bot, Call: s.pickCommand},
 		{Name: pressTool, Description: "A press of a choice's buttons.", Schema: json.RawMessage(`{"type":"object","properties":{"press":{"type":"string"}},"required":["press"]}`), Visibility: bot, Call: s.press},
 		{Name: replyTool, Description: "A typed answer to the story: the model decides which choice it picks.", Schema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`), Visibility: bot, Call: s.reply},

@@ -35,13 +35,11 @@ type Story struct {
 	// Drafts says the story's lines edit messages already posted
 	// (Result's Drafts), with struck-through words: it plays only where
 	// the chat's network can do both.
-	Drafts  bool
-	IFPath  string   // external program played through RemGlk
-	IFZCode bool     // choose the Z-machine interpreter
-	Title   string   // from the StoryTitle passage, or the caller's name, without a build stamp (Unstamped)
-	Start   string   // the passage played first: Start, else the first
-	Init    *Passage // StoryInit, run once before Start, if there is one
-	Busy    *Passage // StoryBusy: posted at each delay of 30s or more, if there is one
+	Drafts bool
+	Title  string   // from the StoryTitle passage, or the caller's name, without a build stamp (Unstamped)
+	Start  string   // the passage played first: Start, else the first
+	Init   *Passage // StoryInit, run once before Start, if there is one
+	Busy   *Passage // StoryBusy: posted at each delay of 30s or more, if there is one
 	// BusyLong is StoryBusyLong: posted in place of Busy at a delay of an
 	// hour or more, if there is one.
 	BusyLong *Passage

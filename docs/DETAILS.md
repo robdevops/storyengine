@@ -879,9 +879,6 @@ where the play is in the story is the engine's.
     play's, checkpoint's and question's state, kept once by its key in
     the chat's table of states, and the lists of checkpoints its
     questions had reached, kept once each;
-  - for a parser game, the name of its autosave folder, in the
-    `interactive` folder in `STORY_STATE_DIR`, the commands typed
-    while the game was answering, and its status line as last shown;
   - its tokens for signalbot's rate, as of when they were counted and
     when they last filled up, and the posts held for them, each with
     when it was held and the playthrough on then;
@@ -902,11 +899,10 @@ storyengine check"; folders and packages aren't checked at start, as
 that costs more than reading them, and the log says to run `storyengine
 check` for theirs), starts, stops, pauses, reminders, fast mode turned on or off,
 a chat's language set, endings found, a group's `/story` gone on
-to a DM or its post failed, a map that can't be drawn, and what a
-parser game's interpreter wrote to stderr, without the game's paths. It never holds a
-story's text, a passage's name or anything a chat said: `storyengine
-check` shows the problems. Permission failures name the affected file or directory
-as warnings in Signalbot’s log.
+to a DM or its post failed, and a map that can't be drawn. It never
+holds a story's text, a passage's name or anything a chat said:
+`storyengine check` shows the problems. Permission failures name the
+affected file or directory as warnings in Signalbot’s log.
 
 ## The protocol
 
