@@ -8,6 +8,7 @@
    starter/       the same, on the starter story (starter/story.zip, also the download)
    example/       the same, on the Between floors story
    app/           the app builder: a story in, an Android app out, made from BASE.apk (mobile/base.sh)
+   write/         the story editor: site/write.html, and play.html, the player as its live preview
    reader.html    the player without its screens, which reads and checks a story for the app builder and publish/
    publish/, stories/, admin/, 404.html
                   the stories library's pages, only when LIBRARY says where it runs: LIBRARY=https://stories.campfires.ink
@@ -72,6 +73,31 @@ window.readStory = async (list, choose) => {
 </script>`);
 }
 
+// The player as the editor's live preview: it opens nothing by itself, keeps nothing, tells nobody, and gives playStory(files, how),
+// which plays a story from the place the last one was at, and looks, its skins. After each step it calls the editor's heard({at, vars, chat}).
+function preview(player) {
+  const end = "\nboot();\n})();\n</script>";
+  if (player.split(end).length !== 2) throw new Error("web/player.html doesn't end as it did");
+  return player.replace(end, () => `
+const mem = new Map(); lsGet = (k) => mem.get(k) ?? null; lsSet = (k, v) => { mem.set(k, String(v)); return true; }; lsDel = (k) => { mem.delete(k); };
+toast = () => {}; tabTakes = () => {}; tabKeeps = () => true; notifyLines = () => {}; notifyLate = () => {}; unsaved = () => {};
+history.pushState = () => { throw new Error("The editor keeps its own history."); };
+for (const k of Object.keys(prefs)) delete prefs[k]; Object.assign(prefs, { music: false, sound: false, lang: {}, delays: {} });
+const ID = "editor-preview"; G.only = true; G.tw = { id: ID, trial: false, quick: false, async beside() {}, keep() {}, foot: [] };
+const tell = () => { if (!CS.on) return; let vars = {}, at = ""; try { at = CS.st.at.here; vars = { ...CS.st.at.show().vars }; } catch (e) { /* the play has stopped */ } parent.heard({ at, vars, chat: CHATLOOK.at }); };
+const ran = csRun; csRun = () => { ran(); tell(); };
+window.looks = LOOKS;
+window.playStory = async (list, how) => {
+  if (how.again) { chatStop(); mem.clear(); }
+  prefs.sound = prefs.music = how.loud; if (how.loud) G.unlocked = true; prefs.night = how.night ? "on" : "off"; prefs.delays[ID] = !how.skip;
+  try { await startChat(new Map(list.map((f) => ["cst/" + f.name, { name: "cst/" + f.name, path: "cst/" + f.name, blob: f.blob }])), true); } catch (e) { if (how.again) chatStop(); throw e; }
+  if (how.again && CHATLOOK.at == null && CS.chats.length) CHATLOOK.jump(CS.chats[0].id);
+  tell();
+};
+})();
+</script>`);
+}
+
 // A page that can run its own code only, and send to nowhere but this site and the library: for the pages where an author
 // chooses a key file, the reader inside them, and those that show what others wrote. (GitHub Pages sends no headers.)
 function lock(html, library) {
@@ -92,8 +118,9 @@ function build(out, base, library) {
   const page = (html) => html.replace(/<!-- library -->([^]*?)<!-- \/library -->/g, library ? "$1" : "").replace(/<!-- alone -->([^]*?)<!-- \/alone -->/g, library ? "" : "$1").replaceAll("LIBRARY", () => library || "").replace("<!-- icon -->", () => icon[0]).replace("<!-- flame -->", () => flame);
   put("index.html", page(home));
   put("app/index.html", lock(page(read("site/app.html")), library));
+  put("write/index.html", lock(page(read("site/write.html")), library)); put("write/play.html", lock(preview(player), library));
   if (library) for (const [name, from] of [["publish/index.html", "publish.html"], ["stories/index.html", "stories.html"], ["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
-  for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", ...(library ? ["library.js"] : [])]) put(f, read("site/" + f));
+  for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "twee.js", "shelf.js", ...(library ? ["library.js"] : [])]) put(f, read("site/" + f));
   if (library) put(".well-known/assetlinks.json", read("site/assetlinks.json")); // (with it, Android opens the links in the campfire engine app)
   put("reader.html", lock(reader(player), library));
   if (base) put("app/base.apk", fs.readFileSync(base));

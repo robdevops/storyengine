@@ -43,6 +43,7 @@ pre b{font-weight:700;color:var(--mark)}pre i{font-style:normal;color:var(--link
 dl{margin:0;display:grid;gap:18px}dt{font-weight:750}dd{margin:2px 0 0;color:var(--soft)}
 .ways{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:clamp(24px,3.4vw,48px);margin-top:36px!important}
 .ways ol{padding-left:1.25em;margin-top:12px;display:grid;gap:11px}.ways li::marker{color:var(--mark);font-weight:800}
+#start>ol{padding-left:1.25em;margin:20px 0 0!important;display:grid;gap:11px;max-width:42em}#start li::marker{color:var(--mark);font-weight:800}.else{margin-top:28px}.else summary{cursor:pointer;font-weight:600}.else>p{margin-top:16px}
 .ways h3+p{color:var(--soft);margin-top:4px}
 .code{position:relative;min-width:0}.code button{position:absolute;top:6px;right:6px;width:40px;min-height:40px;padding:0;background:var(--code);color:var(--soft);border:0}.code button:hover{color:var(--ink)}.copy button{width:48px;padding:0}.copier{display:grid;place-items:center}.copier svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .copy{display:flex;gap:8px;margin-top:8px}.copy code{flex:1;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;display:flex;align-items:center}
@@ -83,13 +84,13 @@ td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-c
 </svg>
 <nav aria-label="Main">
 <a href="./"><svg viewBox="24 26 60 60" aria-hidden="true"><path fill="#e8a33d" d="M55 27C58 38 73 44 73 58C73 69 65 75 54 75C43 75 35 69 35 58C35 51 39 47 42 41C44 45 46 46 48 46C50 40 51 34 55 27Z"/><path fill="#f7e3a1" d="M55 49C57 55 63 58 63 65C63 71 59 75 54 75C49 75 45 71 45 65C45 61 48 59 49 56C51 58 52 58 53 58C54 55 54 52 55 49Z"/><path stroke="#9b6b43" stroke-width="6" stroke-linecap="round" d="M37 72L72 80M72 72L37 80"/></svg>campfires</a>
-<!-- library --><a href="publish/">Publish</a><a href="stories/">Stories</a><!-- /library --><a href="#start">Get started</a><a href="#syntax">Syntax</a><!-- alone --><a href="#share">Share</a><!-- /alone --><a href="#docs">Docs</a><a href="#build">Build</a><a href="https://github.com/robdevops/storyengine">GitHub</a>
+<a href="write/">Write</a><!-- library --><a href="publish/">Publish</a><a href="stories/">Stories</a><!-- /library --><a href="#start">Get started</a><a href="#syntax">Syntax</a><!-- alone --><a href="#share">Share</a><!-- /alone --><a href="#docs">Docs</a><a href="#build">Build</a><a href="https://github.com/robdevops/storyengine">GitHub</a>
 </nav>
 <div class="top">
 <div>
 <h1>Write stories told in chat messages</h1>
 <p class="lead">You write plain text. campfire engine plays it as a chat, with choices, pictures, sounds and waits that take real time. <!-- library -->Publish it here and send the link: anyone can play it, on any phone or computer. <!-- /library --><!-- alone -->It runs in any browser, or as an Android app. <!-- /alone -->Free and open source.</p>
-<div class="btns"><a class="btn" href="#start">Write your first story</a></div>
+<div class="btns"><a class="btn" href="write/">Write your first story</a></div>
 </div>
 <div>
 <div class="phone"><iframe src="starter/" title="The starter story, playing in campfire engine"></iframe>
@@ -125,10 +126,17 @@ Alice: In your left boot, as always. There are four. We brought three.
 </section>
 
 <section class="band tint" id="start">
-<h2>Get started in ten minutes</h2>
-<p class="lead"><span>First <a href="starter/story.zip" download="starter.zip">download the starter story</a> and unzip it. It is a folder with a small story and a <code>media</code> folder for its picture. Then pick the way you like to write.</span></p>
+<h2>Get started</h2>
+<p class="lead"><span><a href="write/">Open the editor</a>. It has a small story in it, ready to play and change: a map of its passages, and a phone beside it that plays what you write as you type.</span></p>
+<ol>
+<li>Double-click a box and change a line. The phone shows it at once.</li>
+<li>The buttons under the text add choices, pictures, waits and everything else.</li>
+<li>It is saved in your browser as you type. <em>Export the project</em> in the menu saves it as a file.</li>
+</ol>
+<details class="else"><summary>Write in Twine, a text editor or ink instead</summary>
+<p>First <a href="starter/story.zip" download="starter.zip">download the starter story</a> and unzip it. It is a folder with a small story and a <code>media</code> folder for its picture.</p>
 <div class="ways">
-<div><h3>In Twine</h3><p>Best for a first story: you see it as a map.</p>
+<div><h3>In Twine</h3><p>A map of the story too, and a whole program for stories of any kind.</p>
 <ol>
 <li>Open <a href="https://twinery.org">twinery.org</a> and choose <em>Use in your browser</em>.</li>
 <li>Under <em>Twine → Story Formats → Add</em>, give this address. Then choose <em>Use As Default Story Format</em>.
@@ -150,6 +158,7 @@ Alice: In your left boot, as always. There are four. We brought three.
 <li>Drop the <code>.json</code> file and the <code>media</code> folder together on <a href="play/">the player</a>.</li>
 </ol></div>
 </div>
+</details>
 <p style="margin-top:32px">Your story stays on your computer: the player reads it in the browser and uploads nothing.<!-- library --> When it is ready for others, <a href="publish/">publish it</a> and send them the link.<!-- /library --></p>
 </section>
 

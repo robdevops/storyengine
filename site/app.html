@@ -28,7 +28,7 @@
 <header class="head band">
 <nav aria-label="Main">
 <a href="../"><!-- flame -->campfires</a>
-<a href="../#start">Get started</a><!-- library --><a href="../publish/">Publish</a><!-- /library --><a href="../#docs">Docs</a>
+<a href="../write/">Write</a><!-- library --><a href="../publish/">Publish</a><!-- /library --><a href="../#docs">Docs</a>
 </nav>
 <h1>Make your story an Android app</h1>
 <p class="lead"><span>Add your story, give it a name and an icon, and download the app. It is all done here in your browser: your story isn't uploaded<!-- library -->, unless you publish it to the web as well at the end<!-- /library -->.</span></p>
@@ -125,7 +125,8 @@
 <script src="../apk.js"></script>
 <script src="../oneskin.js"></script>
 <!-- library --><script src="../library.js"></script>
-<!-- /library --><script src="../story.js"></script>
+<!-- /library --><script src="../shelf.js"></script>
+<script src="../story.js"></script>
 <script>
 "use strict";
 // made: the app made last on this page, {title, key}, so that making it again gives the same app and not another beside it
@@ -200,12 +201,16 @@ $("make").addEventListener("click", async () => {
     const newKey = r.keyFile !== old; if (!up && newKey) now.made = { title, key: r.keyFile, saved: false };
     if (!up || newKey) save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt");
     $("doneKey").hidden = up && !newKey; $("keyNew").hidden = up; $("keyAgain").hidden = !up; $("doneApp").textContent = up ? "Save the app" : "Then save the app"; lockApp(!up && !now.made.saved); $("size").textContent = `${file}.apk, ${(r.apk.length / 1e6).toFixed(1)} MB`;
-    if (window.webFor) await webFor(r, title, told);
+    await shelve({ app: r.keyFile }); if (window.webFor) await webFor(r, title, told);
     say("made", ""); $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" });
   } catch (e) { say("made", e.message || String(e), [], true); }
   now.busy = false; ready();
 });
 setIcon(flame(), false, true).catch(() => {});
+fromEditor(setStory, async (rec) => {
+  if (rec.app) { now.key = rec.app; document.querySelector("[name=way][value=update]").checked = true; $("keyRow").hidden = $("keySaid").hidden = false; say("keySaid", `This is the key of ${apkbuild.readKey(now.key).name}, kept in this browser.`); }
+  ready();
+}).catch((e) => say("story", e.message || String(e), [], true));
 </script>
 <!-- library --><script>
 "use strict";
@@ -228,6 +233,7 @@ setIcon(flame(), false, true).catch(() => {});
     const same = web.app && web.app.app.id === made.app.id;
     web.app = made; web.told = told; web.key = made.keyFile; $("webDone").hidden = true; $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); say("webSaid", "");
     if (!same) { web.other = ""; say("webKeySaid", ""); web.mine = []; $("which").replaceChildren(new Option("A new story", "")); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); $("unlisted").checked = false; library.setGifts($, null); }
+    if (shelved && !same) { const about = shelved.about || {}; $("about").value = about.about || ""; $("genre").value = about.genre || ""; $("author").value = shelved.by || $("author").value; if (shelved.key) { web.other = shelved.key; say("webKeySaid", `Signed with the key of ${apkbuild.readKey(shelved.key).name}, kept in this browser.`); } if (shelved.web) web.out[made.app.id] = shelved.web; }
     readyWeb();
   };
   $("webOpen").addEventListener("click", async () => {
@@ -251,7 +257,7 @@ setIcon(flame(), false, true).catch(() => {});
       const said = { ...library.said($), langs: library.langsOf(told.map((t) => t.file)) };
       const pic = await bytes(await cover(new Blob([now.icon], { type: "image/png" })));
       const r = await library.publish(AT, key(), { ...said, id: id || undefined, zip: app.zip, app: app.app, cover: pic }), link = new URL(`../stories/${r.id}`, location.href).href;
-      web.out[app.app.id] = r.id; say("webSaid", ""); if (app !== web.app) return;
+      web.out[app.app.id] = r.id; await shelve({ web: r.id, key: key(), about: { about: said.about, genre: said.genre }, by: said.author, webTitle: shelved && shelved.title, dirty: 0, out: Date.now() }); say("webSaid", ""); if (app !== web.app) return;
       $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("copy").textContent = "Copy the link";
       $("webMore").textContent = (r.hidden ? "" : "Whoever opens it can play the story there, get the app, or download the story as a .zip. ") + library.found(r);
       $("webForm").hidden = true; $("webDone").hidden = false; $("webDone").scrollIntoView({ block: "nearest" });

@@ -44,13 +44,23 @@ function choose(text, buttons) {
   });
 }
 
+/* a story that comes from the editor (write/), whose address ends in #story=ID: it is read from the browser's shelf, and what
+   the page makes of it, like its address and keys, is written back there */
+let shelved = null;
+async function fromEditor(take, then) {
+  const id = /^#story=([\w-]+)$/.exec(location.hash), rec = id && await shelf.get(id[1]).catch(() => null); if (!rec) return;
+  const back = document.createElement("p"), a = document.createElement("a"); a.href = "../write/"; a.textContent = "Back to the editor"; back.append(a); $("drop").before(back);
+  await take((await shelf.folder(rec)).map((f) => ({ file: new File([f.blob], f.name.split("/").pop()), path: "story/" + f.name, folder: true }))); shelved = rec; await then(rec);
+}
+async function shelve(more) { const r = shelved && await shelf.get(shelved.id).catch(() => null); if (r) { shelved = Object.assign(r, more); await shelf.put(r).catch(() => {}); } }
+
 // Calls start() when a story is chosen, then done(story, how the reader found it) or done(null).
 // Returns what takes a list of files.
 function takeStory(start, done) {
   let turn = 0;
   async function take(list) {
     if (!list.length) return;
-    const mine = ++turn; start(); say("story", "Reading the story …");
+    const mine = ++turn; shelved = null; start(); say("story", "Reading the story …");
     let s = null;
     try {
       s = await (await reader)(list, choose); if (mine !== turn) return;

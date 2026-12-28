@@ -8,6 +8,20 @@ A longer, finished example is in the repo: [in Twee](../testdata/between-floors)
 with its pictures, sounds, skin and German translation, and
 [in ink](../testdata/between-floors-ink).
 
+The quickest way is [the editor](https://campfires.ink/write/), with nothing
+to download: a map of the story, a phone beside it that plays what you write
+as you type, and buttons for every kind of line. It opens with the starter
+story, ready to change. Skip to [Publish it](#publish-it-on-campfiresink) when
+yours is done, or read on to write it with another program.
+
+- Your stories are kept in your browser as you type, and nowhere else until
+  you publish them. *Export the project (zip)* in the menu saves one as a
+  file, with its pictures and sounds; *Import* opens it on another computer.
+- *Import* also takes a `.twee` file, from Twine or a text editor, and
+  *Export Twee* gives one back. Twine shows the passages where you left them.
+- *Theme* sets the colours, fonts and sounds, which [a theme file](FORMAT.md#a-theme-file)
+  takes to another story.
+
 ## 1. Get the starter story
 
 Download the [starter story](https://campfires.ink/starter/story.zip) and

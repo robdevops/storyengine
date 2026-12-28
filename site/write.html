@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Write a story: campfires</title>
+<meta name="description" content="Write a story told in chat messages, on a map of its passages, with a phone beside it that plays it as you type.">
+<!-- icon -->
+<link rel="stylesheet" href="../write.css">
+</head><body>
+<header>
+<a href="../" aria-label="campfires"><!-- flame --></a>
+<b id="title"></b><button id="bStory" aria-expanded="false" data-i="menu" aria-label="Story"></button><i class="gap"></i>
+<button id="bNew" data-i="plus" aria-label="New passage"></button><button id="bTidy" data-i="tree" aria-label="Arrange"></button><button id="bCast" data-i="people" aria-label="Characters"></button><button id="bVars" data-i="mark" aria-label="Variables"></button><button id="bFiles" data-i="picture" aria-label="Pictures, sounds and videos"></button><button id="bFind" data-i="search" aria-label="Search"></button><i class="gap"></i><button id="bUndo" data-i="undo" aria-label="Undo"></button><button id="bRedo" data-i="redo" aria-label="Redo"></button>
+<button id="bTheme" class="push" data-i="shirt" aria-label="Theme"></button><button id="bHelp" data-i="help" aria-label="Help"></button><button id="fold" data-i="panel" aria-label="Hide preview"></button><!-- library --><button id="bPub" class="go" data-i="up" aria-label="Publish"></button><!-- /library -->
+</header>
+<main id="map"><div id="world"><svg aria-hidden="true"><defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:light-dark(#8c7a63,#7f90ba);stroke:none"/></marker></defs><g id="lines"></g></svg><div id="cards"></div></div>
+<div id="bar" class="float" hidden></div><div id="pop" class="float pop" hidden></div>
+<section id="join" class="float" hidden><div class="row"><b id="joinSay" style="flex:1"></b><button id="joinNo" data-i="x" aria-label="Cancel"></button></div><div class="row" id="joinRow"><input id="joinTo" list="names" placeholder="Type a passage's name" autocomplete="off"><button id="aim" class="edge" data-tip="1" aria-label="Clear the view and pick it on the map"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button></div><datalist id="names"></datalist><p class="note" id="joinTip" style="margin:8px 0 0">Or click a passage on the map. The crosshair clears the view. A new name makes a new passage.</p></section>
+<section id="side" class="float" hidden></section>
+<div id="tray" role="group" aria-label="Minimised passages" hidden></div><div id="state" class="float"></div><button id="warn" hidden>Changes not exported for more than 24 hours. Export now</button>
+<div id="zoom" class="float"><button id="zOut" data-i="minus" aria-label="Zoom out"></button><button id="zFit" data-i="fit" aria-label="Show the whole story"></button><button id="zIn" data-i="plus" aria-label="Zoom in"></button></div></main>
+<aside aria-label="Live preview"><div class="row"><b>Live preview</b><small id="here" class="note"></small><button id="again" data-i="again" aria-label="Start over"></button><button id="loud" aria-pressed="false" data-i="quiet" aria-label="Sound is off"></button><button id="lamp" aria-pressed="false" data-i="moon" aria-label="Night"></button></div>
+<div id="hold"><div class="phone"><iframe id="frame" src="play.html" title="The story, playing"></iframe><div id="sorry" role="status" hidden></div></div></div>
+<div id="facts" class="wrap"></div><div class="row"><label style="flex:1"><input type="checkbox" id="skip" checked> Skip waits</label><button id="find" data-i="pin" aria-label="Show on the map"></button></div></aside>
+<div id="tabs"><button id="tMap" class="on" data-i="map" aria-label="Map"></button><button id="tPlay" data-i="phone" aria-label="Play"></button></div>
+<div id="menu" class="float menu" hidden></div><dialog id="sure" aria-labelledby="sureSay"><b id="sureSay"></b><p class="note" id="sureMore"></p><div class="row"><button id="sureNo" class="edge">Cancel</button><button id="sureYes" class="edge">Delete</button></div></dialog><div id="hint" role="tooltip" hidden></div><div id="toast" role="status" hidden></div>
+<input type="file" id="pickFile" hidden>
+<script src="../apk.js"></script>
+<!-- library --><script src="../library.js"></script>
+<!-- /library --><script src="../twee.js"></script>
+<script src="../shelf.js"></script>
+<script src="../write.js"></script>
+</body></html>

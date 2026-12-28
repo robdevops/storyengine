@@ -22,7 +22,7 @@
 <header class="head band">
 <nav aria-label="Main">
 <a href="../"><!-- flame -->campfires</a>
-<a href="../#start">Get started</a><a href="../stories/">Stories</a><a href="../#docs">Docs</a>
+<a href="../write/">Write</a><a href="../stories/">Stories</a><a href="../#docs">Docs</a>
 </nav>
 <h1>Publish your story</h1>
 <p class="lead"><span>Add your story, press one button, and get a link to send. Whoever opens it can play the story right there, or download it for their own player. There is no account to make: a key file says that the story is yours.</span></p>
@@ -105,6 +105,7 @@
 <iframe id="reader" src="../reader.html" title="Reads the story" hidden></iframe>
 <script src="../apk.js"></script>
 <script src="../library.js"></script>
+<script src="../shelf.js"></script>
 <script src="../story.js"></script>
 <script>
 "use strict";
@@ -197,6 +198,7 @@ $("publish").addEventListener("click", async () => {
     const link = new URL(`../stories/${r.id}`, location.href).href;
     say("made", ""); $("doneApp").hidden = edit; $("doneTitle").textContent = edit ? "The changes are saved" : id ? "The update is out" : "Your story is out"; $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link;
     $("doneSaid").textContent = (r.hidden || edit ? "" : "Whoever opens the link can play it there or download it as a .zip. ") + library.found(r);
+    await shelve({ web: r.id, key: now.key, about: { about: said.about, genre: said.genre }, by: said.author, ...(edit ? {} : { webTitle: shelved && shelved.title, dirty: 0, out: Date.now() }) });
     noCover(); // (the library has it, and the next story has another)
     $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" }); $("copy").textContent = "Copy the link";
     await mine(r.id).catch(() => {}); // (so that the next press updates this story)
@@ -204,6 +206,15 @@ $("publish").addEventListener("click", async () => {
   now.busy = false; ready();
 });
 copies($("copy"), $("link"));
+fromEditor(setStory, async (rec) => {
+  const own = /^:: StoryAuthor[^\n]*\n+([^\n]+)/m.exec(rec.text), about = rec.about || {}, was = rec.key ? rec : (await shelf.list()).find((r) => r.key); // (one key for all of an author's stories)
+  $("author").value = (own ? own[1] : rec.by || "").trim().slice(0, 40); $("about").value = about.about || ""; $("genre").value = about.genre || "";
+  if (was) {
+    now.key = was.key; const k = apkbuild.readKey(now.key); if (!$("author").value) $("author").value = k.name.slice(0, 40); say("keySaid", `This is the key of ${k.name}, kept in this browser.`);
+    try { await mine(rec.web); if (target()) { chosen(); if (rec.title !== rec.webTitle) $("title").value = rec.title.slice(0, 80); } } catch (e) { say("keySaid", e.message, [], true); }
+  }
+  ready();
+}).catch((e) => say("story", e.message || String(e), [], true));
 ready();
 </script>
 </body>

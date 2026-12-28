@@ -1810,6 +1810,19 @@ another computer, which would learn of the reader, nor change or cover
 what isn't the story's: the settings always stay in reach, in the top
 right corner.
 
+### A theme file
+
+*Export theme* in [the editor](https://campfires.ink/write/) makes a zip that
+gives another story the same look, and *Import theme* reads one:
+
+- `theme.txt`: the settings of [a skin](#a-skin) that the story has, a line
+  each, `name: value`.
+- `skin.css`: its style sheet, if it has one.
+- The fonts, sounds and pictures these name.
+
+Only the editor reads it. For a story made without the editor, copy the lines of
+`theme.txt` into `StorySettings` and the other files into `media`.
+
 ### Characters to take care with
 
 Square brackets, colons and letters with accents are safe in both

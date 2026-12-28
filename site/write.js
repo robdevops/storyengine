@@ -1,0 +1,645 @@
+const ICON = { note: "M4 6h16v12H4zM8 10.500h8M10 14h4", tick: "M5 12.500l4.500 4.500L19 7.500", speech: "M4 4h16v13H11l-5 4v-4H4zM8 9h8M8 12.500h5", place: "M12 21c4-5 7-8 7-12a7 7 0 1 0-14 0c0 4 3 7 7 12zM12 6.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5", sound: "M4 9.5v5h3.5L12 19V5L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11", music: "M9 17.500V5l10-2v12.500M9 17.500a2.500 2.500 0 11-5 0a2.500 2.500 0 11 5 0M19 15.500a2.500 2.500 0 11-5 0a2.500 2.500 0 11 5 0", quiet: "M9 17.500V10M9 5l10-2v11M9 17.500a2.500 2.500 0 11-5 0a2.500 2.500 0 11 5 0M3 3l18 18", type: "M3 7h18v10H3zM7 10v4M10 14h7", dawn: "M4 18h16M7 14a5 5 0 0110 0M12 4v3M4.500 7.500l2 2M19.500 7.500L17.500 9.500", ahead: "M4 6l7 6-7 6zM13 6l7 6-7 6z", enter: "M9 4.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7M2.500 20a6.500 6.500 0 0113 0M19 8v6M16 11h6", leave: "M9 4.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7M2.500 20a6.500 6.500 0 0113 0M16 11h6", hash: "M9 4L7 20M17 4l-2 16M4 9h16M4 15h16", words: "M4 7h16M4 12h16M4 17h9", people: "M9 5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M2.5 20a6.5 6.5 0 0113 0M16 5.3a3.5 3.5 0 0 1 0 6.4M18.5 14.6a6.5 6.5 0 0 1 3 5.4", person: "M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4.5 21a7.5 7.5 0 0115 0", send: "M12 19V5M6 11l6-6 6 6", film: "M5 5h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM16 10.5l5-3v9l-5-3", mic: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21", opened: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 9.5h18", lowered: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM7 15.5h10", plus: "M12 5v14M5 12h14", minus: "M5 12h14", x: "M6 6l12 12M18 6L6 18", menu: "M4 7h16M4 12h16M4 17h16", join: "M3 4h7v6H3zM14 14h7v6h-7zM10 7h4a3 3 0 0 1 3 3v3M14.5 10.5L17 13l2.5-2.5", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", tree: "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4", search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l5 5", undo: "M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4", redo: "M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h4", shirt: "M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z", help: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9.5 9.5a2.5 2.5 0 11 3.5 2.3c-.7.3-1 .9-1.0 1.7M12 17v.01", panel: "M6.5 5h11a3.5 3.5 0 0 1 3.5 3.5v7a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 15.5v-7A3.5 3.5 0 0 1 6.5 5zM16.5 9v6", up: "M12 16V4M7 9l5-5 5 5M4 15v5h16v-5", again: "M5 4v6h6M5.5 10a7.5 7.5 0 11-.6 5", moon: "M20 14A8.5 8.5 0 11 10 4a7 7 0 0 0 10 10z", sun: "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5", pin: "M12 21s7-6.5 7-11a7 7 0 0 0-14 0c0 4.5 7 11 7 11zM12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5", fit: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", pen: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3", play: "M7 4l13 8-13 8z", palette: "M12 3a9 9 0 0 0 0 18c1.5 0 2-1.0 1.5-2-.7-1.5.3-3 2-3H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10zM7.5 12v.01M9.5 7.5v.01M14.5 7.5v.01M17 11v.01", size: "M4 14v6h6M20 10V4h-6M4 20l6.5-6.5M20 4l-6.5 6.5", home: "M4 11l8-7 8 7M6 10v10h12V10", message: "M4 5h16v11H10l-5 4v-4H4z", choice: "M4 5h16v5H4zM4 14h16v5H4z", picture: "M4 5h16v14H4zM4 16l5-5 5 5L16 14l4 4M15 9v.01", clock: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 2", fork: "M12 21v-7L6 8V3M12 14l6-6V3", mark: "M7 3h10v18l-5-4-5 4z", flag: "M6 21V4h12l-3 4 3 4H6", chat: "M3 4h12v8H9l-3 3v-3H3zM18 9h3v8h-2v3l-3-3h-6v-2", map: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14", phone: "M7 3h10v18H7zM11 18h2", skip: "M5 5l9 7-9 7zM18 5v14", Small: "M8 9h8v6H8z", Wide: "M3 9h18v6H3z", Tall: "M8 3h8v18H8z", Large: "M3 4h18v16H3z" };
+// a button is an icon; its words are the tooltip, and what a screen reader says
+const svg = (i) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[i]}"/></svg>`, ib = (icon, words, more = "") => `<button data-i="${icon}" aria-label="${words}" ${more}>${svg(icon)}</button>`;
+const face = (b, icon, words) => { b.dataset.i = icon; b.innerHTML = svg(icon); b.setAttribute("aria-label", words); }; document.querySelectorAll("button[data-i]").forEach((b) => face(b, b.dataset.i, b.getAttribute("aria-label")));
+{ // after a moment under the mouse, at once with the keyboard, or held down on a touch screen (which then doesn't press it)
+  const t = document.getElementById("hint"), of = (e) => e.target.closest?.("button[data-i],button[data-tip]"); let wait = 0, at = null, held = false;
+  const hide = () => { clearTimeout(wait); t.hidden = true; at = null; }, show = (b) => { if (!b.isConnected) return; t.textContent = b.getAttribute("aria-label"); t.hidden = false; const r = b.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight; t.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + "px"; t.style.top = (r.bottom + h + 12 > innerHeight ? r.top - h - 7 : r.bottom + 7) + "px"; };
+  document.addEventListener("pointerover", (e) => { if (e.pointerType === "touch") return; const b = of(e); if (b === at) return; const was = !t.hidden; hide(); at = b; if (b) wait = setTimeout(show, was ? 0 : 350, b); });
+  document.addEventListener("pointerdown", (e) => { const b = of(e); hide(); held = false; if (b && e.pointerType === "touch") wait = setTimeout(() => { held = true; show(b); }, 450); }, true);
+  for (const k of ["pointerup", "pointercancel"]) document.addEventListener(k, (e) => { if (e.pointerType === "touch") { clearTimeout(wait); if (held) setTimeout(hide, 1200); } }, true);
+  document.addEventListener("click", (e) => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); } else hide(); }, true); document.addEventListener("focusin", (e) => { const b = of(e); hide(); if (b && b.matches(":focus-visible")) show(b); }); document.addEventListener("scroll", hide, true);
+}
+const $ = (i) => document.getElementById(i), esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt()};`);
+const SIZE = { Small: [170, 112], Wide: [270, 112], Tall: [170, 220], Large: [270, 200] }, COLOURS = ["#dfe6f7", "#2f5fd0", "#f08a3c", "#f3c64e", "#3e9c77", "#c2548a", "#7b5cc4", "#4b5670"];
+let id = 0, P = [], start = 0, sel = new Set(), open = 0, joining = 0, aiming = false, chosen = null;
+let past = [], next = [], lastKind = "", lastAt = 0, view = { x: 0, y: 0, z: 1 };
+const by = (n) => P.find((p) => p.id === n), named = (t) => P.find((p) => p.title.toLowerCase() === t.trim().toLowerCase());
+// (a line that starts with // is the writer's own note: it is in nothing the reader sees, and no line for the arrows, labels or slips)
+const live = (t) => t.replace(/^[ \t]*\/\/.*$/gm, "");
+const links = (t) => [...live(t).matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g)].map((m) => ({ say: m[1].trim(), to: (m[2] || m[1]).trim() }));
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 3600); };
+const pack = () => JSON.stringify({ P, start, folk: [...folk], extra: [...extra] });
+// one step for undo; typing in one place counts as one, up to a pause or a new line
+let fresh = true;
+// each passage also has an undo of its own, ten steps back, for its name, words, size and colour. id: { past, next, last }
+const DEEP = 10, own = new Map(), shot = (p) => JSON.stringify([p.title, p.text, p.size, p.colour]);
+const relink = (t, old, now) => t.replace(/\[\[([^\]|]+)(\|([^\]]+))?\]\]/g, (m, a, b, c) => (c || a).trim().toLowerCase() === old.toLowerCase() ? `[[${a}|${now}]]` : m);
+// a passage has a new name: the steps kept for the others change with it, or an undo there would lead to a name that is gone
+const relinkOwn = (old, now) => rewriteOwn((t) => relink(t, old, now));
+function rewriteOwn(change) { const f = (j) => { const a = JSON.parse(j); a[1] = change(a[1]); return JSON.stringify(a); }; for (const h of own.values()) { h.past = h.past.map(f); h.next = h.next.map(f); h.last = f(h.last); } }
+function note() { for (const p of P) { const now = shot(p), h = own.get(p.id); if (!h) own.set(p.id, { past: [], next: [], last: now }); else if (h.last !== now) { if (fresh || !lastKind || !h.past.length) h.past = [...h.past, h.last].slice(-DEEP); h.next = []; h.last = now; } } fresh = false; }
+function rename(p, v) { const old = p.title; let n = 0; for (const q of P) { const t = relink(q.text, old, v); n += links(q.text).filter((l) => l.to.toLowerCase() === old.toLowerCase()).length; q.text = t; } relinkOwn(old, v); p.title = v; return n; }
+function backOwn(id, redo) {
+  const p = by(id), h = own.get(id), from = h && (redo ? h.next : h.past), to = h && (redo ? h.past : h.next); if (!p || !from.length) return; step(); to.push(h.last); const was = p.text; let [title, , size, colour] = JSON.parse(from.at(-1));
+  if (title !== p.title && !(named(title) && named(title) !== p)) rename(p, title); const text = JSON.parse(from.pop())[1]; Object.assign(p, { text, size, colour }); h.last = shot(p); lastKind = ""; draw(); replay();
+  const w = win(id); if (w && was !== text) { let n = 0; while (n < was.length && n < text.length && was.at(-1 - n) === text.at(-1 - n)) n++; w.text.focus(); w.text.setSelectionRange(text.length - n, text.length - n); }
+}
+function step(kind = "") { const now = Date.now(); if (!kind || kind !== lastKind || now - lastAt > 1500) { past.push(pack()); next = []; fresh = true; } lastKind = kind; lastAt = now; }
+function back(from, to) { if (!from.length) return; to.push(pack()); const names = new Map(P.map((p) => [p.id, p.title])); { const j = JSON.parse(from.pop()); ({ P, start } = j); folk = new Map(j.folk); extra = new Map(j.extra); } lastKind = ""; for (const p of P) if (names.has(p.id) && names.get(p.id) !== p.title) relinkOwn(names.get(p.id), p.title); sel = new Set([...sel].filter(by)); draw(); replay(); }
+// an ending is always black, and has its own colour back when it stops being one
+const ends = (p) => /\[ending/.test(live(p.text)), tint = (p) => (ends(p) ? "#000000" : p.colour);
+const dark = (h) => { const n = parseInt(h.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 145; };
+function faults() {
+  const led = new Set([start]), out = new Map(); for (const p of P) for (const l of links(p.text)) { const t = named(l.to); if (t && t !== p) led.add(t.id); }
+  for (const p of P) { const l = links(p.text), f = []; if (Object.keys(slips(p)).length) f.push("A slip in the text"); if (!led.has(p.id)) f.push("Nothing leads here"); if (l.some((x) => !named(x.to))) f.push("Missing passage"); if (!l.length && !ends(p)) f.push("Dead end"); if ((live(p.text).match(/\[if /g) || []).length !== (live(p.text).match(/\[end if\]/g) || []).length) f.push("[if] has no [end if]"); if (f.length) out.set(p.id, f); }
+  return out;
+}
+const box = (p) => { const [w, h] = SIZE[p.size]; return { x: p.x, y: p.y, w, h, cx: p.x + w / 2, cy: p.y + h / 2 }; };
+function line(a, b) {
+  a = box(a); b = box(b); const dx = b.cx - a.cx, dy = b.cy - a.cy;
+  if (Math.abs(dy) > Math.min(a.h, b.h) * .8) { const s = Math.sign(dy), x1 = a.cx + Math.max(-a.w * .3, Math.min(a.w * .3, dx * .3)), y1 = dy > 0 ? a.y + a.h : a.y, x2 = b.cx - Math.max(-b.w * .3, Math.min(b.w * .3, dx * .3)), y2 = dy > 0 ? b.y - 4 : b.y + b.h + 4, k = Math.max(30, Math.abs(y2 - y1) * .5) * s; return `M${x1} ${y1}C${x1} ${y1 + k} ${x2} ${y2 - k} ${x2} ${y2}`; }
+  const s = Math.sign(dx) || 1, x1 = dx > 0 ? a.x + a.w : a.x, x2 = dx > 0 ? b.x - 4 : b.x + b.w + 4, k = Math.max(30, Math.abs(x2 - x1) * .5) * s; return `M${x1} ${a.cy}C${x1 + k} ${a.cy} ${x2 - k} ${b.cy} ${x2} ${b.cy}`;
+}
+// one passage can be joined to another picked next; two only while neither leads to the other
+const leads = (a, b) => links(a.text).some((l) => named(l.to) === b), canJoin = () => { const [a, b] = [...sel].map(by); return sel.size === 1 || (sel.size === 2 && !leads(a, b) && !leads(b, a)); };
+function drawLines() { $("lines").innerHTML = P.flatMap((p) => [...new Set(links(p.text).map((l) => named(l.to)).filter((t) => t && t !== p))].map((t) => `<path d="${line(p, t)}" marker-end="url(#tip)" class="${sel.has(p.id) ? "hot" : ""}"/>`)).join(""); }
+function draw() {
+  note(); sync();   const bad = faults(), here = run.at, folks = cast(), many = folks.length > 1, sets = groupsOf(); // (with one character, every label would say the same name)
+  const known = vars(); $("cards").innerHTML = P.map((p) => { const [w, h] = SIZE[p.size], t = live(p.text), m = [["Image", /\[picture/.test(t)], ["Video", /\[video/.test(t)], ["Voice", /\[voice/.test(t)], ["Location", /\[location/.test(t)], ["Sound", /\[sound/.test(t)], ["Music", /\[music (?!off)/.test(t)], ["Wait", /\[wait/.test(t)], ["If", /^\s*\[if /m.test(t)]].filter((x) => x[1]).map((x) => [x[0], `<span>${x[0]}</span>`]), f = bad.get(p.id), is = win(p.id) ? "Open" : tray.includes(p.id) ? "Minimised" : "", names = [...known.values()].map((v) => [v.name, v.set.includes(p.id), v.used.includes(p.id)]).filter((x) => x[1] || x[2]), tags = [...(f ? [[f[0], `<span class="bad" title="${esc(f.join(", "))}">${esc(f[0])}</span>`]] : []), ...m, ...names.slice(0, 4).map(([n, set, used]) => [n + (set && used ? "       " : "    "), `<span class="var" title="${set ? used ? "Sets and uses" : "Sets" : "Uses"} ${esc(n)}">${set ? svg("mark") : ""}${used ? svg("fork") : ""}${esc(n)}</span>`]), ...(names.length > 4 ? [["+9", `<span title="${esc(names.slice(4).map((x) => x[0]).join(", "))}">+${names.length - 4}</span>`]] : []), ...(many ? people(t) : []).map(([name, chat]) => { const c = !sets.has(low(name)) && folks.find((x) => low(x.name) === low(name)); return c ? [name, `<b class="face" role="img" aria-label="${esc(c.name)}" title="${esc(c.name)}${chat ? ": opens this chat" : ""}" style="${look(c)}">${c.pic ? "" : esc(c.name[0].toUpperCase())}</b>`, 24] : [name + "    ", `<span class="chat" title="Opens this chat">${svg("chat")}${esc(name)}</span>`]; })];
+    let rows = 1, used = 0; for (const [x, , own] of tags) { const wide = own || Math.min(w - 18, x.length * 6.6 + 17); if (used && used + wide > w - 18) { rows++; used = 0; } used += wide; } const n = Math.max(0, Math.floor((h - 50 - 22 * rows) / 17.5)); // (the words give way to the labels)
+    const words = t.split("\n").filter((l) => /^\w[^:[]*: *[^[]/.test(l) || /^\[ending/.test(l)).map((l) => l.replace(/^[^:]*: */, "").replace(/^\[picture [^:\]]+:? */, "").replace(/\]$/, "")).map(bare).join("\n") || "Empty. Double click to write.";
+    return `<div class="card${sel.has(p.id) ? " sel" : ""}${here === p.id ? " now" : ""}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.title)}"${is ? ` aria-description="${is}"` : ""} style="left:${p.x}px;top:${p.y}px;width:${w}px;height:${h}px;--c:${tint(p)};--t:${dark(tint(p)) ? "#fff" : "#17203a"}"><h3>${is ? `<i title="${is}">${svg(is === "Open" ? "opened" : "lowered")}</i>` : ""}${p.id === start ? `<i class="start-mark" title="Start">${svg("home")}</i>` : ""}${/\[ending/.test(t) ? `<i class="end-mark" title="Ending">${svg("flag")}</i>` : ""}<span>${esc(p.title)}</span></h3>${n ? `<p style="--n:${n}${rows > 1 ? ";padding-bottom:0" : ""}"><span>${esc(words)}</span></p>` : ""}<footer>${tags.map((x) => x[1]).join("")}</footer></div>`; }).join("");
+  drawLines(); place(); const n = bad.size, words = P.reduce((s, p) => s + p.text.split(/\s+/).length, 0);
+  $("state").textContent = `${P.length} ${P.length === 1 ? "passage" : "passages"}, ${words} words. ${n ? `${n} to check` : "Nothing to check"}. ${kept()}`; later(); $("bUndo").disabled = !past.length; $("bRedo").disabled = !next.length;
+  $("names").innerHTML = P.map((p) => `<option value="${esc(p.title)}">`).join("");
+}
+function place() {
+  $("world").style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; $("map").style.backgroundPosition = `${view.x}px ${view.y}px`; $("map").style.backgroundSize = `${26 * view.z}px ${26 * view.z}px`;
+  const bar = $("bar"), p = sel.size && by([...sel].at(-1)); bar.hidden = !p || !!joining || (sel.size === 1 && !!win(p.id)); if (bar.hidden) { $("pop").hidden = true; return; }
+  const many = sel.size > 1, b = [["edit", "pen", "Edit", !many, 1], ["play", "play", "Play from here", !many, 1], ["join", "join", many ? "Join these" : "Join", 1, canJoin()], ["size", "size", "Size", 1, true], ["colour", "palette", "Colour", 1, [...sel].some((i) => by(i) && !ends(by(i)))], ["first", "home", "Start the story here", !many, p.id !== start], ["end", "flag", "End the story here", !many, !ends(p)], ["del", "trash", "Delete", 1, true]].filter((x) => x[3]);
+  bar.innerHTML = b.map(([k, i, t, , on]) => ib(i, t, `data-do="${k}"${on ? "" : " disabled"}`)).join(""); const M = $("map").getBoundingClientRect(), q = box(p); bar.style.maxWidth = M.width - 16 + "px"; bar.style.overflowX = "auto";
+  const w = bar.offsetWidth / 2, top = view.y + q.y * view.z - 10, under = top < 60, x = Math.max(w + 8, Math.min(M.width - w - 8, view.x + q.cx * view.z)), y = under ? view.y + (q.y + q.h) * view.z + 62 : top; bar.style.left = x + "px"; bar.style.top = y + "px";
+  $("pop").style.left = Math.max(8, x - 145) + "px"; $("pop").style.top = y + 8 + "px";
+}
+function fit() { const M = $("map").getBoundingClientRect(), b = P.map(box), x = Math.min(...b.map((q) => q.x)), y = Math.min(...b.map((q) => q.y)), w = Math.max(...b.map((q) => q.x + q.w)) - x, h = Math.max(...b.map((q) => q.y + q.h)) - y; if (!M.width) return; const z = Math.min(1.15, (M.width - 50) / w, (M.height - 120) / h); view = { z, x: (M.width - w * z) / 2 - x * z, y: Math.max(24, (M.height - 60 - h * z) / 2) - y * z }; place(); }
+function zoom(f, cx, cy) { const M = $("map").getBoundingClientRect(); cx ??= M.width / 2; cy ??= M.height / 2; const z = Math.max(.25, Math.min(2, view.z * f)); view.x = cx - (cx - view.x) * z / view.z; view.y = cy - (cy - view.y) * z / view.z; view.z = z; place(); }
+function add(title, near) { let t = title || "New passage", n = 2; while (named(t)) t = `${title || "New passage"} ${n++}`; const M = $("map").getBoundingClientRect(); let x = near ? near.x + 40 : (gap() - view.x) / view.z - 85, y = near ? near.y + SIZE[near.size][1] + 70 : (M.height / 2 - view.y) / view.z - 56; // (the nearest free place)
+  const [w, h] = SIZE.Small, walls = near ? [] : wins.map(({ el }) => ({ x: (el.offsetLeft - view.x) / view.z, y: (el.offsetTop - view.y) / view.z, w: el.offsetWidth / view.z, h: el.offsetHeight / view.z })), taken = (x, y) => [...P.map(box), ...walls].some((b) => { return x < b.x + b.w + 20 && x + w + 20 > b.x && y < b.y + b.h + 20 && y + h + 20 > b.y; }), spots = []; for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) spots.push([i * 40, j * 40]); spots.sort((a, b) => Math.hypot(...a) - Math.hypot(...b)); const spot = spots.find(([i, j]) => !taken(x + i, y + j)) || [0, 0]; x += spot[0]; y += spot[1]; const p = { id: Math.max(id, ...P.map((q) => q.id)) + 1, title: t, x, y, size: "Small", colour: COLOURS[0], text: "" }; id = p.id; P.push(p); return p; }
+function link(a, b) { a.text += (a.text && !a.text.endsWith("\n") ? "\n" : "") + `[[${b.title}]]`; }
+function remake(p) { for (const l of links(p.text)) if (!named(l.to)) { add(l.to, p); toast(`Made the passage "${l.to}"`); } }
+// the link that a place in the words is in, and where its target begins
+function linkAt(t, at) { for (const m of t.matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g)) if (at >= m.index && at <= m.index + m[0].length) return { at: m.index, end: m.index + m[0].length, say: m[1], to: (m[2] || m[1]).trim(), target: m.index + 2 + (m[2] ? m[1].length + 1 : 0) }; return null; }
+// asks where a passage leads. l: a link in it that is to lead elsewhere, else one is added
+function join(a, l = null) { joining = a.id; chosen = l; aim(false); $("join").hidden = false; $("joinSay").textContent = l ? `"${l.say.trim()}" leads to` : `Join "${a.title}" to`; $("joinTo").value = l && named(l.to) ? l.to : ""; place(); $("joinTo").focus(); $("joinTo").select(); }
+function aim(on) { aiming = on; $("map").classList.toggle("pick", !!joining); $("map").classList.toggle("aim", on); $("joinRow").hidden = $("joinTip").hidden = on; if (on) $("joinSay").textContent = "Click the passage it leads to"; }
+function joined(b) {
+  const a = by(joining), l = chosen; joining = 0; chosen = null; aim(false); $("join").hidden = true; let at = -1;
+  if (a && b) { step(); if (typeof b === "string") { b = b.replace(/[[\]|]/g, "").trim() || a.title; b = named(b) || add(b, a); }
+    if (l) { const w = l.say.trim() === b.title ? `[[${b.title}]]` : `[[${l.say}|${b.title}]]`; a.text = a.text.slice(0, l.at) + w + a.text.slice(l.end); at = l.at + w.length; toast(`"${l.say.trim()}" now leads to "${b.title}".`); }
+    else { link(a, b); at = a.text.length; toast(`"${a.title}" now leads to "${b.title}". Change the choice's words in "${a.title}".`); } }
+  else if (a && l) at = l.end; if (a) remake(a); draw(); replay(); if (at >= 0 && win(a.id)) setTimeout(() => { const w = win(a.id); if (w) { w.text.focus(); w.text.setSelectionRange(at, at); } }, 30); // (after the click that picked it)
+}
+$("aim").onclick = () => aim(true);
+function tidy() {
+  step(); const at = new Map([[start, 0]]), q = [by(start)]; while (q.length) { const p = q.shift(); for (const l of links(p.text)) { const t = named(l.to); if (t && !at.has(t.id)) { at.set(t.id, at.get(p.id) + 1); q.push(t); } } }
+  const deep = Math.max(...at.values()), rows = []; for (const p of P) (rows[at.get(p.id) ?? deep + 1] ??= []).push(p);
+  let y = 0; rows.forEach((r, n) => { if (n) r.sort((a, b) => mid(a, rows[n - 1]) - mid(b, rows[n - 1])); const w = r.reduce((s, p) => s + SIZE[p.size][0] + 60, -60); let x = -w / 2; for (const p of r) { p.x = x; p.y = y; x += SIZE[p.size][0] + 60; } y += Math.max(...r.map((p) => SIZE[p.size][1])) + 80; }); draw(); fit();
+}
+const mid = (p, row) => { const f = row.filter((q) => links(q.text).some((l) => named(l.to) === p)).map((q) => q.x); return f.length ? f.reduce((a, b) => a + b) / f.length : 0; };
+
+/* what is written: windows over the map, that never overlap */
+const paint = (t, bad = {}) => t.split("\n").map((l, n) => { const h = l.trim().startsWith("//") ? `<span class="mine">${esc(l)}</span>` : colours(l).slice(0, -1); return bad[n] ? `<span class="bad">${h}</span>` : h; }).join("\n") + "\n";
+const colours = (t) => esc(t).replace(/^(\[(?!\[).*?\])$/gm, '<span class="k">$1</span>').replace(/^([^:[\n]{1,30}:)/gm, '<span class="w">$1</span>').replace(/\[\[.*?\]\]/g, '<span class="l">$&</span>') + "\n";
+const chatsIn = (t) => [...t.matchAll(/^\s*\[(?:chat ([^\]]+)|group ([^:\]]+)(?::[^\]]*)?)\]\s*$/gm)].map((m) => (m[1] || m[2]).trim()), chats = () => [...new Map(P.flatMap((p) => chatsIn(p.text)).map((c) => [c.toLowerCase(), c])).values()];
+// what is wrong in a passage's lines: { line, counted from 0: why }. at: the line being typed, whose bracket can still be open
+const LONG = /^(?:\d+(?:\.\d+)?[smhd])+$/, FORMS = {
+  wait: [LONG, "[wait 10s]"], skip: [LONG, "[skip 3h]"], time: [/^\d{1,2}:\d\d$/, "[time 21:14]"], day: [/./, "[day Day 2, evening]"], ask: [/^\w+(?: .+)?$/, "[ask name What's your name?]"], checkpoint: [/./, "[checkpoint The gate]"], ending: [/./, "[ending Title: What becomes of them.]"],
+  chat: [/./, "[chat Alice]"], group: [/^[^:]+(?::.+)?$/, "[group Friends: Alice, Bob]"], picture: [/^[^:]+\.\w+ *(?::.*)?$/, "[picture gate.png: Our gate]"], video: [/^[^:]+\.\w+ *(?::.*)?$/, "[video fox.mp4]"], voice: [/^[^:]+\.\w+ *(?::.*)?$/, "[voice memo.mp3]"], location: [/./, "[location North gate]"],
+  music: [/^(?:off|[^:]+\.\w+(?: once)?)$/, "[music rain.mp3] or [music off]"], sound: [/^[^:]+\.\w+$/, "[sound door.mp3]"], profile: [/^[^:]+(?:\.\w+|:.*)$/, "[profile Alice alice.png: Keeps the garden.]"], set: [/^\w+(?: (?:to|[+-]) .+)?$/, "[set trust to 3]"], if: [/./, "[if has_torch]"], "else if": [/./, "[else if trust > 0]"], else: [/^$/, "[else]"], "end if": [/^$/, "[end if]"] };
+const SENT = ["picture", "voice", "video", "location"], MEANT = { image: "picture", img: "picture", photo: "picture", pic: "picture", audio: "voice", delay: "wait", pause: "wait", endif: "end if", elseif: "else if", end: "ending", effect: "sound" };
+const oneOff = (a, b) => { if (a === b || b.length < 4 || Math.abs(a.length - b.length) > 1) return false; let i = -1; do i++; while (i < a.length && a[i] === b[i]); const x = a.slice(i), y = b.slice(i); return x.slice(1) === y || x === y.slice(1) || x.slice(1) === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2)); };
+// the chats that can be open at a line of a passage, back through whatever leads there: names in small letters, "" for none yet
+function openAt(p, text, end) {
+  const out = new Set(), seen = new Set(), walk = (q, ls) => { let deep = 0; for (const l of ls.reverse()) { const s = l.trim(), c = chatsIn(s)[0]; if (s === "[end if]") deep++; else if (/^\[if /.test(s)) deep = Math.max(0, deep - 1); else if (c) { out.add(low(c)); if (!deep) return; } }
+    if (q.id === start) out.add(""); for (const f of P) if (!seen.has(f.id) && links(f.text).some((x) => named(x.to) === q)) { seen.add(f.id); walk(f, f.text.split("\n")); } };
+  walk(p, text.split("\n").slice(0, end)); return out;
+}
+const alone = (p, text, end) => { const g = groupsOf(), c = openAt(p, text, end); return c.size > 0 && ![...c].some((x) => g.has(x)); }; // (a passage nothing leads to yet can be in any chat)
+// lines nobody can get to: what follows an ending in the same part of an [if], or after an [if] whose every part ends; and choices just before an ending
+function lost(ls) {
+  const out = [], up = []; let gone = false, picks = [];
+  ls.forEach((raw, n) => { const s = raw.trim(); if (!s || s.startsWith("//")) return;
+    if (/^\[if .+\]$/.test(s)) { up.push({ gone, picks, all: true, other: false }); picks = []; if (gone) out.push([n, LOST]); return; }
+    if (/^\[else(?: if .+)?\]$/.test(s) && up.length) { const u = up.at(-1); u.all &&= gone; u.other ||= s === "[else]"; gone = u.gone; picks = []; return; }
+    if (s === "[end if]" && up.length) { const u = up.pop(); gone = u.gone || (u.all && gone && u.other); picks = u.picks; return; }
+    if (gone) { out.push([n, LOST]); return; }
+    if (/^\[ending\b.*\]$/.test(s)) { gone = true; for (const i of picks) out.push([i, "The story ends below, so this choice is never offered."]); } else if (s.includes("[[")) picks.push(n); });
+  return out;
+}
+const LOST = "The story has ended by here, so nobody gets to this.";
+function slips(p, text = p.text, at = -1) {
+  const out = {}, ls = text.split("\n"), ifs = []; for (const [n, why] of lost(ls)) out[n] = why; const say = (n, why) => { out[n] ??= why; };
+  ls.forEach((raw, n) => {
+    const s = raw.trim(), who = SPEAKS.exec(s), b = who ? s.slice(who[0].length).trim() : s; if (!s || s.startsWith("//")) return; if (/^# \S/.test(s)) { say(n, "A note to yourself starts with //. The reader would see this line."); return; }
+    if ((b.match(/\[/g) || []).length !== (b.match(/\]/g) || []).length) { if (n !== at) say(n, b.startsWith("[[") ? "A choice needs [[ before it and ]] after it." : "A bracket is missing."); return; }
+    if (/\[\[\s*(?:\|[^\]]*)?\]\]/.test(b)) { if (n !== at) say(n, "The choice has no words."); return; } if (!/^\[(?!\[).*\]$/.test(b)) return;
+    const i = b.slice(1, -0x1).trim(), word = /^(?:else if|end if)\b/.exec(i)?.[0] || i.split(" ")[0], rest = i.slice(word.length).trim(), f = Object.hasOwn(FORMS, word) && FORMS[word];
+    if (!who && /^\S.* (?:joined|left)$/.test(i) && !f) { if (alone(p, text, n)) say(n, "Nobody joins or leaves a private chat. This is for groups, and is left out."); return; }
+    if (!f) { const k = Object.hasOwn(MEANT, word) ? MEANT[word] : /^[a-z]/.test(word) && Object.keys(FORMS).find((x) => oneOff(word, x)); if (k) say(n, `Did you mean [${k}${/^(?:else|end if)$/.test(k) ? "" : " …"}]?`); return; }
+    if (who && !SENT.includes(word)) { say(n, word === "sound" ? "A sound somebody sends is a [voice …]. A [sound …] has no name before it." : `[${word}${rest ? " …" : ""}] goes on a line of its own, with no name before it.`); return; }
+    if (!f[0].test(rest)) { say(n, `Write it like ${f[1]}.`); return; }
+    if (n !== at && ["picture", "voice", "video", "sound", "music"].includes(word)) { const file = /^[^:]+?\.\w+/.exec(rest)?.[0]; if (file && !file.includes("$") && !fileOf(file)) { say(n, `There is no file ${file} in this story. Drop it on the page, or add it under Pictures and sounds.`); return; } }
+    if (word === "if" || word === "else if") { const v = vars(), k = asked(rest).find((x) => !v.get(x)?.set.length), like = k && [...v.values()].find((x) => x.set.length && oneOff(low(k), low(x.name))); if (like) say(n, `Nothing sets ${k}. Did you mean ${like.name}?`); }
+    if (word === "if") ifs.push(n); else if (word === "end if") { if (ifs.pop() === undefined) say(n, "There is no [if …] before this."); } else if (word.startsWith("else") && !ifs.length) say(n, "There is no [if …] before this.");
+  });
+  for (const n of ifs) say(n, "This needs an [end if] further down."); return out;
+}
+// who a passage's labels name: the chats it opens, and everyone who speaks outside a group, each once (a group's name stands for its people). [name, opens this chat]
+const people = (t) => { const out = new Map(chatsIn(t).map((c) => [c.toLowerCase(), [c, true]])), groups = new Set(P.flatMap((p) => [...p.text.matchAll(/^\s*\[group ([^:\]]+)/gm)].map((m) => m[1].trim().toLowerCase()))); let grouped = false;
+  for (const l of live(t).split("\n")) { const c = chatsIn(l)[0], m = /^\s*([^:[\]]{1,30}):\s/.exec(l); if (c) grouped = groups.has(c.toLowerCase()); else if (m && !grouped) { const k = m[1].trim(); if (!out.has(k.toLowerCase())) out.set(k.toLowerCase(), [k, false]); } } return [...out.values()]; };
+// the story's characters: everyone who speaks or has a chat, and those added in the panel. folk: what the writer chose for one, by name in small letters: { name, colour, pic }
+let folk = new Map(); const hues = new Map(), low = (n) => n.toLowerCase(), HUES = ["#2f5fd0", "#c2447f", "#1f7a55", "#b3541e", "#6a45c4", "#0f7285", "#8a6a12", "#a8323a"];
+const groupsOf = () => new Map(P.flatMap((p) => [...p.text.matchAll(/^\s*\[group ([^:\]]+)(?::([^\]]*))?\]/gm)]).map((m) => [low(m[1].trim()), (m[2] || "").split(",").map((x) => x.trim()).filter(Boolean)]));
+const SPEAKS = /^(?!\s*\/\/)\s*([^:[\]\n]{1,30}):\s/;
+function cast() {
+  const out = new Map(), g = groupsOf(), one = (n) => { if (n && !out.has(low(n)) && !g.has(low(n))) out.set(low(n), n); };
+  for (const p of P) for (const l of p.text.split("\n")) { const m = SPEAKS.exec(l), c = chatsIn(l)[0]; if (c) { one(c); (g.get(low(c)) || []).forEach(one); } else if (m) one(m[1].trim()); }
+  for (const f of folk.values()) one(f.name); const faces = new Map(); for (const p of P) for (const l of live(p.text).split("\n")) { const m = PROFILE.exec(l); if (m && m[2] && !faces.has(low(m[1].trim()))) faces.set(low(m[1].trim()), url(m[2])); } return [...out.values()].map((name) => { const k = low(name), f = folk.get(k) || {}; if (!hues.has(k)) hues.set(k, HUES[hues.size % HUES.length]); return { name, colour: hues.get(k), pic: faces.get(k) || "" }; });
+}
+const who = (n) => cast().find((c) => low(c.name) === low(n)) || { name: n, colour: HUES[0], pic: "" };
+const look = (c) => `--p:${c.colour};--pt:${dark(c.colour) ? "#fff" : "#17203a"}` + (c.pic ? `;background-image:url(${c.pic})` : ""), head = (c) => `<span class="face" style="${look(c)}">${c.pic ? "" : esc(c.name[0].toUpperCase())}</span>`;
+// a character's new name, everywhere it stands
+function recast(old, now) {
+  const same = (n) => low(n.trim()) === low(old), f = (t) => t.split("\n").map((l) => { const m = SPEAKS.exec(l); if (m && same(m[1])) return l.replace(m[1], () => now); return l.replace(/^(\s*\[chat )([^\]]+)(\])/, (x, a, b, c) => same(b) ? a + now + c : x).replace(/^(\s*\[group [^:\]]+:)([^\]]*)(\])/, (x, a, b, c) => a + b.split(",").map((n) => same(n) ? " " + now : n).join(",") + c).replace(/^(\s*\[)([^\]]+?)( (?:left|joined|is )[^\]]*\])/, (x, a, b, c) => same(b) ? a + now + c : x); }).join("\n");
+  for (const p of P) p.text = f(p.text); rewriteOwn(f); const k = low(old), v = folk.get(k); hues.set(low(now), hues.get(k)); folk.delete(k); if (v) folk.set(low(now), { ...v, name: now });
+}
+// what the story remembers: each name a [set], [ask] or [if] has. kind: flag (on or off), number or words; set, used: the passages. extra: added in the panel
+let extra = new Map(); const asked = (c) => c.replace(/"[^"]*"/g, "").split(/\b(?:and|or)\b/).map((x) => /^[\s(]*(?:not )?[\s(]*\$?([A-Za-z_]\w*)/.exec(x)?.[1]).filter(Boolean);
+const kindOf = (v) => (v === undefined || /^(?:true|false)$/.test(v) ? "flag" : /^-?\d+(?:\.\d+)?$/.test(v) ? "number" : "words");
+function vars() {
+  const out = new Map([...extra].map(([k, kind]) => [k, { name: k, kind, set: [], used: [] }])), one = (n, kind, list, p) => { let v = out.get(n); if (!v) out.set(n, v = { name: n, kind: "", set: [], used: [] }); if (kind && (!v.kind || (v.kind === "flag" && !extra.has(n)))) v.kind = kind; if (!v[list].includes(p.id)) v[list].push(p.id); };
+  for (const p of P) for (const l of live(p.text).split("\n")) { let m; const s = l.trim();
+    if ((m = /^\[set (\w+)(?: (to|[+-]) (.+))?\]$/.exec(s))) one(m[1], m[2] && m[2] !== "to" ? "number" : kindOf(m[3]), "set", p); else if ((m = /^\[ask (\w+)/.exec(s))) one(m[1], "words", "set", p);
+    else if ((m = /^\[(?:else )?if (.+)\]$/.exec(s))) { for (const k of asked(m[1])) { const x = new RegExp(`\\b${k} (?:is not|is|[<>]=?) ("[^"]*"|[\\w.-]+)`).exec(m[1]); one(k, x ? kindOf(x[1]) : "", "used", p); } }
+    for (const x of s.matchAll(/\$([A-Za-z_]\w*)/g)) one(x[1], "", "used", p); }
+  for (const v of out.values()) v.kind ||= "flag"; return out;
+}
+function rename2(old, now) { const w = new RegExp(`(?<![\\w$])${old}(?!\\w)`, "g"), f = (t) => t.split("\n").map((l) => { const m = /^(\s*\[(?:set|ask|if|else if) )(.*)$/.exec(l); if (m) l = m[1] + (/ask |set /.test(m[1]) ? m[2].replace(new RegExp(`^${old}(?!\\w)`), now) : m[2].split(/("[^"]*")/).map((x) => (x.startsWith("\"") ? x : x.replace(w, now))).join("")); return l.replace(new RegExp(`\\$${old}(?!\\w)`, "g"), () => "$" + now); }).join("\n");
+  for (const p of P) p.text = f(p.text); rewriteOwn(f); if (extra.has(old)) { extra.set(now, extra.get(old)); extra.delete(old); } if (old in run.forced) { run.forced[now] = run.forced[old]; delete run.forced[old]; } }
+const cleanVar = (n) => n.trim().replace(/[\s-]+/g, "_").replace(/\W/g, "").replace(/^(\d)/, "_$1").slice(0, 30), TAKEN = /^(?:and|or|not|is|to|true|false|null|if|else|set)$/i;
+const KINDS = { flag: ["mark", "On or off"], number: ["hash", "A number"], words: ["words", "Words"] };
+// a line as the choices of the form, and the form as a line
+const OPS = { if: [["on", "is on", "flag"], ["off", "is off", "flag"], ["is", "is", "number words"], ["is not", "is not", "number words"], [">", "is more than", "number"], ["<", "is less than", "number"], [">=", "is at least", "number"], ["<=", "is at most", "number"]], set: [["on", "is on", "flag"], ["off", "is off", "flag"], ["to", "becomes", "number words"], ["+", "goes up by", "number"], ["-", "goes down by", "number"]] };
+function readRule(l) {
+  let m = /^\s*\[(if|else if) (not )?(\w+)(?: (is not|is|>=|<=|>|<) ("[^"]*"|-?[\d.]+|true|false))?\]\s*$/.exec(l); const plain = (v) => v.replace(/^"|"$/g, "");
+  if (m) return m[4] ? m[2] || /^(?:true|false)$/.test(m[5]) ? null : { word: m[1], name: m[3], op: m[4], val: plain(m[5]) } : { word: m[1], name: m[3], op: m[2] ? "off" : "on", val: "" };
+  m = /^\s*\[set (\w+)(?: (to|\+|-) ("[^"]*"|-?[\d.]+|true|false))?\]\s*$/.exec(l); return m && { word: "set", name: m[1], op: !m[2] || m[3] === "true" ? "on" : m[3] === "false" ? "off" : m[2], val: m[3] && !/^(?:true|false)$/.test(m[3]) ? plain(m[3]) : "" };
+}
+const writeRule = ({ word, name, op, val }) => { const v = /^-?\d+(?:\.\d+)?$/.test(val.trim()) ? val.trim() : `"${val.trim().replace(/["[\]]/g, "")}"`; return word === "set" ? `[set ${name}${op === "on" ? "" : op === "off" ? " to false" : ` ${op} ${v}`}]` : `[${word} ${op === "off" ? "not " : ""}${name}${op === "on" || op === "off" ? "" : ` ${op} ${v}`}]`; };
+// who spoke last before a place in a passage
+const lastVoice = (t) => { let v = ""; const g = groupsOf(); for (const l of t.split("\n")) { const m = SPEAKS.exec(l), c = chatsIn(l)[0]; if (c) v = g.has(low(c)) ? g.get(low(c))[0] || v : c; else if (m) v = m[1].trim(); } return v; };
+// what each button puts in: @ is whoever spoke last, and the part in braces is left selected, to type over
+const MEDIA = [["Image", "picture", "@: [picture {base-camp.png}: Look at this.]"], ["Video", "film", "@: [video {tents.mp4}: Look at this.]"], ["Voice memo", "mic", "@: [voice {memo.mp3}]"], ["Location", "place", "@: [location {North gate}]"], ["Sound effect", "sound", "[sound {door.mp3}]"], ["Music", "music", "[music {rain.mp3}]"], ["Music off", "quiet", "[music off]"]];
+const INSERT = [["Message", "message", "@: "], ["Choice", "choice", [["Choice", "choice", "[[{What they answer}|Next passage]]"], ["Picture to choose", "picture", "[[picture {gate.png}: Our gate|Next passage]]"], ["Typed answer", "type", "[ask name {What's your name?}]"], ["Checkpoint", "flag", "[checkpoint {The gate}]"]]], ["Media", "picture", MEDIA],
+  ["Wait", "clock", [["Wait", "clock", "[wait {10s}]"], ["Asleep, busy, away …", "moon", "[@ is {asleep} 8h]"], ["New day", "dawn", "[day {Day 2, evening}]"], ["Set the story's clock", "again", "[time {21:14}]"], ["Skip ahead, no wait", "ahead", "[skip {3h}]"]]],
+  ["If", "fork", { word: "if" }], ["Remember", "mark", { word: "set" }], ["Switch chat", "chat", ""], ["Reminder", "pen", "// {reminder}"]];
+const WHO = [["Someone joins", "enter", "[{Bob} joined]"], ["Someone leaves", "leave", "[@ left]"], ["Change a profile", "person", "[profile @ {alice.png}: Keeps the garden.]"], ["System message", "note", "[{signal lost}]"]];
+function swatches(cur) { return `<div class="sw">${COLOURS.map((c) => `<button data-c="${c}" style="--c:${c}" class="${c === cur ? "on" : ""}" aria-label="Colour ${c}"></button>`).join("")}<input type="color" value="${cur}" aria-label="Any colour" title="Any colour"></div>`; }
+const sizes = (cur) => `<div class="wrap">${Object.keys(SIZE).map((s) => ib(s, s, `data-s="${s}" class="${s === cur ? "on" : ""}"`)).join("")}</div>`;
+// opening a passage grows out of its card (or its place in the task bar) and closing goes back into it. Faked: an empty box moves
+// and scales, which the graphics card does alone, and the real window only fades in over it; nothing is laid out anew on the way
+function fly(p, [x, y, w, h], spot, el) {
+  if (!w || !spot[2] || matchMedia("(prefers-reduced-motion:reduce)").matches) return; const g = document.createElement("div"), small = `translate(${spot[0] - x}px,${spot[1] - y}px) scale(${spot[2] / w},${spot[3] / h})`;
+  g.className = "ghost float"; g.setAttribute("aria-hidden", "true"); g.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;--c:${p.colour}`; map.append(g);
+  const a = el ? g.animate([{ transform: small }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.2,.8,.3,1)" }) : g.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: .7 }, { transform: small, opacity: 0 }], { duration: 170, easing: "cubic-bezier(.4,0,.6,1)" });
+  if (el) el.animate([{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1 }], { duration: 240 }); a.onfinish = () => g.remove();
+}
+const LEFT = 0, RIGHT = 1, GAP = 14, LEAST = 300, EASY = 360;
+let row = []; // the open windows from left to right
+let wins = [], tray = [], trayed = ""; // open windows, the oldest first; passages in the task bar
+const map = $("map"), win = (n) => wins.find((w) => w.id === n), frameOf = (w) => [w.el.offsetLeft, w.el.offsetTop, w.el.offsetWidth, w.el.offsetHeight];
+const spotOf = (p) => { const b = box(p); return [view.x + b.x * view.z, view.y + b.y * view.z, b.w * view.z, b.h * view.z]; };
+const chipOf = (n) => { const c = $("tray").querySelector(`[data-up="${n}"]`); if (!c) return null; const a = c.parentNode.getBoundingClientRect(), M = map.getBoundingClientRect(); return [a.left - M.left, a.top - M.top, a.width, a.height]; };
+// the width there is beside an open side panel, and how many windows fit in it
+const room = () => map.clientWidth - (!$("side").hidden && map.clientWidth > 700 ? $("side").offsetWidth + GAP : 0), holds = (w) => Math.floor((room() - GAP) / (w + GAP)), most = () => Math.max(1, Math.min(3, holds(LEAST)), holds(EASY)); // (up to three can be narrow; a wide screen takes more)
+// the middle of the widest part of the map that no window covers
+function gap() { const f = wins.map(frameOf).sort((a, b) => a[0] - b[0]); let at = 0, best = [0, 0]; for (const [x, , w] of [...f, [room(), 0, 0]]) { if (x - at > best[1] - best[0]) best = [at, x]; at = x + w; } return best[1] - best[0] > 150 ? (best[0] + best[1]) / 2 : room() / 2; }
+function layout() {
+  if (!map.clientWidth) return; const max = most(), R = room(); while (wins.length > max) lower(wins[0].id); row = row.filter((w) => wins.includes(w));
+  const n = row.length, wide = Math.min(430, (R - GAP * (n + 1)) / n); row.forEach((w, i) => { if (n > 1) w.side = i / (n - 1) < .5 ? LEFT : RIGHT; w.el.style.width = wide + "px"; w.el.style.left = (n > 1 ? GAP + i * (R - 2 * GAP - wide) / (n - 1) : w.side === LEFT ? GAP : R - GAP - wide) + "px"; w.placed = true; });
+}
+// a window has come or gone, so the others share the width anew. They are in their new places at once; only their pictures slide, which costs no layout
+function settle(but) {
+  const was = row.filter((w) => w.placed && w !== but && wins.includes(w)).map((w) => [w, ...frameOf(w)]); layout();
+  for (const [w, x, , wide] of was) { if (!wins.includes(w)) continue; const [nx, , nw] = frameOf(w), a = x - nx, b = x + wide - nx - nw; if (a * b > 0) slide(w, Math.abs(a) < Math.abs(b) ? a : b); }
+}
+const slide = (w, dx, dy = 0) => { if ((dx || dy) && !matchMedia("(prefers-reduced-motion:reduce)").matches) w.el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.2,.8,.3,1)" }); };
+// a window dragged by its title or its toolbar: the one whose place it is over changes places with it. They stay tiled: let go, and it slides into its place
+let dragged = false;
+function dragging(e, n) {
+  let d = null; const grip = (on) => on === e || on.matches(".head,.top,.name"), name = e.querySelector(".name");
+  name.addEventListener("mousedown", (m) => { if (name !== document.activeElement && most() > 1) m.preventDefault(); });
+  name.addEventListener("click", () => { if (!dragged && name !== document.activeElement) { name.focus(); name.setSelectionRange(name.value.length, name.value.length); } });
+  e.addEventListener("pointerdown", (m) => { if (m.button || !m.isPrimary || most() < 2 || !grip(m.target) || m.target === document.activeElement) return; d = { x: m.clientX, y: m.clientY, left: e.offsetLeft, row: [...row], on: false }; });
+  e.addEventListener("pointermove", (m) => { if (!d) return; const dx = m.clientX - d.x, dy = m.clientY - d.y; if (!d.on) { if (Math.hypot(dx, dy) < 6) return; d.on = true; e.setPointerCapture(m.pointerId); e.classList.add("held"); }
+    const w = win(n), at = (m.clientX - map.getBoundingClientRect().left) / room(), many = row.length, to = Math.max(0, Math.min(Math.max(many, 2) - 1, Math.floor(at * Math.max(many, 2)))), now = many > 1 ? row.indexOf(w) : w.side;
+    if (to !== now) { const was = row.map((q) => [q, q.el.offsetLeft]); if (many < 2) w.side = to; else { row = d.row.filter((q) => wins.includes(q)); /* (as they stood at the start, so one it only passed over goes back) */ const from = row.indexOf(w); [row[from], row[to]] = [row[to], w]; } layout(); for (const [q, x] of was) if (q !== w) slide(q, x - q.el.offsetLeft); }
+    d.dx = d.left + dx - e.offsetLeft; d.dy = dy; e.style.transform = `translate(${d.dx}px,${dy}px)`; });
+  const drop = () => { if (!d) return; const was = d; d = null; if (!was.on) return; e.style.transform = ""; e.classList.remove("held"); const w = win(n); if (w) slide(w, was.dx, was.dy); dragged = true; setTimeout(() => { dragged = false; }); };
+  e.addEventListener("pointerup", drop); e.addEventListener("pointercancel", drop);
+}
+// the windows and the task bar follow the story, whoever changed it: another window, undo, the bar over the map
+function sync() {
+  for (const w of [...wins]) { const p = by(w.id); if (!p) { wins = wins.filter((q) => q !== w); if (open === w.id) open = 0; w.el.remove(); settle(); continue; }
+    if (w.text.value !== p.text) { w.text.value = p.text; w.show(); } if (w.name !== document.activeElement) w.name.value = p.title; w.el.setAttribute("aria-label", p.title); w.el.classList.toggle("act", open === w.id); const h = own.get(w.id); { const c = w.el.querySelector(".wpal"); c.disabled = ends(p); c.title = c.disabled ? "Endings are always black" : "Colour"; if (c.disabled) w.el.querySelector(".ppal").hidden = true; } w.el.querySelector(".whome").disabled = p.id === start; w.el.querySelector(".wend").disabled = ends(p); w.el.querySelector(".wundo").disabled = !h.past.length; w.el.querySelector(".wredo").disabled = !h.next.length;
+    w.el.querySelectorAll("[data-c]").forEach((b) => b.classList.toggle("on", b.dataset.c === p.colour)); w.el.querySelectorAll("[data-s]").forEach((b) => b.classList.toggle("on", b.dataset.s === p.size)); }
+  tray = tray.filter(by); const h = tray.map(by).map((p) => `<span><button data-up="${p.id}" ><i style="--c:${tint(p)}"></i>${esc(p.title)}</button><button data-x="${p.id}" aria-label="Close ${esc(p.title)}">×</button></span>`).join("");
+  if (h !== trayed) { $("tray").innerHTML = trayed = h; $("tray").hidden = !h; map.style.setProperty("--foot", h ? "52px" : "0px"); }
+}
+function use(n) { if (open === n && sel.size === 1 && sel.has(n)) return; open = n; sel = new Set([n]); draw(); }
+function openIt(n) {
+  if (map.clientWidth < 700) $("side").hidden = true; if (win(n)) { use(n); return; } const p = by(n), from = chipOf(n) || spotOf(p), max = most(), near = view.x + box(p).cx * view.z < room() / 2 ? LEFT : RIGHT; tray = tray.filter((id) => id !== n);
+  while (wins.length > max) lower(wins[0].id); row = row.filter((w) => wins.includes(w)); const full = wins.length === max ? row.indexOf(wins[0]) : -1; if (full >= 0) lower(wins[0].id);
+  // by itself: the side nearer to its card; the second: the other side; more: between them, nearest to the card; no room: the oldest one's place
+  const w = make(p), many = row.length; w.side = full < 0 && many === 1 ? (row[0].side === LEFT ? RIGHT : LEFT) : near; if (full >= 0) row[full] = w; else if (many === 1) w.side === LEFT ? row.unshift(w) : row.push(w); else row.splice(many ? Math.max(1, Math.min(many - 1, Math.round((view.x + box(p).cx * view.z) / room() * many))) : 0, 0, w);
+  wins.push(w); open = n; sel = new Set([n]); draw(); settle(w); place(); fly(p, frameOf(w), from, w.el);
+}
+// takes a window off the map: into its card, or into the task bar
+function away(n, down) { const w = win(n), p = by(n), f = w && frameOf(w); if (!w) return; if (!joining) remake(p); wins = wins.filter((q) => q !== w); if (open === n) open = 0; if (down) tray.push(n); w.el.remove(); draw(); if (!down) settle(); fly(p, f, down && chipOf(n) || spotOf(p)); }
+const lower = (n) => away(n, true), shut = (n) => { away(n); layout(); replay(); };
+$("tray").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.up) openIt(+b.dataset.up); else { tray = tray.filter((id) => id !== +b.dataset.x); draw(); } };
+function make(p) {
+  const n = p.id, e = document.createElement("section"), q = (c) => e.querySelector(c), me = () => by(n); e.className = "edit float"; e.dataset.win = n;
+  e.innerHTML = `<div class="row head"><input class="name" aria-label="Passage name" value="${esc(p.title)}">${ib("minus", "Minimise", 'class="min"')}${ib("x", "Close", 'class="shut"')}</div><div class="top">${ib("play", "Play from here", 'class="wplay"')}${ib("join", "Join", 'class="wjoin"')}${ib("size", "Size", 'class="wsize"')}${ib("palette", "Colour", 'class="wpal"')}${ib("home", "Start the story here", 'class="whome"')}${ib("flag", "End the story here", 'class="wend"')}${ib("undo", "Undo in this passage", 'class="wundo"')}${ib("redo", "Redo in this passage", 'class="wredo"')}${ib("trash", "Delete", 'class="wdel"')}</div><div class="float pop psize" hidden>${sizes(p.size)}</div><div class="float pop ppal" hidden>${swatches(p.colour)}</div><div class="code"><pre aria-hidden="true"></pre><textarea class="text" aria-label="The passage" spellcheck="false"></textarea></div><div class="why" role="status" hidden></div><div class="float pop pchat" hidden></div><div class="float pop pnames" hidden></div><div class="float pop pmedia" hidden></div><form class="float pop pform" hidden></form><div class="next" hidden><b>What happens next?</b><button data-next="reply" class="edge">Add a reply</button><button data-next="end" class="edge">End the story here</button></div><div class="ins">${INSERT.map((x, i) => ib(x[1], x[0], `data-n="${i}"`)).join("")}</div>`; $("state").before(e); dragging(e, n);
+  const t = q(".text"), name = q(".name"), pre = q("pre"), show = () => { q(".next").hidden = !live(t.value).trim() || links(t.value).length > 0 || /\[ending/.test(live(t.value)); const at = document.activeElement === t ? t.value.slice(0, t.selectionStart).split("\n").length - 1 : -5, bad = slips(me(), t.value, at), w = bad[at] || (at < 0 && Object.values(bad)[0]) || ""; pre.innerHTML = paint(t.value, bad); q(".why").textContent = w; q(".why").hidden = !w; pre.scrollTop = t.scrollTop; }; t.value = p.text; show(); t.onscroll = () => { pre.scrollTop = t.scrollTop; }; for (const v of ["keyup", "click", "focus"]) t.addEventListener(v, () => { if (me()) show(); });
+  const rows = (t) => t.split("\n").length, typed = () => { if (rows(t.value) !== rows(me().text)) lastKind = ""; step("text" + n); me().text = t.value; show(); draw(); replay(); }; t.oninput = () => { twice(); typed(); offer(); }; e.addEventListener("pointerdown", () => { if (!joining) use(n); }); e.addEventListener("focusin", () => { if (!joining) use(n); });
+  const next = (what) => { tidyEnd(); t.setSelectionRange(t.value.length, t.value.length); put(what === "end" ? "[ending {Title}: What becomes of them.]" : "[[{What they answer}]]"); };
+  q(".next").onclick = (v) => { const b = v.target.closest("[data-next]"); if (b) next(b.dataset.next); }; q(".wend").onclick = () => next("end"); q(".whome").onclick = () => { step(); start = n; draw(); begin(); };
+  // Enter after a message starts the next one by the same person. Backspace there takes the name away to pick another, and Enter on it leaves a blank line
+  const lineAt = () => { const a = t.selectionStart, from = t.value.lastIndexOf("\n", a - 1) + 0x1, end = t.value.indexOf("\n", a); return { a, from, l: t.value.slice(from, end < 0 ? t.value.length : end), end: a === t.selectionEnd && (end < 0 ? a === t.value.length : a === end) }; };
+  // the name filled in gives way to another name typed after it, and to a line nobody says, like [wait 10s]
+  const twice = () => { const { from, l } = lineAt(), m = /^([^:[\]\n]{1,30}: )(?:([^:[\]\n]{1,30}):|\[\[|\/\/|\[(?:wait|if|else|end|ending|chat|group|set|day|time|skip|checkpoint|ask|music|sound)\b)/.exec(l); if (m && (!m[2] || cast().some((c) => low(c.name) === low(m[2].trim())))) t.setRangeText("", from, from + m[1].length, "preserve"); };
+  const NAMED = /^(?!\s*\/\/)([^:[\]\n]{1,30}): *$/, tidyEnd = () => { const v = t.value.replace(/\n(?!\s*\/\/)[^:[\]\n]{1,30}: *$/, ""); if (v !== t.value) { t.value = v; typed(); } };
+  t.addEventListener("keydown", (k) => { if (k.defaultPrevented || k.isComposing || k.ctrlKey || k.metaKey || k.altKey || !names.hidden) return; const { from, l, a, end } = lineAt(); if (!end) return;
+    if (k.key === "Enter" && !k.shiftKey) { const m = SPEAKS.exec(l); if (NAMED.test(l)) { k.preventDefault(); t.setRangeText("", from, a, "end"); typed(); } else if (m && l.slice(m[0].length).trim()) { k.preventDefault(); t.setRangeText("\n" + m[1].trim() + ": ", a, a, "end"); typed(); t.scrollTop = 1e6 * (a > t.value.length - 40); } }
+    else if (k.key === "Backspace" && NAMED.test(l)) { k.preventDefault(); t.setRangeText("", from, a, "end"); typed(); } });
+  // names complete at the start of a line, so that a slip of the finger isn't a new person
+  let pick = 0, found = []; const names = q(".pnames"), shutNames = () => { names.hidden = true; found = []; };
+  const offer = () => { const a = t.selectionStart, from = t.value.lastIndexOf("\n", a - 1) + 0x1, w = t.value.slice(from, a), rest = t.value.slice(a).split("\n")[0]; found = w.trim() && !rest.trim() && !/[:[\]]/.test(w) && a === t.selectionEnd ? cast().filter((c) => low(c.name).startsWith(low(w.trimStart()))).slice(0, 6) : []; if (!found.length) { shutNames(); return; } pick = 0; list();
+    let left = from; const walk = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT); let node; while ((node = walk.nextNode()) && left >= node.length) left -= node.length; if (!node) return; const g = document.createRange(); g.setStart(node, left); g.setEnd(node, Math.min(node.length, left + 1)); const b = g.getBoundingClientRect(), E = e.getBoundingClientRect(); names.style.left = b.left - E.left + "px"; names.style.top = Math.min(b.bottom - E.top + 4, e.clientHeight - names.offsetHeight - 60) + "px"; };
+  const list = () => { names.innerHTML = found.map((c, i) => `<button type="button" data-p="${i}" class="${i === pick ? "on" : ""}">${head(c)}${esc(c.name)}</button>`).join(""); names.hidden = false; };
+  const take = (i) => { const a = t.selectionStart, from = t.value.lastIndexOf("\n", a - 1) + 0x1; t.setRangeText(found[i].name + ": ", from, a, "end"); shutNames(); t.focus(); typed(); };
+  names.onpointerdown = (d) => { const b = d.target.closest("[data-p]"); d.preventDefault(); if (b) take(+b.dataset.p); };
+  t.addEventListener("keydown", (k) => { if (names.hidden || k.isComposing) return; const m = { ArrowDown: 1, ArrowUp: -1 }[k.key]; if (m) { k.preventDefault(); pick = (pick + m + found.length) % found.length; list(); } else if (k.key === "Enter" || k.key === "Tab") { k.preventDefault(); take(pick); } else if (k.key === "Escape") { k.stopPropagation(); shutNames(); } });
+  t.addEventListener("blur", shutNames); t.addEventListener("click", shutNames);
+  // a double click on where a link leads asks for another place
+  t.ondblclick = () => { const l = linkAt(t.value, t.selectionStart); if (l && t.selectionStart >= l.target && t.selectionStart <= l.end - 2) { join(me(), l); return; } const a = readRule(t.value.slice(t.value.lastIndexOf("\n", t.selectionStart - 1) + 0x1, (t.value + "\n").indexOf("\n", t.selectionStart))); if (a) rule(a.word === "set" ? "set" : "if"); };
+  t.onblur = () => { if (win(n) && me()) { tidyEnd(); show(); } if (joining || !win(n) || !me()) return; const had = P.length; remake(me()); if (P.length !== had) { draw(); replay(); } };
+  name.onchange = () => { const p = me(), v = name.value.replace(/[[\]|]/g, "").trim(); if (!p) return; if (!v || (named(v) && named(v) !== p)) { toast(v ? "Another passage has that name." : "A passage needs a name."); name.value = p.title; return; } step(); const n = rename(p, v); name.value = v; draw(); replay(); if (n) toast(`${n} ${n === 1 ? "link" : "links"} updated.`); };
+  name.onkeydown = (k) => { if (k.key === "Enter" && !k.isComposing) { k.preventDefault(); name.blur(); shut(n); } };
+  q(".shut").onclick = () => shut(n); q(".min").onclick = () => { lower(n); settle(); replay(); }; q(".wundo").onclick = () => backOwn(n); q(".wredo").onclick = () => backOwn(n, true); t.onkeydown = (k) => { const c = k.key.toLowerCase(); if ((k.ctrlKey || k.metaKey) && !k.altKey && (c === "z" || c === "y")) { k.preventDefault(); backOwn(n, c === "y" || k.shiftKey); } }; q(".wplay").onclick = () => { tidyEnd(); remake(me()); draw(); from(me()); }; q(".wdel").onclick = () => ask([n]); q(".wjoin").onclick = () => join(me(), linkAt(t.value, t.selectionStart)); const flip = (a, b) => { q(b).hidden = true; q(a).hidden = !q(a).hidden; }; q(".wsize").onclick = () => flip(".psize", ".ppal"); q(".wpal").onclick = () => flip(".ppal", ".psize");
+  e.addEventListener("pointerdown", (d) => { if (!d.target.closest(".pop,.wsize,.wpal")) q(".psize").hidden = q(".ppal").hidden = true; if (!d.target.closest(".pchat,.pmedia,.pform,.ins")) q(".pchat").hidden = q(".pmedia").hidden = q(".pform").hidden = true; if (d.target.closest(".top button,.head button")) d.preventDefault(); });
+  // after the line the cursor is in, so that no line is cut in two
+  const put = (w) => { const b = t.value.indexOf("\n", t.selectionEnd), a = b < 0 ? t.value.length : b, pre2 = a && t.value[a - 1] !== "\n" ? "\n" : ""; w = w.replace("@", () => lastVoice(t.value.slice(0, a)) || (run.at === n && !groupsOf().has(low(run.who)) && run.who) || cast()[0]?.name || "Alice");
+    const m = /\{(.*?)\}/.exec(w), c = pre2 + w.replace(/[{}]/g, ""); t.setRangeText(c, a, a, "end"); t.focus(); if (m) t.setSelectionRange(a + pre2.length + m.index, a + pre2.length + m.index + m[1].length); typed(); };
+  // [if …] and [set …] as a sentence, picked from lists. On such a line it changes that line, else it adds one
+  const rule = (word, b) => {
+    const f = q(".pform"), a = t.selectionStart, from = t.value.lastIndexOf("\n", a - 1) + 0x1, to = (t.value + "\n").indexOf("\n", a), old = readRule(t.value.slice(from, to)), edits = old && (old.word === "set") === (word === "set"), all = [...vars().values()].sort((x, y) => x.name.localeCompare(y.name)), c = edits ? { ...old } : { word, name: all[0]?.name || "", op: "", val: "" }, opts = (l, on) => l.map(([v, w]) => `<option value="${esc(v)}"${v === on ? " selected" : ""}>${esc(w)}</option>`).join("");
+    const show = (at) => { const v = all.find((x) => x.name === c.name), k = v?.kind, ops = OPS[word === "set" ? "set" : "if"].filter((o) => !k || o[2].includes(k)); if (!ops.some((o) => o[0] === c.op)) c.op = ops[0][0]; const none = c.op === "on" || c.op === "off", fresh = !v;
+      f.innerHTML = `<b>${word === "set" ? "Remember that" : `<select data-k="word" aria-label="When">${opts([["if", "Show this only if"], ["else if", "Or else, if"]], c.word)}</select>`}</b>${all.length ? `<select data-k="pick" aria-label="What">${opts([...all.map((x) => [x.name, x.name]), ["", "Something new …"]], fresh ? "" : c.name)}</select>` : ""}${fresh ? `<input data-k="name" placeholder="has_torch" aria-label="Its name" autocomplete="off" maxlength="30" value="${esc(c.name)}">` : ""}<select data-k="op" aria-label="How">${opts(ops, c.op)}</select>${none ? "" : `<input data-k="val" placeholder="${k === "words" ? "Bob" : "3"}" aria-label="Value" autocomplete="off" ${k === "number" ? 'inputmode="decimal"' : ""} value="${esc(c.val)}">`}<button class="go">${edits ? "Change" : "Add"}</button>`; if (at) f.querySelector(`[data-k="${at}"]`)?.focus(); };
+    f.oninput = (e) => { const k = e.target.dataset.k; if (k === "name" || k === "val") c[k] = e.target.value; }; f.onchange = (e) => { const k = e.target.dataset.k; if (k === "word") c.word = e.target.value; if (k === "op") { c.op = e.target.value; show(/^(?:on|off)$/.test(c.op) ? "op" : "val"); } if (k === "pick") { c.name = e.target.value; show(c.name ? "op" : "name"); } };
+    f.onkeydown = (k) => { if (k.key === "Escape") { k.stopPropagation(); f.hidden = true; t.focus(); } };
+    f.onsubmit = (e) => { e.preventDefault(); const n = cleanVar(c.name), k = vars().get(n)?.kind; if (!n || TAKEN.test(n)) { toast(n ? "That word means something else here. Pick another name." : "It needs a name, like has_torch."); f.querySelector('[data-k="name"]')?.focus(); return; } if (c.op !== "on" && c.op !== "off" && (!c.val.trim() || ((k === "number" || /[<>+-]/.test(c.op)) && !/^\s*-?\d+(?:\.\d+)?\s*$/.test(c.val)))) { toast(c.val.trim() ? "That needs a number." : "Is what? The last box is empty."); f.querySelector('[data-k="val"]').focus(); return; }
+      f.hidden = true; const w = writeRule({ ...c, name: n }); if (edits) { t.setRangeText(w, from, to, "end"); t.focus(); lastKind = ""; typed(); } else { put(c.word === "if" ? `${w}\n{}\n[else]\n\n[end if]` : w); } };
+    f.dataset.word = word; show(); f.hidden = false; f.style.left = Math.max(12, Math.min((b ? b.offsetLeft : 0) - 8, e.clientWidth - f.offsetWidth - 12)) + "px"; f.querySelector("select,input").focus(); };
+  let menuOf = null; const rows3 = (m) => m.map((x, i) => `<button data-m="${i}">${svg(x[1])}${esc(x[0])}</button>`).join("");
+  q(".ins").onclick = (v) => { const b = v.target.closest("button"); if (!b) return; const w = INSERT[b.dataset.n][2], f = q(".pform"), again = !f.hidden && f.dataset.word === w.word; f.hidden = true; if (w.word) { q(".pchat").hidden = q(".pmedia").hidden = true; if (!again) rule(w.word, b); return; } const m = q(".pmedia"), up = m.hidden || menuOf !== w; m.hidden = true; if (Array.isArray(w)) { q(".pchat").hidden = true; if (!up) return; menuOf = w; m.innerHTML = rows3(w); m.setAttribute("aria-label", INSERT[b.dataset.n][0] + ": what to add"); m.hidden = false; m.style.left = Math.max(12, Math.min(b.offsetLeft - 8, e.clientWidth - m.offsetWidth - 12)) + "px"; } else if (w) { q(".pchat").hidden = true; put(w); } else whose(); };
+  q(".pmedia").onclick = (v) => { const b = v.target.closest("button"); if (!b) return; const m = q(".pmedia"), x = menuOf[b.dataset.m], k = { Image: "picture", "Picture to choose": "picture", Video: "video", "Voice memo": "sound", "Sound effect": "sound", Music: "sound" }[x[0]]; if (!k) { m.hidden = true; put(x[2]); return; }
+    // one of the story's files, or a new one
+    const line = (n) => put(x[2].replace(/\{[^}]*\}/, () => n)), have = [...media.keys()].filter((n) => kindIs(n) === k); menuOf = null; const fresh = async () => { m.hidden = true; const [f] = await choosing(k === "picture" ? "image/*" : k === "video" ? "video/mp4,.mp4" : "audio/mpeg,.mp3"), [n] = f ? await addFiles([f]) : []; if (n) line(n); }; if (!have.length) { fresh(); return; }
+    m.innerHTML = have.map((n, i) => `<button data-file="${i}">${svg(x[1])}${esc(n)}</button>`).join("") + `<button data-file="new">${svg("plus")}Choose a file …</button>`; m.querySelectorAll("[data-file]").forEach((c) => { c.onclick = (v) => { v.stopPropagation(); if (c.dataset.file === "new") { fresh(); return; } m.hidden = true; line(have[c.dataset.file]); }; }); };
+  e.addEventListener("keydown", (k) => { if (k.key === "Escape" && !(q(".pmedia").hidden && q(".pchat").hidden)) { k.stopPropagation(); q(".pmedia").hidden = q(".pchat").hidden = true; t.focus(); } });
+  // the story's chats to choose from, so a name isn't typed twice: one letter off would be a chat of its own
+  const whose = () => { const c = q(".pchat"); if (!c.hidden) { c.hidden = true; return; } const all = chats(), two = alone(me(), t.value, t.value.slice(0, t.selectionEnd).split("\n").length); c.innerHTML = all.map((x, i) => `<button data-chat="${i}">${esc(x)}</button>`).join("") + '<button data-chat="new">New chat …</button><hr>' + WHO.map((x, i) => `<button data-who="${i}"${two && i < 2 ? ' disabled title="Only in a group"' : ""}>${svg(x[1])}${x[0]}</button>`).join(""); c.hidden = false;
+    c.onclick = (v) => { const h = v.target.closest("[data-who]"); if (h) { c.hidden = true; put(WHO[h.dataset.who][2]); return; } const b = v.target.closest("[data-chat]"); if (!b) return; if (b.dataset.chat !== "new") { c.hidden = true; put(`[chat ${all[b.dataset.chat]}]`); return; }
+      const box = document.createElement("input"); box.placeholder = "Bob, or Friends: Alice, Bob"; box.setAttribute("aria-label", "Name of the new chat"); box.autocomplete = "off"; b.replaceWith(box); box.focus();
+      box.onkeydown = (k) => { if (k.key === "Escape") { k.stopPropagation(); c.hidden = true; t.focus(); } if (k.key !== "Enter" || k.isComposing) return; k.preventDefault(); const v = box.value.replace(/[[\]|]/g, "").trim(); if (!v) return; c.hidden = true; const g = /^([^:]+):\s*(\S.*)$/.exec(v); put(g ? `[group ${g[1].trim()}: ${g[2]}]` : `[chat ${all.find((x) => x.toLowerCase() === v.toLowerCase()) || v}]`); }; }; };
+  dress(e, [n]); return { id: n, side: LEFT, el: e, text: t, name, show, put };
+}
+function dress(e, ids) {
+  const all = (f) => { for (const i of ids) f(by(i)); draw(); };
+  e.querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => { step(); all((p) => { p.colour = b.dataset.c; }); mark(e, b, "[data-c]"); }; });
+  const c = e.querySelector(".sw input"); if (c) c.oninput = () => { step("colour"); all((p) => { p.colour = c.value; }); };
+  e.querySelectorAll("[data-s]").forEach((b) => { b.onclick = () => { step(); all((p) => { p.size = b.dataset.s; }); mark(e, b, "[data-s]"); }; });
+}
+const mark = (e, b, q) => { e.querySelectorAll(q).forEach((x) => x.classList.toggle("on", x === b)); };
+// asks first, and says what would be left leading nowhere
+let doomed = [], surely = null; // (what the question is for, if not for passages)
+function ask(ids) {
+  if (!ids.length) return; if (joining) joined(); if (ids.length >= P.length) { toast("A story needs a passage."); return; } doomed = ids; surely = null; const one = by(ids[0]), n = P.filter((p) => !ids.includes(p.id)).flatMap((p) => links(p.text)).filter((l) => ids.includes(named(l.to)?.id)).length;
+  $("sureSay").textContent = ids.length === 1 ? `Delete "${one.title}"?` : `Delete ${ids.length} passages?`; $("sureMore").textContent = n ? `${n} ${n === 1 ? "choice leads" : "choices lead"} there and will need another passage.` : "No choice leads there."; $("sure").showModal(); $("sureNo").focus();
+}
+$("sureNo").onclick = () => $("sure").close(); $("sureYes").onclick = () => { $("sure").close(); const f = surely; surely = null; if (f) f(); else remove(doomed); };
+function remove(ids) { if (ids.length >= P.length) { toast("A story needs a passage."); return; } step(); P = P.filter((p) => !ids.includes(p.id)); if (!by(start)) start = P[0].id; sel.clear(); draw(); replay(); toast(ids.length === 1 ? "Deleted. Undo brings it back." : `${ids.length} deleted. Undo brings them back.`); }
+
+/* the live preview: the player itself (play.html), given the story anew at each change, at the place it was at.
+   run: at, the passage it is in; from, the one it was started from, 0 for the story's start; who, the chat that is open;
+   vars, what the story remembers there; forced, what the writer set by hand */
+const run = { at: 0, from: 0, who: "", vars: {}, forced: {}, last: "", busy: false, again: false, night: false, loud: false };
+const player = new Promise((done) => { const f = $("frame"), look = () => { const w = f.contentWindow; if (w && w.playStory) done(w); }; f.addEventListener("load", look); look(); });
+// the story's text as the preview plays it: started from a passage, in the chat that would be open there, and with what was set by hand
+function preview() {
+  const s = { title: D.title, data: { ...D.data, start: "" }, rest: D.rest, passages: P.map((p) => ({ title: p.title, tags: p.tags, meta: null, text: p.text })), start: by(run.from || start).title }, first = s.passages.find((q) => q.title === s.start), p = by(run.from || start), hand = Object.entries(run.forced);
+  const say = (v) => (typeof v === "string" ? `"${v.replace(/["[\]]/g, "")}"` : v), lines = [];
+  if (hand.length) { for (const q of s.passages) q.text = q.text.split("\n").map((l) => { const m = /^\s*\[set (\w+)/.exec(l); return m && m[1] in run.forced ? `[set ${m[1]} to ${say(run.forced[m[1]])}]` : l; }).join("\n"); for (const [k, v] of hand) lines.push(`[set ${k} to ${say(v)}]`); }
+  if (p.id !== start) { const c = [...openAt(p, "", 0)].find(Boolean), g = c && groupsOf().get(c), name = c && chats().find((x) => low(x) === c), own = first.text.split("\n").find((l) => l.trim() && !/^\s*\[(?:set|if|time|day)|^\s*\/\//.test(l)); if (name && !chatsIn(own || "").length) lines.push(g ? `[group ${name}: ${g.join(", ")}]` : `[chat ${name}]`); }
+  first.text = [...lines, first.text].join("\n"); return twee.write(s);
+}
+let due = 0;
+const replay = () => { clearTimeout(due); due = setTimeout(show, 400); };
+async function show(force) {
+  if (run.busy) { replay(); return; } if (!P.length || document.body.classList.contains("fold") && !force) return; if (run.from && !by(run.from)) run.from = 0;
+  const text = preview(), again = run.again; if (text === run.last && !force && !again) return; run.last = text; run.again = false; run.busy = true;
+  try { const w = await player; await w.playStory([{ name: "story_" + D.lang + ".twee", blob: new Blob([text]) }, ...[...media].map(([n, blob]) => ({ name: "media/" + n, blob }))], { again, skip: $("skip").checked, night: run.night, loud: run.loud }); $("sorry").hidden = true; }
+  catch (e) { $("sorry").textContent = String(e.message || e).replace(/^story_\w*\.twee: /, ""); $("sorry").hidden = false; } finally { run.busy = false; }
+}
+// what the player says after each step
+window.heard = ({ at, vars, chat }) => { const p = named(at || "") || null; run.vars = vars || {}; run.who = chat || ""; const n = p ? p.id : 0; $("here").textContent = p ? p.title : ""; facts(); if (n !== run.at) { run.at = n; for (const c of $("cards").children) c.classList.toggle("now", +c.dataset.id === n); } };
+const begin = (p) => { run.from = p && p.id !== start ? p.id : 0; run.forced = {}; run.again = true; clearTimeout(due); show(true); };
+const force = (k, v) => { run.forced[k] = v; show(true); };
+function facts() {
+  if ($("facts").contains(document.activeElement) && document.activeElement.type !== "checkbox") return; const all = [...vars().values()];
+  $("facts").innerHTML = all.slice(0, 8).map((v) => { const x = run.forced[v.name] ?? run.vars[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}> ${esc(v.name)}` : `${esc(v.name)} <input data-v="${v.name}" data-kind="${v.kind}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join("");
+}
+$("facts").onchange = (e) => { const i = e.target, k = i.dataset.v; if (!k) return; if (i.type === "checkbox") force(k, i.checked); else if (i.dataset.kind === "number") { const n = parseFloat(i.value); if (Number.isFinite(n)) force(k, n); } else force(k, i.value); };
+$("again").onclick = () => begin(); $("skip").onchange = () => show(true);
+$("lamp").onclick = () => { run.night = !run.night; $("lamp").setAttribute("aria-pressed", run.night); face($("lamp"), run.night ? "sun" : "moon", run.night ? "Day" : "Night"); show(true); };
+$("loud").onclick = () => { run.loud = !run.loud; $("loud").setAttribute("aria-pressed", run.loud); face($("loud"), run.loud ? "sound" : "quiet", run.loud ? "Sound is on" : "Sound is off"); show(true); };
+$("find").onclick = () => { const p = by(run.at); if (!p) return; tab(false); const q = box(p); view.x = room() / 2 - q.cx * view.z; view.y = map.clientHeight / 2 - q.cy * view.z; sel = new Set([p.id]); draw(); };
+// a text's Markdown, as the players and the bots read it: **bold**, *italics* or _italics_, ~~strike~~; bare: without the marks
+function spans(r, wrap, text) {
+  const word = (c) => c !== undefined && /^[\p{L}\p{Nd}_]$/u.test(c), blank = (c) => /^\s$/.test(c), runOf = (i) => { let n = 1; while (r[i + n] === r[i]) n++; return n; }; let out = "", flat = "";
+  next: for (let i = 0; i < r.length;) {
+    for (const mark of ["**", "__", "~~", "*", "_"]) { const c = mark[0], n = mark.length; if (r[i] !== c || runOf(i) < n || i + n >= r.length || blank(r[i + n]) || word(r[i - 1])) continue;
+      for (let j = i + n, l; j < r.length; j += l) { l = runOf(j); if (r[j] === c && (l === n || (n === 2 && l === 3 && c !== "~")) && j > i + n && !blank(r[j - 1]) && !word(r[j + l])) { out += text(flat) + wrap(mark, spans(r.slice(i + n, j + l - n), wrap, text)); flat = ""; i = j + l; continue next; } } }
+    flat += r[i++]; }
+  return out + text(flat);
+}
+const bare = (t) => spans([...t], (m, x) => x, (x) => x);
+// the preview's switch: lit while the preview is there
+const seen = (on) => { document.body.classList.toggle("fold", !on); $("fold").setAttribute("aria-pressed", on); $("fold").setAttribute("aria-label", on ? "Hide preview" : "Show preview"); };
+const from = (p) => { tab(true); seen(true); begin(p); };
+const clean = (n) => n.replace(/[[\]|:,\n]/g, "").trim().slice(0, 30);
+/* the characters' panel */
+function castPanel() {
+  const all = cast(), said = (c) => P.reduce((n, p) => n + p.text.split("\n").filter((l) => low(SPEAKS.exec(l)?.[1].trim() || "") === low(c.name)).length, 0), used = (c) => P.some((p) => p.text.split("\n").some((l) => low(SPEAKS.exec(l)?.[1].trim() || "") === low(c.name) || /^\s*\[(chat|group) /.test(l) && low(l).includes(low(c.name))));
+  const s = side("Characters", `<div class="stack">${all.map((c, i) => `<div class="person" data-who="${i}"><button class="face" data-pic aria-label="Picture of ${esc(c.name)}" style="${look(c)}">${c.pic ? "" : esc(c.name[0].toUpperCase())}</button><input class="name" value="${esc(c.name)}" aria-label="Name" maxlength="30">${used(c) ? "" : ib("trash", "Remove", "data-gone")}<small>${said(c)} ${said(c) === 1 ? "message" : "messages"}</small></div>`).join("")}<form id="castNew" class="row" style="margin:0"><input id="castName" placeholder="New character" aria-label="Name of the new character" maxlength="30" autocomplete="off" style="flex:1;min-width:0"><button class="edge">Add</button></form><p class="note" style="margin:0">Click a face to choose a picture. A new name changes every line they have.</p></div>`);
+  const done = () => { draw(); replay(); castPanel(); };
+  s.querySelectorAll("[data-who]").forEach((d) => { const c = all[d.dataset.who], n = d.querySelector(".name");
+    n.onchange = () => { const v = clean(n.value); if (v === c.name) return; if (!v || (low(v) !== low(c.name) && all.some((x) => low(x.name) === low(v))) || groupsOf().has(low(v))) { toast(v ? "Another character or group has that name." : "A character needs a name."); n.value = c.name; return; } step(); recast(c.name, v); done(); };
+    n.onkeydown = (k) => { if (k.key === "Enter" && !k.isComposing) n.blur(); };
+    d.querySelector("[data-pic]").onclick = async () => { const [f] = await choosing("image/*"); if (!f) return; let pic; try { pic = await shrink(f, 512, true); } catch { toast("That file isn't a picture."); return; } const file = await keepFile(plainName(c.name) + ".jpg", pic); step(); portrait(c.name, file); done(); };
+    const g = d.querySelector("[data-gone]"); if (g) g.onclick = () => { step(); folk.delete(low(c.name)); done(); }; });
+  $("castNew").onsubmit = (e) => { e.preventDefault(); const v = clean($("castName").value); if (!v) return; if (all.some((x) => low(x.name) === low(v)) || groupsOf().has(low(v))) { toast("Another character or group has that name."); return; } step(); folk.set(low(v), { name: v }); done(); $("castName").focus(); };
+}
+$("bCast").onclick = castPanel;
+// a character's picture stands in a [profile …] line: the first they have, or a new one before the story's first line
+function portrait(name, file) {
+  for (const p of P) { let hit = false; const t = p.text.split("\n").map((l) => { const m = !hit && PROFILE.exec(l); if (!m || low(m[1].trim()) !== low(name)) return l; hit = true; return `[profile ${m[1].trim()} ${file}${m[3] || ""}]`; }).join("\n"); if (hit) { p.text = t; return; } }
+  const p = by(start), ls = p.text.split("\n"); let at = 0; while (at < ls.length && (!ls[at].trim() || /^\s*(?:\/\/|\[(?:time|day|chat|group|music) )/.test(ls[at]))) at++; ls.splice(at, 0, `[profile ${name} ${file}]`); p.text = ls.join("\n");
+}
+/* the variables' panel */
+function varPanel() {
+  const all = [...vars().values()].sort((a, b) => a.name.localeCompare(b.name)), at = (l) => l.map((i) => `<button type="button" class="to" data-to="${i}">${esc(by(i).title)}</button>`).join(", ");
+  const s = side("Variables", `<div class="stack"><p class="note" style="margin:0">What the story remembers. Use them with <b>If</b> and <b>Remember</b> in a passage, or write $name in a message to show one.</p>${all.map((v, i) => `<div class="person" data-v="${i}"><span class="kind" title="${KINDS[v.kind][1]}">${svg(KINDS[v.kind][0])}</span><input class="name" value="${esc(v.name)}" aria-label="Name" maxlength="30">${v.set.length || v.used.length ? "" : ib("trash", "Remove", "data-gone")}<small>${KINDS[v.kind][1]}. ${v.set.length ? `Set in ${at(v.set)}. ` : ""}${v.used.length ? `Used in ${at(v.used)}.` : ""}${v.used.length && !v.set.length ? '<b class="wrong"> Nothing sets it.</b>' : v.set.length && !v.used.length ? "Not used yet." : !v.set.length ? "Not in the story yet." : ""}</small></div>`).join("") || "<p>None yet.</p>"}<form id="varNew" class="row" style="margin:0"><input id="varName" placeholder="has_torch" aria-label="Name of the new variable" maxlength="30" autocomplete="off" style="flex:1"><select id="varKind" aria-label="Kind" style="width:auto">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v[1]}</option>`).join("")}</select><button class="edge">Add</button></form><p class="note" style="margin:0">A new name changes every line that has it.</p></div>`);
+  const done = () => { draw(); replay(); varPanel(); }, fine = (n) => { const why = !n ? "It needs a name, like has_torch." : TAKEN.test(n) ? "That word means something else here. Pick another name." : vars().has(n) ? "There is one with that name." : ""; if (why) toast(why); return !why; };
+  s.querySelectorAll("[data-v]").forEach((d) => { const v = all[d.dataset.v], n = d.querySelector(".name"); n.onchange = () => { const x = cleanVar(n.value); if (x === v.name || !fine(x)) { n.value = v.name; return; } step(); rename2(v.name, x); done(); }; n.onkeydown = (k) => { if (k.key === "Enter" && !k.isComposing) n.blur(); }; const g = d.querySelector("[data-gone]"); if (g) g.onclick = () => { step(); extra.delete(v.name); done(); }; });
+  $("varNew").onsubmit = (e) => { e.preventDefault(); const x = cleanVar($("varName").value); if (!fine(x)) return; step(); extra.set(x, $("varKind").value); done(); $("varName").focus(); };
+}
+$("bVars").onclick = varPanel; $("side").addEventListener("click", (e) => { const b = e.target.closest("[data-to]"); if (b) { $("side").hidden = true; openIt(+b.dataset.to); } });
+/* the map */
+let drag = null, tap = {}; const free = (e) => e.target.closest(".float,#warn,#tray");
+map.addEventListener("pointerdown", (e) => { if (free(e)) return; const c = e.button === 0 && e.target.closest(".card"), p = c && by(+c.dataset.id); $("pop").hidden = true; if (document.activeElement && document.activeElement.closest(".edit")) document.activeElement.blur();
+  if (joining && p) { joined(p); return; }
+  if (p) { if (e.ctrlKey || e.metaKey) { sel.has(p.id) ? sel.delete(p.id) : sel.add(p.id); } else if (!sel.has(p.id)) sel = new Set([p.id]); open = 0; }
+  const twice = p && tap.id === p.id && e.timeStamp - tap.at < 450; tap = { id: p ? p.id : 0, at: e.timeStamp }; if (twice && !e.ctrlKey && !e.metaKey) { openIt(p.id); return; } // (the card is drawn anew at each click, so the browser sees no double one)
+  drag = { x: e.clientX, y: e.clientY, p, was: p ? [...sel].map((i) => ({ q: by(i), x: by(i).x, y: by(i).y })) : { ...view }, moved: false }; map.setPointerCapture(e.pointerId); draw(); });
+map.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 5) return; if (!drag.moved && drag.p) step(); drag.moved = true;
+  if (drag.p) { for (const { q, x, y } of drag.was) { q.x = x + dx / view.z; q.y = y + dy / view.z; const c = document.querySelector(`.card[data-id="${q.id}"]`); c.style.left = q.x + "px"; c.style.top = q.y + "px"; } drawLines(); $("bar").hidden = true; } else { map.classList.add("pan"); view.x = drag.was.x + dx; view.y = drag.was.y + dy; place(); } });
+const drop = (e) => { if (!drag) return; if (drag.p && !drag.moved && !joining && !e.ctrlKey && !e.metaKey && sel.size > 1) sel = new Set([drag.p.id]); if (!drag.p && !drag.moved && !joining) { sel.clear(); if (open) { lower(open); settle(); replay(); } } drag = null; map.classList.remove("pan"); draw(); }; map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop);
+map.addEventListener("contextmenu", (e) => { if (!free(e)) e.preventDefault(); });
+map.addEventListener("wheel", (e) => { if (e.target.closest(".edit,#side,#join,#tray")) return; e.preventDefault(); const M = map.getBoundingClientRect(); if (e.ctrlKey || e.metaKey) zoom(Math.exp(-e.deltaY * .008), e.clientX - M.left, e.clientY - M.top); else { view.x -= e.deltaX; view.y -= e.deltaY; place(); } }, { passive: false });
+// Enter opens the passage that is selected. (A button clicked with the mouse doesn't keep the keyboard, or Enter would press it again)
+document.addEventListener("click", (e) => { const b = e.detail && e.target.closest("header button,#bar button,#zoom button,aside button"); if (b) b.blur(); });
+addEventListener("keydown", (e) => { if (e.key !== "Enter" || $("sure").open || open || joining || e.target.closest?.("button,input,textarea,select,a,summary")) return; const c = e.target.closest?.(".card"), n = c ? +c.dataset.id : sel.size === 1 ? [...sel][0] : 0; if (!n) return; e.preventDefault(); openIt(n); const t = win(n).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+$("bar").onclick = (e) => { const d = e.target.dataset.do, ids = [...sel], p = by(ids.at(-1)), pop = $("pop"); if (!d) return; if (d === "edit") openIt(p.id); if (d === "play") from(p); if (d === "first") { step(); start = p.id; draw(); begin(); } if (d === "end") { step(); p.text = (p.text.trim() ? p.text.trimEnd() + "\n" : "") + "[ending Title: What becomes of them.]"; draw(); replay(); } if (d === "del") ask(ids); if (d === "join") both(); if (d === "colour" || d === "size") { pop.innerHTML = d === "colour" ? swatches(p.colour) : sizes(p.size); pop.hidden = false; dress(pop, ids); } };
+// of two passages the one closer to Start first: by choices from it, then by place on the map
+function nearer(a, b) {
+  const at = new Map([[start, 0]]), q = [by(start)]; while (q.length) { const p = q.shift(); for (const l of links(p.text)) { const t = named(l.to); if (t && !at.has(t.id)) { at.set(t.id, at.get(p.id) + 1); q.push(t); } } }
+  const o = box(by(start)), far = (p) => [at.get(p.id) ?? 1e9, Math.hypot(box(p).cx - o.cx, box(p).cy - o.cy)], x = far(a), y = far(b); return x[0] < y[0] || (x[0] === y[0] && x[1] <= y[1]) ? [a, b] : [b, a];
+}
+function both() { const s = [...sel]; if (s.length === 2) { const [a, b] = nearer(by(s[0]), by(s[1])); joining = a.id; joined(b); } else if (s.length === 1) join(by(s[0])); else toast("Click a passage first, or two with Control or Command held."); }
+$("joinNo").onclick = () => joined(); $("joinTo").onkeydown = (e) => { if (e.key === "Enter" && e.target.value.trim()) joined(e.target.value.trim()); if (e.key === "Escape") joined(); };
+$("joinTo").oninput = (e) => { if (e.inputType === "insertReplacementText" && named(e.target.value)) joined(named(e.target.value)); };
+// the house and the flag are for the passage in focus, or the one selected on the map
+$("bNew").onclick = () => { tab(false); $("side").hidden = true; open = 0; step(); const p = add(); sel = new Set([p.id]); draw(); }; $("bTidy").onclick = tidy;
+$("bUndo").onclick = () => back(past, next); $("bRedo").onclick = () => back(next, past); $("zIn").onclick = () => zoom(1.25); $("zOut").onclick = () => zoom(.8); $("zFit").onclick = fit;
+addEventListener("keydown", (e) => { const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName); if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); e.shiftKey ? back(next, past) : back(past, next); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") { e.preventDefault(); search(); } if (e.key === "Delete" && !typing && !e.target.closest?.(".edit") && sel.size && !$("sure").open) ask([...sel]); if (e.key === "Escape" && !typing) { if (joining) joined(); shutAll(); } });
+const shutAll = () => { $("menu").hidden = true; $("side").hidden = true; $("pop").hidden = true; };
+const tab = (play) => { document.body.classList.toggle("play", play); $("tPlay").classList.toggle("on", play); $("tMap").classList.toggle("on", !play); if (!play) place(); }; $("tMap").onclick = () => tab(false); $("tPlay").onclick = () => tab(true);
+$("fold").onclick = () => { seen(document.body.classList.contains("fold")); replay(); };
+
+/* the story: kept in this browser as it is written (shelf.js), exported, imported, opened.
+   D: what of it isn't on the map. rec: its record. media: its files, by name */
+let D = { title: "", data: {}, rest: [], lang: "en" }, rec = null, media = new Map(), urls = new Map(), stored = false, mineTo = null, readOnly = false, trouble = "";
+const PROFILE = /^\s*\[profile ([^:\]]+?)(?: ([^\s:\]]+\.\w+))?( *:[^\]]*)?\]\s*$/, KIND = { picture: /\.(?:png|jpe?g)$/i, sound: /\.mp3$/i, video: /\.mp4$/i, font: /\.(?:woff2?|ttf|otf)$/i, style: /\.css$/i }, STARTER = "../starter/story.zip", DAY = 864e5, FULL = 25e6;
+const plainName = (n) => n.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}._]+/gu, "-").replace(/^[-.]+|[-.]+$/g, "") || "file", fileOf = (n) => [...media.keys()].find((k) => low(k) === low(n));
+const url = (n) => { const k = fileOf(n); if (!k) return ""; if (!urls.has(k)) urls.set(k, URL.createObjectURL(media.get(k))); return urls.get(k); };
+const round = Math.round, SCALE = 1.7, MEASURE = { Small: "100,100", Wide: "200,100", Tall: "100,200", Large: "200,200" };
+function whole() {
+  const own = { folk: [...folk.values()].map((f) => f.name).filter((n) => !P.some((p) => low(p.text).includes(low(n)))), vars: [...extra].filter(([k]) => !P.some((p) => p.text.includes(k))) }, data = { ...D.data }; delete data.editor; if (own.folk.length || own.vars.length) data.editor = own;
+  return twee.write({ title: D.title, data, rest: D.rest, start: by(start).title, passages: P.map((p) => ({ title: p.title, tags: p.tags, meta: { ...p.meta, position: `${round(p.x / SCALE)},${round(p.y / SCALE)}`, size: MEASURE[p.size], ...(p.colour === COLOURS[0] ? {} : { colour: p.colour }) }, text: p.text })) });
+}
+// a story put on the map
+function lay(text) {
+  const s = twee.read(text), said = s.passages.some((p) => chatsIn(p.text).length || p.text.split("\n").some((l) => SPEAKS.test(l))); if (low(String(s.data.format || "")) !== "campfire" && !said) throw new Error("This isn't a story told in chat messages: no line in it opens a chat, as [chat Alice] does.");
+  const own = s.data.editor || {}; D = { ...D, title: s.title || "My story", rest: s.rest, data: { ...s.data, ifid: s.data.ifid || crypto.randomUUID().toUpperCase(), format: "campfire", "format-version": s.data["format-version"] && low(String(s.data.format)) === "campfire" ? s.data["format-version"] : "1.0.0" } };
+  let placed = 0; id = 0; P = s.passages.map((p) => { const at = /^(-?[\d.]+),(-?[\d.]+)$/.exec(p.meta.position || ""), [w, h] = (p.meta.size || "").split(",").map(Number), { position, size, colour, ...meta } = p.meta; if (at) placed++; return { id: ++id, title: p.title, tags: p.tags, meta, x: at ? at[1] * SCALE : 0, y: at ? at[2] * SCALE : 0, size: w > 150 ? h > 150 ? "Large" : "Wide" : h > 150 ? "Tall" : "Small", colour: /^#[0-9a-f]{6}$/i.test(colour || "") ? colour : COLOURS[0], text: p.text }; });
+  start = named(s.start).id; folk = new Map((own.folk || []).map((n) => [low(n), { name: n }])); extra = new Map(own.vars || []); hues.clear();
+  for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = ""; open = joining = 0; sel = new Set(); own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, last: "" });
+  if (placed < P.length) tidy(); past = []; next = []; lastKind = ""; own_clear();
+}
+const own_clear = () => own.clear();
+// opens a record: r, with its files m. fresh: it isn't kept yet, and is once something in it changes
+async function load(r, m, fresh) {
+  await flush(); lay(r.text); mineTo?.(); mineTo = null; readOnly = false; trouble = ""; for (const u of urls.values()) URL.revokeObjectURL(u); urls = new Map(); media = m; rec = r; stored = !fresh; D.lang = /_([a-z]{2,3})\.\w+$/i.exec(r.file)?.[1].toLowerCase() || "en"; $("side").hidden = $("menu").hidden = true;
+  if (navigator.locks) await new Promise((go) => { navigator.locks.request("editor:" + r.id, { ifAvailable: true }, (l) => { readOnly = !l; go(); return l ? new Promise((done) => { mineTo = done; }) : null; }); });
+  rec.text = whole(); if (!fresh) localStorage.setItem("campfires-editor", r.id); titled(); draw(); fit(); warned(); begin();
+}
+const titled = () => { $("title").textContent = D.title; document.title = D.title + ": campfires"; };
+const naming = () => `${plainName(D.title)}_${D.lang}.twee`;
+const record = (text, file) => ({ id: crypto.randomUUID(), changed: Date.now(), title: "", text, file, others: {} });
+async function takeZip(file) {
+  const all = await shelf.unzip(file), base = (n) => n.split("/").pop(), twees = all.filter((e) => /\.(?:twee|tw)$/i.test(e.name)), m = new Map(); if (!twees.length) throw new Error(all.some((e) => /\.(?:ink|json)$/i.test(e.name)) ? "This story is in ink. The editor takes stories in Twee." : "There is no .twee file in this zip.");
+  const main = twees.find((e) => /_en\.\w+$/i.test(e.name)) || twees[0], r = record(await (await main.blob()).text(), base(main.name)); for (const e of twees) if (e !== main) r.others[base(e.name)] = await (await e.blob()).text();
+  for (const e of all) if (/(^|\/)media\/[^/]+$/i.test(e.name) || (base(e.name) === "skin.css" && !m.has("skin.css"))) m.set(base(e.name), await e.blob()); return [r, m];
+}
+async function starter() { const r = await fetch(STARTER); if (!r.ok) throw new Error("The first story couldn't be fetched. Check your connection and load the page once more."); return takeZip(await r.blob()); }
+const blank = () => { const r = record(twee.write({ title: "My story", data: {}, rest: [], start: "Start", passages: [{ title: "Start", tags: [], meta: { position: "300,100", size: "100,100" }, text: "[chat Alice]\nAlice: Hello." }] }), "my-story_en.twee"); return [r, new Map()]; };
+const tried = async (f) => { try { await f(); } catch (e) { toast(e.message || String(e)); } };
+
+/* saved as it is typed */
+let soon = 0, saving = Promise.resolve();
+const kept = () => (readOnly ? "Open in another tab, so nothing is saved here" : trouble || (stored ? "Saved in this browser" : "Saved once you change it"));
+const later = () => { $("state").classList.toggle("bad", readOnly || !!trouble); clearTimeout(soon); soon = setTimeout(save, 500); };
+const save = () => (saving = saving.then(async () => {
+  clearTimeout(soon); if (!rec || readOnly || !P.length) return; const text = whole(), sum = text + "\0" + JSON.stringify(rec.about || ""); if (text === rec.text && rec.title === D.title && stored && sum === rec.sum) return; if (!stored && text === rec.text) return;
+  const now = Date.now(), changed = text !== rec.text; if (!rec.out && !rec.web) rec.file = naming(); const first = !stored; Object.assign(rec, { text, title: D.title, sum }); if (changed) { rec.changed = now; rec.dirty ||= now; }
+  try { const put = first ? null : await shelf.get(rec.id); if (put) for (const k of ["web", "webTitle", "key", "app", "by"]) if (put[k]) rec[k] = put[k]; await shelf.put(rec); if (first) { for (const [n, b] of media) await shelf.putFile(rec.id, n, b); stored = true; localStorage.setItem("campfires-editor", rec.id); navigator.storage?.persist?.(); } trouble = ""; }
+  catch (e) { trouble = "NOT saved: " + (e.message || e) + ". Export the project now"; }
+  $("state").textContent = $("state").textContent.replace(/(\d\. |check\. )[^.]*.*$/, "$1") + kept(); $("state").classList.toggle("bad", !!trouble); warned();
+}));
+const flush = () => save();
+// something that isn't in the text has changed: a file, or what is told of the story
+const touched = async () => { rec.dirty ||= Date.now(); rec.changed = Date.now(); rec.sum = ""; await save(); if (!stored && !readOnly) { rec.text = ""; await save(); } };
+addEventListener("visibilitychange", () => { if (document.hidden) flush(); }); addEventListener("pagehide", flush); addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+const warned = () => { $("warn").hidden = !(rec && rec.dirty && Date.now() - (rec.out || rec.dirty) > DAY); }; setInterval(warned, 60000); $("warn").onclick = () => exporting("zip");
+
+/* files out: to the one chosen before, where the browser can, else as a download */
+async function saveAs(kind, name, make, anew) {
+  const type = { zip: ["application/zip", ".zip"], twee: ["text/plain", ".twee"], theme: ["application/zip", ".zip"] }[kind]; let h = !anew && rec.handles?.[kind];
+  if (window.showSaveFilePicker) try {
+    if (h && await h.requestPermission({ mode: "readwrite" }) !== "granted") h = null; h ||= await showSaveFilePicker({ suggestedName: name, types: [{ accept: { [type[0]]: [type[1]] } }] });
+    const w = await h.createWritable(); await w.write(await make()); await w.close(); rec.handles = { ...rec.handles, [kind]: h }; toast(`Saved to ${h.name}.`); return true;
+  } catch (e) { if (e.name === "AbortError") return false; if (e.name !== "SecurityError" && e.name !== "NotAllowedError" && e.name !== "NotFoundError") throw e; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await make()); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast(`${name} is with your downloads.`); return true;
+}
+const packed = async (list) => new Blob([apkbuild.pack(await Promise.all(list.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) }))))], { type: "application/zip" });
+const exporting = (kind, anew) => tried(async () => {
+  $("menu").hidden = true; const text = whole(), file = rec.out || rec.web ? rec.file : naming(), base = plainName(D.title), folder = await shelf.folder({ ...rec, text, file }, media);
+  if (!await saveAs(kind, kind === "twee" ? file : base + ".zip", () => (kind === "twee" ? new Blob([text], { type: "text/plain" }) : packed(folder.map((f) => ({ ...f, name: base + "/" + f.name })))), anew)) return;
+  if (kind === "zip") { rec.file = file; rec.out = Date.now(); rec.dirty = 0; } rec.sum = ""; if (stored || kind === "zip") { await save(); if (!stored && !readOnly) await touched().then(() => { rec.dirty = 0; rec.sum = ""; return save(); }); } warned();
+});
+async function bring(file) { if (/\.zip$/i.test(file.name)) { const [r, m] = await takeZip(file); await load(r, m, true); } else if (/\.(?:twee|tw)$/i.test(file.name)) await load(record(await file.text(), file.name.replace(/\.tw$/i, ".twee")), new Map(), true); else throw new Error("The editor opens project zips and .twee files."); rec.dirty = 0; rec.text = ""; await save(); rec.dirty = 0; rec.sum = ""; await save(); }
+
+const choosing = (accept, many) => new Promise((done) => { const f = $("pickFile"); f.value = ""; f.accept = accept; f.multiple = !!many; f.onchange = () => done([...f.files]); f.oncancel = () => done([]); f.click(); });
+$("bStory").onclick = () => { const m = $("menu"); m.hidden = !m.hidden; $("bStory").setAttribute("aria-expanded", !m.hidden); const more = (k) => (rec.handles?.[k] ? `<button data-t="${k}2">… to another file</button>` : ""); m.innerHTML = `<button data-t="about">Title, writer and language …</button><hr><button data-t="new">New story</button><button data-t="base">New story from the example</button><button data-t="open">My stories …</button><hr><button data-t="in">Import a project or Twee file …</button><button data-t="zip">Export the project (zip) …</button>${more("zip")}<button data-t="twee">Export Twee …</button>${more("twee")}<p class="note">Project files are not saved in the cloud unless published.</p><hr><button data-t="app">Make an Android app …</button>`; };
+$("menu").onclick = (e) => { const t = e.target.closest("button")?.dataset.t; if (!t) return; $("menu").hidden = true; ({ about: aboutPanel, new: () => tried(async () => { await load(...blank(), true); toast("A new story. Change it, and it is saved."); }), base: () => tried(async () => { await load(...await starter(), true); }), open: () => tried(stories), in: () => tried(async () => { const [f] = await choosing(".zip,.twee,.tw"); if (f) await bring(f); }), zip: () => exporting("zip"), zip2: () => exporting("zip", true), twee: () => exporting("twee"), twee2: () => exporting("twee", true), app: () => handOver("app") })[t](); };
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu,#bStory")) $("menu").hidden = true; });
+async function stories() {
+  await flush(); const all = await shelf.list(), when = (t) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  const s = side("My stories", `<div class="stack">${all.map((r) => `<div class="shelf"><button data-open="${r.id}"${r.id === rec.id ? ' class="on"' : ""}><b>${esc(r.title)}</b><small>${when(r.changed)}${r.web ? ". Published" : ""}</small></button>${ib("trash", `Delete ${esc(r.title)}`, `data-drop="${r.id}"`)}</div>`).join("") || "<p>None yet. A story is kept once you change it.</p>"}<p class="note" style="margin:0">Project files are not saved in the cloud unless published. Clearing this browser's data deletes them.</p></div>`);
+  s.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => tried(async () => { if (b.dataset.open === rec.id) { s.hidden = true; return; } await load(await shelf.get(b.dataset.open), await shelf.files(b.dataset.open)); }); });
+  s.querySelectorAll("[data-drop]").forEach((b) => { b.onclick = () => { const r = all.find((x) => x.id === b.dataset.drop); sure(`Delete "${r.title}"?`, `Its text and files are gone from this browser. This can't be undone.${r.web ? " What is published stays." : ""}`, () => tried(async () => { if (r.id === rec.id) { rec = null; } await shelf.drop(r.id); if (!rec) { const [next] = await shelf.list(); if (next) await load(next, await shelf.files(next.id)); else await load(...await starter(), true); } await stories(); })); }; });
+}
+// the same question for anything that can't be undone
+const sure = (title, more, yes) => { doomed = []; $("sureSay").textContent = title; $("sureMore").textContent = more; $("sure").showModal(); $("sureNo").focus(); surely = yes; };
+const LANGS = "en de es fr it pt nl pl sv da nb fi cs hu ro tr ru uk el ar he hi id vi th ja ko zh".split(" "), GENRE = typeof library === "undefined" ? null : library.GENRES;
+const passageOf = (t) => D.rest.find((q) => q.title === t), putRest = (t, text) => { const q = passageOf(t); if (!text.trim()) D.rest = D.rest.filter((x) => x !== q); else if (q) q.text = text; else D.rest.push({ title: t, tags: [], meta: {}, text }); };
+function aboutPanel() {
+  const n = new Intl.DisplayNames(["en"], { type: "language" }), about = rec.about || {}, s = side("The story", `<div class="stack"><label>Title<input id="aTitle" maxlength="80" value="${esc(D.title)}"></label><label>Written by<input id="aBy" maxlength="40" value="${esc(passageOf("StoryAuthor")?.text || "")}"></label><label>Language<select id="aLang">${[...new Set([D.lang, ...LANGS])].map((l) => `<option value="${l}"${l === D.lang ? " selected" : ""}>${esc(n.of(l))}</option>`).join("")}</select></label>${GENRE ? `<label>Genre<select id="aGenre"><option value="">Not chosen yet</option>${GENRE.map((k) => `<option value="${esc(k)}"${k === about.genre ? " selected" : ""}>${esc(k === "adult" ? "Adult (18+)" : library.name(k))}</option>`).join("")}</select></label>` : ""}<label>What the story is about<textarea id="aAbout" rows="3" maxlength="500">${esc(about.about || "")}</textarea></label></div>`), done = () => { titled(); draw(); replay(); };
+  $("aTitle").onchange = (e) => { const v = e.target.value.trim(); if (!v) { e.target.value = D.title; return; } D.title = v; done(); }; $("aBy").onchange = (e) => { putRest("StoryAuthor", e.target.value.trim()); done(); }; $("aLang").onchange = (e) => { D.lang = e.target.value; rec.file = rec.file.replace(/(?:_[a-z]{2,3})?(\.\w+)$/i, `_${D.lang}$1`); touched(); replay(); };
+  const tell = () => { rec.about = { ...rec.about, about: $("aAbout").value.trim(), genre: $("aGenre")?.value || "" }; touched(); }; $("aAbout").onchange = tell; if ($("aGenre")) $("aGenre").onchange = tell; return s;
+}
+$("title").onclick = aboutPanel;
+$("bHelp").onclick = () => { side("Help", `<div class="stack"><p style="margin:0">Double click a passage to write in it. Each line is a message: <b>Alice: Hello.</b> A choice is <b>[[Say hello|Next passage]]</b>. The buttons under the text add the rest.</p><p style="margin:0">Hold Control or Command to select more than one passage. The wheel moves the map, and with Control or Command it zooms.</p><a href="https://github.com/robdevops/storyengine/blob/main/docs/FORMAT.md#the-chat-format" target="_blank" rel="noopener">Every line and setting</a><a href="https://github.com/robdevops/storyengine/blob/main/docs/FORMAT.md#a-skin" target="_blank" rel="noopener">Themes, colours and style sheets</a><a href="https://github.com/robdevops/storyengine/blob/main/docs/AUTHORS.md" target="_blank" rel="noopener">The writer's guide</a></div>`); };
+const side = (title, html) => { const s = $("side"); tab(false); s.hidden = false; s.innerHTML = `<div class="row"><h2>${title}</h2>${ib("x", "Close", 'id="close"')}</div>${html}`; $("close").onclick = () => { s.hidden = true; }; s.scrollTop = 0; return s; };
+// search: names and words, with the passages that don't have them faded on the map
+let looked = "";
+function dim() { const q = $("side").hidden || !$("look") ? "" : looked.trim().toLowerCase(); $("cards").classList.toggle("look", !!q); for (const c of $("cards").children) { const p = by(+c.dataset.id); c.classList.toggle("hit", !!p && (p.title + "\n" + p.text).toLowerCase().includes(q)); } }
+new MutationObserver(dim).observe($("cards"), { childList: true }); new MutationObserver(() => { dim(); layout(); }).observe($("side"), { attributes: true, attributeFilter: ["hidden"] });
+function search() {
+  side("Search", `<div class="stack"><input id="look" type="search" placeholder="Names, words, files …" aria-label="Search the passages" autocomplete="off" value="${esc(looked)}"><p class="note" id="lookSay" style="margin:0" role="status"></p><div class="hits" id="hits"></div></div>`);
+  const cut = (t, q) => { const i = t.toLowerCase().indexOf(q); return i < 0 ? "" : (i > 30 ? "…" : "") + esc(t.slice(Math.max(0, i - 30), i)) + `<mark>${esc(t.substr(i, q.length))}</mark>` + esc(t.slice(i + q.length, i + q.length + 50)); };
+  const go = () => { looked = $("look").value; const q = looked.trim().toLowerCase(), f = q ? P.filter((p) => (p.title + "\n" + p.text).toLowerCase().includes(q)) : []; $("lookSay").textContent = q ? f.length ? `Found in ${f.length} ${f.length === 1 ? "passage" : "passages"}.` : "Nothing found." : "";
+    $("hits").innerHTML = f.map((p) => `<button data-go="${p.id}"><b>${cut(p.title, q) || esc(p.title)}</b>${p.text.split("\n").filter((l) => l.toLowerCase().includes(q)).slice(0, 3).map((l) => `<small>${cut(l, q)}</small>`).join("")}</button>`).join(""); dim(); };
+  $("look").oninput = go; $("look").onkeydown = (e) => { if (e.key === "Escape") $("side").hidden = true; if (e.key === "Enter") $("hits").querySelector("button")?.click(); };
+  $("hits").onclick = (e) => { const b = e.target.closest("[data-go]"); if (!b) return; const p = by(+b.dataset.go), M = $("map").getBoundingClientRect(), q = box(p), small = M.width < 700; if (small) $("side").hidden = true; view.x = (small ? M.width : M.width - 410) / 2 - q.cx * view.z; view.y = M.height / 2 - q.cy * view.z; sel = new Set([p.id]); draw(); };
+  go(); $("look").select();
+}
+$("bFind").onclick = search;
+/* the theme: settings of the story's own (docs/FORMAT.md, "A skin"), and its style sheet */
+const setting = (k) => new RegExp(`^${k}[ \\t]*:[ \\t]*(.*)$`, "im").exec(passageOf("StorySettings")?.text || "")?.[1].trim() || "";
+function setTo(k, v) { const t = passageOf("StorySettings")?.text || "", r = new RegExp(`^${k}[ \\t]*:.*$`, "im"), l = `${k}: ${v}`; putRest("StorySettings", v === "" ? t.replace(new RegExp(`^${k}[ \\t]*:.*(?:\\n|$)`, "gim"), "") : r.test(t) ? t.replace(r, () => l) : (t.trim() ? t.trimEnd() + "\n" : "") + l); }
+const PAINT = [["background", "Background"], ["panel", "Bars and panels"], ["text", "Text"], ["muted", "Small text"], ["line", "Lines"], ["button", "Buttons"], ["bubble", "Their messages"], ["bubble text", "Words in them"], ["mine", "Your messages"], ["mine text", "Words in them"], ["accent", "Send button and marks"], ["accent text", "Words on them"], ["active", "Links"], ["wait", "Card of a wait"], ["wait text", "Words on it"]], ROUGH = { round: "Round", soft: "Soft", square: "Square" }, camel = (k) => k.replace(/ (\w)/g, (m, c) => c.toUpperCase());
+const THEMED = () => ["skin", "lock skin", "mode", "skin name", "bubbles", "pictures", "text font", "title font", "message sound", "sent sound", "choice sound", "layout", ...PAINT.flatMap(([k]) => ["light " + k, "dark " + k])];
+const SHEET = `/* Change anything here: the preview shows it at once.
+   .story is the whole screen; every other name is in the docs, behind the question mark. */
+.message {
+  border-radius: 18px;
+}
+.message[data-from="me"] {
+  background: var(--mine);
+  color: var(--mine-text);
+}
+.message[data-from="other"] {
+  background: var(--bubble);
+  color: var(--bubble-text);
+}
+.header {
+  background: var(--panel);
+  color: var(--text);
+}
+.choice {
+  border-radius: 18px;
+}
+`;
+const styleIn = async () => (fileOf("skin.css") ? await media.get(fileOf("skin.css")).text() : D.rest.filter((q) => q.tags.includes("stylesheet")).map((q) => q.text).join("\n"));
+async function themePanel(more) {
+  const w = await player, at = low(setting("skin")) || "default", base = w.looks[at] || w.looks.default, css = await styleIn(), pick = (k, l, none) => `<select data-k="${k}"><option value="">${none}</option>${l.map(([v, n]) => `<option value="${esc(v)}"${low(v) === low(setting(k)) ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>`, files = (k) => [...media.keys()].filter((n) => kindIs(n) === k).map((n) => [n, n]);
+  const hex = (v) => { v = v.replace("#", ""); return "#" + (v.length === 3 ? v.replace(/./g, "$&$&") : v); }, colour = (m, k) => hex(setting(`${m} ${k}`) || base[m][camel(k)] || "#000000"), rows = (l) => l.map(([k, n]) => `<span>${n}</span>${["light", "dark"].map((m) => `<input type="color" data-p="${m} ${k}" value="${colour(m, k)}" aria-label="${n}, ${m === "light" ? "day" : "night"}">`).join("")}`).join(""), main = ["mine", "bubble", "background", "accent"], sum = 'style="font-weight:600;cursor:pointer;padding:8px 0"';
+  const s = side("Theme", `<div class="stack"><label>Start from<select id="tName">${Object.entries(w.looks).map(([k, v]) => `<option value="${k}"${k === at ? " selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label><div class="cols"><b>Colours</b><small>Day</small><small>Night</small>${rows(PAINT.filter((p) => main.includes(p[0])))}</div><details${more ? " open" : ""}><summary ${sum}>All colours</summary><div class="cols">${rows(PAINT.filter((p) => !main.includes(p[0])))}</div></details><label>Messages' corners${pick("bubbles", Object.entries(ROUGH), "The theme's own")}</label><label>Faces${pick("pictures", Object.entries(ROUGH), "The theme's own")}</label><label>Font${pick("text font", files("font"), "The theme's own")}</label><label>Font of titles${pick("title font", files("font"), "The theme's own")}</label><label>Message sound${pick("message sound", files("sound"), "Silent")}</label><small>Fonts (WOFF2, TTF) and sounds (MP3) you add under Pictures and sounds can be picked here.</small><label>Day or night${pick("mode", [["light", "Always day"], ["dark", "Always night"], ["time", "By the story's clock"]], "As the reader has it")}</label><label class="c"><input type="checkbox" id="tLock"${low(setting("lock skin")) === "on" ? " checked" : ""}> Readers can't change the theme</label><details id="tMore"${css.trim() ? " open" : ""}><summary ${sum}>Advanced: CSS</summary><textarea class="css" id="css" spellcheck="false" aria-label="CSS">${esc(css.trim() ? css : SHEET)}</textarea></details><div class="wrap"><button class="edge" id="tOut">Export theme …</button><button class="edge" id="tIn">Import theme …</button><button id="tReset">Reset</button></div></div>`);
+  const done = () => { draw(); replay(); }, anew = async () => { done(); const y = s.scrollTop, o = s.querySelector("details").open; await themePanel(o); s.scrollTop = y; };
+  $("tName").onchange = (e) => { setTo("skin", e.target.value === "default" ? "" : e.target.value); anew(); }; $("tLock").onchange = (e) => { setTo("lock skin", e.target.checked ? "on" : ""); done(); }; s.querySelectorAll("[data-k]").forEach((box) => { box.onchange = () => { setTo(box.dataset.k, box.value); done(); }; });
+  s.querySelectorAll("[data-p]").forEach((box) => { box.oninput = () => { const [m, ...k] = box.dataset.p.split(" "); setTo(box.dataset.p, box.value === hex(base[m][camel(k.join(" "))] || "") ? "" : box.value.slice(1)); done(); if (run.night !== (m === "dark")) $("lamp").click(); }; });
+  let t = 0; $("css").oninput = (e) => { clearTimeout(t); t = setTimeout(async () => { await keepFile("skin.css", new Blob([e.target.value], { type: "text/css" })); show(true); }, 500); };
+  $("tReset").onclick = () => sure("Reset the theme?", "The colours, fonts and sounds go back to the Default theme, and the CSS is deleted. This can't be undone.", async () => { await clearTheme(); anew(); });
+  $("tOut").onclick = () => tried(async () => { const text = THEMED().map((k) => [k, setting(k)]).filter((x) => x[1]).map((x) => x.join(": ")).join("\n") + "\n", names = [...new Set(["text font", "title font", "message sound", "sent sound", "choice sound"].map(setting).map(fileOf2).filter(Boolean)), ...[...media.keys()].filter((n) => css && css.includes(n))], list = [{ name: "theme.txt", blob: new Blob([text]) }, ...(css.trim() ? [{ name: "skin.css", blob: new Blob([css]) }] : []), ...[...new Set(names)].map((n) => ({ name: n, blob: media.get(n) }))]; await saveAs("theme", plainName(D.title) + "-theme.zip", () => packed(list)); });
+  $("tIn").onclick = () => tried(async () => { const [f] = await choosing(".zip"); if (!f) return; const all = await shelf.unzip(f), base = (n) => n.split("/").pop(), set = all.find((e) => base(e.name) === "theme.txt"), sheet = all.find((e) => base(e.name) === "skin.css"); if (!set && !sheet) throw new Error("This isn't a theme: there is no theme.txt or skin.css in it."); const text = set ? await (await set.blob()).text() : ""; await clearTheme(); for (const k of THEMED()) { const m = new RegExp(`^${k}[ \\t]*:[ \\t]*(.+)$`, "im").exec(text); if (m) setTo(k, m[1].trim()); } for (const e of all) if (e !== set && kindIs(e.name)) await keepFile(base(e.name), await e.blob()); anew(); toast("The theme is in. The story is as it was."); });
+}
+const fileOf2 = (n) => n && fileOf(n);
+async function clearTheme() { for (const k of THEMED()) setTo(k, ""); D.rest = D.rest.filter((q) => !q.tags.includes("stylesheet")); const n = fileOf("skin.css"); if (n) await dropMedia(n); }
+$("bTheme").onclick = () => tried(() => themePanel());
+// the slips in the whole story, before it goes out; each leads to its passage
+const worth = () => { const all = P.flatMap((p) => Object.entries(slips(p)).map(([n, why]) => [p, p.text.split("\n")[n].trim(), why])); return all.length ? `<div class="worth"><b>Worth a look first</b>${all.slice(0, 8).map(([p, l, why]) => `<button type="button" data-slip="${p.id}"><b>${esc(p.title)}</b><code>${esc(l)}</code><span>${esc(why)}</span></button>`).join("")}${all.length > 8 ? `<small>… and ${all.length - 8} more</small>` : ""}</div>` : ""; };
+$("side").addEventListener("click", (e) => { const b = e.target.closest("[data-slip]"); if (b) { $("side").hidden = true; openIt(+b.dataset.slip); } });
+/* the story's pictures, sounds and videos */
+// a picture no larger than it needs to be: a JPEG at most so many pixels wide or high; square: cut to one
+async function shrink(blob, most, square) {
+  const b = await createImageBitmap(blob), k = document.createElement("canvas"), m = Math.min(b.width, b.height), z = square ? Math.min(1, most / m) : Math.min(1, most / Math.max(b.width, b.height)); k.width = round((square ? m : b.width) * z); k.height = round((square ? m : b.height) * z); const c = k.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, k.width, k.height);
+  c.drawImage(b, square ? (b.width - m) / 2 : 0, square ? (b.height - m) / 2 : 0, square ? m : b.width, square ? m : b.height, 0, 0, k.width, k.height); return new Promise((done) => { k.toBlob(done, "image/jpeg", .85); });
+}
+const forget = (n) => { if (urls.has(n)) { URL.revokeObjectURL(urls.get(n)); urls.delete(n); } }, weight = () => [...media.values()].reduce((n, b) => n + b.size, 0), big = (n) => (n < 1e5 ? Math.max(1, round(n / 1e3)) + " KB" : (n / 1e6).toFixed(1) + " MB");
+async function keepFile(name, blob) { const old = fileOf(name); if (old) { media.delete(old); forget(old); } media.set(name, blob); run.last = ""; if (readOnly) return name; if (stored) { if (old && old !== name) await shelf.dropFile(rec.id, old); await shelf.putFile(rec.id, name, blob); } await touched(); return name; }
+async function dropMedia(n) { media.delete(n); forget(n); run.last = ""; if (stored && !readOnly) await shelf.dropFile(rec.id, n); await touched(); }
+const MOST = { sound: 2e7, video: 2e7, font: 2097152, style: 262144 };
+// takes files in: the names they have in the story, those that can't be told
+async function addFiles(list) {
+  const out = [];
+  for (const f of list) try {
+    let kind = Object.keys(KIND).find((k) => KIND[k].test(f.name)), name = plainName(f.name), blob = f; if (!kind && !/^image\//.test(f.type)) throw new Error(`${f.name} can't be used: pictures, MP3 sounds and MP4 videos can.`);
+    if (!kind || (kind === "picture" && f.size > 1500000)) { try { blob = await shrink(f, 1600); } catch { throw new Error(`${f.name} isn't a picture this browser can read.`); } name = name.replace(/\.\w+$/, "") + ".jpg"; kind = "picture"; }
+    if (blob.size > (MOST[kind] || 2097152)) throw new Error(`${f.name} is too large: ${big(blob.size)}. ${kind === "style" ? "256 KB" : big(MOST[kind] || 2e6)} is the most.`);
+    if (weight() + blob.size > FULL) toast(`The story is over ${big(FULL)}, the most the library takes.`); await keepFile(name, blob); out.push(name);
+  } catch (e) { toast(e.message); }
+  if (out.length) { draw(); show(true); } return out;
+}
+const kindIs = (n) => Object.keys(KIND).find((k) => KIND[k].test(n)), usedIn = (n) => P.filter((p) => low(live(p.text)).includes(low(n)));
+const LINES = { picture: [["Picture", "picture", "@: [picture FILE]"]], video: [["Video", "film", "@: [video FILE]"]], sound: [["Voice memo", "mic", "@: [voice FILE]"], ["Sound effect", "sound", "[sound FILE]"], ["Music", "music", "[music FILE]"]] };
+// writes a file's line into the passage in use, after the line the cursor is in
+function writeLine(line, at = win(open) || wins.at(-1)) { if (at) { at.put(line); return; } if (sel.size === 1) { openIt([...sel][0]); win(open).put(line); return; } toast("Open the passage it goes into first."); }
+function filesPanel() {
+  const names = [...media.keys()].sort((a, b) => a.localeCompare(b)), s = side("Pictures and sounds", `<div class="stack"><button class="edge" id="fAdd" style="min-height:44px">Add files …</button><p class="note" style="margin:0">Or drop them anywhere on this page. On an open passage, the line for it is written too. Large photos are made smaller.</p>${names.map((n, i) => { const k = kindIs(n), u = usedIn(n).length, used = k === "font" || k === "style" || u; return `<div class="file" data-f="${i}">${k === "picture" ? `<img class="thumb" src="${url(n)}" alt="">` : `<span class="thumb">${svg({ sound: "sound", video: "film", font: "type", style: "shirt" }[k] || "note")}</span>`}<b>${esc(n)}</b>${(LINES[k] || []).map((l, j) => ib(l[1], `Add as ${l[0].toLowerCase()}`, `data-l="${j}"`)).join("")}${ib("trash", "Delete", "data-gone")}<small>${big(media.get(n).size)}${used ? "" : ". Not used"}</small></div>`; }).join("")}<p class="note" style="margin:0">${names.length ? `${big(weight())} of ${big(FULL)}.` : ""}</p></div>`);
+  $("fAdd").onclick = async () => { await addFiles(await choosing("image/*,audio/mpeg,video/mp4,.mp3,.mp4,.woff2,.woff,.ttf,.otf,.css", true)); filesPanel(); };
+  s.querySelectorAll("[data-f]").forEach((d) => { const n = names[d.dataset.f], k = kindIs(n); d.querySelectorAll("[data-l]").forEach((b) => { b.onclick = () => writeLine(LINES[k][b.dataset.l][2].replace("FILE", () => n)); }); d.querySelector("[data-gone]").onclick = () => { const u = usedIn(n); sure(`Delete ${n}?`, `${u.length ? `${u.length} ${u.length === 1 ? "passage has" : "passages have"} a line for it, which then shows no file. ` : ""}This can't be undone.`, () => tried(async () => { await dropMedia(n); draw(); show(true); filesPanel(); })); }; });
+}
+$("bFiles").onclick = filesPanel;
+for (const v of ["dragenter", "dragover"]) addEventListener(v, (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); document.body.classList.add("over"); } });
+addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("over"); });
+addEventListener("drop", (e) => { const l = [...(e.dataTransfer?.files || [])]; document.body.classList.remove("over"); if (!l.length) return; e.preventDefault(); const w = win(+e.target.closest?.("[data-win]")?.dataset.win);
+  tried(async () => { const story = l.find((f) => /\.(?:zip|twee|tw)$/i.test(f.name)); if (story) { await bring(story); return; } const got = await addFiles(l); if (w) for (const n of got) { const k = kindIs(n), line = LINES[k]?.[k === "sound" && media.get(n).size > 2097152 ? 2 : k === "sound" ? 1 : 0]; if (line) writeLine(line[2].replace("FILE", () => n), w); } else if (got.length) filesPanel(); }); });
+
+/* on to the pages that publish it or make an app of it, which read it from the shelf and write the address and the keys back */
+async function handOver(to, sureOf) {
+  const slip = worth(); if (slip && !sureOf) { const s = side(to === "app" ? "Make an Android app" : "Publish", `<div class="stack">${slip}<button class="go" id="goOn" style="min-height:44px">Go on</button></div>`); $("goOn").onclick = () => handOver(to, true); return s; }
+  await tried(async () => { if (!stored) await touched(); await save(); if (readOnly) throw new Error("This story is open in another tab. Go on from there."); if (trouble) throw new Error(trouble); location.href = `../${to}/#story=${rec.id}`; });
+}
+if ($("bPub")) $("bPub").onclick = () => handOver("publish");
+
+(async () => {
+  seen(true); try {
+    const last = localStorage.getItem("campfires-editor"), r = (last && await shelf.get(last)) || (await shelf.list())[0]; if (r) await load(r, await shelf.files(r.id)); else await load(...await starter(), true);
+  } catch (e) { try { await load(...blank(), true); } catch (x) { /* told below */ } toast(e.message || String(e)); }
+  new ResizeObserver(() => { layout(); if (!wins.length) fit(); }).observe(map);
+})();

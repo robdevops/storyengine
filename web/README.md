@@ -96,6 +96,15 @@ Twine. The nightly build publishes it from `main`. To look at it:
 [stories library](../library/README.md) runs, it gets that library's pages
 too; it isn't set up yet, so the nightly build leaves them out.
 
+`write/` is the story editor: `site/write.html`, `write.css` and `write.js`,
+with `twee.js`, which reads and writes Twee 3, and `shelf.js`, which keeps the
+stories in the browser (IndexedDB, `campfires-editor`). Its live preview,
+`write/play.html`, is this player with a hook at its end (`preview` in
+`site.js`), given the whole story at each change; it keeps the reader's
+place, and stores nothing. The publish page and the app builder read a story
+from the same shelf when their address ends in `#story=ID`, and write its web
+address and keys back there.
+
 ## A player for your own stories only
 
 `node scripts/storyonly.js web/player.html > index.html` writes a copy
