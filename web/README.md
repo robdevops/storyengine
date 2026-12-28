@@ -25,6 +25,35 @@ sub_filter 'content="og.png"' 'content="$scheme://$host/og.png"';
 
 `robots.txt` lets the sites' preview fetchers in; they don't index.
 
+### Install it
+
+On a web server with `https`, a browser can install the player like an
+app, with an icon on the home screen and no address bar, and it opens
+without a connection. Put `sw.js`, `player.webmanifest`, `icon-192.png`
+and `icon-512.png` beside it; without them nothing changes.
+
+- **Where.** The app opens the folder the files are in, so the player has
+  to be what the server sends for that folder. <https://campfires.ink/play/>
+  is set up so.
+- **How.** Chrome on Android: menu, *Add to Home screen*, *Install*. Safari
+  on iPhone: *Share*, *Add to Home Screen*. Chrome or Edge on a computer:
+  the icon in the address bar.
+- **On an iPhone** the installed app keeps its own storage, apart from
+  Safari's: drop the story again there, and start in the app rather than
+  move to it halfway.
+- **New versions.** With a connection the page always comes from the server.
+  The copy kept in the browser opens when there is none, or when the server
+  takes longer than four seconds.
+- **Saves.** The player asks the browser not to clear stories and progress
+  when it runs short of room, when a story is dropped and when the app is
+  installed. Chrome and Safari decide without a question, more readily for
+  an installed app; Firefox asks the reader, once. Clearing the site's data
+  still deletes them.
+- Notifications still need the app to be open, if only in the background.
+
+A page that opens on its own `story.zip`, one made in Twine and the Android
+app use none of this.
+
 For a site of your own, change these at the top of `player.html`: the
 browser tab's icon (`rel="icon"`), the page's name (`<title>`), and the
 name, description and picture of a shared link (`og:title`,
@@ -1805,9 +1834,10 @@ and drawn with the same code, with these differences.
   app, come only while the page stays open in the background.
   A hidden tab's timers are slowed by the browser (Chrome runs them at
   most once a minute after a while), so a notification can come late.
-  There are no buttons to answer from a notification, and no service
-  worker: a browser that shows notifications only through one (Chrome
-  on Android) shows none, and says so once.
+  There are no buttons to answer from a notification. Chrome on Android
+  shows a page's notifications only through a service worker, so there
+  they need `sw.js` beside the player (see *Install it*); without it the
+  player says once that it can show none.
 - Avatars need image files whose names match the style's `avatar` value;
   Android packages often keep them in compiled resources, which are not
   read.

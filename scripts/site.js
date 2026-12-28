@@ -4,7 +4,7 @@
      node scripts/site.js OUT [BASE.apk]
 
    index.html     site/index.html, with the player's icon and font
-   play/          the player without its parts for commercial games
+   play/          the player without its parts for commercial games, with what lets a browser install it
    starter/       the same, on the starter story (starter/story.zip, also the download)
    example/       the same, on the Between floors story
    app/           the app builder: a story in, an Android app out, made from BASE.apk (mobile/base.sh)
@@ -94,6 +94,8 @@ function build(out, base, library) {
     put(name + "/index.html", story ? inPhone(player) : player);
     if (story) put(name + "/story.zip", zipOf(path.join(ROOT, story)));
   }
+  // what makes play/ an app that can be installed, and opens without a connection (keepPage in the player)
+  for (const f of ["sw.js", "player.webmanifest", "icon-192.png", "icon-512.png"]) put("play/" + f, fs.readFileSync(path.join(ROOT, "web", f)));
   put("campfire.js", format(whole));
 }
 

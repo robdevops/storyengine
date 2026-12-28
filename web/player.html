@@ -3109,6 +3109,7 @@ async function dbRun(store, mode, fn) {
   });
 }
 async function storeFiles(files) {
+  keepSaves();
   await dbRun('files', 'readwrite', (st) => {
     st.clear();
     for (const f of files.values()) st.put({ name: f.name, path: f.path, blob: f.blob }, f.name);
@@ -14080,7 +14081,7 @@ function updateDock(seq, k, now) {
    reminder, which takes its place. The setting is the app's own (its notification settings, see
    skdRoles), else the player's menu's, per game. Only while the page is open: no service worker, no buttons. */
 const APP = window.STORY_APP; // in the mobile app (mobile/app.js): its notifications, saves and default story
-const NT = { open: null, here: null, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0 };
+const NT = { open: null, here: null, worker: null, tap: null, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0 };
 /* [GAMES */
 // whether the app's settings have a row for its notifications: once they are read (skdRoles), the
 // "notify" role; before, whether their code names notifications at all
@@ -14144,10 +14145,42 @@ function notifyShow(title, o, open) {
     const n = new Notification(title, { ...o, silent: !chimes() });
     n.onclick = () => { try { window.focus(); } catch (e) { /* */ } n.close(); if (open) open(); };
     NT.open = n; NT.here = null;
-  } catch (e) { // (Chrome on Android shows them only from a service worker)
+  } catch (e) { // (Chrome on Android shows them only from a service worker: web/sw.js)
+    if (NT.worker) { workerShow(title, { ...o, silent: !chimes() }, open); return; }
     if (!NT.warned) { NT.warned = true; toast(chatSay('noNotify', 'This browser shows no notifications from this page'), true); }
   }
 }
+function workerShow(title, o, open) {
+  const w = NT.worker, tag = o.tag || "story", shut = { on: false };
+  const drop = () => w.getNotifications({ tag }).then((l) => { for (const n of l) n.close(); }, () => {});
+  NT.tap = open || null; NT.here = null;
+  NT.open = { close() { shut.on = true; drop(); } };
+  w.showNotification(title, { ...o, tag, data: { page: location.href } }).then(() => { if (shut.on) drop(); }, () => {});
+}
+
+/* ---------- on the home screen, and without a connection ---------- */
+// The player as an app of the browser's: with sw.js and player.webmanifest beside it on a web server it can be installed,
+// and opens without a connection. Not for a page that is one story, or in the mobile app. Without those files nothing happens.
+async function keepPage() {
+  if (APP || !window.isSecureContext || !/^http/.test(location.protocol) || !("serviceWorker" in navigator)) return;
+  let w;
+  try { w = await navigator.serviceWorker.register("sw.js"); } catch (e) { return; } // (no such file here)
+  NT.worker = w;
+  navigator.serviceWorker.addEventListener("message", (e) => { if (e.data !== "campfire tap") return; const open = NT.tap; NT.tap = null; if (open) open(); });
+  for (const [rel, href] of [["manifest", "player.webmanifest"], ["apple-touch-icon", "icon-192.png"]]) { const l = el("link"); l.rel = rel; l.href = href; document.head.appendChild(l); }
+  const here = location.origin + location.pathname;
+  try { const c = await caches.open("campfire-page"); if (!(await c.match(here))) await c.add(here); } catch (e) { /* no room, or no network */ }
+}
+// Asks the browser not to clear stories and progress when it runs short of room. Chrome and Safari decide by themselves;
+// Firefox asks the reader, so once only.
+function keepSaves() {
+  const st = navigator.storage;
+  if (APP || !st || !st.persist) return;
+  const asks = /Firefox/.test(navigator.userAgent);
+  if (asks && prefs.keptAsk) return;
+  st.persisted().then((yes) => { if (yes) return; if (asks) { prefs.keptAsk = true; savePrefs(); } return st.persist(); }).catch(() => {});
+}
+window.addEventListener("appinstalled", keepSaves);
 // a line {who, text} as a notification has it
 const notifyNote = (x) => ({ title: oneLine(x.who || (G.app && G.app.skin && G.app.skin.label) || G.title || "Story"), body: notifyText(x.text) });
 // whether an engine's node n is a message to notify of: a text come in, not a picture alone
@@ -22928,11 +22961,12 @@ async function bootStory() {
     return;
   }
 STORY-ONLY] */
+  keepPage();
   try { files = await loadStoredFiles(); } catch (e) { files = null; }
   if (files && files.size) {
     $('#start').hidden = false;
     startMsg('Opening the stored game files …');
-    try { await startGame(files, true); return; }
+    try { await startGame(files, true); keepSaves(); return; }
     catch (e) { showStart(e.message + '\n\nDrop the game files again.', true); return; }
   }
   showStart('');

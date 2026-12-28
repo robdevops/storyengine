@@ -1,145 +1,96 @@
 package main
 
 import (
-	"encoding/json"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
-// TestWebAhead checks what the web player tells the mobile app to notify of
-// while it is away: the next message to come, once, also after a wait, and
-// the reminders of the question the story stops at; nothing of the player's
-// own lines, nor of a story that has ended.
-func TestWebAhead(t *testing.T) {
-	stubs := webCode(t, []string{"function csAhead(", "const csPace = ", "const csWaitLen = "})
-	script := stubs + `
-const oneLine = (s) => s, notifyText = (s) => s, CHATLOOK = { brief: (m) => m.text }, csChat = (id) => CS.chats.find((c) => c.id === id);
-const S = CHATS.stories([{ name: "gate.twee", text: ` + "`" + `:: StorySettings
-format: chat
-
-:: Start
-[chat Alice]
-Alice: The gate is open.
-Me: Which one?
-[wait 1200s]
-[group Keepers: Alice, Bob]
-Bob: Both of them.
-Alice: Oh no.
-[[Shut it|End]]
-[[Prop it|End]]
-
-:: End
-Me: Done.
-[ending Shut]
-` + "`" + ` }]).stories[0].langs[0].make();
-let CS; const now = 1e12, out = [];
-const see = (st, T, n) => { CS = { S, st, T, chats: [{ id: "Alice", title: "Alice" }, { id: "Keepers", title: "Keepers", group: true }], K: { n, at: now, seed: 1, start: 0 } }; const path = JSON.stringify(st.path); out.push(csAhead().map((x) => [Math.round((x.at - now) / 60000), x.chat, x.body].join(" / "))); if (JSON.stringify(st.path) !== path) out.push(["the play moved"]); };
-let st = S.start(0, {}), T = S.play(st, {}); see(st, T, 0); see(st, T, T.events.length);
-T = S.play(st, { g: 1 }); see(st, T, T.events.length); CS.K.rem = 1; out.push(csAhead().map((x) => x.title));
-T = S.play(st, { c: 0 }); see(st, T, T.events.length);
-console.log(JSON.stringify(out));
-`
-	var got [][]string
-	webChat(t, script, &got)
-	hour, day := "80 / Keepers / Alice is waiting for you", "1460 / Keepers / Alice is waiting for you"
-	want := [][]string{{"0 / Alice / The gate is open.", hour, day}, {"20 / Keepers / Bob: Both of them.", hour, day},
-		{"60 / Keepers / Alice is waiting for you", "1440 / Keepers / Alice is waiting for you"}, {"Keepers"}, {}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got %q, want %q", got, want)
-	}
-}
-
-// TestMobileSaves checks the mobile app's saves: each of the player's writes
-// is kept in the app's own storage too, and put back when the page has lost
-// it, before the player starts; and that one notification is asked for as a
-// list of one, and dropped when the app is back on the screen.
-func TestMobileSaves(t *testing.T) {
+// TestWebOffline checks the player as a browser's app, as the site has it:
+// its page opens from what its service worker kept when the network is gone,
+// is the newest one when it isn't, and other pages are left alone.
+func TestWebOffline(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		t.Skip("no node")
+		t.Skip("no Node")
 	}
-	app, err := os.ReadFile(filepath.Join("mobile", "app.js"))
+	dir := t.TempDir()
+	if b, err := exec.Command(node, "scripts/site.js", dir).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	play, err := os.ReadFile(filepath.Join(dir, "play", "index.html"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	const before = `
-const kept = JSON.parse(process.argv[2]), log = [], on = {};
-class Storage { constructor(o) { Object.assign(this, o); } getItem(k) { return k in this ? this[k] : null; } setItem(k, v) { this[k] = v; } removeItem(k) { delete this[k]; } }
-globalThis.Storage = Storage;
-globalThis.window = globalThis; globalThis.localStorage = new Storage(JSON.parse(process.argv[3]));
-globalThis.document = { hidden: false, addEventListener: (k, f) => { on[k] = f; } }; globalThis.addEventListener = () => {}; globalThis.location = { reload: () => log.push("reload") };
-globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { if (m === "keys") return { keys: Object.keys(kept) }; if (m === "get") return { value: kept[o.key] }; if (m === "set" && p === "Preferences") kept[o.key] = o.value; if (m === "remove") delete kept[o.key]; if (o.list) log.push("notes " + o.list.map((n) => n.title + ": " + n.body + (n.loud ? "!" : ""))); return { display: "granted" }; } };
-`
-	const after = `
-(async () => {
-  await Promise.race([STORY_APP.ready, new Promise((r) => setTimeout(r, 50))]);
-  if (!log.includes("reload")) { localStorage.setItem("save", "2"); localStorage.removeItem("old"); }
-  new Notification("Alice", { body: "Hi" }); new Notification("Bob", { body: "Hi", silent: true }); on.visibilitychange();
-  console.log(JSON.stringify({ kept, page: { ...localStorage }, log }));
-})();
-`
-	file := filepath.Join(t.TempDir(), "run.js")
-	if err := os.WriteFile(file, []byte(before+string(app)+after), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for _, x := range []struct{ name, kept, page, want string }{
-		{"same", `{"old":"1"}`, `{"old":"1"}`, `{"kept":{"save":"2"},"page":{"save":"2"},"log":["notes ","notes Alice: Hi!","notes Bob: Hi","notes "]}`},
-		{"lost", `{"save":"1"}`, `{"other":"1"}`, `{"kept":{"save":"1"},"page":{"save":"1"},"log":["notes ","reload","notes Alice: Hi!","notes Bob: Hi","notes "]}`},
-	} {
-		b, err := exec.Command(node, file, x.kept, x.page).CombinedOutput()
-		if err != nil {
-			t.Fatalf("%s: %v\n%s", x.name, err, b)
+	var down atomic.Bool
+	var version atomic.Value
+	version.Store("one")
+	files := http.FileServer(http.Dir(dir))
+	var got map[string]any
+	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch p := r.URL.Path; {
+		case p == "/":
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte(offlineDriver))
+		case p == "/set":
+			if q := r.URL.Query(); q.Has("version") {
+				version.Store(q.Get("version"))
+			} else {
+				down.Store(q.Get("down") == "1")
+			}
+		case down.Load():
+			panic(http.ErrAbortHandler)
+		case p == "/play/":
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte(strings.Replace(string(play), "<body", `<body data-version="`+version.Load().(string)+`"`, 1)))
+		default:
+			files.ServeHTTP(w, r)
 		}
-		var got, want any
-		if err := json.Unmarshal(b, &got); err != nil {
-			t.Fatalf("%s: %v in %q", x.name, err, b)
-		}
-		if err := json.Unmarshal([]byte(x.want), &want); err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("%s: %s, want %s", x.name, strings.TrimSpace(string(b)), x.want)
-		}
-	}
-}
-
-// TestWebMissed checks the notification of a message whose balloon went
-// untouched: one, of the message's chat, until it is cleared, and none with
-// the page away, with notifications off or without the permission.
-func TestWebMissed(t *testing.T) {
-	script := webCode(t, []string{"function csMissed("}) + `
-const out = [], window = { Notification: 1 }, Notification = { permission: "granted" }, document = { hidden: false }, NT = { open: null, here: null }, G = { gameId: "gate" };
-const oneLine = (s) => s, notifyText = (s) => s, notifyIcon = () => "", CHATLOOK = { brief: (m) => m.text }, notifyMode = () => mode; let mode = "off", now = [];
-const notifyShow = (title, o) => { now.push(title + " / " + o.body + " / " + o.data); NT.open = 1; NT.here = null; };
-const say = () => { now = []; csMissed({ id: "Keepers", title: "The keepers", group: true }, { who: "Bob", text: "Hello?" }); out.push([...now, String(NT.here)]); };
-say(); mode = "grouped"; document.hidden = true; say(); document.hidden = false; Notification.permission = "denied"; say();
-Notification.permission = "granted"; say(); say();
-console.log(JSON.stringify(out));
-`
-	var got [][]string
-	webChat(t, script, &got)
-	want := [][]string{{"null"}, {"null"}, {"null"}, {"The keepers / Bob: Hello? / Keepers", "Keepers"}, {"Keepers"}}
+	}), &got)
+	want := map[string]any{"first": "one", "newer": "two", "offline": "two", "query": "two", "other": "", "scopes": []any{"/play/"}, "links": []any{"player.webmanifest", "icon-192.png"}}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got %q, want %q", got, want)
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 
-// TestWebKeepsOpen: a new game that can't be started leaves the story that
-// was open to go back to, started again if it was put away already, and no
-// way back if the browser kept no copy of it.
-func TestWebKeepsOpen(t *testing.T) {
+const offlineDriver = `<!doctype html><iframe id="f"></iframe><script>(async () => {
+const f = document.getElementById("f"), out = {}, nap = (ms) => new Promise((d) => setTimeout(d, ms));
+const open = async (at) => { const on = new Promise((d) => { f.onload = d; }); f.src = at; await on; try { return f.contentDocument.body.dataset.version || ""; } catch (e) { return ""; } };
+try {
+  out.first = await open("/play/");
+  for (let i = 0; i < 200; i++) { const r = await navigator.serviceWorker.getRegistration("/play/"); if (r && r.active && await caches.match(location.origin + "/play/")) break; await nap(50); }
+  out.links = [...f.contentDocument.querySelectorAll('link[rel="manifest"], link[rel="apple-touch-icon"]')].map((l) => l.getAttribute("href"));
+  await fetch("/set?version=two"); out.newer = await open("/play/"); await nap(300);
+  await fetch("/set?down=1"); out.offline = await open("/play/?again"); out.query = await open("/play/?a=1#b"); out.other = await open("/starter/");
+  out.scopes = (await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname);
+} catch (e) { out.error = String(e); }
+fetch("/result", { method: "POST", body: JSON.stringify(out) });
+})();</script>`
+
+// TestWebWorkerNotifies checks notifications in a browser that shows them
+// only from a service worker: shown silent, closed when the page is back, and
+// a tap opens what it is of.
+func TestWebWorkerNotifies(t *testing.T) {
 	var got []string
-	webParts(t, []string{"function startMsg(", "function showStart(", "const openFiles = ", "let loading = ", "async function handleInput(", "async function startGame("}, `
-const nodes = {}, $ = (s) => (nodes[s] = nodes[s] || { hidden: true, classList: { toggle() {} } }), none = () => {}, G = {}, NET = {}, UC = {}, CS = {}, SC = {}, APPCODE = "", musicEl = { pause() {} }; let E = null, bad, looked;
-const closeMenu = none, stopFade = none, scnLoopsSync = none, netShow = none, uniShow = none, csShow = none, tabSeen = () => { looked = !loading; }, chatStop = none, netStop = none, uniStop = none, isChatFiles = () => false, chatGather = async () => null, gather = async () => [{ name: "a", cls: "" }], fresh = new Map(), selectFiles = async () => fresh;
-const validate = (f) => ({ missing: f === fresh && bad === "early" ? ["its texts"] : [], twee: true }), startTwee = async (f) => { E = f; if (f === fresh) throw new Error("It cannot run."); $("#start").hidden = true; $("#app").hidden = false; };
-(async () => { const out = [], old = new Map([["story", 1]]); for ([bad, E] of [["late", old], ["early", old], ["late", null]]) { G.files = E; looked = false; showStart(""); await handleInput([{}]); out.push([$("#startMsg").textContent.split("\n")[0], $("#start").hidden ? "gone" : "shown", $("#app").hidden ? "hidden" : "seen", $("#startBack").hidden ? "no way back" : "back", E === old, G.files === fresh, looked].join()); } console.log(JSON.stringify(out)); })();`, &got)
-	want := []string{"It cannot run.,shown,hidden,back,true,false,true", "Some required files are missing:,shown,hidden,back,true,false,true", "It cannot run.,shown,hidden,no way back,false,true,true"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got  %q\nwant %q", got, want)
+	webParts(t, append([]string{"function workerShow("}, notifyParts...), `
+const location = { href: "https://example.com/" };`+notifyStubs+`
+Notification = class { constructor() { throw new TypeError("Illegal constructor"); } }; Notification.permission = "granted"; window.Notification = Notification;
+(async () => {
+  const up = [], out = [], nap = () => new Promise((d) => setTimeout(d, 5)); document.hidden = true; prefs.notify = { [G.gameId]: "grouped" };
+  NT.worker = { showNotification: async (title, o) => { up.push({ title, o, close() { up.splice(up.indexOf(this), 1); } }); }, getNotifications: async ({ tag }) => up.filter((n) => n.o.tag === tag) };
+  notifyLines([{ who: "Alice", text: "One." }], false, () => out.push("opened")); await nap();
+  out.push(up.map((n) => n.title + ": " + n.o.body + " " + n.o.silent + " " + n.o.data.page).join());
+  notifyLines([{ who: "Bob", text: "Two." }]); await nap(); out.push(String(up.length));
+  NT.tap(); notifyClear(); await nap(); out.push(String(up.length));
+  notifyLines([{ who: "Bob", text: "Three." }]); notifyClear(); await nap(); out.push(String(up.length));
+  console.log(JSON.stringify(out));
+})();`, &got)
+	if want := []string{"Alice: One. true https://example.com/", "1", "opened", "0", "0"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
