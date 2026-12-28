@@ -44,6 +44,7 @@ dl{margin:0;display:grid;gap:18px}dt{font-weight:750}dd{margin:2px 0 0;color:var
 .ways{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:clamp(24px,3.4vw,48px);margin-top:36px!important}
 .ways ol{padding-left:1.25em;margin-top:12px;display:grid;gap:11px}.ways li::marker{color:var(--mark);font-weight:800}
 .ways h3+p{color:var(--soft);margin-top:4px}
+.code{position:relative;min-width:0}.code pre{padding-top:50px}.code button{position:absolute;top:8px;right:8px;min-height:36px;padding:0 12px;background:none;color:var(--soft);border:1px solid var(--line)}
 .copy{display:flex;gap:8px;margin-top:8px}.copy code{flex:1;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;display:flex;align-items:center}
 table{width:100%;border-collapse:collapse;margin-top:26px!important}
 td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-child{width:46%;padding-right:24px}td code{color:var(--mark);font-weight:600}
@@ -234,11 +235,16 @@ node scripts/twineformat.js web/player.html &gt; campfire.js</pre>
 <p>MIT licence. The font is <a href="figtree-license.txt">Figtree</a>.</p>
 </footer>
 <script>
-document.getElementById("copy").addEventListener("click", async (e) => {
-  const a = document.getElementById("address");
-  try { await navigator.clipboard.writeText(a.textContent); e.target.textContent = "Copied"; setTimeout(() => { e.target.textContent = "Copy"; }, 2000); }
-  catch (x) { getSelection().selectAllChildren(a); }
+// a button beside the address, and one in the corner of each box of code
+const copier = (b, of) => b.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(of.textContent); b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy"; }, 2000); }
+  catch (x) { getSelection().selectAllChildren(of); }
 });
+copier(document.getElementById("copy"), document.getElementById("address"));
+for (const pre of document.querySelectorAll("pre")) {
+  const box = document.createElement("div"), b = document.createElement("button"); box.className = "code"; b.type = "button"; b.textContent = "Copy";
+  pre.replaceWith(box); box.append(pre, b); copier(b, pre);
+}
 </script>
 </body>
 </html>
