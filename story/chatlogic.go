@@ -211,6 +211,9 @@ func ownFaults(src string) []string {
 			continue
 		}
 		t := chatTrim(line)
+		if strings.HasPrefix(t, "//") {
+			continue // a comment
+		}
 		if m := harlowe.FindStringSubmatch(t); m != nil && len(out) < 20 {
 			out = append(out, fmt.Sprintf("line %d: (%s:) is of Harlowe, a story format of Twine's, and is shown as text: write [if key], [else], [end if] and [set key], each on a line of its own", i+1, m[1]))
 			foreign = true

@@ -21773,6 +21773,7 @@ const CHATS = (() => {
         if (raw.startsWith("::")) { end(); at = passageName(raw); continue; }
         if (!at || (TWEE_SPECIAL.has(at) && at !== "StoryInit")) continue;
         const l = raw.trim(), h = HARLOWE.exec(l);
+        if (l.startsWith("//")) continue; // a comment
         if (h) { foreign = true; say(l, "has (" + h[1] + ":), of Twine's story format Harlowe. Write [if key], [else], [end if] and [set key], each on a line of its own."); }
         if (!opens && /^\[\s*(?:chat|group)\b[^\[\]]*\]$/i.test(l)) { say(l, "isn't written like [chat Alice] or [group Neighbours: Alice, Bob], so it opens no chat."); said = -1e9; }
         if (/^[^:\[\]<>]{1,40}:\s+.+$/u.test(l)) said++;

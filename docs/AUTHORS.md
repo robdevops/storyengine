@@ -114,6 +114,8 @@ That's all of it. The rest of this page is for when you want more.
 | `[wait 25m]` | A wait: `10s`, `25m`, `3h` |
 | `[Alice is asleep 8h]` | A wait with a status in your own words |
 | `[Bob is offline]` | A status with no wait |
+| `[signal lost]` | A system message: any words of your own in brackets |
+| `// Alice knows by now` | A note to yourself, never shown |
 | `[voice hum.mp3]`, `[video cat.mp4]`, `[location The gate]` | Other messages |
 | `[ask name What's your name?]` | A typed answer, shown later with `$name` in Twine, `{name}` in ink (there, declare it first: `VAR name = ""`) |
 | `[[picture gate.png: This gate\|home]]`, in ink `* [picture gate.png: This gate] -> home` | A choice that is a picture |

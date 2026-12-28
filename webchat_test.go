@@ -587,8 +587,10 @@ func TestChatUnreached(t *testing.T) {
 		"[if key]\n[ending A]\nBob: Late\n[else]\nAlice: Hm\n[end if]\n[[Go]]": "Bob: Late",
 		"[if key]\n[ending A]\n[else if key2]\n[[Go]]\n[else]\n[if key]\n[ending A]\n[else]\n[ending B]\n[end if]\nAlice: Late\n[end if]": "Alice: Late",
 		"[if key]\n[ending A]\n[else if key2]\n[ending B]\n[end if]\nAlice: Hm\n[[Go]]":                                                   "",
-		"[[Go]]\n[if key]\n[ending A]\n[end if]":                                          "",
-		"[if key]\n[if key2]\n[ending A]\n[end if]\n[else]\n[ending B]\n[end if]\n[[Go]]": "",
+		"[[Go]]\n[if key]\n[ending A]\n[end if]": "",
+		"// Carol: hm\n// Carol: [picture a.png]\n// (if: $key)[Hm]\n// [pictrue a.png]\n// [if key\n[[Go]]\n// [end if]\n// [wait soon]": "",
+		"[if key]\n[[Go]]\n[else]\nAlice: Hi\n// [[Go]]\n[ending A]\n// Alice: Late\n[end if]":                                            "",
+		"[if key]\n[if key2]\n[ending A]\n[end if]\n[else]\n[ending B]\n[end if]\n[[Go]]":                                                 "",
 	} {
 		twee := ":: Start\n[group Team: Alice, Bob]\n[set key]\n[set key2]\n" + body + "\n\n:: Go\n[ending C]\n"
 		st, err := story.ParseOwn(strings.NewReader(twee), "x")
