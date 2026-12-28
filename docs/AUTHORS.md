@@ -223,6 +223,8 @@ is in [A skin](FORMAT.md#a-skin).
 - **Without the waits:** turn *Delays* off in the player's settings.
   `skip delays: on` in the story's settings does so for everyone: take it
   out when you're done.
+- **On campfires.ink, with no website or account:** see
+  [Publish it on campfires.ink](#publish-it-on-campfiresink).
 - **On a website of your own:** see [Put it online](#put-it-online).
 - **On Signal, Telegram, Discord or Slack:** put the folder in the bot's
   stories folder ([README](../README.md)), run `storyengine reload`, and
@@ -249,6 +251,16 @@ can have its own copy, `gate_de.png`. More is in
 If your story is already out as a web page, give the new language's file the
 same title as the first: a reader's place goes by it. The app builder sees to
 this by itself.
+
+## Publish it on campfires.ink
+
+Open [campfires.ink/publish](https://campfires.ink/publish/) and drop your
+story's folder on it. Make a key file, pick a genre and publish. A link that
+plays your story in any browser is ready at once. There is no account.
+
+The key file is how the page knows the story is yours, so keep it safe and
+private: an update or a removal asks for it. Once it has been looked at, the
+story is listed under [Stories](https://campfires.ink/stories/) too.
 
 ## Put it online
 
