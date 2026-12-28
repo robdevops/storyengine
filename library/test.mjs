@@ -243,7 +243,7 @@ test("a story's address is its title", async (t) => {
 
 test("a story with its Android app", async (t) => {
   const ready = enc.encode("a ready-made app"), sum = Buffer.from(await crypto.subtle.digest("SHA-256", ready)).toString("hex"); let asked = 0;
-  const L = await open({ outside: async (req) => { asked++; return new URL(req.url).href === "https://site.test/app/base.apk" ? new Response(ready, { headers: { "content-length": String(ready.length) } }) : new Response(null, { status: 404 }); }, vars: { SWEEP_ALL: "yes" } }); t.after(() => L.mf.dispose());
+  const L = await open({ outside: async (req) => { asked++; return req.url.startsWith("https://site.test/app/base.apk?") ? new Response(ready, { headers: { "content-length": String(ready.length) } }) : new Response(null, { status: 404 }); }, vars: { SWEEP_ALL: "yes" } }); t.after(() => L.mf.dispose());
   const app = { id: "story.thegate.k1234", name: "The gate", version: 7, skin: "", base: sum, block: Buffer.from("signed APK Sig Block 42").toString("base64") };
   const { id } = await library.publish(AT, alice, { ...story(), app }), at = `${AT}/${id}/`, android = { headers: { "user-agent": "Mozilla/5.0 (Linux; Android 16)" } };
   assert.equal((await library.call(AT, "author", alice, { do: "mine" })).stories[0].app, app.id);

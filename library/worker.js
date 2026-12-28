@@ -113,10 +113,10 @@ function appOf(a) {
   return JSON.stringify({ id, name, version, skin, base, block });
 }
 const atobSafe = (s) => { try { return atob(s); } catch (e) { return ""; } };
-// The ready-made app it was made from, fetched from the site itself: every build of the site can have another.
+// The ready-made app it was made from, fetched from the site itself: every build of the site can have another (its sum in the address keeps an older one, cached on the way, out).
 async function keepBase(env, sum) {
   const at = `base/${sum}.apk`; if (await env.FILES.head(at)) return;
-  const r = await fetch(`${env.SITE}/app/base.apk`), size = +r.headers.get("content-length"), old = "The site has a newer app builder. Load the page again, and make the app once more.";
+  const r = await fetch(`${env.SITE}/app/base.apk?${sum}`), size = +r.headers.get("content-length"), old = "The site has a newer app builder. Load the page again, and make the app once more.";
   if (!r.ok || !r.body || size > 2e7) refuse(502, "The site's ready-made app can't be reached. Wait a little and repeat it.");
   try { await env.FILES.put(at, size && !r.headers.get("content-encoding") ? r.body : await r.arrayBuffer(), { sha256: sum }); } catch (e) { console.log("base: " + e.message); refuse(409, old); }
 }

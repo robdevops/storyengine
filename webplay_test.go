@@ -95,6 +95,43 @@ func chromePage(t *testing.T, site http.Handler, out any, flags ...string) {
 	}
 }
 
+// TestWebLanguage checks the Language setting of a chat story with two: the
+// story, the chats and the player's own words change, and the reader's place,
+// what they have read and the chat they are in stay. A story in one language
+// has no such setting.
+func TestWebLanguage(t *testing.T) {
+	const script = `
+const en = ":: StoryTitle\nGate\n\n:: Start\n[chat Alice]\nAlice: Ready?\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\n[group Keepers: Alice, Bob]\nBob: Which way?\n[[Left|End]]\n[[Right|End]]\n\n:: End\nBob: Done.\n[ending Home]\n";
+const de = en.replace("Ready?", "Bereit?").replace("[[Yes|", "[[Ja|").replace("[[No|", "[[Nein|").replace("Keepers", "Wache").replace("Which way?", "Wohin?").replace("[[Left|", "[[Links|").replace("[[Right|", "[[Rechts|").replace("Done.", "Fertig.").replace("Home", "Daheim");
+const files = new Map([["cst/gate_en.twee", { blob: new Blob([en]) }], ["cst/gate_de.twee", { blob: new Blob([de]) }]]), out = [];
+const rows = () => [...document.querySelectorAll("#panel button")].map((b) => b.textContent.trim()), tap = (t) => [...document.querySelectorAll("#panel button")].find((b) => b.textContent.trim().startsWith(t)).click();
+const see = () => out.push([CS.code, document.documentElement.lang, CHATLOOK.at || "", document.querySelector(".kq") ? document.querySelector(".kq").textContent : "", ...said(), ...CS.chats.map((c) => c.id + " " + (CS.K.read[c.id] || 0))]);
+prefs.lang = {}; await startChat(files, true); await sleep(9000);
+CHATLOOK.jump("Alice"); await sleep(500); csAnswer(1); await sleep(20000); CHATLOOK.jump("Keepers"); await sleep(500); see();
+CSM.settings(); tap("Language"); out.push(rows().slice(-2)); tap("Deutsch"); await sleep(9000); see();
+out.push([$("#panel h1").textContent, String(rows().some((r) => r.startsWith("Sprache"))), prefs.lang[CS.id]]);
+PANEL.close(); csAnswer(0); await sleep(20000); see();
+await csLang("en"); await sleep(9000); see(); out.push([lsGet("ends:" + CS.id)]);
+await story(en); CSM.settings(); out.push([String(rows().some((r) => r.startsWith("Language")))]);
+return out;
+`
+	var got [][]string
+	webPage(t, "", script, &got)
+	want := [][]string{
+		{"en", "en", "Keepers", "Your response:", "Ready?", "Me: No", "Which way?", "Alice 2", "Keepers 1"},
+		{"English", "Deutsch"},
+		{"de", "de", "Wache", "Deine Antwort:", "Bereit?", "Me: Nein", "Wohin?", "Alice 2", "Wache 1"},
+		{"Einstellungen", "true", "de"},
+		{"de", "de", "Wache", "Ende: Daheim", "Bereit?", "Me: Nein", "Wohin?", "Me: Links", "Fertig.", "Alice 2", "Wache 3"},
+		{"en", "en", "Keepers", "The end: Home", "Ready?", "Me: No", "Which way?", "Me: Left", "Done.", "Alice 2", "Keepers 3"},
+		{`["Home"]`},
+		{"false"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 // deadEndStory has a choice that leads nowhere, a wait that does, and a
 // checkpoint that does once the garden is seen.
 const deadEndStory = `:: StorySettings

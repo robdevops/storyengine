@@ -22519,6 +22519,12 @@ function chatStop() {
   for (const m of CS.media.values()) if (m.url) URL.revokeObjectURL(m.url); Object.assign(CS, { files: null, media: null, S: null, st: null, T: null });
 }
 
+const csLangName = (c) => { let n = LANG_NAMES[c]; if (!n && c) try { n = new Intl.DisplayNames([c], { type: "language" }).of(c); } catch (e) { /* its code */ } return n ? n[0].toUpperCase() + n.slice(1) : c || "The first one"; };
+// The story in another of its languages, picked in the settings, at the place it is at.
+async function csLang(code) {
+  const id = CS.id, was = prefs.lang[id]; if (code === CS.code) return; prefs.lang[id] = code;
+  try { await startChat(CS.files, true); savePrefs(); CSM.settings(); } catch (e) { if (was == null) delete prefs.lang[id]; else prefs.lang[id] = was; toast(e.message, true); }
+}
 async function startChat(files, stored) {
   const text = []; for (const [n, f] of files) if (n.startsWith("cst/") && !n.startsWith("cst/media/")) text.push({ name: n.slice(4), text: await f.blob.text() });
   const { stories, notes } = CHATS.stories(text), s = stories[0]; if (!s) throw new Error("There is no chat story in these files.");
@@ -22528,11 +22534,12 @@ async function startChat(files, stored) {
   if (!v && s.langs.length > 1) {
     const mine = (navigator.languages || [navigator.language || "en"]).map((l) => CHATS.langCode(String(l)) || CHATS.langCode(String(l).split("-")[0]));
     v = mine.map((c) => s.langs.find((l) => l.code === c)).find(Boolean);
-    if (!stored) { const c = await ask(title + "\n" + chatGuess("whichLang"), s.langs.map((l) => ({ label: LANG_NAMES[l.code] || l.code || "The first one", value: l, cls: l === v ? "primary" : "" }))); v = c || v; prefs.lang[id] = v.code; savePrefs(); }
+    if (!stored) { const c = await ask(title + "\n" + chatGuess("whichLang"), s.langs.map((l) => ({ label: csLangName(l.code), value: l, cls: l === v ? "primary" : "" }))); v = c || v; prefs.lang[id] = v.code; savePrefs(); }
   }
   v = v || s.langs[0];
   let S; try { S = v.make(); } catch (e) { throw new Error(v.name + ": " + (e && e.message ? e.message : e)); }
   if (!S.chats.length && !S.cast.length) throw new Error(v.name + ": nobody can speak in this story: it needs a [chat Alice] line.");
+  const here = CS.on && CS.id === id, names = here ? CS.chats.map((c) => c.id) : [], ends = here ? CS.S.ends : []; // (by their names in the language played so far)
   CHATWORDS.use(v.code); chatStop();
   netStop(); uniStop(); if (SC.on) scnReset(); // GAMES
   E = null; clearTimeout(G.timer); G.files = new Map(); G.scn = G.twee = false; G.app = null; G.langs = []; G.strings = {}; G.gameId = id; G.title = S.title; G.started = true;
@@ -22541,13 +22548,13 @@ async function startChat(files, stored) {
   if (G.tw) await G.tw.beside(media, S);
   if (S.src.sheet && !files.has("cst/media/" + SHEET)) media.set(SHEET, { kind: "style", blob: new Blob([S.src.sheet]), url: null });
   if (G.tw && G.tw.quick) S.skip = true;
-  Object.assign(CS, { on: true, files, media, S, id, code: v.code, raw: v.raw });
+  Object.assign(CS, { on: true, files, media, S, id, code: v.code, raw: v.raw, langs: s.langs.map((l) => l.code) });
   const there = (n, kind) => { const m = csMedia(n); return !!m && m.kind === kind; };
   CS.skin = chatSkinRead(S.skin, S.title.slice(0, 40), there); CS.notes = [...notes, ...CS.skin.notes, ...(files.has("cst/media/" + SHEET) && !media.has(SHEET) ? [SHEET + ": it is over 256 KB, so the skin is shown without it"] : []), ...S.faces.filter((n) => !there(n, "picture")).map((n) => `[profile ${n}]: no such picture in the media folder`)];
   document.documentElement.lang = v.code || "en"; document.title = S.title || "campfire engine";
   S.skip = !csDelays();
   tabTakes(); let kept = null; try { kept = JSON.parse(lsGet("play:" + id) || "null"); } catch (e) { kept = null; }
-  try { if (!kept || !csRestore(kept)) csBegin(null); } catch (e) { csBegin(null); }
+  try { if (!kept || !csRestore(kept)) csBegin(null); else csRename(names, ends); } catch (e) { csBegin(null); }
   $("#start").hidden = true; $("#app").hidden = true;
   CHATLOOK.start(CSM, kept && CS.K === kept ? kept.open : null); csMusic(); csRun();
   for (const n of CS.notes) toast(n, true);
@@ -22565,7 +22572,7 @@ const csDelays = () => { const p = prefs.delays && prefs.delays[G.gameId]; retur
 
 /* the play */
 const csTime = (c) => (CS.timed ? CHATWORDS.time(Math.floor(c / 3600) % 24, Math.floor(c / 60) % 60) : "");
-function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", q: "", at: "", clock: 0, next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, who: new Map(), wait: null, end: null, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
+function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", q: "", at: "", clock: 0, next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, who: new Map(), wait: null, end: null, shown: false, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
 // K is what is kept: seed, start (the variables brought into it), path, n (lines of the last turn shown), at (when the
 // last of them was, or the answer), read (messages seen, by chat), own (answers in the reader's own words, by number).
 function csBegin(vars) {
@@ -22584,6 +22591,13 @@ function csRestore(K) {
   for (const n of Object.keys(K.own)) if (n >= CS.said) delete K.own[n]; // (of answers no longer in the play)
   CS.cue = K.cue || "";
   return true;
+}
+// What is kept by the name of a chat or an ending, moved to those of another language: they come in the same order in each.
+function csRename(names, ends) {
+  if (ends.length === CS.S.ends.length && ends.some((n, i) => n !== CS.S.ends[i])) try { const f = JSON.parse(lsGet("ends:" + CS.id) || "[]"); lsSet("ends:" + CS.id, JSON.stringify([...new Set(f.map((n) => (ends.includes(n) ? CS.S.ends[ends.indexOf(n)] : n)))])); } catch (e) { /* none kept */ }
+  const K = CS.K, read = {}; if (names.every((n, i) => !CS.chats[i] || CS.chats[i].id === n)) return;
+  names.forEach((n, i) => { const c = CS.chats[i]; if (c && n in K.read) read[c.id] = K.read[n]; }); K.read = read;
+  const c = CS.chats[names.indexOf(K.open)]; K.open = c ? c.id : null;
 }
 function csSave() { if (!CS.on || !CS.K || !tabKeeps()) return; CS.K.path = CS.st.path; if (!lsSet("play:" + CS.id, JSON.stringify(CS.K))) unsaved(); }
 function csMark(t) { if (t.mark) { CS.marks = CS.marks.filter((m) => m.label !== t.mark.label); CS.marks.push(t.mark); } }
@@ -22792,7 +22806,9 @@ const CSM = {
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
   get foot() { return [...(G.tw ? G.tw.foot : []), ...(G.place ? [[word("report"), reportStory]] : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...((APP && APP.only) || G.only ? [] : [[word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]])]; },
-  settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: CSM.look.own && CSM.look.own.layout ? [CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } }))] : [], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
+  settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: [
+    CS.langs.length > 1 ? [{ label: word("language"), value: csLangName(CS.code), page: { title: word("language"), groups: () => [CS.langs.map((l) => ({ label: csLangName(l), picked: l === CS.code, pick: () => csLang(l) }))] } }] : [],
+    CSM.look.own && CSM.look.own.layout ? CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } })) : []], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
 const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : LOOKS[k].name);
 // The look chosen for a game: the reader's, unless the story locks its own, or else the one the story starts with.

@@ -255,6 +255,9 @@ later isn't shown with its old translation. A picture with words in it
 can have its own copy, `gate_de.png`. More is in
 [Translations](FORMAT.md#translations).
 
+Readers get the story in their own language where it has it, and can change it
+under *Language* in the settings without losing their place.
+
 If your story is already out as a web page, give the new language's file the
 same title as the first: a reader's place goes by it. The app builder sees to
 this by itself.

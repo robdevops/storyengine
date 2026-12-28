@@ -525,7 +525,10 @@ full example: drop that folder on the page.
   `.zip` of it, or the files themselves. Of a folder,
   media is read from its `media` folder and the folders in it, whatever the case
   of the names, and `skin.css` from either. With several stories the player
-  asks which one, and with several languages, which language, once.
+  asks which one, and with several languages, which language, once; a page or
+  app made with its own story takes the reader's own instead, where it has it.
+  *Language* in the settings changes it at any time, the story and the
+  player's own words together, and the reader's place is kept.
   Translation files and media can also be dropped later, on
   the story that is open.
 - **Slips.** As a story is dropped, a note lists lines that are perhaps
