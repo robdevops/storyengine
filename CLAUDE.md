@@ -24,10 +24,11 @@ chat log of one, in code, tests, docs, samples or commit messages.
   only with the owner's agreement.
 - Read a private story in memory only: print counts and names, never its
   text, and keep no copy of it.
-- One exception: a game's title may appear in `GAMES.md` at the top of
-  the repo, the list of supported games, and in no other file or commit
-  message. Only the title: never a character's, ship's or place's name,
-  nor any other text from the game. Let each title through with
+- One exception: a game's title is allowed in `GAMES.md`, the list of
+  supported games, `GAMES-CAVEATS.md`, the notes on them, and `series.go`,
+  and in no other file or commit message. Only the title: never a
+  character's, ship's or place's name, nor any other text from the game.
+  Let each title through with
   `scripts/textguard.py title TITLE…`; the hooks still refuse it in
   every other file.
 
@@ -85,7 +86,7 @@ and lists only the stories whose counts changed. Explain every change
 it or the check diff shows; an unexplained one is a regression. Keep
 both files outside the repo and never write them into FOLDER. Use
 `-json` to read the counts in a script, and `-hash` only when updating
-GAMES.md's results table.
+GAMES-CAVEATS.md's results table.
 
 ## Two players, one behaviour
 

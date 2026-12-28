@@ -2100,7 +2100,7 @@ which storyengine runs, makes of that and the language. A style naming
 on that the code tests before it sets what that first method gets
 (`ID` again, for a style `ID_typing`). The code says nothing of a
 service: it is the one speaker, if any, with the built-in mark of a
-service's picture (below, and GAMES.md).
+service's picture (below, and [GAMES-CAVEATS.md](../GAMES-CAVEATS.md)).
 
 Then, in chat:
 
@@ -2882,7 +2882,7 @@ the chat's real time:
   Waits, clock lines and cues count nothing, and neither do parts with
   no clock.
 - **k** is 3 for a story with clock lines: a fixed number, measured
-  from a game's own clock lines (`GAMES.md`). A story with waits but no
+  from a game's own clock lines (`GAMES-CAVEATS.md`). A story with waits but no
   clock lines keeps its waits at their face value, k of 1. The five
   minutes and the reading time are fixed numbers too: the app's rules,
   which no story's content gives away.

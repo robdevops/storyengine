@@ -445,7 +445,7 @@ func labelTitle(st *story.Story, id string, app *pkgApp, label string) string {
 	title, full := appTitle(knownGames, id, appID, label)
 	st.Title = title
 	if full {
-		return "derived title: the game's full English title, built in (GAMES.md), as the app's name is shorter"
+		return "derived title: the game's full English title, built in (GAMES-CAVEATS.md), as the app's name is shorter"
 	}
 	return "derived title: the app's name, from its manifest, in the story's language where it has one"
 }

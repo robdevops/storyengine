@@ -30,7 +30,7 @@ that adds any of it.
       guard file of their own.
   scripts/textguard.py title TITLE...
       Let these game titles appear in GAMES.md, the list of supported
-      games, and series.go, their built-in headings and dates, and
+      games, GAMES-CAVEATS.md, the notes on them, and series.go, their built-in headings and dates, and
       nowhere else. Each is still refused in every other file
       and in commit messages, and nothing else from a game is let through.
       The one other file let through is the font licence, web/OFL.txt,
@@ -47,7 +47,7 @@ Turn the hooks on with: git config core.hooksPath .githooks
 import contextlib, hashlib, io, json, os, re, subprocess, sys, tempfile, unicodedata, zipfile
 
 RUN = 5  # words in a run of story text that may not be repeated
-TITLE_FILES = {"GAMES.md", "series.go"}  # the only files a game's title may appear in: the list of games, and the built-in headings and dates (the owner's exception)
+TITLE_FILES = {"GAMES.md", "GAMES-CAVEATS.md", "series.go"}  # the only files that can hold a game's title: the list of games, the notes on them, and the built-in headings and dates (the owner's exception)
 LICENCES = {"web/OFL.txt": "dce72de979588d992f65e4a21d3474b07c7422c88da7562dbe2507686905888f"}  # the published font licence, let through as this exact file only, by its SHA-256 (the owner's exception)
 LICENCE_IN = {"web/player.html": "web/OFL.txt"}  # a file that carries a file of LICENCES inside it, word for word (the owner's exception)
 KINDS = ("single", "phrases", "runs", "titles")

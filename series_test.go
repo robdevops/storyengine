@@ -143,7 +143,7 @@ func TestKnownIDPlainStory(t *testing.T) {
 
 // TestKnownGamesTable: every built-in game has a heading, a date
 // StorySettings' "released:" takes, and keys no other game has; and
-// GAMES.md's table of release dates and headings lists each of them,
+// GAMES-CAVEATS.md's table of release dates and headings lists each of them,
 // its English title first, and nothing else.
 func TestKnownGamesTable(t *testing.T) {
 	seen := map[string]int{}
@@ -164,17 +164,17 @@ func TestKnownGamesTable(t *testing.T) {
 		}
 		rows = append(rows, fmt.Sprintf("| %s | %s | %s |", g.keys[0], g.heading, g.released))
 	}
-	b, err := os.ReadFile("GAMES.md")
+	b, err := os.ReadFile("GAMES-CAVEATS.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, table, ok := strings.Cut(string(b), "| Game | Heading | Released |\n|------|---------|----------|\n")
 	if !ok {
-		t.Fatal("GAMES.md has no table of release dates")
+		t.Fatal("GAMES-CAVEATS.md has no table of release dates")
 	}
 	table, _, _ = strings.Cut(table, "\n\n")
 	if got := strings.Split(table, "\n"); !slices.Equal(got, rows) {
-		t.Errorf("GAMES.md's table:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(rows, "\n"))
+		t.Errorf("GAMES-CAVEATS.md's table:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(rows, "\n"))
 	}
 }
 

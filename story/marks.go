@@ -15,7 +15,7 @@ import (
 // picture, by the SHA-256 of the picture's file, as the package holds it,
 // or, of one read out of an iPhone app's asset catalog, which holds no
 // file of it, of its pixels (pixelSum).
-// GAMES.md lists all game-specific data in the code; keep it in step.
+// GAMES-CAVEATS.md lists all game-specific data in the code; keep it in step.
 var pictureMarks = map[string]string{
 	"4102ac723a07e5bc7d5842389e94c24ae873f01a2819db7797ae0acec110db6d": "🐦", // a bird
 	"a4ccd2e67d90fe675e9f23c3ace380fb69b1bd5edc4631116731fe248240ef77": "🤖", // a robot

@@ -253,7 +253,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 
 ## Supported formats
 
-[GAMES.md](GAMES.md) lists the games and versions tested.
+[GAMES.md](GAMES.md) lists the games and versions tested, and
+[GAMES-CAVEATS.md](GAMES-CAVEATS.md) what is built in for single games.
 
 | Format | Status | Details |
 |---|---|---|

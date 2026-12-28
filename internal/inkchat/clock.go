@@ -19,7 +19,7 @@ const longWait = 5 * time.Minute
 // longWaitFactor is k, how many times as far a long wait moves the story
 // clock. It is a game's number, an exception the owner made to keeping
 // game data out of the code: it was measured from the one compiled-ink
-// game with a story clock, named in GAMES.md, by replaying its stories
+// game with a story clock, named in GAMES-CAVEATS.md, by replaying its stories
 // at k from 1 to 6 and taking the k whose waits agreed best with its
 // own clock lines, clearly the best in every language. A story with no
 // clock lines doesn't use it: its waits move the clock by their face

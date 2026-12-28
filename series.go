@@ -1,5 +1,5 @@
-// This file, like GAMES.md, may name the games it describes:
-// scripts/textguard.py lets their titles and headings through here alone.
+// This file, like GAMES.md and GAMES-CAVEATS.md, can name games:
+// scripts/textguard.py lets their titles and headings through in these three alone.
 
 package main
 
@@ -31,7 +31,7 @@ const (
 	greenHeading  = "Green series"
 )
 
-// knownGames are the built-in games (GAMES.md lists all game-specific
+// knownGames are the built-in games (GAMES-CAVEATS.md lists all game-specific
 // data in the code; keep it in step), found by the id their package gives
 // them or their English title. Any other story has no heading, so it is
 // listed under otherHeading.
