@@ -62,7 +62,8 @@ func webChat(t *testing.T, script string, out any, args ...string) {
 const webChatPlay = `
 const fs = require("fs"), path = require("path"), [dir, seeds] = process.argv.slice(2);
 const line = (S, st, e, said) => {
-  if (e.k === "open" || e.k === "music" || e.k === "sound" || e.k === "profile") return null;
+  if (e.k === "open" || e.k === "music" || e.k === "sound" || (e.k === "profile" && !e.said)) return null;
+  if (e.k === "profile") return "[" + e.said + "]";
   if (["day", "joined", "left", "status"].includes(e.k)) return "[" + e.text + "]";
   if (e.k === "last") return e.text;
   let t = (e.k === "location" ? "📍 " : "") + e.text;
@@ -546,6 +547,46 @@ console.log(JSON.stringify([null, tweeAppPace()].map((appPace) => {
 }).join("")));`, &got, src)
 	if got != want {
 		t.Errorf("the player %q, want storyengine's %q", got, want)
+	}
+}
+
+// Nobody joins or leaves a private chat: such a line shows nothing in
+// either player, and both say so of it, wherever its chat was opened.
+func TestChatStrayMoves(t *testing.T) {
+	const twee = ":: Start\n[Bob joined]\n[group Team: Alice]\n[Bob joined]\nBob: Hi\n[[On|Private]]\n[[Stay|Group]]\n\n" +
+		":: Private\n[chat Alice]\n[[Go|Next]]\n\n:: Next\n[Carol joined]\nAlice: Hm\n[Alice left]\n[ending A]\n\n:: Group\n[Alice left]\n[ending B]\n"
+	st, err := story.ParseOwn(strings.NewReader(twee), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := story.Check(st)
+	if len(got) != 3 || !strings.Contains(got[0], "[Bob joined]: before any chat is open") ||
+		!strings.Contains(got[1], `"Next": [Carol joined]: in the private chat with Alice, where nobody`) || !strings.Contains(got[2], "[Alice left]: in the private chat with Alice") {
+		t.Errorf("check: %q", got)
+	}
+	var web struct{ Slips, Moves []string }
+	webChat(t, `
+const S = CHATS.stories([{ name: "a.twee", text: process.argv[2] }]).stories[0].langs[0].make(), Moves = [];
+const step = (st, x) => { const t = S.play(st, x); for (const e of t.events) if (e.k === "joined" || e.k === "left") Moves.push(e.text); return t; };
+const st = S.start(0, {}); step(st, {}); step(st, { c: 0 }); step(st, { c: 0 }); step(st, { g: 1 });
+console.log(JSON.stringify({ Slips: CHATS.faults(process.argv[2], S), Moves }));`, &web, twee)
+	if len(web.Slips) != 3 || !strings.Contains(web.Slips[1], "[Carol joined]  is in the private chat with Alice") {
+		t.Errorf("the web player: %q", web.Slips)
+	}
+	if !slices.Equal(web.Moves, []string{"Bob joined"}) {
+		t.Errorf("shown: %q", web.Moves)
+	}
+}
+
+// Someone who has written is said to have changed their profile, in the
+// chat that is open if they are in it, or else where they last wrote.
+func TestWebChatProfileSaid(t *testing.T) {
+	var got []string
+	webChat(t, `
+const S = CHATS.stories([{ name: "a_de.twee", text: process.argv[2] }]).stories[0].langs[0].make();
+console.log(JSON.stringify(S.play(S.start(0, {}), {}).events.filter((e) => e.said).map((e) => e.to + ": " + e.said)));`, &got, ":: Start\n[chat Alice]\n[profile Alice a.png]\nAlice: Hi\n[profile Alice: One]\n[chat Bob]\n[profile Bob: Two]\nBob: Hi\n[profile Alice: Three]\n[group Team: Alice, Bob]\n[profile Alice: Four]\n[profile Team t.jpg]\n[ending Done]\n")
+	if want := []string{"Alice: Alice hat das Profil aktualisiert", "Alice: Alice hat das Profil aktualisiert", "Team: Alice hat das Profil aktualisiert"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
 	}
 }
 

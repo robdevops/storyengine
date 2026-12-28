@@ -108,6 +108,7 @@ func (e *ChatEngine) Check(each bool) []string {
 			u.media = u.media || Bracketed(strings.TrimSpace(m[2]))
 		}
 	}
+	out = append(out, e.strays()...)
 	for _, l := range e.src.Offers() {
 		file, _, ok := pickOf(l.Text)
 		if key := "picture " + file; ok && e.Media != nil && !files[key] && !strings.Contains(file, Unknown) {
@@ -141,6 +142,67 @@ func (e *ChatEngine) Check(each bool) []string {
 	}
 	if len(e.ends) == 0 {
 		out = append(out, "no [ending …] line: every end counts as one ending, with no title")
+	}
+	return out
+}
+
+// strayPlays is how many times strays plays a story, and strayTurns how
+// far at most each time.
+const strayPlays, strayTurns = 40, 1000
+
+// strays are the [Bob joined] and [Bob left] lines met outside a group,
+// each with the chat it was in. Which chat is open where a line is shows
+// only in playing, so the story is played, each time by the choices
+// taken least.
+func (e *ChatEngine) strays() (out []string) {
+	where, moves := map[string][]string{}, false
+	for _, l := range e.src.Lines() {
+		if ev := readChat(l.Text, e.speaks, e.chats...); ev.kind == "joined" || ev.kind == "left" {
+			moves = true
+			where[ev.text] = append(where[ev.text], l.Where)
+		}
+	}
+	if !moves {
+		return nil
+	}
+	stray := func(text, chat string) {
+		in := "before any chat is open"
+		if chat != "" {
+			in = "in the private chat with " + clip(chat)
+		}
+		w := fmt.Sprintf("[%s]: %s, where nobody joins or leaves, so it is left out: that is for groups", clip(text), in)
+		if at := where[text]; len(at) == 1 {
+			w = at[0] + ": " + w
+		}
+		if !slices.Contains(out, w) {
+			out = append(out, w)
+		}
+	}
+	taken := map[string]int{}
+	for n := range strayPlays {
+		st, err := e.start(uint64(n), nil)
+		if err != nil {
+			return out
+		}
+		st.unsaved, st.stray = true, stray
+		target, vars := EngineStart, Vars(nil)
+		for range strayTurns {
+			t, _, err := e.play(st, target, vars)
+			if err != nil || t.End {
+				break
+			}
+			target, vars = EngineGo, Answered(t)
+			if len(st.Open) > 0 {
+				best := 0
+				for i, o := range st.Open {
+					if taken[o] < taken[st.Open[best]] {
+						best = i
+					}
+				}
+				taken[st.Open[best]]++
+				target = EngineChoice(best)
+			}
+		}
 	}
 	return out
 }

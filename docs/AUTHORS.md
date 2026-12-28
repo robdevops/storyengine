@@ -118,7 +118,7 @@ That's all of it. The rest of this page is for when you want more.
 | `[ask name What's your name?]` | A typed answer, shown later with `$name` in Twine, `{name}` in ink (there, declare it first: `VAR name = ""`) |
 | `[[picture gate.png: This gate\|home]]`, in ink `* [picture gate.png: This gate] -> home` | A choice that is a picture |
 | `[day Day 2]` | A new day |
-| `[profile Alice alice.png: Keeps the garden.]` | Alice's picture and what her profile says, from then on (in the browser). A group can have one too |
+| `[profile Alice alice.png: Keeps the garden.]` | Alice's picture and what her profile says, from then on (in the browser). Once Alice has written, the chat also says "Alice has updated their profile". A group can have a profile too |
 | `[checkpoint The gate]` | A place to go back to from an ending |
 
 - **Busy.** In a private chat, a `[wait …]` of 30 seconds or more shows

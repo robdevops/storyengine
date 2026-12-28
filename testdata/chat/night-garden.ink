@@ -128,6 +128,6 @@ Alice: Okay. Off.
 Alice: [picture greenhouse-dark.png]
 Alice: It’s still in there. Now it’s eating in the dark.
 Alice: Fine, let it have them.
-[Alice left]
+[Alice is asleep]
 [ending A midnight snack: By morning, four tomatoes are gone.]
 -> END

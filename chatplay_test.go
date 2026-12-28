@@ -306,8 +306,9 @@ func TestChatReminders(t *testing.T) {
 	}
 }
 
-// A profile line posts nothing and takes no time, from Twee and from ink.
-func TestChatProfilePostsNothing(t *testing.T) {
+// A profile line says that it has changed, but not before its person
+// first writes, and takes no time, from Twee and from ink.
+func TestChatProfileUpdated(t *testing.T) {
 	for name, src := range map[string]string{
 		"garden_en.twee": ":: StoryTitle\nGarden\n\n:: Start\n[chat Alice]\n[profile Alice alice.png: Up late.]\nAlice: Hi.\n[profile Alice:]\nAlice: Bye.\n[[Ready|Two]]\n[[Off|Two]]\n\n:: Two\n[ending Done]\n",
 		"garden_en.json": `{"inkVersion":21,"root":[["#","^title: Garden","/#","^[chat Alice]","\n","^[profile Alice alice.png: Up late.]","\n","^Alice: Hi.","\n","^[profile Alice:]","\n","^Alice: Bye.","\n",` +
@@ -317,7 +318,7 @@ func TestChatProfilePostsNothing(t *testing.T) {
 		r.story("garden", aliceDM, alice, true)
 		r.ops()
 		got, _ := r.playChat(time.Minute)
-		wantPosts(t, name, got, "**Alice:** Hi.", "**Alice:** Bye.")
+		wantPosts(t, name, got, "**Alice:** Hi.", "_[Alice has updated their profile]_", "**Alice:** Bye.")
 	}
 }
 

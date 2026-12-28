@@ -1475,7 +1475,7 @@ Alice: Stay on the line.
 | `[location North gate]` | A place on the map |
 | `[chat Alice]` | What follows is in the private chat with Alice |
 | `[group Garden keepers: Alice, Bob]` | What follows is in that group, of those people. Later, `[group Garden keepers]` goes back to it |
-| `[Bob joined]`, `[Bob left]` | Someone comes into the group, or goes |
+| `[Bob joined]`, `[Bob left]` | Someone comes into the group, or goes. In a private chat such a line is left out, and the check says so |
 | `[wait 8s]` | A wait. From 30 seconds, in a private chat, it shows `[Alice is busy]` (below) |
 | `[Alice is asleep 8h]` | A status of your own, shown while it waits: any words that end in a length. In a private chat, a plain `[wait …]` says "is busy" by itself; in a group, write `[Alice is busy 25m]` |
 | `[Alice is offline]`, `[Alice is busy]` | A status with no length: shown, with no wait, in a private chat or a group |
@@ -1485,7 +1485,7 @@ Alice: Stay on the line.
 | `[music chase.mp3]`, `[music chase.mp3 once]` | From here on, this music plays, over and over; or once, and then the music before it again |
 | `[music off]` | No music from here on |
 | `[sound door.mp3]` | A sound effect, heard once as the story gets here, over the music, which goes on. Nothing is shown |
-| `[profile Alice alice.png: Keeps the garden.]` | What the profile of a person or a group shows from here on, in a player that has profiles: the picture, the words after the colon, or both. What a line doesn't name stays as it was, so `[profile Alice night.png]` changes only the picture; `[profile Alice:]` takes the words away. A name that is no group's and can't speak in the story has none: the line is then shown as a status |
+| `[profile Alice alice.png: Keeps the garden.]` | What the profile of a person or a group shows from here on, in a player that has profiles: the picture, the words after the colon, or both. What a line doesn't name stays as it was, so `[profile Alice night.png]` changes only the picture; `[profile Alice:]` takes the words away. Once Alice has written in the story, each such line also posts *[Alice has updated their profile]*, in the bots too; before that, it says nothing, as it is how they start out. A group's never does. A name that is no group's and can't speak in the story has none: the line is then shown as a status |
 | `[checkpoint The gate]` | One more place an ending can go back to |
 | `[ending Still on: Nobody found out.]` | An ending: its title, and its last words, if any |
 
@@ -1919,6 +1919,7 @@ wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd
   chat;
 - a web page from Twine, or an `.ink` file, and what to export instead;
 - a speaker's name with nothing after its colon;
+- `[Bob joined]` or `[Bob left]` in a private chat, met in 40 plays of the story;
 - a length that isn't one, as in `[wait 20 min]`, or in `reminders`;
 - a name before a colon that no `chat`, `group` or `joined` line has, if
   it is used more than once, is like one that a line has, or has a

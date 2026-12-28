@@ -447,12 +447,13 @@ type chatState struct {
 	Start  Vars                `json:"start,omitempty"` // the kept variables brought into it
 	Path   []chatStep          `json:"path,omitempty"`
 	Script json.RawMessage     `json:"s"`
-	Open   []string            `json:"open,omitempty"` // the choices on offer
-	Ask    string              `json:"ask,omitempty"`  // the variable of the question on offer
-	Mark   string              `json:"mark,omitempty"` // the checkpoint the next Step enters
-	Chat   string              `json:"chat,omitempty"` // the chat its lines are in
-	Last   string              `json:"last,omitempty"` // who spoke last
-	Told   bool                `json:"told,omitempty"` // a status was shown since anyone but the reader spoke
+	Open   []string            `json:"open,omitempty"`  // the choices on offer
+	Ask    string              `json:"ask,omitempty"`   // the variable of the question on offer
+	Mark   string              `json:"mark,omitempty"`  // the checkpoint the next Step enters
+	Chat   string              `json:"chat,omitempty"`  // the chat its lines are in
+	Last   string              `json:"last,omitempty"`  // who spoke last
+	Spoke  []string            `json:"spoke,omitempty"` // everyone who has
+	Told   bool                `json:"told,omitempty"`  // a status was shown since anyone but the reader spoke
 	Groups map[string][]string `json:"groups,omitempty"`
 	Day    string              `json:"day,omitempty"`
 	Dawn   string              `json:"dawn,omitempty"`   // the day the next Step opens with, at Mark
@@ -461,7 +462,8 @@ type chatState struct {
 	Passed int                 `json:"passed,omitempty"` // the checkpoints passed, as a chatStep's Nth
 
 	script  ChatScript
-	unsaved bool // Run plays it, and reads no saved state
+	unsaved bool                    // Run plays it, and reads no saved state
+	stray   func(text, chat string) // told of each [Bob joined] or [Bob left] outside a group
 }
 
 // chatBudget is the most lines one Step reads.
@@ -680,14 +682,18 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 			}
 		case "chat", "group":
 			st.enterChat(ev)
-		case "joined":
-			if st.Groups[st.Chat] != nil && !st.inChat(ev.name) {
-				st.Groups[st.Chat] = append(st.Groups[st.Chat], ev.name)
+		case "joined", "left":
+			g := st.Groups[st.Chat]
+			if g == nil { // nobody joins or leaves a private chat
+				if st.stray != nil {
+					st.stray(ev.text, st.Chat)
+				}
+				continue
 			}
-			add("[" + ev.text + "]")
-		case "left":
-			if g := st.Groups[st.Chat]; g != nil {
+			if ev.kind == "left" {
 				st.Groups[st.Chat] = slices.DeleteFunc(g, func(n string) bool { return n == ev.name })
+			} else if !st.inChat(ev.name) {
+				st.Groups[st.Chat] = append(g, ev.name)
 			}
 			add("[" + ev.text + "]")
 		case "day":
@@ -703,7 +709,11 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 				day++
 			}
 			st.Clock = day*86400 + ev.clock*60
-		case "skip", "music", "sound", "profile": // music, sounds and profiles are for a player: the bots have none
+		case "profile": // what it shows is for a player, but anyone who has written is said to have changed theirs: before that, it is how they start out
+			if said := e.saying(chatProfile, ev.name); said != "" && slices.Contains(st.Spoke, ev.name) {
+				add("[" + said + "]")
+			}
+		case "skip", "music", "sound": // music and sounds are for a player: the bots have none
 		case "wait", "status":
 			if ev.kind == "status" {
 				add("[" + ev.text + "]")
@@ -813,6 +823,27 @@ var chatWaiting = map[string]string{
 	"zh":     "X在等你",
 }
 
+// chatProfile says that someone's profile has changed, by language, as
+// chatBusy.
+var chatProfile = map[string]string{
+	"en":     "X has updated their profile",
+	"de":     "X hat das Profil aktualisiert",
+	"fr":     "X a mis à jour son profil",
+	"es":     "X actualizó su perfil",
+	"es-419": "X actualizó su perfil",
+	"it":     "X ha aggiornato il profilo",
+	"pt":     "X atualizou o perfil",
+	"nl":     "X heeft het profiel bijgewerkt",
+	"pl":     "X aktualizuje profil",
+	"sv":     "X har uppdaterat sin profil",
+	"tr":     "X profilini güncelledi",
+	"ru":     "X обновляет профиль",
+	"uk":     "X оновлює профіль",
+	"ja":     "Xがプロフィールを更新しました",
+	"ko":     "X 님이 프로필을 업데이트했어요",
+	"zh":     "X更新了个人资料",
+}
+
 // Waiting is the reminder of the question the play saved as state has
 // open: that whoever spoke last, in a private chat or a group, waits for
 // the reader. It is "" with nobody to name, or in a language with no
@@ -832,11 +863,15 @@ func (e *ChatEngine) naming(words map[string]string, st *chatState) string {
 	if who == "" && len(e.cast) == 1 {
 		who = e.cast[0]
 	}
-	line := words[cmp.Or(e.Lang, "en")]
-	if who == "" || line == "" {
+	return e.saying(words, who)
+}
+
+// saying is words' line of who, as naming.
+func (e *ChatEngine) saying(words map[string]string, who string) string {
+	if who == "" {
 		return ""
 	}
-	return strings.Replace(line, "X", who, 1)
+	return strings.Replace(words[cmp.Or(e.Lang, "en")], "X", who, 1)
 }
 
 // inChat reports whether name is in a group of the play's.
@@ -884,6 +919,9 @@ func (e *ChatEngine) message(st *chatState, t *Turn, ev chatEvent, add func(stri
 	}
 	if who != "" {
 		st.Last, st.Told = who, false
+		if !slices.Contains(st.Spoke, who) {
+			st.Spoke = append(st.Spoke, who)
+		}
 	}
 	named := func(text string) string {
 		if who != "" {
