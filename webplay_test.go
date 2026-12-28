@@ -641,3 +641,78 @@ return out;
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// TestWebPanelLetsGo: the panel kept under a story leaves it its part of a
+// screen turned meanwhile, and the one under a chat is let go once the next
+// question comes in another chat, or a Unity game has nothing left to tell.
+func TestWebPanelLetsGo(t *testing.T) {
+	const script = `
+const until = async (f) => { for (let n = 0; n < 400; n++) { const x = f(); if (x) return x; await sleep(500); } throw new Error("waited: " + f); }, out = [], tray = $("#csTray"), high = (e) => e.getBoundingClientRect().height;
+await story(":: Start\n[chat Alice]\nAlice: Shut it?\n[[Yes|Bob]]\n[[No|Bob]]\n[[Perhaps|Bob]]\n\n:: Bob\n[wait 70s]\n[chat Bob]\nBob: And the lock?\n[[Turn the key|End]]\n[[Walk off|End]]\n\n:: End\nBob: Done.\n"); CHATLOOK.go("Alice");
+const picks = () => tray.querySelectorAll("[data-pick]"); await until(() => picks().length === 3); const was = high(tray); picks()[0].click();
+await until(() => !picks().length); const wait = high(tray); await until(() => tray.querySelector("[data-open]")); out.push(wait === was, high(tray) < was / 2); chatStop();
+await garden(); for (let n = 0; n < 60 && !tray.classList.contains("kkeep"); n++) {
+  const a = UPM.asks[0]; if (!a) { uniSkip(); uniTick(); continue; }
+  if (CHATLOOK.at !== a.chat) CHATLOOK.go(a.chat); if (picks().length) picks()[0].click(); else UPM.answer(null, "Bob");
+}
+out.push(high(tray) > 40); UC.P.next = () => null; uniDraw(); out.push(!tray.classList.contains("kkeep"), high(tray) < 40); UC.on = false; CHATLOOK.stop();
+const oiled = Array.from({ length: 7 }, (_, i) => "[[" + "Oil hinge " + i + ", then bolt, latch, chain, rivet and padlock" + "|Shut]]").join("\n"), hinges = ":: Start\nAlice frowns.\n" + oiled + "\n\n:: Shut\nSqueak!\n[[delay 70s|Later]]\n\n:: Later\nSilence.\n";
+await startGame(new Map([["storydata_en.txt", { blob: new Blob([hinges]) }]]), true);
+const dock = $("#dock"); await until(() => dock.querySelectorAll(".choice").length === 7); const all = high(dock); dock.querySelector(".choice").click(); await until(() => dock.classList.contains("keep") && !dock.firstChild);
+$("#app").style.cssText = "bottom:auto;height:390px"; out.push(all > 300, high(dock) < 0.63 * 390);
+return out;
+`
+	var got []bool
+	webPage(t, "", madeUni(t)+script, &got)
+	if len(got) != 7 || slices.Contains(got, false) {
+		t.Errorf("got %v, want all true", got)
+	}
+}
+
+// TestWebPrefsShared: what another tab sets is taken over, and not undone
+// by the next setting saved here.
+func TestWebPrefsShared(t *testing.T) {
+	const script = `
+prefs.night = "on"; savePrefs(); const f = document.createElement("iframe"); document.body.append(f);
+f.contentWindow.localStorage.setItem(LS + "prefs", JSON.stringify({ music: false, look: { gate: "walnut" } })); await sleep(9000);
+prefs.sound = false; savePrefs(); return JSON.parse(lsGet("prefs"));`
+	var got map[string]any
+	webPage(t, "", script, &got)
+	if want := map[string]any{"music": false, "sound": false, "lang": map[string]any{}, "look": map[string]any{"gate": "walnut"}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// TestWebLoneSaved: a play saved when a link alone was followed with no tap
+// keeps its answers, with that link tapped for the reader, also in a story
+// edited since; one saved after that, with or without the mark of it, has
+// its own taps, and a link reworded since is found by its place.
+func TestWebLoneSaved(t *testing.T) {
+	const script = `
+const text = ":: StorySettings\nskip delays: on\n\n:: Start\n[chat Alice]\nAlice: Hello.\n[wait 1s]\n[[Go on|Two]]\n\n:: Two\nAlice: Which way?\n[wait 1s]\n[[Left|Shed]]\n[[Right|Pond]]\n\n:: Shed\nAlice: The shed.\n[[Knock|End]]\n[[Look in|Pond]]\n\n:: Pond\nAlice: The pond.\n\n:: End\nAlice: Nobody.\n", out = {};
+await story(text); const fresh = kept();
+const open = async (name, path, more, now = text) => {
+  CS.on = false; const K = { ...fresh, path, n: 9, own: {}, ...more }; if (!K.lone) delete K.lone; lsSet("play:" + CS.id, JSON.stringify(K)); await story(now);
+  out[name] = said().join(" ") + (Object.keys(CS.K.own).length ? " " + JSON.stringify(CS.K.own) : "") + (CS.K.lone ? "" : " unmarked");
+};
+const old = [{ g: 2 }, { c: 0, t: "Left" }, { c: 1, t: "Look in" }], since = [{ g: 1 }, { c: 0, t: "Go on" }, { g: 1 }, { c: 1, t: "Right" }];
+await open("old", old, { lone: 0, own: { 1: "Peek in" } }); await open("old, edited", old, { lone: 0 }, text.replace("Hello.", "Hello!"));
+await open("since", since, { lone: 0, own: { 1: "To the right" } }); await open("marked", since, {});
+await open("reworded", since, {}, text.replace("Go on", "Onward")); await open("reworded, unmarked", since, { lone: 0 }, text.replace("Go on", "Onward"));
+return out;`
+	var got map[string]string
+	webPage(t, "", script, &got)
+	want := map[string]string{
+		"old":                `Hello. Me: Go on Which way? Me: Left The shed. Me: Peek in The pond. {"2":"Peek in"}`,
+		"old, edited":        "Hello! Me: Go on Which way? Me: Left The shed. Me: Look in The pond.",
+		"since":              `Hello. Me: Go on Which way? Me: To the right The pond. {"1":"To the right"}`,
+		"marked":             "Hello. Me: Go on Which way? Me: Right The pond.",
+		"reworded":           "Hello. Me: Onward Which way? Me: Right The pond.",
+		"reworded, unmarked": "Hello. Me: Onward Which way? Me: Right The pond.",
+	}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s: %q, want %q", k, got[k], w)
+		}
+	}
+}

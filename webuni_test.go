@@ -343,7 +343,7 @@ func TestWebUniPictures(t *testing.T) {
 const out = [], b64 = (a) => Buffer.from(a.buffer, a.byteOffset, a.length).toString("base64");
 for (const p of JSON.parse(require("fs").readFileSync(process.argv[2], "utf8"))) {
   let d = new Uint8Array(Buffer.from(p.Data, "base64")); const t = { fmt: p.F, w: p.W, h: p.H };
-  if (p.F === 33) { out.push(b64(PIX.pvrtc(t, d, 0, 0, p.W, p.H)), b64(PIX.pvrtc(t, d, 5, p.H - 15, 17, 11))); continue; }
+  if (p.F === 33) { const l = PIX.pvrtcBlocks(t, d); out.push(b64(PIX.pvrtc(t, l, 0, 0, p.W, p.H)), b64(PIX.pvrtc(t, l, 5, p.H - 15, 17, 11))); continue; }
   if (p.F > 60) { const c = CRN.unpack(d); t.fmt = c.fmt; d = c.blocks; }
   out.push(b64(PIX.pixels(t, d, 0, 0, 0, p.W, p.H)));
   const from = Math.floor((p.H - 15) / p.High), row = p.Row; out.push(b64(PIX.pixels(t, d.slice(from * row), from, 5, p.H - 15, 17, 11)));
@@ -351,6 +351,32 @@ for (const p of JSON.parse(require("fs").readFileSync(process.argv[2], "utf8")))
 console.log(JSON.stringify(out));`, &got, file)
 	if !reflect.DeepEqual(got, want) {
 		t.Error("the pictures differ")
+	}
+}
+
+// TestWebUniSheet: sprites cut from one sheet that is unpacked whole read it
+// once, and it is let go after the last of them.
+func TestWebUniSheet(t *testing.T) {
+	r := rand.New(rand.NewSource(3))
+	flat := make([]byte, 8*8*16)
+	pvrtc := make([]byte, 32*32/2)
+	r.Read(pvrtc)
+	in, _ := json.Marshal(map[int][]byte{33: pvrtc, crunch.ETC2Crunched: crunchtest.EncodeETC(32, 32, true, flat)})
+	var got []string
+	webPage(t, "", "const sheets = "+string(in)+`, out = [], plain = PIX.sprite;
+for (const [fmt, data] of Object.entries(sheets)) {
+  const all = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)); let reads = 0;
+  const head = () => { const l = [0, 32, 32, 0, +fmt, 0]; return { str: () => "", i32: () => l.shift(), u8: () => 0, align() {}, skip() {}, bytes: () => new Uint8Array(0), u32() { return this.at ? all.length : (this.at = 1, 0); } }; };
+  const f = { name: "sheet", v: 201703, cur: head }, b = { at: (_, x) => [f, { id: x.id }], bytes: async () => { reads++; return all; } }, pics = new UniPictures(b, "en", () => {});
+  PIX.sprite = (_, o) => ({ tex: { id: 7 }, w: 9, h: 9, border: Array(4).fill(0), ppu: 100, part: [o.id, 4, 9, 9] });
+  const white = Array(3).fill(1), cuts = [1, 5, 12], l = cuts.map((id) => pics.sprite({ name: "sprites" }, { id })); for (const q of l) q.url(white); const held = [];
+  for (const q of l) { await q.wait; held.push(!!pics.last.v); } const n = reads, last = {}, same = [];
+  for (const x of cuts) same.push(String((await PIX.part(b, f, { id: 7 }, [x, 4, 9, 9], last)).px) === String((await PIX.part(b, f, { id: 7 }, [x, 4, 9, 9])).px));
+  out.push([fmt, l.filter((q) => q.url(white)).length, n, held, same].join());
+}
+PIX.sprite = plain; return out;`, &got)
+	if want := []string{"33,3,1,true,true,false,true,true,true", "65,3,1,true,true,false,true,true,true"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 

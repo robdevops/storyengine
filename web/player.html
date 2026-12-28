@@ -3130,6 +3130,13 @@ function lsDel(k) { try { localStorage.removeItem(LS + k); } catch (e) { /* igno
 
 const prefs = Object.assign({ music: true, sound: true, lang: {} }, (() => { try { return JSON.parse(lsGet('prefs') || '{}'); } catch (e) { return {}; } })());
 const savePrefs = () => lsSet('prefs', JSON.stringify(prefs));
+// (what another tab sets is taken over, so that saving here doesn't undo it)
+window.addEventListener('storage', (e) => {
+  if (e.key !== LS + 'prefs' || !e.newValue) return;
+  let now; try { now = JSON.parse(e.newValue); } catch (x) { return; }
+  for (const k of Object.keys(prefs)) if (!(k in now)) delete prefs[k];
+  Object.assign(prefs, { music: true, sound: true, lang: {} }, now);
+});
 
 // Only the tab that opened a game last stores its progress; an older tab reopens the game when looked at (tabSeen).
 const TAB = Math.random().toString(36).slice(2);
@@ -14012,10 +14019,11 @@ function skNextDue(seq, k) {
 }
 
 // Empties the dock. It stays as tall as its last question was until the next one or the ending (on: the
-// story goes on), so the lines above keep their place; not over an app's look, whose dock lies on the story.
+// story goes on), so the lines above keep their place, but leaves the story its part of a screen
+// turned since; not over an app's look, whose dock lies on the story.
 function keepDock(on) {
   const h = dock.firstChild ? dock.getBoundingClientRect().height : G.dockTall || 0, keep = on && !SK && !G.scn && h > 0;
-  G.dockTall = h; dock.textContent = ''; dock.classList.toggle('keep', keep); dock.style.minHeight = keep ? h + 'px' : '';
+  G.dockTall = h; dock.textContent = ''; dock.classList.toggle('keep', keep); dock.style.minHeight = keep ? `min(${h}px, 62%)` : '';
 }
 function updateDock(seq, k, now) {
   clearInterval(G.typingTimer);
@@ -17936,13 +17944,17 @@ const PIX = (() => {
   }
   // The same of PVRTC of 4 bits a pixel, always square, its side a power of 2, from all of its first level: each block
   // has two colours, blended with those of the blocks beside it, and how much of each a pixel is.
-  function pvrtc(t, d, x, y, w, h) {
-    const n = t.w / 4, v = new DataView(d.buffer, d.byteOffset, d.byteLength), blocks = [], out = new Uint8ClampedArray(w * h * 4), five = (c, b) => { c &= (1 << b) - 1; return (c << (5 - b)) | (c >> (2 * b - 5)); };
+  function pvrtcBlocks(t, d) {
+    const n = t.w / 4, v = new DataView(d.buffer, d.byteOffset, d.byteLength), blocks = [], five = (c, b) => { c &= (1 << b) - 1; return (c << (5 - b)) | (c >> (2 * b - 5)); };
     for (let i = 0; i < n * n; i++) { // (in Z order, y the lower bit)
       let X = 0, Y = 0; for (let j = 0; 1 << j < n; j++) { Y |= ((i >> (2 * j)) & 1) << j; X |= ((i >> (2 * j + 1)) & 0x1) << j; } const c = v.getUint32(8 * i + 4, true);
       blocks[Y * n + X] = { mod: v.getUint32(8 * i, true), clear: c & 1, ends: [(c >>> 15) & 1 ? [(c >>> 10) & 31, (c >>> 5) & 31, five(c >>> 1, 4), 15] : [five(c >>> 8, 4), five(c >>> 4, 4), five(c >>> 1, 3), ((c >>> 12) & 7) << 1],
         c >>> 31 ? [(c >>> 26) & 31, (c >>> 21) & 31, (c >>> 16) & 31, 15] : [five(c >>> 24, 4), five(c >>> 20, 4), five(c >>> 16, 4), ((c >>> 28) & 7) << 1]] };
     }
+    return blocks;
+  }
+  function pvrtc(t, blocks, x, y, w, h) {
+    const n = t.w / 4, out = new Uint8ClampedArray(w * h * 4);
     for (let j = 0; h > j; j++) for (let i = 0; i < w; i++) {
       const X = x + i, Y = y + j, y0 = ((Y - 2) >> 0x2) & (n - 1), x0 = ((X - 2) >> 0x2) & (n - 1), y1 = (y0 + 1) & (n - 1), x1 = (x0 + 1) & (n - 1), fy = (Y + 2) & 3, fx = (X + 2) & 3, own = blocks[(Y >> 2) * n + (X >> 2)], m = (own.mod >>> (2 * ((Y & 3) * 4 + (X & 3)))) & 3;
       const part = (own.clear ? [0, 4, 4, 8] : [0, 3, 5, 8])[m], P = blocks[y0 * n + x0].ends, Q = blocks[y0 * n + x1].ends, R = blocks[y1 * n + x0].ends, S = blocks[y1 * n + x1].ends, q = ((h - 1 - j) * w + i) * 4;
@@ -17963,17 +17975,19 @@ const PIX = (() => {
     t.data = c.bytes(); t.at = v(2020, 1) ? c.u64() : c.u32(); t.size = c.u32(); t.src = c.str();
     return t;
   }
-  // Part of a texture's picture: only the rows of its data that hold it are read.
-  async function part(b, f, o, r) {
-    const t = texture(f, o);
-    if (t.fmt === 64 || t.fmt === 65) { let c; try { c = CRN.unpack(t.size ? await b.bytes(t.src, t.at, t.size) : t.data); } catch (e) { return null; } if (c.w !== t.w || c.h !== t.h || c.fmt !== (t.fmt === 64 ? 34 : 47)) return null; Object.assign(t, { fmt: c.fmt, data: c.blocks, size: 0 }); } // (crunched: unpacked whole)
+  // Part of a texture's picture: only the rows of its data that hold it are read. One that is unpacked whole is left in
+  // last, {k: its name, v}, for the next part of it.
+  async function part(b, f, o, r, last = {}) {
+    const t = texture(f, o), k = f.name + ":" + o.id, whole = async (make) => { if (last.k !== k) { last.k = last.v = null; last.v = make(t.size ? await b.bytes(t.src, t.at, t.size) : t.data); last.k = k; } return last.v; };
+    if (t.fmt === 64 || t.fmt === 65) { let c; try { c = await whole(CRN.unpack); } catch (e) { return null; } if (c.w !== t.w || c.h !== t.h || c.fmt !== (t.fmt === 64 ? 34 : 47)) return null; Object.assign(t, { fmt: c.fmt, data: c.blocks, size: 0 }); } // (crunched: unpacked whole)
     const pv = (t.fmt === 32 || t.fmt === 33) && t.w === t.h && t.w >= 8 && !(t.w & (t.w - 1)), L = pv ? { row: (t.w * t.h) / 2, high: t.h } : lay(t); if (!L || !(t.w > 0 && t.h > 0 && t.w * t.h <= 1 << 25)) return null;
     const x = r ? clip(Math.round(r[0]), t.w) : 0, y = r ? clip(Math.round(r[1]), t.h) : 0, w = r ? clip(Math.round(r[0] + r[2]), t.w) - x : t.w, h = r ? clip(Math.round(r[1] + r[3]), t.h) - y : t.h;
     if (w <= 0 || h <= 0) return null;
+    if (pv) { const l = await whole((d) => (d.length < L.row ? null : pvrtcBlocks(t, d))); return l && { w, h, px: pvrtc(t, l, x, y, w, h), solid: false }; }
     const from = Math.floor(y / L.high), to = Math.ceil((y + h) / L.high), n = (to - from) * L.row;
     const d = t.size ? await b.bytes(t.src, t.at + from * L.row, n) : t.data.subarray(from * L.row, from * L.row + n);
     if (d.length < n) return null;
-    return { w, h, px: pv ? pvrtc(t, d, x, y, w, h) : pixels(t, d, from, x, y, w, h), solid: t.fmt === 34 || t.fmt === 45 || t.fmt === 3 || t.fmt === 7 };
+    return { w, h, px: pixels(t, d, from, x, y, w, h), solid: t.fmt === 34 || t.fmt === 45 || t.fmt === 3 || t.fmt === 7 };
   }
   const clip = (x, n) => Math.max(0, Math.min(n, x));
   // A sprite: its size, its borders (left, bottom, right, top), pixels a unit, and its texture's part, or its triangles.
@@ -18018,7 +18032,7 @@ const PIX = (() => {
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + s.w + '" height="' + s.h + '" viewBox="0 0 ' + s.w + " " + s.h + '" preserveAspectRatio="none">' +
       runs.map((r) => { const [f, o] = r.key.split("|"); return `<path fill="${f}" fill-opacity="${o}" d="${r.d}"/>`; }).join("") + "</svg>";
   }
-  return { texture, part, sprite, drawing, pixels, pvrtc, atlas, pad };
+  return { texture, part, sprite, drawing, pixels, pvrtcBlocks, pvrtc, atlas, pad };
 })();
 
 /* ---------- Unity's own screens (uGUI): a scene's or a prefab's game objects, laid out as Unity lays them out, shown as elements ---------- */
@@ -18697,15 +18711,15 @@ async function uniSelect(cands, progress) {
 
 /* its pictures and fonts, read from its files when they are first shown */
 class UniPictures {
-  constructor(b, lang, done) { this.b = b; this.lang = lang; this.done = done; this.made = new Map(); this.sheets = new Map(); this.fonts = new Map(); this.urls = []; this.queue = Promise.resolve(); }
+  constructor(b, lang, done) { this.b = b; this.lang = lang; this.done = done; this.made = new Map(); this.sheets = new Map(); this.fonts = new Map(); this.urls = []; this.queue = Promise.resolve(); this.last = {}; }
   link(blob) { const u = URL.createObjectURL(blob); this.urls.push(u); return u; }
-  stop() { for (const u of this.urls) URL.revokeObjectURL(u); for (const f of this.fonts.values()) if (f && f.face) document.fonts.delete(f.face); this.made.clear(); }
+  stop() { for (const u of this.urls) URL.revokeObjectURL(u); for (const f of this.fonts.values()) if (f && f.face) document.fonts.delete(f.face); this.made.clear(); this.last = {}; }
   emoji(s) { return s; }
   sprite(f, o) {
     const k = f.name + ":" + o.id; let q = this.made.get(k); if (q) return q;
     let s; try { s = PIX.sprite(f, o); } catch (e) { return null; }
     const on = s.tex.id ? null : this.sheet(f, s), x = s.tex.id ? this.b.at(f, s.tex) : on && this.b.at(on.f, on.tex); if (!x && !s.count) return null;
-    q = x ? this.shown({ w: s.w, h: s.h, border: s.border, ppu: s.ppu }, on ? async () => PIX.pad(await PIX.part(this.b, x[0], x[1], on.part), ...[s.w * on.k, s.h * on.k, on.off[0] * on.k, on.off[1] * on.k].map(Math.round)) : () => PIX.part(this.b, x[0], x[1], s.part)) : { w: s.w, h: s.h, border: s.border, ppu: s.ppu, tints: new Map(), url: (c) => { const t = c.slice(0, 3).join(); if (!q.tints.has(t)) q.tints.set(t, this.link(new Blob([PIX.drawing(s, [c[0], c[1], c[2], 1])], { type: "image/svg+xml" }))); return q.tints.get(t); } };
+    q = x ? this.shown({ w: s.w, h: s.h, border: s.border, ppu: s.ppu }, on ? async () => PIX.pad(await PIX.part(this.b, x[0], x[1], on.part, this.last), ...[s.w * on.k, s.h * on.k, on.off[0] * on.k, on.off[1] * on.k].map(Math.round)) : () => PIX.part(this.b, x[0], x[1], s.part, this.last)) : { w: s.w, h: s.h, border: s.border, ppu: s.ppu, tints: new Map(), url: (c) => { const t = c.slice(0, 3).join(); if (!q.tints.has(t)) q.tints.set(t, this.link(new Blob([PIX.drawing(s, [c[0], c[1], c[2], 1])], { type: "image/svg+xml" }))); return q.tints.get(t); } };
     this.made.set(k, q); return q;
   }
   // Where a sprite is on the sheet it was packed on; null when it is not, or lies turned there or among others' corners.
@@ -18713,7 +18727,7 @@ class UniPictures {
     const x = s.atlas && s.atlas.id ? this.b.at(f, s.atlas) : null; if (!x) return null; const k = x[0].name + ":" + x[1].id; if (!this.sheets.has(k)) { let m = null; try { m = PIX.atlas(x[0], x[1]); } catch (e) { /* drawn from its triangles */ } this.sheets.set(k, m); }
     const m = this.sheets.get(k), d = m && m.get(s.key); return d && (d.how & 63) === 3 ? { ...d, f: x[0] } : null; // (packed, as a rectangle, not turned)
   }
-  whole(f, o) { const k = f.name + ":" + o.id; let q = this.made.get(k); if (!q) { const t = PIX.texture(f, o); this.made.set(k, (q = t.w && t.h ? this.shown({ w: t.w, h: t.h, border: [0, 0, 0, 0], ppu: 100 }, () => PIX.part(this.b, f, o, null)) : null)); } return q; }
+  whole(f, o) { const k = f.name + ":" + o.id; let q = this.made.get(k); if (!q) { const t = PIX.texture(f, o); this.made.set(k, (q = t.w && t.h ? this.shown({ w: t.w, h: t.h, border: [0, 0, 0, 0], ppu: 100 }, () => PIX.part(this.b, f, o, null, this.last)) : null)); } return q; }
   // A picture of pixels: read once, one after the other, and coloured as asked.
   shown(q, read) {
     q.tints = new Map(); q.wait = null;
@@ -18725,7 +18739,7 @@ class UniPictures {
         const cv = document.createElement("canvas"); cv.width = p.w; cv.height = p.h; cv.getContext("2d").putImageData(new ImageData(d, p.w, p.h), 0, 0);
         const blob = await new Promise((r) => cv.toBlob(r, p.solid && p.w * p.h > 40000 ? "image/jpeg" : "image/png", 0.92)); cv.width = cv.height = 0; if (blob) q.tints.set(t, this.link(blob));
       };
-      q.wait = this.queue = this.queue.then(go).catch(() => {}); return null;
+      const mine = (q.wait = this.queue = this.queue.then(go).catch(() => {}).then(() => { if (this.queue === mine) this.last = {}; })); return null; // (the sheet they are cut from is let go after the last)
     };
     return q;
   }
@@ -21217,6 +21231,7 @@ const CHATS = (() => {
     }
     choices() { const at = this.show(); return at.asked || !at.r.choices ? [] : at.r.choices.map((c) => ({ text: html(c.text), reply: html(c.reply || "") })); }
     choose(i) { this.leave(this.show().r.choices[i].target); }
+    lone() { const at = this.show(), l = at.asked ? null : at.r.choices; return !!l && l.length === 1 && !l[0].choice; } // whether a link alone waits to be tapped
     set(name, value) {
       const at = this.show(), inp = at.r.input;
       if (!at.asked && inp && inp.v === name) { // a <<textinput>>
@@ -21470,26 +21485,39 @@ const CHATS = (() => {
     // replay plays a saved play's path again, on this build of the story or another: {st, t: its last turn, turns, exact}.
     // On another, a choice is found by its text, in its place or as the only one, or else by its place, and a checkpoint
     // gone back to by its label, or, of none such in the story (another language's), by its place; waits put in or taken out don't matter.
-    replay(seed, start, path, same, each) {
+    // old: a path possibly kept when single links were no buttons yet, but followed without a step. The reading that
+    // fits all its texts is used, buttons first; each hears which taps were put in.
+    replay(seed, start, path, same, each, old) {
+      let bare = false, words = false;
+      if (old) {
+        const ways = (same ? [true] : [true, false]).flatMap((w) => [[false, w], [true, w]]);
+        [bare, words] = ways.find(([b, w]) => this.walk(seed, start, path, same, null, b, w).exact) || [false, same];
+      }
+      return this.walk(seed, start, path, same, each, bare, words);
+    }
+    // bare: links alone are followed by themselves; words: a choice is found by its text only.
+    walk(seed, start, path, same, each, bare, words) {
       let st = this.start(seed, start), t = this.play(st, {}), exact = true;
       if (each) each(t, null);
-      const go = (step) => { t = this.play(st, step); if (each) each(t, step); };
-      const reach = () => { for (let n = 0; n < BUDGET && t.on; n++) go({ g: 1 }); return !t.on && t.end === null; };
+      const go = (step, put) => { t = this.play(st, step); if (each) each(t, step, put); };
+      const on = () => { for (let n = 0; n < BUDGET && bare && st.open && st.at.lone && st.at.lone(); n++) go({ c: 0 }, true); return t.on; };
+      const reach = () => { for (let n = 0; n < BUDGET && on(); n++) go({ g: 1 }); return !t.on && t.end === null; };
       try {
         path.forEach((p, i) => {
           if (!exact) return;
-          if (p.g) { if (same || i === path.length - 1) for (let n = 0; n < p.g && t.on; n++) go({ g: 1 }); }
-          else if (has(p, "k")) {
+          if (p.g) { if (same || i === path.length - 1) for (let n = 0; n < p.g; n++) { if (on()) go({ g: 1 }); else { exact = !(same && words); break; } } return; }
+          if (same) on();
+          if (has(p, "k")) {
             if (!same) {
               const named = this.labels.includes(p.m); let n = p.n || 0; // (a play saved before it had them: the first checkpoint)
-              for (let i = 0; i < BUDGET && t.on && !(st.mark && (named ? st.mark === p.m : n-- <= 0)); i++) go({ g: 1 });
+              for (let i = 0; i < BUDGET && on() && !(st.mark && (named ? st.mark === p.m : n-- <= 0)); i++) go({ g: 1 });
             }
             if (st.mark) go(p); else if (has(p, "m")) exact = false;
           }
           else if (has(p, "c")) {
             if (!same && !reach()) { exact = false; return; }
             const open = st.open || [], i = same ? -1 : open.indexOf(p.t), here = i < 0 || open[p.c] === p.t, k = here ? p.c : i;
-            const told = i < 0 || (here ? !p.o || p.o === open.length : !p.o && !open.includes(p.t, i + 1)); // which of two alike it was
+            const told = i < 0 ? !words || (same && open[p.c] === p.t) : here ? !p.o || p.o === open.length : !p.o && !open.includes(p.t, i + 1); // which of two alike it was
             if (told && k < open.length) go({ c: k }); else exact = false;
           } else if (!same && !reach()) exact = false;
           else if (!st.ask) exact = false;
@@ -22224,7 +22252,7 @@ const CHATLOOK = (() => {
     }).join("") + (row ? "</div>" : "");
   }
   // How tall the panel under each chat was with its last question. Once that is answered the panel stays as
-  // tall, empty or with a wait in it, until the next question or the ending: the messages above keep their place.
+  // tall, empty or with a wait in it, until the next question, in any chat, or the ending: the messages above keep their place.
   const tall = new Map();
   function measure() { const e = ID("csTray"), n = asked == null ? 0 : e.getBoundingClientRect().height + Math.max(0, e.scrollHeight - e.clientHeight); if (n) tall.set(asked, n); }
   function drawTray() {
@@ -22237,9 +22265,10 @@ const CHATLOOK = (() => {
     } else if (Q && chatOf(Q.chat)) { const n = unread(Q.chat); h = `<button class="kopt" data-open="${esc(Q.chat)}"><span>${esc(word("waitsIn", { name: chatOf(Q.chat).title }))}</span>${n ? `<span class="kbad num" aria-label="${esc(word("unread", { n }))}">${n}</span>` : ""}</button>`; }
     else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${esc([M.end.text, M.end.of > 1 ? word("found", { n: M.end.found, of: M.end.of }) : ""].filter(Boolean).join(" "))}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">${esc(word("backTo", { place: t }))}</button>`).join("")}<button class="pri" data-again>${esc(word("again"))}</button></div>`;
     else if (M.wait) h = waitCard(M.wait);
-    if (h === tray) return;
-    const box = ID("csTray"), mine = !!(c && Q && Q.chat === open), kept = !c || mine || M.end ? 0 : tall.get(open) || 0;
-    measure(); tray = h; box.innerHTML = h && `<div>${h}</div>`; box.classList.toggle("kkeep", !!kept); box.style.minHeight = kept ? `min(${kept}px,62%)` : ""; asked = mine ? open : null; measure();
+    const box = ID("csTray"), mine = !!(c && Q && Q.chat === open), done = !!(Q || M.end || M.over);
+    if (h === tray && !(done && box.classList.contains("kkeep"))) return;
+    measure(); if (done) tall.clear();
+    const kept = c ? tall.get(open) || 0 : 0; tray = h; box.innerHTML = h && `<div>${h}</div>`; box.classList.toggle("kkeep", !!kept); box.style.minHeight = kept ? `min(${kept}px,62%)` : ""; asked = mine ? open : null; measure();
     const own = ID("csOwn"); if (own) { own.value = draft; own.oninput = () => { draft = own.value; }; }
     if (stick) ID("csLog").scrollTop = 1e9;
   }
@@ -22590,21 +22619,22 @@ const csDelays = () => { const p = prefs.delays && prefs.delays[G.gameId]; retur
 const csTime = (c) => (CS.timed ? CHATWORDS.time(Math.floor(c / 3600) % 24, Math.floor(c / 60) % 60) : "");
 function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", q: "", at: "", clock: 0, next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, who: new Map(), wait: null, end: null, shown: false, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
 // K is what is kept: seed, start (the variables brought into it), path, n (lines of the last turn shown), at (when the
-// last of them was, or the answer), read (messages seen, by chat), own (answers in the reader's own words, by number).
+// last of them was, or the answer), read (messages seen, by chat), own (answers in the reader's own words, by number), lone (a link
+// alone was a button when it was kept; not in older ones).
 function csBegin(vars) {
   const S = CS.S; csClean();
-  CS.K = { v: 1, digest: S.digest, lang: CS.code, seed: crypto.getRandomValues(new Uint32Array(1))[0], start: vars || {}, path: [], n: 0, at: Date.now(), read: {}, own: {}, open: null };
+  CS.K = { v: 1, digest: S.digest, lang: CS.code, seed: crypto.getRandomValues(new Uint32Array(1))[0], start: vars || {}, path: [], n: 0, at: Date.now(), read: {}, own: {}, open: null, lone: 1 };
   CS.st = S.start(CS.K.seed, CS.K.start); CS.K.start = CS.st.start; csTurn(S.play(CS.st, {}));
 }
 function csRestore(K) {
   const S = CS.S, same = K.digest === S.digest && K.lang === CS.code; if (K.v !== 1 || !Array.isArray(K.path)) return false;
   csClean(); let T = null; const flush = () => { if (T) { for (const e of T.events) csPut(e); if (T.wait !== null && T.on) csBack(T); } };
-  const r = S.replay(K.seed, K.start, K.path, same, (t, step) => { flush(); if (step) csSaid(T, step, K.own[CS.said]); T = t; csMark(t); });
+  const own = {}; let put = 0; // (put: the taps not in the path, which move the numbers of the answers after them)
+  const r = S.replay(K.seed, K.start, K.path, same, (t, step, extra) => { flush(); if (step) { const w = !extra && "c" in step && K.own[CS.said - put]; if (w) own[CS.said] = w; if (extra) put++; csSaid(T, step, w); } T = t; csMark(t); }, !K.lone);
   if (!r.exact && !r.st.path.length) return false;
-  CS.st = r.st; CS.T = r.t; CS.K = K; Object.assign(K, { digest: S.digest, lang: CS.code, path: r.st.path, n: r.exact ? Math.min(K.n, r.t.events.length) : r.t.events.length });
+  CS.st = r.st; CS.T = r.t; CS.K = K; Object.assign(K, { digest: S.digest, lang: CS.code, path: r.st.path, own, lone: 1, n: r.exact ? Math.min(K.n, r.t.events.length) : r.t.events.length });
   if (!r.exact) { K.at = Date.now(); toast(word("changed"), true); }
   for (let i = 0; i < K.n; i++) csPut(r.t.events[i]);
-  for (const n of Object.keys(K.own)) if (n >= CS.said) delete K.own[n]; // (of answers no longer in the play)
   CS.cue = K.cue || "";
   return true;
 }
@@ -22885,6 +22915,7 @@ function uniPlainCame(k, e) {
 }
 const UPM = {
   get title() { return word("chats"); }, get lang() { return UC.lang; }, day: "", get read() { return UC.S.read; }, wait: null, end: null, countdown: false,
+  get over() { return !UC.call && !uniOffers().length && !UC.P.next(); }, // (nothing is asked or due any more)
   get chats() { return Object.keys(UC.S.log).filter((k) => !uniNobody(k)).map((k) => ({ id: k, title: uniTitle(k), group: !!uniMany(k), people: uniMany(k) ? uniIn(k).map(uniName) : [uniName(uniTalk(k).w)], state: uniMany(k) ? "" : uniText(uniState(uniTalk(k).w)) })).sort((a, b) => { const at = (c) => { const l = UC.S.log[c.id]; return l.length ? l[l.length - 1].at : 0; }; return at(b) - at(a); }); },
   // (every entry is counted, as what was read is a number of entries; one with nothing to show is hidden)
   log: (k) => (UC.S.log[k] || []).map(uniPlainLine),
