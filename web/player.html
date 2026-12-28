@@ -21047,7 +21047,7 @@ const CHATS = (() => {
     return c > 0 && c < 0x110000 && !(c >= 0xd800 && c < 0xe000) ? String.fromCodePoint(c) : m;
   });
   const settingsOf = (s) => (s.passages.has("StorySettings") ? s.passages.get("StorySettings").body.split("\n") : []);
-  const FORMAT = "Campfire"; // our name among Twine's story formats (scripts/twineformat.js)
+  const FORMAT = "campfire"; // our name among Twine's story formats (scripts/twineformat.js)
 
   // The lines that decide and count, [if key], [else], [end if] and [set trust + 1], as the macros they stand for,
   // <<if $key>>, before the story is read, line for line: a port of story/chatlogic.go.

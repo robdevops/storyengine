@@ -1407,7 +1407,7 @@ lines are the same in Twee, so in Twine, and in
 
 A Twee story is one if a line of it opens a chat: `[chat Alice]`, or
 `[group Neighbours: Alice, Bob]`. The standard field for a story's
-format, `"format": "Campfire"` in its `StoryData`, says so as
+format, `"format": "campfire"` in its `StoryData`, says so as
 well: Twine writes it by itself in a story made with
 [our format](AUTHORS.md), and a story without it plays the same.
 

@@ -3,7 +3,7 @@ Base camp
 
 :: StoryData
 {
-  "format": "Campfire",
+  "format": "campfire",
   "format-version": "1.0.0",
   "start": "Start",
   "zoom": 1

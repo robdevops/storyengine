@@ -3,7 +3,7 @@ Between floors
 
 :: StoryData
 {
-  "format": "Campfire",
+  "format": "campfire",
   "format-version": "1.0.0",
   "start": "Start"
 }

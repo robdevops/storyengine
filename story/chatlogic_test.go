@@ -51,7 +51,7 @@ func TestIsChat(t *testing.T) {
 		src       string
 		own, game bool
 	}{
-		{alice, true, false}, {data("Campfire") + ":: Start\nHi.\n", true, true}, {data("campfire") + alice, true, true},
+		{alice, true, false}, {data("campfire") + ":: Start\nHi.\n", true, true}, {data("Campfire") + alice, true, true},
 		{data("Harlowe") + alice, true, false}, {data("Harlowe") + ":: Start\nHi.\n", false, false}, {":: StoryData\n{broken\n\n" + alice, true, false},
 		{":: Start\n[group Gate: Alice, Bob]\n", true, false}, {"\ufeff" + alice, true, false},
 		{":: Start\nAlice: [chat Alice]\n[Chat Alice]\n[chat]\n", false, false}, {":: StoryBusy\n[chat Alice]\n\n:: Start\nHi.\n", false, false},
@@ -68,7 +68,7 @@ func TestOwnFaults(t *testing.T) {
 		{":: Start\n[Chat Alice]\nAlice: Hi.\n", `line 2: "[Chat Alice]" isn't written like [chat Alice]`},
 		{":: Start\nAlice: Hi.\nBob: Hello.\n", "no line like [chat Alice]"},
 		{":: Start\n[chat Alice]\n(if: $key)[Alice: Hi.]\n", "line 3: (if:) is of Harlowe"},
-		{":: StoryData\n{\"format\": \"Harlowe\"}\n\n:: Start\n[chat Alice]\n(if: $key)[Alice: Hi.]\n", "written for the story format Harlowe: in Twine, pick Campfire"},
+		{":: StoryData\n{\"format\": \"Harlowe\"}\n\n:: Start\n[chat Alice]\n(if: $key)[Alice: Hi.]\n", "written for the story format Harlowe: in Twine, pick campfire"},
 		{":: Start\n[chat Alice]\nAlice: (if: you like) Hi.\n[else if]\n", "line 3: (if:) is of Harlowe"},
 		{":: Start\n[chat Alice]\n[esle]\nAlice: Hi.\n", "Did you mean [else]?"},
 		{":: Start\n[chat Alice]\nAlice: The gate is open.\n[delay 47m]\n", "Did you mean [wait …]?"},

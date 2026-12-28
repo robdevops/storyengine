@@ -148,7 +148,7 @@ func chatExpr(s string, known map[string]bool, text bool) string {
 
 // TwineFormat is the chat format's name among Twine's story formats, the
 // "format" in a story's StoryData (scripts/twineformat.js).
-const TwineFormat = "Campfire"
+const TwineFormat = "campfire"
 
 // IsChat reports whether src, a Twee story's source, is a chat story: its
 // StoryData names the chat format, as Twine writes it, or, in an author's

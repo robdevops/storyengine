@@ -9,7 +9,7 @@
    story in its body; twineBoot in the player reads that. */
 "use strict";
 
-const NAME = "Campfire", VERSION = "1.0.0"; // (the same version is read again from its address each time Twine opens)
+const NAME = "campfire", VERSION = "1.0.0"; // (the same version is read again from its address each time Twine opens)
 
 // The page Twine fills in: the story's name, and its data.
 function source(page) {

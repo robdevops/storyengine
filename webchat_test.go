@@ -436,7 +436,7 @@ func TestWebChatPlays(t *testing.T) {
 	files := map[string]string{
 		"garden_en.twee": exampleFile(t, "night-garden.twee"), "inkgarden_en.json": exampleFile(t, "night-garden.json"), "window_de.json": exampleFile(t, "window.json"),
 		"dice.json": exampleFile(t, "dice.json"), "starter.twee": starterStory(t), "guide.twee": guideStory, "typed.twee": typedChat, "files.twee": filesChat, "logic_en.twee": logicChat,
-		"near.twee":     ":: StoryData\n{\"format\": \"Campfire\"}\n\n" + strings.Replace(logicChat, "[group Gate", "[grop Gate", 1),
+		"near.twee":     ":: StoryData\n{\"format\": \"campfire\"}\n\n" + strings.Replace(logicChat, "[group Gate", "[grop Gate", 1),
 		"posts_en.twee": gardenChat, "features.twee": webChatStory,
 		"skip.twee":  strings.Replace(webChatStory, ":: Start\n", ":: StorySettings\nskip delays: on\nbusy: every delay\n\n:: Start\n", 1),
 		"twine.twee": ":: StoryData\n{\"start\": \"The gate\"}\n\n:: Another\n[ending No]\n\n:: The gate\n[chat Bob]\nBob: Here.\n[[Another]]\n",
