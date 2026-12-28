@@ -10,9 +10,12 @@ playable after their apps, servers and phones are gone. It also aims to
 honour the original writers, artists, musicians and developers, who deserve
 full credit for their work.
 
-storyengine is an alternative interpreter for these games' story files,
-written independently of the original apps. None of the games' copyrighted
-material is included, whether code, text, pictures or sound. The original
+storyengine is a clean-slate interpreter for these games' story files:
+written from scratch, not derived from the original apps' code. The one
+part that comes from an existing interpreter is for stories in
+[ink](https://www.inklestudios.com/ink/), a port of inkle's own open source
+runtime ([its licence](internal/ink/LICENSE)). None of the games'
+copyrighted material is included, whether code, text, pictures or sound. The original
 game is needed, and played from your own copy. If it is still on sale,
 please buy it and support its makers.
 
