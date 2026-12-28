@@ -1309,6 +1309,9 @@ func (s *server) goLocked(c *addon.Context, p *play) {
 	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
 	p.Keyboard, p.KeyMax = c.Keyboard, c.KeyboardMax
 	if p.Open {
+		if len(s.wantKeys(p)) > 0 {
+			p.Keys = nil // sent again, in case they were lost (reshowLocked)
+		}
 		s.offerLocked(c.Chat, p, "")
 		s.armLocked(c.Chat, p) // its reminders
 		return
@@ -2443,7 +2446,8 @@ func (p *play) posts() bool {
 	return len(p.Lines) > 0 || len(p.Choices) > 0 || p.Input != nil || p.Delay > 0 && !p.Waiting || p.Next == ""
 }
 
-// A braille blank is an invisible key label and is ignored if tapped.
+// A braille blank is an invisible key label. Tapped, it only brings back an
+// open question's keys (reply).
 // Telegram rejects it as the entire message text.
 const blankReplyKey = "\u2800"
 
@@ -2839,6 +2843,22 @@ func (s *server) waitingLocked(p *play) string {
 	return s.storyLineLocked(p, st.Wait, defaultWaiting)
 }
 
+// reshowLocked posts text with the keys of the question p is at, though
+// they should be on screen: an earlier post that arrived late, with the
+// blank keys it was sent with, can take their place. s.mu is held.
+func (s *server) reshowLocked(chat string, p *play, text string, loud bool) {
+	op := addon.Op{Op: "post", Chat: chat, Text: text}
+	switch {
+	case len(s.wantKeys(p)) > 0:
+		p.Keys, p.Loud = nil, loud
+		s.postLocked(p, op)
+	case loud:
+		s.queueLoud(op)
+	default:
+		s.queue(op)
+	}
+}
+
 // remindLocked posts p's next reminder of its open question, if it is
 // due by now, notifying, and arms the timer for the one after; past the
 // posting window, none is posted, nor any after it. s.mu is held.
@@ -2861,7 +2881,7 @@ func (s *server) remindLocked(chat string, p *play, now time.Time) {
 		for at := s.remindAtLocked(p); !at.IsZero() && !now.Before(at); at = s.remindAtLocked(p) {
 			p.Reminded++
 		}
-		s.queueLoud(addon.Op{Op: "post", Chat: chat, Text: styled(s.waitingLocked(p))})
+		s.reshowLocked(chat, p, styled(s.waitingLocked(p)), true)
 		s.log.Printf("story %s: a question is waiting, reminder %d", p.Story, p.Reminded)
 	}
 	s.armLocked(chat, p)
@@ -3124,11 +3144,21 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 		return addon.Result{}, nil
 	}
 	text := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(a.Text), slashMark))
-	if text == blankReplyKey {
-		return addon.Result{}, nil
-	}
 	s.mu.Lock()
 	ch := s.chats[c.Chat]
+	if text == blankReplyKey {
+		// Nothing is meant by it, but blank keys at an open question are
+		// left from a post that arrived late: it gets its own back.
+		again := ch != nil && ch.Play != nil && !ch.Play.Paused && len(s.wantKeys(ch.Play)) > 0 && s.spareLocked(c.Chat)
+		if again {
+			s.reshowLocked(c.Chat, ch.Play, dialogueFiller, false)
+		}
+		s.mu.Unlock()
+		if again {
+			s.save()
+		}
+		return addon.Result{}, nil
+	}
 	if ch != nil && s.questionLocked(c, ch, text) {
 		s.mu.Unlock()
 		s.save()

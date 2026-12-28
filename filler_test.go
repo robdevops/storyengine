@@ -198,8 +198,15 @@ Bob waves.
 	if got := say(storyTool, "args", "tea"); !slices.Equal(got, []int{3}) {
 		t.Fatalf("asked %v", got)
 	}
-	if got := say(replyTool, "text", blankReplyKey); got != nil {
-		t.Errorf("a blank key tapped: %v", got)
+	if got := say(replyTool, "text", blankReplyKey); !slices.Equal(got, []int{3}) {
+		t.Errorf("a blank key tapped at a question: %v, want its keys again", got)
+	}
+	r.clock.advance(time.Hour) // its reminder has them too
+	if ops := r.ops(); len(ops) != 1 || ops[0].Text != styled(defaultWaiting) || len(ops[0].Keyboard) != 3 || ops[0].Silent {
+		t.Errorf("the reminder: %+v", ops)
+	}
+	if got := say(storyTool, "args", ""); !slices.Equal(got, []int{3}) {
+		t.Errorf("/story at a question: %v, want its keys again", got)
 	}
 	if got := say(replyTool, "text", "Milk"); !slices.Equal(got, []int{-3, 2}) {
 		t.Errorf("after 3 choices, before 2: %v, want 3 blank keys, then 2", got)
