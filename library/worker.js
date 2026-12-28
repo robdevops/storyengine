@@ -13,6 +13,7 @@
    There are no accounts. A signed request is {m, key, sign}: m is JSON as text, key the author's public key and sign
    its signature of m. Whoever holds the key that published a story can change it, and nobody else but the owner. */
 import { BEFORE, HASHES, GENRES } from "./out/page.js";
+import REST from "./out/player.bin";
 
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
 const LIMITS = { publish: 10, author: 100, report: 10 }, EVERYONE = 100; // a day: from one address, and stories published in all
@@ -252,9 +253,8 @@ async function read(req, env, ctx, url) {
   if (!url.pathname.endsWith("/")) return Response.redirect(url.href.replace(url.pathname, url.pathname + "/"), 301);
   const t = esc(s.title), about = esc(s.about || `A chat story by ${s.author}`), tag = (k, v) => `<meta property="og:${k}" content="${v}">\n`;
   const head = `${BEFORE}<title>${t}</title>\n<meta name="description" content="${about}">\n<meta name="campfire-story" content="${id}">\n${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${esc(url.origin)}/${id}/cover` : `${esc(env.SITE)}/og.png`)}<meta name="twitter:card" content="summary">\n`;
-  const rest = await env.ASSETS.fetch(new URL("/player.txt", url)), { readable, writable } = new TransformStream();
-  if (!rest.ok) throw new Error("no player");
-  ctx.waitUntil((async () => { const w = writable.getWriter(); await w.write(enc.encode(head)); w.releaseLock(); await rest.body.pipeTo(writable); })().catch(() => {})); // (a reader can leave before the end)
+  const { readable, writable } = new TransformStream();
+  ctx.waitUntil((async () => { const w = writable.getWriter(); await w.write(enc.encode(head)); await w.write(new Uint8Array(REST)); await w.close(); })().catch(() => {})); // (a reader can leave before the end)
   return new Response(readable, { headers: { ...SAFE, "x-frame-options": "SAMEORIGIN", "content-type": "text/html; charset=utf-8", "content-security-policy": PLAYER, "cache-control": "private, max-age=60" } });
 }
 

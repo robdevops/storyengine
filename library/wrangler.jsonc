@@ -6,7 +6,6 @@
   "workers_dev": false,
   "routes": [{ "pattern": "stories.campfires.ink", "custom_domain": true }],
   "build": { "command": "node build.js" },
-  "assets": { "directory": "out/files", "binding": "ASSETS", "run_worker_first": true },
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "campfire-stories" }],
   "d1_databases": [{ "binding": "DB", "database_name": "campfire-stories", "database_id": "9863cfc8-0f36-43db-8bf2-456191328f9d" }],
   "triggers": { "crons": ["17 16 * * *"] },

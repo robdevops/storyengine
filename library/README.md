@@ -47,7 +47,9 @@ it, `npm run dev -- --host 127.0.0.1:8787` with `--var` for `SITE`, `SALT` and
 
 ## Setting it up
 
-`campfires.ink` must be a zone in the same Cloudflare account. Then, once:
+`campfires.ink` must be a zone in the same Cloudflare account, with R2 turned
+on, and its *Workers* page opened once in the dashboard, or the daily clean-up
+can't be scheduled. Then, once:
 
 ```bash
 npx wrangler r2 bucket create campfire-stories
@@ -58,7 +60,6 @@ npx wrangler secret put ADMIN_KEY             # the mark that stories/admin/ sho
 npm run deploy
 ```
 
-and `LIBRARY=https://stories.campfires.ink` for the step of
-`.github/workflows/nightly.yml` that builds the site. Without `LIBRARY` the
-site has no trace of the library. After a change to the player or the Worker,
+`.github/workflows/nightly.yml` builds the site with
+`LIBRARY=https://stories.campfires.ink`. Without `LIBRARY` the site has no trace of the library. After a change to the player or the Worker,
 `npm run deploy` again.

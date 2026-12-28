@@ -136,6 +136,8 @@ jobs:
           name: appbase
       - name: build
         if: steps.pages.outputs.on
+        env:
+          LIBRARY: https://stories.campfires.ink # (library/README.md)
         run: |
           node scripts/site.js out base.apk
           node --check out/campfire.js
