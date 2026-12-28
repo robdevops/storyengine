@@ -324,6 +324,12 @@ the app's times, day or night.
   code writing the setting when its settings open asks nothing);
   refused, or with no notifications in the browser, a toast says so and
   the story goes on.
+- Once allowed, turning them on shows one at once, to try them. If the
+  browser refuses to show one, a toast gives its reason.
+- A phone pauses a page soon after another app is opened (Android 14 and
+  later can do so after 10 seconds), and a paused page notifies of nothing. In a
+  chat story a toast says so when the reader is back. The mobile app
+  isn't affected: it hands its notifications to the phone ahead of time.
 
 ## Music
 

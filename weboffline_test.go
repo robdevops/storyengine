@@ -94,3 +94,29 @@ Notification = class { constructor() { throw new TypeError("Illegal constructor"
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// TestWebNotifyFaults checks what the reader is told of notifications: one at
+// once when they are turned on, the browser's reason when it shows none, and
+// that the device had paused the page when a message comes long after its time.
+func TestWebNotifyFaults(t *testing.T) {
+	var got []string
+	webParts(t, append([]string{"function workerShow(", "function notifyAsk(", "function notifyTry(", "function notifyLate("}, notifyParts...), `
+const location = { href: "https://example.com/" };`+strings.Replace(notifyStubs, "toast = () => {}", "toast = (x) => out.push(x), out = [], chatSay = (k) => k", 1)+`
+Notification = class { constructor() { throw new TypeError("Illegal constructor"); } }; Notification.permission = "granted"; window.Notification = Notification;
+const heard = []; document.addEventListener = (k, f) => heard.push(f); document.removeEventListener = (k, f) => heard.splice(heard.indexOf(f), 1);
+(async () => {
+  const nap = () => new Promise((d) => setTimeout(d, 5)), show = (hidden) => { document.hidden = hidden; for (const f of heard.slice()) f(); };
+  NT.worker = { showNotification: async (title, o) => { out.push("shown " + title + " " + o.body); }, getNotifications: async () => [] };
+  setNotifyMode("grouped", true); await nap();
+  NT.worker.showNotification = async () => { throw new Error("Refused."); };
+  setNotifyMode("grouped", true); await nap();
+  document.hidden = true; notifyLines([{ who: "Alice", text: "One." }]); await nap(); out.push(String(NT.open));
+  notifyLate(Date.now() - 60000); out.push("not away"); NT.away = Date.now() - 90000;
+  notifyLate(Date.now() - 1000); notifyLate(Date.now() - 100000); out.push("on time");
+  notifyLate(Date.now() - 60000); out.push("hidden"); show(false); show(true); show(false); notifyLate(Date.now() - 60000);
+  console.log(JSON.stringify(out));
+})();`, &got)
+	if want := []string{"shown notify notifyWhen", "noNotify (Refused.)", "noNotify (Refused.)", "null", "not away", "on time", "hidden", "notifyLate"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

@@ -14081,7 +14081,7 @@ function updateDock(seq, k, now) {
    reminder, which takes its place. The setting is the app's own (its notification settings, see
    skdRoles), else the player's menu's, per game. Only while the page is open: no service worker, no buttons. */
 const APP = window.STORY_APP; // in the mobile app (mobile/app.js): its notifications, saves and default story
-const NT = { open: null, here: null, worker: null, tap: null, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0 };
+const NT = { open: null, here: null, worker: null, tap: null, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0, away: 0, slept: false };
 /* [GAMES */
 // whether the app's settings have a row for its notifications: once they are read (skdRoles), the
 // "notify" role; before, whether their code names notifications at all
@@ -14121,11 +14121,27 @@ function setNotifyMode(v, ask) {
 function notifyAsk() {
   if (!('Notification' in window)) { toast(chatSay('noNotify', 'This browser has no notifications'), true); return; }
   if (Notification.permission === 'denied') { toast(chatSay('notifyBlocked', 'Notifications are blocked for this page in the browser\'s settings'), true); return; }
-  if (Notification.permission === 'granted') return;
+  if (Notification.permission === 'granted') { notifyTry(); return; }
   let p;
   try { p = Notification.requestPermission(); } catch (e) { p = null; }
-  if (p && p.then) p.then((r) => { if (r !== 'granted') toast(chatSay('notifyNo', 'Notifications were not allowed: the story goes on without them'), true); }, () => {});
+  if (p && p.then) p.then((r) => { if (r === 'granted') notifyTry(); else toast(chatSay('notifyNo', 'Notifications were not allowed: the story goes on without them'), true); }, () => {});
 }
+// One at once when they are turned on, so the reader sees whether this device shows them. It says when the others come.
+function notifyTry() {
+  if (APP) return;
+  const title = chatSay('notify', 'Notifications'), o = { body: chatSay('notifyWhen', 'When a message comes while this page is hidden'), silent: !chimes(), tag: 'campfire-try' };
+  try { new Notification(title, o); } catch (e) { if (NT.worker) NT.worker.showNotification(title, o).catch(notifyFailed); else notifyFailed(e); }
+}
+// (with the browser's own reason)
+const notifyFailed = (e) => toast(chatSay('noNotify', 'This browser shows no notifications from this page') + (e && e.message ? ` (${e.message})` : ''), true);
+// A message that was due at a time while the page was hidden, but only came now: the device had paused the page, as phones
+// do soon after another app is opened, so no notification could be shown. Said once, when the reader is back.
+function notifyLate(due) {
+  if (APP || NT.slept || !NT.away || due < NT.away || Date.now() - due < 5000 || notifyMode() === 'off') return;
+  NT.slept = true; const say = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', say); toast(chatSay('notifyLate', 'This device paused the app, so it couldn\'t notify you in time'), true); };
+  document.addEventListener('visibilitychange', say); say();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) NT.away = Date.now(); });
 // the app's launcher icon, as a data address (kept while the same game's files are loaded)
 function notifyIcon() {
   const sk = G.app && G.app.skin, im = sk && sk.icon != null && sk.imgs ? sk.imgs[sk.icon] : null;
@@ -14155,7 +14171,7 @@ function workerShow(title, o, open) {
   const drop = () => w.getNotifications({ tag }).then((l) => { for (const n of l) n.close(); }, () => {});
   NT.tap = open || null; NT.here = null;
   NT.open = { close() { shut.on = true; drop(); } };
-  w.showNotification(title, { ...o, tag, data: { page: location.href } }).then(() => { if (shut.on) drop(); }, () => {});
+  w.showNotification(title, { ...o, tag, data: { page: location.href } }).then(() => { if (shut.on) drop(); }, (e) => { NT.open = null; if (!NT.warned) { NT.warned = true; notifyFailed(e); } });
 }
 
 /* ---------- on the home screen, and without a connection ---------- */
@@ -20840,6 +20856,7 @@ const CHATWORDS = (() => {
     noFont: ["The theme’s font {file} can’t be used", "Die Schrift {file} des Designs ist nicht nutzbar", "Impossible d’utiliser la police {file} du thème", "No se puede usar la fuente {file} del tema", "Impossibile usare il font {file} del tema", "Não é possível usar a fonte {file} do tema", "Het lettertype {file} van het thema werkt niet", "Nie można użyć czcionki motywu: {file}", "Temats typsnitt {file} kan inte användas", "Temanın {file} yazı tipi kullanılamıyor", "Не удаётся использовать шрифт темы {file}", "Не вдається використати шрифт теми {file}", "テーマのフォント{file}を使えません", "테마 글꼴 {file}을(를) 쓸 수 없어요", "无法使用主题字体 {file}"],
     noNotify: ["This browser has no notifications", "Dieser Browser hat keine Mitteilungen", "Ce navigateur n’a pas de notifications", "Este navegador no tiene notificaciones", "Questo browser non ha le notifiche", "Este navegador não tem notificações", "Deze browser heeft geen meldingen", "Ta przeglądarka nie obsługuje powiadomień", "Webbläsaren har inga notiser", "Bu tarayıcıda bildirim yok", "В этом браузере нет уведомлений", "У цьому браузері немає сповіщень", "このブラウザは通知に対応していません", "이 브라우저는 알림을 지원하지 않아요", "此浏览器不支持通知"],
     notifyBlocked: ["Notifications are blocked for this page in the browser’s settings", "Der Browser blockiert Mitteilungen für diese Seite", "Le navigateur bloque les notifications de cette page", "El navegador bloquea las notificaciones de esta página", "Il browser blocca le notifiche di questa pagina", "O navegador bloqueia as notificações desta página", "De browser blokkeert meldingen van deze pagina", "Przeglądarka blokuje powiadomienia z tej strony", "Webbläsaren blockerar notiser från sidan", "Tarayıcı bu sayfanın bildirimlerini engelliyor", "Браузер блокирует уведомления этой страницы", "Браузер блокує сповіщення цієї сторінки", "ブラウザの設定でこのページの通知がブロックされています", "브라우저에서 이 페이지의 알림이 차단되어 있어요", "浏览器已屏蔽此页面的通知"],
+    notifyLate: ["This device paused the app, so it couldn’t notify you in time", "Das Gerät hat die App angehalten, daher kam keine Mitteilung", "L’appareil a mis l’appli en pause : pas de notification à temps", "El dispositivo pausó la app y no pudo avisarte a tiempo", "Il dispositivo ha sospeso l’app: nessuna notifica in tempo", "O dispositivo pausou o app, e a notificação não chegou a tempo", "Het apparaat pauzeerde de app, dus er kwam geen melding op tijd", "Urządzenie wstrzymało aplikację, więc powiadomienie nie przyszło na czas", "Enheten pausade appen, så ingen notis kom i tid", "Cihaz uygulamayı duraklattı, bildirim zamanında gelemedi", "Устройство приостановило приложение, и уведомление не пришло вовремя", "Пристрій призупинив застосунок, і сповіщення не надійшло вчасно", "端末がアプリを一時停止したため、通知が間に合いませんでした", "기기가 앱을 일시 중지해서 제때 알리지 못했어요", "设备暂停了应用，没能及时通知"],
     notifyNo: ["Notifications were not allowed: the story goes on without them", "Mitteilungen nicht erlaubt: Es geht ohne weiter", "Notifications refusées : l’histoire continue sans", "Notificaciones no permitidas: la historia sigue sin ellas", "Notifiche non consentite: la storia continua senza", "Notificações não permitidas: a história continua sem elas", "Meldingen niet toegestaan: het verhaal gaat zonder verder", "Brak zgody na powiadomienia: historia toczy się bez nich", "Notiser tilläts inte: berättelsen fortsätter utan dem", "Bildirimlere izin verilmedi: hikâye onlarsız devam ediyor", "Уведомления не разрешены: история продолжится без них", "Сповіщення не дозволено: історія продовжиться без них", "通知は許可されませんでした。通知なしで続きます", "알림이 허용되지 않았어요. 알림 없이 이어져요", "未允许通知，故事会继续"],
 /* [GAMES */
     // what a chat game's story says by itself, where its own tables have no words
@@ -22633,7 +22650,7 @@ function csRun() {
       const x = t.events[K.n], [gap, typing] = csPace(x), due = K.at + gap + typing;
       if (now < K.at + gap) { later(K.at + gap); break; }
       if (now < due) { if (CS.typing[x.chat] !== x.who) { CS.typing = { [x.chat]: x.who }; CHATLOOK.draw(); } later(due); break; }
-      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "sound") { if (live) csSound(x.file); continue; } if (x.k === "open" || x.k === "profile" || (x.k === "day" && !m)) { CHATLOOK.draw(); continue; }
+      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (m && m.who && !m.me) notifyLate(due); if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "sound") { if (live) csSound(x.file); continue; } if (x.k === "open" || x.k === "profile" || (x.k === "day" && !m)) { CHATLOOK.draw(); continue; }
       if (m) { CHATLOOK.came(x.chat, m, live); if (m.who && !m.me && document.hidden) { const c = csChat(x.chat); told.push({ chat: x.chat, who: c.title, text: (c.group ? m.who + ": " : "") + CHATLOOK.brief(m) }); } }
     } else if (t.on) {
       if (t.wait !== null) {
