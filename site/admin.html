@@ -55,7 +55,7 @@ function item(s) {
   if (s.listed !== 1 || s.reports.length) button(s.unlisted ? "Approve: it stays unlisted" : s.listed > 0 ? "Approve: keep it in the list" : "Approve: put it in the list", () => (played.has(s.id) ? act("approve", { changed: played.get(s.id) })() : say("said", `Play ${s.title} first.`, [], true)));
   if (s.listed > 0) button(s.unlisted ? "Never put it in the list" : "Take out of the list", act("unlist"));
   if (s.status === "live") button("Hide", act("hide")); else button("Show again, not in the list", act("unlist"));
-  if (s.genre !== "adult") button("Mark as adult", act("adult"));
+  if (!s.adult) button(s.genre === "adult" ? "Keep it adult" : "Mark as adult", act("adult")); // (else its author can change it)
   button("Delete", act("delete"));
   button(s.trusted ? "Stop trusting the author" : "Trust the author's updates", act(s.trusted ? "untrust" : "trust"));
   button(s.blocked ? "Unblock the author" : "Block the author", act(s.blocked ? "unblock" : "block"));

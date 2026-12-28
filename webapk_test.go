@@ -391,6 +391,15 @@ func TestPublishPage(t *testing.T) {
 	if want := []any{true, true, false, "door", true, true, false, false, "door", "new"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
 	}
+	// the owner's page: a story its author calls adult can still be marked, one the owner marked can't
+	got.Got = nil
+	sitePage(t, out, "admin", `
+  const s = { id: "gate", title: "The gate", genre: "drama", author: "Alice", langs: "en", size: 1, changed: 1, status: "live", listed: 1, about: "", tags: "", reports: [] };
+  return { got: [s, { ...s, genre: "adult" }, { ...s, genre: "adult", adult: 1 }].map((x) => ([...item(x).querySelectorAll("button")].find((b) => /adult/.test(b.textContent)) || { textContent: "" }).textContent) };
+`, &got)
+	if want := []any{"Mark as adult", "Keep it adult", ""}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s the owner's page has %v, want %v", got.Error, got.Got, want)
+	}
 }
 
 // TestAppPage uses the app builder's page in a browser: what it says of a

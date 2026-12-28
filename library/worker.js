@@ -223,7 +223,7 @@ async function admin(req, env) {
   const run = (sql, ...with_) => env.DB.prepare(sql).bind(...with_).run();
   if (m.do === "list") {
     if (!Object.hasOwn(LISTS, m.what)) refuse(400, "No such list.");
-    const { results } = await env.DB.prepare(`SELECT s.id, s.key, status, listed, unlisted, support, title, author, about, langs, genre, tags, size, changed, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.blocked, 0) AS blocked,
+    const { results } = await env.DB.prepare(`SELECT s.id, s.key, status, listed, unlisted, support, title, author, about, langs, genre, adult, tags, size, changed, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.blocked, 0) AS blocked,
       (SELECT json_group_array(json_object('reason', reason, 'words', words, 'at', at)) FROM reports r WHERE r.id = s.id) AS reports
       FROM stories s LEFT JOIN keys k ON k.key = s.key WHERE ${LISTS[m.what]} AND changed < ? ORDER BY changed DESC LIMIT 100`).bind(Number.isSafeInteger(m.before) ? m.before : 9e15).all();
     const { n } = await env.DB.prepare("SELECT COALESCE(SUM(size), 0) AS n FROM stories").first();

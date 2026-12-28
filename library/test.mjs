@@ -104,6 +104,10 @@ test("a new story sent again when the answer was lost is still one story", async
   assert.notEqual((await library.publish(AT, alice, story())).id, "the-gate"); // (answered, so it is new)
   lose = true; await assert.rejects(library.publish(AT, alice, story({ said: { title: "The lamp" } })), says(/can't be reached/)); lose = false;
   await library.call(AT, "author", alice, { do: "delete", id: "the-lamp" }); assert.equal((await library.publish(AT, alice, story({ said: { title: "The lamp" } }))).id, "the-lamp");
+  L.from(2); // deleted meanwhile by someone else, it is a new one; and updated by its id, it is answered
+  const cut = async (title) => { lose = true; await assert.rejects(library.publish(AT, alice, story({ said: { title } })), says(/can't be reached/)); lose = false; };
+  await cut("The door"); await admin({ do: "delete", id: "the-door" }); assert.equal((await library.publish(AT, alice, story({ said: { title: "The door" } }))).id, "the-door");
+  await cut("The well"); await library.publish(AT, alice, { ...story({ said: { title: "The well" } }), id: "the-well" }); assert.notEqual((await library.publish(AT, alice, story({ said: { title: "The well" } }))).id, "the-well");
 });
 
 test("an upload must be the file that was signed", async (t) => {
@@ -192,7 +196,8 @@ test("genre, tags, and stories for adults", async (t) => {
   assert.match(await (await L.go(AT + (await admin({ do: "peek", id })).path)).text(), /<title>The gate<\/title>/); // (the owner isn't asked)
   assert.match(await (await L.go(at + "play/")).text(), /18 or older/); assert.match(await (await L.go(at + "play/", { headers: { cookie } })).text(), /<title>The gate<\/title>/);
   assert.equal((await (await L.go(at + "story.json")).json()).adult, true); // (the app asks by itself)
-  // the owner's mark stays, whatever its author sends
+  // the owner's mark stays, whatever its author sends, and their page is told of it
+  assert.equal((await admin({ do: "list", what: "listed" })).stories.find((s) => s.id === id).adult, 1);
   await library.publish(AT, alice, { ...story(), id }); assert.match(await (await L.go(at)).text(), /18 or older/);
   await library.call(AT, "author", alice, { do: "delete", id }); await library.publish(AT, alice, story()); assert.equal((await L.row(id)).genre, "adult");
   const own = (await library.publish(AT, bob, story({ said: { title: "The bell", genre: "adult" } }))).id; await library.publish(AT, bob, { ...story(), id: own }); assert.equal((await L.row(own)).genre, "mystery"); // (its author's own can change)
