@@ -616,8 +616,6 @@ null
 }
 ],
 "\n",
-"^Me: Yes &quot;again&quot;.",
-"\n",
 {
 "->": "round"
 },

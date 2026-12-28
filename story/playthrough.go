@@ -212,8 +212,9 @@ func (s *Story) choiceSites(origins siteOrigins, reach map[string]bool) map[choi
 		// Links in alternate arms of the same if cannot be offered together.
 		type arm struct{ start, branch int }
 		type candidate struct {
-			site choiceSite
-			path []arm
+			site   choiceSite
+			path   []arm
+			worded bool // of a chat story: a button even when alone
 		}
 		var path []arm
 		var plain []candidate
@@ -252,7 +253,8 @@ func (s *Story) choiceSites(origins siteOrigins, reach map[string]bool) map[choi
 				}
 			case "link":
 				site := origins.site(s, p, i, 0)
-				if _, delay, _ := delayLink(parseLink(pc.text).Text); delay {
+				l := parseLink(pc.text)
+				if _, delay, _ := delayLink(l.Text); delay {
 					if len(path) == 0 {
 						automatic = true
 					}
@@ -262,7 +264,7 @@ func (s *Story) choiceSites(origins siteOrigins, reach map[string]bool) map[choi
 				if s.Joined && (!strings.Contains(gap, "|") || strings.Trim(gap, " \t|") != "") {
 					plain = nil
 				}
-				plain = append(plain, candidate{site, slices.Clone(path)})
+				plain = append(plain, candidate{site, slices.Clone(path), s.chat && l.Text != "" && l.Text != l.Target})
 				between.Reset()
 				if s.Joined && len(plain) > 1 {
 					sites[plain[len(plain)-2].site] = true
@@ -274,6 +276,9 @@ func (s *Story) choiceSites(origins siteOrigins, reach map[string]bool) map[choi
 			continue
 		}
 		for i, a := range plain {
+			if a.worded {
+				sites[a.site] = true
+			}
 			for _, b := range plain[:i] {
 				if !slices.ContainsFunc(a.path, func(x arm) bool {
 					return slices.ContainsFunc(b.path, func(y arm) bool { return x.start == y.start && x.branch != y.branch })

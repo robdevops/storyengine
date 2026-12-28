@@ -226,7 +226,7 @@ never ask: $skipped
 [group Gate: Alice, Bob]
 <<set $n = "Bob">><<set $seen = 1>>
 Bob: [voice steps.mp3: I can hear <b>steps</b> &amp; keys: two]
-Me: [voice mine.mp3: $n?]
+Alice: [voice mine.mp3: $n?]
 [voice bare.mp3]
 Bob: [picture gate.png: Look: there!]
 Bob: <<img gate.png>>Look: there!
@@ -234,8 +234,8 @@ Alice: <<audio "far steps.mp3">>
 Alice: See <<img "a_b &amp; c.png">> this, $n | 
 <<img alone.png>>
 <<img gate.png>>Note: closed
-Me: <<img mine.png>>
-Me: <<audio b.mp3>>Both <<img a.png>>of &lt;them&gt;
+Alice: <<img mine.png>>
+Alice: <<audio b.mp3>>Both <<img a.png>>of &lt;them&gt;
 Bob: <<audio b.mp3>>Both<<img c.png>><<img a.png>>
 <<if $seen is 1>><<img yes.png>><<else>><<img no.png>><<endif>>Seen
 <<silently>><<img quiet.png>><<endsilently>>
@@ -251,7 +251,7 @@ Alice: $hat<<beat 2s>><<img after.png>>
 <<img shown.png>>I see.
 
 :: Two
-Me: <<img gate.png>>
+Bob: <<img gate.png>>
 <<img lock.png>>How many keys?<<audio keys.mp3>> <<textinput $keys "[[OK|Three]]">> keys <<img keys.png>>
 
 :: Three
@@ -448,8 +448,8 @@ func TestWebChatPlays(t *testing.T) {
 	}
 	busy("private_en", "", "[chat Alice] / Alice: Hi / [wait 0.5m]")
 	busy("nobody", "", "[chat Alice] / [wait 130m]")
-	busy("reader", "", "[chat Alice] / Alice: Hi / Me: Yo / [wait 130m]")
-	busy("names", "", "[chat Alice] / Alice: / Alice: <<if $met>>Hi again<</if>> / Alice:Hello / Alice:[picture gate.png] / Me: / Me:Yo / Note: / At last: / 10:30 / https://example.com / Alice: [[On|Two]] / [[Off|Two]]")
+	busy("reader", "", "[chat Alice] / Alice: Hi / [[Yo|More]]\n\n:: More / [wait 130m]")
+	busy("names", "", "[chat Alice] / Alice: / Alice: <<if $met>>Hi again<</if>> / Alice:Hello / Alice:[picture gate.png] / Me:Yo / Note: / At last: / 10:30 / https://example.com / Alice: [[On|Two]] / [[Off|Two]]")
 	files["names_en.json"] = `{"inkVersion":21,"root":[["#","^format: chat","/#","^[chat Alice]","\n","^Alice: ","\n","^Alice:Hello","\n","^Me:Yo","\n","^10:30","\n","end",null],"done",null],"listDefs":{}}`
 	busy("short", "", "[chat Alice] / Alice: Hi / [wait 29s]")
 	busy("own", "busy: own only", "[chat Alice] / Alice: Hi / [wait 130m]")
@@ -462,7 +462,7 @@ func TestWebChatPlays(t *testing.T) {
 	busy("left", "", "[group Team: Alice, Bob] / Bob: Bye / [Bob left] / [wait 130m]")
 	busy("link", "", "[chat Alice] / Alice: Hi / [[delay 25m|Two]]")
 	// a day is a checkpoint, but for the first; one beside it names it
-	busy("days", "", "[day Day 1] / [chat Alice] / Alice: Hi / [day Day 2] / Alice: Up? / [checkpoint Noon] / [day Day 3] / Me: Yes / [day Day 4] / [checkpoint The gate] / Alice: Go / [day Day 4] / [checkpoint Dusk] / Alice: Now / [chat Bob] / [day Day 5] / [[On|Two]] / [[Off|Two]]")
+	busy("days", "", "[day Day 1] / [chat Alice] / Alice: Hi / [day Day 2] / Alice: Up? / [checkpoint Noon] / [day Day 3] / Alice: Yes / [day Day 4] / [checkpoint The gate] / Alice: Go / [day Day 4] / [checkpoint Dusk] / Alice: Now / [chat Bob] / [day Day 5] / [[On|Two]] / [[Off|Two]]")
 	busy("firstday", "", "[chat Alice] / [checkpoint Here] / [music rain.mp3] / [day Day 1] / [day Day 2] / Alice: Hi / [checkpoint Then] / [music off] / [day Day 3] / [question So?] / [ask n Name?]")
 	busy("music", "music: rain.mp3\nreminders: 6h, 20m, 6h", "[chat Alice] / [music chase.mp3 once] / Alice: Hi / [music chase.mp3] / [music .mp3] / [sound lamp.mp3] / [sound loud] / Alice: [sound lamp.mp3] / [music loud] / [music off] / [[On|Two]] / [[Off|Two]]")
 	busy("profile", "skin: whazzup", "[profile Alice alice.png: First] / [chat Alice] / [checkpoint Here] / [profile Alice: Up late] / [day Day 1] / Alice: Hi / [profile Alcie: No one's] / [profile Alice] / [profile class starts 5m] / Alice: [profile Alice: Said] / [profile Team team.jpg] / [profile Alice:] / [[On|Two]] / [[Off|Two]]\n\n:: Else / [group Team: Bob]")
@@ -470,7 +470,7 @@ func TestWebChatPlays(t *testing.T) {
 	busy("tooshort", "reminders: 20m, 59s", "[group Team: Alice, Bob] / Bob: Hi / [[On|Two]] / [[Off|Two]]")
 	busy("toomany", "reminders: 1m,2m,3m,4m,5m,6m,7m,8m,9m,10m,11m", "[chat Alice] / [[On|Two]] / [[Off|Two]]")
 	// choices that are pictures
-	busy("picks", "", "[chat Alice] / Alice: Which? / [[picture gate.png|Gate]] / [[Picture gate_two.jpeg|Gate]] / [[Neither|Two]] / [[picture notes.txt|Two]]\n\n:: Gate / Me: [picture gate.png] / Alice: And? / [[picture one.png: Our gate|Third]] / [[picture two.png : The pond^By the pond|Third]] / [[picture three.jpg|Third]]\n\n:: Third / Me: Our gate, please. / Alice: Good. / [[picture gate.png|Two]] / [[On|Two]]")
+	busy("picks", "", "[chat Alice] / Alice: Which? / [[picture gate.png|Gate]] / [[Picture gate_two.jpeg|Gate]] / [[Neither|Two]] / [[picture notes.txt|Two]]\n\n:: Gate / Alice: And? / [[picture one.png: Our gate|Third]] / [[picture two.png : The pond^By the pond|Third]] / [[picture three.jpg|Third]]\n\n:: Third / Alice: Good. / [[picture gate.png|Two]] / [[On|Two]]")
 	// kept variables a passage changes above and below the checkpoints in it, and an answer
 	busy("rekept", "kept: $n, $met", "<<set $n = $n + 1>> / [chat Alice] / Alice: $n<<set $m = $n>> / [checkpoint Noon] / Alice: $n, $m / <<if $n gt 5>> / Alice: Many / <<endif>> / [ask met Met?] / Alice: $met / <<set $n = $n + 1>> / [checkpoint Dusk] / Alice: $n, $met / [wait 1s] / Alice: $n<<set $n = $n + 1>> / [[On|More]]\n\n:: More / <<set $n = $n + 1>> / Alice: $n / [day Dawn] / Alice: $n / [[On|Two]]")
 	// no-break spaces, and one of no width, as an editor or a web page puts them in
@@ -650,12 +650,12 @@ Nobody speaks here
 [picture gate.png]
 [picture gate.png:  Look: here ]
 Bob: [Alice, look]
-Me: [location The gate]
+Alice: [location The gate]
 [ask skipped What?]
 [ask name Your name?]
 [ask $age Your age, $name?]
 Alice: $name, $age. <<if $age gt 10>>Old.<<else>>Young.<<endif>>
-Me: 😀
+Bob: 😀
 [Tom joined]
 Tom: Hi.
 [Alice left]
@@ -670,12 +670,11 @@ Tom: Hi.
 [[Go &amp; see|See]]
 
 :: Smile
-Me: Here, 😀.
+Bob: Here, 😀.
 <<set $n += 1>><<set $met = "yes">>
 [[delay 40s^Tom is at the gate|See]]
 
 :: See
-Me: I'll go &amp; see now
 [chat Tom]
 [video fox.mp4]
 [[delay 45s|Morning]]

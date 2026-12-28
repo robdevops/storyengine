@@ -13,7 +13,6 @@ func TestChatBusy(t *testing.T) {
 	for _, c := range []struct{ name, set, lang, body, wait, want string }{ // body's lines are parted by " / ", and WAIT is a [wait] of wait
 		{"private", "", "", "[chat Alice] / Alice: Hi / WAIT", "30s", "[Alice is busy]"},
 		{"nobody spoke yet", "", "", "[chat Alice] / WAIT", "2h", "[Alice is busy]"},
-		{"the reader spoke last", "", "", "[chat Alice] / Alice: Hi / Me: Yo / WAIT", "2h", "[Alice is busy]"},
 		{"short", "", "", "[chat Alice] / Alice: Hi / WAIT", "29s", ""},
 		{"own only", "busy: own only", "", "[chat Alice] / Alice: Hi / WAIT", "2h", ""},
 		{"every delay", "busy: every delay", "", "[chat Alice] / Alice: Hi / WAIT", "5s", "[Alice is busy]"},

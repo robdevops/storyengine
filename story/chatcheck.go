@@ -119,12 +119,14 @@ func (e *ChatEngine) Check(each bool) []string {
 	}
 	for _, name := range order {
 		u, like := others[name], ""
-		for _, c := range append([]string{chatMe}, e.cast...) {
+		for _, c := range e.cast {
 			if like == "" && near(name, c) {
 				like = c
 			}
 		}
 		switch {
+		case name == "Me":
+			report(u.at, "\"Me\" is no one who can speak (%s), so it is shown as text. What the reader says is a choice they tap, [[Found it.|Torch]] (in ink, * [Found it.] -> torch); a single one is one button", times(u.n))
 		case like != "":
 			report(u.at, "%q is no one who can speak (%s): shown as text. Did you mean %q?", clip(name), times(u.n), like)
 		case u.n > 1 || u.media:

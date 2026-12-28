@@ -41,14 +41,11 @@ Bob: That’s where I left it. On the hook.
 * [I’ve still got it] -> key
 
 === nokey ===
-Me: Not me. I gave it back in spring.
-Me: 🔑🤷
 Alice: Then who took it?
 -> between_us
 
 === key ===
 ~ has_key = 1
-Me: I’ve still got it. It’s in my coat.
 Alice: So nobody needed a key to get in. Great.
 -> between_us
 
@@ -67,7 +64,6 @@ Bob: Should I come over anyway?
 
 === come ===
 ~ bob = 1
-Me: Yes, come over. She’s alone out there.
 Bob: Fine. Boots on.
 Bob: [voice steps.mp3]
 -> noise

@@ -80,17 +80,15 @@ Alice: [voice steps.mp3]
 Alice: [video fox.mp4: A fox!]
 Alice: [location North gate]
 [checkpoint Evening]
-Me: [picture mine.png]
 [wait 25m]
 [group Garden keepers: Alice]
 [Bob joined]
 Bob: Hello, all.
 [question Who has it?]
-[[Not me|no]]
+[[Not me^Not me. I gave it back.|no]]
 [[Alice does|she]]
 
 :: no
-Me: Not me. I gave it back.
 Bob: Hm.
 [Bob left]
 [ask pet Name the hedgehog]
@@ -105,7 +103,7 @@ Alice: Oh.
 // What readers see of each line, with the files there and without.
 func TestChatPosts(t *testing.T) {
 	mp3, _ := mp3Of(2 * time.Second)
-	r := chatRig(t, "garden_en.twee", gardenChat, map[string]string{"gate.png": pngA, "mine.png": pngA + "own",
+	r := chatRig(t, "garden_en.twee", gardenChat, map[string]string{"gate.png": pngA,
 		"gate_en.png": pngA + "english", "steps.mp3": string(mp3), "fox.mp4": string(madeMP4(2*time.Second, 0, 10))})
 	r.story("garden", aliceDM, alice, true)
 	r.ops()
@@ -113,8 +111,7 @@ func TestChatPosts(t *testing.T) {
 	n := len(pngA)
 	wantPosts(t, "the first lines", got, "_[Day 2, evening]_", "**Alice:** Look at this.",
 		fmt.Sprintf("<gate.png %d false>**Alice:**", n+7), fmt.Sprintf("<gate.png %d false>**Alice:** Our gate.", n+7),
-		"<voice>**Alice:**", "<video>**Alice:** A fox!", "**Alice:** 📍 North gate",
-		fmt.Sprintf("<mine.png %d false>**You**:", n+3), "_[Alice is busy]_")
+		"<voice>**Alice:**", "<video>**Alice:** A fox!", "**Alice:** 📍 North gate", "_[Alice is busy]_")
 	got, buttons := r.playChat(30 * time.Minute)
 	wantPosts(t, "the group", got, "_[Bob joined]_", "[Garden keepers] **Bob:** Hello, all.", "Who has it?")
 	if len(buttons) != 2 {
@@ -125,7 +122,7 @@ func TestChatPosts(t *testing.T) {
 	}
 	r.press(buttons[0][0].Data, aliceDM, alice)
 	got, _ = r.playChat(time.Minute)
-	wantPosts(t, "the choice taken, its longer line posted", got, "**You**: Not me. I gave it back.", "[Garden keepers] **Bob:** Hm.", "_[Bob left]_",
+	wantPosts(t, "the choice taken, its longer words posted", got, "**You**: Not me. I gave it back.", "[Garden keepers] **Bob:** Hm.", "_[Bob left]_",
 		"Name the hedgehog …\n_[Type your answer.]_")
 	if why := r.press(buttons[1][0].Data, aliceDM, alice); !strings.Contains(why, "That choice has passed.") {
 		t.Errorf("a past choice: %q", why)
@@ -140,7 +137,7 @@ func TestChatPostsWithoutFiles(t *testing.T) {
 	got, _ := r.playChat(5 * time.Minute)
 	wantPosts(t, "without", got, "_[Day 2, evening]_", "**Alice:** Look at this.",
 		"**Alice:** [picture]", "**Alice:** Our gate.", "**Alice:** [voice message]", "**Alice:** A fox!", "**Alice:** 📍 North gate",
-		"**You**: [picture]", "_[Alice is busy]_")
+		"_[Alice is busy]_")
 	for _, want := range []string{"isn't a PNG or JPEG file", "isn't in the story's media folder", "it is over 2 MB", "a video isn't an MP4"} {
 		if !strings.Contains(r.logs.String(), want) {
 			t.Errorf("no %q in the log\n%s", want, r.logs)
@@ -257,7 +254,7 @@ func TestChatBack(t *testing.T) {
 		t.Fatalf("back: %q", why)
 	}
 	got, _ = r.playChat(30 * time.Second)
-	wantPosts(t, "from the checkpoint", got, "**You**: [picture]", "_[Alice is busy]_")
+	wantPosts(t, "from the checkpoint", got, "_[Alice is busy]_")
 	if why := r.press(buttons[0][0].Data, aliceDM, alice); why == "" {
 		t.Error("an old ending's button works in a play")
 	}
@@ -314,14 +311,14 @@ func TestChatProfilePostsNothing(t *testing.T) {
 }
 
 // Choices that are pictures are posted before their buttons, from Twee
-// and from ink, and not again once one is taken.
+// and from ink.
 func TestChatPictureButtons(t *testing.T) {
 	twee := ":: StoryTitle\nGarden\n\n:: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: Which?\n" +
-		"[[picture gate.png|Gate]]\n[[picture shed.png: Our shed|Out]]\n[[None|Out]]\n\n:: Gate\nMe: [picture gate.png]\nAlice: Gate.\n[ending Done]\n\n:: Out\n[ending Out]\n"
+		"[[picture gate.png|Gate]]\n[[picture shed.png: Our shed|Out]]\n[[None|Out]]\n\n:: Gate\nAlice: Gate.\n[ending Done]\n\n:: Out\n[ending Out]\n"
 	inkJSON := `{"inkVersion":21,"root":[["#","^title: Garden","/#","#","^format: chat","/#","^[chat Alice]","\n","^Alice: Which?","\n",` +
 		`"ev","str","^picture gate.png","/str","/ev",{"*":"0.c-0","flg":20},"ev","str","^picture shed.png: Our shed","/str","/ev",{"*":"0.c-1","flg":20},` +
 		`"ev","str","^None","/str","/ev",{"*":"0.c-2","flg":20},` +
-		`{"c-0":["\n","^Me: [picture gate.png]","\n","^Alice: Gate.","\n","^[ending Done]","\n","end",{"#f":5}],"c-1":["\n","^[ending Out]","\n","end",{"#f":5}],"c-2":["\n","^[ending Out]","\n","end",{"#f":5}]}],"done",{"#f":1}],"listDefs":{}}`
+		`{"c-0":["\n","^Alice: Gate.","\n","^[ending Done]","\n","end",{"#f":5}],"c-1":["\n","^[ending Out]","\n","end",{"#f":5}],"c-2":["\n","^[ending Out]","\n","end",{"#f":5}]}],"done",{"#f":1}],"listDefs":{}}`
 	pic := fmt.Sprintf("%d false>", len(pngA))
 	for name, src := range map[string]string{"garden_en.twee": twee, "garden_en.json": inkJSON} {
 		r := chatRig(t, name, src, map[string]string{"gate.png": pngA, "shed.png": pngA})

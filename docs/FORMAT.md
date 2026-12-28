@@ -354,7 +354,7 @@ long. They change only the pace.
 
 | Link | What happens |
 |---|---|
-| `[[Target]]` or `[[text\|Target]]` | goes straight on to Target |
+| `[[Target]]` or `[[text\|Target]]` | goes straight on to Target; in a [chat story](#the-chat-format), `[[text\|Target]]` is one button |
 | `[[delay 2h\|Target]]` | waits 2 hours, for real, then goes on |
 | `<<choice [[text\|Target]]>>`, two or more | the reader picks one; a `\|` between or after them is ignored |
 | two or more plain links | also a choice, unless `StorySettings` has `choices: joined` |
@@ -1427,7 +1427,10 @@ Alice: Its lantern is lit, though.
 [ending A quiet night: Nothing happened.]
 
 :: Go
-Me: Go and see. I'll stay on the line.
+Alice: Stay on the line.
+[[I'm right here|Gate]]
+
+:: Gate
 [wait 25m]
 [group Garden keepers: Alice, Bob]
 Bob: Who left the gate open?
@@ -1452,7 +1455,10 @@ Alice: Its lantern is lit, though.
 -> END
 
 == go
-Me: Go and see. I'll stay on the line.
+Alice: Stay on the line.
+* [I'm right here] -> gate
+
+== gate
 [ending Three keepers]
 -> END
 ```
@@ -1462,7 +1468,6 @@ Me: Go and see. I'll stay on the line.
 | Line | What it does |
 |---|---|
 | `Alice: Are you awake?` | A message. A name is a speaker's only if a `chat`, `group` or `joined` line anywhere in the story has it; before any other, the line is text. The space after the colon can be left out, and a line with nothing after it, as where its variable is empty, is not posted |
-| `Me: Fetching my torch.` | The reader's own message |
 | `[picture gate.png]`, `[picture gate.png: Look!]` | A picture, and its caption. From whoever spoke last, or, after a name (`Bob: [picture gate.png]`), from them; so for the next three. |
 | `[voice steps.mp3]`, `[voice steps.mp3: I can hear steps]` | A voice message, and its words. The player shows them under it; the bots post them with it, as its caption or as a message right after, whichever the network has |
 | `[video fox.mp4]` | A video; it can have a caption, as a picture can |
@@ -1501,14 +1506,20 @@ Me: Go and see. I'll stay on the line.
   English in every language, in small letters. A status can be in any:
   `[signal lost 5m]`.
 - **Choices** are the format's own: Twee's links, ink's `*` and `+`.
-  The one picked is posted as the reader's message; if the next line is
-  a `Me:` line with the choice's words in it, that line is posted
-  in its place. Square brackets in a typed answer become round ones.
+  The one picked is posted as the reader's message, and is the only way
+  they speak: no line is written for them. In Twee,
+  `[[Go home^Go home, it's late.|Home]]` shows the words before the `^`
+  and posts those after it. Square brackets in a typed answer become
+  round ones.
+- **One reply alone is a button too.** `[[I'm right here|Gate]]`, the
+  passage's only link, waits for the reader to tap it, as a lone
+  `* [I'm right here] -> gate` does in ink. A link with no words of its
+  own, `[[Gate]]`, goes straight on when it is the only one, as
+  `-> gate` does.
 - **A choice can be a picture:** `[[picture gate.png|Gate]]` in Twee,
   `* [picture gate.png] -> gate` in ink, or `picture gate.png: Our gate`
   with a caption. The bots post the pictures, then a button for each:
-  `📷 Our gate`, or `📷 1`, `📷 2` with no captions. If the line after
-  the choice is `Me: [picture gate.png]`, it isn't posted again.
+  `📷 Our gate`, or `📷 1`, `📷 2` with no captions.
 - **An end with no `[ending]` line** counts as an ending of its own only
   if the story has no `[ending]` line at all.
 - **Every day is a checkpoint**, with no line for it, so an ending of a
@@ -1541,7 +1552,7 @@ offers choices, only if something holds. Each is a line of its own:
 ```
 :: Stone
 [set has_key]
-Me: There's a key under it.
+Alice: There's a key under it.
 [[Try the gate|Gate]]
 
 :: Gate

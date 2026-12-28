@@ -34,7 +34,6 @@ Alice: {~red|green|blue|white} and {~one|two}.
 + [Go on, <b>Alice</b> &amp; Bob]
   -> round
 + Again, <i>Bob</i>?
-  Me: Yes &quot;again&quot;.
   -> round
 + Stop now &amp; then[], <b>Bob</b>.
   ~ SEED_RANDOM(luck)

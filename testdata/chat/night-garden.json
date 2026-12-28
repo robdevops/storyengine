@@ -166,10 +166,6 @@ null
 null
 ],
 "nokey": [
-"^Me: Not me. I gave it back in spring.",
-"\n",
-"^Me: 🔑🤷",
-"\n",
 "^Alice: Then who took it?",
 "\n",
 {
@@ -185,8 +181,6 @@ null
 "VAR=": "has_key",
 "re": true
 },
-"^Me: I’ve still got it. It’s in my coat.",
-"\n",
 "^Alice: So nobody needed a key to get in. Great.",
 "\n",
 {
@@ -297,8 +291,6 @@ null
 "VAR=": "bob",
 "re": true
 },
-"^Me: Yes, come over. She’s alone out there.",
-"\n",
 "^Bob: Fine. Boots on.",
 "\n",
 "^Bob: [voice steps.mp3]",

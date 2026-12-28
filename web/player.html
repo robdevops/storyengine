@@ -4103,7 +4103,8 @@ function tweeRender(story, p, e) {
         let g = links.length;
         const t = between.join('');
         if (g > 0 && t.includes("|") && /^[ \t|]*$/.test(t)) g = groups[g - 1]; // joined to the link before
-        links.push(shown(tweeChosen(tweeLink(pc.text), e.rand)));
+        const l = tweeLink(pc.text), worded = !!l.text && l.text !== l.target;
+        links.push(Object.assign(shown(tweeChosen(l, e.rand)), { worded }));
         groups.push(g);
         between = [];
       }
@@ -4206,7 +4207,7 @@ function tweeRender(story, p, e) {
     }
   }
   if (!plain.length) r.end = true;
-  else if (plain.length === 1) r.next = plain[0].target;
+  else if (plain.length === 1 && !(story.chat && plain[0].worded)) r.next = plain[0].target; // (a chat story's link with words of its own is the reader's, to tap: one button)
   else r.choices = plain;
   return r;
 }
@@ -20957,7 +20958,7 @@ STORY-ONLY] */
    A story whose lines are messages, "Alice: text", and bracket lines, "[picture gate.png]" (docs/FORMAT.md, "The
    chat format"), the same from Twee and from ink. webchat_test.go plays both this and storyengine's own. */
 const CHATS = (() => {
-  const ME = "Me", UNKNOWN = "\x01", MAX_SKIP = 5000, BUDGET = 10000, HOPS = 1000, MIN_BUSY = 30000, DAY = 86400;
+  const UNKNOWN = "\x01", MAX_SKIP = 5000, BUDGET = 10000, HOPS = 1000, MIN_BUSY = 30000, DAY = 86400;
   const LENGTH = /^(?:[0-9]+(?:\.[0-9]+)?[smhd])+$/, ASK_LINE = /^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$/, ASK_VAR = /^(\s*\[ask )\$/;
   const REMIND = [3600000, 24 * 3600000], MAX_REMIND = 10;
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -20997,7 +20998,7 @@ const CHATS = (() => {
     line = line.trim();
     let who = "";
     const m = TWEE_NAMED.exec(line);
-    if (m) { const n = m[1].trim(); if (n === ME || cast(n)) { who = n; line = m[2].trim(); } }
+    if (m) { const n = m[1].trim(); if (cast(n)) { who = n; line = m[2].trim(); } }
     const say = { k: "say", who, text: line };
     if (!tweeBracketed(line)) return say;
     const inside = inner(line).trim(), [word, more] = cut(inside, " "), rest = more.trim();
@@ -21300,15 +21301,6 @@ const CHATS = (() => {
   }
 
   const keptOf = (names, vars) => { const out = {}; for (const n of names) if (has(vars, n)) out[n] = vars[n]; return out; };
-  // The words of a text, in lower case, a space around each.
-  const words = (t) => " " + (t.toLowerCase().match(/[\p{L}\p{Nd}\p{M}]+/gu) || []).join(" ") + " ";
-  // The reader's own line for a choice just taken: a "Me:" line with the choice's words in it; else null.
-  function ownLine(ev, text) {
-    if (ev.k !== "say" || ev.who !== ME) return null;
-    const w = words(text);
-    return (w === "  " ? ev.text.includes(text.trim()) : words(ev.text).includes(w)) ? ev.text : null;
-  }
-
   // The settings of a story's look, which chatSkinRead reads.
   const SKIN = /^(?:(?:lock )?skin|skin name|mode|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|layout|(?:light|dark) .+)$/;
 
@@ -21355,11 +21347,11 @@ const CHATS = (() => {
       try { return this.turn(st, step, before); } catch (e) { if (Object.keys(step).length) Object.assign(st, this.replay(st.seed, st.start, before, true).st); throw e; }
     }
     turn(st, step, before) {
-      let said = "", label = "";
+      let said = "";
       const t = { events: [], choices: null, input: null, wait: null, ownBusy: false, on: false, mark: null, end: null, broken: false };
       if (has(step, "c")) {
         if (!st.open || !(step.c in st.open)) throw new Error("the story has changed");
-        said = st.open[step.c]; label = labels(st.open)[step.c];
+        said = st.open[step.c];
         st.path.push(Object.assign({ c: step.c, t: said }, st.open.filter((t) => t === said).length > 1 && { o: st.open.length })); st.passed = 0; // (o: how many, if another has that text too)
         st.at.choose(step.c);
       } else if (has(step, "a")) {
@@ -21374,11 +21366,11 @@ const CHATS = (() => {
       }
       if (st.dawn) { st.day = st.dawn; t.events.push({ k: "day", text: st.day, chat: st.chat, clock: st.clock }); }
       st.open = null; st.ask = st.mark = st.dawn = "";
-      this.read(st, t, said, label);
+      this.read(st, t);
       t.kept = st.at.kept(this.kept); t.chat = st.chat; t.clock = st.clock;
       return t;
     }
-    read(st, t, said, label) {
+    read(st, t) {
       const add = (e) => { e.chat = st.chat; e.clock = st.clock; t.events.push(e); };
       for (let n = 0; n < BUDGET; n++) {
         const raw = st.at.next();
@@ -21387,11 +21379,10 @@ const CHATS = (() => {
           if (!cs.length) { t.end = ""; return; }
           st.open = cs.map((c) => shown(c.text));
           const names = labels(st.open);
-          t.choices = cs.map((c, i) => ({ text: st.open[i], label: names[i], pic: pickOf(st.open[i]), ...this.reply(st, i, names[i], shown(c.reply)) }));
+          t.choices = cs.map((c, i) => ({ text: st.open[i], label: names[i], pic: pickOf(st.open[i]), reply: shown(c.reply) || names[i], own: !!c.reply }));
           return;
         }
         const e = readLine(shown(raw), (x) => this.speaks(x) || this.inChat(st, x), this.chats);
-        if (said) { const own = ownLine(e, label), p = pickOf(said); said = ""; if (own !== null || (p && e.k === "picture" && e.who === ME && e.file === p.file)) continue; }
         st.clock += Math.trunc((e.wait || 0) / 1000);
         switch (e.k) {
           case "say": case "picture": case "voice": case "video": case "location": if (e.k !== "say" || e.text) this.message(st, e, add); break; // (a name alone says nothing)
@@ -21461,18 +21452,8 @@ const CHATS = (() => {
       let who = e.who;
       st.begun = true;
       if (!who) who = e.k !== "say" && st.last ? st.last : this.cast.length === 1 ? this.cast[0] : "";
-      if (who && who !== ME) { st.last = who; st.told = false; }
-      add({ k: e.k, who, me: who === ME, text: e.text, file: e.file || "" });
-    }
-    // What the reader says on taking choice i: the story's next line, if it is their own and has the choice's words; else its text.
-    reply(st, i, label, reply) {
-      const s = st.at.clone();
-      try {
-        s.choose(i);
-        const l = s.next(), own = l === null ? null : ownLine(readLine(shown(l), (x) => this.speaks(x)), label);
-        if (own !== null) return { reply: own, own: true };
-      } catch (e) { /* its text */ }
-      return { reply: reply || label, own: !!reply };
+      if (who) { st.last = who; st.told = false; }
+      add({ k: e.k, who, text: e.text, file: e.file || "" });
     }
     // replay plays a saved play's path again, on this build of the story or another: {st, t: its last turn, turns, exact}.
     // On another, a choice is found by its text, in its place or as the only one, or else by its place, and a checkpoint
@@ -21736,7 +21717,8 @@ const CHATS = (() => {
       if (!chat && said > 1) out.push("No line opens a chat. If this is to be a chat story, start it with a line like [chat Alice] or [group Neighbours: Alice, Bob].");
     }
     if (story) for (const raw of story.src.lines) {
-      const l = raw.trim(), m = TWEE_NAMED.exec(l), at = m && (m[1].trim() === ME || story.speaks(m[1].trim())) ? m[2].trim() : l;
+      if (/^\s*Me:/.test(raw) && !story.speaks("Me")) { say(raw.trim(), "is shown as text: what the reader says is a choice they tap. Write [[Found it.|Torch]], one button (in ink, * [Found it.] -> torch)."); continue; }
+      const l = raw.trim(), m = TWEE_NAMED.exec(l), at = m && story.speaks(m[1].trim()) ? m[2].trim() : l;
       if (!tweeBracketed(at) || at.startsWith("[[")) continue;
       const e = readLine(l, (n) => story.speaks(n), story.chats), [w, rest] = cut(inner(at).trim(), " ");
       if ((e.k !== "status" && e.k !== "say") || story.cast.some((n) => n.split(" ")[0] === w)) continue;
@@ -21748,7 +21730,7 @@ const CHATS = (() => {
     }
     return out;
   }
-  return { ME, stories, sniff, faults, Story, twee, ink, readLine, span, chatCode, cutLang, langCode, MAX_SKIP };
+  return { stories, sniff, faults, Story, twee, ink, readLine, span, chatCode, cutLang, langCode, MAX_SKIP };
 })();
 /* ---------- chat stories: the look, as a chat app ----------
    CHATLOOK draws any chats it is given (a chat story's, or a chat game's that has no screens of its own),
@@ -22633,7 +22615,7 @@ function csPut(e) {
     case "last": CS.last = e.text; return null;
     case "joined": case "left": { const c = csOpen(e.chat); if (c.group) c.people = e.people; return csAdd(e.chat, { k: "sys", text: word(e.k === "left" ? "gone" : "joined", { name: e.name }) }); }
     case "status": { if (e.waits) return null; const c = csOpen(e.chat); if (!c.group && CHATWORDS.state(e.text, c.title)) c.state = e.text; return csAdd(e.chat, { k: "sys", text: e.text }); }
-    default: { const c = csOpen(e.chat); if (!e.me) c.state = ""; return csAdd(e.chat, { k: e.k, who: e.me ? "Me" : e.who, me: e.me, text: e.text, file: e.file, at: Math.floor(e.clock / 60), time: csTime(e.clock) }); }
+    default: { const c = csOpen(e.chat); c.state = ""; return csAdd(e.chat, { k: e.k, who: e.who, me: false, text: e.text, file: e.file, at: Math.floor(e.clock / 60), time: csTime(e.clock) }); }
   }
 }
 // What choices are called: a picture by its caption, or its number of those with none.

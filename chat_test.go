@@ -133,8 +133,8 @@ func TestInkChatRandom(t *testing.T) {
 	lines, end := chatPlay(t, chatFile(t, "dice.json"), "0112", "x")
 	want := []string{"**Alice:** You rolled 4, **then 6**, and -2.", "**Bob:** _Hm_, 124. A <b> & a **line**, <Bob>   5 < 6 'ok'.", "**Alice:** Younger.",
 		"**Alice:** green and one.", "**Bob:** Second.", "**Bob:** Ay.", "**Alice:** Nothing, 1.", "> Go on, **Alice** & Bob",
-		"**Alice:** white and two.", "**Bob:** First.", "**Bob:** Bee.", "**Alice:** Tea & _cake_.", "> Again, _Bob_?", `Yes "again".`,
-		"**Alice:** blue and one.", "**Bob:** Last.", "**Alice:** Toast.", "> Again, _Bob_?", `Yes "again".`,
+		"**Alice:** white and two.", "**Bob:** First.", "**Bob:** Bee.", "**Alice:** Tea & _cake_.", "> Again, _Bob_?",
+		"**Alice:** blue and one.", "**Bob:** Last.", "**Alice:** Toast.", "> Again, _Bob_?",
 		"**Alice:** red and two.", "**Bob:** Last.", "**Alice:** Nothing, 9.", "> Stop now & then", "Stop now & then, **Bob**.", "**Bob:** 919275682"}
 	if end != "Done" || !slices.Equal(lines, want) {
 		t.Errorf("ending %q\n got %q\nwant %q", end, lines, want)

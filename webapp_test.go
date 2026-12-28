@@ -24,7 +24,7 @@ format: chat
 :: Start
 [chat Alice]
 Alice: The gate is open.
-Me: Which one?
+Alice: Which one?
 [wait 1200s]
 [group Keepers: Alice, Bob]
 Bob: Both of them.
@@ -33,7 +33,7 @@ Alice: Oh no.
 [[Prop it|End]]
 
 :: End
-Me: Done.
+Alice: Done.
 [ending Shut]
 ` + "`" + ` }]).stories[0].langs[0].make();
 let CS; const now = 1e12, out = [];

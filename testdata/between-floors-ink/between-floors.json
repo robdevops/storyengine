@@ -206,8 +206,32 @@ null
 "\n",
 "^[chat Bob]",
 "\n",
-"^Me: Lift emergency line. You have someone stuck in Lift 2.",
+"ev",
+"str",
+"^Lift emergency line. You have someone stuck in Lift 2",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "empty"
+},
 "\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"empty": [
+[
 "^Bob: No, I haven't.",
 "\n",
 "^Bob: Lift 2 has been shut since April. It's empty.",
@@ -762,7 +786,7 @@ true,
 "\n",
 "ev",
 "str",
-"^It was me",
+"^It was me. I had eleven calls that night",
 "/str",
 "/ev",
 {
@@ -811,8 +835,6 @@ true,
 "VAR=": "told_her",
 "re": true
 },
-"^Me: It was me. I had eleven calls that night. I closed his and took the next one.",
-"\n",
 "^[Alice is offline]",
 "\n",
 "^[wait 10s]",
@@ -838,7 +860,7 @@ true,
 "->": "morning"
 },
 {
-"->": "own_up.19"
+"->": "own_up.17"
 },
 null
 ]
@@ -857,7 +879,7 @@ null
 "->": "bob_is_back"
 },
 {
-"->": "own_up.19"
+"->": "own_up.17"
 },
 null
 ]
@@ -1374,8 +1396,6 @@ true,
 null
 ],
 "up": [
-"^Me: Up! Wind her up!",
-"\n",
 "^Bob: Up. Grab something, love.",
 "\n",
 "^[Bob is winding 20s]",
@@ -1457,7 +1477,7 @@ null
 "nop",
 "\n",
 {
-"->": "up.29"
+"->": "up.27"
 },
 null
 ]
@@ -1474,7 +1494,7 @@ null
 "->": "on_the_landing"
 },
 {
-"->": "up.29"
+"->": "up.27"
 },
 null
 ]
@@ -1646,8 +1666,6 @@ null
 ],
 "down": [
 [
-"^Me: Down! 4 is closer!",
-"\n",
 "^Bob: Down. Letting go of the brake.",
 "\n",
 "^[wait 4s]",
@@ -1710,7 +1728,7 @@ null
 "^ remembers.",
 "\n",
 {
-"->": "down.0.39"
+"->": "down.0.37"
 },
 null
 ]
@@ -1733,7 +1751,7 @@ null
 "^ remembers.",
 "\n",
 {
-"->": "down.0.39"
+"->": "down.0.37"
 },
 null
 ]
@@ -1745,12 +1763,28 @@ null
 "\n",
 "ev",
 "str",
-"^It was my call",
+"^What I told her, I'll tell anyone",
 "/str",
+{
+"VAR?": "told_her"
+},
 "/ev",
 {
 "*": ".^.c-0",
-"flg": 20
+"flg": 21
+},
+"ev",
+"str",
+"^It was my call. I told him to use the stairs",
+"/str",
+{
+"VAR?": "told_her"
+},
+"!",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 21
 },
 "ev",
 "str",
@@ -1758,7 +1792,7 @@ null
 "/str",
 "/ev",
 {
-"*": ".^.c-1",
+"*": ".^.c-2",
 "flg": 20
 },
 {
@@ -1773,6 +1807,16 @@ null
 }
 ],
 "c-1": [
+"^ ",
+{
+"->": "witness"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-2": [
 "^ ",
 {
 "->": "nothing"
@@ -1800,8 +1844,9 @@ null
 {
 "b": [
 "\n",
-"^Me: What I told you in there, I'll tell anyone.",
-"\n",
+{
+"->": "judge"
+},
 {
 "->": ".^.^.^.5"
 },
@@ -1815,8 +1860,6 @@ null
 },
 {
 "b": [
-"\n",
-"^Me: It was my call. He rang, I told him to use the stairs, and I closed it.",
 "\n",
 "^[wait 6s]",
 "\n",
@@ -1835,12 +1878,30 @@ null
 "\n",
 "^Alice: Common name, you said.",
 "\n",
-"^Me: I lied.",
+"ev",
+"str",
+"^I lied",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+{
+"->": ".^.^.^.8"
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "judge"
+},
 "\n",
 {
-"->": ".^.^.^.10"
-},
-null
+"#f": 5
+}
+]
+}
 ]
 }
 ],
@@ -1853,12 +1914,30 @@ null
 "\n",
 "^Alice: That was you?",
 "\n",
-"^Me: That was me.",
+"ev",
+"str",
+"^That was me",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+{
+"->": ".^.^.^.8"
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "judge"
+},
 "\n",
 {
-"->": ".^.^.^.10"
-},
-null
+"#f": 5
+}
+]
+}
 ]
 }
 ],
@@ -1873,14 +1952,41 @@ null
 ],
 "nop",
 "\n",
+null
+],
+"judge": [
+[
 "^[music landing.mp3]",
 "\n",
 "^[wait 6s]",
 "\n",
 "^Alice: Would you tell a judge?",
 "\n",
-"^Me: Yes.",
+"ev",
+"str",
+"^Yes",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "sworn"
+},
 "\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"sworn": [
 "^[ending The only witness: The book is gone. You aren't.]",
 "\n",
 "end",

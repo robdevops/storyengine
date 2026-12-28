@@ -22,8 +22,7 @@ Alice: We brought three.
 
 :: Torch {"position":"400,250","size":"100,100"}
 [set has_torch]
-Me: Found it, in my left boot.
-Alice: Good. There are four. We brought three.
+Alice: In your left boot, as always. There are four. We brought three.
 [[I'll go and look|Fourth tent]]
 [[I'm staying in here|Stay]]
 
@@ -32,14 +31,18 @@ Alice: I'll keep watch. If I text "biscuits", run.
 [wait 5m]
 [if has_torch]
 Alice: Who's in there?
-Me: Nobody. But the sleeping bag is warm.
-[ending Still warm: Behind you, a light goes on in your own tent.]
+[[Nobody. But the sleeping bag is warm|Empty tent]]
 [else]
 Alice: Biscuits.
-Me: What? It's pitch dark without my torch.
+[[What? It's pitch dark in here|Too dark]]
+[end if]
+
+:: Empty tent {"position":"200,550","size":"100,100"}
+[ending Still warm: Behind you, a light goes on in your own tent.]
+
+:: Too dark {"position":"400,550","size":"100,100"}
 Alice: Who's that next to you?
 [ending In the dark: Somebody hands you a torch. It's yours.]
-[end if]
 
 :: Stay {"position":"500,400","size":"100,100"}
 Alice: Me too. Zip it right up.

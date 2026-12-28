@@ -686,6 +686,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	var line strings.Builder
 	var links []Link
 	var plainSites, choiceSites []choiceSite
+	var worded []bool                                                             // of each plain link, whether it has words of its own
 	e := env{sim: sim, vars: v, temp: temp, seen: seen, here: p.Name, prev: prev} // temporary variables start afresh in each passage
 	body := s.expand(p.Body, 0)                                                   // with the passages it shows with <<display>>
 	paired := pairedTags(body)
@@ -903,7 +904,9 @@ pieces:
 				if sim.counting() {
 					plainSites = append(plainSites, sim.origins.site(s, p, i, 0))
 				}
-				links = append(links, shown(e.chosen(parseLink(pc.text))))
+				l := parseLink(pc.text)
+				worded = append(worded, l.Text != "" && l.Text != l.Target)
+				links = append(links, shown(e.chosen(l)))
 				groups = append(groups, g)
 				between = between[:0]
 			}
@@ -1114,6 +1117,11 @@ pieces:
 	case 0:
 		r.End = true
 	case 1:
+		if s.chat && worded[0] { // the reader's words, to tap: one button
+			sim.offered(plainSites, 1)
+			r.Choices = plain
+			break
+		}
 		r.Next = plain[0].Target
 	default:
 		sim.offered(plainSites, len(plain))

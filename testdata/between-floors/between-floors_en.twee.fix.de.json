@@ -99,26 +99,26 @@
     },
     {
       "id": "T:porter#2",
-      "en": "59ab440556eff99a",
-      "text": "Me: Aufzugsnotruf. Bei euch steckt jemand in Aufzug 2."
+      "en": "a9d2047ac31e8634",
+      "text": "[[Aufzugsnotruf. Bei euch steckt jemand in Aufzug 2|empty]]"
     },
     {
-      "id": "T:porter#3",
+      "id": "T:empty#0",
       "en": "d56fe016de512f1c",
       "text": "Bob: Nein, da steckt niemand."
     },
     {
-      "id": "T:porter#4",
+      "id": "T:empty#1",
       "en": "90156180340407b6",
       "text": "Bob: Aufzug 2 ist seit April gesperrt. Der ist leer."
     },
     {
-      "id": "T:porter#5",
+      "id": "T:empty#2",
       "en": "e27044c2763b3f82",
       "text": "[[Ich schreibe gerade mit ihr|photo]]"
     },
     {
-      "id": "T:porter#6",
+      "id": "T:empty#3",
       "en": "c79b0246a6663b6c",
       "text": "[[Kannst du mal nachsehen?|photo]]"
     },
@@ -364,8 +364,8 @@
     },
     {
       "id": "T:answer#2",
-      "en": "7c75fe5ba4bf4cd9",
-      "text": "[[Das war ich|own up]]"
+      "en": "6a7a394415f967f7",
+      "text": "[[Das war ich. Ich hatte elf Anrufe in der Nacht|own up]]"
     },
     {
       "id": "T:answer#3",
@@ -374,26 +374,21 @@
     },
     {
       "id": "T:own up#1",
-      "en": "c9da74d31793f249",
-      "text": "Me: Das war ich. Ich hatte elf Anrufe in der Nacht. Ich habe seinen abgeschlossen und den nächsten angenommen."
-    },
-    {
-      "id": "T:own up#2",
       "en": "ac22336ea0722e84",
       "text": "[Alice ist offline]"
     },
     {
-      "id": "T:own up#4",
+      "id": "T:own up#3",
       "en": "1074a279df613bd7",
       "text": "Alice: Du hättest sagen können, so heißen viele."
     },
     {
-      "id": "T:own up#5",
+      "id": "T:own up#4",
       "en": "40649d280f67be37",
       "text": "Alice: Ich hätte dir geglaubt."
     },
     {
-      "id": "T:own up#9",
+      "id": "T:own up#8",
       "en": "0fbb13588435d886",
       "text": "Alice: Jetzt hol mich raus. Eine Fahrt bis ganz rauf schuldest du meiner Familie."
     },
@@ -659,36 +654,31 @@
     },
     {
       "id": "T:up#0",
-      "en": "3f45631510a41edc",
-      "text": "Me: Hoch! Kurbel sie hoch!"
-    },
-    {
-      "id": "T:up#1",
       "en": "5ae53414a194f3ea",
       "text": "Bob: Hoch. Halt dich fest, Mädchen."
     },
     {
-      "id": "T:up#2",
+      "id": "T:up#1",
       "en": "4d104c517f81190c",
       "text": "[Bob kurbelt 20s]"
     },
     {
-      "id": "T:up#3",
+      "id": "T:up#2",
       "en": "0b8dc2faf24deaed",
       "text": "Alice: Ich sehe einen Streifen Licht."
     },
     {
-      "id": "T:up#4",
+      "id": "T:up#3",
       "en": "b2d341303c063aa9",
       "text": "Alice: Ich sehe Teppich. Scheußlichen Teppich. So sehr habe ich noch keinen Teppich geliebt."
     },
     {
-      "id": "T:up#8",
+      "id": "T:up#7",
       "en": "36902f7c52ea0893",
       "text": "Alice: [picture landing.jpg: Fünfter Stock.]"
     },
     {
-      "id": "T:up#9",
+      "id": "T:up#8",
       "en": "57d999d7ef5e1de6",
       "text": "Bob: Ich setze mich jetzt hin. Für eine Woche oder so."
     },
@@ -804,111 +794,101 @@
     },
     {
       "id": "T:down#0",
-      "en": "a68e4cb40bb41802",
-      "text": "Me: Runter! Die 4 ist näher!"
-    },
-    {
-      "id": "T:down#1",
       "en": "c7efa022304d2c5d",
       "text": "Bob: Runter. Ich löse die Bremse."
     },
     {
-      "id": "T:down#3",
+      "id": "T:down#2",
       "en": "1550a477212c48b1",
       "text": "Bob: Sie hält nicht"
     },
     {
-      "id": "T:down#8",
+      "id": "T:down#7",
       "en": "9af9398caf2da695",
       "text": "[Bob rennt die Treppe runter 1m]"
     },
     {
-      "id": "T:down#9",
+      "id": "T:down#8",
       "en": "2e2d909e424cb95d",
       "text": "Bob: Alice, antworte."
     },
     {
-      "id": "T:down#11",
+      "id": "T:down#10",
       "en": "ce20ba6eb338c343",
       "text": "Alice: Ich bin draußen. Bei der 4 durch die Türen gesprungen, als er fiel."
     },
     {
-      "id": "T:down#14",
+      "id": "T:down#13",
       "en": "21e6acb05e5522b9",
       "text": "Alice: Das Buch war noch im Aufzug."
     },
     {
-      "id": "T:down#15",
+      "id": "T:down#14",
       "en": "883fa9e29e660f5c",
       "text": "Bob: Dann ist nichts mehr da. Nichts, was zeigt, dass er je angerufen hat."
     },
     {
-      "id": "T:down#18",
+      "id": "T:down#17",
       "en": "1af06774f7a49e2d",
       "text": "Alice: Doch, $name. $name weiß es noch."
     },
     {
-      "id": "T:down#20",
+      "id": "T:down#19",
       "en": "f52dbdfc0762b25a",
       "text": "Bob: Es sei denn, $name weiß es noch."
     },
     {
-      "id": "T:down#22",
+      "id": "T:down#21",
       "en": "17113e2ad77d52e9",
       "text": "[question 9. April, 02:14 Uhr. „Nehmen Sie die Treppe.“]"
     },
     {
       "id": "T:down#23",
-      "en": "694cab3838ead2ca",
-      "text": "[[Das war mein Anruf|witness]]"
+      "en": "6a88926ff7e82488",
+      "text": "[[Was ich ihr gesagt habe, sage ich jedem|witness]]"
     },
     {
-      "id": "T:down#24",
+      "id": "T:down#25",
+      "en": "f73fd12fbb8faf9c",
+      "text": "[[Das war mein Anruf. Ich habe ihn die Treppe nehmen lassen|witness]]"
+    },
+    {
+      "id": "T:down#27",
       "en": "bba0797b1e48a613",
       "text": "[[Ich habe viele Anrufe|nothing]]"
     },
     {
-      "id": "T:witness#1",
-      "en": "338e39e6f45a1830",
-      "text": "Me: Was ich dir da drin gesagt habe, sage ich jedem."
-    },
-    {
-      "id": "T:witness#3",
-      "en": "d1e93519ade1b32e",
-      "text": "Me: Das war mein Anruf. Ich habe ihn die Treppe nehmen lassen und abgeschlossen."
-    },
-    {
-      "id": "T:witness#6",
+      "id": "T:witness#5",
       "en": "9b07af086cbf31ad",
       "text": "Alice: So heißen viele, hast du gesagt."
     },
     {
-      "id": "T:witness#7",
-      "en": "014c68cdcf9c5e7d",
-      "text": "Me: Ich habe gelogen."
+      "id": "T:witness#6",
+      "en": "da622becf35475ae",
+      "text": "[[Ich habe gelogen|judge]]"
     },
     {
-      "id": "T:witness#9",
+      "id": "T:witness#8",
       "en": "967bab843b947477",
       "text": "Alice: Das warst du?"
     },
     {
-      "id": "T:witness#10",
-      "en": "006284afc72d7dc8",
-      "text": "Me: Das war ich."
+      "id": "T:witness#9",
+      "en": "db9265b9659ebcce",
+      "text": "[[Das war ich|judge]]"
     },
     {
-      "id": "T:witness#15",
+      "id": "T:judge#2",
       "en": "43e88dda5be1adb8",
       "text": "Alice: Würdest du das auch vor Gericht sagen?"
     },
     {
-      "id": "T:witness#16",
-      "en": "db460a1ecb8d928d",
-      "text": "Me: Ja."
+      "id": "T:judge#3",
+      "en": "751b5f790f7d09b6",
+      "text": "[[Ja|sworn]]"
     },
     {
-      "id": "T:witness#17",
+      "id": "T:sworn#0",
       "en": "f55f5fdd357d8f66",
       "text": "[ending Der einzige Beweis: Das Buch ist weg. Du bist noch da.]"
     },

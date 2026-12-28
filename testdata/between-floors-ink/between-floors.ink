@@ -49,7 +49,9 @@ Alice: Is it normal that there's a dust sheet over the mirror?
 == porter
 [music unease.mp3]
 [chat Bob]
-Me: Lift emergency line. You have someone stuck in Lift 2.
+* [Lift emergency line. You have someone stuck in Lift 2] -> empty
+
+== empty
 Bob: No, I haven't.
 Bob: Lift 2 has been shut since April. It's empty.
 * [I'm talking to her right now] -> photo
@@ -155,12 +157,11 @@ Alice: {name}, it says {name}.
 == answer
 ~ was_asked = true
 [question She's waiting.]
-* [It was me] -> own_up
+* [It was me. I had eleven calls that night] -> own_up
 * [It's a common name] -> deny
 
 == own_up
 ~ told_her = true
-Me: It was me. I had eleven calls that night. I closed his and took the next one.
 [Alice is offline]
 [wait 10s]
 Alice: You could have said it's a common name.
@@ -270,7 +271,6 @@ Bob: Up, then. Say the word.
 * [picture up.jpg: Up to 5] -> up
 
 == up
-Me: Up! Wind her up!
 Bob: Up. Grab something, love.
 [Bob is winding 20s]
 Alice: I can see a line of light.
@@ -339,7 +339,6 @@ Alice: Then I'll read it to them myself. All of it, with the names.
 -> END
 
 == down
-Me: Down! 4 is closer!
 Bob: Down. Letting go of the brake.
 [wait 4s]
 Bob: It's not holding
@@ -362,27 +361,31 @@ Bob: Then there's nothing left. Nothing to say he ever rang.
     Bob: Unless {name} remembers.
 }
 [question 9 April, 02:14. "Use the stairs."]
-* [It was my call] -> witness
+* {told_her} [What I told her, I'll tell anyone] -> witness
+* {not told_her} [It was my call. I told him to use the stairs] -> witness
 * [I take a lot of calls] -> nothing
 
 == witness
 { told_her:
-    Me: What I told you in there, I'll tell anyone.
+    -> judge
 - else:
-    Me: It was my call. He rang, I told him to use the stairs, and I closed it.
     [wait 6s]
     { was_asked:
         Alice: Common name, you said.
-        Me: I lied.
+        * [I lied] -> judge
     - else:
         Alice: That was you?
-        Me: That was me.
+        * [That was me] -> judge
     }
 }
+
+== judge
 [music landing.mp3]
 [wait 6s]
 Alice: Would you tell a judge?
-Me: Yes.
+* [Yes] -> sworn
+
+== sworn
 [ending The only witness: The book is gone. You aren't.]
 -> END
 

@@ -63,7 +63,7 @@ func TestIsChat(t *testing.T) {
 func TestOwnFaults(t *testing.T) {
 	for _, c := range []struct{ src, want string }{
 		{":: Start\n[Chat Alice]\nAlice: Hi.\n", `line 2: "[Chat Alice]" isn't written like [chat Alice]`},
-		{":: Start\nAlice: Hi.\nMe: Hello.\n", "no line like [chat Alice]"},
+		{":: Start\nAlice: Hi.\nBob: Hello.\n", "no line like [chat Alice]"},
 		{":: Start\n[chat Alice]\n(if: $key)[Alice: Hi.]\n", "line 3: (if:) is of Harlowe"},
 		{":: Start\n[chat Alice]\nAlice: (if: you like) Hi.\n[else if]\n", "line 3: (if:) is of Harlowe"},
 		{":: Start\n[chat Alice]\n[esle]\nAlice: Hi.\n", "Did you mean [else]?"},

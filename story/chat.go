@@ -137,7 +137,7 @@ func chatTrim(line string) string {
 
 var (
 	// chatNamed is a line and the name before its colon, a speaker's only
-	// if it is chatMe or in the cast: the space after the colon can be
+	// if it is in the cast: the space after the colon can be
 	// missing, and all that follows it, as where a condition doesn't hold.
 	chatNamed = regexp.MustCompile(`^([^:\[\]]{1,40}):` + chatSpace + `*(.*)$`)
 )
@@ -145,7 +145,7 @@ var (
 // chatEvent is a chat story's line, read.
 type chatEvent struct {
 	kind   string // a bracket line's keyword; "say", "joined", "left", "status"
-	who    string // the speaker, chatMe the reader; "" for none
+	who    string // the speaker; "" for none
 	text   string // the message, caption, place, title, label or status
 	file   string // a picture's, voice message's, video's, music's or sound's
 	name   string // an [ask]'s variable; whose a [profile] is
@@ -155,9 +155,6 @@ type chatEvent struct {
 	once   bool          // a [music]'s, played once; one with no file is silence
 	clock  int           // a [time]'s, in minutes
 }
-
-// chatMe is the reader's name before their own lines.
-const chatMe = "Me"
 
 var (
 	// chatSpeaker is a line perhaps with a speaker nobody knows, for Check:
@@ -234,7 +231,7 @@ func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
 	line = chatTrim(line)
 	who := ""
 	if m := chatNamed.FindStringSubmatch(line); m != nil {
-		if name := strings.TrimSpace(m[1]); name == chatMe || cast(name) {
+		if name := strings.TrimSpace(m[1]); cast(name) {
 			who, line = name, strings.TrimSpace(m[2])
 		}
 	}
@@ -531,14 +528,14 @@ func (st *chatState) save() ([]byte, error) {
 // play takes target from st and reads on to where the play next stops:
 // the Turn, and which of the story's Sites it offers.
 func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []string, error) {
-	said, label := "", "" // the choice taken, as the story has it and as its button does
+	said := "" // the choice taken, as the story has it
 	switch i, isChoice := choiceOf(target); {
 	case target == EngineStart:
 	case isChoice:
 		if i >= len(st.Open) {
 			return Turn{}, nil, ErrChanged
 		}
-		said, label, st.Passed = st.Open[i], pickLabels(st.Open)[i], 0
+		said, st.Passed = st.Open[i], 0
 		step := chatStep{Choice: i + 1, Text: said}
 		if slices.Index(st.Open, said) < i || slices.Contains(st.Open[i+1:], said) {
 			step.Of = len(st.Open)
@@ -589,7 +586,7 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 		t.Lines = append(t.Lines, "["+st.Day+"]")
 	}
 	st.Open, st.Ask, st.Mark, st.Dawn = nil, "", "", ""
-	sites, err := e.read(st, &t, said, label)
+	sites, err := e.read(st, &t)
 	if err != nil {
 		return Turn{}, nil, err
 	}
@@ -638,9 +635,8 @@ func (e *ChatEngine) markID(label string) string {
 }
 
 // read reads st's lines into t up to a wait, a question, choices, a
-// checkpoint or the end. said is the choice just taken, label what its
-// button says; the choice's own line, if it is the next, was posted with it (reply).
-func (e *ChatEngine) read(st *chatState, t *Turn, said, label string) (sites []string, err error) {
+// checkpoint or the end.
+func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 	t.Place = EngineGo
 	add := func(text string) int {
 		t.Lines = append(t.Lines, text)
@@ -666,22 +662,12 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said, label string) (sites []s
 					t.Pictures = put(t.Pictures, add(labels[i]), file)
 				}
 				t.Choices = append(t.Choices, Link{Text: labels[i], Target: EngineChoice(i), Choice: true,
-					Reply: e.reply(st, i, Link{Text: labels[i], Reply: shown(c.Reply)})})
+					Reply: Link{Text: labels[i], Reply: shown(c.Reply)}.Said()})
 			}
 			return st.script.Offered(), nil
 		}
 		line = shown(line)
 		ev := readChat(line, func(n string) bool { return e.speaks(n) || st.inChat(n) }, e.chats...)
-		if said != "" {
-			_, own := ownLine(ev, label)
-			if file, _, ok := pickOf(said); ok && ev.kind == "picture" && ev.who == chatMe && ev.file == file {
-				own = true
-			}
-			said = ""
-			if own {
-				continue
-			}
-		}
 		st.Clock += int(ev.wait / time.Second)
 		switch ev.kind {
 		case "say", "picture", "voice", "video", "location":
@@ -894,22 +880,19 @@ func (e *ChatEngine) message(st *chatState, t *Turn, ev chatEvent, add func(stri
 	if ev.kind == "location" {
 		text = "📍 " + text
 	}
-	if who != "" && who != chatMe {
+	if who != "" {
 		st.Last, st.Told = who, false
 	}
 	named := func(text string) string {
-		if who != "" && who != chatMe {
+		if who != "" {
 			text = strings.TrimSpace("**" + who + ":** " + text)
 		}
-		if st.Groups[st.Chat] != nil && len(e.chats) > 1 && who != "" && who != chatMe {
+		if st.Groups[st.Chat] != nil && len(e.chats) > 1 && who != "" {
 			text = "[" + st.Chat + "] " + text
 		}
 		return text
 	}
 	i := add(named(text))
-	if who == chatMe {
-		t.Player = put(t.Player, i, true)
-	}
 	if ev.file == "" {
 		return
 	}
@@ -937,41 +920,6 @@ func put[T any](m map[int]T, i int, v T) map[int]T {
 	}
 	m[i] = v
 	return m
-}
-
-// reply is what the reader says on taking choice i, text: the story's
-// next line, if it is their own and has the choice's text in it; else
-// the text.
-func (e *ChatEngine) reply(st *chatState, i int, l Link) string {
-	s := st.script.Clone()
-	if s.Choose(i) == nil {
-		if line, ok, err := s.Next(); ok && err == nil {
-			if r, own := ownLine(readChat(shown(line), e.speaks), l.Text); own {
-				return r
-			}
-		}
-	}
-	return l.Said()
-}
-
-// ownLine is the line ev, the first after choice text is taken, if it is
-// the reader's saying of it: a "Me:" line with the text in it.
-func ownLine(ev chatEvent, text string) (string, bool) {
-	if ev.kind != "say" || ev.who != chatMe {
-		return "", false
-	}
-	said, words := chatWords(ev.text), chatWords(text)
-	if words == "  " { // no letters: an emoji, say
-		return ev.text, strings.Contains(ev.text, strings.TrimSpace(text))
-	}
-	return ev.text, strings.Contains(said, words)
-}
-
-// chatWords is the words of t, in lower case, a space around each.
-func chatWords(t string) string {
-	return " " + strings.Join(strings.FieldsFunc(strings.ToLower(t), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r)
-	}), " ") + " "
 }
 
 // Carry is Engine's.

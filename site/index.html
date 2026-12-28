@@ -89,7 +89,7 @@ td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-c
 <div>
 <h1>Write stories told in chat messages</h1>
 <p class="lead">You write plain text. campfire engine plays it as a chat, with choices, pictures, sounds and waits that take real time. <!-- library -->Publish it here and send the link: anyone can play it, on any phone or computer. <!-- /library --><!-- alone -->It runs in any browser, or as an Android app. <!-- /alone -->Free and open source.</p>
-<div class="btns"><a class="btn" href="#start">Write your first story</a><!-- library --><a class="btn b" href="publish/">Publish your story</a><!-- /library --></div>
+<div class="btns"><a class="btn" href="#start">Write your first story</a></div>
 </div>
 <div>
 <div class="phone"><iframe src="starter/" title="The starter story, playing in campfire engine"></iframe>
@@ -112,12 +112,11 @@ Alice: <b>[picture base-camp.png: Count the tents.]</b>
 
 <i>:: Torch</i>
 <b>[set has_torch]</b>
-Me: Found it, in my left boot.
-Alice: Good. There are four. We brought three.
+Alice: In your left boot, as always. There are four. We brought three.
 <i>[[I'll go and look|Fourth tent]]</i>
 <i>[[I'm staying in here|Stay]]</i></pre>
 <dl>
-<div><dt>A name and a colon is a message</dt><dd><code>Me:</code> is the reader. Anyone else is a character.</dd></div>
+<div><dt>A name and a colon is a message</dt><dd>Each character has their own name. What the reader says are the choices they tap.</dd></div>
 <div><dt>Single brackets do something</dt><dd>They open a chat, show a picture, wait, remember a fact or end the story.</dd></div>
 <div><dt>Double brackets are a choice</dt><dd><code>[[I'll find my torch|Torch]]</code> shows the words before the bar and goes to the part named <code>Torch</code>.</dd></div>
 <div><dt>Two colons start a new part</dt><dd>Twine calls it a passage and shows each one as a box on a map.</dd></div>
@@ -166,7 +165,7 @@ Alice: Good. There are four. We brought three.
 <tr><td><code>[set trust + 1]</code></td><td>Remembers or counts something</td></tr>
 <tr><td><code>[if trust &gt; 2]</code> … <code>[else]</code> … <code>[end if]</code></td><td>Lines shown only sometimes</td></tr>
 <tr><td><code>[ask name What's your name?]</code></td><td>An answer the reader types</td></tr>
-<tr><td><code>[ending The hedgehog: You let it stay.]</code></td><td>Ends the story. The reader can go back and find the others</td></tr>
+<tr><td><code>[ending You gave terrible advice and your partner died.]</code></td><td>Ends the story. The reader can go back and find the others</td></tr>
 </table>
 <p style="margin-top:22px"><a href="https://github.com/robdevops/storyengine/blob/main/docs/FORMAT.md#the-chat-format">Every line and setting</a></p>
 </section>

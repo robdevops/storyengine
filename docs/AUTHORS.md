@@ -54,12 +54,15 @@ Alice: [picture base-camp.png: Count the tents.]
 [[I'll find my torch|Torch]]
 ```
 
-- `Alice: …` is a message from Alice, and `Me: …` one from the reader.
+- `Alice: …` is a message from Alice. The reader's own messages are the
+  choices they tap.
 - A line in **single** square brackets does something: opens a chat, shows
   a picture, waits, ends the story.
 - A line in **double** square brackets is a choice. `[[There are four]]`
   leads to the passage of that name; `[[I'll find my torch|Torch]]` leads to
-  `Torch`. In Twine, a new choice makes its passage by itself.
+  `Torch`. In Twine, a new choice makes its passage by itself. A choice
+  with words of its own is a button even when it is the only one; a lone
+  `[[Torch]]` goes straight on to `Torch`.
 
 The first line of a story is `[chat Alice]` or, for a group,
 `[group Neighbours: Alice, Bob]`.
@@ -71,21 +74,21 @@ The starter's walk to the fourth tent differs by what the reader did before:
 ```
 :: Torch
 [set has_torch]
-Me: Found it, in my left boot.
+Alice: In your left boot, as always.
 ```
 
 ```
 :: Fourth tent
 [wait 5m]
 [if has_torch]
-Me: Nobody. But the sleeping bag is warm.
+[[Nobody. But the sleeping bag is warm|Empty tent]]
 [else]
-Me: What? It's pitch dark without my torch.
+[[What? It's pitch dark in here|Too dark]]
 [end if]
 ```
 
 `[set has_torch]` remembers; the name is yours to pick, with no spaces. Each
-of these lines stands alone, and each `[if …]` ends with `[end if]`. Choices
+of these lines stands alone, and each `[if …]` ends with `[end if]`. Messages
 can be in there too. To count instead, `[set trust + 1]` and
 `[if trust > 2]`. The rest is in
 [If: lines shown only sometimes](FORMAT.md#if-lines-shown-only-sometimes).
@@ -148,19 +151,24 @@ Alice: Count the tents.
 
 == torch
 ~ has_torch = true
-Me: Found it, in my left boot.
+Alice: In your left boot, as always.
 -> fourth_tent
 
 == fourth_tent
 Alice: We brought three. Go and look.
 [wait 5m]
 { has_torch:
-    Me: Nobody. But the sleeping bag is warm.
-    [ending Still warm]
+    * [Nobody. But the sleeping bag is warm] -> empty_tent
 - else:
-    Me: It's pitch dark without my torch.
-    [ending In the dark]
+    * [What? It's pitch dark in here] -> too_dark
 }
+
+== empty_tent
+[ending Still warm]
+-> END
+
+== too_dark
+[ending In the dark]
 -> END
 ```
 

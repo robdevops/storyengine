@@ -144,7 +144,6 @@ func TestChatLines(t *testing.T) {
 		"[Garden keepers] **Bob:** 📍 North gate",
 		"[Garden keepers] **Bob:** That’s where I left it. On the hook.",
 		"Did you have the key?",
-		"🔑🤷",
 		"[Garden keepers] **Alice:** Then who took it?",
 		"**Bob:** Between us, it’s the wind. It’s always the wind.",
 		"**Bob:** Should I come over anyway?",
@@ -188,7 +187,7 @@ func TestChatLines(t *testing.T) {
 	if !slices.Equal(pictures, []string{"greenhouse-lit.png", "hedgehog.png"}) || !slices.Equal(clips, []string{"rustle.mp3", "steps.mp3"}) {
 		t.Errorf("pictures %q, clips %q", pictures, clips)
 	}
-	if !slices.Contains(replies, "Not me. I gave it back in spring.") || !slices.Contains(replies, "Wait for Bob") {
+	if !slices.Contains(replies, "Not me") || !slices.Contains(replies, "Wait for Bob") {
 		t.Errorf("replies %q", replies)
 	}
 }
@@ -201,8 +200,7 @@ func TestReadChat(t *testing.T) {
 	}{
 		{"Alice: Hello: you", chatEvent{kind: "say", who: "Alice", text: "Hello: you"}},
 		{"Zoë: Hi", chatEvent{kind: "say", who: "Zoë", text: "Hi"}},
-		{"Me: Hi", chatEvent{kind: "say", who: "Me", text: "Hi"}},
-		{"Me:Hi", chatEvent{kind: "say", who: "Me", text: "Hi"}},
+		{"Me: Hi", chatEvent{kind: "say", text: "Me: Hi"}}, // no one of the story's
 		{"Alice:[picture gate.png]", chatEvent{kind: "picture", who: "Alice", file: "gate.png"}},
 		{"Alice:", chatEvent{kind: "say", who: "Alice"}},
 		{"Note:", chatEvent{kind: "say", text: "Note:"}},
@@ -216,7 +214,7 @@ func TestReadChat(t *testing.T) {
 		{"[picture gate.png]", chatEvent{kind: "picture", file: "gate.png"}},
 		{"Bob: [voice steps.mp3]", chatEvent{kind: "voice", who: "Bob", file: "steps.mp3"}},
 		{"Bob: [video fox.mp4: Cute]", chatEvent{kind: "video", who: "Bob", file: "fox.mp4", text: "Cute"}},
-		{"Me: [location North gate]", chatEvent{kind: "location", who: "Me", text: "North gate"}},
+		{"Bob: [location North gate]", chatEvent{kind: "location", who: "Bob", text: "North gate"}},
 		{"[chat Alice]", chatEvent{kind: "chat", text: "Alice"}},
 		{"[group Garden keepers: Alice, Bob]", chatEvent{kind: "group", text: "Garden keepers", people: []string{"Alice", "Bob"}}},
 		{"[group Garden keepers]", chatEvent{kind: "group", text: "Garden keepers"}},
@@ -358,10 +356,10 @@ func TestChatSkipDelays(t *testing.T) {
 }
 
 func TestChatOneChatHasNoGroupName(t *testing.T) {
-	st := chatOf(t, ":: Start\n[group Friends: Alice, Bob]\nAlice: Hi.\nBob: Hi.\n[Bob left]\nMe: Hi both.\n")
+	st := chatOf(t, ":: Start\n[group Friends: Alice, Bob]\nAlice: Hi.\nBob: Hi.\n[Bob left]\n")
 	turns := chatWalk(t, st, "")
-	if got := chatLines(turns); !slices.Equal(got, []string{"**Alice:** Hi.", "**Bob:** Hi.", "[Bob left]", "Hi both."}) || !turns[0].Player[3] {
-		t.Errorf("lines %q, player %v", got, turns[0].Player)
+	if got := chatLines(turns); !slices.Equal(got, []string{"**Alice:** Hi.", "**Bob:** Hi.", "[Bob left]"}) {
+		t.Errorf("lines %q", got)
 	}
 }
 
@@ -441,7 +439,7 @@ func TestChatSaves(t *testing.T) {
 	again, _ := ParseOwn(strings.NewReader(src), "x")
 	edited, _ := ParseOwn(strings.NewReader(strings.Replace(strings.Replace(src, "Alice: Are you awake?", "[wait 1s]\nAlice: Are you still awake?", 1),
 		"[[Not me|nokey]]", "[[Not me!|nokey]]", 1)), "x")
-	short, _ := ParseOwn(strings.NewReader(strings.Replace(src, "[[I’ve still got it|key]]\n", "", 1)), "x")
+	short, _ := ParseOwn(strings.NewReader(strings.Replace(src, "[[Not me|nokey]]\n[[I’ve still got it|key]]", "[[key]]", 1)), "x")
 	turns := chatWalk(t, st, "Prickle", 0, 0, 0, 1)
 	vars := Vars{}
 	for i, turn := range turns[:len(turns)-1] {
@@ -748,28 +746,26 @@ Alice: Now?
 }
 
 // A choice that is a picture is shown before the choices, under what its
-// button says, and isn't shown again once taken.
+// button says.
 func TestChatPictureChoices(t *testing.T) {
 	st := chatOf(t, `:: Start
 [chat Alice]
 Alice: Pick a spot.
 [[picture gate.png|Gate]]
 [[picture path/oak tree.JPG|Oak]]
-[[picture shed.png: Our shed|Shed]]
+[[picture shed.png: Our shed^Our shed. It has a roof.|Shed]]
 [[Neither|Out]]
 
 :: Gate
-Me: [picture gate.png]
 Alice: The gate.
 [[picture lamp.png|Out]]
 [[Leave|Out]]
 
 :: Oak
-Me: [picture other.png]
+Alice: [picture other.png]
 [ending Oak]
 
 :: Shed
-Me: Our shed. It has a roof.
 [ending Shed]
 
 :: Out
@@ -792,14 +788,11 @@ Me: Our shed. It has a roof.
 		t.Errorf("after: %q", next.Lines)
 	}
 	if turns = chatWalk(t, st, "", 1); len(turns[1].Pictures) != 1 {
-		t.Errorf("another picture of the reader's: %+v", turns[1].Result)
-	}
-	if turns = chatWalk(t, st, "", 2); len(turns[1].Lines) != 0 {
-		t.Errorf("the line said on the choice: %q", turns[1].Lines)
+		t.Errorf("the picture after a choice: %+v", turns[1].Result)
 	}
 	e := st.Engine.(*ChatEngine)
 	e.Media = func(_, file string) string { return map[string]string{"shed.png": "gone"}[file] }
-	if pics, _ := e.Assets(); !slices.Equal(pics, []string{"gate.png", "other.png", "path/oak tree.JPG", "shed.png", "lamp.png"}) {
+	if pics, _ := e.Assets(); !slices.Equal(pics, []string{"other.png", "gate.png", "path/oak tree.JPG", "shed.png", "lamp.png"}) {
 		t.Errorf("files %q", pics)
 	}
 	if got := e.Check(false); len(got) != 1 || !strings.Contains(got[0], "shed.png: gone") {
@@ -810,13 +803,13 @@ Me: Our shed. It has a roof.
 // A voice message's words are its line, beside its clip; Twee's own
 // <<img>> and <<audio>> are nothing in a chat story, as check says.
 func TestChatFiles(t *testing.T) {
-	st := chatOf(t, ":: Start\n[group Gate: Alice, Bob]\nBob: [picture gate.png: Look: there!]\n[voice far steps.mp3: I hear &amp; see]\nMe: [voice mine.mp3]\n[ending Done]\n")
+	st := chatOf(t, ":: Start\n[group Gate: Alice, Bob]\nBob: [picture gate.png: Look: there!]\n[voice far steps.mp3: I hear &amp; see]\nAlice: [voice mine.mp3]\n[ending Done]\n")
 	turn, err := st.Engine.Step(nil, EngineStart, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(turn.Lines, []string{"**Bob:** Look: there!", "**Bob:** I hear & see", ""}) || turn.Pictures[0] != "gate.png" || turn.Audio[1] != "far steps.mp3" || turn.Audio[2] != "mine.mp3" || !turn.Player[2] ||
-		turn.Without[1] != "" || turn.Without[2] != "[voice message]" {
+	if !slices.Equal(turn.Lines, []string{"**Bob:** Look: there!", "**Bob:** I hear & see", "**Alice:**"}) || turn.Pictures[0] != "gate.png" || turn.Audio[1] != "far steps.mp3" || turn.Audio[2] != "mine.mp3" ||
+		turn.Without[1] != "" || turn.Without[2] != "**Alice:** [voice message]" {
 		t.Errorf("lines %q, pictures %v, clips %v, without %v", turn.Lines, turn.Pictures, turn.Audio, turn.Without)
 	}
 	st = chatOf(t, ":: Start\n[chat Alice]\nAlice: Hi.<<img gate.png>>\n<<audio steps.mp3>>\n[ending Done]\n")
@@ -833,5 +826,25 @@ func TestChatFiles(t *testing.T) {
 	code, words := ChatCode("Bob: [voice steps.mp3: I can hear steps]")
 	if other, _ := ChatCode("Bob: [voice steps.mp3: Schritte]"); !words || code != other || !strings.Contains(code, "steps.mp3") {
 		t.Errorf("code %q, words %v", code, words)
+	}
+}
+
+// A link that is a passage's only one is a button if it has words of its
+// own, the reader's, and is followed at once if not; a line for "Me" is
+// text, and check says what to write instead.
+func TestChatOneReply(t *testing.T) {
+	st := chatOf(t, ":: Start\n[chat Alice]\nAlice: Any luck?\n[[Found it.|Torch]]\n\n:: Torch\nAlice: Good.\n[[Tent]]\n\n:: Tent\nMe: Hm.\n[set key]\n[if key]\n[[Go in^I'm going in.|Two]]\n[else]\n[[Wait|Two]]\n[end if]\n\n:: Two\n[ending Done]\n")
+	turns := chatWalk(t, st, "", 0, 0)
+	if len(turns) != 3 || len(turns[0].Choices) != 1 || turns[0].Choices[0].Said() != "Found it." ||
+		!slices.Equal(turns[1].Lines, []string{"**Alice:** Good.", "**Alice:** Me: Hm."}) || len(turns[1].Choices) != 1 || turns[1].Choices[0].Said() != "I'm going in." || !turns[2].End {
+		t.Errorf("turns %+v", turns)
+	}
+	if n := len(st.Engine.Sites()); n != 2 {
+		t.Errorf("%d places with a choice", n)
+	}
+	if got := Check(st); !slices.ContainsFunc(got, func(l string) bool {
+		return strings.Contains(l, "\"Me\" is no one who can speak (1 time)") && strings.Contains(l, "[[Found it.|Torch]]")
+	}) {
+		t.Errorf("check %q", got)
 	}
 }
