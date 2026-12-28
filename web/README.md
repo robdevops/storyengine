@@ -49,7 +49,13 @@ and `icon-512.png` beside it; without them nothing changes.
   installed. Chrome and Safari decide without a question, more readily for
   an installed app; Firefox asks the reader, once. Clearing the site's data
   still deletes them.
-- Notifications still need the app to be open, if only in the background.
+- **Notifications while it is closed** come only at
+  <https://campfires.ink/play/>, whose `sw.js` has a server to wake it. When
+  the player is hidden or closed, what is to come is kept on the device, and
+  the server is given only the browser's push address and the times. Its push
+  is empty: the words come from the device. Back in the player, the rest is
+  called off. On an iPhone it takes the installed app and iOS 16.4 or later.
+  Elsewhere the player has to be open, if only in the background.
 
 A page that opens on its own `story.zip`, one made in Twine and the Android
 app use none of this.
@@ -329,7 +335,8 @@ the app's times, day or night.
 - A phone pauses a page soon after another app is opened (Android 14 and
   later can do so after 10 seconds), and a paused page notifies of nothing. In a
   chat story a toast says so when the reader is back. The mobile app
-  isn't affected: it hands its notifications to the phone ahead of time.
+  isn't affected: it hands its notifications to the phone ahead of time. Nor
+  is the player at campfires.ink, where they are pushed (see *Install it*).
 
 ## Music
 
@@ -1838,7 +1845,8 @@ and drawn with the same code, with these differences.
   in the apps that read Twee, so a line opening with `//italic//` markup
   is dropped too.
 
-- Notifications only while the page is open: a closed page shows none
+- Notifications only while the page is open, except at campfires.ink (see
+  *Install it*): a closed page shows none
   (waits keep counting, and the lines are there when it is reopened),
   so a scene-engine game's reminders after an ending, days apart in the
   app, come only while the page stays open in the background.

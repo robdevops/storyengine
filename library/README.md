@@ -17,6 +17,11 @@ their page asks for the reader's age first, once in each browser.
 On a computer or tablet a story is shown in a phone (`web/phone.html`), on a
 phone it fills the screen.
 
+It also wakes the player at `campfires.ink/play/` for notifications while it
+is closed (`/api/push`). It keeps the push address the reader's browser made up
+and the times to push at, until the last of them, and pushes nothing but the
+wake-up: which story it is, and what comes, stay on the reader's device.
+
 There are no accounts. The author's browser makes a key file, and every
 request is signed with it: whoever holds the key that published a story can
 change or delete it. The owner's page is the same with the owner's key.
@@ -58,6 +63,7 @@ npx wrangler r2 bucket create campfire-stories
 npx wrangler d1 create campfire-stories       # its id goes into wrangler.jsonc
 npx wrangler d1 execute campfire-stories --remote --file schema.sql
 npx wrangler secret put SALT                  # 32 or more random characters
+node -e 'crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign"]).then(async k=>console.log(JSON.stringify(await crypto.subtle.exportKey("jwk",k.privateKey))))' | npx wrangler secret put PUSH_KEY  # signs the pushes; a new one ends every reader's subscription
 npx wrangler secret put ADMIN_KEY             # the mark that stories/admin/ shows for the owner's key file
 npm run deploy
 ```

@@ -104,7 +104,8 @@ function build(out, base, library) {
     if (story) put(name + "/story.zip", zipOf(path.join(ROOT, story)));
   }
   // what makes play/ an app that can be installed, and opens without a connection (keepPage in the player)
-  for (const f of ["sw.js", "player.webmanifest", "icon-192.png", "icon-512.png"]) put("play/" + f, fs.readFileSync(path.join(ROOT, "web", f)));
+  put("play/sw.js", fs.readFileSync(path.join(ROOT, "web/sw.js"), "utf8").replace('const PUSH = ""', `const PUSH = ${JSON.stringify(library && library + "/api/push")}`));
+  for (const f of ["player.webmanifest", "icon-192.png", "icon-512.png"]) put("play/" + f, fs.readFileSync(path.join(ROOT, "web", f)));
   put("campfire.js", format(whole));
 }
 

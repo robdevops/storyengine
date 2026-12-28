@@ -14081,7 +14081,7 @@ function updateDock(seq, k, now) {
    reminder, which takes its place. The setting is the app's own (its notification settings, see
    skdRoles), else the player's menu's, per game. Only while the page is open. */
 const APP = window.STORY_APP; // in the mobile app (mobile/app.js): its notifications, saves and default story
-const NT = { open: null, here: null, worker: null, tap: null, warned: false, asked: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0, away: 0, slept: false };
+const NT = { open: null, here: null, worker: null, push: false, armed: false, tap: null, warned: false, asked: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0, away: 0, slept: false };
 /* [GAMES */
 // whether the app's settings have a row for its notifications: once they are read (skdRoles), the
 // "notify" role; before, whether their code names notifications at all
@@ -14194,11 +14194,20 @@ async function keepPage() {
   let w;
   try { w = await navigator.serviceWorker.register("sw.js"); } catch (e) { return; } // (no such file here)
   NT.worker = w;
-  navigator.serviceWorker.addEventListener("message", (e) => { if (e.data !== "campfire tap") return; const open = NT.tap; NT.tap = null; if (open) open(); });
+  navigator.serviceWorker.addEventListener("message", (e) => { if (!e.data || e.data.campfire !== "tap") return; const open = NT.tap; NT.tap = null; if (open) open(); else if (e.data.chat && G.started) gameGo(e.data.chat); });
+  navigator.serviceWorker.ready.then((r) => { const c = new MessageChannel(); c.port1.onmessage = (e) => { NT.push = e.data === true; notifyBack(); }; r.active.postMessage({ campfire: "push" }, [c.port2]); });
   for (const [rel, href] of [["manifest", "player.webmanifest"], ["apple-touch-icon", "icon-192.png"]]) { const l = el("link"); l.rel = rel; l.href = href; document.head.appendChild(l); }
   const here = location.origin + location.pathname;
   try { const c = await caches.open("campfire-page"); if (!(await c.match(here))) await c.add(here); } catch (e) { /* no room, or no network */ }
 }
+// Where sw.js can be woken by a push, it is given what is to come when the page is hidden, and shows that on time even
+// with the page closed or paused. Back on the screen, the rest is dropped.
+const workerTell = (what, o) => { const w = NT.worker && NT.worker.active; if (w) w.postMessage({ campfire: what, tag: "story-" + G.gameId, ...o }); };
+function notifyAway(list) {
+  if (!NT.push || !list.length || !("Notification" in window) || Notification.permission !== "granted") return;
+  NT.armed = true; NT.open = NT.here = NT.tap = null; workerTell("ahead", { page: location.href, icon: notifyIcon(), list });
+}
+function notifyBack() { NT.armed = false; if (NT.push && G.started && !document.hidden) workerTell("here"); }
 // Asks the browser not to clear stories and progress when it runs short of room. Chrome and Safari decide by themselves;
 // Firefox asks the reader, so once only.
 function keepSaves() {
@@ -14220,6 +14229,7 @@ function notifyLines(items, reminder, open) {
   if ((NT.open && NT.here === null && !reminder) || !items.length || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   const mode = notifyMode();
   if (mode === 'off') return;
+  if (NT.armed) { workerTell("due"); return; }
   items = items.map(notifyNote).filter((x) => x.body);
   if (!items.length) return;
   const last = items[items.length - 1], sep = mode === 'separate', num = sep ? 1 : Math.min(items.length, 5); // (the apps count the four it lists and the new one)
@@ -23167,7 +23177,11 @@ document.addEventListener('visibilitychange', () => {
   if (E && $('#start').hidden) refresh();
 });
 
-if (APP) document.addEventListener("visibilitychange", () => { if (!document.hidden) return; let l = []; try { l = gameAhead(); } catch (e) { console.error(e); } if (l.length || $("#start").hidden) APP.ahead(l.map((x) => ({ ...x, loud: chimes() })), NT.here !== null); });
+if (APP || "serviceWorker" in navigator) document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) { notifyBack(); return; } if (!APP && !NT.push) return;
+  let l = []; try { l = gameAhead().map((x) => ({ ...x, loud: chimes() })); } catch (e) { console.error(e); }
+  if (!APP) notifyAway(l); else if (l.length || $("#start").hidden) APP.ahead(l, NT.here !== null);
+});
 
 // The app's back button (mobile/app.js): closes what is on top, or goes back; false if there is nothing to.
 function appBack() {
@@ -23210,7 +23224,7 @@ STORY-ONLY] */
   if (files && files.size) {
     $('#start').hidden = false;
     startMsg('Opening the stored game files …');
-    try { await startGame(files, true); keepSaves(); return; }
+    try { await startGame(files, true); keepSaves(); notifyBack(); return; }
     catch (e) { showStart(e.message + '\n\nDrop the game files again.', true); return; }
   }
   showStart('');

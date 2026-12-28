@@ -1,5 +1,5 @@
 {
-  // The stories library (library/README.md). ADMIN_KEY and SALT are secrets, set with "wrangler secret put".
+  // The stories library (library/README.md). ADMIN_KEY, SALT and PUSH_KEY are secrets, set with "wrangler secret put".
   "name": "campfire-stories",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
@@ -8,6 +8,8 @@
   "build": { "command": "node build.js" },
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "campfire-stories" }],
   "d1_databases": [{ "binding": "DB", "database_name": "campfire-stories", "database_id": "9863cfc8-0f36-43db-8bf2-456191328f9d" }],
+  "durable_objects": { "bindings": [{ "name": "BELLS", "class_name": "Bell" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Bell"] }],
   "triggers": { "crons": ["17 16 * * *"] },
   "vars": { "SITE": "https://campfires.ink" },
   "observability": { "enabled": false }

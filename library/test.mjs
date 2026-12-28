@@ -19,7 +19,8 @@ async function open(extra = {}) {
     modules: [{ type: "ESModule", path: path.join(HERE, "worker.js"), contents: read("worker.js") }, { type: "ESModule", path: path.join(HERE, "out/page.js"), contents: read("out/page.js") },
       { type: "Data", path: path.join(HERE, "out/player.bin"), contents: fs.readFileSync(path.join(HERE, "out/player.bin")) }], modulesRoot: HERE,
     compatibilityDate: "2026-12-01", d1Databases: ["DB"], r2Buckets: ["FILES"],
-    bindings: { SITE: "https://site.test", SALT: "0123456789abcdef0123456789abcdef", ADMIN_KEY: await library.fingerprint(owner), ...extra },
+    durableObjects: { BELLS: { className: "Bell", useSQLite: true } }, outboundService: extra.outside || (() => new Response(null, { status: 500 })),
+    bindings: { SITE: "https://site.test", SALT: "0123456789abcdef0123456789abcdef", ADMIN_KEY: await library.fingerprint(owner), ...extra.vars },
   }));
   const db = await mf.getD1Database("DB"), files = await mf.getR2Bucket("FILES");
   for (const q of read("schema.sql").replace(/--.*$/gm, "").split(";")) if (q.trim()) await db.prepare(q).run();
@@ -175,7 +176,7 @@ test("genre, tags, and stories for adults", async (t) => {
 });
 
 test("the daily cleaning", async (t) => {
-  const L = await open({ SWEEP_ALL: "yes" }); t.after(() => L.mf.dispose());
+  const L = await open({ vars: { SWEEP_ALL: "yes" } }); t.after(() => L.mf.dispose());
   await library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", genre: "drama", sha: "a".repeat(64), size: 100 });
   const { id } = await library.publish(AT, bob, story());
   await L.db.prepare("UPDATE uploads SET signed = signed - 99999999").run(); await L.db.prepare("UPDATE stories SET made = made - 99999999").run();
@@ -185,8 +186,37 @@ test("the daily cleaning", async (t) => {
   assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM uploads").first()).n, 0);
 });
 
+test("pushes at the times asked for", async (t) => {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]), rung = []; let status = 201;
+  const outside = async (req) => { rung.push({ url: req.url, h: Object.fromEntries(req.headers), size: (await req.arrayBuffer()).byteLength }); return new Response(null, { status }); };
+  const L = await open({ outside, vars: { PUSH_KEY: JSON.stringify(await crypto.subtle.exportKey("jwk", pair.privateKey)) } }); t.after(() => L.mf.dispose());
+  const to = "https://fcm.googleapis.com/fcm/send/abc", nap = (ms) => new Promise((d) => setTimeout(d, ms));
+  const ask = async (o, origin = "https://site.test") => (await L.go(`${AT}/api/push`, { method: "POST", body: JSON.stringify(o), headers: { origin } })).status;
+  const { key } = await (await L.go(`${AT}/api/push`)).json(); assert.equal(Buffer.from(key, "base64url").length, 65);
+  assert.equal(await ask({ to, wait: [600, 100] }), 200); await nap(1500); assert.equal(rung.length, 2);
+  const { url, h, size } = rung[0], [, jwt, k] = /^vapid t=([^,]+), k=(.+)$/.exec(h.authorization), [a, b, c] = jwt.split("."), claims = JSON.parse(Buffer.from(b, "base64url"));
+  assert.equal(url, to); assert.equal(size, 0); assert.equal(k, key); assert.equal(h.ttl, "86400"); assert.equal(claims.aud, "https://fcm.googleapis.com"); assert.equal(claims.sub, "https://site.test"); assert.ok(claims.exp > Date.now() / 1000 && claims.exp < Date.now() / 1000 + 86400);
+  assert.ok(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pair.publicKey, Buffer.from(c, "base64url"), enc.encode(a + "." + b)));
+  // taken back, or asked for anew: the last word counts
+  await ask({ to, wait: [400] }); await ask({ to, wait: [] }); await nap(900); assert.equal(rung.length, 2);
+  await ask({ to, wait: [300] }); await ask({ to, wait: [500] }); await nap(1200); assert.equal(rung.length, 3);
+  // an address that is gone isn't rung again; a service in trouble is
+  status = 410; await ask({ to, wait: [100, 700] }); await nap(1500); assert.equal(rung.length, 4);
+  status = 503; await ask({ to, wait: [100] }); await nap(1000); status = 201; await nap(4000); assert.ok(rung.length >= 6, String(rung.length));
+  for (const bad of ["http://fcm.googleapis.com/x", "https://example.com/", "https://fcm.googleapis.com.example.com/", "https://fcm.googleapis.com:8443/", "https://a@fcm.googleapis.com/", "", 1]) assert.equal(await ask({ to: bad, wait: [1] }), 400, String(bad));
+  const long = Array(21).fill(5);
+  for (const wait of [null, ["soon"], [-5], [1e12], long]) assert.equal(await ask({ to, wait }), 400);
+  assert.equal(await ask(null), 400);
+  assert.equal(await ask({ to, wait: [1] }, "https://elsewhere.test"), 403);
+});
+
+test("no key, no notifications", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  assert.equal((await L.go(`${AT}/api/push`)).status, 404);
+});
+
 test("no secret, no library", async (t) => {
-  const L = await open({ SALT: "" }); t.after(() => L.mf.dispose());
+  const L = await open({ vars: { SALT: "" } }); t.after(() => L.mf.dispose());
   await assert.rejects(library.publish(AT, alice, story()), says(/set up/));
 });
 

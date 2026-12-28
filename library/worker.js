@@ -9,6 +9,7 @@
      PUT  /api/upload/ID   its zip, whose SHA-256 was in what was signed
      POST /api/author      an author's own: "mine", "delete"
      POST /api/admin       the owner's page
+     POST /api/push        when to wake the player's service worker (web/sw.js), and GET for the key it needs
 
    There are no accounts. A signed request is {m, key, sign}: m is JSON as text, key the author's public key and sign
    its signature of m. Whoever holds the key that published a story can change it, and nobody else but the owner. */
@@ -16,7 +17,7 @@ import { BEFORE, HASHES, GENRES } from "./out/page.js";
 import REST from "./out/player.bin";
 
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
-const LIMITS = { publish: 10, author: 100, report: 10 }, EVERYONE = 100; // a day: from one address, and stories published in all
+const LIMITS = { publish: 10, author: 100, report: 10, push: 500 }, EVERYONE = 100; // a day: from one address, and stories published in all
 const PICTURES = 3e8; // all covers, in the database
 const HIDE = 3; // reports that hide a story the owner hasn't approved
 const REASONS = { copied: "It copies someone else's work", harm: "It is hateful, or harms someone", adult: "It is sexual or very violent, and not marked as adult", person: "It is about a real person", other: "Something else" };
@@ -258,6 +259,49 @@ async function read(req, env, ctx, url) {
   return new Response(readable, { headers: { ...SAFE, "x-frame-options": "SAMEORIGIN", "content-type": "text/html; charset=utf-8", "content-security-policy": PLAYER, "cache-control": "private, max-age=60" } });
 }
 
+// Notifications while the player is closed. A phone's browser gives an address to push to; it is kept here with the times
+// to push at, by an object of its own, and no longer than the last of them. The push is empty: what to show is on the phone.
+const PUSHERS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/, LONGEST = 40 * DAY;
+const b64url = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function pushKey(env) {
+  if (!env.PUSH_KEY) refuse(404, "There are no notifications here.");
+  const jwk = JSON.parse(env.PUSH_KEY), raw = (s) => unbase(s.replace(/-/g, "+").replace(/_/g, "/"));
+  return { jwk, key: b64url(new Uint8Array([4, ...raw(jwk.x), ...raw(jwk.y)])) };
+}
+async function push(req, env) {
+  if (req.method === "GET") return { key: pushKey(env).key };
+  if (req.headers.get("origin") !== env.SITE) refuse(403, "This is for the player at campfires.ink.");
+  let r; try { r = JSON.parse(await body(req, 5e3)); } catch (e) { if (e instanceof Refused) throw e; refuse(400, "This request is damaged."); }
+  const to = r && typeof r.to === "string" && URL.canParse(r.to) ? new URL(r.to) : null, now = Date.now();
+  if (!to || to.protocol !== "https:" || to.port || to.username || !PUSHERS.test(to.hostname)) refuse(400, "This isn't an address to push to.");
+  if (!Array.isArray(r.wait) || r.wait.length > 20 || !r.wait.every((x) => Number.isFinite(x) && x >= 0 && x <= LONGEST)) refuse(400, "This request is damaged.");
+  pushKey(env); if (r.wait.length) await countAddress(req, env, "push", LIMITS.push);
+  await env.BELLS.get(env.BELLS.idFromName(to.href)).fetch("https://bell/", { method: "POST", body: JSON.stringify({ to: to.href, at: r.wait.map((x) => Math.round(now + x)).sort((a, b) => a - b) }) });
+  return {};
+}
+// an empty push, signed as browsers' push services want it (RFC 8292)
+async function ring(env, to) {
+  const { jwk, key } = pushKey(env), part = (x) => b64url(enc.encode(JSON.stringify(x))), text = part({ typ: "JWT", alg: "ES256" }) + "." + part({ aud: new URL(to).origin, exp: Math.floor(Date.now() / 1000) + 36000, sub: env.SITE });
+  const sign = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, await crypto.subtle.importKey("jwk", { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, d: jwk.d }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]), enc.encode(text));
+  return (await fetch(to, { method: "POST", headers: { ttl: "86400", urgency: "high", topic: "campfire", authorization: `vapid t=${text}.${b64url(sign)}, k=${key}` } })).status;
+}
+export class Bell {
+  constructor(state, env) { this.store = state.storage; this.env = env; }
+  async fetch(req) {
+    const b = await req.json();
+    if (b.at.length) { await this.store.put("bell", b); await this.store.setAlarm(b.at[0]); } else await this.drop();
+    return new Response(null, { status: 204 });
+  }
+  async drop() { await this.store.deleteAlarm(); await this.store.deleteAll(); }
+  async alarm(how) {
+    const b = await this.store.get("bell"); if (!b) return;
+    const status = await ring(this.env, b.to), is = await this.store.get("bell"); if (!is || is.at[0] !== b.at[0]) return; // (changed meanwhile)
+    if ((status === 429 || status >= 500) && !(how && how.retryCount >= 4)) throw new Error("push: " + status); // (Cloudflare rings again, later each time)
+    const now = Date.now(), at = status < 300 || status === 429 || status >= 500 ? b.at.filter((x) => x > now) : []; // (any other answer: the address is no longer good)
+    if (at.length) { await this.store.put("bell", { to: b.to, at }); await this.store.setAlarm(at[0]); } else await this.drop();
+  }
+}
+
 const API = { "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };
 
 export default {
@@ -274,6 +318,7 @@ export default {
       }
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
       if (url.pathname === "/api/stories" && req.method === "GET") return await index(req, env, ctx);
+      if (url.pathname === "/api/push" && ["GET", "POST"].includes(req.method)) return json(200, await push(req, env));
       const up = /^\/api\/upload\/([A-Za-z0-9]{6,12})$/.exec(url.pathname);
       if (up && req.method === "PUT") { const done = upload(req, env, up[1]); ctx.waitUntil(done.catch(() => {})); return json(200, await done); } // (finished even if the author leaves)
       const [how, run] = (Object.hasOwn(API, url.pathname) && API[url.pathname]) || [];
