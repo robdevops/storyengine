@@ -3777,6 +3777,7 @@ function tweeTags(text, paired, chat, speakers) {
     if (paired.has(name) && (name === 'i' || name === 'em')) return "<" + (slash ? "/" : "") + "i>";
     if (!paired.has(name)) return chat ? t.replace("<", "&lt;") : t;
     const sl = slash ? "/" : ""; // a closing tag
+    if (chat && (name === 's' || name === 'strike' || name === 'del')) return "<" + sl + "s>";
     const speaker = !TWEE_HTML.has(name) ? "\x01" + sl + name + "\x02" : "";
     return speaker + "<" + sl + "b>";
   });
@@ -21016,6 +21017,33 @@ const CHATS = (() => {
   const cut = (s, by) => { const i = s.indexOf(by); return i < 0 ? [s, "", false] : [s.slice(0, i), s.slice(i + by.length), true]; };
   const shown = (t) => t.replace(/\t/g, " ").replace(/[\x00-\x1f\x7f-\x9f]/g, "");
 
+  // A chat story's text is styled in Markdown, by the bots' rules (story/chatstyle.go): **bold** or __bold__, *italics*
+  // or _italics_, ~~strike~~. styled is text as HTML, its plain parts through esc, and bare text without the marks.
+  const SPACED = /^[\p{L}\p{Nd}_]$/u, CLOSE_SET = /^[ーｰ\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]$/u;
+  const spaced = (c) => c !== undefined && SPACED.test(c) && !CLOSE_SET.test(c), blank = (c) => /^\s$/.test(c);
+  const runOf = (r, i) => { let n = 1; while (r[i + n] === r[i]) n++; return n; };
+  // r, a text's characters, with each styled span as wrap(mark, inner) has it and any other text as text(it)
+  function spans(r, wrap, text) {
+    let out = "", flat = ""; const flush = () => { out += text(flat); flat = ""; };
+    next: for (let i = 0; i < r.length;) {
+      for (const mark of ["**", "__", "~~", "*", "_"]) {
+        const c = mark[0], n = mark.length;
+        if (r[i] !== c || runOf(r, i) < n || i + n >= r.length || blank(r[i + n]) || spaced(r[i - 1])) continue;
+        for (let j = i + n, l; j < r.length; j += l) {
+          l = runOf(r, j);
+          if (r[j] === c && (l === n || (n === 2 && l === 3 && c !== "~")) && j > i + n && !blank(r[j - 1]) && !spaced(r[j + l])) {
+            flush(); out += wrap(mark, spans(r.slice(i + n, j + l - n), wrap, text)); i = j + l; continue next;
+          }
+        }
+      }
+      flat += r[i++];
+    }
+    flush(); return out;
+  }
+  const HAS_MARK = /[*_~]/;
+  const bare = (t) => (HAS_MARK.test(t) ? spans([...t], (m, s) => s, (s) => s) : t);
+  const styled = (t, esc) => (HAS_MARK.test(t) ? spans([...t], (m, s) => { const g = m === "~~" ? "s" : m === "**" || m === "__" ? "b" : "i"; return `<${g}>${s}</${g}>`; }, esc) : esc(t));
+
   const FACE = /^(.*\S)\s+(\S+\.(?:png|jpe?g))$/i; // whose a [profile] line is, and the picture after the name
   // A line, read, by who can speak and the chats there are: {k: a bracket line's word, or say, joined, left, status; who, text, file, name, people, wait, waits, clock}.
   function readLine(line, cast, chats = []) {
@@ -21063,7 +21091,7 @@ const CHATS = (() => {
   }
 
   /* a Twee story as a source of lines */
-  const html = (t) => codes(t.replace(/<\/?b>/g, "**").replace(/<\/?i>/g, "_"));
+  const html = (t) => codes(t.replace(/<\/?b>/g, "**").replace(/<\/?i>/g, "_").replace(/<\/?s>/g, "~~"));
   const codes = (t) => t.replace(/&(?:amp|lt|gt|quot|apos|nbsp|#[0-9]{1,7}|#x[0-9a-f]{1,6});/gi, (m) => {
     const n = inner(m).toLowerCase(), named = { amp: "&", lt: "<", gt: ">", quot: "\x22", apos: "\x27", nbsp: "\u00a0" }[n];
     if (named) return named;
@@ -21286,7 +21314,7 @@ const CHATS = (() => {
   // An ink line or choice with the tags paired in it and its character codes shown as a Twee one's are.
   const plain = (t) => {
     const paired = tweePaired(t);
-    return codes(t.replace(TWEE_TAG, (m, close, name) => { name = name.toLowerCase(); return name === "br" ? " " : name === "hr" ? "" : !paired.has(name) ? m : name === "i" || name === "em" ? "_" : "**"; }));
+    return codes(t.replace(TWEE_TAG, (m, close, name) => { name = name.toLowerCase(); return name === "br" ? " " : name === "hr" ? "" : !paired.has(name) ? m : name === "i" || name === "em" ? "_" : name === "s" || name === "strike" || name === "del" ? "~~" : "**"; }));
   };
   const single = (t) => t.replace(/[ \t]+/g, " ").trim();
   class InkRun {
@@ -21407,7 +21435,7 @@ const CHATS = (() => {
           if (!cs.length) { t.end = ""; return; }
           st.open = cs.map((c) => shown(c.text));
           const names = labels(st.open);
-          t.choices = cs.map((c, i) => ({ text: st.open[i], label: names[i], pic: pickOf(st.open[i]), reply: shown(c.reply) || names[i], own: !!c.reply }));
+          t.choices = cs.map((c, i) => ({ text: st.open[i], label: bare(names[i]), pic: pickOf(st.open[i]), reply: shown(c.reply) || names[i], own: !!c.reply }));
           return;
         }
         const e = readLine(shown(raw), (x) => this.speaks(x) || this.inChat(st, x), this.chats);
@@ -21813,7 +21841,7 @@ const CHATS = (() => {
     if (story) for (const [l, chat] of story.strays()) say("[" + l + "]", "is " + (chat ? "in the private chat with " + chat : "before any chat is open") + ", where nobody joins or leaves, so it is left out: that is for groups.");
     return out;
   }
-  return { stories, sniff, faults, Story, twee, ink, readLine, span, chatCode, cutLang, langCode, MAX_SKIP };
+  return { stories, sniff, faults, Story, twee, ink, readLine, styled, bare, span, chatCode, cutLang, langCode, MAX_SKIP };
 })();
 /* ---------- chat stories: the look, as a chat app ----------
    CHATLOOK draws any chats it is given (a chat story's, or a chat game's that has no screens of its own),
@@ -22133,7 +22161,8 @@ const CHATLOOK = (() => {
   const icon = (c, s) => (!c.group ? face(c.people[0] || c.title, s) : M.face(c.title) || c.people.length < 2 ? face(M.face(c.title) || !c.people.length ? c.title : c.people[0], s) : `<span class="kduo" style="--s:${s}px">${face(c.people[1], s * 0.66)}${face(c.people[0], s * 0.66)}</span>`);
   const who = (p, s) => `<button class="kwho" data-who="${esc(p)}" aria-label="${esc(word("profile", { name: p }))}">${face(p, s)}</button>`; // a picture that opens the profile
   const nameOf = (m) => (m.me ? word("you") : m.who);
-  const brief = (m) => ({ picture: m.text || word("picture"), video: m.text || word("video"), voice: (!UC.on && m.text) || word("voice"), location: word("locationAt", { place: m.text }) })[m.k] || m.text;
+  const plain = (t) => (UC.on || !t ? t : CHATS.bare(t)), rich = (t) => (UC.on || !t ? esc(t) : CHATS.styled(t, esc)); // (the marks of a chat story's text; a game's has its own)
+  const brief = (m) => plain({ picture: m.text || word("picture"), video: m.text || word("video"), voice: (!UC.on && m.text) || word("voice"), location: word("locationAt", { place: m.text }) }[m.k] || m.text);
   const askOf = (id) => M.asks.find((a) => a.chat === id);
   const chatOf = (id) => M.chats.find((c) => c.id === id);
   const unread = (id) => M.log(id).slice(M.read[id] || 0).filter((m) => (m.who && !m.me) || m.nudge).length; // (a reminder counts as a message)
@@ -22200,7 +22229,7 @@ const CHATLOOK = (() => {
   root.addEventListener("pointerdown", () => { held = true; }, true);
   for (const t of ["pointerup", "pointercancel", "blur"]) addEventListener(t, () => { held = false; if (late) setTimeout(() => { if (!held && late) { late = false; draw(); } }); }, true);
   const left = (w) => Math.min(1, Math.max(0, (Date.now() - w.from) / Math.max(1, w.until - w.from)));
-  const waitCard = (w) => `<div class="kwait">${M.countdown ? ring(left(w), 40) : w.who ? face(w.who, 40) : ring(0.25, 40)}<div><b>${esc(w.text)}</b>${M.countdown ? `<p>${esc(w.back || remain(w))}</p>` : ""}</div></div>`;
+  const waitCard = (w) => `<div class="kwait">${M.countdown ? ring(left(w), 40) : w.who ? face(w.who, 40) : ring(0.25, 40)}<div><b>${rich(w.text)}</b>${M.countdown ? `<p>${esc(w.back || remain(w))}</p>` : ""}</div></div>`;
   const remain = (w) => { const m = Math.ceil((w.until - Date.now()) / 60000); return m > 1 ? word("left", { time: m > 90 ? CHATWORDS.unit(Math.round(m / 60), "hour") : CHATWORDS.unit(m, "minute") }) : word("leftSoon"); };
   function drawRows() {
     if (hold()) return;
@@ -22239,17 +22268,17 @@ const CHATLOOK = (() => {
   function bubble(m, c, first) {
     const t = m.time ? `<time>${esc(m.time)}</time>` : "", at = `id="csm${m.id}" ${from(m)}`, who = first && m.who ? `<em class="${c.group && !m.me ? "" : "kow"}" style="--who:oklch(${dark ? "82%" : "46%"} .13 ${hue(m.who)})">${esc(nameOf(m))}</em>` : "";
     if (m.k === "picture" || m.k === "video") {
-      const u = M.url(m.file, m.k), cap = m.text ? `<span class="kcap">${esc(m.text)}${t}</span>` : t;
-      if (u) return `<button class="km pic" ${at} data-see="${m.id}" aria-label="${esc(word(m.k === "video" ? "openVideo" : "openPicture"))}${m.text ? ": " + esc(m.text) : ""}">${who}${m.k === "picture" ? `<img src="${esc(u)}" alt="">` : `<video src="${esc(u)}#t=0.1" preload="metadata" muted playsinline></video><span class="kpl">${chatIcon("play", 26)}</span>`}${cap}</button>`;
-      return `<div class="km" ${at}>${who}${esc(m.text || "[" + word(m.k) + "]")}${t}</div>`;
+      const u = M.url(m.file, m.k), cap = m.text ? `<span class="kcap">${rich(m.text)}${t}</span>` : t;
+      if (u) return `<button class="km pic" ${at} data-see="${m.id}" aria-label="${esc(word(m.k === "video" ? "openVideo" : "openPicture"))}${m.text ? ": " + esc(plain(m.text)) : ""}">${who}${m.k === "picture" ? `<img src="${esc(u)}" alt="">` : `<video src="${esc(u)}#t=0.1" preload="metadata" muted playsinline></video><span class="kpl">${chatIcon("play", 26)}</span>`}${cap}</button>`;
+      return `<div class="km" ${at}>${who}${rich(m.text) || esc("[" + word(m.k) + "]")}${t}</div>`;
     }
     if (m.k === "voice") {
-      if (!M.url(m.file, "sound")) return `<div class="km" ${at}>${who}${esc(m.text || "[" + word("voice") + "]")}${t}</div>`;
-      return `<div class="km" ${at}>${who}<span class="vm" style="display:flex;align-items:center;gap:10px${m.text ? ";margin-bottom:8px" : ""}"><button class="kpl" data-play="${m.id}" aria-label="${esc(word("play"))}">${chatIcon("play", 19)}</button><span class="kwave" aria-hidden="true">${bars(m.id)}</span><small data-len="${esc(m.file)}">${lens.has(m.file) ? secs(lens.get(m.file)) : ""}</small></span>${m.text ? `<span class="kcap">${esc(m.text)}</span>` : ""}${t}</div>`;
+      if (!M.url(m.file, "sound")) return `<div class="km" ${at}>${who}${rich(m.text) || esc("[" + word("voice") + "]")}${t}</div>`;
+      return `<div class="km" ${at}>${who}<span class="vm" style="display:flex;align-items:center;gap:10px${m.text ? ";margin-bottom:8px" : ""}"><button class="kpl" data-play="${m.id}" aria-label="${esc(word("play"))}">${chatIcon("play", 19)}</button><span class="kwave" aria-hidden="true">${bars(m.id)}</span><small data-len="${esc(m.file)}">${lens.has(m.file) ? secs(lens.get(m.file)) : ""}</small></span>${m.text ? `<span class="kcap">${rich(m.text)}</span>` : ""}${t}</div>`;
     }
-    if (m.k === "location") return `<div class="km loc" ${at}><span class="kpin">${chatIcon("pin", 22)}</span><span><b>${esc(m.text)}</b><br>${esc(m.me ? word("locationMine") : m.who ? word("locationOf", { name: m.who }) : word("location"))}</span>${t}</div>`;
+    if (m.k === "location") return `<div class="km loc" ${at}><span class="kpin">${chatIcon("pin", 22)}</span><span><b>${rich(m.text)}</b><br>${esc(m.me ? word("locationMine") : m.who ? word("locationOf", { name: m.who }) : word("location"))}</span>${t}</div>`;
     if (isBig(m.text)) return `<div class="km big" ${at}>${who}${esc(m.text)}${t}</div>`;
-    return `<div class="km" ${at}>${who}${esc(m.text)}${t}</div>`;
+    return `<div class="km" ${at}>${who}${rich(m.text)}${t}</div>`;
   }
   function drawLog(fresh) {
     const c = chatOf(open), box = ID("csMsgs"); if (!c) { box.innerHTML = ""; blocks = []; return; } if (hold()) return;
@@ -22260,7 +22289,7 @@ const CHATLOOK = (() => {
     const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : who(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
     for (const m of l) {
       if (m.k === "sys" && !m.text) continue;
-      if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}" ${from(m.k === "say" ? { k: "sys" } : m)}>${m.k === "gap" ? ring(1, 15) : ""}<span>${esc(m.text)}</span></div>`); continue; }
+      if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}" ${from(m.k === "say" ? { k: "sys" } : m)}>${m.k === "gap" ? ring(1, 15) : ""}<span>${m.k === "day" ? esc(m.text) : rich(m.text)}</span></div>`); continue; }
       if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11 || far(m)) { shut(); stamp(m); g = { who: m.who, me: !!m.me, b: [] }; }
       g.b.push(bubble(m, c, !g.b.length));
     }
@@ -22276,7 +22305,7 @@ const CHATLOOK = (() => {
     if (fresh) { const e = ID("csm" + fresh); if (e) e.classList.add("knew"); }
     ID("csLog").scrollTop = stick ? 1e9 : y; paintVoice(); lengths();
     const w = M.wait && M.wait.who && c.people.includes(M.wait.who) ? M.wait : null, state = w ? w.text : c.state;
-    const small = c.group ? esc([...c.people, word("andYou")].join(", ")) : M.typing[open] ? esc(word("typing")) : state ? `<u class="off"></u>${esc(bare(state, c.title))}` : "<u></u>" + esc(word("online"));
+    const small = c.group ? esc([...c.people, word("andYou")].join(", ")) : M.typing[open] ? esc(word("typing")) : state ? `<u class="off"></u>${esc(plain(bare(state, c.title)))}` : "<u></u>" + esc(word("online"));
     ID("csFace").innerHTML = icon(c, 42); ID("csFace").setAttribute("aria-label", word("profile", { name: c.title }));
     ID("csWho").innerHTML = `<span><b>${esc(c.title)}</b><small>${small}</small></span>`;
     ID("csWho").setAttribute("aria-label", word("details", { name: c.title }));
@@ -22302,10 +22331,10 @@ const CHATLOOK = (() => {
     const c = chatOf(open), Q = askOf(open) || M.asks[0]; let h = "";
     if (!c) h = "";
     else if (Q && Q.chat === open) {
-      const say = Q.input != null ? Q.input || word("typeIt") : word("ownWay");
+      const say = Q.input != null ? plain(Q.input) || word("typeIt") : word("ownWay");
       h = `${Q.question || Q.input == null ? `<h2 class="kq">${esc(Q.question || word("ask"))}</h2>` : ""}${options(Q)}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : word("ownWords"))}"><button aria-label="${esc(word("send"))}">${PLANE}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
     } else if (Q && chatOf(Q.chat)) { const n = unread(Q.chat); h = `<button class="kopt" data-open="${esc(Q.chat)}"><span>${esc(word("waitsIn", { name: chatOf(Q.chat).title }))}</span>${n ? `<span class="kbad num" aria-label="${esc(word("unread", { n }))}">${n}</span>` : ""}</button>`; }
-    else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${esc([M.end.text, M.end.of > 1 ? word("found", { n: M.end.found, of: M.end.of }) : ""].filter(Boolean).join(" "))}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">${esc(word("backTo", { place: t }))}</button>`).join("")}<button class="pri" data-again>${esc(word("again"))}</button></div>`;
+    else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${[rich(M.end.text), M.end.of > 1 ? word("found", { n: M.end.found, of: M.end.of }) : ""].filter(Boolean).join(" ")}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">${esc(word("backTo", { place: t }))}</button>`).join("")}<button class="pri" data-again>${esc(word("again"))}</button></div>`;
     else if (M.wait) h = waitCard(M.wait);
     const box = ID("csTray"), mine = !!(c && Q && Q.chat === open), done = !!(Q || M.end || M.over);
     if (h === tray && !(done && box.classList.contains("kkeep"))) return;
@@ -22415,10 +22444,10 @@ const CHATLOOK = (() => {
   function sheet(h) { ID("csSheet").innerHTML = `<button class="kib kx" data-close aria-label="${esc(word("close"))}">${chatIcon("x")}</button>${h}`; into(ID("csSheet")); }
   function details() {
     const c = chatOf(open); if (!c) return; const ps = M.log(open).filter((m) => m.k === "picture" && M.url(m.file, "picture"));
-    sheet(`<h2>${esc(c.title)}</h2>${c.people.map((p) => `<button class="kmem" data-who="${esc(p)}">${face(p, 44)}<b>${esc(p)}</b></button>`).join("")}${ps.length ? `<h3>${esc(word("pictures"))}</h3><div class="kshots">${ps.map((m) => `<button data-see="${m.id}" aria-label="${esc(word("openPicture"))}${m.text ? ": " + esc(m.text) : ""}"><img src="${esc(M.url(m.file, "picture"))}" alt=""></button>`).join("")}</div>` : ""}`);
+    sheet(`<h2>${esc(c.title)}</h2>${c.people.map((p) => `<button class="kmem" data-who="${esc(p)}">${face(p, 44)}<b>${esc(p)}</b></button>`).join("")}${ps.length ? `<h3>${esc(word("pictures"))}</h3><div class="kshots">${ps.map((m) => `<button data-see="${m.id}" aria-label="${esc(word("openPicture"))}${m.text ? ": " + esc(plain(m.text)) : ""}"><img src="${esc(M.url(m.file, "picture"))}" alt=""></button>`).join("")}</div>` : ""}`);
   }
   function see(id) {
-    const m = M.chats.flatMap((c) => M.log(c.id)).find((x) => x.id === id), u = m && M.url(m.file, m.k); if (u) view(u, m.k, m.text); }
+    const m = M.chats.flatMap((c) => M.log(c.id)).find((x) => x.id === id), u = m && M.url(m.file, m.k); if (u) view(u, m.k, plain(m.text)); }
   function view(u, k, text) {
     if (!u) return; stopVoice();
     ID("csView").setAttribute("aria-label", word(k === "video" ? "video" : "picture"));
@@ -22722,7 +22751,7 @@ function csPut(e) {
   }
 }
 // What choices are called: a picture by its caption, or its number of those with none.
-const csNames = (cs) => { let n = 0; return cs.map((c) => (c.pic ? c.pic.text || word("picture") + " " + ++n : c.text)); };
+const csNames = (cs) => { let n = 0; return cs.map((c) => (c.pic ? CHATS.bare(c.pic.text) || word("picture") + " " + ++n : c.label)); };
 // The reader's answer to a turn's question, put in its chat.
 function csSaid(t, step, own) {
   const c = "c" in step, text = c ? own || (t.choices && t.choices[step.c] ? t.choices[step.c].reply : step.t || "") : step.a; if (!c && !("a" in step)) return null;

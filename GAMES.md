@@ -24,6 +24,15 @@ Another version of the same game will most likely play too:
   Lifeline 2: Bloodline v1.4.
 - **Languages** are those in the game itself.
 
+### What is left out
+
+| Game | Not played |
+|------|------------|
+| Duskwood | the levels between chats, and the puzzles that are drawn, dragged, timed or searched for in a picture: each is skipped, and the story goes on. Those answered by typing or by a choice are played. The web player plays most of the scenes beside the chats too |
+| Dead City | its statistics and contact panels |
+| Emily is Away | the side buddies, the clock, achievements, profiles and hints; it plays only in a chat that can edit posts and strike words out |
+| All, in a chat | music; the web player plays it |
+
 ## Game-specific rules
 
 storyengine works out almost everything from a game's own package. The few

@@ -664,11 +664,13 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 			}
 			labels := pickLabels(st.Open)
 			for i, c := range cs {
+				said := Link{Text: labels[i], Reply: shown(c.Reply)}.Said()
+				labels[i] = bare(labels[i])
 				if file, _, ok := pickOf(st.Open[i]); ok { // shown before the choices, under what its button says
 					t.Pictures = put(t.Pictures, add(labels[i]), file)
 				}
 				t.Choices = append(t.Choices, Link{Text: labels[i], Target: EngineChoice(i), Choice: true,
-					Reply: Link{Text: labels[i], Reply: shown(c.Reply)}.Said()})
+					Reply: said})
 			}
 			return st.script.Offered(), nil
 		}
@@ -716,7 +718,7 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 		case "skip", "music", "sound": // music and sounds are for a player: the bots have none
 		case "wait", "status":
 			if ev.kind == "status" {
-				add("[" + ev.text + "]")
+				add("[" + upright(ev.text) + "]") // (posted in italics)
 				st.Told = true
 				if !ev.waits {
 					continue

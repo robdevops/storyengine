@@ -1496,6 +1496,14 @@ Alice: Stay on the line.
   last spoke, like `[Alice is offline]`, stands in its place. In
   `StorySettings`, `busy: own only` shows none, and `busy: every delay`
   one at shorter waits too.
+- **Bold, italics and strike** are Markdown's, in both the bots and the
+  web player: `**bold**` or `__bold__`, `*italics*` or `_italics_`,
+  `~~strike~~`. They work in messages, captions, system lines and an
+  ending's last words; a button shows its words without the marks. The
+  marks touch the words they style, at the start of one and the end of
+  one, so `2*3*4` and `snake_case` stay as written. The tags `<b>`,
+  `<i>` and `<s>`, each closed, do the same. In ink, a line can't start
+  with `*` or `~` (see [Characters to take care with](#characters-to-take-care-with)): a speaker's name before them is enough.
 - **Sound effect or voice message?** `[sound …]` is a door or thunder
   that the reader hears; a recording sent in the chat is `[voice …]`.
   Bots leave sound effects out, so let the messages mention them too.
@@ -1646,8 +1654,8 @@ with media its own folder, as all stories there share one `media`.
   tunnels, threads, lists or external functions, and `storyengine check`
   says so of a story that has them. Random picks follow ink's own rules:
   a shuffle shows each of its parts once before any comes again, and a
-  play loaded again goes the same way. Bold and italic tags
-  (`<b>`, `<i>`) and character codes like `&amp;` in a line, a choice or a question are
+  play loaded again goes the same way. Bold, italic and strike tags
+  (`<b>`, `<i>`, `<s>`) and character codes like `&amp;` in a line, a choice or a question are
   shown as in Twee. Of a Twee and an ink file with one name, the Twee
   one is read.
 

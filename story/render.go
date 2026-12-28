@@ -528,8 +528,8 @@ func pairedTags(body string) map[string]bool {
 // them, a speaker's tag, one in speakers, a mark for flush to find (see
 // speakerMarks), any other tag paired in the passage bold, "**" (a
 // colour's <red>…</red>, say), and any other is left as written:
-// <Bob>.
-func tags(text string, paired map[string]bool, speakers map[string]string) string {
+// <Bob>. In a chat story, <s>, <strike> and <del> are struck out, "~~".
+func tags(text string, paired map[string]bool, speakers map[string]string, chat bool) string {
 	return htmlTag.ReplaceAllStringFunc(text, func(t string) string {
 		m := htmlTag.FindStringSubmatch(t)
 		switch name := strings.ToLower(m[2]); {
@@ -543,6 +543,8 @@ func tags(text string, paired map[string]bool, speakers map[string]string) strin
 			return speakerClose + name + speakerEnd
 		case paired[name] && (name == "i" || name == "em"):
 			return "_"
+		case paired[name] && chat && (name == "s" || name == "strike" || name == "del"):
+			return "~~"
 		case paired[name]:
 			return "**"
 		}
@@ -554,7 +556,7 @@ func tags(text string, paired map[string]bool, speakers map[string]string) strin
 // paired in it and the HTML entities shown as Twee's are: <b> as bold,
 // <i> as italics, &amp; as "&".
 func Plain(t string) string {
-	return entities(strings.ReplaceAll(tags(t, pairedTags(t), nil), "\n", " "))
+	return entities(strings.ReplaceAll(tags(t, pairedTags(t), nil, true), "\n", " "))
 }
 
 // speakerOpen and speakerClose, then the tag's name and speakerEnd, mark
@@ -735,7 +737,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	// its passage's name, "_" as spaces.
 	shown := func(l Link) Link {
 		show := func(t string) string {
-			t = speakerMark.ReplaceAllString(tags(t, paired, tagged), "")
+			t = speakerMark.ReplaceAllString(tags(t, paired, tagged, s.chat), "")
 			return strings.TrimSpace(strings.ReplaceAll(t, "\n", " ")) // a <br> too
 		}
 		l.Text, l.Reply = entities(show(l.Text)), entities(show(l.Reply))
@@ -867,7 +869,7 @@ pieces:
 			if !active() || silent > 0 {
 				continue
 			}
-			text = tags(text, paired, tagged)
+			text = tags(text, paired, tagged, s.chat)
 			valued := func(text string) string {
 				return varInText.ReplaceAllStringFunc(text, func(m string) string {
 					if x, ok := v[m[1:]]; ok {
