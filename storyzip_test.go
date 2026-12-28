@@ -20,6 +20,7 @@ func TestZippedStory(t *testing.T) {
 		"in one folder":       {map[string]string{"gate/gate.json": "", "gate/media/gate.png": "", "__MACOSX/gate/._gate.json": "", "gate/.DS_Store": ""}, 2},
 		"a game's app":        {map[string]string{"gate.twee": "", "AndroidManifest.xml": ""}, 0},
 		"a game's folder":     {map[string]string{"assets/StoryData_en.txt": ""}, 0},
+		"its own assets/":     {map[string]string{"gate/gate.twee": "", "gate/assets/x.psd": ""}, 1},
 		"only pictures":       {map[string]string{"media/gate.png": ""}, 0},
 		"names that climb up": {map[string]string{"gate.twee": "", "../x.twee": "", "media/../../y.png": "", "media/a\\b.png": "", "/z.twee": ""}, 1},
 	} {
@@ -61,7 +62,9 @@ func TestServerReadsZippedStory(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.loadStories()
+		if s.loadStories() == nil {
+			oldStoryZips()
+		}
 		return s
 	}
 	kept := func() int {
@@ -85,6 +88,15 @@ func TestServerReadsZippedStory(t *testing.T) {
 	}
 	if err := os.WriteFile(pkg, []byte(zipOf(t, map[string]string{"gate_en.twee": zippedChat + "\n", "media/gate.png": pngA})), 0o600); err != nil {
 		t.Fatal(err)
+	}
+	// a reload keeps the old text, and so the folder its pictures are in
+	if _, err := s.reloadProgress(nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range s.stories {
+		if b, err := st.Picture.Open("gate.png"); err != nil || string(b) != pngA {
+			t.Errorf("its picture after a reload: %d bytes, %v", len(b), err)
+		}
 	}
 	if open(); kept() != 1 {
 		t.Errorf("%d folders kept after an update, want 1", kept())
