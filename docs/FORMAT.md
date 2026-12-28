@@ -888,6 +888,12 @@ in a folder, not a zip, has none.
     the language's knot has another number of pieces, the fix is
     skipped, but in a translation with a `base` that translates the
     whole knot (below);
+  - `O:KNOT#N`, a correction of a compiled-ink story's: the Nth piece of
+    text of that knot in the file's *own* language, counted as for `T`,
+    where the knot has another number of pieces there than in the
+    English. Its `en` is the fingerprint of that language's text. For a
+    knot with as many pieces in both, or in a whole translation, it is
+    skipped: `T` names those;
   - `S:KEY`, the strings file's `KEY`. A `text` fix of a key the
     English has and the language's strings file lacks adds it. In a
     Unity build of a game with I2 Localization, `S:CATEGORY/KEY`, the

@@ -192,6 +192,16 @@ func TestInkKnotSwap(t *testing.T) {
 		{"one changed", en, bye(frItems...), "translation", append(slices.Clone(fixes[:5]), fixLine("T:sad#5", "Alice = Three for me", "Alice = Drei")),
 			fixCounts{applied: 1, changed: 1, other: 4}, kept, swapped},
 		{"corrections", en, bye(frItems...), "corrections", fixes, fixCounts{applied: 1, other: 5}, kept, swapped},
+		{"corrections by the French's own pieces", en, bye(frItems...), "corrections", []string{
+			fixLine("O:sad#0", "Alice = Bonne nuit", "Alice = Dors bien"),
+			fixLine("O:sad#0", "Alice = Bonne nuit", "Alice = Encore"),     // other: a second
+			fixLine("O:sad#1", "Coucou", "Ciao"),                           // changed
+			fixLine("O:sad#1", "Salut", "Bob = Salut"),                     // code
+			fixLine("O:sad#9", "Salut", "Ciao"),                            // unknown
+			fixLine("O:happy#0", "Alice = See you", "Alice = À plus tard"), // other: T names it
+		}, fixCounts{applied: 1, changed: 1, unknown: 1, code: 1, other: 2}, "Dors bien", kept},
+		{"a translation has no own pieces", en, bye(frItems...), "translation", append(slices.Clone(fixes), fixLine("O:sad#0", "Alice = Bonne nuit", "Alice = Weg")),
+			fixCounts{applied: 6, other: 1}, swapped, "Weg"},
 		{"a way out not there", strings.Replace(en, `"sad":[`, `"nook":["end",null],"sad":["ev",0,"/ev",{"->":"nook","c":true},`, 1), bye(frItems...),
 			"translation", fixes, fixCounts{applied: 1, other: 5}, kept, swapped},
 		{"a string kept, another there", bye("Alice = Bye then", []any{"ev", "str", "^mint", "/str", "/ev", map[string]any{"temp=": "tea"}}, end),
@@ -340,6 +350,27 @@ func TestFixStampKeyed(t *testing.T) {
 		}
 		if b, _ := os.ReadFile(path); !strings.Contains(string(b), fp(c.en)) {
 			t.Errorf("%s: not its English's fingerprint", c.id)
+		}
+	}
+}
+
+// TestFixStampOwn: an O id's fingerprint is of the text in the file's own
+// language, not the English one's.
+func TestFixStampOwn(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	files := inkAPKFiles()
+	files["assets/x/ink/talk-fr.json"] = strings.Replace(files["assets/x/ink/talk-fr.json"], `"^Alice = Bye then","\n"`, `"^Alice = Bon","\n","^Alice = Bonne nuit Bob","\n"`, 1)
+	pkg := filepath.Join(t.TempDir(), "garden.apks")
+	writeFiles(t, filepath.Dir(pkg), map[string]string{"garden.apks": splitPackage(t, files, false)})
+	for lang, want := range map[string]string{"fr": "1 stamped, 0 already up to date, 1 unknown id", "de": "0 stamped, 0 already up to date, 2 unknown id"} {
+		path := putFix(t, pkg, lang, "corrections", `{"id": "O:sad#1", "text": "x"}, {"id": "O:sad#9", "text": "x"}`)
+		var out bytes.Buffer
+		if fixStamp([]string{pkg, path}, &out); !strings.Contains(out.String(), want) {
+			t.Errorf("%s: %s", lang, out.String())
+		}
+		if b, _ := os.ReadFile(path); lang == "fr" && !strings.Contains(string(b), fp("Alice = Bonne nuit Bob")) {
+			t.Error("not the French's fingerprint")
 		}
 	}
 }

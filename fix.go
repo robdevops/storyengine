@@ -54,6 +54,7 @@ const (
 	chTab       = 0x09
 	chUnder     = 0x5f
 	idC         = 0x43
+	idO         = 0x4f
 	idS         = 0x53
 	idT         = 0x54
 	idW         = 0x57
@@ -499,10 +500,10 @@ func planOne(fx fix, target, en wpDocs, seen map[string]bool) (*jfile, fixEdit, 
 	return jf, fixEdit{n.start, n.end, jsonString(*fx.JS)}, fixApplied
 }
 
-// fixID is a parsed fix id: W:KEY#N, C:CATEGORY#I.FIELD, T:PASSAGE#N or
-// S:KEY.
+// fixID is a parsed fix id: W:KEY#N, C:CATEGORY#I.FIELD, T:PASSAGE#N,
+// O:KNOT#N or S:KEY.
 type fixID struct {
-	kind  byte // idW, idC, idT or idS
+	kind  byte // idW, idC, idT, idO or idS
 	key   string
 	n     int
 	field string
@@ -518,7 +519,7 @@ func parseFixID(s string) (fixID, bool) {
 	switch id.kind {
 	case idS:
 		return id, true
-	case idW, idC, idT:
+	case idW, idC, idT, idO:
 		i := strings.LastIndex(rest, "#")
 		if i < 0 {
 			return fixID{}, false
@@ -1025,7 +1026,8 @@ Fills in or refreshes the "en" fingerprint of each fix in FIXFILE, a fix
 file (PACKAGE.fix.XX.json) for the story in PACKAGE, from the package's
 English, and rewrites FIXFILE in place, in its own order. For your own
 story, STORYFILE is its Twee file, or its ink exported to JSON, and
-FIXFILE its translation (STORYFILE.fix.XX.json). It prints counts only: fixes stamped, already up to date, and with an id the
+FIXFILE its translation (STORYFILE.fix.XX.json). An O id's is of the text in
+FIXFILE's own language. It prints counts only: fixes stamped, already up to date, and with an id the
 English doesn't have, which are left as they are. With -check it changes
 nothing, and exits 1 if any fix needs stamping or has an unknown id.
 On a terminal it shows its progress on stderr, a bar on one line,
@@ -1067,6 +1069,8 @@ stderr not a terminal, shows none. See docs/FORMAT.md.
 	}
 	bar.Stage("reading its English", fixStampReadShare, fixStampEnglishShare)
 	source := fixSources(vs[i])
+	lang, _ := jf.str(jf.get(jf.root, "lang"))
+	var own func(id fixID) (string, bool) // O ids', read when one is met
 	var stamped, same, unknown int
 	fixes := jf.get(jf.root, "fixes")
 	if fixes != nil && fixes.kind == chArray {
@@ -1080,7 +1084,15 @@ stderr not a terminal, shows none. See docs/FORMAT.md.
 			s, _ := jf.str(jf.get(e, "id"))
 			id, ok := parseFixID(s)
 			var src string
-			if ok {
+			switch {
+			case ok && id.kind == idO:
+				if own == nil {
+					if own = ownSource(vs, lang); own == nil {
+						own = func(fixID) (string, bool) { return "", false }
+					}
+				}
+				src, ok = own(id)
+			case ok:
 				src, ok = source(id)
 			}
 			if !ok {

@@ -19,7 +19,8 @@ import (
 // T:KNOT#N replaces the Nth piece of text of the knot the author named
 // KNOT, and one of S:KEY a string of its strings table. What of a piece
 // is the story's code, its speaker prefix or a direction to the app,
-// stays. In a translation made from another of the package's languages, a
+// stays. O:KNOT#N names the piece in the language's own file, where the
+// knot has another number of pieces than in English. In a translation made from another of the package's languages, a
 // knot with another number of pieces there is the English one, if it is
 // translated whole. See docs/FORMAT.md.
 
@@ -395,6 +396,9 @@ func (f *fixSet) applyInk(fixes []fix) {
 		src, found := "", false
 		switch {
 		case !ok:
+		case id.kind == idO:
+			src, found = target[id.key].text(id.n)
+			src = strings.TrimSpace(src)
 		case id.kind == idT:
 			src, found = en[id.key].text(id.n)
 			src = strings.TrimSpace(src)
@@ -414,7 +418,12 @@ func (f *fixSet) applyInk(fixes []fix) {
 			strs[id.key], fixedStrs = text, true
 		} else {
 			k := target[id.key]
-			if len(k.texts) != len(en[id.key].texts) { // its Nth is perhaps another piece
+			same := len(k.texts) == len(en[id.key].texts)
+			if id.kind == idO && (same || f.base != "" || f.made) { // T names it, or it is no correction
+				f.counts.other++
+				continue
+			}
+			if id.kind == idT && !same { // its Nth is perhaps another piece
 				if f.base == "" {
 					f.counts.other++
 					continue
@@ -507,6 +516,20 @@ func (f *fixSet) afresh() *fixSet {
 	}
 	return &fixSet{path: f.path, lang: f.lang, pkg: f.pkg, tw: f.tw, tc: f.tc, ts: f.ts, ew: f.ew, ec: f.ec, es: f.es,
 		tt: f.tt, et: f.et, hasEn: f.hasEn, ti: f.ti, ei: f.ei, read: f.read, base: f.base, made: f.made, from: f.from}
+}
+
+// ownSource is what gives the text an O id names, the language's own, in
+// vs, a package's stories; nil if it has none in language lang.
+func ownSource(vs []variant, lang string) func(id fixID) (string, bool) {
+	i := slices.IndexFunc(vs, func(v variant) bool { return len(v.ink) > 0 && sameLang(v.id, lang) })
+	if i < 0 {
+		return nil
+	}
+	source := inkSources(vs[i])
+	return func(id fixID) (string, bool) {
+		id.kind = idT
+		return source(id)
+	}
 }
 
 // inkSources is fixSources of v, a compiled-ink package's English story,
