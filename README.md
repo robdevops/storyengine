@@ -11,10 +11,10 @@ honour the original writers, artists, musicians and developers, who deserve
 full credit for their work.
 
 storyengine is a clean-slate interpreter for these games' story files:
-written from scratch, not derived from the original apps' code. The one
-part that comes from an existing interpreter is for stories in
+written from scratch, not derived from proprietary or copyrighted code. The
+one exception is the part for stories in
 [ink](https://www.inklestudios.com/ink/), a port of inkle's own open source
-runtime ([its licence](internal/ink/LICENSE)). None of the games'
+runtime, used under [its MIT licence](internal/ink/LICENSE). None of the games'
 copyrighted material is included, whether code, text, pictures or sound. The original
 game is needed, and played from your own copy. If it is still on sale,
 please buy it and support its makers.
