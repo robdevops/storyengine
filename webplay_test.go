@@ -611,3 +611,33 @@ return out;`
 		t.Errorf("the clock went to %v, want %v", got, want)
 	}
 }
+
+// TestWebPanel makes choices as a reader does: the panel under the story
+// stays as tall as it was, empty, until the next question, and the story
+// above it doesn't move; in a chat story and in one with no chat. The
+// chats' title has no picture of the theme, which the theme's setting has.
+func TestWebPanel(t *testing.T) {
+	const script = `
+const gate = (chat, who) => ":: StoryTitle\nThe gate\n\n:: Start\n" + chat + who + "Shut it?\n[[Yes|Shut]]\n[[No|Shut]]\n[[Perhaps|Shut]]\n\n:: Shut\n" + who + "The gate shuts.\n[[delay 70s|Later]]\n\n:: Later\n" + who + "And the lock?\n[[Turn the key|Lock]]\n[[Walk off|Lock]]\n\n:: Lock\n" + who + "Done.\n";
+const until = async (f) => { for (let n = 0; n < 400; n++) { const x = f(); if (x) return x; await sleep(500); } throw new Error("waited: " + f); }, out = [];
+const go = async (box, log, picks) => {
+  const see = () => { const r = box.getBoundingClientRect(); return [Math.round(r.height), Math.round(r.top), log.clientHeight]; };
+  await until(() => picks().length === 3); const was = see(); picks()[0].click();
+  await until(() => !picks().length); const empty = see(); await sleep(5000); const later = see(), still = !picks().length;
+  await until(() => picks().length === 2); const next = see(); picks()[0].click(); await until(() => /Done/.test(log.textContent)); await sleep(9000);
+  out.push([was[0] > 80, String(empty) === String(was), still && String(later) === String(was), next[0] < was[0], box.style.minHeight === ""]);
+};
+await story(gate("[chat Alice]\n", "Alice: ").replace("[[delay 70s|Later]]", "[wait 70s]\n[[Later]]").replace("Done.\n", "Done.\n[ending Shut]\n")); CHATLOOK.go("Alice");
+await go($("#csTray"), $("#csLog"), () => $("#csTray").querySelectorAll("[data-pick]"));
+const logos = document.querySelectorAll("#cs .kdoo").length; CSM.settings(); [...document.querySelectorAll("#panel button")].find((b) => b.textContent.trim().startsWith("Theme")).click();
+out.push([logos === 0, document.querySelectorAll("#panel .kdoo").length > 9]); PANEL.close(); chatStop();
+await startGame(new Map([["storydata_en.txt", { blob: new Blob([gate("", "")]) }]]), true);
+await go($("#dock"), $("#scroll"), () => $("#dock").querySelectorAll(".choice"));
+return out;
+`
+	var got [][]bool
+	webPage(t, "", script, &got)
+	if want := [][]bool{{true, true, true, true, true}, {true, true}, {true, true, true, true, true}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

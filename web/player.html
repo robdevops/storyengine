@@ -144,7 +144,7 @@ header .status { font-size: 12px; color: var(--muted); white-space: nowrap; over
 .end .btns { flex-direction: column; align-items: stretch; }
 .end .btn { background: rgba(0,0,0,.25); color: inherit; border: 1px solid rgba(255,255,255,.18); }
 #dock { position: relative; z-index: 2; padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
-#dock:empty { padding: 0 0 env(safe-area-inset-bottom); }
+#dock:empty:not(.keep) { padding: 0 0 env(safe-area-inset-bottom); }
 .choice { border: 0; border-radius: 22px; min-height: 44px; padding: 10px 16px; cursor: pointer; background: var(--accent); color: var(--accent-fg);
   line-height: 1.3; box-shadow: 0 2px 10px rgba(0,0,0,.3); transition: transform .08s; }
 .choice:active { transform: scale(.98); }
@@ -491,7 +491,7 @@ body.scn #chat, body.scn #live { display: block; }
 /* the answers */
 #cs #csTray {background:var(--card);padding:10px 14px max(12px,env(safe-area-inset-bottom));flex:none;max-height:62%;overflow-y:auto}
 #cs #csTray>div {max-width:760px;margin:auto;display:flex;flex-direction:column;gap:7px}
-#cs #csTray:empty {display:none}
+#cs #csTray:empty:not(.kkeep) {display:none}
 #cs .kq {font:700 17px/1.3 var(--khead);padding:0 6px 1px;overflow-wrap:anywhere}
 #cs .kopt {background:var(--opt);border-radius:16px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 14px;font-weight:600;width:100%;text-align:center;overflow-wrap:anywhere}
 #cs .kopt:hover {box-shadow:inset 0 0 0 2px var(--key)}
@@ -14011,10 +14011,16 @@ function skNextDue(seq, k) {
   return Number.MAX_VALUE; // (none)
 }
 
+// Empties the dock. It stays as tall as its last question was until the next one or the ending (on: the
+// story goes on), so the lines above keep their place; not over an app's look, whose dock lies on the story.
+function keepDock(on) {
+  const h = dock.firstChild ? dock.getBoundingClientRect().height : G.dockTall || 0, keep = on && !SK && !G.scn && h > 0;
+  G.dockTall = h; dock.textContent = ''; dock.classList.toggle('keep', keep); dock.style.minHeight = keep ? h + 'px' : '';
+}
 function updateDock(seq, k, now) {
   clearInterval(G.typingTimer);
   live.textContent = '';
-  dock.textContent = '';
+  keepDock(k < seq.length);
   if (G.scn && SC.paused) return; // (the app's scripts hold the story: its intro)
   if (SK && SK.lights) { // (the app's lights: the other picture while a choice of two or more waits)
     const last = k >= seq.length ? seq[k - 1] : null;
@@ -14574,7 +14580,7 @@ async function clearSaves() {
 async function bootEngine() {
   const d = await loadLangData(G.lang);
   G.defaultMusic = undefined;
-  G.tweePassages = null; G.tweeDefSpeaker = ""; G.skAsk = null;
+  G.tweePassages = null; G.tweeDefSpeaker = ""; G.skAsk = null; G.dockTall = 0;
   if (G.scn) return bootScene(d); // GAMES
   if (G.twee) return bootTwee(d);
 /* [GAMES */
@@ -22046,7 +22052,7 @@ const CHATLOOK = (() => {
   const fold = (s) => (String(s).toLowerCase().replace(/[’']/g, "").match(/[\p{L}\p{M}\p{N}]+/gu) || []).join(" ");
   const ring = (f, s) => `<svg class="ki kring" width="${s}" height="${s}" viewBox="0 0 36 36" style="stroke-width:4" aria-hidden="true"><circle cx="18" cy="18" r="15" opacity=".25"/><circle class="karc" cx="18" cy="18" r="15" stroke-dasharray="${94.2 * f} 95" transform="rotate(-90 18 18)"/></svg>`;
   const DOTS = '<span class="kdots">' + "<i class=kd></i>".repeat(3) + "</span>";
-  let M = null, base = null, told = null, open = null, stick = true, draft = "", hint = "", q = "", shown = "", tray = "", blocks = [], more = 80, held = false, late = false, banT = 0, dark = false, L = LOOKS.default, fonts = [], tab = "all";
+  let M = null, base = null, told = null, open = null, stick = true, draft = "", hint = "", q = "", shown = "", tray = "", asked = null, blocks = [], more = 80, held = false, late = false, banT = 0, dark = false, L = LOOKS.default, fonts = [], tab = "all";
 
   const hue = (p) => ((([...p].reduce((n, c) => (Math.imul(n, 31) + c.codePointAt(0)) | 0, 7) % 360) + 360) % 360);
   const face = (p, s) => {
@@ -22151,7 +22157,7 @@ const CHATLOOK = (() => {
       const hits = M.chats.flatMap((c) => M.log(c.id).filter((m) => m.who && fold(brief(m)).includes(s)).map((m) => [c, m])).reverse().slice(0, 40);
       h = hits.length ? `<div class="kcard">${hits.map(([c, m]) => `<button class="krow" data-open="${esc(c.id)}" data-msg="${m.id}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${esc(m.time || "")}</time></span><span class="kl"><span class="kp"><b>${esc(nameOf(m))}</b> ${esc(brief(m))}</span></span></span></button>`).join("")}</div>` : `<p class="knote">${esc(word("noHits"))}</p>`;
     } else h = (them.length ? `<div class="kcard ${tab === "all" ? "kall" : ""}">${them.map(row).join("")}</div>` : `<p class="knote">${esc(word(M.chats.length ? "noneHere" : "empty"))}</p>`) + (M.wait && !(wide.matches && open != null) ? waitCard(M.wait) : "") + (M.end && !wide.matches ? `<p class="knote">${esc(endLine())}</p>` : "");
-    const top = (M.look.own ? "" : doodle(M.look.id, 30)) + `<span>${esc(M.title || word("chats"))}${news ? `<span class="kall" aria-hidden="true"> (${news})</span>` : ""}</span>`;
+    const top = `<span>${esc(M.title || word("chats"))}${news ? `<span class="kall" aria-hidden="true"> (${news})</span>` : ""}</span>`;
     const all = [top, faces, tab, tabs.join(), news, h].join("\0"); if (all === shown) return; shown = all;
     const x = ID("csFaces").scrollLeft; ID("csTitle").innerHTML = top; ID("csFaces").innerHTML = faces; ID("csFaces").scrollLeft = x; ID("csRows").innerHTML = h;
     ID("csTabs").innerHTML = tabs.map((k) => `<button data-tab="${k}" aria-pressed="${k === tab}">${esc(word({ all: "all", unread: "unreadOnes", groups: "groups" }[k]))}</button>`).join("");
@@ -22217,6 +22223,10 @@ const CHATLOOK = (() => {
       return `${edge}<button class="kopt kpk" data-pick="${i}" aria-label="${esc(t)}"><img src="${esc(u)}" alt="">${Q.bare && Q.bare[i] ? "" : `<span>${esc(t)}</span>`}</button>`;
     }).join("") + (row ? "</div>" : "");
   }
+  // How tall the panel under each chat was with its last question. Once that is answered the panel stays as
+  // tall, empty or with a wait in it, until the next question or the ending: the messages above keep their place.
+  const tall = new Map();
+  function measure() { const e = ID("csTray"), n = asked == null ? 0 : e.getBoundingClientRect().height + Math.max(0, e.scrollHeight - e.clientHeight); if (n) tall.set(asked, n); }
   function drawTray() {
     if (hold()) return;
     const c = chatOf(open), Q = askOf(open) || M.asks[0]; let h = "";
@@ -22228,7 +22238,8 @@ const CHATLOOK = (() => {
     else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${esc([M.end.text, M.end.of > 1 ? word("found", { n: M.end.found, of: M.end.of }) : ""].filter(Boolean).join(" "))}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">${esc(word("backTo", { place: t }))}</button>`).join("")}<button class="pri" data-again>${esc(word("again"))}</button></div>`;
     else if (M.wait) h = waitCard(M.wait);
     if (h === tray) return;
-    tray = h; ID("csTray").innerHTML = h && `<div>${h}</div>`;
+    const box = ID("csTray"), mine = !!(c && Q && Q.chat === open), kept = !c || mine || M.end ? 0 : tall.get(open) || 0;
+    measure(); tray = h; box.innerHTML = h && `<div>${h}</div>`; box.classList.toggle("kkeep", !!kept); box.style.minHeight = kept ? `min(${kept}px,62%)` : ""; asked = mine ? open : null; measure();
     const own = ID("csOwn"); if (own) { own.value = draft; own.oninput = () => { draft = own.value; }; }
     if (stick) ID("csLog").scrollTop = 1e9;
   }
@@ -22276,10 +22287,10 @@ const CHATLOOK = (() => {
   }
 
   /* voice messages, videos, the sound of a message */
-  const lens = new Map(), asked = new Set(); let V = null, chime = null, AC = null;
+  const lens = new Map(), heard = new Set(); let V = null, chime = null, AC = null;
   function lengths() {
     if (M.play) return;
-    for (const e of root.querySelectorAll("[data-len]")) { const f = e.dataset.len; if (asked.has(f)) continue; asked.add(f);
+    for (const e of root.querySelectorAll("[data-len]")) { const f = e.dataset.len; if (heard.has(f)) continue; heard.add(f);
       const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => { if (Number.isFinite(a.duration)) { lens.set(f, a.duration); if (M) for (const x of root.querySelectorAll("[data-len]")) if (x.dataset.len === f) x.textContent = secs(a.duration); } }; a.src = M.url(f, "sound"); }
   }
   function stopVoice() { if (!V) return; const v = V; V = null; if (v.x) v.x.stop(); paintVoice(v.id); }
@@ -22412,7 +22423,7 @@ const CHATLOOK = (() => {
   return {
     // start shows a model's chats, with chat at open
     start(m, at) {
-      this.stop(); M = base = m; shown = tray = "\0"; blocks = []; lens.clear(); asked.clear(); draft = hint = q = ID("csQ").value = ""; ID("csQ").classList.add("koff"); root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts(); ownSheet();
+      this.stop(); M = base = m; shown = tray = "\0"; blocks = []; lens.clear(); heard.clear(); tall.clear(); asked = null; draft = hint = q = ID("csQ").value = ""; ID("csQ").classList.add("koff"); root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts(); ownSheet();
       if (at != null && chatOf(at)) go(at); else show(wide.matches && m.chats.length ? m.chats[0].id : null);
       NAV.trim();
     },
