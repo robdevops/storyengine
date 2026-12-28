@@ -370,6 +370,7 @@ func TestPublishPage(t *testing.T) {
 	const script = `
   const sent = [], mineNow = ["lamp", "door"].map((id) => ({ id, title: "The " + id, about: "", author: "Alice", genre: "drama", tags: "", status: "live" }));
   library.call = async () => ({ stories: mineNow }); library.publish = async (at, key, o) => { sent.push((o.id || "new") + (o.cover ? " " + o.cover.length : "")); return { id: o.id || "gate" }; };
+  library.edit = async (at, key, o) => { sent.push("edit " + o.id + " " + o.title + (o.unlisted ? " unlisted" : "") + (o.cover ? " " + o.cover.length : "")); return { id: o.id }; };
   const pic = async (color) => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.fillStyle = color; x.fillRect(0, 0, 40, 40); return new Promise((r) => c.toBlob(r)); };
   const f = (path, ...data) => ({ file: new File(data, path.split("/").pop()), path, folder: true }), gate = f("gate/gate_en.twee", ":: StoryTitle\nThe gate\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending The end: Done.]\n");
   const pick = (id) => { document.querySelector("[name=which][value='" + id + "']").click(); $("genre").value = "drama"; }, until = async (f) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited for " + f + " " + $("made").textContent + JSON.stringify(sent)); await new Promise((r) => setTimeout(r, 20)); } };
@@ -381,6 +382,10 @@ func TestPublishPage(t *testing.T) {
   await setStory([gate, f("gate/icon.png", icon)]); pick("lamp"); await until(has); got.push((await send()).startsWith("lamp "));
   await setStory([gate, f("gate/icon.png", icon)]); got.push(has()); await setStory([gate]); got.push(has());
   await setCover(own, true); pick("door"); got.push(has(), await send()); pick(""); got.push(await send());
+  // Edit details: no story, no ticks and not its picture, until a story is added or its circle is pressed
+  const edit = (id) => document.querySelector("[name=which][value='" + id + "']").closest(".mine").querySelector("button").click();
+  $("own").checked = $("rules").checked = false; await setStory([gate, f("gate/icon.png", icon)]); edit("door"); $("title").value = "The hatch"; $("unlisted").checked = true; got.push($("own").offsetParent === null, await send(), $("doneTitle").textContent, now.edit);
+  pick("door"); ready(); got.push($("publish").disabled, $("publish").textContent); edit("lamp"); await setStory([gate]); got.push(now.edit, target());
   return { got };
 `
 	var got struct {
@@ -388,7 +393,8 @@ func TestPublishPage(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "publish", script, &got)
-	if want := []any{true, true, false, "door", true, true, false, false, "door", "new"}; !reflect.DeepEqual(got.Got, want) {
+	if want := []any{true, true, false, "door", true, true, false, false, "door", "new",
+		true, "edit door The hatch unlisted", "The changes are saved", true, true, "Publish the update", false, "lamp"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
 	}
 	// the owner's page: a story its author calls adult can still be marked, one the owner marked can't

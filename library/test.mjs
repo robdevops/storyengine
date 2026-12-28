@@ -218,6 +218,34 @@ test("an unlisted story", async (t) => {
   assert.deepEqual(await library.publish(AT, alice, { ...story({ said: { unlisted: true } }), id }), { id, listed: false, unlisted: true });
 });
 
+test("how a story is shown can be changed without sending it again", async (t) => {
+  const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose());
+  const { id } = await library.publish(AT, alice, story()), was = await L.row(id), kept = await L.keys(), as = (o = {}) => { const { title, author, about, genre, tags, support } = { ...story(), ...o }; return { id, title, author, about, genre, tags, support, unlisted: false, ...o }; };
+  const edit = (o, key = alice) => library.edit(AT, key, as(o)), approve = async () => admin({ do: "approve", id, changed: (await L.row(id)).changed });
+  await approve();
+  // Unlisted alone keeps what the owner approved, and its place in the list
+  assert.deepEqual(await edit({ unlisted: true }), { id, listed: false, unlisted: true });
+  assert.deepEqual(await edit({}), { id, listed: true, unlisted: false });
+  let s = await L.row(id); assert.equal(s.listed, 1); assert.equal(s.changed, was.changed);
+  // new words go back to New; the file, the address and the picture stay
+  assert.deepEqual(await edit({ title: "The door", tags: ["ice", "Ice"], genre: "horror", support: { label: "Coin", to: "abc" } }), { id, listed: true, unlisted: false });
+  s = await L.row(id); assert.deepEqual([s.title, s.tags, s.genre, s.listed, s.sha, s.file, s.langs, JSON.parse(s.support).to], ["The door", "ice", "horror", 2, was.sha, was.file, was.langs, "abc"]); assert.ok(s.changed > was.changed);
+  assert.deepEqual(await L.keys(), kept); assert.match(await (await L.go(`${AT}/${id}/`)).text(), /<h1>The door<\/h1>/); assert.equal((await L.go(`${AT}/${id}/story.zip`)).status, 200);
+  const other = new Uint8Array([...JPEG, 9]); await approve(); await edit({ cover: other }); assert.deepEqual(new Uint8Array(await (await L.go(`${AT}/${id}/cover`)).arrayBuffer()), other); assert.equal((await L.row(id)).listed, 2);
+  // what is refused
+  await assert.rejects(edit({}, bob), says(/no such story/)); await assert.rejects(edit({ title: " " }), says(/needs a title/)); await assert.rejects(edit({ genre: "" }), says(/main genre/)); await assert.rejects(edit({ cover: enc.encode("no") }), says(/picture can't be used/));
+  assert.equal((await L.row(id)).title, "The gate");
+  // the owner's word stays: adult, taken out, and hidden
+  await admin({ do: "adult", id }); await edit({ genre: "comedy" }); assert.equal((await L.row(id)).genre, "adult");
+  await admin({ do: "unlist", id }); assert.equal((await edit({ about: "New" })).listed, false); assert.equal((await L.row(id)).listed, -1);
+  await admin({ do: "hide", id }); assert.deepEqual(await edit({ about: "Newer" }), { id, listed: false, unlisted: false, hidden: true });
+  await library.call(AT, "author", alice, { do: "delete", id }); await assert.rejects(edit({}), says(/no such story/));
+  // without AUTO_APPROVE, new words wait for the owner, unless they trust the author
+  const M = await open(); t.after(() => M.mf.dispose()); await library.publish(AT, alice, story());
+  await admin({ do: "approve", id, changed: (await M.row(id)).changed }); assert.equal((await edit({ about: "New" })).listed, false);
+  await admin({ do: "trust", id }); await admin({ do: "approve", id, changed: (await M.row(id)).changed }); assert.equal((await edit({ about: "Newer" })).listed, true);
+});
+
 test("stories listed without waiting for the owner", async (t) => {
   const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose());
   const list = async () => { await L.mf.getCaches().then((c) => c.default.delete(`${AT}/api/stories`)); return (await (await L.go(`${AT}/api/stories`)).json()).stories.map((s) => s.id); };

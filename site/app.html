@@ -223,7 +223,7 @@ setIcon(flame(), false, true).catch(() => {});
     web.mine = stories; $("which").replaceChildren(new Option("A new story", ""), ...stories.map((s) => new Option(`An update of ${s.title}`, s.id))); $("whichRow").hidden = !stories.length;
     $("which").value = pick ? pick.id : ""; if (had && !pick) { $("unlisted").checked = false; library.setGifts($, null); } fill(); // (they were the other story's)
   }
-  function fill() { const s = web.mine.find((x) => x.id === $("which").value); if (s) { for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; library.setGifts($, s.support); } readyWeb(); }
+  function fill() { const s = web.mine.find((x) => x.id === $("which").value); if (s) library.fill($, s); readyWeb(); }
   window.webFor = async (made, title, told) => {
     const same = web.app && web.app.app.id === made.app.id;
     web.app = made; web.told = told; web.key = made.keyFile; $("webDone").hidden = true; $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); say("webSaid", "");
@@ -248,7 +248,7 @@ setIcon(flame(), false, true).catch(() => {});
     const { app, told } = web, id = $("which").value;
     web.busy = true; readyWeb(); say("webSaid", "Publishing …");
     try {
-      const said = { title: $("title").value.trim(), author: $("author").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: library.tagsOf($("tags").value), unlisted: $("unlisted").checked, support: library.gifts($), langs: library.langsOf(told.map((t) => t.file)) };
+      const said = { ...library.said($), langs: library.langsOf(told.map((t) => t.file)) };
       const pic = await bytes(await cover(new Blob([now.icon], { type: "image/png" })));
       const r = await library.publish(AT, key(), { ...said, id: id || undefined, zip: app.zip, app: app.app, cover: pic }), link = new URL(`../stories/${r.id}`, location.href).href;
       web.out[app.app.id] = r.id; say("webSaid", ""); if (app !== web.app) return;

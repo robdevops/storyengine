@@ -12,7 +12,7 @@
      GET  /api/stories     the index: the stories in the list, but for those their authors keep out of it (unlisted)
      POST /api/publish     a new story or an update, signed: answers {id}, and then takes
      PUT  /api/upload/ID   its zip, whose SHA-256 was in what was signed
-     POST /api/author      an author's own: "mine", "delete"
+     POST /api/author      an author's own: "mine", "edit" (how it is shown), "delete"
      POST /api/admin       the owner's page
      POST /api/push        when to wake the player's service worker (web/sw.js), and GET for the key it needs
 
@@ -132,24 +132,31 @@ async function keepBase(env, sum) {
   try { await env.FILES.put(at, size && !r.headers.get("content-encoding") ? r.body : await r.arrayBuffer(), { sha256: sum }); } catch (e) { console.log("base: " + e.message); refuse(409, old); }
 }
 
-async function publish(req, env) {
-  const { m, key, more } = await signed(req, env);
-  if (m.do !== "publish") refuse(400, "This request is damaged.");
-  const known = await keyRow(env, key);
-  if (known.blocked) refuse(403, "This key can't publish here any more.");
-  const title = line(m.title, 80), author = line(m.author, 40), about = line(m.about, 300), langs = (Array.isArray(m.langs) ? m.langs : []).filter((l) => /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(l)).slice(0, 40).join(" ");
+// How a story is shown, as its author says it.
+async function shown(m, more) {
+  const title = line(m.title, 80), author = line(m.author, 40), about = line(m.about, 300);
   const tags = [...new Set((Array.isArray(m.tags) ? m.tags : []).map((t) => line(t, 30).replace(/[#,]/g, "").trim().toLowerCase()).filter(Boolean))].slice(0, 10).join(",");
   if (!title) refuse(400, "The story needs a title.");
   if (!author) refuse(400, "The story needs an author's name. It can be made up.");
   if (!GENRES.includes(m.genre)) refuse(400, "The story needs a main genre.");
-  if (!/^[0-9a-f]{64}$/.test(m.sha) || !Number.isSafeInteger(m.size) || m.size < 22) refuse(400, "This request is damaged.");
-  if (m.size > MAX) refuse(413, `The story is ${(m.size / 1e6).toFixed(1)} MB. The library takes up to ${MAX / 1e6} MB.`);
   let cover = null;
   if (m.cover) {
     cover = unbase(String(more.cover || ""));
     if (cover.length > COVER || await sha(cover) !== m.cover || !(cover[0] === 0xff && cover[1] === 0xd8 && cover[2] === 0xff)) refuse(400, "The picture can't be used.");
   }
-  const app = m.app == null ? null : appOf(m.app), support = supportOf(m.support);
+  return { title, author, about, genre: m.genre, tags, unlisted: m.unlisted === true ? 1 : 0, support: supportOf(m.support), cover };
+}
+
+async function publish(req, env) {
+  const { m, key, more } = await signed(req, env);
+  if (m.do !== "publish") refuse(400, "This request is damaged.");
+  const known = await keyRow(env, key);
+  if (known.blocked) refuse(403, "This key can't publish here any more.");
+  const { title, author, about, genre, tags, unlisted, support, cover } = await shown(m, more);
+  const langs = (Array.isArray(m.langs) ? m.langs : []).filter((l) => /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(l)).slice(0, 40).join(" ");
+  if (!/^[0-9a-f]{64}$/.test(m.sha) || !Number.isSafeInteger(m.size) || m.size < 22) refuse(400, "This request is damaged.");
+  if (m.size > MAX) refuse(413, `The story is ${(m.size / 1e6).toFixed(1)} MB. The library takes up to ${MAX / 1e6} MB.`);
+  const app = m.app == null ? null : appOf(m.app);
   let old = m.id == null ? null : await story(env, String(m.id));
   if (m.id != null && (!old || old.key !== key || old.status === "deleted")) refuse(403, "This key has no such story.");
   // a new story can have the address of one that its author deleted, or never got to upload
@@ -165,7 +172,7 @@ async function publish(req, env) {
   const id = old ? old.id : await freeId(title, (x) => story(env, x)), todo = [];
   if (old) todo.push(env.DB.prepare("UPDATE stories SET signed = ?2, status = CASE status WHEN 'deleted' THEN 'wait' ELSE status END WHERE id = ?1 AND signed < ?2").bind(id, m.at));
   else todo.push(env.DB.prepare("INSERT INTO stories (id, key, status, made, changed, signed) VALUES (?1, ?2, 'wait', ?3, ?3, ?3)").bind(id, key, m.at));
-  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags, cover, app, unlisted, support) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, m.genre, tags, cover, app, m.unlisted === true ? 1 : 0, support));
+  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags, cover, app, unlisted, support) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, genre, tags, cover, app, unlisted, support));
   try { await env.DB.batch(todo); } catch (e) { if (/UNIQUE/.test(e.message)) refuse(409, "This was sent already."); throw e; }
   return { id };
 }
@@ -192,8 +199,25 @@ async function upload(req, env, id) {
   if (!now || now.file !== up.signed) await env.FILES.delete(at);
   if (!r.meta.changes) refuse(409, "The story was changed meanwhile. Publish again.");
   if (old.file && old.file !== now.file) await env.FILES.delete(`${id}/${old.file}`);
-  const live = now.status === "live";
-  return { id, listed: live && now.listed > 0 && !now.unlisted, unlisted: !!now.unlisted, ...(!live && { hidden: true }) };
+  return placed(now);
+}
+// where readers find it now
+const placed = (s) => ({ id: s.id, listed: s.status === "live" && s.listed > 0 && !s.unlisted, unlisted: !!s.unlisted, ...(s.status !== "live" && { hidden: true }) });
+
+// How a story is shown, changed with no upload: its files, its address and its app stay. New words or a new picture go back to
+// the owner's New as an update does (see upload); ticking Unlisted alone changes nothing they looked at.
+async function edit(env, m, more, key, s) {
+  const x = await shown(m, more), known = await keyRow(env, key);
+  if (known.blocked) refuse(403, "This key can't publish here any more.");
+  if (!["live", "hidden"].includes(s.status)) refuse(409, "This story isn't out yet. Publish it first.");
+  if (x.cover && (await env.DB.prepare("SELECT (SELECT COALESCE(SUM(LENGTH(cover)), 0) FROM stories) + (SELECT COALESCE(SUM(LENGTH(cover)), 0) FROM uploads) AS n").first()).n > PICTURES) refuse(507, "The library is full. Nothing was changed.");
+  const r = await env.DB.prepare(`UPDATE stories SET (listed, changed) = (SELECT CASE WHEN same OR ?12 = 1 AND listed > 0 THEN listed WHEN ?13 = 1 AND listed > 0 THEN 2 ELSE MIN(listed, 0) END, CASE WHEN same THEN changed ELSE ?14 END
+      FROM (SELECT title = ?4 AND author = ?5 AND about = ?6 AND (genre = ?7 OR adult = 1) AND tags = ?8 AND support IS ?10 AND ?11 IS NULL AS same)),
+      title = ?4, author = ?5, about = ?6, genre = CASE WHEN adult = 1 THEN 'adult' ELSE ?7 END, tags = ?8, unlisted = ?9, support = ?10, cover = COALESCE(?11, cover), signed = ?3
+      WHERE id = ?1 AND key = ?2 AND signed < ?3 AND status IN ('live', 'hidden')`)
+    .bind(s.id, key, m.at, x.title, x.author, x.about, x.genre, x.tags, x.unlisted, x.support, x.cover, known.trusted, env.AUTO_APPROVE === "yes" ? 1 : 0, Date.now()).run();
+  if (!r.meta.changes) refuse(409, "The story was changed meanwhile. Save once more.");
+  return placed(await story(env, s.id));
 }
 
 async function erase(env, s, down = false) {
@@ -206,12 +230,13 @@ async function erase(env, s, down = false) {
 }
 
 async function author(req, env) {
-  const { m, key } = await signed(req, env);
+  const { m, key, more } = await signed(req, env);
   await countAddress(req, env, "author", LIMITS.author);
   if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, json_extract(app, '$.id') AS app FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
-  if (m.do !== "delete") refuse(400, "This request is damaged.");
+  if (!["edit", "delete"].includes(m.do)) refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
   if (!s || s.key !== key || s.status === "deleted") refuse(403, "This key has no such story.");
+  if (m.do === "edit") return edit(env, m, more, key, s);
   await erase(env, s);
   return {};
 }

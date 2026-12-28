@@ -279,7 +279,11 @@ The key file is how the page knows the story is yours, so keep it safe and
 private: an update or a removal asks for it. An update keeps the link, even
 under a new title. The story is also listed under
 [Stories](https://campfires.ink/stories/), unless you tick *Unlisted*: then only
-people with the link can find it. To change that, publish an update.
+people with the link can find it.
+
+To change the title, the tags, *Unlisted* or anything else about how the story is
+shown, add your key file on the same page and press *Edit details* beside the
+story. Its files and its link stay as they are.
 
 Under *Accept donations* there is room for a link (your page on a donation site, say) or a
 wallet's address, and a label that says what it is. The story's page then

@@ -55,6 +55,9 @@ of 2048 bits, still work.
   a story they took down or out of the list stays out, even if its author deletes
   it and publishes it again under that title. One they marked as adult stays
   adult in the same way.
+- An author can change how a story is shown (title, genre, tags, *Unlisted* and so
+  on) without sending it again. The owner sees new words or a new picture under
+  *New*, as with an update; *Unlisted* alone changes nothing they approved.
 - A story its author ticked *Unlisted* for is never in the list, approved or not.
 - Three reports hide a story the owner hasn't approved, until they look.
 - An author can add a link or a wallet's address for donations, with a label. The

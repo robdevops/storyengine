@@ -31,15 +31,20 @@ const library = (() => {
     const out = await send(`${at}/api/upload/${r.id}?sha=${sum}`, { method: "PUT", body: zip });
     forget(r.id); return out;
   }
+  // how a story that is out is shown, changed without sending the story again: {id, title, author, about, genre, tags, unlisted, support, cover}
+  const edit = async (at, keyFile, { cover, ...said }) => call(at, "author", keyFile, { do: "edit", ...said, ...(cover && { cover: await sha(cover) }) }, cover ? { cover: base(cover) } : {});
   // what a page's fields say, and the languages of the story's files (a story_LANG.twee says its own)
   const LANG = /_([a-z]{2,3}(?:-[a-z0-9]+)?)\.\w+$/i, tagsOf = (text) => text.split(","), langsOf = (files) => files.map((f) => (LANG.exec(f) || [])[1]).filter(Boolean);
   // where the author takes donations: the two fields of a page, and filling them again for an update
   const gifts = ($) => ({ label: $("supportLabel").value.trim(), to: $("support").value.trim() });
   const setGifts = ($, was) => { const { label = "", to = "" } = was ? JSON.parse(was) : {}; $("support").value = to; $("supportLabel").value = label; $("gifts").open = !!to; };
+  // all that a page's fields say of how it is shown, and filling them with what a story has
+  const said = ($) => ({ title: $("title").value.trim(), author: $("author").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: tagsOf($("tags").value), unlisted: $("unlisted").checked, support: gifts($) });
+  const fill = ($, s) => { for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setGifts($, s.support); };
   // where readers find it, once it is out
   const found = (r) => r.hidden ? "It is taken down for now: its link works once the site's owner has looked at it." : r.unlisted ? "It is unlisted: only people with the link can find it." : r.listed ? "It is in the list of stories too." : "It joins the list of stories here once it has been looked at.";
   const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? "Adult (18+)" : name(g), g)); };
   const fingerprint = async (keyFile) => sha((await apkbuild.signer(keyFile)).spki);
-  return { call, publish, fingerprint, GENRES, name, tagsOf, langsOf, gifts, setGifts, found, fillGenres };
+  return { call, publish, edit, fingerprint, GENRES, name, langsOf, said, fill, setGifts, found, fillGenres };
 })();
 if (typeof module !== "undefined") module.exports = library; // (for the test)
