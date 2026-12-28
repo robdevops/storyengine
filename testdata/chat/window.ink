@@ -2,7 +2,6 @@
 // text ink can make of a line.
 # title: The window
 # author: Alice
-# format: chat
 # kept: met, nights
 VAR met = ""
 VAR nights = 1

@@ -1,5 +1,4 @@
 # title: Between floors
-# format: chat
 # show countdown: on
 # show time away: on
 # music: lounge.mp3

@@ -5,9 +5,6 @@
 "#",
 "^title: Night garden",
 "/#",
-"#",
-"^format: chat",
-"/#",
 {
 "->": "start"
 },

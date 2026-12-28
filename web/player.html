@@ -21047,7 +21047,7 @@ const CHATS = (() => {
     return c > 0 && c < 0x110000 && !(c >= 0xd800 && c < 0xe000) ? String.fromCodePoint(c) : m;
   });
   const settingsOf = (s) => (s.passages.has("StorySettings") ? s.passages.get("StorySettings").body.split("\n") : []);
-  const isChat = (lines) => { let on = false; for (const l of lines) { const [k, v] = cut(l, ":"); if (k.trim().toLowerCase() === "format") on = v.trim().toLowerCase() === "chat"; } return on; };
+  const FORMAT = "Campfire"; // our name among Twine's story formats (scripts/twineformat.js)
 
   // The lines that decide and count, [if key], [else], [end if] and [set trust + 1], as the macros they stand for,
   // <<if $key>>, before the story is read, line for line: a port of story/chatlogic.go.
@@ -21100,16 +21100,19 @@ const CHATS = (() => {
   }
   const macros = (text) => { const v = known(text); return text.split("\n").map((l) => logic(l, v)).join("\n"); };
   const passageName = (l) => { let n = l.slice(2).trim(); if (n.startsWith("[[")) n = n.slice(2).trim().replace("]]", ""); return tweeName(n); };
-  // Whether an author's own Twee is a chat story: it says so, or, saying nothing, a line of it opens a chat (IsChat).
-  function isChatTwee(text) {
-    let at = "", chat = false, set = false;
+  // The story format that Twee's StoryData names, "" for none, and whether a line of it opens a chat (chatForm).
+  function chatForm(text) {
+    let at = "", data = "", opens = false, format = "";
     for (const l of stripBom(text).split("\n")) {
-      if (l.startsWith("::")) { at = passageName(l); continue; }
-      if (at === "StorySettings") { const [k, v, c] = cut(l, ":"); if (c && k.trim().toLowerCase() === "format") { chat = v.trim().toLowerCase() === "chat"; set = true; } }
-      else if (!set && at && !TWEE_SPECIAL.has(at) && OPENING.test(l.trim())) chat = true;
+      if (l.startsWith("::")) at = passageName(l);
+      else if (at === "StoryData") data += l;
+      else if (!opens && at && !TWEE_SPECIAL.has(at)) opens = OPENING.test(l.trim());
     }
-    return chat;
+    try { const f = JSON.parse(data).format; if (typeof f === "string") format = f.trim(); } catch (e) { /* none */ }
+    return { format, ours: format.toLowerCase() === FORMAT.toLowerCase(), opens };
   }
+  // Whether an author's own Twee is a chat story: by its format, or a line that opens a chat (IsChat).
+  const isChatTwee = (text) => { const f = chatForm(text); return f.ours || f.opens; };
   function twee(text) {
     if (!isChatTwee(text)) return null;
     const s = parseTwee(macros(text)), settings = settingsOf(s);
@@ -21222,9 +21225,9 @@ const CHATS = (() => {
   function ink(doc, title) {
     const p = INKPLAY.load(doc), tags = INKPLAY.topTags(p);
     for (const t of tags) { const [k, v] = cut(t, ":"); if (k.trim().toLowerCase() === "title" && v.trim()) title = v.trim(); }
-    if (!isChat(tags)) return null;
+    const lines = inkLines(p); if (!lines.some((l) => OPENING.test(l.trim()))) return null;
     new INKPLAY.Play(p);
-    return { title, settings: tags, lines: inkLines(p), hasVar: (n) => p.decl.has(n), open: (seed, kept) => new InkRun(p, seed, kept), digest: textPrint(JSON.stringify(doc)) };
+    return { title, settings: tags, lines, hasVar: (n) => p.decl.has(n), open: (seed, kept) => new InkRun(p, seed, kept), digest: textPrint(JSON.stringify(doc)) };
   }
   // The story's lines as written, "\x01" for what only playing shows.
   function inkLines(p) {
@@ -21494,12 +21497,12 @@ const CHATS = (() => {
   // A file's name without its extension, cut into the story's and its language's code, "" for none.
   function cutLang(stem) { const i = Math.max(stem.lastIndexOf("_"), stem.lastIndexOf(".")), c = i >= 0 ? langCode(stem.slice(i + 1)) : ""; return c ? [stem.slice(0, i), c, stem.slice(i + 1).toLowerCase()] : [stem, "", ""]; }
   const isInk = (text) => /^\ufeff?\s*\{\s*"inkVersion"\s*:/.test(text);
-  // Whether text is a chat story's file: Twee or ink with "format: chat"; any other file is not for this part.
+  // Whether text is a chat story's file: Twee or ink with a line that opens a chat; any other file is not for this part.
   function sniff(name, text) {
     try {
-      if (/\.json$/i.test(name)) return isInk(text) ? (isChat(INKPLAY.topTags(INKPLAY.load(INKPLAY.parseJson(text)))) ? "ink" : "") : "";
+      if (/\.json$/i.test(name)) return isInk(text) ? (ink(INKPLAY.parseJson(text), "") ? "ink" : "") : "";
       return isChatTwee(text) && parseTwee(text) ? "twee" : "";
-    } catch (e) { return /\.json$/i.test(name) && isInk(text) && /\bformat\s*:\s*chat\b/i.test(text.slice(0, 4000)) ? "ink" : ""; }
+    } catch (e) { return /\.json$/i.test(name) && isInk(text) && /"\^\[(?:chat|group) /.test(text) ? "ink" : ""; }
   }
 
   // What of a line, or a piece of one, a translation keeps: its word, file, variable and length; and whether it says anything.
@@ -21701,20 +21704,21 @@ const CHATS = (() => {
   function faults(text, story) {
     const out = [], say = (l, why) => { const s = (l.length > 60 ? l.slice(0, 60) + "…" : l) + "  " + why; if (!out.includes(s)) out.push(s); };
     if (text !== null) {
-      const chat = isChatTwee(text), vars = known(text);
-      let at = "", said = 0, open = 0;
+      const { format, ours, opens } = chatForm(text), chat = ours || opens, vars = known(text);
+      let at = "", said = 0, open = 0, foreign = opens;
       const end = () => { if (chat && open > 0) out.push("An [if …] in the passage “" + at + "” has no [end if]."); if (chat && open < 0) out.push("An [end if] in the passage “" + at + "” has no [if …]."); open = 0; };
       for (const raw of stripBom(text).split("\n")) {
         if (raw.startsWith("::")) { end(); at = passageName(raw); continue; }
         if (!at || TWEE_SPECIAL.has(at)) continue;
         const l = raw.trim(), h = HARLOWE.exec(l);
-        if (h) say(l, "has (" + h[1] + ":), of Twine's story format Harlowe. Write [if key], [else], [end if] and [set key], each on a line of its own.");
-        if (!chat && /^\[\s*(?:chat|group)\b[^\[\]]*\]$/i.test(l)) { say(l, "isn't written like [chat Alice] or [group Neighbours: Alice, Bob], so this isn't read as a chat story."); said = -1e9; }
+        if (h) { foreign = true; say(l, "has (" + h[1] + ":), of Twine's story format Harlowe. Write [if key], [else], [end if] and [set key], each on a line of its own."); }
+        if (!opens && /^\[\s*(?:chat|group)\b[^\[\]]*\]$/i.test(l)) { say(l, "isn't written like [chat Alice] or [group Neighbours: Alice, Bob], so it opens no chat."); said = -1e9; }
         if (/^[^:\[\]<>]{1,40}:\s+.+$/u.test(l)) said++;
         for (const x of logic(l, vars).matchAll(/<<\s*(if|endif|\/if)\b/g)) { if (x[1] === "if") open++; else open--; }
       }
       end();
-      if (!chat && said > 1) out.push("No line opens a chat. If this is to be a chat story, start it with a line like [chat Alice] or [group Neighbours: Alice, Bob].");
+      if (!opens && said > 1) out.push("No line opens a chat. If this is to be a chat story, start it with a line like [chat Alice] or [group Neighbours: Alice, Bob].");
+      if (out.length && foreign && format && !ours) out.push("The story was written for the story format " + format.slice(0, 60) + ". In Twine, pick " + FORMAT + ".");
     }
     if (story) for (const raw of story.src.lines) {
       if (/^\s*Me:/.test(raw) && !story.speaks("Me")) { say(raw.trim(), "is shown as text: what the reader says is a choice they tap. Write [[Found it.|Torch]], one button (in ink, * [Found it.] -> torch)."); continue; }
@@ -22474,7 +22478,7 @@ async function chatGather(list, progress) {
       const e = extOf(f.path), n = baseName(f.path);
       if (e === "ink") throw new Error(n + " is Inky's own file, which only Inky reads. In Inky, use File → Export to JSON, and drop the .json file here.");
       if ((e === "html" || e === "htm") && f.size < 3e7 && (await (await f.get()).text()).includes("<tw-storydata")) throw new Error(n + " is a web page from Twine. In Twine, use Build → Export As Twee, and drop the .twee file here.");
-      if (e === "json" && f.text && /^\ufeff?\s*\{\s*"inkVersion"/.test(f.text)) throw new Error(n + " is an ink story without the line “# format: chat” at its top. Add it in Inky, before the story, and export it again.");
+      if (e === "json" && f.text && /^\ufeff?\s*\{\s*"inkVersion"/.test(f.text)) throw new Error(n + " is an ink story with no line that opens a chat, like [chat Alice]. Add one in Inky, before the first message, and export it again.");
     }
     if (all.length === 1 && twee.length) await doubt(CHATS.faults(twee[0].text, null));
     // a translation or media for the story that is open
@@ -22940,9 +22944,9 @@ async function handleInput(list) {
       await uniVideos(cands); startMsg(''); return;
     }
 /* GAMES] */
-    if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, a .zip of its split APKs, or an .ipa), or a story of your own (.twee, .tw or .txt; from Inky, a .json file with the tag "format: chat").'); // GAMES
+    if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, a .zip of its split APKs, or an .ipa), or a story of your own (.twee, .tw or .txt; from Inky, a .json file with a line like [chat Alice]).'); // GAMES
 /* [STORY-ONLY
-    if (!cands.length) throw new Error('None of these files is a story. Drop a .twee, .tw or .txt file or, from Inky, a .json file with the tag "format: chat".');
+    if (!cands.length) throw new Error('None of these files is a story. Drop a .twee, .tw or .txt file or, from Inky, a .json file with a line like [chat Alice].');
 STORY-ONLY] */
     const files = await selectFiles(cands, (t) => startMsg(t));
     const v = validate(files);
@@ -22997,7 +23001,7 @@ const twineTrial = () => /^#\/stories\/[^/]+\/(play|test)\b/.exec(location.hash)
 function twineTwee(d) {
   const at = (e, k) => e.getAttribute(k) || "", all = [...d.querySelectorAll("tw-passagedata")].filter((p) => !/^Story(Title|Data)$/.test(at(p, "name")));
   const head = (n) => n.replace(/[\\[\]{}]/g, "\\$&").replace(/^\s+|\s+$/g, (b) => "\\ ".repeat(b.length)), body = (t) => t.replace(/\r\n?/g, "\n").replace(/^::/gm, "\\::");
-  const from = all.find((p) => at(p, "pid") === at(d, "startnode")) || all[0], out = [":: StoryTitle", body(at(d, "name")), "", ":: StoryData", JSON.stringify({ ifid: at(d, "ifid"), start: from ? at(from, "name") : "" }), ""];
+  const from = all.find((p) => at(p, "pid") === at(d, "startnode")) || all[0], out = [":: StoryTitle", body(at(d, "name")), "", ":: StoryData", JSON.stringify({ ifid: at(d, "ifid"), format: at(d, "format"), "format-version": at(d, "format-version"), start: from ? at(from, "name") : "" }), ""];
   for (const p of all) { const tags = at(p, "tags").split(/\s+/).filter(Boolean); out.push(":: " + head(at(p, "name")) + (tags.length ? " [" + tags.map(head).join(" ") + "]" : ""), body(p.textContent), ""); }
   const css = [...d.querySelectorAll("style")].map((e) => e.textContent).join("\n").trim(); if (css) out.push(":: Twine's story stylesheet [stylesheet]", body(css), "");
   return out.join("\n");

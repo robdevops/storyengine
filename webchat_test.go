@@ -111,7 +111,6 @@ console.log(JSON.stringify({ plays: out, notes, chats: stories.map((s) => { cons
 
 // typedChat is a story of typed answers, numbers and not.
 const typedChat = `:: StorySettings
-format: chat
 kept: $age, $late
 
 :: StoryInit
@@ -219,7 +218,6 @@ Bob: $trust
 // filesChat is a story of pictures and voice messages with words, and of
 // Twee's own <<img>> and <<audio>>, which a chat story leaves out.
 const filesChat = `:: StorySettings
-format: chat
 never ask: $skipped
 
 :: Start
@@ -438,19 +436,19 @@ func TestWebChatPlays(t *testing.T) {
 	files := map[string]string{
 		"garden_en.twee": exampleFile(t, "night-garden.twee"), "inkgarden_en.json": exampleFile(t, "night-garden.json"), "window_de.json": exampleFile(t, "window.json"),
 		"dice.json": exampleFile(t, "dice.json"), "starter.twee": starterStory(t), "guide.twee": guideStory, "typed.twee": typedChat, "files.twee": filesChat, "logic_en.twee": logicChat,
-		"near.twee":     ":: StorySettings\nformat: chat\n\n" + strings.Replace(logicChat, "[group Gate", "[grop Gate", 1),
+		"near.twee":     ":: StoryData\n{\"format\": \"Campfire\"}\n\n" + strings.Replace(logicChat, "[group Gate", "[grop Gate", 1),
 		"posts_en.twee": gardenChat, "features.twee": webChatStory,
-		"skip.twee":  strings.Replace(webChatStory, "format: chat", "format: chat\nskip delays: on\nbusy: every delay", 1),
-		"twine.twee": ":: StoryData\n{\"start\": \"The gate\"}\n\n:: Another\n[ending No]\n\n:: StorySettings\nformat: chat\n\n:: The gate\n[chat Bob]\nBob: Here.\n[[Another]]\n",
+		"skip.twee":  strings.Replace(webChatStory, ":: Start\n", ":: StorySettings\nskip delays: on\nbusy: every delay\n\n:: Start\n", 1),
+		"twine.twee": ":: StoryData\n{\"start\": \"The gate\"}\n\n:: Another\n[ending No]\n\n:: The gate\n[chat Bob]\nBob: Here.\n[[Another]]\n",
 	}
 	busy := func(name, set, body string) {
-		files["busy-"+name+".twee"] = ":: StorySettings\nformat: chat\n" + set + "\n\n:: Start\n" + strings.ReplaceAll(body, " / ", "\n") + "\n\n:: Two\n[ending Done]\n"
+		files["busy-"+name+".twee"] = ":: StorySettings\n" + set + "\n\n:: Start\n" + strings.ReplaceAll(body, " / ", "\n") + "\n\n:: Two\n[ending Done]\n"
 	}
 	busy("private_en", "", "[chat Alice] / Alice: Hi / [wait 0.5m]")
 	busy("nobody", "", "[chat Alice] / [wait 130m]")
 	busy("reader", "", "[chat Alice] / Alice: Hi / [[Yo|More]]\n\n:: More / [wait 130m]")
 	busy("names", "", "[chat Alice] / Alice: / Alice: <<if $met>>Hi again<</if>> / Alice:Hello / Alice:[picture gate.png] / Me:Yo / Note: / At last: / 10:30 / https://example.com / Alice: [[On|Two]] / [[Off|Two]]")
-	files["names_en.json"] = `{"inkVersion":21,"root":[["#","^format: chat","/#","^[chat Alice]","\n","^Alice: ","\n","^Alice:Hello","\n","^Me:Yo","\n","^10:30","\n","end",null],"done",null],"listDefs":{}}`
+	files["names_en.json"] = `{"inkVersion":21,"root":[["^[chat Alice]","\n","^Alice: ","\n","^Alice:Hello","\n","^Me:Yo","\n","^10:30","\n","end",null],"done",null],"listDefs":{}}`
 	busy("short", "", "[chat Alice] / Alice: Hi / [wait 29s]")
 	busy("own", "busy: own only", "[chat Alice] / Alice: Hi / [wait 130m]")
 	busy("every", "busy: every delay", "[chat Alice] / Alice: Hi / [wait 7s]")
@@ -493,11 +491,11 @@ func TestWebChatPlays(t *testing.T) {
 		fixLine("T:Start#4", "Alice: <<$lamp>> again", "Alice: Encore $n"),
 		fixLine("T:Start#5", "Alice: <<if $lamp is 'porch'>>Out<<endif>>", "Alice: Dehors")}, ",") + "]}"
 	// ink: a choice whose condition is a number with a point, translated; answers to variables that start as true and false
-	files["numbers_en.json"] = `{"inkVersion":21,"root":[["#","^format: chat","/#","^[chat Alice]","\n","^[ask yes Yes?]","\n","^[ask no No?]","\n","^Alice: ","ev",{"VAR?":"yes"},1,"+","out","/ev","^, ","ev",{"VAR?":"no"},"out","/ev","\n",{"->":"pick"},null],"done",` +
+	files["numbers_en.json"] = `{"inkVersion":21,"root":[["^[chat Alice]","\n","^[ask yes Yes?]","\n","^[ask no No?]","\n","^Alice: ","ev",{"VAR?":"yes"},1,"+","out","/ev","^, ","ev",{"VAR?":"no"},"out","/ev","\n",{"->":"pick"},null],"done",` +
 		`{"pick":["ev","str","^No","/str",0.5,"/ev",{"*":".^.c-0","flg":5},"ev","str","^Yes","/str",1e-5,"/ev",{"*":".^.c-1","flg":5},{"c-0":["\n","end",null],"c-1":["\n","end",null]}],"global decl":["ev",true,{"VAR=":"yes"},false,{"VAR=":"no"},"/ev","end",null]}],"listDefs":{}}`
 	files["numbers_en.json.fix.fr.json"] = `{"kind":"translation","fixes":[` + fixLine("T:pick#0", "No", "Non") + "," + fixLine("T:pick#1", "Yes", "Oui") + "]}"
 	// what bracket lines do instead isn't read in a chat story
-	files["ignored.twee"] = ":: StorySettings\nformat: chat\ndefault speaker: Tom\n\n:: StoryBusy\n[Tom is out]\n\n:: StoryBusyLong\n[Tom is away]\n\n:: StoryWaiting\n[Tom waits]\n\n:: StoryStatus\nHP 3\n\n" +
+	files["ignored.twee"] = ":: StorySettings\ndefault speaker: Tom\n\n:: StoryBusy\n[Tom is out]\n\n:: StoryBusyLong\n[Tom is away]\n\n:: StoryWaiting\n[Tom waits]\n\n:: StoryStatus\nHP 3\n\n" +
 		":: StorySpeakers\nalice: Alice\n\n:: StoryExtras\n[[A note|Two]]\n\n:: StoryAfterEnd\nBye\n\n:: Start\n[chat Alice]\nAlice: One<<beat 5s>> two\n<<beat 5s>>\n<<typing 1s>>\n<<slow>>Alice: Slow<<fast>>\n" +
 		"<<img gate.png>>\n<<audio steps.mp3>>\n[wait 50m]\nAlice: So?\n[[On|Two]]\n[[Off|Two]]\n\n:: Two\n[ending Done]\n"
 	for _, l := range langs { // in each language's own words
@@ -525,7 +523,7 @@ func TestWebChatPlays(t *testing.T) {
 // the player's pace and by an app's.
 func TestWebTweeRender(t *testing.T) {
 	const src = ":: Start\nReady, <b>Bob.\n<<countdown 2500>>\n[[delay 4s|Two]]\n\n:: Two\n"
-	st, err := story.Parse(strings.NewReader(src), "")
+	st, err := story.ParseOwn(strings.NewReader(src), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -559,7 +557,7 @@ const said = (t) => t.events.filter((e) => e.k === "profile").map((e) => e.name 
 let st = S.start(0, {}), t = S.play(st, {}), path; out.push(said(t));
 t = S.play(st, { g: 1 }); path = t.mark.path; out.push(said(t));
 const seen = []; S.replay(0, st.start, path, true, (x) => seen.push(said(x))); out.push("back: " + seen.join(";"), S.faces.join());
-console.log(JSON.stringify(out));`, &got, ":: StorySettings\nformat: chat\n\n:: Start\n[profile Alice a.png: One: early]\n[chat Alice]\nAlice: Hi\n[profile Alcie x.png]\n[checkpoint Noon]\n[profile Alice: Two]\n[profile Our group g.jpg]\n[profile Alice:]\nAlice: Bye\n[group Our group: Alice]\n[ending Done]\n")
+console.log(JSON.stringify(out));`, &got, ":: Start\n[profile Alice a.png: One: early]\n[chat Alice]\nAlice: Hi\n[profile Alcie x.png]\n[checkpoint Noon]\n[profile Alice: Two]\n[profile Our group g.jpg]\n[profile Alice:]\nAlice: Bye\n[group Our group: Alice]\n[ending Done]\n")
 	if want := []string{"Alice=a.png|One: early", "Alice=|Two,Our group=g.jpg|null,Alice=|", "back: Alice=a.png|One: early", "a.png,g.jpg"}; !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}
@@ -576,9 +574,9 @@ func TestWebChatSkin(t *testing.T) {
 		Notes []string
 	}
 	twee := func(set string) string {
-		return ":: StorySettings\nformat: chat\n" + set + "\n\n:: Start\n[chat Alice]\nAlice: Hi\n[ending Done]\n"
+		return ":: StorySettings\n" + set + "\n\n:: Start\n[chat Alice]\nAlice: Hi\n[ending Done]\n"
 	}
-	inkJSON := `{"inkVersion":21,"root":[["#","^format: chat","/#","#","^skin name: Dusk","/#","#","^dark bubble text: ABC","/#","^[chat Alice]","\n","end",null],"done",null],"listDefs":{}}`
+	inkJSON := `{"inkVersion":21,"root":[["#","^skin name: Dusk","/#","#","^dark bubble text: ABC","/#","^[chat Alice]","\n","end",null],"done",null],"listDefs":{}}`
 	all := "skin: telegrim\nskin name: All"
 	for _, c := range []string{"background", "panel", "text", "muted", "line", "button", "bubble", "bubble text", "mine", "mine text", "accent", "accent text", "active", "wait", "wait text"} {
 		all += "\nlight " + c + ": fff"
@@ -626,7 +624,6 @@ const webChatStory = `:: StoryTitle
 Gate &amp; key
 
 :: StorySettings
-format: chat
 kept: $met, $n
 never ask: $skipped
 
@@ -781,7 +778,7 @@ type carriedChat struct {
 func chatCarry(t *testing.T, c carriedChat) (out []string) {
 	t.Helper()
 	engine := func(text string) story.Engine {
-		st, err := story.Parse(strings.NewReader(text), "a")
+		st, err := story.ParseOwn(strings.NewReader(text), "a")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -831,7 +828,7 @@ func chatCarry(t *testing.T, c carriedChat) (out []string) {
 // choices with one label, and the checkpoint a rewind led to, with the
 // kept variables it had then.
 func TestWebChatCarry(t *testing.T) {
-	const top = ":: StorySettings\nformat: chat\nkept: $found\n\n:: Start\n[chat Alice]\nAlice: Which way?\n"
+	const top = ":: StorySettings\nkept: $found\n\n:: Start\n[chat Alice]\nAlice: Which way?\n"
 	const ways = top + "[[Wait|Gate]]\n[[Wait|Pond]]\n\n:: Gate\nAlice: At the gate.\n[wait 1s]\nAlice: Gate it is.\n[ending Gate]\n\n:: Pond\nAlice: At the pond.\n[wait 1s]\nAlice: Pond it is.\n[ending Pond]\n"
 	const days = top + `[day Day 2]
 Alice: Two.

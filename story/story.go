@@ -510,7 +510,7 @@ func parseTwee(r io.Reader, name string, derived io.Reader, own bool) (*Story, e
 	src := string(b)
 	s := &Story{Title: name, Passages: map[string]*Passage{}, chat: IsChat(src, own)}
 	if own {
-		s.Skipped = ownFaults(src, s.chat)
+		s.Skipped = ownFaults(src)
 	}
 	if s.chat {
 		with := ChatMacros(src)

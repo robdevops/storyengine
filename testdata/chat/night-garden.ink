@@ -1,5 +1,4 @@
 # title: Night garden
-# format: chat
 VAR has_key = 0
 VAR bob = 0
 VAR pet = ""

@@ -32,7 +32,7 @@ func twineFormat(t *testing.T) (f struct{ Name, Version, Source, Image, Hydrate 
 
 // twineStory is a story as Twine puts it in a page: it begins at Hall, not at
 // Start, and has names and lines that Twee would read as something else.
-const twineStory = `<tw-storydata name="The gate" startnode="2" ifid="1B2C3D4E-0000-4000-8000-000000000001" format="Campfire Engine" hidden>` +
+const twineStory = `<tw-storydata name="The gate" startnode="2" ifid="1B2C3D4E-0000-4000-8000-000000000001" format="Campfire" hidden>` +
 	`<style role="stylesheet" id="twine-user-stylesheet" type="text/twine-css">.lamp { color: red }</style><script role="script" id="twine-user-script" type="text/twine-javascript"></script>` +
 	`<tw-passagedata pid="1" name="Start" tags="">[chat Bob]
 Bob: Not here.
@@ -53,7 +53,7 @@ Alice: [picture lamp.png: Look]
 // only a published page keeps the reader's place.
 func TestTwineFormat(t *testing.T) {
 	f := twineFormat(t)
-	if f.Name != "Campfire Engine" || !strings.HasPrefix(f.Image, "data:image/svg+xml,") || strings.Count(f.Source, "{{STORY_DATA}}") != 1 {
+	if f.Name != "Campfire" || !strings.HasPrefix(f.Image, "data:image/svg+xml,") || strings.Count(f.Source, "{{STORY_DATA}}") != 1 {
 		t.Fatalf("%s %.40s", f.Name, f.Image)
 	}
 	page := []byte(strings.NewReplacer("{{STORY_DATA}}", twineStory, "{{STORY_NAME}}", "The gate").Replace(f.Source))

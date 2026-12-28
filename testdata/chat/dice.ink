@@ -1,5 +1,4 @@
 # title: The dice
-# format: chat
 # kept: luck
 VAR luck = 0
 VAR age = 10

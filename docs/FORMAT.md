@@ -1406,8 +1406,10 @@ lines are the same in Twee, so in Twine, and in
 [Write a chat story](AUTHORS.md) is a shorter guide for a first one.
 
 A Twee story is one if a line of it opens a chat: `[chat Alice]`, or
-`[group Neighbours: Alice, Bob]`. A line `format: chat` in its
-`StorySettings` says so as well, and isn't needed.
+`[group Neighbours: Alice, Bob]`. The standard field for a story's
+format, `"format": "Campfire"` in its `StoryData`, says so as
+well: Twine writes it by itself in a story made with
+[our format](AUTHORS.md), and a story without it plays the same.
 
 ```
 :: StoryTitle
@@ -1438,11 +1440,10 @@ Bob: Who left the gate open?
 ```
 
 In ink, the settings are tags that open the file, `title` its
-title, and `format: chat` has to be there:
+title. It too is a chat story by a line that opens a chat:
 
 ```
 # title: Night walk
-# format: chat
 
 [chat Alice]
 Alice: Are you awake?

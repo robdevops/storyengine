@@ -67,9 +67,6 @@ func wantPosts(t *testing.T, what string, got []string, want ...string) {
 const gardenChat = `:: StoryTitle
 Garden
 
-:: StorySettings
-format: chat
-
 :: Start
 [chat Alice]
 [day Day 2, evening]
@@ -279,7 +276,7 @@ func TestChatReminders(t *testing.T) {
 		{"no lengths", "garden_en.twee", "reminders: 1h, soon", "[chat Alice]", "_[Alice is waiting for you]_", day},
 		{"off", "garden_en.twee", "reminders: off", "[chat Alice]", "", nil},
 	} {
-		r := chatRig(t, c.file, ":: StoryTitle\nGarden\n\n:: StorySettings\nformat: chat\n"+c.set+"\n\n:: Start\n"+c.chat+"\nAlice: Well?\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\n[ending Done]\n", nil)
+		r := chatRig(t, c.file, ":: StoryTitle\nGarden\n\n:: StorySettings\n"+c.set+"\n\n:: Start\n"+c.chat+"\nAlice: Well?\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\n[ending Done]\n", nil)
 		r.story("garden", aliceDM, alice, true)
 		r.clock.advance(time.Minute)
 		r.ops()
@@ -298,8 +295,8 @@ func TestChatReminders(t *testing.T) {
 // A profile line posts nothing and takes no time, from Twee and from ink.
 func TestChatProfilePostsNothing(t *testing.T) {
 	for name, src := range map[string]string{
-		"garden_en.twee": ":: StoryTitle\nGarden\n\n:: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\n[profile Alice alice.png: Up late.]\nAlice: Hi.\n[profile Alice:]\nAlice: Bye.\n[[Ready|Two]]\n[[Off|Two]]\n\n:: Two\n[ending Done]\n",
-		"garden_en.json": `{"inkVersion":21,"root":[["#","^title: Garden","/#","#","^format: chat","/#","^[chat Alice]","\n","^[profile Alice alice.png: Up late.]","\n","^Alice: Hi.","\n","^[profile Alice:]","\n","^Alice: Bye.","\n",` +
+		"garden_en.twee": ":: StoryTitle\nGarden\n\n:: Start\n[chat Alice]\n[profile Alice alice.png: Up late.]\nAlice: Hi.\n[profile Alice:]\nAlice: Bye.\n[[Ready|Two]]\n[[Off|Two]]\n\n:: Two\n[ending Done]\n",
+		"garden_en.json": `{"inkVersion":21,"root":[["#","^title: Garden","/#","^[chat Alice]","\n","^[profile Alice alice.png: Up late.]","\n","^Alice: Hi.","\n","^[profile Alice:]","\n","^Alice: Bye.","\n",` +
 			`"ev","str","^Ready","/str","/ev",{"*":"0.c-0","flg":20},{"c-0":["\n","^[ending Done]","\n","end",{"#f":5}]}],"done",{"#f":1}],"listDefs":{}}`,
 	} {
 		r := chatRig(t, name, src, nil)
@@ -313,9 +310,9 @@ func TestChatProfilePostsNothing(t *testing.T) {
 // Choices that are pictures are posted before their buttons, from Twee
 // and from ink.
 func TestChatPictureButtons(t *testing.T) {
-	twee := ":: StoryTitle\nGarden\n\n:: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: Which?\n" +
+	twee := ":: StoryTitle\nGarden\n\n:: Start\n[chat Alice]\nAlice: Which?\n" +
 		"[[picture gate.png|Gate]]\n[[picture shed.png: Our shed|Out]]\n[[None|Out]]\n\n:: Gate\nAlice: Gate.\n[ending Done]\n\n:: Out\n[ending Out]\n"
-	inkJSON := `{"inkVersion":21,"root":[["#","^title: Garden","/#","#","^format: chat","/#","^[chat Alice]","\n","^Alice: Which?","\n",` +
+	inkJSON := `{"inkVersion":21,"root":[["#","^title: Garden","/#","^[chat Alice]","\n","^Alice: Which?","\n",` +
 		`"ev","str","^picture gate.png","/str","/ev",{"*":"0.c-0","flg":20},"ev","str","^picture shed.png: Our shed","/str","/ev",{"*":"0.c-1","flg":20},` +
 		`"ev","str","^None","/str","/ev",{"*":"0.c-2","flg":20},` +
 		`{"c-0":["\n","^Alice: Gate.","\n","^[ending Done]","\n","end",{"#f":5}],"c-1":["\n","^[ending Out]","\n","end",{"#f":5}],"c-2":["\n","^[ending Out]","\n","end",{"#f":5}]}],"done",{"#f":1}],"listDefs":{}}`

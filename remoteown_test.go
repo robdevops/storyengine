@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const ownRemoteSrc = ":: StoryTitle\nGate\n\n:: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: Are you awake?\n[ending Morning]\n"
+const ownRemoteSrc = ":: StoryTitle\nGate\n\n:: Start\n[chat Alice]\nAlice: Are you awake?\n[ending Morning]\n"
 
 // ownRemoteFix is a translation whose one fix gives Alice's line, was
 // in the story, text.

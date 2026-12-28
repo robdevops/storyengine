@@ -98,7 +98,6 @@ func chromePage(t *testing.T, site http.Handler, out any, flags ...string) {
 // deadEndStory has a choice that leads nowhere, a wait that does, and a
 // checkpoint that does once the garden is seen.
 const deadEndStory = `:: StorySettings
-format: chat
 kept: $won $seen
 
 :: StoryInit
@@ -173,7 +172,7 @@ return out;`
 // has no more are not shown for the answer given in its place.
 func TestWebPlayOwnWords(t *testing.T) {
 	const script = `
-const text = (cs) => ":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: One?\n[[Left|Two]]\n[[Right|Two]]\n\n:: Two\nAlice: Two?\n" + cs.map((c) => "[[" + c + "|Three]]\n").join("") + "\n:: Three\nAlice: Three?\n[[Yes|Four]]\n[[No|Four]]\n\n:: Four\nAlice: Bye.\n";
+const text = (cs) => ":: Start\n[chat Alice]\nAlice: One?\n[[Left|Two]]\n[[Right|Two]]\n\n:: Two\nAlice: Two?\n" + cs.map((c) => "[[" + c + "|Three]]\n").join("") + "\n:: Three\nAlice: Three?\n[[Yes|Four]]\n[[No|Four]]\n\n:: Four\nAlice: Bye.\n";
 await story(text(["Milk", "Water", "Tea"])); csAnswer(0, "the left one"); await sleep(9000); csAnswer(2, "a nice cup of tea"); await sleep(9000); const out = [said()];
 await story(text(["Milk", "Water"])); out.push(said()); csAnswer(1); await sleep(9000); out.push(said());
 await story(text(["Milk", "Water"])); out.push(said());
@@ -212,7 +211,7 @@ func TestWebChatSound(t *testing.T) {
 	const script = `
 let T = Date.now(); Date.now = () => T;
 const pass = (secs) => { for (let n = 0; n < secs * 4; n++) { T += 250; csRun(); } };
-const text = ":: StorySettings\nformat: chat\nmusic: rain.mp3\n\n:: Start\n[chat Alice]\nAlice: Listen.\n[sound lamp.mp3]\nAlice: Was that the lamp?\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\n[checkpoint Later]\n[Alice is away 1h]\n[sound lamp.mp3]\nAlice: Again!\n[[Oh|Three]]\n[[Yes|Three]]\n\n:: Three\n[sound lamp.mp3]\n[sound gate.mp3]\n[sound lamp.mp3]\n[sound gate.mp3]\nAlice: All of them.\n[[Bye|Four]]\n[[Yes|Four]]\n\n:: Four\nAlice: Bye.\n";
+const text = ":: StorySettings\nmusic: rain.mp3\n\n:: Start\n[chat Alice]\nAlice: Listen.\n[sound lamp.mp3]\nAlice: Was that the lamp?\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\n[checkpoint Later]\n[Alice is away 1h]\n[sound lamp.mp3]\nAlice: Again!\n[[Oh|Three]]\n[[Yes|Three]]\n\n:: Three\n[sound lamp.mp3]\n[sound gate.mp3]\n[sound lamp.mp3]\n[sound gate.mp3]\nAlice: All of them.\n[[Bye|Four]]\n[[Yes|Four]]\n\n:: Four\nAlice: Bye.\n";
 const load = async () => { chatStop(); prefs.lang = {}; await startChat(new Map([["cst/gate.twee", { blob: new Blob([text]) }], ...["rain", "lamp", "gate"].map((n) => ["cst/media/" + n + ".mp3", { blob: new Blob(["ID3 " + n]) }])]), true); };
 const out = [], see = (what) => { out.push(what + ": " + played.splice(0).map(([a, src]) => (a === musicEl ? "music" : ["lamp", "gate"].find((n) => src === CSM.url(n + ".mp3", "sound")))).filter((n) => n !== "music").join() + (G.musicFile ? "" : " no music") + " " + soundEls.filter((a) => a.src).length); };
 prefs.sound = prefs.music = true;
@@ -235,7 +234,7 @@ prefs.sound = false; csAgain(null); pass(20); see("off"); return out;`
 func TestWebChatBack(t *testing.T) {
 	const script = `
 const out = [], see = async () => { await sleep(9000); out.push([CHATLOOK.at || "list", PANEL.on ? "settings" : "", (history.state && history.state.nav) || 0].join()); };
-const text = ":: StorySettings\nformat: chat\n\n:: Start\n[chat Bob]\nBob: Hello.\n[chat Alice]\nAlice: Hello.\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\nBye.\n"; await story(text); await see();
+const text = ":: Start\n[chat Bob]\nBob: Hello.\n[chat Alice]\nAlice: Hello.\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\nBye.\n"; await story(text); await see();
 CHATLOOK.go("Alice"); CSM.settings(); await see(); csGo("Bob"); await see(); history.back(); await see();
 CSM.settings(); await see(); csGo("Bob"); await see(); CSM.settings(); await see(); history.back(); await see(); history.back(); await see();
 CHATLOOK.go("Alice"); CSM.settings(); await see(); await story(text); await see(); csAgain(null); await see();
@@ -253,7 +252,7 @@ return out;`
 // and by a voice message and an emoji, and the name over an emoji in a group.
 func TestWebChatTimes(t *testing.T) {
 	const script = `
-const text = ":: StorySettings\nformat: chat\nskip delays: on\n\n:: Start\n[time 22:00]\n[chat Alice]\nAlice: The gate is shut.\nAlice: The lamp is out too.\n[Alice is asleep 8h]\nAlice: The gate is open again.\n[Alice is on the ladder 4h]\nAlice: [voice steps.mp3]\n[Alice is on the ladder 24h]\nAlice: Now it is painted.\n[group Keepers: Alice, Bob]\nAlice: Who has the ladder?\nBob: ❤️\nBob: My heart, that is.\n";
+const text = ":: StorySettings\nskip delays: on\n\n:: Start\n[time 22:00]\n[chat Alice]\nAlice: The gate is shut.\nAlice: The lamp is out too.\n[Alice is asleep 8h]\nAlice: The gate is open again.\n[Alice is on the ladder 4h]\nAlice: [voice steps.mp3]\n[Alice is on the ladder 24h]\nAlice: Now it is painted.\n[group Keepers: Alice, Bob]\nAlice: Who has the ladder?\nBob: ❤️\nBob: My heart, that is.\n";
 await startChat(new Map([["cst/gate.twee", { blob: new Blob([text]) }], ["cst/media/steps.mp3", { blob: new Blob(["ID3 "]) }]]), true); await sleep(60000);
 const out = {}, seen = (of) => [...document.querySelectorAll(of)].filter((e) => e.getClientRects().length).map((e) => e.textContent).join();
 for (const id in LOOKS) { CS.skin = { id, own: null }; CHATLOOK.dress(); const l = []; for (const c of CS.chats) { CHATLOOK.go(c.id); l.push(seen("#csMsgs :is(.kat, .km time)"), seen("#csMsgs .km em")); } out[id] = l.join(" / "); }
@@ -275,7 +274,7 @@ return out;`
 // wide window.
 func TestWebChatFit(t *testing.T) {
 	const script = `
-await story(":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: Hello.\n"); CHATLOOK.go("Alice"); const box = (d, s) => d.querySelector(s).getBoundingClientRect();
+await story(":: Start\n[chat Alice]\nAlice: Hello.\n"); CHATLOOK.go("Alice"); const box = (d, s) => d.querySelector(s).getBoundingClientRect();
 const small = document.createElement("canvas").toDataURL(); Object.defineProperty(CSM, "face", { value: () => small });
 CS.skin = { id: "telegrim", own: null }; CHATLOOK.dress(); CHATLOOK.draw(); $("#csFace").click(); await sleep(20000); const out = [box(document, ".kprof").width - box(document, ".kbig").width];
 const f = document.createElement("iframe"); f.style.width = "900px"; f.srcdoc = document.documentElement.outerHTML.replace(/<script[^]*?<\/script>/g, ""); await new Promise((r) => { f.onload = r; document.body.append(f); });
@@ -292,7 +291,7 @@ return out;`
 // in an app without a story of its own too.
 func TestWebAppTap(t *testing.T) {
 	const script = `
-await boot(); await story(":: StorySettings\nformat: chat\n\n:: Start\n[chat Bob]\nBob: Hello.\n[chat Alice]\nAlice: Hello.\n"); CHATLOOK.go("Alice"); for (const f of window.taps) f("Bob"); await sleep(9000);
+await boot(); await story(":: Start\n[chat Bob]\nBob: Hello.\n[chat Alice]\nAlice: Hello.\n"); CHATLOOK.go("Alice"); for (const f of window.taps) f("Bob"); await sleep(9000);
 return [CHATLOOK.at, String(window.taps.length)];`
 	var got []string
 	webPage(t, `window.taps = []; window.STORY_APP = { ready: null, link: async () => "", linked() {}, story: async () => null, ahead() {}, opened: (f) => window.taps.push(f) };`, script, &got)
@@ -306,7 +305,7 @@ return [CHATLOOK.at, String(window.taps.length)];`
 // left with nothing open.
 func TestWebAppBack(t *testing.T) {
 	const script = `
-await boot(); const out = [String(APP.back())]; await story(":: StorySettings\nformat: chat\n\n:: Start\n[chat Bob]\nBob: Hello.\n");
+await boot(); const out = [String(APP.back())]; await story(":: Start\n[chat Bob]\nBob: Hello.\n");
 const back = (q) => out.push(APP.back() + " " + document.querySelector(q).hidden);
 const said = confirmBox("Sure?"); back("#modalWrap"); out.push(String(await said));
 $("#menu").hidden = false; showStart(""); $("#menu").hidden = false; back("#start"); back("#menu"); out.push(String(!!history.state || APP.back()));
@@ -347,7 +346,7 @@ func TestWebPickStory(t *testing.T) {
 func TestWebDropped(t *testing.T) {
 	const script = `
 const drop = (l) => l.map(([path, text]) => { const file = new File([text === undefined ? new Uint8Array([0x89, 80, 78, 71]) : text], baseName(path)); return { file, path, folder: true }; });
-const list = drop([["gate/gate.twee", ":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: Hello.\n"], ["gate/Media/Gate.PNG"], ["gate/Media/photos/pond.png"], ["gate/Media/lamp.png", "\xff"], ["gate/media/lamp.png"], ["gate/Skin.css", "p {}"], ["gate/notes/barn.png"]]);
+const list = drop([["gate/gate.twee", ":: Start\n[chat Alice]\nAlice: Hello.\n"], ["gate/Media/Gate.PNG"], ["gate/Media/photos/pond.png"], ["gate/Media/lamp.png", "\xff"], ["gate/media/lamp.png"], ["gate/Skin.css", "p {}"], ["gate/notes/barn.png"]]);
 const files = await chatGather(list, () => {}); await startGame(files, true);
 const out = [[...files.keys()].sort().join(), ["gate.png", "Gate.PNG", "photos/pond.png", "lamp.png", "barn.png", "skin.css"].filter(csMedia).join()];
 const f = new File(["Alice"], "a.txt"), copy = await copyOf(f)(); out.push(copy instanceof File ? "the file" : await copy.text());
@@ -437,7 +436,7 @@ const come = () => { uniSkip(); uniTick(); const o = UC.P.offers()[0]; if (!o) r
 // takes nothing.
 func TestWebTabs(t *testing.T) {
 	const script = `
-const chat = ":: StorySettings\nformat: chat\nskip delays: on\n\n:: Start\n[chat Alice]\nAlice: One?\n[[Left|Two]]\n[[Right|Two]]\n\n:: Two\nAlice: Two?\n[[Left|Start]]\n[[Right|Start]]\n";
+const chat = ":: StorySettings\nskip delays: on\n\n:: Start\n[chat Alice]\nAlice: One?\n[[Left|Two]]\n[[Right|Two]]\n\n:: Two\nAlice: Two?\n[[Left|Start]]\n[[Right|Start]]\n";
 const twee = ":: Start\nOne?\n<<choice [[Left|Two]]>> | <<choice [[Right|Two]]>>\n\n:: Two\nTwo?\n<<choice [[Left|Start]]>> | <<choice [[Right|Start]]>>\n";
 const kinds = {
   chat: { open: () => story(chat), on: async () => { csAnswer(0); await sleep(9000); }, at: () => CS.K.path.length, key: () => "play:" + CS.id },

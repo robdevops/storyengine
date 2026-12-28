@@ -247,14 +247,14 @@ func TestInkRecognised(t *testing.T) {
 	if len(vs) != 1 {
 		t.Fatalf("%d stories", len(vs))
 	}
-	if _, err := readVariant(vs[0]); err == nil || !strings.Contains(err.Error(), "# format: chat") {
+	if _, err := readVariant(vs[0]); err == nil || !strings.Contains(err.Error(), "[chat Alice]") {
 		t.Errorf("ink with no switch: %v", err)
 	}
 }
 
 // Ink that goes round in circles is an error, not a server that hangs.
 func TestInkLoop(t *testing.T) {
-	st, err := parseInkChat([]byte(`{"inkVersion":21,"root":[["#","^format: chat","/#","^[chat Alice]","\n",{"->":"a"},null],"done",{"a":[{"->":"a"},null]}],"listDefs":{}}`), "x")
+	st, err := parseInkChat([]byte(`{"inkVersion":21,"root":[["^[chat Alice]","\n",{"->":"a"},null],"done",{"a":[{"->":"a"},null]}],"listDefs":{}}`), "x")
 	if err != nil {
 		t.Fatal(err)
 	}

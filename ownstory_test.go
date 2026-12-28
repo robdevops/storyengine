@@ -129,7 +129,7 @@ func TestOwnTranslation(t *testing.T) {
 // Which files make a story in a language, and what is said of the rest.
 func TestOwnTranslationNotes(t *testing.T) {
 	twee := func(line string) string {
-		return ":: StoryTitle\nNight garden\n\n:: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: " + line + "\nAlice: Bye.\n"
+		return ":: StoryTitle\nNight garden\n\n:: Start\n[chat Alice]\nAlice: " + line + "\nAlice: Bye.\n"
 	}
 	files := map[string]string{
 		"garden_en.twee":             twee("Hello."),

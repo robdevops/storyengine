@@ -18,10 +18,7 @@ func TestWebAhead(t *testing.T) {
 	stubs := webCode(t, []string{"function csAhead(", "const csPace = ", "const csWaitLen = "})
 	script := stubs + `
 const oneLine = (s) => s, notifyText = (s) => s, CHATLOOK = { brief: (m) => m.text }, csChat = (id) => CS.chats.find((c) => c.id === id);
-const S = CHATS.stories([{ name: "gate.twee", text: ` + "`" + `:: StorySettings
-format: chat
-
-:: Start
+const S = CHATS.stories([{ name: "gate.twee", text: ` + "`" + `:: Start
 [chat Alice]
 Alice: The gate is open.
 Alice: Which one?

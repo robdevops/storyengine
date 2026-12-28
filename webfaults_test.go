@@ -31,6 +31,7 @@ func TestWebFaults(t *testing.T) {
 		{"me.twee", start + "Me: It is.\n[ending Dusk]\n", "Me: It is.  is shown as text: what the reader says is a choice they tap."},
 		{"bare.twee", start + "[wait]\n[ending Dusk]\n", "[wait]  isn't written like [wait 8s]."},
 		{"open.twee", start + "[set key]\n[if key]\nAlice: It is.\n[ending Dusk]\n", "An [if …] in the passage “Start” has no [end if]."},
+		{"format.twee", ":: StoryData\n{\"format\": \"Harlowe\"}\n\n" + start + "(if: $key is 1)[It opens.]\n[ending Dusk]\n", "written for the story format Harlowe"},
 		{"hook.twee", start + "(if: $key is 1)[It opens.]\n[ending Dusk]\n", "Harlowe"},
 		{"well.twee", start + "[set key]\n[if key]\nAlice: It is.\n[else]\nAlice: It isn't.\n[end if]\n[Alice is asleep 5m]\n[ending Dusk]\n", ""},
 		{"between-floors_en.twee", read("testdata/between-floors/between-floors_en.twee"), ""},
@@ -40,7 +41,7 @@ func TestWebFaults(t *testing.T) {
 		{"none.twee", ":: Start\nAlice: Is the gate open?\nBob: It is shut.\n", "No line opens a chat."},
 		{"gate.ink", "[chat Alice]\nAlice: Is the gate open?\n-> END\n", "Export to JSON"},
 		{"gate.html", "<html><tw-storydata name=\"Gate\"></tw-storydata></html>", "Export As Twee"},
-		{"gate.json", `{"inkVersion":21,"root":[["^Alice: Is the gate open?","\n","end",null],null],"listDefs":{}}`, "# format: chat"},
+		{"gate.json", `{"inkVersion":21,"root":[["^Alice: Is the gate open?","\n","end",null],null],"listDefs":{}}`, "[chat Alice]"},
 	}
 	files := [][2]string{}
 	for _, c := range cases {
@@ -67,7 +68,7 @@ return out;`
 		t.Errorf("the cut page says %q\nthe whole one %q", cut, got)
 	}
 	for i, c := range cases[:min(len(cases), len(got))] {
-		if c.want == "" && got[i] != "" || !strings.Contains(got[i], c.want) || strings.Count(got[i], "•") > 1 {
+		if c.want == "" && got[i] != "" || !strings.Contains(got[i], c.want) || strings.Count(got[i], "•") > 1 && c.name != "format.twee" {
 			t.Errorf("%s: says %q, want %q", c.name, got[i], c.want)
 		}
 	}

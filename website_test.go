@@ -101,7 +101,7 @@ func testSite(t *testing.T, library string, names ...string) {
 
 	_, table, _ := strings.Cut(page, "<table>")
 	table, _, _ = strings.Cut(table, "</table>")
-	text := ":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: Hello.\n"
+	text := ":: Start\n[chat Alice]\nAlice: Hello.\n"
 	for _, m := range regexp.MustCompile(`<tr><td>(.*?)</td>`).FindAllStringSubmatch(table, all) {
 		for _, c := range regexp.MustCompile(`<code>(.*?)</code>`).FindAllStringSubmatch(m[1], all) {
 			if line := html.UnescapeString(c[1]); !strings.HasPrefix(line, "[[") && !strings.HasPrefix(line, "[ending") {

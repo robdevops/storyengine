@@ -41,16 +41,19 @@ func TestChatLogic(t *testing.T) {
 	}
 }
 
-// An author's own story is a chat story by the line that opens a chat; a
-// game's never is, and another format set is kept.
+// A story is a chat story by the format its StoryData names, as Twine
+// writes it, and an author's own by the line that opens a chat too; a
+// game's never is by that.
 func TestIsChat(t *testing.T) {
-	const alice, set = ":: Start\n[chat Alice]\nAlice: Hi.\n", ":: StorySettings\nformat: chat\n\n:: Start\nHi.\n"
+	const alice = ":: Start\n[chat Alice]\nAlice: Hi.\n"
+	data := func(format string) string { return ":: StoryData\n{\n  \"format\": \"" + format + "\"\n}\n\n" }
 	for _, c := range []struct {
 		src       string
 		own, game bool
 	}{
-		{alice, true, false}, {set, true, true}, {":: Start\n[group Gate: Alice, Bob]\n", true, false}, {"\ufeff" + alice, true, false},
-		{":: StorySettings\nformat: plain\n\n" + alice, false, false}, {alice + "\n:: StorySettings\nformat: plain\n", false, false},
+		{alice, true, false}, {data("Campfire") + ":: Start\nHi.\n", true, true}, {data("campfire") + alice, true, true},
+		{data("Harlowe") + alice, true, false}, {data("Harlowe") + ":: Start\nHi.\n", false, false}, {":: StoryData\n{broken\n\n" + alice, true, false},
+		{":: Start\n[group Gate: Alice, Bob]\n", true, false}, {"\ufeff" + alice, true, false},
 		{":: Start\nAlice: [chat Alice]\n[Chat Alice]\n[chat]\n", false, false}, {":: StoryBusy\n[chat Alice]\n\n:: Start\nHi.\n", false, false},
 	} {
 		if own, game := IsChat(c.src, true), IsChat(c.src, false); own != c.own || game != c.game {
@@ -65,6 +68,7 @@ func TestOwnFaults(t *testing.T) {
 		{":: Start\n[Chat Alice]\nAlice: Hi.\n", `line 2: "[Chat Alice]" isn't written like [chat Alice]`},
 		{":: Start\nAlice: Hi.\nBob: Hello.\n", "no line like [chat Alice]"},
 		{":: Start\n[chat Alice]\n(if: $key)[Alice: Hi.]\n", "line 3: (if:) is of Harlowe"},
+		{":: StoryData\n{\"format\": \"Harlowe\"}\n\n:: Start\n[chat Alice]\n(if: $key)[Alice: Hi.]\n", "written for the story format Harlowe: in Twine, pick Campfire"},
 		{":: Start\n[chat Alice]\nAlice: (if: you like) Hi.\n[else if]\n", "line 3: (if:) is of Harlowe"},
 		{":: Start\n[chat Alice]\n[esle]\nAlice: Hi.\n", "Did you mean [else]?"},
 		{":: Start\n[chat Alice]\nAlice: The gate is open.\n[delay 47m]\n", "Did you mean [wait …]?"},

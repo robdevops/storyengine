@@ -24,7 +24,7 @@ func nightGarden(t *testing.T) string {
 // chatOf parses a chat story of passages, its settings line and all.
 func chatOf(t *testing.T, passages string) *Story {
 	t.Helper()
-	st, err := Parse(strings.NewReader(":: StoryTitle\nA test\n\n:: StorySettings\nformat: chat\n\n"+passages), "test")
+	st, err := ParseOwn(strings.NewReader(":: StoryTitle\nA test\n\n"+passages), "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func chatOf(t *testing.T, passages string) *Story {
 // keptChat is chatOf with variables kept.
 func keptChat(t *testing.T, kept, passages string) *Story {
 	t.Helper()
-	st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\nkept: "+kept+"\n\n"+passages), "test")
+	st, err := ParseOwn(strings.NewReader(":: StorySettings\nkept: "+kept+"\n\n"+passages), "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestReadChat(t *testing.T) {
 
 // Without the switch, a story's bracket lines are its text, as before.
 func TestChatNeedsItsSetting(t *testing.T) {
-	st, err := Parse(strings.NewReader(":: Start\nAlice: Hi\n[wait 7s]\n[ask pet Name it]\n[[On|Two]]\n\n:: Two\n[ending Done]\n"), "x")
+	st, err := ParseOwn(strings.NewReader(":: Start\nAlice: Hi\n[wait 7s]\n[ask pet Name it]\n[[On|Two]]\n\n:: Two\n[ending Done]\n"), "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,8 +334,8 @@ func TestChatAnswerIsText(t *testing.T) {
 }
 
 func TestChatSkipDelays(t *testing.T) {
-	src := strings.Replace(nightGarden(t), ":: Start\n", ":: StorySettings\nformat: chat\nshow countdown: on\nshow time away: on\nskip delays: on\n\n:: Start\n", 1)
-	st, err := Parse(strings.NewReader(src), "x")
+	src := strings.Replace(nightGarden(t), ":: Start\n", ":: StorySettings\nshow countdown: on\nshow time away: on\nskip delays: on\n\n:: Start\n", 1)
+	st, err := ParseOwn(strings.NewReader(src), "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,8 +364,7 @@ func TestChatOneChatHasNoGroupName(t *testing.T) {
 }
 
 func TestChatCheckpointsAndKept(t *testing.T) {
-	st, err := Parse(strings.NewReader(`:: StorySettings
-format: chat
+	st, err := ParseOwn(strings.NewReader(`:: StorySettings
 kept: $met
 
 :: Start
@@ -554,18 +553,18 @@ https://example.com
 	}
 	got := strings.Join(Check(st), "\n")
 	for _, want := range []string{
-		`line 10, "Start": [pictrue gate.png]: "pictrue" is no keyword, so it is shown as text. Did you mean [picture …]?`,
-		`line 11, "Start": [pictrue gate.png]: "pictrue" is no keyword`,
-		`line 12, "Start": [picture gone.png]: no such file`,
-		`line 14, "Start": "Alcie" is no one who can speak (1 time): shown as text. Did you mean "Alice"?`,
-		`line 15, "Start": "Carol" is no one who can speak (2 times)`,
-		`line 18, "Start": [Alice is busy 20min]: "20min" isn't a length`,
-		`line 20, "Start": [wait 5x]: "5x" isn't a length`,
-		`line 21, "Start": [time 25:00]: not written like [time 21:14]`,
-		`line 22, "Start": [Bob joned]: "joned" is no keyword`,
-		`line 23, "Start": [sikp]: "sikp" is no keyword, so it is shown as a status, with a wait. Did you mean [skip …]?`,
-		`line 24, "Start": [Delay:]: "Delay:" is no keyword`,
-		`line 26, "Start": Alice: nothing after the name`,
+		`line 7, "Start": [pictrue gate.png]: "pictrue" is no keyword, so it is shown as text. Did you mean [picture …]?`,
+		`line 8, "Start": [pictrue gate.png]: "pictrue" is no keyword`,
+		`line 9, "Start": [picture gone.png]: no such file`,
+		`line 11, "Start": "Alcie" is no one who can speak (1 time): shown as text. Did you mean "Alice"?`,
+		`line 12, "Start": "Carol" is no one who can speak (2 times)`,
+		`line 15, "Start": [Alice is busy 20min]: "20min" isn't a length`,
+		`line 17, "Start": [wait 5x]: "5x" isn't a length`,
+		`line 18, "Start": [time 25:00]: not written like [time 21:14]`,
+		`line 19, "Start": [Bob joned]: "joned" is no keyword`,
+		`line 20, "Start": [sikp]: "sikp" is no keyword, so it is shown as a status, with a wait. Did you mean [skip …]?`,
+		`line 21, "Start": [Delay:]: "Delay:" is no keyword`,
+		`line 23, "Start": Alice: nothing after the name`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q", want)
@@ -587,7 +586,7 @@ func TestChatNoSwitchLoops(t *testing.T) {
 // StoryData.
 func TestChatTwineStart(t *testing.T) {
 	src := ":: StoryData\n{\n  \"format\": \"Harlowe\",\n  \"start\": \"Opening\"\n}\n\n:: Attic\n[ending Attic]\n\n:: Opening\n[chat Alice]\nAlice: Morning.\n[[Up|Attic]]\n"
-	st, err := Parse(strings.NewReader(src+"\n:: StorySettings\nformat: chat\n"), "x")
+	st, err := ParseOwn(strings.NewReader(src+"\n:: StorySettings\n"), "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -595,8 +594,8 @@ func TestChatTwineStart(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 	// so it is in a story of any kind, and over a passage called Start
-	for _, src := range []string{src, src + "\n:: Start\nAlice: Late.\n", src + "\n:: Start\nAlice: Late.\n\n:: StorySettings\nformat: chat\n"} {
-		if st, err = Parse(strings.NewReader(src), "x"); err != nil || (st.Engine == nil && st.Start != "Opening") || (st.Engine != nil && chatLines(chatWalk(t, st, "", 0))[0] != "**Alice:** Morning.") {
+	for _, src := range []string{src, src + "\n:: Start\nAlice: Late.\n", src + "\n:: Start\nAlice: Late.\n\n:: StorySettings\n"} {
+		if st, err = ParseOwn(strings.NewReader(src), "x"); err != nil || (st.Engine == nil && st.Start != "Opening") || (st.Engine != nil && chatLines(chatWalk(t, st, "", 0))[0] != "**Alice:** Morning.") {
 			t.Errorf("%q: starts at %q, %v", src, st.Start, err)
 		}
 	}
@@ -607,7 +606,7 @@ func TestChatTwineStart(t *testing.T) {
 func TestChatMusicAndReminders(t *testing.T) {
 	for set, want := range map[string]int{"": 0, "music: rain.mp3\nreminders: 20m, 6h": 0, "music: rain.mp3\nreminders: off": 0,
 		"music: rain.mp3\nreminders: soon": 1, "music: rain.mp3\nreminders: 5s": 1, "music: rain": 1, "music: gone.mp3": 1} {
-		st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n"+set+"\n\n:: Start\n[chat Alice]\nAlice: Run!\n[music chase.mp3 once]\nAlice: Safe.\n[music off]\n[ending Done]\n"), "x")
+		st, err := ParseOwn(strings.NewReader(":: StorySettings\n"+set+"\n\n:: Start\n[chat Alice]\nAlice: Run!\n[music chase.mp3 once]\nAlice: Safe.\n[music off]\n[ending Done]\n"), "x")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -656,7 +655,7 @@ func TestChatSkin(t *testing.T) {
 		"Lock Skin: on\nskin: neon\nMode: Time": "", "lock skin: off\nmode: dark": "",
 		"lock skin: neon": `lock skin: "neon" is neither on nor off`, "mode: night": `mode: "night" isn't light, dark or time`,
 	} {
-		st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n"+set+"\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
+		st, err := ParseOwn(strings.NewReader(":: StorySettings\n"+set+"\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -688,7 +687,7 @@ func TestChatSkinsArePlayers(t *testing.T) {
 // The passage Twine keeps its own style sheet in is no part of a chat
 // story: only the web player reads it.
 func TestChatStylesheetPassage(t *testing.T) {
-	st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n\n:: Look [stylesheet] {\"position\":\"0,0\"}\n.a { color: red }\n[[b]]\n\n:: Start [style]\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
+	st, err := ParseOwn(strings.NewReader(":: Look [stylesheet] {\"position\":\"0,0\"}\n.a { color: red }\n[[b]]\n\n:: Start [style]\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
 	if err != nil {
 		t.Fatal(err)
 	}

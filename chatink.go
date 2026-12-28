@@ -31,24 +31,20 @@ func parseInkChat(b []byte, title string) (*story.Story, error) {
 	}
 	p.Hosted()
 	tags := p.TopTags()
-	chat := false
 	for _, t := range tags {
 		k, v, _ := strings.Cut(t, ":")
-		switch v = strings.TrimSpace(v); strings.ToLower(strings.TrimSpace(k)) {
-		case "title":
-			title = cmp.Or(v, title)
-		case "format":
-			chat = strings.EqualFold(v, "chat")
+		if strings.EqualFold(strings.TrimSpace(k), "title") {
+			title = cmp.Or(strings.TrimSpace(v), title)
 		}
-	}
-	if !chat {
-		return nil, fmt.Errorf("an ink story with no line %q at its top, before the story: only ink in the chat format can be read", "# format: chat")
 	}
 	if _, err := ink.New(p); err != nil {
 		return nil, err
 	}
 	c := &inkChat{p: p}
 	c.lines = sync.OnceValue(c.written)
+	if !slices.ContainsFunc(c.lines(), func(l story.ChatLine) bool { return story.OpensChat(l.Text) }) {
+		return nil, fmt.Errorf("an ink story with no line that opens a chat, like %q: only ink in the chat format can be read", "[chat Alice]")
+	}
 	return story.NewChat(title, tags, c), nil
 }
 

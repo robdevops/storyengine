@@ -136,11 +136,10 @@ a tag at the top, like `# reminders: off`.
 
 ## In ink
 
-The starter again, a little shorter, as you would write it in Inky. Its first lines have to say `format: chat`:
+The starter again, a little shorter, as you would write it in Inky.
 
 ```
 # title: Base camp
-# format: chat
 
 VAR has_torch = false
 

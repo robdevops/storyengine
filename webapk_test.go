@@ -366,7 +366,7 @@ func TestAppPage(t *testing.T) {
   const z = await fetch("../starter/story.zip"); await setStory([{ file: new File([await z.blob()], "s.zip"), path: "s.zip" }]); got.zip = text("iconLost") !== "";
   const cut = window.oneSkin, build = apkbuild.build; let skin = ""; window.oneSkin = (p, id) => { skin = id; return p; };
   apkbuild.build = (o) => { got.page = o.page ? o.page("p") + skin : ""; return build({ ...o, page: null }); };
-  await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nformat: chat\nskin: neon\nlock skin: on\n")]); $("name").value = "Gate"; document.querySelector("[name=way]:not([value=update])").click(); changed(); await make(); got.locked = got.page;
+  await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nskin: neon\nlock skin: on\n")]); $("name").value = "Gate"; document.querySelector("[name=way]:not([value=update])").click(); changed(); await make(); got.locked = got.page;
   await setStory([f("gate/gate_en.twee", twee("The gate"))]); await make(); got.open = got.page; window.oneSkin = cut; apkbuild.build = build;
   $("make").click(); setStory([f("a.txt", "x")]); await new Promise((r) => setTimeout(r, 1500)); got.race = text("made");
   return got;

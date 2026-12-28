@@ -254,7 +254,7 @@ return out;`
 
 // skinStory is a story from just before seven in the evening to after it.
 func skinStory(set string) string {
-	return ":: StoryTitle\nThe gate\n\n:: StorySettings\nformat: chat\n" + set + "\n\n:: Start\n[chat Alice]\n[time 18:59]\nAlice: Hi.\n[wait 2m]\nAlice: Dark now.\n[ending Done: Bye.]\n"
+	return ":: StoryTitle\nThe gate\n\n:: StorySettings\n" + set + "\n\n:: Start\n[chat Alice]\n[time 18:59]\nAlice: Hi.\n[wait 2m]\nAlice: Dark now.\n[ending Done: Bye.]\n"
 }
 
 // TestStoryOnlyHosted checks that the cut page plays the story.zip beside it
@@ -296,7 +296,7 @@ func TestStoryOnlyHosted(t *testing.T) {
 // apart from another of the same title and text at the same address.
 func TestStoryOnlyLibrary(t *testing.T) {
 	story := zipOf(t, map[string]string{
-		"gate_en.twee":   ":: StoryTitle\nThe gate\n\n:: StorySettings\nformat: chat\nskip delays: on\n\n:: Start\n[chat Alice]\nAlice: Shut it?\n[[Yes|Shut]]\n[[No|Open]]\n\n:: Shut\nAlice: Thanks.\n[ending Shut: Done.]\n\n:: Open\nAlice: Cold.\n[ending Open: Done.]\n",
+		"gate_en.twee":   ":: StoryTitle\nThe gate\n\n:: StorySettings\nskip delays: on\n\n:: Start\n[chat Alice]\nAlice: Shut it?\n[[Yes|Shut]]\n[[No|Open]]\n\n:: Shut\nAlice: Thanks.\n[ending Shut: Done.]\n\n:: Open\nAlice: Cold.\n[ending Open: Done.]\n",
 		"media/skin.css": "[data-foot] { display: none !important; }",
 	})
 	const probe = `<script>(async () => {

@@ -1,6 +1,7 @@
 package story
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -145,27 +146,41 @@ func chatExpr(s string, known map[string]bool, text bool) string {
 	return b.String()
 }
 
+// TwineFormat is the chat format's name among Twine's story formats, the
+// "format" in a story's StoryData (scripts/twineformat.js).
+const TwineFormat = "Campfire"
+
 // IsChat reports whether src, a Twee story's source, is a chat story: its
-// StorySettings has "format: chat". An author's own story,
-// own, is one too, unless it has another format, if a line opens a chat,
-// [chat Alice] or [group Neighbours: Alice, Bob]. A game's own files are
-// never read as one by that.
+// StoryData names the chat format, as Twine writes it, or, in an author's
+// own story, own, a line opens a chat, [chat Alice] or [group Neighbours:
+// Alice, Bob]. A game's own files are never read as one by that.
 func IsChat(src string, own bool) bool {
-	in, chat, set := "", false, false
+	format, opens := chatForm(src)
+	return strings.EqualFold(format, TwineFormat) || own && opens
+}
+
+// OpensChat reports whether line opens a chat, [chat Alice] or [group
+// Neighbours: Alice, Bob].
+func OpensChat(line string) bool { return chatOpening.MatchString(chatTrim(line)) }
+
+// chatForm is the story format that StoryData names in src, a Twee
+// story's source, "" for none, and whether a line of src opens a chat.
+func chatForm(src string) (format string, opens bool) {
+	in, data := "", ""
 	for line := range strings.SplitSeq(strings.TrimPrefix(src, "\ufeff"), "\n") {
 		if strings.HasPrefix(line, "::") {
 			in, _ = passageName(line[2:])
-			continue
-		}
-		if in == "StorySettings" {
-			if k, v, ok := strings.Cut(line, ":"); ok && strings.EqualFold(strings.TrimSpace(k), "format") {
-				chat, set = strings.EqualFold(strings.TrimSpace(v), "chat"), true
-			}
-		} else if own && !set && in != "" && !special[in] && chatOpening.MatchString(chatTrim(line)) {
-			chat = true
+		} else if in == "StoryData" {
+			data += line
+		} else if !opens && in != "" && !special[in] {
+			opens = OpensChat(line)
 		}
 	}
-	return chat
+	var d struct{ Format string }
+	if json.Unmarshal([]byte(data), &d) != nil {
+		return "", opens
+	}
+	return strings.TrimSpace(d.Format), opens
 }
 
 // ChatMacros is src, a Twee chat story's source, with each line that
@@ -182,8 +197,10 @@ func ChatMacros(src string) string {
 // ownFaults is what an author's own story, src, was perhaps meant to be:
 // a chat story, whose [chat …] line is misspelt or missing, or one for
 // another of Twine's story formats.
-func ownFaults(src string, chat bool) []string {
+func ownFaults(src string) []string {
 	var out []string
+	format, opens := chatForm(src)
+	foreign := opens
 	said, in := 0, ""
 	for i, line := range strings.Split(src, "\n") {
 		if strings.HasPrefix(line, "::") {
@@ -196,17 +213,21 @@ func ownFaults(src string, chat bool) []string {
 		t := chatTrim(line)
 		if m := harlowe.FindStringSubmatch(t); m != nil && len(out) < 20 {
 			out = append(out, fmt.Sprintf("line %d: (%s:) is of Harlowe, a story format of Twine's, and is shown as text: write [if key], [else], [end if] and [set key], each on a line of its own", i+1, m[1]))
+			foreign = true
 		}
-		if !chat && chatAlmost.MatchString(t) && len(out) < 20 {
-			out = append(out, fmt.Sprintf("line %d: %q isn't written like [chat Alice] or [group Neighbours: Alice, Bob], so the story isn't read as a chat story", i+1, clip(t)))
+		if !opens && chatAlmost.MatchString(t) && len(out) < 20 {
+			out = append(out, fmt.Sprintf("line %d: %q isn't written like [chat Alice] or [group Neighbours: Alice, Bob], so it opens no chat", i+1, clip(t)))
 			said = -1 << 20
 		}
 		if chatSpeaker.MatchString(t) {
 			said++
 		}
 	}
-	if !chat && said > 1 {
+	if !opens && said > 1 {
 		out = append(out, "no line like [chat Alice] or [group Neighbours: Alice, Bob]: if the story is to be a chat, start it with one")
+	}
+	if len(out) > 0 && foreign && format != "" && !strings.EqualFold(format, TwineFormat) {
+		out = append(out, fmt.Sprintf("its StoryData says it was written for the story format %s: in Twine, pick %s", clip(format), TwineFormat))
 	}
 	return out
 }

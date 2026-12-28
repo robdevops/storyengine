@@ -1,5 +1,4 @@
 # title: Base camp
-# format: chat
 
 VAR has_torch = false
 

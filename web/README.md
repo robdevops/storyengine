@@ -514,8 +514,8 @@ tracks (in an `.apk` they are in `res/raw/`):
 
 ## Chat stories
 
-A Twee file with a line that opens a chat (`[chat Alice]`), or an ink story
-exported to JSON with the tag `format: chat`, plays as a chat app, by the rules of
+A Twee file, or an ink story exported to JSON, with a line that opens a chat
+(`[chat Alice]`) plays as a chat app, by the rules of
 [the chat format](../docs/FORMAT.md#the-chat-format). For writing one, see
 [Write a chat story](../docs/AUTHORS.md). `testdata/between-floors` is a
 full example: drop that folder on the page.

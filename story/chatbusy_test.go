@@ -28,7 +28,7 @@ func TestChatBusy(t *testing.T) {
 		{"German", "", "de", "[chat Alice] / Alice: Hi / WAIT", "2h", "[Alice ist beschäftigt]"},
 		{"a language with no words", "", "xx", "[chat Alice] / Alice: Hi / WAIT", "2h", ""},
 	} {
-		st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n"+c.set+"\n\n:: Start\n"+strings.NewReplacer(" / ", "\n", "WAIT", "[wait "+c.wait+"]").Replace(c.body)+"\n\n:: Two\n[ending Done]\n"), "x")
+		st, err := ParseOwn(strings.NewReader(":: StorySettings\n"+c.set+"\n\n:: Start\n"+strings.NewReplacer(" / ", "\n", "WAIT", "[wait "+c.wait+"]").Replace(c.body)+"\n\n:: Two\n[ending Done]\n"), "x")
 		if err != nil {
 			t.Fatal(err)
 		}
