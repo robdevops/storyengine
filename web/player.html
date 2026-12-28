@@ -14079,9 +14079,9 @@ function updateDock(seq, k, now) {
    with their count, up to five (grouped, the apps' default); a click comes back to the page, and coming
    back closes it. Unlike the apps, no other is shown until the page has been in view again, but for a
    reminder, which takes its place. The setting is the app's own (its notification settings, see
-   skdRoles), else the player's menu's, per game. Only while the page is open: no service worker, no buttons. */
+   skdRoles), else the player's menu's, per game. Only while the page is open. */
 const APP = window.STORY_APP; // in the mobile app (mobile/app.js): its notifications, saves and default story
-const NT = { open: null, here: null, worker: null, tap: null, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0, away: 0, slept: false };
+const NT = { open: null, here: null, worker: null, tap: null, warned: false, asked: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0, away: 0, slept: false };
 /* [GAMES */
 // whether the app's settings have a row for its notifications: once they are read (skdRoles), the
 // "notify" role; before, whether their code names notifications at all
@@ -14100,16 +14100,27 @@ function appNotifyRow() {
 /* [STORY-ONLY
 const appNotifyRow = () => false;
 STORY-ONLY] */
-// 'grouped', 'separate' or 'off' (an app with that row: grouped, as the apps; else off until asked)
+// 'grouped' (as the apps, and until the reader picks another), 'separate' or 'off'
 function notifyMode() {
   const v = prefs.notify && prefs.notify[G.gameId];
   if (v === 'grouped' || v === 'separate' || v === 'off') return v;
-  return APP || appNotifyRow() ? 'grouped' : 'off';
+  return 'grouped';
 }
 // whether a message that comes, and a notification, makes a sound: not until the reader turns it on, but in a chat story with a message sound of its own
 const chimeOn = () => (typeof prefs.chime === "boolean" ? prefs.chime : !!(CS.on && CS.skin.own && CS.skin.own.sounds.message));
 const chimes = () => prefs.sound && chimeOn();
-// (asking the browser's permission only from a tap that chose it)
+// whether they are on and the browser lets this page show them, for the player's own switch
+const notifyOn = () => notifyMode() !== 'off' && (!!APP || ('Notification' in window && Notification.permission === 'granted'));
+// Notifications are on from the start, so the browser is asked at the first tap in a story, as the app asks Android (mobile/app.js).
+// Not in a page that only shows the player, but for the phone of web/phone.html.
+function notifyFirst() {
+  if (NT.asked || APP || !G.started || !$('#start').hidden || notifyMode() === 'off' || !('Notification' in window) || Notification.permission !== 'default') return;
+  NT.asked = true;
+  try { if (window.parent !== window && !(window.parent.campfireLook && window.parent === window.top)) return; } catch (e) { return; }
+  try { const p = Notification.requestPermission(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* asked again from the switch */ }
+}
+addEventListener('click', notifyFirst);
+// (ask: from a tap that chose it, so the browser's permission can be asked)
 function setNotifyMode(v, ask) {
   prefs.notify = prefs.notify || {};
   const was = prefs.notify[G.gameId];
@@ -14119,6 +14130,7 @@ function setNotifyMode(v, ask) {
 }
 // the browser's permission, asked from the tap that chose it
 function notifyAsk() {
+  NT.asked = true;
   if (!('Notification' in window)) { toast(chatSay('noNotify', 'This browser has no notifications'), true); return; }
   if (Notification.permission === 'denied') { toast(chatSay('notifyBlocked', 'Notifications are blocked for this page in the browser\'s settings'), true); return; }
   if (Notification.permission === 'granted') { notifyTry(); return; }
@@ -14137,7 +14149,7 @@ const notifyFailed = (e) => toast(chatSay('noNotify', 'This browser shows no not
 // A message that was due at a time while the page was hidden, but only came now: the device had paused the page, as phones
 // do soon after another app is opened, so no notification could be shown. Said once, when the reader is back.
 function notifyLate(due) {
-  if (APP || NT.slept || !NT.away || due < NT.away || Date.now() - due < 5000 || notifyMode() === 'off') return;
+  if (APP || NT.slept || !NT.away || due < NT.away || Date.now() - due < 5000 || !notifyOn()) return;
   NT.slept = true; const say = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', say); toast(chatSay('notifyLate', 'This device paused the app, so it couldn\'t notify you in time'), true); };
   document.addEventListener('visibilitychange', say); say();
 }
@@ -19064,7 +19076,7 @@ function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); if (UC.pl
 const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
 /* GAMES] */
 // The player's own switch of the notifications, for a game whose settings have none: a row of PANEL, and the same in a menu.
-const notifyRow = () => ({ label: chatSay("notify", "Notifications"), note: chatSay("notifyWhen", "When a message comes while this page is hidden"), on: notifyMode() !== "off", set: (v) => setNotifyMode(v ? "grouped" : "off", v) });
+const notifyRow = () => ({ label: chatSay("notify", "Notifications"), note: chatSay("notifyWhen", "When a message comes while this page is hidden"), on: notifyOn(), set: (v) => setNotifyMode(v ? "grouped" : "off", v) });
 const chimeRow = () => ({ label: chatSay("chime", "Message sounds"), get on() { return chimeOn(); }, set(v) { prefs.chime = v; savePrefs(); } });
 /* [GAMES */
 const chatOn = (on) => (on ? chatSay("on", "on") : chatSay("off", "off"));
@@ -20183,20 +20195,13 @@ function dayTick() {
   // the game's reminder of a choice left waiting, if it comes up while the page is open and out of sight
   let next = Infinity; const s = P.s; if (s.stop === "ask") { const at = s.at + DAY_HELD; if (at > now) next = at; else if (at >= D.opened && D.held !== at) { D.held = at; const t = dayTerm("Others/NotiReminder"); if (t) notifyLines([{ who: (D.w && D.w.who) || "", text: t }], true); } }
   if (!s.stop) { const t = P.times(), a = s.at + t.delay, m = [P.due(), a, a + t.idle].concat(t.delay ? [s.at + Math.min(2000, t.delay)] : []).filter((x) => x > now); next = Math.min(...m, a > now && !document.hidden ? now + 1000 : Infinity); }
-  dayDraw(); dayOffer(); if (next < Infinity) UC.timer = setTimeout(dayTick, Math.max(15, Math.min(next - now + 5, 3600e3)));
+  dayDraw(); if (next < Infinity) UC.timer = setTimeout(dayTick, Math.max(15, Math.min(next - now + 5, 3600e3)));
 }
 // The next message to come, and the game's reminder of the choice after it, for gameAhead: played on in a copy.
 function dayAhead() {
   const P = new DAYS.Play(UC.st.game, UC.term, structuredClone(UC.P.s)), s = P.s, out = []; P.live = UC.P.live;
   for (let i = 0; i < 5000 && !s.stop; i++) { const at = P.due(), l = P.step(), text = l && DAYS.plain(l.text); if (text && !out.length) out.push({ at, who: dayWho(l), text }); }
   const text = s.stop === "ask" && dayTerm("Others/NotiReminder"); if (text) out.push({ at: s.at + DAY_HELD, who: (UC.day.w && UC.day.w.who) || "", text }); return out;
-}
-// The player's offer of notifications, once for the game: at the first wait of a minute or more in view, as its switch is
-// in a menu few would look for; its button is the tap the browser asks its permission from. (In the app they are on.)
-function dayOffer() {
-  const D = UC.day, w = D.w, s = UC.P.s, t = s.stop ? null : UC.P.times(); if (!t || s.at + t.delay - Date.now() < 60000 || document.hidden || !$("#start").hidden || !$("#menu").hidden || !$("#modalWrap").hidden || (w && ((w.tip && w.tip.on) || (D.splash && D.splash.on)))) return;
-  if (APP || (prefs.notify && prefs.notify[G.gameId]) || !("Notification" in window) || Notification.permission === "denied" || D.offered) return; D.offered = true;
-  confirmBox("Get a notification when a message comes while this page is hidden?", "Notify me", "Not now").then((yes) => { if (UC.day === D) setNotifyMode(yes ? "grouped" : "off", yes); });
 }
 // how things stand: "away" (and how far through the wait), "typing", or "" for quiet
 function dayPhase() {
@@ -20267,7 +20272,7 @@ function dayMenu() {
   const sh = $("#sheet"), row = uniRow(sh), P = UC.P, D = UC.day, S = UC.S, t = P.times(), wait = t && !P.s.stop ? P.s.at + t.delay - Date.now() : 0; sh.textContent = "";
   if (wait > 0) row("Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min"), "list", [["Skip the wait", () => { closeMenu(); daySkip(); }]]);
   if (UC.langs.length > 1) row("Language", "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
-  const flip = (k) => { prefs[k] = !prefs[k]; savePrefs(); const c = D.w && UC.ui.ref(D.w.set, D.w.set.v[k]); if (c) dayToggle(c, prefs[k], true); uniHush(); dayMusic(); dayMenu(); }, on = notifyMode() !== "off";
+  const flip = (k) => { prefs[k] = !prefs[k]; savePrefs(); const c = D.w && UC.ui.ref(D.w.set, D.w.set.v[k]); if (c) dayToggle(c, prefs[k], true); uniHush(); dayMusic(); dayMenu(); }, on = notifyOn();
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => flip("sound"), prefs.sound ? "on" : ""]].concat(D.w && D.w.music ? [["Music: " + (prefs.music ? "on" : "off"), () => flip("music"), prefs.music ? "on" : ""]] : []));
   row("Notifications", "seg", [["Notifications: " + (on ? "on" : "off"), () => { setNotifyMode(on ? "off" : "grouped", true); dayMenu(); }, on ? "on" : ""], chimeKey(dayMenu)]);
   const days = Object.keys(P.s.days).map(Number).filter((d) => d <= P.s.d).sort((a, b) => a - b); if (S.done && days.length) row("Go back to", "seg", days.map((d) => [dayWord() + " " + (d + 1), () => dayBack(d)]));
@@ -20818,7 +20823,6 @@ const CHATWORDS = (() => {
     chime: ["Message sounds", "Nachrichtentöne", "Sons des messages", "Sonidos de mensajes", "Suoni dei messaggi", "Sons das mensagens", "Berichtgeluiden", "Dźwięki wiadomości", "Meddelandeljud", "Mesaj sesleri", "Звуки сообщений", "Звуки повідомлень", "メッセージ音", "메시지 소리", "消息提示音"],
     notifyWhen: ["When a message comes while this page is hidden", "Bei neuen Nachrichten, wenn die Seite nicht zu sehen ist", "Pour les nouveaux messages, quand la page est masquée", "Cuando llega un mensaje y la página está oculta", "Quando arriva un messaggio e la pagina è nascosta", "Quando chega uma mensagem e a página está oculta", "Bij nieuwe berichten als de pagina niet zichtbaar is", "Gdy przyjdzie wiadomość, a strona jest ukryta", "När ett meddelande kommer och sidan är dold", "Sayfa gizliyken mesaj geldiğinde", "О новых сообщениях, когда страница скрыта", "Про нові повідомлення, коли сторінка прихована", "ページが隠れているときに届いたメッセージ", "페이지가 가려져 있을 때 메시지가 오면", "页面隐藏时有新消息就通知"],
     delays: ["Delays", "Wartezeiten", "Temps d’attente", "Esperas", "Attese", "Esperas", "Wachttijden", "Czas oczekiwania", "Väntetider", "Beklemeler", "Ожидание", "Очікування", "待ち時間", "대기 시간", "等待时间"],
-    delaysOff: ["Off: no wait is longer than 5 seconds", "Aus: höchstens 5 Sekunden", "Désactivé : 5 secondes au plus", "Desactivado: 5 segundos como máximo", "Disattivato: al massimo 5 secondi", "Desativado: no máximo 5 segundos", "Uit: hoogstens 5 seconden", "Wyłączone: najwyżej 5 sekund", "Av: högst 5 sekunder", "Kapalı: en fazla 5 saniye", "Выкл.: не дольше 5 секунд", "Вимк.: не довше 5 секунд", "オフ：最長5秒", "끄면 길어야 5초", "关闭后最多等5秒"],
     theme: ["Theme", "Design", "Thème", "Tema", "Tema", "Tema", "Thema", "Motyw", "Tema", "Tema", "Тема", "Тема", "テーマ", "테마", "主题"],
     standard: ["Default", "Standard", "Par défaut", "Predeterminado", "Predefinito", "Padrão", "Standaard", "Domyślny", "Standard", "Varsayılan", "По умолчанию", "За замовчуванням", "デフォルト", "기본", "默认"],
     ownTheme: ["The story’s own", "Aus der Geschichte", "Celui de l’histoire", "El de la historia", "Quello della storia", "O da história", "Van het verhaal", "Motyw historii", "Berättelsens eget", "Hikâyenin kendi teması", "Из истории", "З історії", "この物語のテーマ", "이야기 전용", "故事自带"],
@@ -22796,7 +22800,7 @@ function chatSettings(o) {
   PANEL.open({ title: word("settings"), vars: CHATLOOK.vars, groups: () => [
     [flip(word("sound"), "sound", o.sound), ...(o.music ? [flip(word("music"), "music", () => (prefs.music ? playMusic() : musicEl.pause()))] : []),
       notifyRow(), chimeRow()],
-    o.delays ? [{ label: word("delays"), note: word("delaysOff"), on: o.delays.on, set(v) { o.delays.on = v; o.delays.set(v); } }] : [],
+    o.delays ? [{ label: word("delays"), on: o.delays.on, set(v) { o.delays.on = v; o.delays.set(v); } }] : [],
     CS.on && CS.skin.lock ? [] : [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [ours.map(theme), Object.keys(LOOKS).slice(ours.length).map(theme), [...(o.own ? [{ label: o.own.name, icon: swatch(CS.on && CS.skin.id, o.own), note: word("ownTheme"), picked: is("own"), pick: () => pick("own") }] : [])]] } }],
     ...(o.more || []),
     G.place ? [{ label: word("report"), act: reportStory }] : [], // (here too, where a story's own style can't hide it)
@@ -23105,7 +23109,7 @@ function openMenu() {
   aud.appendChild(mus); aud.appendChild(snd);
   // the browser's notifications, for a story with no app's setting of its own
   if (!appNotifyRow()) {
-    const on = notifyMode() !== 'off';
+    const on = notifyOn();
     const nb = el('button', 'btn' + (on ? ' on' : ''), 'Notifications: ' + (on ? 'on' : 'off'));
     nb.addEventListener('click', () => { playSfx('tap'); setNotifyMode(on ? 'off' : 'grouped', true); openMenu(); });
     aud.appendChild(nb);

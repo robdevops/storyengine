@@ -61,7 +61,7 @@ func webCode(t *testing.T, starts []string) string {
 
 // notifyParts are the player's shared notifications, and notifyStubs what
 // they use of the page.
-var notifyParts = []string{"const NT = ", "function notifyMode(", "const chimeOn = ", "const chimes = ", "function setNotifyMode(", "const notifyFailed = ", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
+var notifyParts = []string{"const NT = ", "function notifyMode(", "const notifyOn = ", "const chimeOn = ", "const chimes = ", "function setNotifyMode(", "const notifyFailed = ", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
 
 const notifyStubs = `
 const APP = null, prefs = { sound: true }, CS = { on: false }, G = { gameId: "made up", app: null, title: null }, appNotifyRow = () => false, savePrefs = () => {}, notifyIcon = () => undefined, decodeEntities = (s) => s, oneLine = (s) => s, toast = () => {};
@@ -86,7 +86,7 @@ console.log(JSON.stringify(out));`, &got)
 }
 
 // TestWebUniNotifies checks what a Unity game of node components notifies:
-// who wrote and what, and who calls, only when turned on, while the page is
+// who wrote and what, and who calls, unless turned off, while the page is
 // hidden, once until it is in view again, and never of a skipped level, of
 // what is the player's own or of what came due while the page was closed.
 func TestWebUniNotifies(t *testing.T) {
@@ -97,8 +97,8 @@ const uniShort = (e) => e.say || (e.m >= 0 ? uniText("sent").replace("{0}", uniN
 const voice = { kind: "audio" }, ring = { kind: "call" }, video = { kind: "video" }, t0 = Date.now();
 const UC = { on: true, from: 0, opened: t0, news: null, view: { at: "list" }, stay: 5, call: null, st: { game: { media: [voice, ring, video] } }, V: { phone: { v: { videoPhonecallText: "video", regularPhonecallText: "ring" } } }, E: {}, P: { ep: { chats: new Map() }, lines: [] }, S: { log: logs, talk: {}, state: {}, read: {}, pics: {}, prof: {} } };
 const come = (...l) => { UC.P.lines = l; uniLines(); uniNews(); return told(); }, say = (k, who, words, more) => ({ k, who, words, at: t0 + 5, ...more });
-const out = { off: (document.hidden = true, come(say("a", 0, "Hello."))) };
-setNotifyMode("grouped"); document.hidden = false; out.seen = come(say("a", 0, "Hello.")); document.hidden = true;
+setNotifyMode("off"); const out = { off: (document.hidden = true, come(say("a", 0, "Hello."))) };
+delete prefs.notify; document.hidden = false; out.seen = come(say("a", 0, "Hello.")); document.hidden = true;
 out.old = come(say("a", 0, "Too late.", { at: t0 - 1000 }));
 out.own = come(say("a", -1, "Mine.", { me: true }), say("a", null, "Alice left.", { sys: true, ev: { kind: "leave", path: -1 } }));
 out.skipped = come(say("a", null, "Mini-game skipped.", { sys: true, skip: true }), say("a", 0, "", { media: voice }));
@@ -120,6 +120,25 @@ require("fs").writeSync(1, JSON.stringify(out));
 		if !reflect.DeepEqual(got[k], w) {
 			t.Errorf("%s: %q, want %q", k, got[k], w)
 		}
+	}
+}
+
+// TestWebNotifyFirst checks that notifications are on from the start: the
+// browser is asked once, at the first tap in an open story, but not when they
+// are turned off, nor by a player that another page shows, unless that page
+// is its phone. The player's own switch is on only where they can be shown.
+func TestWebNotifyFirst(t *testing.T) {
+	var got []string
+	webParts(t, append([]string{"function notifyFirst("}, notifyParts...), notifyStubs+`
+let asked = 0, start = true; const out = [], $ = () => ({ hidden: !start }); window.parent = window.top = window;
+Notification.requestPermission = async () => { asked++; };
+const tap = (permission) => { asked = 0; NT.asked = false; Notification.permission = permission; notifyFirst(); notifyFirst(); out.push(asked + " " + notifyOn()); };
+tap("default"); G.started = true; tap("default"); start = false; tap("default"); tap("granted"); tap("denied");
+window.parent = {}; tap("default"); window.parent = window.top = { campfireLook() {} }; tap("default"); window.top = {}; tap("default"); window.parent = window.top = window;
+setNotifyMode("off"); tap("default"); tap("granted");
+console.log(JSON.stringify(out));`, &got)
+	if want := []string{"0 false", "0 false", "1 false", "0 true", "0 false", "0 false", "1 false", "0 false", "0 false", "0 false"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
