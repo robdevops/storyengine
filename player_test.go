@@ -103,6 +103,56 @@ player speaker: me
 	}
 }
 
+// TestSentLineCaptionsPicture: a picture of the reader's own right after a
+// line they sent themselves has that line as its caption, "**You**:"
+// before it; any other of theirs with no words has "**You**:" alone.
+func TestSentLineCaptionsPicture(t *testing.T) {
+	for _, c := range []struct {
+		name, body string
+		send       []string
+		keyboard   bool
+		want       string
+	}{
+		{"sent", "Where?\n<me>By the kiosk.</me>\n<me><<img a.png>></me>", []string{"By the kiosk."}, true, "**You**: By the kiosk."},
+		{"a line between", "Where?\n<me>By the kiosk.</me>\nIs the gate shut?\n<me><<img a.png>></me>", []string{"By the kiosk."}, true, "**You**:"},
+		{"a wait between", "Where?\n<me>By the kiosk.</me>\n[[delay 130s|Later]]\n\n:: Later\n<me><<img a.png>></me>", []string{"By the kiosk."}, true, "**You**:"},
+		{"posted for them", "Where?\n<me>By the kiosk.</me>\n<me><<img a.png>></me>", nil, false, "**You**:"},
+		{"only the first", "Where?\n<me>By the kiosk.</me>\n<me><<img a.png>></me>\n<me><<img a.png>></me>", []string{"By the kiosk."}, true, "**You**: By the kiosk.|**You**:"},
+		{"a picture picked", "Where?\n<me>By the kiosk.</me>\n[[📷|Show]]\n[[Leave|Go]]\n\n:: Go\nBye.\n\n:: Show\n<me><<img a.png>></me>", []string{"By the kiosk.", "📷"}, true, "**You**: By the kiosk."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newRig(t, nil)
+			writeStory(t, filepath.Join(r.dir, "stories"), "kiosk", ":: StorySettings\nplayer speaker: me\n\n:: Start\n"+c.body+"\n")
+			r.restart(nil)
+			r.s.mu.Lock()
+			r.s.stories["kiosk"].Picture = &story.Picture{Open: func(string) ([]byte, error) { return []byte(pngA), nil }}
+			r.s.mu.Unlock()
+			tell := func(tool string, args map[string]string) {
+				x := from(aliceDM, alice, r.clock.Now())
+				x.Network, x.Keyboard, x.Buttons, x.KeyboardMax = "telegram", c.keyboard, true, 128
+				r.c.tool(tool, args, x)
+			}
+			tell(storyTool, map[string]string{"args": "kiosk"})
+			r.clock.advance(time.Minute)
+			ops := r.ops()
+			for _, text := range c.send {
+				tell(replyTool, map[string]string{"text": text})
+				r.clock.advance(5 * time.Minute)
+				ops = append(ops, r.ops()...)
+			}
+			var got []string
+			for _, op := range ops {
+				if len(op.Images) > 0 {
+					got = append(got, op.Text)
+				}
+			}
+			if strings.Join(got, "|") != c.want {
+				t.Errorf("captions %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "send", ":: StorySettings\nplayer speaker: me\n\n:: Start\n<i>Tell me what happened.</i>\n<me>I found the missing key beside the old wooden gate</me>\n<me>Ready?</me>\nWell done.\n<<beat 3s>>\n<me>Should we check the rest of the garden before heading back to the house?</me>\n")

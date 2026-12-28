@@ -120,6 +120,7 @@ func (s *server) takeSpeechKeyLocked(c *addon.Context, ch *chat, p *play, key sp
 		}
 	}
 	p.Lines = p.Lines[min(key.Skip, len(p.Lines)):]
+	p.Spoke = key.Text
 	keep(ch, s.stories[p.Story], p)
 	s.dueFirst(p, s.fastLocked(c.Chat, p), s.clock.Now(), "")
 	s.armLocked(c.Chat, p)

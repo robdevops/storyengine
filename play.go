@@ -67,6 +67,7 @@ type play struct {
 	Buttons    bool          `json:"buttons,omitempty"`  // the chat shows buttons
 	Keyboard   bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
 	Outgoing   string        `json:"outgoing,omitempty"` // a player line waiting to be sent
+	Spoke      string        `json:"spoke,omitempty"`    // the player line the reader last sent themselves, till anything is posted after it: the caption of their picture next
 	KeyMax     int           `json:"keyMax,omitempty"`
 	EditVideo  bool          `json:"editVideo,omitempty"`  // the chat can put another video in a post's place, as last given (noteReader)
 	EditImages bool          `json:"editImages,omitempty"` // or another picture
@@ -2159,6 +2160,7 @@ func (s *server) tick(chat string) {
 	switch {
 	case len(p.Lines) > 0 && isDraftLine(p.Lines[0]):
 		line := p.Lines[0]
+		p.Spoke = ""
 		p.Lines = p.Lines[1:]
 		if !s.draftLocked(chat, p, line) { // its network can't edit: the story can't go on
 			s.log.Printf("story %s stopped: %s", p.Story, errNoDrafts)
@@ -2214,6 +2216,8 @@ func (s *server) tick(chat string) {
 			p.Lines = p.Lines[len(heard):]
 		}
 		s.keepsUnlockedLocked(p, line)
+		spoke := p.Spoke
+		p.Spoke = ""
 		if !mapped {
 			text, mine := linePlayer(text)
 			text, sys := lineSystem(text)
@@ -2265,8 +2269,12 @@ func (s *server) tick(chat string) {
 				op.Text = text
 			} else if mine && (op.Images != nil || op.Audio != nil || op.Video != nil) {
 				// The reader's own picture, clip or video with no caption: theirs
-				// all the same.
-				op.Text = strings.TrimSpace(outboundLine(""))
+				// all the same. A picture right after a line they sent has that
+				// line as its caption.
+				if op.Images == nil {
+					spoke = ""
+				}
+				op.Text = strings.TrimSpace(outboundLine(spoke))
 			}
 			if (op.Audio != nil || op.Video != nil) && !mine && (len(p.Lines) == 0 && len(p.Choices) > 0 || s.stageNextLocked(p)) {
 				// A clip or video is posted on its own, never with the menu or the
@@ -2306,7 +2314,7 @@ func (s *server) tick(chat string) {
 		if fast {
 			wait = s.scale(min(p.Delay, fastDelay))
 		}
-		p.Waiting, p.Due = true, now.Add(wait)
+		p.Waiting, p.Spoke, p.Due = true, "", now.Add(wait)
 		// The apps show their spinner in a delay's end, and its line as it
 		// ends; none in fast mode, whose line comes fastLine after, or in a
 		// story with voices, whose next line may start a call.
@@ -2417,8 +2425,9 @@ func (s *server) stageNextLocked(p *play) bool {
 // it posts a player line with no keyboard. s.mu is held.
 func (s *server) sendOutgoingLocked(chat string, p *play, sent string) {
 	line := sent
+	p.Spoke = p.Outgoing
 	if sent == "" {
-		line = p.Outgoing
+		line, p.Spoke = p.Outgoing, ""
 		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: outboundLine(line)})
 	}
 	p.Outgoing, p.Open = "", false
@@ -4037,6 +4046,12 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		return s.mediaChoseLocked(c.Chat, p, n, now), ""
 	}
 	said := typed != nil && (compiledInk(s.stories[p.Story]) || chatStory(s.stories[p.Story])) && saysText(choice) && ownWords(*typed, len(p.Choices), p.ChoiceKeys)
+	if !strings.HasPrefix(choice.Text, "📷") { // a picture picked goes on from the line before it
+		p.Spoke = ""
+		if said {
+			p.Spoke = choice.Said()
+		}
+	}
 	s.chosenLocked(c.Chat, p, n)
 	if err := s.enterLocked(p, choice.Target, ch.mapOfChat(p.Story)); err != nil {
 		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))

@@ -2914,8 +2914,9 @@ seconds, at the story's speed:
   sent as a JPEG of at most 2 MB, read a few lines ahead of its line
   while other chats go on. The texter's picture is posted with the
   texter's name; the reader's, and a picture chosen as a reply, with
-  "**You**:". A choice that is a picture is the button "📷", numbered
-  when several show.
+  "**You**:", and with the line just before it when the reader sent
+  that themselves, from the reply keyboard or as their choice. A choice
+  that is a picture is the button "📷", numbered when several show.
 - **Voice messages** are the package's `.mp3` files, by the name a
   voice line gives: the one in the folder named after the story's
   language, else in `en`, else the one of that name. One from another
