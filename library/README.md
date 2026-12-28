@@ -20,6 +20,8 @@ phone it fills the screen.
 There are no accounts. The author's browser makes a key file, and every
 request is signed with it: whoever holds the key that published a story can
 change or delete it. The owner's page is the same with the owner's key.
+Keys are RSA of 3072 bits, made by the browser's own generator; the first ones,
+of 2048 bits, still work.
 
 - A new story can be played by anyone who has its link. It joins the list
   once the owner has approved it. An update leaves the list until the owner

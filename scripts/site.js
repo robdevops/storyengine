@@ -13,7 +13,7 @@
                   the stories library's pages, only when LIBRARY says where it runs: LIBRARY=https://stories.campfires.ink
    campfire.js    the story format for Twine */
 "use strict";
-const fs = require("fs"), path = require("path"), zlib = require("zlib");
+const fs = require("fs"), path = require("path"), zlib = require("zlib"), crypto = require("crypto");
 const { cut } = require("./storyonly.js"), { inPhone } = require("./phone.js"), { format } = require("./twineformat.js");
 const ROOT = path.join(__dirname, ".."), HOME = "https://campfires.ink/";
 
@@ -72,6 +72,15 @@ window.readStory = async (list, choose) => {
 </script>`);
 }
 
+// A page that can run its own code only, and send to nowhere but this site and the library: for the pages where an author
+// chooses a key file, the reader inside them, and those that show what others wrote. (GitHub Pages sends no headers.)
+function lock(html, library) {
+  const mine = [...html.matchAll(/<script(?: type="module")?>([^]*?)<\/script>/g)].map((m) => ` 'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'`).join("");
+  const top = '<meta charset="utf-8">\n';
+  if (html.split(top).length !== 2) throw new Error("a page doesn't begin as it did");
+  return html.replace(top, () => `${top}<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'${mine}; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:${library ? " " + library : ""}; media-src data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data:${library ? " " + library : ""}; frame-src 'self'; base-uri 'none'; form-action 'none'">\n`);
+}
+
 function build(out, base, library) {
   const put = (name, data) => { const f = path.join(out, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
   const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8"), whole = read("web/player.html");
@@ -82,10 +91,10 @@ function build(out, base, library) {
   // what is only for the library stands between <!-- library --> and <!-- /library -->
   const page = (html) => html.replace(/<!-- library -->([^]*?)<!-- \/library -->/g, library ? "$1" : "").replaceAll("LIBRARY", () => library || "").replace("<!-- icon -->", () => icon[0]).replace("<!-- flame -->", () => flame);
   put("index.html", page(home));
-  put("app/index.html", page(read("site/app.html")));
-  if (library) for (const [name, from] of [["publish/index.html", "publish.html"], ["stories/index.html", "stories.html"], ["stories/admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, page(read("site/" + from)));
+  put("app/index.html", lock(page(read("site/app.html")), library));
+  if (library) for (const [name, from] of [["publish/index.html", "publish.html"], ["stories/index.html", "stories.html"], ["stories/admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
   for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", ...(library ? ["library.js"] : [])]) put(f, read("site/" + f));
-  put("reader.html", reader(player));
+  put("reader.html", lock(reader(player), library));
   if (base) put("app/base.apk", fs.readFileSync(base));
   put("figtree.woff2", Buffer.from(font[1], "base64"));
   put("figtree-license.txt", read("web/OFL.txt"));

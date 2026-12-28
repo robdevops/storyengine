@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { generateKeyPairSync } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
@@ -56,6 +57,14 @@ test("publish, read, update, delete", async (t) => {
   assert.deepEqual(await L.keys(), []); assert.equal((await L.go(`${AT}/${id}/`)).status, 404);
   assert.equal((await L.row(id)).title, "");
   await assert.rejects(library.publish(AT, alice, { ...story(), id }), says(/no such story/));
+});
+
+test("a key of 2048 bits, as the first ones were, still works", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const old = (bits) => alice.replace(/-----BEGIN PRIVATE KEY-----[^]*?-----END PRIVATE KEY-----\n/, () => generateKeyPairSync("rsa", { modulusLength: bits }).privateKey.export({ type: "pkcs8", format: "pem" }));
+  assert.equal((await apkbuild.signer(alice)).spki.length, 422);
+  assert.match((await library.publish(AT, old(2048), story())).id, /^\w{6}$/);
+  await assert.rejects(library.publish(AT, old(1024), story()), says(/a key made here/));
 });
 
 test("what isn't signed right is refused", async (t) => {

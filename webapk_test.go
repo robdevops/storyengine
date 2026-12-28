@@ -309,6 +309,9 @@ const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0,
 			t.Errorf("the story's zip: %v", err)
 		}
 	}
+	if k, ok := certs[0].PublicKey.(*rsa.PublicKey); !ok || k.N.BitLen() != 3072 || k.E != 65537 {
+		t.Error("the key isn't RSA of 3072 bits")
+	}
 	if !certs[0].Equal(certs[1]) || certs[0].Equal(certs[2]) || certs[0].Subject.CommonName != name {
 		t.Errorf("the certificates: %s, %s, %s", certs[0].Subject, certs[1].Subject, certs[2].Subject)
 	}
@@ -333,7 +336,8 @@ func TestAppPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b = append(b, `<script>(async () => {
+	// the page's lock (lock in scripts/site.js) stays on: it lets this script run too, by its hash
+	script := `(async () => {
   const twee = (title, more = "") => ":: StoryTitle\n" + title + "\n\n:: Start\n[chat Alice]\nAlice: Hi.\n" + more + "[ending The end: Done.]\n";
   const f = (path, ...data) => ({ file: new File(data, path.split("/").pop()), path, folder: true });
   const text = (id) => $(id).hidden ? "" : $(id).textContent, got = {}, ids = [];
@@ -358,7 +362,13 @@ func TestAppPage(t *testing.T) {
   await setStory([f("gate/gate_en.twee", twee("The gate"))]); await make(); got.open = got.page; window.oneSkin = cut; apkbuild.build = build;
   $("make").click(); setStory([f("a.txt", "x")]); await new Promise((r) => setTimeout(r, 1500)); got.race = text("made");
   return got;
-})().catch((e) => ({ error: String(e.stack) })).then((x) => fetch("/result", { method: "POST", body: JSON.stringify(x) }));</script>`...)
+})().catch((e) => ({ error: String(e.stack) })).then((x) => fetch("/result", { method: "POST", body: JSON.stringify(x) }));`
+	sum := sha256.Sum256([]byte(script))
+	locked := bytes.Replace(b, []byte("script-src 'self'"), []byte("script-src 'self' 'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'"), 1)
+	if len(locked) == len(b) {
+		t.Fatal("the page has no lock")
+	}
+	b = append(locked, "<script>"+script+"</script>"...)
 	if err := os.WriteFile(name, b, 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -41,6 +41,11 @@ func testSite(t *testing.T, library string, names ...string) {
 			t.Fatal(err)
 		}
 		pages[name] = string(b)
+		if name != "index.html" { // (the lock comes before any script)
+			if before, _, _ := strings.Cut(string(b), "<script"); !strings.Contains(before, `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-`) {
+				t.Errorf("%s: no lock on its scripts", name)
+			}
+		}
 		if s := string(b); strings.Contains(s, "LIBRARY") || strings.Contains(s, "<!--") || library == "" && strings.Contains(s, "publish/") {
 			t.Errorf("%s: something of the library is left in it", name)
 		}

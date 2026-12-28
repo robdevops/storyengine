@@ -60,7 +60,7 @@ async function signed(req, env, most = 2e5) {
   try { r = JSON.parse(await body(req, most)); m = JSON.parse(r.m); } catch (e) { if (e instanceof Refused) throw e; refuse(400, "This request is damaged."); }
   if (!m || typeof m !== "object" || typeof r.key !== "string" || typeof r.sign !== "string") refuse(400, "This request is damaged.");
   const spki = unbase(r.key), alg = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
-  if (spki.length !== 294) refuse(400, "This isn't a key made here."); // (RSA, 2048 bits)
+  if (spki.length !== 422 && spki.length !== 294) refuse(400, "This isn't a key made here."); // (RSA, 3072 bits; 2048 in the first keys)
   let good = false;
   try { good = await crypto.subtle.verify(alg, await crypto.subtle.importKey("spki", spki, alg, false, ["verify"]), unbase(r.sign), enc.encode(r.m)); } catch (e) { /* not a key */ }
   if (!good || m.to !== new URL(req.url).host) refuse(403, "The signature doesn't fit.");

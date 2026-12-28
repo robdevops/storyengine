@@ -127,7 +127,7 @@ const apkbuild = (() => {
   const RSA = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
   const pem = (label, b) => `-----BEGIN ${label}-----\n${btoa(String.fromCharCode(...b)).replace(/.{1,64}/g, "$&\n")}-----END ${label}-----\n`;
   async function newKey(name) { // {secret, cert}
-    const pair = await subtle.generateKey({ ...RSA, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ["sign", "verify"]);
+    const pair = await subtle.generateKey({ ...RSA, modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]) }, true, ["sign", "verify"]);
     const spki = new Uint8Array(await subtle.exportKey("spki", pair.publicKey));
     const alg = der(0x30, der(6, [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b]), [5, 0]); // sha256WithRSAEncryption
     const who = der(0x30, der(0x31, der(0x30, der(6, [0x55, 4, 3]), der(12, enc.encode([...name].slice(0, 30).join(""))))));
