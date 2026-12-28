@@ -593,7 +593,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.umessage .kfav>b {font-weight:400;font-size:14px;color:var(--mut)}
 #cs.umessage .kfav.un>b {color:var(--ink);font-weight:600}
 #cs.umessage .kfav.un>b::before {content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--key);margin-right:5px}
-#cs.umessage .kfav>.kbad:not(.num) {display:grid;position:absolute;top:14px;right:0;font-size:12px}
 #cs.umessage .kfav.un>.kp, #cs.umessage .kfav>.kp.ty {display:block;position:absolute;z-index:1;left:4px;right:4px;top:0;background:var(--opt);color:var(--ink);border-radius:13px;padding:0 9px;font-size:12.5px;text-align:center;box-shadow:0 1px 5px #0003}
 #cs.umessage #csFaces:not(:empty)~#csRows .kall>.krow:nth-child(-n+3) {display:none}
 #cs.umessage .krow {padding:0 0 0 26px;min-height:80px;gap:11px}
@@ -20778,7 +20777,6 @@ const CHATWORDS = (() => {
     unread: [{ one: "{n} unread message", other: "{n} unread messages" }, { one: "{n} ungelesene Nachricht", other: "{n} ungelesene Nachrichten" }, { one: "{n} message non lu", other: "{n} messages non lus" }, { one: "{n} mensaje sin leer", other: "{n} mensajes sin leer" }, { one: "{n} messaggio non letto", other: "{n} messaggi non letti" },
       { one: "{n} mensagem não lida", other: "{n} mensagens não lidas" }, { one: "{n} ongelezen bericht", other: "{n} ongelezen berichten" }, { one: "{n} nieprzeczytana wiadomość", few: "{n} nieprzeczytane wiadomości", many: "{n} nieprzeczytanych wiadomości", other: "{n} nieprzeczytanej wiadomości" }, { one: "{n} oläst meddelande", other: "{n} olästa meddelanden" }, { one: "{n} okunmamış mesaj", other: "{n} okunmamış mesaj" },
       { one: "{n} непрочитанное сообщение", few: "{n} непрочитанных сообщения", many: "{n} непрочитанных сообщений", other: "{n} непрочитанного сообщения" }, { one: "{n} непрочитане повідомлення", few: "{n} непрочитані повідомлення", many: "{n} непрочитаних повідомлень", other: "{n} непрочитаного повідомлення" }, { other: "未読{n}件" }, { other: "읽지 않은 메시지 {n}개" }, { other: "{n}条未读消息" }],
-    turn: ["Your turn", "Du bist dran", "À toi", "Te toca", "Tocca a te", "Sua vez", "Jouw beurt", "Twoja kolej", "Din tur", "Sıra sende", "Ваш ход", "Ваша черга", "あなたの番", "내 차례", "轮到你了"],
     search: ["Search messages", "Nachrichten suchen", "Rechercher un message", "Buscar mensajes", "Cerca nei messaggi", "Buscar mensagens", "Berichten zoeken", "Szukaj wiadomości", "Sök meddelanden", "Mesajlarda ara", "Поиск сообщений", "Пошук повідомлень", "メッセージを検索", "메시지 검색", "搜索消息"],
     all: ["All", "Alle", "Toutes", "Todos", "Tutte", "Todas", "Alle", "Wszystkie", "Alla", "Tümü", "Все", "Усі", "すべて", "전체", "全部"],
     unreadOnes: ["Unread", "Ungelesen", "Non lues", "No leídos", "Non lette", "Não lidas", "Ongelezen", "Nieprzeczytane", "Olästa", "Okunmamış", "Непрочитанные", "Непрочитані", "未読", "안 읽음", "未读"],
@@ -22057,7 +22055,7 @@ const CHATLOOK = (() => {
   const brief = (m) => ({ picture: m.text || word("picture"), video: m.text || word("video"), voice: (!UC.on && m.text) || word("voice"), location: word("locationAt", { place: m.text }) })[m.k] || m.text;
   const askOf = (id) => M.asks.find((a) => a.chat === id);
   const chatOf = (id) => M.chats.find((c) => c.id === id);
-  const unread = (id) => M.log(id).slice(M.read[id] || 0).filter((m) => m.who && !m.me).length;
+  const unread = (id) => M.log(id).slice(M.read[id] || 0).filter((m) => (m.who && !m.me) || m.nudge).length; // (a reminder counts as a message)
   const on = () => !!M && !root.hidden;
   const seeing = (id) => on() && open === id && !document.hidden;
   const secs = (n) => Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
@@ -22128,11 +22126,11 @@ const CHATLOOK = (() => {
     const news = M.chats.reduce((n, c) => n + unread(c.id), 0), s = fold(q);
     ID("csDay").textContent = M.day || "";  ID("csHead").textContent = s ? "" : word("messages");
     const said = (c, m) => (m ? (m.who && (m.me || c.group) ? `<b>${esc(nameOf(m))}</b> ` : "") + esc(brief(m)) : esc(word("empty")));
-    // what a row or a face tells of its chat: the last words, or who types; how many are new, or that it waits for an answer
+    // what a row or a face tells of its chat: the last words, or who types; and how many are new
     const of = (c) => {
       const l = M.log(c.id), m = l.findLast ? l.findLast((x) => x.k !== "gap" && (x.text || x.file)) : l[l.length - 1], u = unread(c.id), t = M.typing[c.id];
       return { m, u, t, p: t ? `<span class="kp ty">${esc(c.group ? word("typingWho", { name: t }) : word("typing"))} ${DOTS}</span>` : `<span class="kp${m && m.me ? " mi" : ""}">${said(c, m)}</span>`,
-        n: u ? `<span class="kbad num" aria-label="${esc(word("unread", { n: u }))}">${u}</span>` : askOf(c.id) ? `<span class="kbad">${esc(word("turn"))}</span>` : "" };
+        n: u ? `<span class="kbad num" aria-label="${esc(word("unread", { n: u }))}">${u}</span>` : "" };
     };
     const row = (c) => {
       const { m, u, t, p, n } = of(c), sort = u ? "fresh" : m && m.me ? "sent" : "got", st = !t && m && m.who ? `<span class="kst ${{ fresh: "kfresh", sent: "kmine" }[sort] || ""}">${esc([word(sort), m.time].filter(Boolean).join(" · "))}</span>` : "";
@@ -22221,7 +22219,7 @@ const CHATLOOK = (() => {
     else if (Q && Q.chat === open) {
       const say = Q.input != null ? Q.input || word("typeIt") : word("ownWay");
       h = `${Q.question || Q.input == null ? `<h2 class="kq">${esc(Q.question || word("ask"))}</h2>` : ""}${options(Q)}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : word("ownWords"))}"><button aria-label="${esc(word("send"))}">${PLANE}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
-    } else if (Q && chatOf(Q.chat)) h = `<button class="kopt" data-open="${esc(Q.chat)}"><span>${esc(word("waitsIn", { name: chatOf(Q.chat).title }))}</span><span class="kbad">${esc(word("turn"))}</span></button>`;
+    } else if (Q && chatOf(Q.chat)) { const n = unread(Q.chat); h = `<button class="kopt" data-open="${esc(Q.chat)}"><span>${esc(word("waitsIn", { name: chatOf(Q.chat).title }))}</span>${n ? `<span class="kbad num" aria-label="${esc(word("unread", { n }))}">${n}</span>` : ""}</button>`; }
     else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${esc([M.end.text, M.end.of > 1 ? word("found", { n: M.end.found, of: M.end.of }) : ""].filter(Boolean).join(" "))}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">${esc(word("backTo", { place: t }))}</button>`).join("")}<button class="pri" data-again>${esc(word("again"))}</button></div>`;
     else if (M.wait) h = waitCard(M.wait);
     if (h === tray) return;
@@ -22693,7 +22691,7 @@ function csEnd(t) {
 // The reminders of a question left open: its line in the chat, shown once, and a notification for each time.
 function csRemind() {
   clearTimeout(CS.reminder); const K = CS.K, t = CS.T, at = CS.S.reminders, text = CS.S.waiting(CS.st); if (!CS.on || t.end !== null || !(t.choices || t.input) || !text) return;
-  const nudge = () => { if (!CS.nudge) { CS.nudge = csAdd(t.chat, { k: "sys", text }); CHATLOOK.came(t.chat, CS.nudge, false); } };
+  const nudge = () => { if (!CS.nudge) { CS.nudge = csAdd(t.chat, { k: "sys", text, nudge: true }); CHATLOOK.came(t.chat, CS.nudge, false); } };
   if (K.rem > 0) nudge();
   while ((K.rem || 0) < at.length) {
     const left = K.at + at[K.rem || 0] - Date.now(); if (left > 0) { CS.reminder = setTimeout(csRemind, Math.min(left + 15, 1800000)); return; }
