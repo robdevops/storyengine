@@ -286,14 +286,15 @@ async function index(req, env, ctx) {
   const url = new URL(req.url), ask = (k) => url.searchParams.get(k) || "", words = [...new Set(plain(line(ask("q"), 100)).split(/[\s,#]+/).filter(Boolean))].slice(0, 10), genre = GENRES.includes(ask("genre")) ? ask("genre") : "";
   const [, changed, id] = /^(\d{1,15})~([A-Za-z0-9-]{1,80})$/.exec(ask("after")) || [], at = new URL("/api/stories", url);
   for (const [k, v] of [["q", words.join(" ")], ["genre", genre], ["after", id ? `${changed}~${id}` : ""]]) if (v) at.searchParams.set(k, v);
-  const kept = await caches.default.match(at.href); if (kept) return kept;
+  const head = { ...SAFE, "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=60" };
+  const kept = await caches.default.match(at.href); if (kept) return new Response(kept.body, { headers: head }); // (what Cloudflare kept says four hours to the browser)
   if (at.search) await countAddress(req, env, "search", LIMITS.search);
   const shown = "listed > 0 AND unlisted = 0 AND status = 'live'", first = !words.length && !genre && !id;
   const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${shown} AND ${genre ? "genre = ?" : "genre <> 'adult'"}
     ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? "AND (changed, id) < (?, ?)" : ""} ORDER BY changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(genre ? [genre] : []), ...words, ...(id ? [+changed, id] : [])).all();
   const out = { stories: results.slice(0, PAGE) }, last = out.stories.at(-1); if (results.length > PAGE) out.after = `${last.changed}~${last.id}`;
   if (first) out.genres = (await env.DB.prepare(`SELECT DISTINCT genre FROM stories WHERE ${shown}`).all()).results.map((x) => x.genre); // (to choose from)
-  const r = new Response(JSON.stringify(out), { headers: { ...SAFE, "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=60" } });
+  const r = new Response(JSON.stringify(out), { headers: head });
   ctx.waitUntil(caches.default.put(at.href, r.clone()));
   return r;
 }
