@@ -11,7 +11,7 @@ Base camp
 
 :: Start {"position":"300,100","size":"100,100"}
 [chat Alice]
-Alice: Are you awake? Whisper.
+Alice: Hey, are you awake?
 Alice: [picture base-camp.png: Count the tents.]
 [[There are four]]
 [[I'll find my torch|Torch]]

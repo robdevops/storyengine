@@ -3,7 +3,7 @@
 VAR has_torch = false
 
 [chat Alice]
-Alice: Are you awake? Whisper.
+Alice: Hey, are you awake?
 Alice: [picture base-camp.png: Count the tents.]
 * [There are four] -> four
 * [I'll find my torch] -> torch
