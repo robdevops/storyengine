@@ -1481,7 +1481,6 @@ Alice: Stay on the line.
 | `[Alice is offline]`, `[Alice is busy]` | A status with no length: shown, with no wait, in a private chat or a group |
 | `[day Day 2, evening]` | A new day, shown, and a checkpoint of that name |
 | `[time 21:14]`, `[skip 3h]` | Sets the story's own clock, or moves it on, with no wait. Waits move it too. The bots don't show the clock |
-| `[question Did you have the key?]` | A question, shown over the choices below it |
 | `[ask pet Name the hedgehog]` | Asks for a typed answer, kept in `$pet` (in ink, `pet`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | From here on, this music plays, over and over; or once, and then the music before it again |
 | `[music off]` | No music from here on |
@@ -1748,7 +1747,7 @@ attributes work too, but only the ones here are sure to stay:
 | `.intro` | A card that opens a chat: the face, the name and the bio |
 | `.face` | A profile picture, anywhere |
 | `.typing` | The dots of someone typing |
-| `.choices`, `.question` | What is under the messages, and the question over the choices |
+| `.choices`, `.question` | What is under the messages, and the heading over the choices |
 | `.choice` | A choice |
 | `.answer` | The field for a typed answer. Where a story has `[ask …]`, keep it in sight |
 | `.wait` | The card of a wait |

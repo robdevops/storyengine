@@ -81,7 +81,7 @@ Alice: [location North gate]
 [group Garden keepers: Alice]
 [Bob joined]
 Bob: Hello, all.
-[question Who has it?]
+Bob: Who has it?
 [[Not me^Not me. I gave it back.|no]]
 [[Alice does|she]]
 
@@ -110,7 +110,7 @@ func TestChatPosts(t *testing.T) {
 		fmt.Sprintf("<gate.png %d false>**Alice:**", n+7), fmt.Sprintf("<gate.png %d false>**Alice:** Our gate.", n+7),
 		"<voice>**Alice:**", "<video>**Alice:** A fox!", "**Alice:** 📍 North gate", "_[Alice is busy]_")
 	got, buttons := r.playChat(30 * time.Minute)
-	wantPosts(t, "the group", got, "_[Bob joined]_", "[Garden keepers] **Bob:** Hello, all.", "Who has it?")
+	wantPosts(t, "the group", got, "_[Bob joined]_", "[Garden keepers] **Bob:** Hello, all.", "[Garden keepers] **Bob:** Who has it?")
 	if len(buttons) != 2 {
 		t.Fatalf("buttons %v", buttons)
 	}

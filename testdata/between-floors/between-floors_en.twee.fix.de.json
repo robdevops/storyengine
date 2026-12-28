@@ -129,8 +129,8 @@
     },
     {
       "id": "T:photo#2",
-      "en": "f21d107ed06d5807",
-      "text": "[question Sieh dir sein Foto genau an.]"
+      "en": "be0f66d9a3d284a5",
+      "text": "Bob: Sieh genau hin. Ist da jemand?"
     },
     {
       "id": "T:photo#3",
@@ -179,8 +179,8 @@
     },
     {
       "id": "T:close#4",
-      "en": "1abee571e75e3a64",
-      "text": "[question Bob sagt, der Aufzug ist leer.]"
+      "en": "7bda4421b2aa7991",
+      "text": "Alice: Ist die Leitung tot?"
     },
     {
       "id": "T:close#5",
@@ -254,8 +254,8 @@
     },
     {
       "id": "T:ask her#1",
-      "en": "2575ef00ad9d6d87",
-      "text": "[question Dieser Aufzug ist seit April gesperrt.]"
+      "en": "445702df24e71ef1",
+      "text": "Alice: Weißt du, dass dieser Aufzug seit April gesperrt ist?"
     },
     {
       "id": "T:ask her#2",
@@ -314,8 +314,8 @@
     },
     {
       "id": "T:book#3",
-      "en": "c2233b520a8b2624",
-      "text": "[question Ihr Handy hat noch 9 %.]"
+      "en": "3aa696ee59287a3d",
+      "text": "Alice: Mein Handy hat noch 9 %."
     },
     {
       "id": "T:book#4",
@@ -359,8 +359,8 @@
     },
     {
       "id": "T:answer#1",
-      "en": "a66ae2e4ae333aa7",
-      "text": "[question Sie wartet.]"
+      "en": "59828090aa64d712",
+      "text": "Alice: Warst du das?"
     },
     {
       "id": "T:answer#2",
@@ -514,8 +514,8 @@
     },
     {
       "id": "T:climb#4",
-      "en": "5b8f952be994f8b0",
-      "text": "[question Bob muss sechs Stockwerke hoch.]"
+      "en": "9021ceae8eef5d0f",
+      "text": "Alice: Bitte."
     },
     {
       "id": "T:climb#5",
@@ -609,8 +609,8 @@
     },
     {
       "id": "T:which way#5",
-      "en": "58f072bfb7660fa0",
-      "text": "[question Die Bremse hält keine Minute mehr.]"
+      "en": "b9758bcdabd8b0fc",
+      "text": "Bob: Schnell. Die Bremse hält keine Minute mehr."
     },
     {
       "id": "T:which way#6",
@@ -749,8 +749,8 @@
     },
     {
       "id": "T:morning#7",
-      "en": "67843aba1f062e80",
-      "text": "[question Sie hat nicht gefragt. Sie erzählt es dir nur.]"
+      "en": "0566a64f0c55e41e",
+      "text": "Alice: Das ist keine Bitte. Ich erzähle es dir nur."
     },
     {
       "id": "T:morning#8",
@@ -839,8 +839,8 @@
     },
     {
       "id": "T:down#21",
-      "en": "17113e2ad77d52e9",
-      "text": "[question 9. April, 02:14 Uhr. „Nehmen Sie die Treppe.“]"
+      "en": "6e7573c139b52871",
+      "text": "Bob: 9. April, 02:14 Uhr. Jemand hat ihm gesagt, er soll die Treppe nehmen."
     },
     {
       "id": "T:down#23",

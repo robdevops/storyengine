@@ -35,7 +35,7 @@ Alice: Someone’s in the greenhouse.
 Bob: Who had the spare key last?
 Bob: [location North gate]
 Bob: That’s where I left it. On the hook.
-[question Did you have the key?]
+Bob: Was it you?
 * [Not me] -> nokey
 * [I’ve still got it] -> key
 
@@ -57,7 +57,6 @@ Bob: You had the key all along? Then it’s the wind.
 Bob: Between us, it’s the wind. It’s always the wind.
 }
 Bob: Should I come over anyway?
-[question Do you want Bob there?]
 * [Yes, come over] -> come
 * [No, get some sleep] -> sleep
 
@@ -76,7 +75,6 @@ Bob: Best news all day. Night.
 [chat Alice]
 Alice: Back. I can hear something moving behind the tomato plants.
 Alice: I need a plan.
-[question What should Alice do?]
 * [Go in and look] -> go_in
 * [Wait for Bob] -> wait_for_bob
 * [Lights out] -> light_off
@@ -87,7 +85,7 @@ Alice: Going in. If I scream, I’m being brave.
 Alice: [picture hedgehog.png]
 Alice: It’s a hedgehog. A very offended hedgehog.
 Alice: It ate half a tomato and it’s staring at me.
-[question It needs a name.]
+Alice: It needs a name.
 [ask pet Name the hedgehog]
 Alice: {pet}. Yes. It looks like a {pet}.
 Alice: {pet} can stay until spring.
@@ -108,7 +106,7 @@ Bob: At the greenhouse. I brought the big torch.
 Alice: [picture hedgehog.png]
 Bob: That’s your burglar?
 Alice: It ate half a tomato.
-[question It needs a name.]
+Alice: It needs a name.
 [ask pet Name the hedgehog]
 Bob: {pet} the hedgehog. Fine by me.
 Alice: Night shift for three, then. You, Bob and {pet}.

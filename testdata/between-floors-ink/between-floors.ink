@@ -59,7 +59,7 @@ Bob: Lift 2 has been shut since April. It's empty.
 == photo
 [wait 5s]
 Bob: [picture lobby.jpg: Shut. See for yourself.]
-[question Look closely at his picture.]
+Bob: Look closely. Anyone there?
 * [The dial says it's between 4 and 5] -> dial
 * [My mistake. Sorry to bother you] -> sorry
 
@@ -78,7 +78,7 @@ Bob: No bother. Good night, {name}.
 [chat Alice]
 Alice: Are they coming?
 Alice: Hello?
-[question Bob says the lift is empty.]
+Alice: Has the line dropped?
 * [I'm still on the line] -> slip
 * [Close the call] -> closed
 
@@ -118,7 +118,7 @@ Alice: You're a terrible liar, {name}. Remember that.
 
 == ask_her
 [music unease.mp3]
-[question This lift has been shut since April.]
+Alice: You know this lift has been shut since April?
 * [So why are you in it?] -> brother
 * [The porter says nobody's in it] -> brother
 
@@ -136,7 +136,7 @@ Alice: Last week somebody pushed a note under my door. "Look behind the mirror."
 Alice: [picture logbook.jpg: It's the fault book. It's his handwriting.]
 [checkpoint the fault book]
 Alice: They told us there was no book.
-[question Her phone is at 9%.]
+Alice: My phone is at 9%.
 * [Read me the last page] -> read
 * [Save your battery. Read it when you're out] -> save
 
@@ -155,7 +155,7 @@ Alice: {name}, it says {name}.
 
 == answer
 ~ was_asked = true
-[question She's waiting.]
+Alice: Was it you?
 * [It was me. I had eleven calls that night] -> own_up
 * [It's a common name] -> deny
 
@@ -226,7 +226,7 @@ Bob: I'm sixty-three. I'll go. We'll see about run.
 [music lounge.mp3]
 [chat Alice]
 Alice: It moved again. Talk to me. Anything.
-[question Bob has six floors to climb.]
+Alice: Please.
 * [Tell me about your brother] -> whistle
 * [How's the flute?] -> whistle
 
@@ -255,7 +255,7 @@ Bob: {name}, you're the lift people. Which way?
 { has_read:
     Alice: I read it to you! My light's gone, I can't see the page. {name}, what did it say?
 }
-[question The brake won't last another minute.]
+Bob: Quick. The brake won't last another minute.
 * [picture down.jpg: Down to 4] -> down
 * [picture up.jpg: Up to 5] -> up
 * {not has_read} [Alice, open the book. Last page!] -> late
@@ -320,7 +320,7 @@ Alice: I said sorry to you.
 [chat Alice]
 Alice: Bob took the book to the police while I slept. They're reopening the case.
 Alice: They want somebody who was on the line that night.
-[question She hasn't asked. She's only telling you.]
+Alice: Not asking. Just telling.
 * [I'll be there] -> on_record
 * [I can't] -> off_record
 
@@ -359,7 +359,7 @@ Bob: Then there's nothing left. Nothing to say he ever rang.
 - else:
     Bob: Unless {name} remembers.
 }
-[question 9 April, 02:14. "Use the stairs."]
+Bob: 9 April, 02:14. Somebody told him to use the stairs.
 * {told_her} [What I told her, I'll tell anyone] -> witness
 * {not told_her} [It was my call. I told him to use the stairs] -> witness
 * [I take a lot of calls] -> nothing

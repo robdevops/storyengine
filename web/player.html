@@ -21037,7 +21037,7 @@ const CHATS = (() => {
       case "group": return { k: word, text: title, people: colon ? after.split(",").map((n) => n.trim()).filter(Boolean) : null };
       case "wait": case "skip": return { k: word, wait: span(rest) || 0 };
       case "time": { const t = /^([01]?[0-9]|2[0-3]):([0-5][0-9])$/.exec(rest); if (t) return { k: word, clock: t[1] * 60 + +t[2] }; break; }
-      case "day": case "question": case "checkpoint": return { k: word, text: rest };
+      case "day": case "checkpoint": return { k: word, text: rest };
       case "ask": { const a = /^\$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?$/.exec(rest); if (a) return { k: word, name: a[1], text: (a[2] || "").trim() }; break; }
       case "ending": return { k: word, name: title, text: after };
       case "music": {
@@ -21424,7 +21424,6 @@ const CHATS = (() => {
           case "sound": add({ k: "sound", file: e.file }); break;
           case "profile": add({ k: "profile", name: e.name, file: e.file, text: e.text }); break;
           case "day": { const label = this.dawn(st, t, e.text); if (label) { st.mark = label; st.dawn = e.text; t.on = true; return; } } st.day = e.text; add({ k: "day", text: e.text }); break;
-          case "question": add({ k: "question", text: e.text }); break;
           case "time": { const now = st.clock % DAY; st.clock = Math.floor(st.clock / DAY) * DAY + (e.clock * 60 < now ? DAY : 0) + e.clock * 60; break; } // the next time it is that late
           case "skip": break;
           case "wait": case "status": {
@@ -21717,7 +21716,7 @@ const CHATS = (() => {
   }
   // What a story was perhaps meant to be, a line each, for whoever wrote it: a small part of what "storyengine check" says.
   const KEYS = { picture: "[picture gate.png]", voice: "[voice steps.mp3]", video: "[video fox.mp4]", location: "[location North gate]", chat: "[chat Alice]", group: "[group Garden keepers: Alice, Bob]", wait: "[wait 8s]",
-    day: "[day Day 2, evening]", time: "[time 21:14]", skip: "[skip 3h]", question: "[question Did you have the key?]", ask: "[ask pet Name the hedgehog]", checkpoint: "[checkpoint Day 2]", ending: "[ending Still on: Nobody found out.]",
+    day: "[day Day 2, evening]", time: "[time 21:14]", skip: "[skip 3h]", ask: "[ask pet Name the hedgehog]", checkpoint: "[checkpoint Day 2]", ending: "[ending Still on: Nobody found out.]",
     music: "[music rain.mp3], [music rain.mp3 once] or [music off]", sound: "[sound door.mp3], with no name before it; a sound that someone sends is a [voice …]", profile: "[profile Alice alice.png: Keeps the garden.]" };
   const DECIDE = { if: "[if key] or [if trust > 2] (in ink, {key: …})", set: "[set key], [set trust to 3] or [set trust + 1] (in ink, ~ key = true)", else: "[else]", end: "[end if]" };
   const OTHER = { delay: "wait", pause: "wait", later: "skip", image: "picture", img: "picture", photo: "picture", pic: "picture", audio: "voice", sfx: "sound", effect: "sound", end: "ending" };
@@ -22621,7 +22620,7 @@ const csDelays = () => { const p = prefs.delays && prefs.delays[G.gameId]; retur
 
 /* the play */
 const csTime = (c) => (CS.timed ? CHATWORDS.time(Math.floor(c / 3600) % 24, Math.floor(c / 60) % 60) : "");
-function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", q: "", at: "", clock: 0, next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, who: new Map(), wait: null, end: null, shown: false, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
+function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", at: "", clock: 0, next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, who: new Map(), wait: null, end: null, shown: false, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
 // K is what is kept: seed, start (the variables brought into it), path, n (lines of the last turn shown), at (when the
 // last of them was, or the answer), read (messages seen, by chat), own (answers in the reader's own words, by number), lone (a link
 // alone was a button when it was kept; not in older ones).
@@ -22677,7 +22676,6 @@ function csPut(e) {
     case "music": if (e.once) CS.cue = e.file; else { CS.loop = e.file; CS.cue = ""; } return null;
     case "profile": { const p = CS.who.get(e.name) || { file: "", text: "" }; CS.who.set(e.name, { file: e.file || p.file, text: e.text === null ? p.text : e.text }); return null; }
     case "day": CS.day = e.text; return csAdd(e.chat, { k: "day", text: e.text });
-    case "question": CS.q = e.text; return null;
     case "last": CS.last = e.text; return null;
     case "joined": case "left": { const c = csOpen(e.chat); if (c.group) c.people = e.people; return csAdd(e.chat, { k: "sys", text: word(e.k === "left" ? "gone" : "joined", { name: e.name }) }); }
     case "status": { if (e.waits) return null; const c = csOpen(e.chat); if (!c.group && CHATWORDS.state(e.text, c.title)) c.state = e.text; return csAdd(e.chat, { k: "sys", text: e.text }); }
@@ -22689,7 +22687,7 @@ const csNames = (cs) => { let n = 0; return cs.map((c) => (c.pic ? c.pic.text ||
 // The reader's answer to a turn's question, put in its chat.
 function csSaid(t, step, own) {
   const c = "c" in step, text = c ? own || (t.choices && t.choices[step.c] ? t.choices[step.c].reply : step.t || "") : step.a; if (!c && !("a" in step)) return null;
-  CS.said++; CS.q = ""; const o = c && t.choices && t.choices[step.c];
+  CS.said++; const o = c && t.choices && t.choices[step.c];
   if (o && o.pic) return csAdd(t.chat, { k: "picture", who: "Me", me: true, text: own || (o.own ? o.reply : o.pic.text), file: o.pic.file, at: Math.floor(t.clock / 60), time: csTime(t.clock) });
   return csAdd(t.chat, { k: "say", who: "Me", me: true, text, at: Math.floor(t.clock / 60), time: csTime(t.clock) });
 }
@@ -22700,7 +22698,7 @@ function csBack(t) {
   csAdd(e.chat, { k: "gap", text: m ? `${m[1]} was ${m[2]} for ${time}` : CHATWORDS.state(e.text, name) ? word("back", { name, time }) : `${e.text} (${time})` });
 }
 // How long after the last one a thing comes: a pause, then for a message, its typing.
-const csPace = (e) => (e.k === "open" || e.k === "question" || e.k === "last" || e.k === "music" || e.k === "sound" || e.k === "profile" ? [0, 0] : e.me ? [600, 0] : e.who || e.file ? [800, Math.min(3200, 700 + (e.text || "").length * 32)] : [500, 0]);
+const csPace = (e) => (e.k === "open" || e.k === "last" || e.k === "music" || e.k === "sound" || e.k === "profile" ? [0, 0] : e.me ? [600, 0] : e.who || e.file ? [800, Math.min(3200, 700 + (e.text || "").length * 32)] : [500, 0]);
 // The music that is on: a [music FILE once] until it ends, or else the one that goes round, and round again after it.
 function csMusic() {
   const of = (n) => { const m = n ? csMedia(n) : null; return m && (m.kind === "sound" || m.kind === "music") ? m : null; }, cue = of(CS.cue), m = cue || of(CS.loop);
@@ -22842,7 +22840,7 @@ function csAhead() {
 const CSM = {
   get title() { return CS.S.title; }, get lang() { return CS.code; }, get day() { return CS.day; }, get chats() { return CS.chats; }, get read() { return CS.K.read; }, get typing() { return CS.typing; }, get wait() { return CS.wait; }, get end() { return CS.end; }, get countdown() { return CS.S.countdown; },
   log: (id) => CS.log[id] || [],
-  get asks() { const t = CS.T; if (!t || CS.K.n < t.events.length || !(t.choices || t.input)) return []; csOpen(t.chat); return [{ chat: t.chat, question: CS.q, choices: t.choices ? csNames(t.choices) : null, pics: t.choices ? t.choices.map((c) => (c.pic ? c.pic.file : "")) : [], bare: t.choices ? t.choices.map((c) => !!c.pic && !c.pic.text) : [], input: t.input ? t.input.text : null }]; },
+  get asks() { const t = CS.T; if (!t || CS.K.n < t.events.length || !(t.choices || t.input)) return []; csOpen(t.chat); return [{ chat: t.chat, question: "", choices: t.choices ? csNames(t.choices) : null, pics: t.choices ? t.choices.map((c) => (c.pic ? c.pic.file : "")) : [], bare: t.choices ? t.choices.map((c) => !!c.pic && !c.pic.text) : [], input: t.input ? t.input.text : null }]; },
   get look() { return csLook(); },
   // "dark" or "light", as the story has it, or by its own clock from seven to seven; else "", as the device has it
   get mode() {

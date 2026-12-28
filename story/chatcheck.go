@@ -237,7 +237,7 @@ func (e *ChatEngine) badStatus(ev chatEvent) string {
 var chatUses = map[string]string{
 	"picture": "[picture gate.png]", "voice": "[voice steps.mp3]", "video": "[video fox.mp4]", "location": "[location North gate]",
 	"chat": "[chat Alice]", "group": "[group Garden keepers: Alice, Bob]", "wait": "[wait 8s]", "day": "[day Day 2, evening]",
-	"time": "[time 21:14]", "skip": "[skip 3h]", "question": "[question Did you have the key?]", "ask": "[ask pet Name the hedgehog]",
+	"time": "[time 21:14]", "skip": "[skip 3h]", "ask": "[ask pet Name the hedgehog]",
 	"checkpoint": "[checkpoint Day 2]", "music": "[music rain.mp3], [music rain.mp3 once] or [music off]", "ending": "[ending Still on: Nobody found out.]",
 	"sound": "[sound door.mp3], with no name before it; a sound that someone sends is a [voice …]",
 	"if":    "[if key] or [if trust > 2] (in ink, {key: …})", "set": "[set key], [set trust to 3] or [set trust + 1] (in ink, ~ key = true)",

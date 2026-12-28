@@ -166,7 +166,7 @@ var (
 	chatAskLine  = regexp.MustCompile(`^` + chatSpace + `*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:` + chatSpace + `+(.+))?\]` + chatSpace + `*$`)
 	chatAskVar   = regexp.MustCompile(`^(` + chatSpace + `*\[ask )\$`)
 	chatKeywords = []string{"picture", "voice", "video", "location", "chat", "group", "wait", "day", "time", "skip",
-		"question", "ask", "checkpoint", "ending", "music", "sound", "profile"}
+		"ask", "checkpoint", "ending", "music", "sound", "profile"}
 )
 
 // chatSpan is a length as a bracket line writes it: 5s, 20m, 3h, 1h30m, 1d.
@@ -278,7 +278,7 @@ func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
 				min, _ := strconv.Atoi(m[2])
 				return chatEvent{kind: word, clock: h*60 + min}
 			}
-		case "day", "question", "checkpoint":
+		case "day", "checkpoint":
 			return chatEvent{kind: word, text: rest}
 		case "ask":
 			if m := chatAsk.FindStringSubmatch(rest); m != nil {
@@ -697,8 +697,6 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 			}
 			st.Day = ev.text
 			add("[" + ev.text + "]")
-		case "question":
-			add(ev.text)
 		case "time": // the next time it is that late
 			day := st.Clock / 86400
 			if now := st.Clock % 86400; ev.clock*60 < now {
