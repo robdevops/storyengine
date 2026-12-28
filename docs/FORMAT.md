@@ -1920,6 +1920,8 @@ wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd
 - a web page from Twine, or an `.ink` file, and what to export instead;
 - a speaker's name with nothing after its colon;
 - `[Bob joined]` or `[Bob left]` in a private chat, met in 40 plays of the story;
+- in Twee, a line after an `[ending]`, never reached, or a choice just
+  before one, never offered;
 - a length that isn't one, as in `[wait 20 min]`, or in `reminders`;
 - a name before a colon that no `chat`, `group` or `joined` line has, if
   it is used more than once, is like one that a line has, or has a

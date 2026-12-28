@@ -21767,8 +21767,8 @@ const CHATS = (() => {
     const out = [], say = (l, why) => { const s = (l.length > 60 ? l.slice(0, 60) + "…" : l) + "  " + why; if (!out.includes(s)) out.push(s); };
     if (text !== null) {
       const { format, ours, opens } = chatForm(text), chat = ours || opens, vars = known(text);
-      let at = "", said = 0, open = 0, foreign = opens;
-      const end = () => { if (chat && open > 0) out.push("An [if …] in the passage “" + at + "” has no [end if]."); if (chat && open < 0) out.push("An [end if] in the passage “" + at + "” has no [if …]."); open = 0; };
+      let at = "", said = 0, open = 0, foreign = opens, up = [], picks = [], ended = false, told = false; // (up … told: unreached in story/chattwee.go)
+      const end = () => { if (chat && open > 0) out.push("An [if …] in the passage “" + at + "” has no [end if]."); if (chat && open < 0) out.push("An [end if] in the passage “" + at + "” has no [if …]."); open = 0; up = []; picks = []; ended = told = false; };
       for (const raw of stripBom(text).split("\n")) {
         if (raw.startsWith("::")) { end(); at = passageName(raw); continue; }
         if (!at || (TWEE_SPECIAL.has(at) && at !== "StoryInit")) continue;
@@ -21778,6 +21778,18 @@ const CHATS = (() => {
         if (/^[^:\[\]<>]{1,40}:\s+.+$/u.test(l)) said++;
         const x = logic(l, vars);
         for (const m of x.matchAll(/<<\s*(if|endif|\/if)\b/g)) { if (m[1] === "if") open++; else open--; }
+        const parts = chat ? [...x.matchAll(/<<\s*(if|else ?if|else|endif|\/if)\b.*?>>/g)] : [];
+        for (const [, w] of parts) {
+          const u = up[up.length - 1];
+          if (w === "if") { up.push({ ended, all: true, other: false, picks }); picks = []; } else if (u && (w === "endif" || w === "/if")) { ended = u.ended || (u.all && ended && u.other); picks = u.picks; up.pop(); }
+          else if (u) { u.all = u.all && ended; u.other = u.other || w === "else"; ended = u.ended; picks = []; }
+          told = told && ended;
+        }
+        if (chat && l && !parts.length) {
+          if (ended) { if (!told) say(l, "is after an [ending …], where the story stops, so nobody gets to it."); told = true; }
+          else if (tweeBracketed(l) && readLine(l, () => false).k === "ending") { ended = true; for (const p of picks) say(p, "is just before an [ending …], where the story stops, so it is never offered."); }
+          else if (l.includes("[[")) picks.push(l);
+        }
         const [name, rest] = chat && x !== l ? tweeMacroName(inner(inner(x))) : [""], set = name === "set";
         if (set || name === "if" || name === "elseif") try { if (set) tweeSets(rest); else tweeCond(rest); } catch (e) { say(l, "isn't readable: the player " + (set ? "skips it" : "takes it as false") + ". Put words in double quotes, as in [if mood is \"very happy\"]."); }
       }

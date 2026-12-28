@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"math/rand/v2"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -92,7 +93,65 @@ func (c *tweeChat) Digest() string    { return c.digest() }
 func (c *tweeChat) Lines() []ChatLine { return c.lines() }
 
 func (c *tweeChat) Check(each bool) []string {
-	return c.s.check(each)
+	return append(c.s.check(each), c.unreached()...)
+}
+
+// chatBranch is a macro that starts or ends a part of an <<if>>.
+var chatBranch = regexp.MustCompile(`<<\s*(if|else ?if|else|endif|/if)\b.*?>>`)
+
+// unreached are the lines nobody gets to: what follows an [ending] in the
+// same part of an <<if>>, or an <<if>> all of whose parts end, the first
+// line of each such stretch; and the choices just before an [ending],
+// which are never offered.
+func (c *tweeChat) unreached() (out []string) {
+	type level struct {
+		ended, all, other bool // whether it had ended before; every part so far ends; it has an <<else>>
+		picks             []string
+	}
+	for _, name := range c.s.Order {
+		if special[name] {
+			continue
+		}
+		p := c.s.Passages[name]
+		var up []level
+		var picks []string
+		ended, told := false, false
+		for i, line := range strings.Split(p.Body, "\n") {
+			t := chatTrim(line)
+			at := fmt.Sprintf("line %d, %q: ", p.Line+1+i, clip(name))
+			branches := chatBranch.FindAllStringSubmatch(t, -1)
+			for _, m := range branches {
+				n := len(up) - 1
+				switch word := m[1]; {
+				case word == "if":
+					up, picks = append(up, level{ended: ended, all: true, picks: picks}), nil
+				case n < 0:
+				case word == "endif" || word == "/if":
+					ended, picks = up[n].ended || up[n].all && ended && up[n].other, up[n].picks
+					up = up[:n]
+				default:
+					up[n].all = up[n].all && ended
+					up[n].other = up[n].other || word == "else"
+					ended, picks = up[n].ended, nil
+				}
+				told = told && ended
+			}
+			switch {
+			case t == "" || len(branches) > 0:
+			case ended:
+				if !told {
+					told = true
+					out = append(out, at+fmt.Sprintf("%q is after an [ending], where the story stops, so nobody gets to it", clip(t)))
+				}
+			case Bracketed(t) && readChat(t, func(string) bool { return false }).kind == "ending":
+				ended = true
+				out = append(out, picks...)
+			case strings.Contains(t, "[["):
+				picks = append(picks, at+fmt.Sprintf("%q is just before an [ending], where the story stops, so it is never offered", clip(t)))
+			}
+		}
+	}
+	return out
 }
 
 // HasVar is ChatSource's: a Twee variable needs no declaring.

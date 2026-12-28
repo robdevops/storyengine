@@ -578,6 +578,33 @@ console.log(JSON.stringify({ Slips: CHATS.faults(process.argv[2], S), Moves }));
 	}
 }
 
+// A line after an [ending] and a choice just before one, which nobody
+// gets to, are said by both players, but not one another way leads to.
+func TestChatUnreached(t *testing.T) {
+	for body, want := range map[string]string{
+		"Alice: Hi\n[ending A]\nAlice: Late\n[[Go]]":                           "Alice: Late",
+		"[[Go]]\n[ending A]":                                                   "[[Go]]",
+		"[if key]\n[ending A]\nBob: Late\n[else]\nAlice: Hm\n[end if]\n[[Go]]": "Bob: Late",
+		"[if key]\n[ending A]\n[else if key2]\n[[Go]]\n[else]\n[if key]\n[ending A]\n[else]\n[ending B]\n[end if]\nAlice: Late\n[end if]": "Alice: Late",
+		"[if key]\n[ending A]\n[else if key2]\n[ending B]\n[end if]\nAlice: Hm\n[[Go]]":                                                   "",
+		"[[Go]]\n[if key]\n[ending A]\n[end if]":                                          "",
+		"[if key]\n[if key2]\n[ending A]\n[end if]\n[else]\n[ending B]\n[end if]\n[[Go]]": "",
+	} {
+		twee := ":: Start\n[group Team: Alice, Bob]\n[set key]\n[set key2]\n" + body + "\n\n:: Go\n[ending C]\n"
+		st, err := story.ParseOwn(strings.NewReader(twee), "x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var web []string
+		webChat(t, `console.log(JSON.stringify(CHATS.faults(process.argv[2], null)));`, &web, twee)
+		for i, got := range [][]string{story.Check(st), web} {
+			if want == "" && len(got) != 0 || want != "" && (len(got) != 1 || !strings.Contains(got[0], want) || !strings.Contains(got[0], "where the story stops")) {
+				t.Errorf("%q, player %d: %q, want %q", body, i, got, want)
+			}
+		}
+	}
+}
+
 // Someone who has written is said to have changed their profile, in the
 // chat that is open if they are in it, or else where they last wrote.
 func TestWebChatProfileSaid(t *testing.T) {
