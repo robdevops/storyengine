@@ -47,7 +47,21 @@
     bars();
   });
 
+  // Links to stories published at campfires.ink (library/worker.js): campfires.ink/stories/ID, stories.campfires.ink/ID,
+  // and campfire://story/ID, from the button on a story's page.
+  const LIBRARY = "https://stories.campfires.ink";
+  const idOf = (url) => (/^(?:https:\/\/campfires\.ink\/stories|https:\/\/stories\.campfires\.ink|campfire:\/\/story)\/([A-Za-z0-9-]{1,80})\/?(?:[?#]|$)/.exec(url || "") || [])[1] || "";
+  const from = async (id, what) => {
+    let r; try { r = await fetch(`${LIBRARY}/${id}/${what}`); } catch (e) { throw new Error("The story can't be reached. Check your connection, then open the link once more."); }
+    if (!r.ok) throw new Error(r.status === 404 ? "There is no story at this link. It was taken down, or the link is wrong." : "The stories library had a problem. Wait a little, then open the link once more.");
+    return r;
+  };
+
   window.STORY_APP = {
+    // the link the app was started with: once, as the page can be loaded again
+    link: async () => { const url = ((await call("App", "getLaunchUrl")) || {}).url || ""; if (sessionStorage.getItem("link") === url) return ""; sessionStorage.setItem("link", url); return idOf(url); },
+    linked: (f) => C.addListener("App", "appUrlOpen", ({ url }) => { const id = idOf(url); if (id) f(id); }),
+    published: async (id) => ({ ...await (await from(id, "story.json")).json(), file: async () => new File([await (await from(id, "story.zip")).blob()], id + ".zip") }),
     ready, leave, ahead: show, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)
     story: async () => { const r = await fetch("default.zip"); return r.ok ? new File([await r.blob()], "default.zip") : null; },
   };

@@ -295,7 +295,7 @@ func TestWebAppTap(t *testing.T) {
 await boot(); await story(":: StorySettings\nformat: chat\n\n:: Start\n[chat Bob]\nBob: Hello.\n[chat Alice]\nAlice: Hello.\n"); CHATLOOK.go("Alice"); for (const f of window.taps) f("Bob"); await sleep(9000);
 return [CHATLOOK.at, String(window.taps.length)];`
 	var got []string
-	webPage(t, `window.taps = []; window.STORY_APP = { ready: null, story: async () => null, ahead() {}, opened: (f) => window.taps.push(f) };`, script, &got)
+	webPage(t, `window.taps = []; window.STORY_APP = { ready: null, link: async () => "", linked() {}, story: async () => null, ahead() {}, opened: (f) => window.taps.push(f) };`, script, &got)
 	if want := []string{"Bob", "1"}; !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}
@@ -314,7 +314,7 @@ NET.on = true; NET.O = {}; out.push(APP.back() + " " + NET.O.$back); NET.dead = 
 UC.on = true; UC.view = { at: "chat" }; UC.side = { app: {} }; out.push(APP.back() + " " + UC.view.at); UC.on = false;
 return out;`
 	var got []string
-	webPage(t, `window.STORY_APP = { ready: null, story: async () => null, ahead() {}, opened() {} };`, script, &got)
+	webPage(t, `window.STORY_APP = { ready: null, link: async () => "", linked() {}, story: async () => null, ahead() {}, opened() {} };`, script, &got)
 	if want := []string{"false", "true true", "false", "true true", "true true", "false", "true 1", "false", "false chat"}; !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}
@@ -354,7 +354,7 @@ const f = new File(["Alice"], "a.txt"), copy = await copyOf(f)(); out.push(copy 
 const had = document.querySelectorAll("#start input[accept]").length; await boot(); out.push(had + " " + document.querySelectorAll("#start input[accept]").length, $("#startMsg").textContent);
 return out;`
 	var got []string
-	webPage(t, `window.STORY_APP = { ready: null, story: async () => new File(["Bob's notes"], "notes.txt"), ahead() {}, opened() {} };`, script, &got)
+	webPage(t, `window.STORY_APP = { ready: null, link: async () => "", linked() {}, story: async () => new File(["Bob's notes"], "notes.txt"), ahead() {}, opened() {} };`, script, &got)
 	want := []string{"cst/gate.twee,cst/media/Gate.PNG,cst/media/lamp.png,cst/media/photos/pond.png,cst/media/skin.css", "gate.png,Gate.PNG,photos/pond.png,lamp.png,skin.css", "Alice", "2 0", "There is no chat story in this app's folder."}
 	if !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)

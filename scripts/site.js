@@ -88,12 +88,13 @@ function build(out, base, library) {
   const icon = /<link rel="icon"[^>]*>/.exec(whole), font = /\n  ChatFig: \["300 900", "([^"]+)"/.exec(whole);
   if (!icon || !font) throw new Error("web/player.html has no icon, or no Figtree, where they were");
   const home = read("site/index.html"), flame = /<svg viewBox="24 [^]*?<\/svg>/.exec(home)[0];
-  // what is only for the library stands between <!-- library --> and <!-- /library -->
-  const page = (html) => html.replace(/<!-- library -->([^]*?)<!-- \/library -->/g, library ? "$1" : "").replaceAll("LIBRARY", () => library || "").replace("<!-- icon -->", () => icon[0]).replace("<!-- flame -->", () => flame);
+  // what is only for the library stands between <!-- library --> and <!-- /library -->, and what is only for a site without it between <!-- alone --> and <!-- /alone -->
+  const page = (html) => html.replace(/<!-- library -->([^]*?)<!-- \/library -->/g, library ? "$1" : "").replace(/<!-- alone -->([^]*?)<!-- \/alone -->/g, library ? "" : "$1").replaceAll("LIBRARY", () => library || "").replace("<!-- icon -->", () => icon[0]).replace("<!-- flame -->", () => flame);
   put("index.html", page(home));
   put("app/index.html", lock(page(read("site/app.html")), library));
   if (library) for (const [name, from] of [["publish/index.html", "publish.html"], ["stories/index.html", "stories.html"], ["stories/admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
   for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", ...(library ? ["library.js"] : [])]) put(f, read("site/" + f));
+  if (library) put(".well-known/assetlinks.json", read("site/assetlinks.json")); // (with it, Android opens the links in the campfire engine app)
   put("reader.html", lock(reader(player), library));
   if (base) put("app/base.apk", fs.readFileSync(base));
   put("figtree.woff2", Buffer.from(font[1], "base64"));

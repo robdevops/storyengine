@@ -27,6 +27,12 @@ sub_filter 'content="og.png"' 'content="$scheme://$host/og.png"';
 
 ### Install it
 
+This is switched off for now, at campfires.ink too: `PWA` in `player.html`
+turns it on. While it is off the player registers nothing, and a browser that
+had it installed drops its copy and keeps its stories and progress. Chrome on
+Android then shows no notifications from the page. The rest of this section
+is how it works when switched on.
+
 On a web server with `https`, a browser can install the player like an
 app, with an icon on the home screen and no address bar, and it opens
 without a connection. Put `sw.js`, `player.webmanifest`, `icon-192.png`
@@ -335,8 +341,7 @@ the app's times, day or night.
 - A phone pauses a page soon after another app is opened (Android 14 and
   later can do so after 10 seconds), and a paused page notifies of nothing. In a
   chat story a toast says so when the reader is back. The mobile app
-  isn't affected: it hands its notifications to the phone ahead of time. Nor
-  is the player at campfires.ink, where they are pushed (see *Install it*).
+  isn't affected: it hands its notifications to the phone ahead of time.
 
 ## Music
 
@@ -1845,8 +1850,7 @@ and drawn with the same code, with these differences.
   in the apps that read Twee, so a line opening with `//italic//` markup
   is dropped too.
 
-- Notifications only while the page is open, except at campfires.ink (see
-  *Install it*): a closed page shows none
+- Notifications only while the page is open: a closed page shows none
   (waits keep counting, and the lines are there when it is reopened),
   so a scene-engine game's reminders after an ending, days apart in the
   app, come only while the page stays open in the background.
@@ -1854,8 +1858,8 @@ and drawn with the same code, with these differences.
   most once a minute after a while), so a notification can come late.
   There are no buttons to answer from a notification. Chrome on Android
   shows a page's notifications only through a service worker, so there
-  they need `sw.js` beside the player (see *Install it*); without it the
-  player says once that it can show none.
+  it has none while that is switched off (see *Install it*), and its switch
+  for them says so.
 - Avatars need image files whose names match the style's `avatar` value;
   Android packages often keep them in compiled resources, which are not
   read.

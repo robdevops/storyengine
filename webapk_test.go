@@ -228,7 +228,11 @@ const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0,
   const make = (name, keyFile) => a.build({ base: new Uint8Array(Buffer.from(i.base, "base64")), files: [...(keyFile ? [{ name: "gate_de.twee", data: enc.encode(i.story) }] : []), { name: "gate_en.twee", data: enc.encode(i.story) }, { name: "media/gate.png", data: enc.encode("pic") }], name, icon: enc.encode("new icon"), keyFile, story: { file: "gate_en.twee", title: "The\ngate" } });
   const one = await make(i.name), two = await make(i.long, one.keyFile.replace(/\n/g, "\r\n")), other = await make(i.name), bad = [];
   for (const k of ["hello", one.keyFile.replace(/Id: .*/, "Id: a b"), one.keyFile.replace(/KEY-----\n..../, "KEY-----\n!!!!")]) { try { a.readKey(k); } catch (e) { bad.push(e.message); } }
-  console.log(JSON.stringify({ apks: [one, two, other].map((r) => b64(r.apk)), ids: [one, two, other].map((r) => r.id), bad: bad.length, key: a.readKey(one.keyFile).name, story: a.readKey(one.keyFile).story }));
+  // from what is published of it, a reader's browser makes the same app, and no other
+  const again = (o) => a.remake({ base: new Uint8Array(Buffer.from(i.base, "base64")), story: one.zip, app: one.app, ...o }), wrong = [];
+  if (b64(await again()) !== b64(one.apk)) wrong.push("another app");
+  for (const o of [{ base: enc.encode("x") }, { story: two.zip }, { app: { ...one.app, name: "Not the gate" } }, { app: { ...one.app, version: 1 } }, { app: { ...one.app, block: two.app.block } }]) await again(o).then(() => wrong.push(Object.keys(o)[0]), () => {});
+  console.log(JSON.stringify({ wrong, apks: [one, two, other].map((r) => b64(r.apk)), ids: [one, two, other].map((r) => r.id), bad: bad.length, key: a.readKey(one.keyFile).name, story: a.readKey(one.keyFile).story }));
 })();`)
 	cmd.Stdin = bytes.NewReader(in)
 	var stderr bytes.Buffer
@@ -238,6 +242,7 @@ const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0,
 		t.Fatalf("%v: %s", err, stderr.String())
 	}
 	var got struct {
+		Wrong []string
 		Apks  [][]byte
 		Ids   []string
 		Bad   int
@@ -246,6 +251,9 @@ const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0,
 	}
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatal(err)
+	}
+	if len(got.Wrong) > 0 {
+		t.Errorf("made from what is published: %q", got.Wrong)
 	}
 	if got.Bad != 3 || got.Key != name {
 		t.Errorf("%d of 3 wrong key files refused; the key is of %q", got.Bad, got.Key)
@@ -305,7 +313,7 @@ const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0,
 			t.Errorf("package %q", s)
 		}
 		d, err := zip.NewReader(strings.NewReader(files["assets/public/default.zip"]), int64(len(files["assets/public/default.zip"])))
-		if err != nil || len(d.File) != 2+i%2 || d.File[0].Name != "gate_en.twee" || d.File[len(d.File)-1].Name != "media/gate.png" {
+		if err != nil || len(d.File) != 3+i%2 || d.File[0].Name != "gate_en.twee" || d.File[len(d.File)-2].Name != "media/gate.png" || d.File[len(d.File)-1].Name != "icon.png" {
 			t.Errorf("the story's zip: %v", err)
 		}
 	}

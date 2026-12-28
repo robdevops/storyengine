@@ -42,6 +42,7 @@ app=build/android/app/src/main
 rm -rf $app/java $app/res/drawable* $app/res/mipmap* $app/res/values/styles.xml $app/res/values/ic_launcher_background.xml $app/res/layout $app/res/xml/file_paths.xml
 cp -r android/* $app/
 # an app with an id of its own has nothing of ours in its code's name either
+[ "$id" = org.robstevens.campfire ] || sed -i '/<!-- links:/,/<!-- links end -->/d' $app/AndroidManifest.xml
 [ "$id" = org.robstevens.campfire ] || grep -rlF org.robstevens.campfire build/android/app/build.gradle $app | xargs sed -i 's/org\.robstevens\.campfire/ink.campfires.app/g'
 sed -i "s/applicationId .*/applicationId \"$id\"/" build/android/app/build.gradle
 NAME=$name node -e '

@@ -1,9 +1,14 @@
 /* The stories library: a Cloudflare Worker at stories.campfires.ink (library/README.md).
 
-     GET  /ID/             the story, played in the story-only player
-     GET  /ID/story.zip    its files, for that page
+     GET  /ID/             the story's page: play it here, or get it as an Android app or a zip
+     GET  /ID/play/        the story, played in the story-only player
+     GET  /ID/story.zip    its files, for those pages and the Android app (mobile/app.js)
+     GET  /ID/story.json   what it is, for the Android app
      GET  /ID/cover        its picture
      GET  /ID/report       a form to report it, and POST to send that
+     GET  /.well-known/assetlinks.json  tells Android which app opens the links
+     GET  /open.js         the script of a story's page (library/open.js)
+     GET  /app/SHA.apk     a ready-made app of the site's, which that script puts a story in
      GET  /api/stories     the index: the stories the owner approved
      POST /api/publish     a new story or an update, signed: answers {id}, and then takes
      PUT  /api/upload/ID   its zip, whose SHA-256 was in what was signed
@@ -13,8 +18,9 @@
 
    There are no accounts. A signed request is {m, key, sign}: m is JSON as text, key the author's public key and sign
    its signature of m. Whoever holds the key that published a story can change it, and nobody else but the owner. */
-import { BEFORE, HASHES, GENRES } from "./out/page.js";
+import { BEFORE, HASHES, GENRES, FLAME, LINKS } from "./out/page.js";
 import REST from "./out/player.bin";
+import OPEN from "./out/open.bin";
 
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
 const LIMITS = { publish: 10, author: 100, report: 10, push: 500 }, EVERYONE = 100; // a day: from one address, and stories published in all
@@ -30,11 +36,20 @@ const sha = async (b) => hex(await crypto.subtle.digest("SHA-256", b));
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const unbase = (s) => { try { return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); } catch (e) { return refuse(400, "This request is damaged."); } };
 const line = (s, most) => (typeof s === "string" ? [...s.replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+/gu, " ").replace(/ +/g, " ").trim()].slice(0, most).join("") : "");
-// a story's address: six letters and digits, without those that look alike (0 O, 1 l I)
-const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-const newId = (long) => { let s = ""; while (s.length < long) s += LETTERS[crypto.getRandomValues(new Uint8Array(1))[0] & 63] || ""; return s; };
-// one that no story ever had: three taken in a row mean that this length is filling up, so the next is a letter longer
-async function freeId(taken) { for (let n = 0; ; n++) { const id = newId(Math.min(6 + Math.floor(n / 3), 12)); if (!await taken(id)) return id; } }
+// A story's address is its title in small letters, with hyphens between the words: "Who's there?" is whos-there. Only when
+// another story has it do some letters come after it, more of them the more are taken. Without those that look alike (0 o, 1 l i).
+const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789", LIKE = { ß: "ss", æ: "ae", œ: "oe", ø: "o", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" }, OURS = ["admin", "api", "app"];
+const newId = (long) => { let s = ""; while (s.length < long) s += LETTERS[crypto.getRandomValues(new Uint8Array(1))[0] & 31] || ""; return s; };
+function nameOf(title) {
+  const s = title.toLowerCase().normalize("NFKD").replace(/[\p{M}'’ʼ]/gu, "").replace(/[ßæœøłđðþı]/g, (c) => LIKE[c]).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!/[a-z]/.test(s) && /[^\P{L}a-z]/u.test(title.toLowerCase())) return ""; // (in another script, and what is left says nothing)
+  return s.length > 60 ? s.slice(0, 61).replace(/-[^-]*$/, "").slice(0, 60) : s;
+}
+async function freeId(title, taken) {
+  const name = nameOf(title);
+  if (name && !OURS.includes(name) && !await taken(name)) return name;
+  for (let n = 0; ; n++) { const id = (name && name + "-") + newId((name ? 4 : 6) + Math.floor(n / 3)); if (!await taken(id)) return id; }
+}
 
 const SAFE = { "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "x-frame-options": "DENY", "cross-origin-opener-policy": "same-origin", "strict-transport-security": "max-age=31536000" };
 const PLAIN = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -87,7 +102,24 @@ async function countAddress(req, env, what, most) {
   await count(env, at, what, most); if (near !== at) await count(env, near, what + " near", 3 * most);
 }
 const keyRow = async (env, key) => (await env.DB.prepare("SELECT blocked, trusted FROM keys WHERE key = ?").bind(key).first()) || { blocked: 0, trusted: 0 };
-const story = (env, id) => env.DB.prepare("SELECT id, key, status, listed, title, author, about, langs, genre, tags, sha, file, size, changed, signed, cover IS NOT NULL AS pic FROM stories WHERE id = ?").bind(id).first();
+const story = (env, id) => env.DB.prepare("SELECT id, key, status, listed, title, author, about, langs, genre, tags, sha, file, size, changed, signed, app, cover IS NOT NULL AS pic FROM stories WHERE id = ?").bind(id).first();
+
+// The Android app an author made of the story on the site (site/apk.js). Only what a reader's browser needs to make the same
+// one is kept: its name and number, which ready-made app it was made from, and its author's signature. No app is taken in.
+function appOf(a) {
+  const { id, name, version, skin, base, block } = a;
+  if (typeof id !== "string" || id.length > 100 || !/^story(\.[a-z][a-z0-9]*){2}$/.test(id) || line(name, 50) !== name || !name || !Number.isSafeInteger(version) || version < 1 || version > 2e9
+    || !/^\w{0,30}$/.test(skin) || !/^[0-9a-f]{64}$/.test(base) || typeof block !== "string" || block.length > 8e3 || !atobSafe(block).endsWith("APK Sig Block 42")) refuse(400, "The app can't be used. Make it once more.");
+  return JSON.stringify({ id, name, version, skin, base, block });
+}
+const atobSafe = (s) => { try { return atob(s); } catch (e) { return ""; } };
+// The ready-made app it was made from, fetched from the site itself: every build of the site can have another.
+async function keepBase(env, sum) {
+  const at = `base/${sum}.apk`; if (await env.FILES.head(at)) return;
+  const r = await fetch(`${env.SITE}/app/base.apk`), size = +r.headers.get("content-length"), old = "The site has a newer app builder. Load the page again, and make the app once more.";
+  if (!r.ok || !r.body || size > 2e7) refuse(502, "The site's ready-made app can't be reached. Wait a little and repeat it.");
+  try { await env.FILES.put(at, size && !r.headers.get("content-encoding") ? r.body : await r.arrayBuffer(), { sha256: sum }); } catch (e) { console.log("base: " + e.message); refuse(409, old); }
+}
 
 async function publish(req, env) {
   const { m, key, more } = await signed(req, env);
@@ -106,8 +138,11 @@ async function publish(req, env) {
     cover = unbase(String(more.cover || ""));
     if (cover.length > COVER || await sha(cover) !== m.cover || !(cover[0] === 0xff && cover[1] === 0xd8 && cover[2] === 0xff)) refuse(400, "The picture can't be used.");
   }
-  const old = m.id == null ? null : await story(env, String(m.id));
+  const app = m.app == null ? null : appOf(m.app);
+  let old = m.id == null ? null : await story(env, String(m.id));
   if (m.id != null && (!old || old.key !== key || old.status === "deleted")) refuse(403, "This key has no such story.");
+  // a new story can have the address of one that its author deleted, or never got to upload
+  if (!old) { const was = nameOf(title) && await story(env, nameOf(title)); if (was && was.key === key && ["deleted", "wait"].includes(was.status)) old = was; }
   if (old && m.at <= old.signed) refuse(409, "A newer request was here already. Publish once more.");
   await countAddress(req, env, "publish", LIMITS.publish);
   if (!known.trusted) await count(env, "all", "publish", EVERYONE);
@@ -115,10 +150,11 @@ async function publish(req, env) {
   const sum = (what) => `(SELECT COALESCE(SUM(${what}), 0) FROM stories) + (SELECT COALESCE(SUM(${what}), 0) FROM uploads WHERE id <> ?1)`;
   const { n, pics } = await env.DB.prepare(`SELECT ${sum("size")} AS n, ${sum("LENGTH(cover)")} AS pics`).bind(old ? old.id : "").first();
   if (n + m.size > ALL || pics > PICTURES) refuse(507, "The library is full. Nothing was published.");
-  const id = old ? old.id : await freeId((x) => story(env, x)), todo = [];
-  if (old) todo.push(env.DB.prepare("UPDATE stories SET signed = ?2 WHERE id = ?1 AND signed < ?2").bind(id, m.at));
+  if (app) await keepBase(env, JSON.parse(app).base);
+  const id = old ? old.id : await freeId(title, (x) => story(env, x)), todo = [];
+  if (old) todo.push(env.DB.prepare("UPDATE stories SET signed = ?2, status = CASE status WHEN 'deleted' THEN 'wait' ELSE status END WHERE id = ?1 AND signed < ?2").bind(id, m.at));
   else todo.push(env.DB.prepare("INSERT INTO stories (id, key, status, made, changed, signed) VALUES (?1, ?2, 'wait', ?3, ?3, ?3)").bind(id, key, m.at));
-  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags, cover) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, m.genre, tags, cover));
+  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags, cover, app) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, m.genre, tags, cover, app));
   try { await env.DB.batch(todo); } catch (e) { if (/UNIQUE/.test(e.message)) refuse(409, "This was sent already."); throw e; }
   return { id };
 }
@@ -135,7 +171,7 @@ async function upload(req, env, id) {
   // an update leaves the index until the owner has seen it, unless they trust this author
   const [r] = await env.DB.batch([
     env.DB.prepare(`UPDATE stories SET file = ?3, status = CASE status WHEN 'wait' THEN 'live' ELSE status END, listed = CASE WHEN ?5 = 1 THEN listed ELSE 0 END, changed = ?4,
-      (sha, size, title, author, about, langs, genre, tags, cover) = (SELECT sha, size, title, author, about, langs, genre, tags, COALESCE(cover, stories.cover) FROM uploads WHERE id = ?1)
+      (sha, size, title, author, about, langs, genre, tags, app, cover) = (SELECT sha, size, title, author, about, langs, genre, tags, app, COALESCE(cover, stories.cover) FROM uploads WHERE id = ?1)
       WHERE id = ?1 AND status <> 'deleted' AND EXISTS (SELECT 1 FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3)`).bind(id, up.sha, up.signed, Date.now(), trusted),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3").bind(id, up.sha, up.signed),
   ]);
@@ -147,10 +183,10 @@ async function upload(req, env, id) {
 }
 
 async function erase(env, s) {
-  // the row stays, so that the address is never another story's
+  // the row stays, so that the address is never another author's
   const [had, sent] = await env.DB.batch([
     env.DB.prepare("SELECT file FROM stories WHERE id = ?").bind(s.id), env.DB.prepare("SELECT signed AS file FROM uploads WHERE id = ?").bind(s.id),
-    env.DB.prepare("UPDATE stories SET status = 'deleted', listed = 0, title = '', author = '', about = '', langs = '', genre = '', tags = '', sha = '', file = 0, size = 0, cover = NULL WHERE id = ?").bind(s.id),
+    env.DB.prepare("UPDATE stories SET status = 'deleted', listed = 0, title = '', author = '', about = '', langs = '', genre = '', tags = '', sha = '', file = 0, size = 0, cover = NULL, app = NULL WHERE id = ?").bind(s.id),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(s.id), env.DB.prepare("DELETE FROM reports WHERE id = ?").bind(s.id)]);
   await env.FILES.delete([...had.results, ...sent.results].map((x) => `${s.id}/${x.file}`));
 }
@@ -158,7 +194,7 @@ async function erase(env, s) {
 async function author(req, env) {
   const { m, key } = await signed(req, env);
   await countAddress(req, env, "author", LIMITS.author);
-  if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, changed FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
+  if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, changed, json_extract(app, '$.id') AS app FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
   if (m.do !== "delete") refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
   if (!s || s.key !== key || s.status === "deleted") refuse(403, "This key has no such story.");
@@ -211,6 +247,45 @@ async function index(req, env, ctx) {
   return r;
 }
 
+// A story's own page, where its link leads: what it is, and the ways to play it.
+const APP = "https://localhost";
+function landing(req, env, url, s, id) {
+  const site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || `A chat story by ${s.author}`), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null;
+  // on Android the campfire engine app can open the story itself; without it, this page comes back with ?app=none
+  const engine = "https://github.com/robdevops/storyengine/releases/tag/nightly-android", none = url.searchParams.get("app") === "none";
+  const ours = !/Android/.test(agent) ? "" : none ? `<li><div><h2>The campfire engine app didn't open</h2><p>It isn't on this phone, or it is an old version. Install the newest one, then open this page again.</p></div><a class="btn" href="${engine}">Get campfire engine</a></li>`
+    : `<li><div><h2>Open it in the campfire engine app</h2><p>If you have it on this phone, the story is kept there with your others.</p></div><a class="btn" href="${esc(`intent://story/${id}#Intent;scheme=campfire;package=org.robstevens.campfire;S.browser_fallback_url=${encodeURIComponent(`${url.origin}/${id}/?app=none`)};end`)}">Open the app</a></li>`;
+  const tag = (k, v) => `<meta property="og:${k}" content="${v}">`, genre = s.genre && s.genre[0].toUpperCase() + s.genre.slice(1);
+  const body = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${t}</title><meta name="description" content="${about}">
+${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${at}/${id}/cover` : `${site}/og.png`)}<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,${esc(encodeURIComponent(FLAME.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ')))}">
+<style>@font-face{font-family:Fig;src:url(${site}/figtree.woff2);font-weight:300 900;font-display:swap}
+*{box-sizing:border-box;margin:0}:root{color-scheme:light dark;--ink:light-dark(#1b2340,#eef1fb);--soft:light-dark(#56607f,#aab4d2);--line:light-dark(#d9dcea,#34416a);--card:light-dark(#fff,#1a2544)}
+body{font:500 17px/1.5 Fig,system-ui,sans-serif;color:var(--ink);background:light-dark(#f5f5fa,#121b35)}a{color:inherit}:focus-visible{outline:3px solid #ff8f3f;outline-offset:3px}
+header{background:linear-gradient(#141e3c,#2b3d6e 62%,#6d6790);color:#f4f6fd;padding:18px 20px 44px}header>*{max-width:44rem;margin-inline:auto}
+.site{display:flex;align-items:center;gap:8px;font-weight:800;margin-bottom:34px}.site a{display:flex;align-items:center;gap:8px;text-decoration:none}.site svg{width:30px;height:30px}
+.story{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}.story img{width:148px;height:148px;border-radius:26px;box-shadow:0 12px 34px #0007}.story.bare{grid-template-columns:minmax(0,1fr)}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.12;font-weight:800;overflow-wrap:anywhere;text-wrap:balance}.by{color:#d5def3;margin-top:6px}.about{margin-top:20px;font-size:19px;overflow-wrap:anywhere}.tags{color:#c3cdea;font-size:15px;margin-top:10px;overflow-wrap:anywhere}
+main{max-width:46rem;margin:0 auto;padding:28px 20px 60px}h2{font-size:20px;line-height:1.25}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border:0;border-radius:23px;font:700 16px Fig,system-ui,sans-serif;text-decoration:none;cursor:pointer;background:var(--ink);color:light-dark(#fff,#121b35)}
+.btn[disabled]{opacity:.6;cursor:default}.play{background:#ff8f3f;color:#26120a;font-size:19px;min-height:58px;padding:0 34px;border-radius:29px;margin-top:26px}
+.ways{list-style:none;padding:0;border-top:1px solid var(--line)}.ways li{padding:22px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center}.ways p{color:var(--soft);font-size:16px;margin-top:4px}
+.said{grid-area:auto/1/auto/-1}.said:empty{display:none}.foot{margin-top:26px;color:var(--soft);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 22px}[hidden]{display:none!important}
+@media(max-width:560px){.story img{width:104px;height:104px;border-radius:20px}.story{gap:16px}.play{width:100%}.ways li{grid-template-columns:minmax(0,1fr);justify-items:start}.ways .btn{margin-top:8px}}</style></head>
+<body><header><p class="site"><a href="${site}/">${FLAME}campfires</a></p>
+<div class="story${s.pic ? "" : " bare"}">${s.pic ? '<img src="cover" alt="" width="148" height="148">' : ""}<div><h1>${t}</h1><p class="by">by ${esc(s.author)}</p></div></div>
+${s.about ? `<p class="about">${esc(s.about)}</p>` : ""}<p class="tags">${[genre, ...s.tags.split(",").filter(Boolean)].map(esc).join(" · ")}</p>
+<p><a class="btn play" href="play/">Play it here</a></p></header>
+<main><ul class="ways">
+${app ? `<li id="app" data-app="${esc(JSON.stringify(app))}" data-file="${nameOf(app.name) || "app"}"><div><h2>Get it as an Android app</h2><p>For Android 8 or later. It plays without a connection, and tells you when a message comes.</p></div><button class="btn" id="get" type="button">Get the app</button><p class="said" id="said" role="status"></p></li>` : ""}
+${ours}<li><div><h2>Download it for your own player</h2><p>The story as a .zip. Open it in the <a href="${engine}">campfire engine app</a> on Android, or put it in the stories folder of your <a href="https://github.com/robdevops/storyengine#readme">storyengine bot</a>.</p></div><a class="btn" href="story.zip" download>Download the .zip</a></li>
+</ul>
+<p class="foot"><a href="${site}/stories/">More stories</a><a href="${site}/publish/">Publish your own</a><a href="report">Report this story</a></p></main>
+${app ? '<script src="/open.js"></script>' : ""}</body></html>`;
+  return new Response(body, { headers: { ...SAFE, "x-frame-options": "DENY", "content-type": "text/html; charset=utf-8", vary: "user-agent", "cache-control": "private, no-cache",
+    "content-security-policy": `default-src 'none'; script-src ${url.origin}/open.js; style-src 'unsafe-inline'; img-src 'self' data:; font-src ${env.SITE}; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` } });
+}
+
 async function report(req, env, s) {
   if (req.method === "POST") {
     if (req.headers.get("origin") !== new URL(req.url).origin) refuse(403, "Send it from the page itself.");
@@ -226,15 +301,15 @@ async function report(req, env, s) {
 }
 
 async function read(req, env, ctx, url) {
-  const m = /^\/([A-Za-z0-9]{6,12})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(story\.zip|cover|report)?)?$/.exec(url.pathname);
+  const m = /^\/([A-Za-z0-9-]{1,80})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(play|(?:play\/)?(?:story\.zip|report)|play\/|story\.json|cover)?)?$/.exec(url.pathname);
   if (!m) return gone(env);
-  const [, id, till, sign, what] = m, s = await story(env, id);
+  const [, id, till, sign, part = ""] = m, what = part === "play/" ? part : part.replace("play/", ""), s = await story(env, id);
   const peek = !!s && !!till && +till > Date.now() && sign === await mac(env, `peek ${id} ${till} ${s.changed}`);
   if (!s || !(s.status === "live" || (s.status === "hidden" && peek)) || (till && !peek)) return gone(env);
-  if (s.genre === "adult" && !what && !peek && url.pathname.endsWith("/") && !/(^|;\s*)adult=yes(;|$)/.test(req.headers.get("cookie") || "")) {
+  if (s.genre === "adult" && (what === "play/" || (!what && url.pathname.endsWith("/"))) && !peek && !/(^|;\s*)adult=yes(;|$)/.test(req.headers.get("cookie") || "")) {
     // asked once in each browser
-    if (req.method === "POST" && req.headers.get("origin") === url.origin) return new Response(null, { status: 303, headers: { ...SAFE, location: `${url.origin}/${id}/`, "set-cookie": "adult=yes; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax", "cache-control": "no-store" } });
-    return page(200, "This story is for adults", `<p>It can be sexual or very violent. Play it only if you are 18 or older.</p><form method="post"><button>I am 18 or older</button></form><p><a href="${esc(env.SITE)}/stories/">See other stories</a></p>`);
+    if (req.method === "POST" && req.headers.get("origin") === url.origin) return new Response(null, { status: 303, headers: { ...SAFE, location: url.href, "set-cookie": "adult=yes; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax", "cache-control": "no-store" } });
+    return page(200, "This story is for adults", `<p>It can be sexual or very violent. Go on only if you are 18 or older.</p><form method="post"><button>I am 18 or older</button></form><p><a href="${esc(env.SITE)}/stories/">See other stories</a></p>`);
   }
   if (req.method === "POST" && what !== "report") refuse(405, "This can't be done here.");
   if (what === "report") return report(req, env, s);
@@ -242,16 +317,20 @@ async function read(req, env, ctx, url) {
     const c = await env.DB.prepare("SELECT cover FROM stories WHERE id = ?").bind(id).first();
     return c.cover ? new Response(new Uint8Array(c.cover), { headers: { ...SAFE, "content-type": "image/jpeg", "content-security-policy": PLAIN, "cross-origin-resource-policy": "cross-origin", "cache-control": "public, max-age=300" } }) : gone(env);
   }
+  // (the campfire engine app's page is at this address on the phone)
+  const inApp = req.headers.get("origin") === APP, cors = { vary: "origin, sec-fetch-site", ...(inApp && { "access-control-allow-origin": APP }) };
+  if (what === "story.json") return new Response(JSON.stringify({ id, title: s.title, author: s.author, adult: s.genre === "adult" }), { headers: { ...SAFE, ...cors, "content-type": "application/json", "cache-control": "no-store" } });
   if (what === "story.zip") {
-    // for the player on this page, so that the library is no place to host files for others
+    // for this address's own pages and the app, so that the library is no place to host files for others
     const site = req.headers.get("sec-fetch-site");
-    if (site && site !== "same-origin") return Response.redirect(`${url.origin}/${id}/`, 302);
-    const head = { ...SAFE, etag: `"${s.sha}"`, "content-type": "application/zip", "content-disposition": "attachment", "cross-origin-resource-policy": "same-origin", "cache-control": "private, no-cache" };
+    if (site && site !== "same-origin" && !inApp) return Response.redirect(`${url.origin}/${id}/`, 302);
+    const head = { ...SAFE, etag: `"${s.sha}"`, "content-type": "application/zip", ...cors, "content-disposition": `attachment; filename="${nameOf(s.title) || "story"}.zip"`, "cross-origin-resource-policy": inApp ? "cross-origin" : "same-origin", "cache-control": "private, no-cache" };
     if (req.headers.get("if-none-match") === head.etag) return new Response(null, { status: 304, headers: head });
     const f = await env.FILES.get(`${id}/${s.file}`);
     return f ? new Response(f.body, { headers: { ...head, "content-length": String(f.size) } }) : gone(env);
   }
   if (!url.pathname.endsWith("/")) return Response.redirect(url.href.replace(url.pathname, url.pathname + "/"), 301);
+  if (!what) return landing(req, env, url, s, id);
   const t = esc(s.title), about = esc(s.about || `A chat story by ${s.author}`), tag = (k, v) => `<meta property="og:${k}" content="${v}">\n`;
   const head = `${BEFORE}<title>${t}</title>\n<meta name="description" content="${about}">\n<meta name="campfire-story" content="${id}">\n${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${esc(url.origin)}/${id}/cover` : `${esc(env.SITE)}/og.png`)}<meta name="twitter:card" content="summary">\n`;
   const { readable, writable } = new TransformStream();
@@ -312,6 +391,13 @@ export default {
     try {
       if (url.pathname === "/" || url.pathname === "/index.html") return Response.redirect(env.SITE + "/stories/", 302);
       if (url.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n");
+      if (url.pathname === "/.well-known/assetlinks.json") return new Response(LINKS, { headers: { ...SAFE, "content-type": "application/json", "cache-control": "public, max-age=3600" } });
+      const base = /^\/app\/([0-9a-f]{64})\.apk$/.exec(url.pathname);
+      if (req.method === "GET" && url.pathname === "/open.js") return new Response(OPEN, { headers: { ...SAFE, "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300" } });
+      if (req.method === "GET" && base) {
+        const f = await env.FILES.get(`base/${base[1]}.apk`); if (!f) return gone(env);
+        return new Response(f.body, { headers: { ...SAFE, "content-type": "application/octet-stream", "content-length": String(f.size), "cross-origin-resource-policy": "same-origin", "cache-control": "public, max-age=31536000, immutable" } });
+      }
       if (!api) {
         if (!["GET", "HEAD", "POST"].includes(req.method)) refuse(405, "This can't be done here.");
         return await read(req, env, ctx, url);
@@ -319,7 +405,7 @@ export default {
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
       if (url.pathname === "/api/stories" && req.method === "GET") return await index(req, env, ctx);
       if (url.pathname === "/api/push" && ["GET", "POST"].includes(req.method)) return json(200, await push(req, env));
-      const up = /^\/api\/upload\/([A-Za-z0-9]{6,12})$/.exec(url.pathname);
+      const up = /^\/api\/upload\/([A-Za-z0-9-]{1,80})$/.exec(url.pathname);
       if (up && req.method === "PUT") { const done = upload(req, env, up[1]); ctx.waitUntil(done.catch(() => {})); return json(200, await done); } // (finished even if the author leaves)
       const [how, run] = (Object.hasOwn(API, url.pathname) && API[url.pathname]) || [];
       if (!run || req.method !== how) refuse(404, "There is nothing here.");
@@ -338,6 +424,8 @@ export default {
       env.DB.prepare("DELETE FROM stories WHERE status = 'wait' AND made < ? AND id NOT IN (SELECT id FROM uploads)").bind(old),
       env.DB.prepare("DELETE FROM hits WHERE day < ?").bind(Math.floor(old / DAY))]);
     const { results } = await env.DB.prepare("SELECT id, file FROM stories WHERE file > 0 UNION SELECT id, signed FROM uploads").all(), has = new Set(results.map((r) => `${r.id}/${r.file}`));
+    const apps = await env.DB.prepare("SELECT json_extract(app, '$.base') AS base FROM stories WHERE app IS NOT NULL UNION SELECT json_extract(app, '$.base') FROM uploads WHERE app IS NOT NULL").all();
+    for (const { base } of apps.results) has.add(`base/${base}.apk`);
     for (let cursor, more = true; more;) {
       const r = await env.FILES.list({ cursor }), lost = r.objects.filter((o) => o.uploaded.getTime() < (env.SWEEP_ALL ? Infinity : old) && !has.has(o.key)).map((o) => o.key);
       if (lost.length) await env.FILES.delete(lost);

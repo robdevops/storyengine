@@ -23,7 +23,40 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- links: only in campfire engine's own app; build.sh takes them out of others, up to "links end" -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="campfire" android:host="story" />
+            </intent-filter>
+            <!-- links end -->
         </activity>
+        <!-- links: the stories published at campfires.ink open here by themselves. From Android 12, which can tell a story's
+             address from the library's others; before it, a story's page has a button for it -->
+        <activity-alias
+            android:name=".Links"
+            android:enabled="@bool/links"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="stories.campfires.ink" />
+                <data android:pathAdvancedPattern="/[A-Za-z0-9-]+" />
+                <data android:pathAdvancedPattern="/[A-Za-z0-9-]+/" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="campfires.ink" />
+                <data android:pathAdvancedPattern="/stories/[A-Za-z0-9-]+" />
+                <data android:pathAdvancedPattern="/stories/[A-Za-z0-9-]+/" />
+            </intent-filter>
+        </activity-alias>
+        <!-- links end -->
         <receiver android:name=".NoteReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

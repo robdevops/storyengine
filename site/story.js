@@ -23,6 +23,13 @@ async function square(blob, size, type, quality) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+// the picture a published story is shown with
+async function cover(blob) {
+  let jpeg; for (const q of [0.85, 0.7, 0.5]) { jpeg = await square(blob, 400, "image/jpeg", q); if (jpeg.size < 78e3) break; }
+  return jpeg;
+}
+const copies = (button, link) => button.addEventListener("click", async () => { try { await navigator.clipboard.writeText(link.href); button.textContent = "Copied"; } catch (e) { getSelection().selectAllChildren(link); } });
+
 /* the story: read by the player itself (reader.html), so that what it can't open or finds odd is told here */
 const reader = new Promise((done, no) => {
   const f = $("reader"), look = () => { const w = f.contentWindow; if (w && w.readStory) done(w.readStory); else if (w && w.document.readyState === "complete" && w.location.href !== "about:blank") no(new Error("The page didn't load whole. Load it again.")); };

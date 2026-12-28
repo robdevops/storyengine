@@ -156,38 +156,45 @@ const apkbuild = (() => {
     return { sign: (b) => subtle.sign(RSA, k, b).then((s) => new Uint8Array(s)), cert, spki: new Uint8Array(await subtle.exportKey("spki", pub)) };
   }
 
-  async function signed({ body, dir, end }, key) {
-    const lp = (...p) => { const b = cat(p); return cat([u32(b.length), b]); }, MB = 1 << 20, sums = [];
+  // the sum that a signature is made of: of each 1 MB of the three parts
+  async function summed({ body, dir, end }) {
+    const MB = 1 << 20, sums = [];
     for (const part of [body, dir, end]) for (let i = 0; i < part.length; i += MB) {
       const c = part.subarray(i, MB + i);
       sums.push(await sha(cat([[0xa5], u32(c.length), c])));
     }
-    const alg = u32(0x0103), sum = await sha(cat([[0x5a], u32(sums.length), ...sums]));
-    const data = cat([lp(lp(alg, lp(sum))), lp(lp(key.cert)), lp()]);
+    return sha(cat([[0x5a], u32(sums.length), ...sums]));
+  }
+  // the block that stands between the files and their list, with the key's signature; join puts it there
+  async function sign(parts, key) {
+    const lp = (...p) => { const b = cat(p); return cat([u32(b.length), b]); };
+    const alg = u32(0x0103), data = cat([lp(lp(alg, lp(await summed(parts)))), lp(lp(key.cert)), lp()]);
     const signer = lp(lp(lp(data), lp(lp(alg, lp(await key.sign(data)))), lp(key.spki)));
     const pair = cat([u32(signer.length + 4), u32(0), u32(0x7109871a), signer]), size = cat([u32(pair.length + 24), u32(0)]);
-    const block = cat([size, pair, size, enc.encode("APK Sig Block 42")]), last = end.slice();
+    return cat([size, pair, size, enc.encode("APK Sig Block 42")]);
+  }
+  function join({ body, dir, end }, block) {
+    const last = end.slice();
     view(last).setUint32(16, body.length + block.length, true);
     return cat([body, block, dir, last]);
+  }
+  // whether a block that sign() made is for these parts
+  async function fits(parts, block) {
+    const at = 48, sum = await summed(parts); // (where the sum stands: after the block's size, its one pair's head and seven lengths)
+    return block.length > at + 32 && sum.every((x, i) => block[at + i] === x);
   }
 
   const pack = (files) => { const z = zip(files.map((f) => stored(f.name, f.data))); return cat([z.body, z.dir, z.end]); };
   const idOf = async (name, spki) => `story.${name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^\d+/, "").slice(0, 40) || "chat"}.k${[...(await sha(spki)).subarray(0, 5)].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
-  // story: {file, title} of the story's first file. A reader's place is kept under that file's title (startChat in
-  // web/player.html), so the key file remembers it, and an update puts the same file first, whatever is added beside it.
-  async function build({ base, files, name, icon, keyFile, story, page }) {
-    name = line(name);
-    if (!name) throw new Error("The app needs a name.");
-    const old = keyFile ? readKey(keyFile) : null, made = old || await newKey(name), key = await signer(made);
-    if (old && old.story) files = [...files.filter((f) => f.name === old.story.file), ...files.filter((f) => f.name !== old.story.file)];
-    // the id: the name for people to know it by, and the key's mark so that no two authors' apps share one
-    const id = old ? old.id : await idOf(name, key.spki);
+  // The app's parts, unsigned. The same is made of the same, byte for byte: a reader's browser makes the app of a published
+  // story anew (remake), and the author's signature fits it. story: the zip of its files; page: as for build
+  async function assemble({ base, story, id, name, icon, version, page }) {
     const swap = (s) => (s === WAS.name ? name : s === WAS.id || s.startsWith(WAS.id + ".") ? id + s.slice(WAS.id.length) : s);
     const entries = unzip(base), change = {
-      "AndroidManifest.xml": (b) => manifest(b, swap, Math.floor(Date.now() / 60000)), // the version: minutes, so that each build is newer than the last
+      "AndroidManifest.xml": (b) => manifest(b, swap, version),
       "resources.arsc": (b) => resources(b, swap, id),
       "assets/capacitor.config.json": (b) => enc.encode(JSON.stringify({ ...JSON.parse(dec.decode(b)), appId: id, appName: name })),
-      "assets/public/default.zip": () => pack(files),
+      "assets/public/default.zip": () => story,
       [WAS.icon]: () => icon,
       ...(page ? { "assets/public/index.html": (b) => enc.encode(page(dec.decode(b))) } : {}),
     };
@@ -196,13 +203,36 @@ const apkbuild = (() => {
       if (i < 0) throw new Error("The ready-made app has no " + n);
       entries[i] = stored(n, f(await contents(entries[i])));
     }
-    return { id, apk: await signed(zip(entries), key), keyFile: old ? keyFile : writeKey(made, id, name, story) };
+    return zip(entries);
+  }
+  const base64 = (b) => { let s = ""; for (let at = 0; at < b.length; at += 8192) s += String.fromCharCode(...b.subarray(at, at + 8192)); return btoa(s); };
+  const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  // story: {file, title} of the story's first file. A reader's place is kept under that file's title (startChat in
+  // web/player.html), so the key file remembers it, and an update puts the same file first, whatever is added beside it.
+  // Gives the app, and for publishing it: zip, the story's files with the icon beside them, and app, what remake needs.
+  async function build({ base, files, name, icon, keyFile, story, page, skin }) {
+    name = line(name);
+    if (!name) throw new Error("The app needs a name.");
+    const old = keyFile ? readKey(keyFile) : null, made = old || await newKey(name), key = await signer(made);
+    if (old && old.story) files = [...files.filter((f) => f.name === old.story.file), ...files.filter((f) => f.name !== old.story.file)];
+    // the id: the name for people to know it by, and the key's mark so that no two authors' apps share one
+    const id = old ? old.id : await idOf(name, key.spki), version = Math.floor(Date.now() / 60000); // (minutes, so that each build is newer than the last)
+    const all = pack([...files.filter((f) => f.name !== "icon.png"), { name: "icon.png", data: icon }]), parts = await assemble({ base, story: all, id, name, icon, version, page }), block = await sign(parts, key);
+    return { id, apk: join(parts, block), keyFile: old ? keyFile : writeKey(made, id, name, story), zip: all, app: { id, name, version, skin: skin || "", base: hex(await sha(base)), block: base64(block) } };
+  }
+  // The app that build made, from what is published of it: the ready-made app, the story's zip, and app. page: as for build
+  async function remake({ base, story, app, page }) {
+    const pic = unzip(story).find((e) => e.name === "icon.png"), block = Uint8Array.from(atob(app.block), (c) => c.charCodeAt(0));
+    if (!pic || hex(await sha(base)) !== app.base) throw new Error("The app's parts don't belong together.");
+    const parts = await assemble({ ...app, base, story, icon: await contents(pic), page });
+    if (!await fits(parts, block)) throw new Error("The author's signature doesn't fit the app.");
+    return join(parts, block);
   }
   // For the stories library (site/library.js): an author's key file without an app, and what signs with a key file.
   async function makeKey(name) {
     name = line(name); const k = await newKey(name), text = writeKey(k, await idOf(name, (await signer(k)).spki), name);
     return `The key of ${name} in the stories library of campfires.ink\n\nKeep this file safe, and to yourself. Whoever has it can change or delete the stories published with it,\nand there is no other copy.\n` + text.slice(text.indexOf("\n\nApp: ") + 1);
   }
-  return { build, readKey, makeKey, signer: (text) => signer(readKey(text)), pack };
+  return { build, readKey, makeKey, signer: (text) => signer(readKey(text)), pack, remake };
 })();
 if (typeof module !== "undefined") module.exports = apkbuild; // (for the test)

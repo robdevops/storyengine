@@ -91,6 +91,13 @@ has neither our app's id nor our key. The `nightly` workflow puts it on the site
   with several. They are on until turned off, in the settings panel or the
   player's menu, and make no sound until *Message sounds* is turned on there
   (a story with a `message sound` starts with it on).
+- **Links to published stories**, `campfires.ink/stories/ID` and
+  `stories.campfires.ink/ID/`, open in the app: it downloads the story and
+  starts it. The app with our id and key does this by itself, as the two sites
+  vouch for it ([`site/assetlinks.json`](../site/assetlinks.json)). A build of
+  your own with that id has another key: allow the links in the phone's settings
+  for the app, under *Open by default*. An app with an id of its own leaves the
+  links alone.
 - **The back button** closes what is on top (a question, a picture, the menu,
   the start screen) or goes back a step, in a game too, and with nothing open
   leaves the app open behind the others.

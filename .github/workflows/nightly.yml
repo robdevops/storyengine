@@ -141,10 +141,17 @@ jobs:
         run: |
           node scripts/site.js out base.apk
           node --check out/campfire.js
-      - uses: actions/upload-pages-artifact@v4
+      # (as actions/upload-pages-artifact does, but with .well-known, which that leaves out)
+      - name: pack
+        if: steps.pages.outputs.on
+        run: tar --dereference --hard-dereference --owner=0 --group=0 -cf "$RUNNER_TEMP/artifact.tar" -C out .
+      - uses: actions/upload-artifact@v4
         if: steps.pages.outputs.on
         with:
-          path: out
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
       - uses: actions/deploy-pages@v4
         if: steps.pages.outputs.on
   # The Android app, signed with the key in the repo's secrets (see

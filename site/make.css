@@ -29,3 +29,6 @@ dialog{border:0;border-radius:18px;padding:24px;background:var(--bg);color:var(-
 .big{font-size:17px;min-height:54px;padding:0 28px;border-radius:27px;background:var(--fire);color:#26120a}.big:hover{background:#ffa157}.big:disabled{background:var(--line);color:var(--soft);cursor:default}
 .done{margin-top:22px;border:1px solid var(--line);border-radius:18px;background:var(--code);padding:22px;display:grid;gap:20px}
 .done h3{font-size:20px}.done .btn{margin-top:12px}.done .btn[aria-disabled]{background:var(--line);color:var(--soft);cursor:default}
+select{display:block;margin-top:6px;font:500 17px Fig,system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--soft);background:var(--code);color:var(--ink)}
+textarea{display:block;width:100%;max-width:560px;margin-top:6px;font:500 17px/1.45 Fig,system-ui,sans-serif;min-height:92px;padding:10px 14px;border-radius:10px;border:1px solid var(--soft);background:var(--code);color:var(--ink)}
+.link{font-size:20px;font-weight:700;overflow-wrap:anywhere}.done .btns{margin-top:0}

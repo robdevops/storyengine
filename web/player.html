@@ -14109,12 +14109,16 @@ function notifyMode() {
 // whether a message that comes, and a notification, makes a sound: not until the reader turns it on, but in a chat story with a message sound of its own
 const chimeOn = () => (typeof prefs.chime === "boolean" ? prefs.chime : !!(CS.on && CS.skin.own && CS.skin.own.sounds.message));
 const chimes = () => prefs.sound && chimeOn();
+// The player as a browser's app, with its service worker (web/sw.js): switched off for now
+const PWA = false;
+// (Chrome on Android, and the browsers made from it, show a page's notifications only through a service worker)
+const canNotify = () => 'Notification' in window && (PWA || !/Android.*Chrome/.test(navigator.userAgent));
 // whether they are on and the browser lets this page show them, for the player's own switch
-const notifyOn = () => notifyMode() !== 'off' && (!!APP || ('Notification' in window && Notification.permission === 'granted'));
+const notifyOn = () => notifyMode() !== 'off' && (!!APP || (canNotify() && Notification.permission === 'granted'));
 // Notifications are on from the start, so the browser is asked at the first tap in a story, as the app asks Android (mobile/app.js).
 // Not in a page that only shows the player, but for the phone of web/phone.html.
 function notifyFirst() {
-  if (NT.asked || APP || !G.started || !$('#start').hidden || notifyMode() === 'off' || !('Notification' in window) || Notification.permission !== 'default') return;
+  if (NT.asked || APP || !G.started || !$('#start').hidden || notifyMode() === 'off' || !canNotify() || Notification.permission !== 'default') return;
   NT.asked = true;
   try { if (window.parent !== window && !(window.parent.campfireLook && window.parent === window.top)) return; } catch (e) { return; }
   try { const p = Notification.requestPermission(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* asked again from the switch */ }
@@ -14131,7 +14135,7 @@ function setNotifyMode(v, ask) {
 // the browser's permission, asked from the tap that chose it
 function notifyAsk() {
   NT.asked = true;
-  if (!('Notification' in window)) { toast(chatSay('noNotify', 'This browser has no notifications'), true); return; }
+  if (!canNotify()) { toast(chatSay('noNotify', 'This browser has no notifications'), true); return; }
   if (Notification.permission === 'denied') { toast(chatSay('notifyBlocked', 'Notifications are blocked for this page in the browser\'s settings'), true); return; }
   if (Notification.permission === 'granted') { notifyTry(); return; }
   let p;
@@ -14189,8 +14193,17 @@ function workerShow(title, o, open) {
 /* ---------- on the home screen, and without a connection ---------- */
 // The player as an app of the browser's: with sw.js and player.webmanifest beside it on a web server it can be installed,
 // and opens without a connection. Not for a page that is one story, or in the mobile app. Without those files nothing happens.
+// Switched off for now (PWA, above): a browser that has it from before drops it, and keeps its stories and progress.
+async function dropPage() {
+  try {
+    const r = await navigator.serviceWorker.getRegistration(), w = r && (r.active || r.waiting || r.installing);
+    if (!w || w.scriptURL !== new URL("sw.js", location.href).href) return;
+    await r.unregister(); for (const c of ["campfire-page", "campfire-ahead"]) await caches.delete(c);
+  } catch (e) { /* none here */ }
+}
 async function keepPage() {
   if (APP || !window.isSecureContext || !/^http/.test(location.protocol) || !("serviceWorker" in navigator)) return;
+  if (!PWA) return dropPage();
   let w;
   try { w = await navigator.serviceWorker.register("sw.js"); } catch (e) { return; } // (no such file here)
   NT.worker = w;
@@ -23196,14 +23209,27 @@ function appBack() {
   return false;
 }
 if (APP) APP.back = appBack;
-async function boot() { await bootStory(); tabSeen(); if (APP) APP.opened(gameGo); } // (a tap that started the app waits for the story)
+// A link to a published story, opened in the app: its files are fetched (mobile/app.js) and taken as if they were dropped.
+// The story that was open stays when that fails.
+async function openLink(id) {
+  const tell = (text, bad) => { if ($("#start").hidden) toast(text, true); else startMsg(text, bad); };
+  try {
+    tell("Getting the story …"); const s = await APP.published(id);
+    if (s.adult && !await confirmBox("This story is for adults: it can be sexual or very violent.", "I am 18 or older", "Cancel")) { startMsg(""); return false; }
+    const file = await s.file(); while (loading) await new Promise((r) => setTimeout(r, 50));
+    const was = openFiles(); await handleInput([{ file }]); if (openFiles() !== was) return true;
+    throw new Error($("#startMsg").textContent || "The story couldn't be opened.");
+  } catch (e) { startMsg(""); toast(e.message || String(e), true); return false; }
+}
+async function boot() { await bootStory(); tabSeen(); if (APP) { APP.opened(gameGo); APP.linked(openLink); } } // (a tap that started the app waits for the story)
 async function bootStory() {
   // (reloaded with a screen of the app's open: back past the history entry its opening added)
   try { if (history.state && history.state.skScreen) history.back(); } catch (e) { /* no history here */ }
   bindStart();
   let files = null;
   if (APP) { // the app's default story, if it has one, and then no other
-    try { await APP.ready; const f = await APP.story(); if (f) { APP.only = true; const files = await chatGather([{ file: f }], () => {}); if (!files) throw new Error("There is no chat story in this app's folder."); await startGame(files, true); return; } }
+    try { await APP.ready; const id = await APP.link(); if (id && await openLink(id)) return; } catch (e) { console.error(e); }
+    try { const f = await APP.story(); if (f) { APP.only = true; const files = await chatGather([{ file: f }], () => {}); if (!files) throw new Error("There is no chat story in this app's folder."); await startGame(files, true); return; } }
     catch (e) { showStart(e.message, true); return; }
   }
 /* [STORY-ONLY

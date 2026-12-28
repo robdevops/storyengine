@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "org.robstevens.campfire",
+    "sha256_cert_fingerprints": ["9A:3E:1C:87:12:0C:37:0A:58:5A:50:E1:99:88:91:5E:AE:D6:75:1A:5E:EC:52:F6:92:E6:1D:23:F3:53:21:47"]
+  }
+}]

@@ -1,13 +1,31 @@
 # The stories library
 
-Where `campfires.ink/publish/` puts stories, and what plays them at
+Where `campfires.ink/publish/` puts stories, and what shows them at
 `stories.campfires.ink/ID/`: a Cloudflare Worker (`worker.js`), a D1 database
 (`schema.sql`) for what is said about each story, and an R2 bucket for their
 files. The pages are in [`site/`](../site): `publish.html`, `stories.html`
 (the list), `admin.html` (the owner's) and `library.js`, which talks to it.
 
-The link to send is `campfires.ink/stories/ID`: six random letters and digits,
-case and all, never used twice; longer ones once six run short. The site's `404.html` sends it on.
+The link to send is `campfires.ink/stories/ID`. The ID is the story's title
+in small letters, with hyphens between the words, as in `the-gate`. Only when that is
+taken do four random letters or digits follow, and more of them if those are
+taken too. A title with no Latin letters gets six random ones. An update keeps
+its address, and the address of a deleted story goes to nobody but the author
+who had it. The site's `404.html` sends the link on.
+
+`/ID/` offers what a reader can do: play it there (`/ID/play/`), save the
+story as a `.zip` for the campfire engine app or a storyengine bot, and, if its
+author made one, get it as an Android app. On Android it can also open the
+campfire engine app, which opens such links by itself once Android has checked
+`/.well-known/assetlinks.json`, here and on the site
+([`mobile/README.md`](../mobile/README.md)).
+
+An Android app is made only in the app builder, which asks afterwards whether to
+publish it too. The app isn't stored: the author's browser sends the app's name,
+version and signature, and the reader's browser (`open.js`) puts the ready-made app, the story and the
+signature together again, to the same file byte for byte. The author's key for the
+app never leaves their browser. Each ready-made app is kept as `base/SHA.apk` for
+as long as a story needs it.
 
 A story has one main genre, from the list in `site/library.js`, and up to ten
 tags of its author's own; the list of stories is filtered by the one and
@@ -17,10 +35,11 @@ their page asks for the reader's age first, once in each browser.
 On a computer or tablet a story is shown in a phone (`web/phone.html`), on a
 phone it fills the screen.
 
-It also wakes the player at `campfires.ink/play/` for notifications while it
+It can also wake the player at `campfires.ink/play/` for notifications while it
 is closed (`/api/push`). It keeps the push address the reader's browser made up
 and the times to push at, until the last of them, and pushes nothing but the
-wake-up: which story it is, and what comes, stay on the reader's device.
+wake-up: which story it is, and what comes, stay on the reader's device. This is switched off in the player for now
+([`web/README.md`](../web/README.md#install-it)).
 
 There are no accounts. The author's browser makes a key file, and every
 request is signed with it: whoever holds the key that published a story can
@@ -70,4 +89,5 @@ npm run deploy
 
 `.github/workflows/nightly.yml` builds the site with
 `LIBRARY=https://stories.campfires.ink`. Without `LIBRARY` the site has no trace of the library. After a change to the player or the Worker,
-`npm run deploy` again.
+`npm run deploy` again. A database made before stories had apps needs the
+`ALTER TABLE` lines at the top of `schema.sql` first.

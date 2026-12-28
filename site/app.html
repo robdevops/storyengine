@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Make an Android app: campfires</title>
-<meta name="description" content="Turn a chat story into an Android app of its own, in your browser. Nothing to install and nothing uploaded.">
+<meta name="description" content="Turn a chat story into an Android app of its own, in your browser. Nothing to install.">
 <link rel="canonical" href="https://campfires.ink/app/">
 <!-- icon -->
 <meta property="og:type" content="website">
@@ -31,7 +31,7 @@
 <a href="../#start">Get started</a><!-- library --><a href="../publish/">Publish</a><!-- /library --><a href="../#docs">Docs</a>
 </nav>
 <h1>Make your story an Android app</h1>
-<p class="lead"><span>Add your story, give it a name and an icon, and download the app. It is all done here in your browser: your story isn't uploaded.</span></p>
+<p class="lead"><span>Add your story, give it a name and an icon, and download the app. It is all done here in your browser: your story isn't uploaded<!-- library -->, unless you publish it to the web as well at the end<!-- /library -->.</span></p>
 <!-- library --><p class="lead"><span>No app needed? <a href="../publish/" style="color:inherit">Publish your story</a> here instead, and get a link that plays it for anyone.</span></p>
 <!-- /library --></header>
 
@@ -67,7 +67,31 @@
 <div class="done" id="done" hidden>
 <div id="doneKey"><h3>First, save the key file</h3><p>Keep it somewhere safe and private. If you lose it, you can't update this app: your readers would have to remove it and lose their place.</p><a class="btn" id="saveKey">Save the key file</a></div>
 <div><h3 id="doneApp">Then save the app</h3><p id="size" class="soft"></p><p id="wait" class="soft">Save the key file first.</p><a class="btn" id="saveApp" role="link">Save the app</a></div>
-</div></li>
+<!-- library --><div id="web"><h3>Also publish it to the web? <span class="soft">(optional)</span></h3>
+<p class="soft">You get a link to send. Whoever opens it can play the story right there, get this app, or download the story for their own player.</p>
+<p class="soft" id="webWait">Save the key file first.</p>
+<p><button type="button" class="btn" id="webOpen" aria-expanded="false" aria-controls="webForm">Publish it too</button></p>
+<div id="webForm" hidden>
+<div id="webKey"><p class="soft">It is signed with the app's key file: only with that can the story be changed or deleted. Have you published stories here before? <span class="pick" style="justify-content:start"><span><input type="file" id="otherKey" accept=".txt,text/plain"><label for="otherKey">Use that key file instead</label></span></span></p>
+<div class="said" id="webKeySaid" role="status"></div></div>
+<label class="field" for="which" id="whichRow" hidden>What are you publishing?<select id="which"></select></label>
+<label class="field" for="author">Your name, as readers see it. It can be made up.</label>
+<input type="text" id="author" maxlength="40" autocomplete="off">
+<label class="field" for="title">Title</label>
+<input type="text" id="title" maxlength="80" autocomplete="off">
+<label class="field" for="about">What it is about, in a sentence or two</label>
+<textarea id="about" maxlength="300"></textarea>
+<label class="field" for="genre">Main genre</label>
+<select id="genre"><option value="">Choose one</option></select>
+<label class="field" for="tags">Tags, with commas between them. They are optional.</label>
+<input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
+<fieldset><legend hidden>Before you publish</legend>
+<label class="way"><input type="checkbox" id="own"><span>I made this story, or have the right to publish all that is in it: words, pictures and sounds.</span></label>
+<label class="way"><input type="checkbox" id="rules"><span>It keeps to <a href="../publish/#what" target="_blank" rel="noopener">the rules</a>.</span></label></fieldset>
+<p style="margin-top:18px"><button type="button" class="big" id="publish" disabled>Publish</button></p>
+<div class="said" id="webSaid" role="status"></div></div>
+<div id="webDone" hidden><p class="link"><a id="link"></a></p><div class="btns"><button type="button" id="copy">Copy the link</button></div><p class="soft" id="webMore"></p></div></div>
+<!-- /library --></div></li>
 </ol>
 <div class="home" aria-hidden="true"><img id="homeIcon" alt=""><b id="homeName">My story</b><p>On a phone's home screen</p></div>
 </div>
@@ -77,7 +101,7 @@
 <h2>Put it on a phone</h2>
 <div class="more">
 <div><h3>Install it</h3><p>Send the <code>.apk</code> file to an Android phone and open it there. It needs Android 8 or later. The phone asks once whether to allow apps from where you opened it, and can warn that it doesn't know the developer. That is normal for an app from outside a store.</p></div>
-<div><h3>Share it</h3><p>Send the same file to your readers, or put it on a web page or on <a href="https://itch.io">itch.io</a>. Never share the key file.</p></div>
+<div><h3>Share it</h3><p><!-- library -->Send the link, if you published it to the web too. Or send<!-- /library --><!-- alone -->Send<!-- /alone --> the same file to your readers, or put it on a web page or on <a href="https://itch.io">itch.io</a>. Never share the key file.</p></div>
 <div><h3>Update it</h3><p>Change your story, open this page again, choose <em>An update</em>, and give the key file and the icon. The new app installs over the old one and keeps your readers' place, as long as the story's title and file name stay the same.</p></div>
 <div><h3>Google Play and iPhone</h3><p>Google Play wants another kind of file for new apps, which this page doesn't make. For an iPhone, <a href="../#share">share your story as a web page</a>.</p></div>
 </div>
@@ -92,7 +116,8 @@
 <iframe id="reader" src="../reader.html" title="Reads the story" hidden></iframe>
 <script src="../apk.js"></script>
 <script src="../oneskin.js"></script>
-<script src="../story.js"></script>
+<!-- library --><script src="../library.js"></script>
+<!-- /library --><script src="../story.js"></script>
 <script>
 "use strict";
 // made: the app made last on this page, {title, key}, so that making it again gives the same app and not another beside it
@@ -146,7 +171,7 @@ $("key").addEventListener("change", async (e) => {
 
 let base = null; // the ready-made app, fetched once
 // the app waits for its key file to be saved, as there is no other copy of the key
-function lockApp(yes) { const a = $("saveApp"); if (yes) { a.dataset.href = a.href; a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } else { if (!a.href) a.href = a.dataset.href; a.removeAttribute("aria-disabled"); } $("wait").hidden = !yes; }
+function lockApp(yes) { const a = $("saveApp"); if (yes) { a.dataset.href = a.href; a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } else { if (!a.href) a.href = a.dataset.href; a.removeAttribute("aria-disabled"); } $("wait").hidden = !yes; if ($("web")) { $("webOpen").disabled = yes; $("webWait").hidden = !yes; } }
 $("saveKey").addEventListener("click", () => { now.made.saved = true; lockApp(false); });
 $("make").addEventListener("click", async () => {
   const name = $("name").value.trim(), up = update(), { turn, story, title, told, skin, icon, key } = now;
@@ -159,17 +184,72 @@ $("make").addEventListener("click", async () => {
       base = await bytes(r);
     }
     const files = []; for (const f of story) files.push({ name: f.name, data: await bytes(f.blob) });
-    const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: told[0], page: skin ? (p) => oneSkin(p, skin) : null });
+    const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: told[0], skin, page: skin ? (p) => oneSkin(p, skin) : null });
     if (turn !== now.turn || name !== $("name").value.trim() || icon !== now.icon || up !== update() || (up && key !== now.key)) throw new Error("Something was changed meanwhile. Make the app again.");
     const file = fileName(name) || "app";
     save($("saveApp"), r.apk, "application/vnd.android.package-archive", file + ".apk");
     if (!up) { if (!old) now.made = { title, key: r.keyFile, saved: false }; save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt"); }
     $("doneKey").hidden = up; $("doneApp").textContent = up ? "Save the app" : "Then save the app"; lockApp(!up && !now.made.saved); $("size").textContent = `${file}.apk, ${(r.apk.length / 1e6).toFixed(1)} MB`;
+    if (window.webFor) await webFor(r, title, told);
     say("made", ""); $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" });
   } catch (e) { say("made", e.message || String(e), [], true); }
   now.busy = false; ready();
 });
 setIcon(flame(), false, true).catch(() => {});
 </script>
+<!-- library --><script>
+"use strict";
+/* publishing the app that was just made, with its story, to the stories library */
+{
+  const AT = "LIBRARY", web = { app: null, told: [], key: "", other: "", mine: [], out: {}, busy: false }; // out: app id → the story it was published as on this page
+  const key = () => web.other || web.key;
+  const readyWeb = () => {
+    $("publish").disabled = web.busy || !["author", "title", "genre"].every((id) => $(id).value.trim()) || !$("own").checked || !$("rules").checked;
+    $("publish").textContent = $("which").value ? "Publish the update" : "Publish"; $("otherKey").disabled = $("which").disabled = web.busy;
+  };
+  // the stories of this key: the one with this app is what is published again
+  async function mine() {
+    const { stories } = await library.call(AT, "author", key(), { do: "mine" }), last = web.out[web.app.app.id], pick = stories.find((s) => s.id === last) || stories.find((s) => s.app === web.app.app.id) || stories.find((s) => s.title === $("title").value.trim());
+    web.mine = stories; $("which").replaceChildren(new Option("A new story", ""), ...stories.map((s) => new Option(`An update of ${s.title}`, s.id))); $("whichRow").hidden = !stories.length;
+    $("which").value = pick ? pick.id : ""; fill();
+  }
+  function fill() { const s = web.mine.find((x) => x.id === $("which").value); if (s) { for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); } readyWeb(); }
+  window.webFor = async (made, title, told) => {
+    const same = web.app && web.app.app.id === made.app.id;
+    web.app = made; web.told = told; web.key = made.keyFile; $("webDone").hidden = true; $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); say("webSaid", "");
+    if (!same) { web.other = ""; say("webKeySaid", ""); web.mine = []; $("which").replaceChildren(new Option("A new story", "")); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); }
+    readyWeb();
+  };
+  $("webOpen").addEventListener("click", async () => {
+    $("webForm").hidden = false; $("webOpen").hidden = true; $("webOpen").setAttribute("aria-expanded", "true"); $("author").focus();
+    if (update() || web.other || web.out[web.app.app.id]) await mine().catch((e) => say("webSaid", e.message, [], true));
+  });
+  $("otherKey").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    try {
+      const text = await f.text(), k = apkbuild.readKey(text); web.other = text; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
+      say("webKeySaid", `Signed with the key of ${k.name}.`); await mine();
+    } catch (x) { say("webKeySaid", x.message, [], true); }
+    readyWeb();
+  });
+  library.fillGenres($("genre")); $("which").addEventListener("change", fill);
+  for (const id of ["author", "title", "about", "genre", "tags", "own", "rules"]) $(id).addEventListener("input", readyWeb);
+  $("publish").addEventListener("click", async () => {
+    const { app, told } = web, id = $("which").value;
+    web.busy = true; readyWeb(); say("webSaid", "Publishing …");
+    try {
+      const said = { title: $("title").value.trim(), author: $("author").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: library.tagsOf($("tags").value), langs: library.langsOf(told.map((t) => t.file)) };
+      const pic = await bytes(await cover(new Blob([now.icon], { type: "image/png" })));
+      const r = await library.publish(AT, key(), { ...said, id: id || undefined, zip: app.zip, app: app.app, cover: pic }), link = new URL(`../stories/${r.id}`, location.href).href;
+      web.out[app.app.id] = r.id; say("webSaid", ""); if (app !== web.app) return;
+      $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("copy").textContent = "Copy the link";
+      $("webMore").textContent = "Whoever opens it can play the story there, get the app, or download the story as a .zip. " + (r.listed ? "It is in the list of stories too." : "It joins the list of stories here once it has been looked at.");
+      $("webForm").hidden = true; $("webDone").hidden = false; $("webDone").scrollIntoView({ block: "nearest" });
+    } catch (e) { say("webSaid", e.message || String(e), [], true); } finally { web.busy = false; readyWeb(); }
+  });
+  copies($("copy"), $("link"));
+}
+</script>
+<!-- /library -->
 </body>
 </html>

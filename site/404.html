@@ -7,7 +7,7 @@
 <!-- icon -->
 <script>
 // campfires.ink/stories/ID is a story of the library
-const m = /^\/stories\/([A-Za-z0-9]{6,12})\/?$/.exec(location.pathname); if (m) location.replace(`LIBRARY/${m[1]}/`);
+const m = /^\/stories\/([A-Za-z0-9-]{1,80})\/?$/.exec(location.pathname); if (m) location.replace(`LIBRARY/${m[1]}/`);
 </script>
 <link rel="stylesheet" href="/site.css">
 </head>
