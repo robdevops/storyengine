@@ -3,6 +3,7 @@
 -- One made before there was "unlisted": ALTER TABLE stories ADD COLUMN unlisted INTEGER NOT NULL DEFAULT 0; ALTER TABLE uploads ADD COLUMN unlisted INTEGER NOT NULL DEFAULT 0;
 -- One made before there was "support": ALTER TABLE stories ADD COLUMN support TEXT; ALTER TABLE uploads ADD COLUMN support TEXT;
 -- One made before there was "adult": ALTER TABLE stories ADD COLUMN adult INTEGER NOT NULL DEFAULT 0;
+-- One made before there was "words": ALTER TABLE stories ADD COLUMN words TEXT NOT NULL DEFAULT ''; UPDATE stories SET words = LOWER(title || char(10) || tags);
 CREATE TABLE IF NOT EXISTS stories (
   id TEXT PRIMARY KEY,
   key TEXT NOT NULL,                 -- SHA-256 of the author's public key
@@ -17,7 +18,8 @@ CREATE TABLE IF NOT EXISTS stories (
   app TEXT,                          -- JSON: the Android app its author made of it (site/apk.js), all but the app itself
   unlisted INTEGER NOT NULL DEFAULT 0, -- its author wants it found by its link alone: never in the index, approved or not
   support TEXT,                      -- JSON: where its author takes donations, {label, to}, "to" an https link or a wallet's address
-  adult INTEGER NOT NULL DEFAULT 0   -- the owner marked it as adult: its genre stays that, whatever an update says
+  adult INTEGER NOT NULL DEFAULT 0,  -- the owner marked it as adult: its genre stays that, whatever an update says
+  words TEXT NOT NULL DEFAULT ''     -- the title and the tags as they are searched: small letters, no accents
 );
 CREATE UNIQUE INDEX IF NOT EXISTS stories_once ON stories (key, made);
 CREATE INDEX IF NOT EXISTS stories_index ON stories (listed, status, changed);

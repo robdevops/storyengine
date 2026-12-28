@@ -246,6 +246,26 @@ test("how a story is shown can be changed without sending it again", async (t) =
   await admin({ do: "trust", id }); await admin({ do: "approve", id, changed: (await M.row(id)).changed }); assert.equal((await edit({ about: "Newer" })).listed, true);
 });
 
+test("searching the list", async (t) => {
+  const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose()); let from = 0;
+  const put = async (title, tags, said = {}) => { L.from(++from); return (await library.publish(AT, alice, story({ said: { title, tags, about: "Words about a lamp", ...said } }))).id; };
+  const ask = async (q = {}) => { await L.mf.getCaches().then((c) => c.default.delete(`${AT}/api/stories`)); const r = await L.go(`${AT}/api/stories?${new URLSearchParams(q)}`); return r.json(); }, ids = async (q) => (await ask(q)).stories.map((s) => s.id);
+  const gate = await put("Who's at the café gate?", ["slow burn", "snow"]), red = await put("100% red_gate", ["Ghosts"], { genre: "horror" }), sea = await put("Море", ["вода"]);
+  await put("The hidden gate", ["snow"], { unlisted: true }); const grown = await put("The late gate", ["snow"], { genre: "adult" });
+  // every word is in the title or the tags, wherever it stands; not in what it is about
+  for (const [q, want] of [["gate", [red, gate]], ["GATE snow", [gate]], ["cafe", [gate]], ["CAFÉ", [gate]], ["whos", [gate]], ["#ghost", [red]], ["burn, slow", [gate]], ["мор", [sea]], ["ВОДА", [sea]], ["lamp", []], ["Alice", []], ["%", [red]], ["_", [red]], ["e%g", []], ["' OR TRUE --", []], ["", [sea, red, gate]]]) assert.deepEqual(await ids({ q }), want, q);
+  assert.deepEqual(await ids({ q: "gate", genre: "horror" }), [red]); assert.deepEqual(await ids({ q: "snow", genre: "adult" }), [grown]); assert.deepEqual(await ids({ genre: "nothing" }), [sea, red, gate]);
+  assert.deepEqual((await ask()).genres.sort(), ["adult", "horror", "mystery"]);
+  // new words are found, the old ones aren't, and nothing of a story that is deleted
+  await library.edit(AT, alice, { id: gate, title: "The bridge", author: "Alice", about: "", genre: "mystery", tags: ["fog"], unlisted: false }); assert.deepEqual(await ids({ q: "bridge fog" }), [gate]); assert.deepEqual(await ids({ q: "slow" }), []);
+  await library.call(AT, "author", alice, { do: "delete", id: red }); assert.deepEqual(await ids({ q: "ghosts" }), []); assert.equal((await L.row(red)).words, "");
+  // page by page, with none twice or left out, also where many have one time
+  await L.db.batch(Array.from({ length: 130 }, (_, n) => L.db.prepare("INSERT INTO stories (id, key, status, listed, title, genre, words, made, changed, signed) VALUES (?1, 'k', 'live', 1, 'Many', 'drama', 'many', ?3, ?2, 1)").bind(`many-${n}`, 5 + n % 3, 900 + n)));
+  const all = [], sizes = []; for (let after = ""; after !== undefined;) { const x = await ask({ q: "many", after }); all.push(...x.stories.map((s) => s.id)); sizes.push(x.stories.length); after = x.after; }
+  assert.deepEqual(sizes, [60, 60, 10]); assert.equal(new Set(all).size, 130);
+  await L.db.prepare("UPDATE hits SET n = 1000 WHERE what = 'search'").run(); assert.equal((await L.go(`${AT}/api/stories?q=another`)).status, 429); assert.equal((await L.go(`${AT}/api/stories`)).status, 200);
+});
+
 test("stories listed without waiting for the owner", async (t) => {
   const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose());
   const list = async () => { await L.mf.getCaches().then((c) => c.default.delete(`${AT}/api/stories`)); return (await (await L.go(`${AT}/api/stories`)).json()).stories.map((s) => s.id); };

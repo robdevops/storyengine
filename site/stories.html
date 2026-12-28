@@ -17,7 +17,8 @@
 .list a{display:grid;grid-template-columns:96px 1fr;gap:16px;color:inherit;text-decoration:none}.list a:hover h2{text-decoration:underline;text-decoration-thickness:2px}
 .list img,.list i{width:96px;height:96px;border-radius:14px;object-fit:cover;background:var(--night2)}.list i{display:grid;place-items:center}.list i svg{width:58px;height:58px}
 .list h2{font-size:21px;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}.list p{overflow-wrap:anywhere}.list .soft{font-size:15px}.list .about{margin-top:4px;font-size:16px;line-height:1.4}
-.find{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:26px}.find input,.find select{font:500 17px Fig,system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--soft);background:var(--code);color:var(--ink)}.find input{flex:1 240px;max-width:420px;min-width:0}
+.head form{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.head .btns{margin-top:18px}.find input,.find select{font:500 17px Fig,system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--soft);background:var(--code);color:var(--ink)}.find input{flex:1 280px;max-width:600px;min-width:0;margin:0}.find select{margin:0}
+.more{display:block;margin:34px auto 0}
 .tags{display:flex;flex-wrap:wrap;gap:0 14px;margin-left:112px}.tags button{font:500 15px Fig,system-ui,sans-serif;min-height:32px;padding:0;border:0;background:none;color:var(--soft);text-decoration:underline;text-underline-offset:3px;cursor:pointer;overflow-wrap:anywhere}
 </style>
 </head>
@@ -29,14 +30,15 @@
 </nav>
 <h1>Stories</h1>
 <p class="lead"><span>Told in chat messages. Pick one and it plays right here in your browser.</span></p>
+<form class="find" id="find" role="search"><input type="search" id="q" maxlength="100" enterkeyhint="search" autocomplete="off" aria-label="Search the stories" placeholder="Search by title or tag"><select id="genre" aria-label="Genre" hidden><option value="">All genres</option></select></form>
 <div class="btns"><a class="btn" href="../publish/">Publish your own</a></div>
 </header>
 <main>
 <section class="band">
 <noscript><p class="said bad">This page needs JavaScript.</p></noscript>
-<div class="find" id="find" hidden><input type="search" id="q" aria-label="Search the stories" placeholder="Search titles, authors and tags"><select id="genre" aria-label="Genre"><option value="">All genres</option></select></div>
 <div class="said" id="said" role="status"></div>
 <ul class="list" id="list"></ul>
+<button type="button" class="more" id="more" hidden>More stories</button>
 </section>
 </main>
 <footer class="band">
@@ -49,22 +51,30 @@
 "use strict";
 const AT = "LIBRARY", said = document.getElementById("said"), el = (tag, text, name) => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
 const names = new Intl.DisplayNames(["en"], { type: "language" }), language = (l) => { try { return names.of(l); } catch (e) { return l; } };
-const q = document.getElementById("q"), genre = document.getElementById("genre"), list = document.getElementById("list"), ask = document.getElementById("ask"), plain = (t) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-let stories = [], adult = false, was = "";
+const q = document.getElementById("q"), genre = document.getElementById("genre"), list = document.getElementById("list"), ask = document.getElementById("ask"), more = document.getElementById("more");
+let adult = false, was = "", after = "", turn = 0, wait = 0;
 function item(s) {
   const li = el("li"), a = el("a"), words = el("div"); a.href = `${AT}/${s.id}/`; let pic;
   if (s.cover) { pic = el("img"); pic.src = `${AT}/${s.id}/cover?${s.changed}`; pic.alt = ""; pic.loading = "lazy"; } else { pic = el("i"); pic.append(document.querySelector("nav svg").cloneNode(true)); }
   const langs = s.langs ? s.langs.split(" ").map(language).join(", ") : "", tags = s.tags ? s.tags.split(",") : [];
   words.append(el("h2", s.title), el("p", [library.name(s.genre), s.author, langs].filter(Boolean).join(" · "), "soft")); if (s.about) words.append(el("p", s.about, "about")); a.append(pic, words); li.append(a);
-  if (tags.length) { const row = el("div", "", "tags"); for (const t of tags) { const b = el("button", t); b.type = "button"; b.setAttribute("aria-label", `Stories tagged ${t}`); b.addEventListener("click", () => { q.value = t; show(); q.focus(); }); row.append(b); } li.append(row); }
-  return { s, li, text: plain([s.title, s.author, s.about, s.genre, langs, ...tags].join("\n")) };
+  if (tags.length) { const row = el("div", "", "tags"); for (const t of tags) { const b = el("button", t); b.type = "button"; b.setAttribute("aria-label", `Stories tagged ${t}`); b.addEventListener("click", () => { q.value = t; genre.value = genre.value === "adult" ? "adult" : ""; pick(); scrollTo(0, 0); }); row.append(b); } li.append(row); }
+  return li;
 }
-// every word must be found somewhere. Stories for adults are shown only when that genre is chosen
-function show() {
-  const words = plain(q.value).split(/\s+/).filter(Boolean), some = stories.filter(({ s, text }) => (genre.value ? s.genre === genre.value : s.genre !== "adult") && words.every((w) => text.includes(w)));
-  list.replaceChildren(...some.map((x) => x.li)); said.textContent = some.length ? "" : stories.length ? "No story fits that." : "No stories here yet. Yours could be the first.";
-  const at = new URLSearchParams(); if (genre.value) at.set("genre", genre.value); if (q.value.trim()) at.set("q", q.value.trim()); history.replaceState(null, "", at.size ? "?" + at : location.pathname);
+// the library does the searching. next: the stories after those that are here
+async function show(next = false) {
+  clearTimeout(wait); const mine = ++turn, ask = new URLSearchParams(); if (q.value.trim()) ask.set("q", q.value.trim()); if (genre.value) ask.set("genre", genre.value);
+  history.replaceState(null, "", ask.size ? "?" + ask : location.pathname); const all = !ask.size; if (next) ask.set("after", after);
+  said.classList.remove("bad"); if (!list.children.length) said.textContent = "Loading the stories …";
+  try {
+    const r = await fetch(AT + "/api/stories" + (ask.size ? "?" + ask : "")), x = await r.json().catch(() => ({})); if (mine !== turn) return;
+    if (!r.ok) throw new Error(r.status === 429 ? x.error : "");
+    const some = x.stories.map(item); if (next) list.append(...some); else list.replaceChildren(...some);
+    after = x.after || ""; more.hidden = !after; said.textContent = list.children.length ? "" : all ? "No stories here yet. Yours could be the first." : "No story fits that.";
+    if (next && some.length) some[0].querySelector("a").focus();
+  } catch (e) { if (mine === turn) { said.textContent = e instanceof SyntaxError || e instanceof TypeError || !e.message ? "The stories can't be loaded right now. Wait a little and reload the page." : e.message; said.classList.add("bad"); } }
 }
+// Stories for adults are shown only when that genre is chosen
 function pick() {
   if (genre.value !== "adult" || adult) { was = genre.value; show(); return; }
   document.getElementById("askText").textContent = "Stories for adults can be sexual or very violent. Are you 18 or older?";
@@ -72,16 +82,16 @@ function pick() {
   no.addEventListener("click", () => ask.close("")); yes.addEventListener("click", () => ask.close("yes")); document.getElementById("askButtons").replaceChildren(no, yes);
   ask.onclose = () => { adult = ask.returnValue === "yes"; if (!adult) genre.value = was; pick(); }; ask.showModal();
 }
-q.addEventListener("input", show); genre.addEventListener("change", pick);
+q.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(pick, 250); }); genre.addEventListener("change", pick); more.addEventListener("click", () => show(true));
+document.getElementById("find").addEventListener("submit", (e) => { e.preventDefault(); pick(); q.blur(); });
 (async () => {
-  said.textContent = "Loading the stories …";
+  const asked = new URLSearchParams(location.search); q.value = asked.get("q") || "";
   try {
-    const r = await fetch(AT + "/api/stories"); if (!r.ok) throw new Error();
-    stories = (await r.json()).stories.map(item); const there = new Set(stories.map((x) => x.s.genre)), asked = new URLSearchParams(location.search);
-    for (const g of library.GENRES) if (there.has(g)) genre.append(new Option(g === "adult" ? "Adult (18+)" : library.name(g), g));
-    document.getElementById("find").hidden = !stories.length; q.value = asked.get("q") || ""; if (there.has(asked.get("genre"))) genre.value = asked.get("genre");
-    pick();
-  } catch (e) { said.textContent = "The stories can't be loaded right now. Wait a little and reload the page."; said.classList.add("bad"); }
+    const { genres } = await (await fetch(AT + "/api/stories")).json();
+    for (const g of library.GENRES) if (genres.includes(g)) genre.append(new Option(g === "adult" ? "Adult (18+)" : library.name(g), g));
+    genre.hidden = !genres.length; if (genres.includes(asked.get("genre"))) genre.value = asked.get("genre");
+  } catch (e) { /* (what comes next says so) */ }
+  pick();
 })();
 </script>
 </body>

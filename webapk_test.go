@@ -408,6 +408,49 @@ func TestPublishPage(t *testing.T) {
 	}
 }
 
+// TestStoriesPage searches the list of stories, with a stand-in for the library.
+func TestStoriesPage(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const asked = [], all = ["lamp", "door"].map((id) => ({ id, title: "The " + id, author: "Alice", about: "", langs: "en", genre: "drama", tags: "slow burn," + id, changed: 1, cover: 0 }));
+  const real = window.fetch;
+  window.fetch = async (url, how) => {
+    if (how) return real(url, how); // (this test's own answer)
+    const u = new URL(url), q = u.searchParams.get("q") || "", after = u.searchParams.get("after"); asked.push(u.search);
+    if (q === "lam") await new Promise((r) => setTimeout(r, 600)); // (an answer that comes late)
+    const some = all.filter((s) => (s.title + s.tags).includes(q)), one = q === "slow burn";
+    return new Response(JSON.stringify({ stories: one ? [some[after ? 1 : 0]] : some, ...(one && !after && { after: "1~lamp" }), genres: ["drama", "adult"] }));
+  };
+  const list = document.getElementById("list"), q = document.getElementById("q"), genre = document.getElementById("genre"), more = document.getElementById("more"), said = document.getElementById("said"), sleep = (n) => new Promise((r) => setTimeout(r, n));
+  const names = () => [...list.querySelectorAll("h2")].map((h) => h.textContent).join(), until = async (f) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited for " + f + " " + names() + JSON.stringify(asked)); await sleep(20); } };
+  const type = (words) => { q.value = words; q.dispatchEvent(new Event("input")); }, got = [];
+  pick(); await until(() => names() === "The lamp,The door"); got.push(document.querySelector("header").contains(q), more.hidden);
+  type("lam"); await sleep(400); type("door"); await until(() => names() === "The door"); await sleep(700); got.push(names(), location.search);
+  type("nothing"); await until(() => said.textContent); got.push(said.textContent, names());
+  type(""); await until(() => names() === "The lamp,The door"); list.querySelector(".tags button").click(); await until(() => names() === "The lamp" && !more.hidden); got.push(q.value);
+  more.click(); await until(() => names() === "The lamp,The door"); got.push(more.hidden, asked.at(-1));
+  genre.append(new Option("Adult", "adult")); genre.value = "adult"; const n = asked.length; genre.dispatchEvent(new Event("change")); await sleep(50); got.push(document.getElementById("ask").open, asked.length === n);
+  document.querySelectorAll("#askButtons button")[1].click(); await until(() => asked.length > n); got.push(asked.at(-1));
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "stories", script, &got)
+	if want := []any{true, true, "The door", "?q=door", "No story fits that.", "", "slow burn", true, "?q=slow+burn&after=1%7Elamp", true, true, "?q=slow+burn&genre=adult"}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
+	}
+}
+
 // TestAppPage uses the app builder's page in a browser: what it says of a
 // story, that making an app again gives the same one, and what an update needs.
 func TestAppPage(t *testing.T) {

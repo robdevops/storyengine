@@ -9,7 +9,7 @@
      GET  /.well-known/assetlinks.json  tells Android which app opens the links
      GET  /open.js         the script of a story's page (library/open.js)
      GET  /app/SHA.apk     a ready-made app of the site's, which that script puts a story in
-     GET  /api/stories     the index: the stories in the list, but for those their authors keep out of it (unlisted)
+     GET  /api/stories     the index: the stories in the list, but for those their authors keep out of it (unlisted), and a search in it
      POST /api/publish     a new story or an update, signed: answers {id}, and then takes
      PUT  /api/upload/ID   its zip, whose SHA-256 was in what was signed
      POST /api/author      an author's own: "mine", "edit" (how it is shown), "delete"
@@ -23,8 +23,9 @@ import REST from "./out/player.bin";
 import OPEN from "./out/open.bin";
 
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
-const LIMITS = { publish: 10, author: 100, report: 10, push: 500 }, EVERYONE = 100; // a day: from one address, and stories published in all
+const LIMITS = { publish: 10, author: 100, report: 10, push: 500, search: 1000 }, EVERYONE = 100; // a day: from one address, and stories published in all
 const PICTURES = 3e8; // all covers, in the database
+const PAGE = 60; // stories that the list gives at a time
 const HIDE = 3; // reports that hide a story the owner hasn't approved
 const REASONS = { copied: "It copies someone else's work", harm: "It is hateful, or harms someone", adult: "It is sexual or very violent, and not marked as adult", person: "It is about a real person", other: "Something else" };
 const enc = new TextEncoder();
@@ -40,8 +41,10 @@ const line = (s, most) => (typeof s === "string" ? [...s.replace(/[\p{Cc}\p{Zl}\
 // another story has it do some letters come after it, more of them the more are taken. Without those that look alike (0 o, 1 l i).
 const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789", LIKE = { ß: "ss", æ: "ae", œ: "oe", ø: "o", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" }, OURS = ["admin", "api", "app"];
 const newId = (long) => { let s = ""; while (s.length < long) s += LETTERS[crypto.getRandomValues(new Uint8Array(1))[0] & 31] || ""; return s; };
+// words as they are searched for: small letters, with no accents or apostrophes
+const plain = (s) => s.toLowerCase().normalize("NFKD").replace(/[\p{M}'’ʼ]/gu, "").replace(/[ßæœøłđðþı]/g, (c) => LIKE[c]), wordsOf = (title, tags) => plain(title + "\n" + tags);
 function nameOf(title) {
-  const s = title.toLowerCase().normalize("NFKD").replace(/[\p{M}'’ʼ]/gu, "").replace(/[ßæœøłđðþı]/g, (c) => LIKE[c]).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const s = plain(title).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   if (!/[a-z]/.test(s) && /[^\P{L}a-z]/u.test(title.toLowerCase())) return ""; // (in another script, and what is left says nothing)
   return s.length > 60 ? s.slice(0, 61).replace(/-[^-]*$/, "").slice(0, 60) : s;
 }
@@ -180,7 +183,7 @@ async function publish(req, env) {
 async function upload(req, env, id) {
   // no signature here: only the file that a signed request named fits, and it has five tries
   if (+req.headers.get("content-length") > MAX) refuse(413, "The story is too large.");
-  const up = await env.DB.prepare("UPDATE uploads SET tries = tries + 1 WHERE id = ? AND sha = ? AND tries < 5 RETURNING sha, size, signed").bind(id, new URL(req.url).searchParams.get("sha") || "").first();
+  const up = await env.DB.prepare("UPDATE uploads SET tries = tries + 1 WHERE id = ? AND sha = ? AND tries < 5 RETURNING sha, size, signed, title, tags").bind(id, new URL(req.url).searchParams.get("sha") || "").first();
   if (!up) refuse(404, "Nothing waits for this upload. Publish again.");
   if (+req.headers.get("content-length") !== up.size || !req.body) refuse(400, "The upload was cut off. Publish once more.");
   const at = `${id}/${up.signed}`;
@@ -190,9 +193,9 @@ async function upload(req, env, id) {
   // a new story joins at once, both as ones the owner hasn't seen (2); what was taken down (-1) stays out, deleted and sent again too
   const [r] = await env.DB.batch([
     env.DB.prepare(`UPDATE stories SET file = ?3, status = CASE status WHEN 'wait' THEN 'live' ELSE status END, listed = CASE WHEN ?5 = 1 AND listed > 0 THEN listed WHEN ?6 = 1 AND (listed > 0 OR status = 'wait' AND listed = 0) THEN 2 ELSE MIN(listed, 0) END, changed = ?4,
-      genre = CASE WHEN adult = 1 THEN 'adult' ELSE (SELECT genre FROM uploads WHERE id = ?1) END,
+      genre = CASE WHEN adult = 1 THEN 'adult' ELSE (SELECT genre FROM uploads WHERE id = ?1) END, words = ?7,
       (sha, size, title, author, about, langs, tags, app, unlisted, support, cover) = (SELECT sha, size, title, author, about, langs, tags, app, unlisted, support, COALESCE(cover, stories.cover) FROM uploads WHERE id = ?1)
-      WHERE id = ?1 AND status <> 'deleted' AND EXISTS (SELECT 1 FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3)`).bind(id, up.sha, up.signed, Date.now(), trusted, env.AUTO_APPROVE === "yes" ? 1 : 0),
+      WHERE id = ?1 AND status <> 'deleted' AND EXISTS (SELECT 1 FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3)`).bind(id, up.sha, up.signed, Date.now(), trusted, env.AUTO_APPROVE === "yes" ? 1 : 0, wordsOf(up.title, up.tags)),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3").bind(id, up.sha, up.signed),
   ]);
   const now = await story(env, id);
@@ -213,9 +216,9 @@ async function edit(env, m, more, key, s) {
   if (x.cover && (await env.DB.prepare("SELECT (SELECT COALESCE(SUM(LENGTH(cover)), 0) FROM stories) + (SELECT COALESCE(SUM(LENGTH(cover)), 0) FROM uploads) AS n").first()).n > PICTURES) refuse(507, "The library is full. Nothing was changed.");
   const r = await env.DB.prepare(`UPDATE stories SET (listed, changed) = (SELECT CASE WHEN same OR ?12 = 1 AND listed > 0 THEN listed WHEN ?13 = 1 AND listed > 0 THEN 2 ELSE MIN(listed, 0) END, CASE WHEN same THEN changed ELSE ?14 END
       FROM (SELECT title = ?4 AND author = ?5 AND about = ?6 AND (genre = ?7 OR adult = 1) AND tags = ?8 AND support IS ?10 AND ?11 IS NULL AS same)),
-      title = ?4, author = ?5, about = ?6, genre = CASE WHEN adult = 1 THEN 'adult' ELSE ?7 END, tags = ?8, unlisted = ?9, support = ?10, cover = COALESCE(?11, cover), signed = ?3
+      title = ?4, author = ?5, about = ?6, genre = CASE WHEN adult = 1 THEN 'adult' ELSE ?7 END, tags = ?8, words = ?15, unlisted = ?9, support = ?10, cover = COALESCE(?11, cover), signed = ?3
       WHERE id = ?1 AND key = ?2 AND signed < ?3 AND status IN ('live', 'hidden')`)
-    .bind(s.id, key, m.at, x.title, x.author, x.about, x.genre, x.tags, x.unlisted, x.support, x.cover, known.trusted, env.AUTO_APPROVE === "yes" ? 1 : 0, Date.now()).run();
+    .bind(s.id, key, m.at, x.title, x.author, x.about, x.genre, x.tags, x.unlisted, x.support, x.cover, known.trusted, env.AUTO_APPROVE === "yes" ? 1 : 0, Date.now(), wordsOf(x.title, x.tags)).run();
   if (!r.meta.changes) refuse(409, "The story was changed meanwhile. Save once more.");
   return placed(await story(env, s.id));
 }
@@ -224,7 +227,7 @@ async function erase(env, s, down = false) {
   // the row stays, so that the address is never another author's
   const [had, sent] = await env.DB.batch([
     env.DB.prepare("SELECT file FROM stories WHERE id = ?").bind(s.id), env.DB.prepare("SELECT signed AS file FROM uploads WHERE id = ?").bind(s.id),
-    env.DB.prepare("UPDATE stories SET status = 'deleted', listed = CASE WHEN ?2 = 1 OR listed < 0 THEN -1 ELSE 0 END, title = '', author = '', about = '', langs = '', genre = '', tags = '', sha = '', file = 0, size = 0, cover = NULL, app = NULL, unlisted = 0, support = NULL WHERE id = ?1").bind(s.id, down ? 1 : 0),
+    env.DB.prepare("UPDATE stories SET status = 'deleted', listed = CASE WHEN ?2 = 1 OR listed < 0 THEN -1 ELSE 0 END, title = '', author = '', about = '', langs = '', genre = '', tags = '', words = '', sha = '', file = 0, size = 0, cover = NULL, app = NULL, unlisted = 0, support = NULL WHERE id = ?1").bind(s.id, down ? 1 : 0),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(s.id), env.DB.prepare("DELETE FROM reports WHERE id = ?").bind(s.id)]);
   await env.FILES.delete([...had.results, ...sent.results].map((x) => `${s.id}/${x.file}`));
 }
@@ -277,12 +280,21 @@ async function admin(req, env) {
   return {};
 }
 
+// The stories in the list, the newest first, PAGE at a time: ?q= words that are all in a title or the tags, ?genre=, and
+// ?after= the last one of the page before. Those for adults are given only when that genre is asked for.
 async function index(req, env, ctx) {
-  const at = new URL("/api/stories", req.url).href, kept = await caches.default.match(at);
-  if (kept) return kept;
-  const { results } = await env.DB.prepare("SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE listed > 0 AND unlisted = 0 AND status = 'live' ORDER BY changed DESC LIMIT 1000").all();
-  const r = new Response(JSON.stringify({ stories: results }), { headers: { ...SAFE, "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=60" } });
-  ctx.waitUntil(caches.default.put(at, r.clone()));
+  const url = new URL(req.url), ask = (k) => url.searchParams.get(k) || "", words = [...new Set(plain(line(ask("q"), 100)).split(/[\s,#]+/).filter(Boolean))].slice(0, 10), genre = GENRES.includes(ask("genre")) ? ask("genre") : "";
+  const [, changed, id] = /^(\d{1,15})~([A-Za-z0-9-]{1,80})$/.exec(ask("after")) || [], at = new URL("/api/stories", url);
+  for (const [k, v] of [["q", words.join(" ")], ["genre", genre], ["after", id ? `${changed}~${id}` : ""]]) if (v) at.searchParams.set(k, v);
+  const kept = await caches.default.match(at.href); if (kept) return kept;
+  if (at.search) await countAddress(req, env, "search", LIMITS.search);
+  const shown = "listed > 0 AND unlisted = 0 AND status = 'live'", first = !words.length && !genre && !id;
+  const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${shown} AND ${genre ? "genre = ?" : "genre <> 'adult'"}
+    ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? "AND (changed, id) < (?, ?)" : ""} ORDER BY changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(genre ? [genre] : []), ...words, ...(id ? [+changed, id] : [])).all();
+  const out = { stories: results.slice(0, PAGE) }, last = out.stories.at(-1); if (results.length > PAGE) out.after = `${last.changed}~${last.id}`;
+  if (first) out.genres = (await env.DB.prepare(`SELECT DISTINCT genre FROM stories WHERE ${shown}`).all()).results.map((x) => x.genre); // (to choose from)
+  const r = new Response(JSON.stringify(out), { headers: { ...SAFE, "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=60" } });
+  ctx.waitUntil(caches.default.put(at.href, r.clone()));
   return r;
 }
 
