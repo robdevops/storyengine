@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -845,5 +846,47 @@ func TestChatOneReply(t *testing.T) {
 		return strings.Contains(l, "\"Me\" is no one who can speak (1 time)") && strings.Contains(l, "[[Found it.|Torch]]")
 	}) {
 		t.Errorf("check %q", got)
+	}
+}
+
+// Run takes the steps Step does, though it saves none of them, and a story
+// that never ends takes it no longer a step the more it has taken.
+func TestChatRunSavesNothing(t *testing.T) {
+	st := chatOf(t, ":: Start\n[chat Alice]\nAlice: $n\n[checkpoint Noon]\n[set n + 1]\n[ask pet Name?]\n[wait 5s]\nAlice: $pet\n[[Again|Start]]\n[[More|Start]]\n[[Stop|Two]]\n\n:: Two\n[ending Done $n]\n")
+	e := st.Engine.(*ChatEngine)
+	for seed := range uint64(20) {
+		rng := rand.New(rand.NewPCG(seed, 1))
+		got := e.Run(rng, 1000, nil)
+		rng = rand.New(rand.NewPCG(seed, 1))
+		s, err := e.start(rng.Uint64(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state, err := s.save()
+		var turn Turn
+		for target := EngineStart; err == nil && !turn.End; {
+			if turn, _, err = e.play(s, target, Answered(turn)); err == nil {
+				state, target = turn.State, EngineGo
+				if len(turn.Choices) > 0 {
+					target = EngineChoice(rng.IntN(len(turn.Choices)))
+				}
+				s, err = e.load(state)
+			}
+		}
+		if err != nil || got.Err != nil || got.End != turn.Place {
+			t.Fatalf("seed %d: Run ends at %q (%v), its steps at %q (%v)", seed, got.End, got.Err, turn.Place, err)
+		}
+	}
+	loop := chatOf(t, ":: Start\n[chat Alice]\nAlice: Hi.\n[[Again|Start]]\n[[More|Start]]\n").Engine.(*ChatEngine)
+	var r RunResult
+	run := func(n int) uint64 {
+		var a, b runtime.MemStats
+		runtime.ReadMemStats(&a)
+		r = loop.Run(rand.New(rand.NewPCG(3, 1)), n, nil)
+		runtime.ReadMemStats(&b)
+		return b.TotalAlloc - a.TotalAlloc
+	}
+	if small, large := run(200), run(2000); !r.Stuck || large > 15*small {
+		t.Errorf("stuck %v; bytes for 200 steps %d, for 2000 %d", r.Stuck, small, large)
 	}
 }

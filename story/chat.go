@@ -460,7 +460,8 @@ type chatState struct {
 	Clock  int                 `json:"clock,omitempty"`  // the story's own, in seconds from its first midnight
 	Passed int                 `json:"passed,omitempty"` // the checkpoints passed, as a chatStep's Nth
 
-	script ChatScript
+	script  ChatScript
+	unsaved bool // Run plays it, and reads no saved state
 }
 
 // chatBudget is the most lines one Step reads.
@@ -515,8 +516,11 @@ func (e *ChatEngine) load(state []byte) (*chatState, error) {
 	return st, err
 }
 
-// save is st as Step gives it out.
+// save is st as Step gives it out; nil if it is unsaved.
 func (st *chatState) save() ([]byte, error) {
+	if st.unsaved {
+		return nil, nil
+	}
 	b, err := st.script.Save()
 	if err != nil {
 		return nil, err
@@ -1068,6 +1072,9 @@ func (e *ChatEngine) Assets() (pictures, sounds []string) { return e.pics, e.voi
 // Run is Engine's.
 func (e *ChatEngine) Run(rng *rand.Rand, limit int, kept Vars) (r RunResult) {
 	st, err := e.start(rng.Uint64(), kept)
+	if err == nil {
+		st.unsaved = true
+	}
 	target, vars := EngineStart, kept
 	r.Counts = map[string]int{}
 	for range limit {
