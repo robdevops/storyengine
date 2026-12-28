@@ -325,11 +325,11 @@ func TestRateConfig(t *testing.T) {
 }
 
 // TestRateHeldRestart: posts held over a restart go out after it, in
-// order, at the rate; held over an hour, as the outbox would drop them
+// order, at the rate; held over a day, as the outbox would drop them
 // unread, they are dropped.
 func TestRateHeldRestart(t *testing.T) {
 	const q = "Alice says line 001." // the question
-	for _, down := range []time.Duration{10 * time.Second, 2 * time.Hour} {
+	for _, down := range []time.Duration{10 * time.Second, 2 * time.Hour, 25 * time.Hour} {
 		r := paceRig(t, nil, bobChat, 2, 2, false)
 		r.story("pace", bobChat, alice, true)
 		b := &botBucket{every: 1500 * time.Millisecond, burst: 10}

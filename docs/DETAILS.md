@@ -247,7 +247,7 @@ reports. Neither prints any of the text.
   started this way waiting for `/story` in the DM. A DM post the outbox
   refuses leaves the DM as it was, and the group gets "That couldn't be
   sent. Try again later."; one held for the DM's rate and dropped before
-  it went (held over an hour, or its story stopped first) is as a lost
+  it went (held over a day, or its story stopped first) is as a lost
   report. A group's playthrough from an older version is stopped at
   start: its question shows "■ Stopped", its watch ends, its posts not
   yet sent are dropped, and nothing is posted there.
@@ -887,7 +887,8 @@ where the play is in the story is the engine's.
     passage, the variables and visit counts, the checkpoints reached and the last of
     them, the last 6 lines sent, the question's text and choices, the
     post that asked it and the choice its buttons show made;
-- outbox posts and ops the bot hasn't read yet, held for at most an hour.
+- outbox posts and ops the bot hasn't read yet, held for at most a day, as while
+  the network is down: they go out in order once it is back.
 
 A group's playthrough saved by an older version is dropped at start
 (**From a group**). A group's `/story` waiting for its DM post's report

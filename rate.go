@@ -59,10 +59,11 @@ const heldPrefix = "held."
 // and the next read on time still find one.
 const readSlack = time.Second
 
-// holdFor is the longest a post is held: the outbox drops an op unread
-// for an hour, and a post held so long, as one held over a long restart,
-// is as stale.
-const holdFor = time.Hour
+// holdFor is the longest a post is held, here and in the outbox
+// (addon.Config.Keep): as long as the bot tries one while its network is
+// down, so a long story loses no part of itself. One held longer, as over
+// a long restart, is stale.
+const holdFor = 24 * time.Hour
 
 // counted reports whether signalbot takes a token for op.
 func counted(op addon.Op) bool {
