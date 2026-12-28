@@ -104,7 +104,8 @@ function editor() {
   const commands = {}, all = MENU.flatMap(([id, label, what]) => (Array.isArray(what) ? what.filter(Boolean) : [[id, label, what]]));
   for (const [id, , text] of all) commands[id] = /^[*~]+$/.test(text) ? wrap(text) : put(text);
   const toolbar = (cm, env) => {
-    const icon = (id) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${env.foregroundColor}' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='${SVG[id]}'/></svg>`);
+    // drawn to the left of its box: Twine leaves no space between a format's icon and its label
+    const icon = (id) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='2.5 -1.5 27 27' fill='none' stroke='${env.foregroundColor}' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'><path d='${SVG[id]}'/></svg>`);
     return MENU.map(([id, label, what]) => (Array.isArray(what) ? { type: "menu", icon: icon(id), label, items: what.map((x) => (x ? { type: "button", command: x[0], label: x[1] } : { type: "separator" })) } : { type: "button", command: id, icon: icon(id), label }));
   };
   this.editorExtensions = { twine: { "^2.4.0-alpha1": { codeMirror: { mode, commands, toolbar } } } };
