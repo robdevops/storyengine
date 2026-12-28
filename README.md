@@ -8,8 +8,21 @@ reader picks what happens next.
 This is a preservation project: its aim is to keep interactive stories
 playable after their apps, servers and phones are gone. It also aims to
 honour the original writers, artists, musicians and developers, who deserve
-full credit for their work. No game files are included: you play from your
-own copy. If a game is still on sale, please buy it and support its makers.
+full credit for their work.
+
+storyengine is an alternative interpreter for these games' story files,
+written independently of the original apps. None of the games' copyrighted
+material is included, whether code, text, pictures or sound. The original
+game is needed, and played from your own copy. If it is still on sale,
+please buy it and support its makers.
+
+Playing a game this way has benefits of its own:
+
+- **Bug fixes:** mistakes the original was left with, like broken
+  story paths and wrong text, can be corrected as it is played, without
+  changing your copy.
+- **Compatibility:** it keeps games playable on platforms their developers
+  abandoned, in a chat app, in a web browser or on Android.
 
 To play a game's own files (`engine.js` and its JSON) in a browser instead, open campfire engine, the web player: [`web/player.html`](web/player.html); see [`web/README.md`](web/README.md). To write a story of your own, start at [campfires.ink](https://campfires.ink). It is an [Android app](mobile/README.md) too, which can carry a chat story of your own.
 
@@ -245,13 +258,13 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | [Twee](docs/FORMAT.md), the text format of Twine 1 and Tweego, with delays, choices and the rest added | Supported | [The story format](docs/FORMAT.md) |
 | Your own chat stories, in Twee (from Twine) or ink (from Inky, exported to JSON), with pictures, voice messages, videos, groups, waits, typed answers and translations | Supported, also in the [web player](web/README.md#chat-stories) | [Write a chat story](docs/AUTHORS.md), [the chat format](docs/FORMAT.md#the-chat-format) |
 | Android game packages (`.apk`, `.xapk`, `.apks`, `.apkm`, or a zip of split APKs) that keep their story in `assets/` in one of the formats below | Supported, read as they are | [Game packages](docs/FORMAT.md#game-packages) |
-| iPhone (64-bit) game packages (`.ipa`) that keep their story in Twee, waypoints or `.nge` files | Supported, read as they are, but with less of what the app's code tells than an Android one's; in the [web player](web/README.md#iphone-packages) with the look its layouts and pictures give | [iPhone packages](docs/FORMAT.md#iphone-packages) |
+| iPhone (64-bit) game packages (`.ipa`) that keep their story in Twee, waypoints or `.nge` files, or are Unity chat games made with IL2CPP (below) | Supported, read as they are, a Unity one in full, the others with less of what the app's code tells than an Android one's; in the [web player](web/README.md#iphone-packages) with the look its layouts and pictures give | [iPhone packages](docs/FORMAT.md#iphone-packages) |
 | Twee story files in a package, `StoryData_XX.txt` for each language | Supported | [Game packages](docs/FORMAT.md#game-packages) |
 | Waypoints/categories JSON, with the app's `engine.js` | Supported, also in the [web player](web/README.md) | [Waypoints/categories JSON](docs/FORMAT.md#stories-in-the-waypointscategories-json-format) |
 | The `.nge` node-graph XML format | Supported, also in the [web player](web/README.md) | [The `.nge` format](docs/FORMAT.md#stories-in-the-nge-node-graph-xml-format) |
 | Unity chat games whose story is their own C# code (Mono builds) | Supported, played by running that code; needs a chat that can edit posts and show struck-through text; not in the web player | [Chat games whose story is their code](docs/FORMAT.md#chat-games-whose-story-is-their-code) |
-| Unity chat games made with IL2CPP whose story is SceneCanvas node graphs, their lines I2 Localization terms, in an Android package or a zip of split APKs | Supported, read from the build, a story in each of the game's languages; also in the [web player](web/README.md), with their own look | [Unity builds with SceneCanvas graphs](docs/FORMAT.md#stories-in-unity-builds-with-scenecanvas-graphs) |
-| Unity chat games made with IL2CPP whose story is a graph of node components, a scene an episode, several chats at once, their lines I2 Localization terms | Supported, interpreted as it plays, a story in each of the game's languages; its videos posted from the package, a `media` folder beside it, or the game's servers; its voice messages posted as Ogg Vorbis; mini-games are skipped; also in the [web player](web/README.md), with their own look | [Unity builds with chat node components](docs/FORMAT.md#stories-in-unity-builds-with-chat-node-components) |
+| Unity chat games made with IL2CPP whose story is SceneCanvas node graphs, their lines I2 Localization terms, in an Android package, a zip of split APKs or an iPhone package | Supported, read from the build, a story in each of the game's languages; also in the [web player](web/README.md), with their own look | [Unity builds with SceneCanvas graphs](docs/FORMAT.md#stories-in-unity-builds-with-scenecanvas-graphs) |
+| Unity chat games made with IL2CPP whose story is a graph of node components, a scene an episode, several chats at once, their lines I2 Localization terms, in the same packages | Supported, interpreted as it plays, a story in each of the game's languages; its videos posted from the package, a `media` folder beside it, or the game's servers; its voice messages posted as Ogg Vorbis; mini-games are skipped; also in the [web player](web/README.md), with their own look | [Unity builds with chat node components](docs/FORMAT.md#stories-in-unity-builds-with-chat-node-components) |
 | [ink](https://www.inklestudios.com/ink/) chat games, compiled to JSON in an Android package, with XNB pictures and MP3 voice messages | Supported, interpreted as it plays; those made with MonoGame also in the [web player](web/README.md), with their own look | [Compiled ink packages](docs/FORMAT.md#compiled-ink-packages) |
 
 Any of the Android and iPhone packages above, and a Unity build, zipped, in an
