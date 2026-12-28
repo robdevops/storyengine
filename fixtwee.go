@@ -15,8 +15,9 @@ import (
 )
 
 // Fix files for a Twee story's package: a fix of T:PASSAGE#N replaces
-// that passage's Nth line that says something, its code the same, and
-// one of S:KEY a string of its strings file. And translations: a fix
+// that passage's Nth line that says something, its code the same, one
+// of O:PASSAGE#N the language's own Nth, where it has another number of
+// lines than the English, and one of S:KEY a string of its strings file. And translations: a fix
 // file whose "kind" is "translation" makes a story in a language,
 // from its English one, whether or not the package has one. See docs/FORMAT.md.
 
@@ -177,6 +178,8 @@ func (f *fixSet) applyTwee(fixes []fix) {
 		src, found := "", false
 		switch {
 		case !ok:
+		case id.kind == idO:
+			src, found = target.line(id.key, id.n)
 		case id.kind == idT:
 			src, found = en.line(id.key, id.n)
 		case id.kind == idS && strs != nil:
@@ -189,7 +192,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 		case !found:
 			f.counts.unknown++
 			continue
-		case fx.En == "", id.kind == idT && story.SettingPassage(id.key) && id.key != "StoryTitle":
+		case fx.En == "", id.kind != idS && story.SettingPassage(id.key) && id.key != "StoryTitle":
 			f.counts.other++
 			continue
 		case !strings.EqualFold(fx.En, fingerprint(src)):
@@ -201,7 +204,9 @@ func (f *fixSet) applyTwee(fixes []fix) {
 			fixedStrs = true
 		} else {
 			ls := target.lines[id.key]
-			if len(ls) != len(en.lines[id.key]) { // its Nth is perhaps another line's
+			same := len(ls) == len(en.lines[id.key])
+			if id.kind == idT && !same || // its Nth is perhaps another line's
+				id.kind == idO && (same || f.base != "" || f.made) { // T names it, or it is no correction
 				f.counts.other++
 				continue
 			}

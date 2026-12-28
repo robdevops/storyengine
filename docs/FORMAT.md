@@ -886,7 +886,14 @@ in a folder, not a zip, has none.
   - `T:PASSAGE#N`, a Twee story's: the Nth line of that passage, from
     0, counting neither empty lines nor `//` comments. N counts in the
     English; where the language's passage has another number of lines,
-    the fix is skipped. Of a passage defined twice, the later one's;
+    the fix is skipped, and an `O` id names its lines. Of a passage
+    defined twice, the later one's;
+  - `O:PASSAGE#N`, a correction of a Twee story's: the Nth line of that
+    passage in the file's *own* language, counted as for `T`, where the
+    passage has another number of lines there than in the English. Its
+    `en` is the fingerprint of that language's line, and the code of
+    the text must be that line's. For a passage with as many lines in
+    both, or in a whole translation, it is skipped: `T` names those;
   - `T:KNOT#N`, a compiled-ink story's: the Nth piece of text, from 0,
     of the knot (or function) the author named KNOT, in any of its
     parts: the `"^…"` strings of the compiled knot in the order of the

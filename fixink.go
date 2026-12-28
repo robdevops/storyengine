@@ -521,11 +521,11 @@ func (f *fixSet) afresh() *fixSet {
 // ownSource is what gives the text an O id names, the language's own, in
 // vs, a package's stories; nil if it has none in language lang.
 func ownSource(vs []variant, lang string) func(id fixID) (string, bool) {
-	i := slices.IndexFunc(vs, func(v variant) bool { return len(v.ink) > 0 && sameLang(v.id, lang) })
+	i := slices.IndexFunc(vs, func(v variant) bool { return (len(v.ink) > 0 || v.twee != "") && sameLang(v.id, lang) })
 	if i < 0 {
 		return nil
 	}
-	source := inkSources(vs[i])
+	source := fixSources(vs[i])
 	return func(id fixID) (string, bool) {
 		id.kind = idT
 		return source(id)

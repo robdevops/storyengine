@@ -12,7 +12,7 @@ import (
 
 // tweeSrc is a story of Alice and Bob's as an app's Twee file.
 const tweeSrc = "\ufeff:: StoryTitle\r\nPicnic\r\n\r\n:: Start\r\nThe kettle whistles, $name.\r\n\r\n// a comment\r\n<<if $tea is \"mint\">>Mint it is.<<else>>Plain, then.<<endif>>\r\n" +
-	"[[Pour the tea|Pour]] | [[Open the hamper|Hamper]]\r\n\r\n:: Pour\r\nYou pour <i>two</i> cups.\r\n[[Hamper]]\r\n\r\n:: Hamper\r\nSandwiches for Bob.\r\n[[delay 13m|End]]\r\n\r\n:: End\r\nAll eaten.\r\n"
+	"[[Pour the tea|Pour]] | [[Open the hamper|Hamper]]\r\n\r\n:: Pour\r\nYou pour <i>two</i> cups.\r\n[[Hamper]]\r\n\r\n:: Hamper\r\nSandwiches for Bob.\r\n[[delay 37m|End]]\r\n\r\n:: End\r\nAll eaten.\r\n"
 
 // tweeGame writes a package with tweeSrc in English and is its path.
 func tweeGame(t *testing.T, more map[string]string) string {
@@ -70,7 +70,7 @@ func TestTweeTranslated(t *testing.T) {
 		fixLine("T:Start#1", `<<if $tea is "mint">>Mint it is.<<else>>Plain, then.<<endif>>`, `<<if $tea is "mint">>Also Minze.<<else>>Dann eben ohne.<<endif>>`),
 		fixLine("T:Start#2", "[[Pour the tea|Pour]] | [[Open the hamper|Hamper]]", "[[Tee eingießen|Pour]] | [[Korb öffnen|Hamper]]"),
 		fixLine("T:Pour#0", "You pour <i>two</i> cups.", "Zwei Tassen gießt du ein."),
-		fixLine("T:Hamper#1", "[[delay 13m|End]]", "[[delay 17m|End]]"),
+		fixLine("T:Hamper#1", "[[delay 37m|End]]", "[[delay 17m|End]]"),
 		fixLine("T:End#0", "All eaten, sadly.", "Alles weg."),
 		fixLine("T:End#7", "All eaten.", "Alles weg."),
 		fixLine("S:ui_ok", "OK", `Gut "so", nicht?`),
@@ -142,20 +142,52 @@ func TestTranslationKind(t *testing.T) {
 func TestTweeCorrected(t *testing.T) {
 	fr := strings.NewReplacer("All eaten.", "Tout est manger.", "Sandwiches for Bob.\r\n", "").Replace(tweeSrc)
 	pkg := tweeGame(t, map[string]string{"StoryData_fr.txt": fr})
-	path := putFix(t, pkg, "fr", "corrections", fixLine("T:End#0", "x", "Tout est mangé.")+","+fixLine("T:Hamper#0", "x", "Des sandwichs."))
-	if out, code := checkOut("-v", pkg); code != 0 || !strings.Contains(out, "2 changed source") {
+	path := putFix(t, pkg, "fr", "corrections", fixLine("T:End#0", "x", "Tout est mangé.")+","+fixLine("T:Hamper#0", "x", "Des sandwichs.")+","+
+		fixLine("O:Hamper#0", "x", "[[delay 37m|End]]")+","+fixLine("O:End#0", "x", "Miettes de Bob.")+","+fixLine("O:Pour#0", "Tasses", "Miettes de Bob."))
+	if out, code := checkOut("-v", pkg); code != 0 || !strings.Contains(out, "5 changed source") {
 		t.Errorf("%d %s", code, out)
 	}
 	var b strings.Builder
-	if code := fixStamp([]string{pkg, path}, &b); code != 0 || !strings.Contains(b.String(), "2 stamped, 0 already up to date, 0 unknown id") {
+	if code := fixStamp([]string{pkg, path}, &b); code != 0 || !strings.Contains(b.String(), "5 stamped, 0 already up to date, 0 unknown id") {
 		t.Fatalf("%d %s", code, b.String())
 	}
 	st, _ := storyIn(t, pkg, "fr")
 	if st.Passages["End"].Body != "Tout est mangé." {
 		t.Errorf("End %q", st.Passages["End"].Body)
 	}
-	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "fixes fr: 1 applied, 1 skipped (0 changed source, 0 unknown id, 0 code mismatch, 1 other)") {
+	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "fixes fr: 2 applied, 3 skipped (0 changed source, 0 unknown id, 0 code mismatch, 3 other)") {
 		t.Error(out)
+	}
+}
+
+// TestTweeOwnLines: a correction names a line of the language's own with
+// an O id where its passage has another number of lines than the
+// English, and is stamped with that line's fingerprint; one of changed
+// text, with other code or past the end is skipped, and a translation
+// has none.
+func TestTweeOwnLines(t *testing.T) {
+	fr := strings.Replace(tweeSrc, "Sandwiches for Bob.\r\n", "Des sandwich.\r\nPour Bob.\r\n", 1)
+	pkg := tweeGame(t, map[string]string{"StoryData_fr.txt": fr})
+	fixes := fixLine("O:Hamper#0", "Des sandwich.", "Des sandwichs.") + "," + fixLine("O:Hamper#2", "[[delay 37m|End]]", "[[delay 37m|Start]]") + "," +
+		fixLine("O:Hamper#1", "Tarte pour Bob.", "Tarte pour Alice.") + "," + fixLine("O:Hamper#3", "Tarte pour Bob.", "Tarte pour Alice.")
+	path := putFix(t, pkg, "fr", "corrections", fixes)
+	st, v := storyIn(t, pkg, "fr")
+	if b := st.Passages["Hamper"].Body; !strings.HasPrefix(b, "Des sandwichs.") || !strings.HasSuffix(b, "Pour Bob.\n[[delay 37m|End]]") {
+		t.Errorf("Hamper %q", b)
+	}
+	if line, _ := v.fix.report(); !strings.Contains(line, "1 applied, 3 skipped (1 changed source, 1 unknown id, 1 code mismatch, 0 other)") {
+		t.Error(line)
+	}
+	var b strings.Builder
+	if fixStamp([]string{pkg, path}, &b); !strings.Contains(b.String(), "1 stamped, 2 already up to date, 1 unknown id") {
+		t.Error(b.String())
+	}
+	putFix(t, pkg, "fr", "translation", fixes)
+	if st, v = storyIn(t, pkg, "fr"); strings.Contains(st.Passages["Hamper"].Body, "sandwichs") {
+		t.Error("used in a translation")
+	}
+	if line, _ := v.fix.report(); !strings.Contains(line, "0 applied, 4 skipped") {
+		t.Error(line)
 	}
 }
 

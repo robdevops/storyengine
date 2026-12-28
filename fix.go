@@ -501,7 +501,7 @@ func planOne(fx fix, target, en wpDocs, seen map[string]bool) (*jfile, fixEdit, 
 }
 
 // fixID is a parsed fix id: W:KEY#N, C:CATEGORY#I.FIELD, T:PASSAGE#N,
-// O:KNOT#N or S:KEY.
+// O:PASSAGE#N (or KNOT) or S:KEY.
 type fixID struct {
 	kind  byte // idW, idC, idT, idO or idS
 	key   string
