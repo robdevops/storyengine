@@ -37,13 +37,16 @@ lists every one. Only this file and `series.go` name games
 | Lifeline: Flatline, Lifeline: Whiteout | their full titles |
 | Lifeline 2: Bloodline | its Signal sticker pack |
 | Bury Me, My Love | how far long waits move its clock |
-| Duskwood | a few small facts of its story kit |
+| Duskwood | a few small facts of its story kit; names for things in its pictures; words for six sounds |
 | The others | nothing |
+
+Duskwood and Dead City have no heading or release date built in.
 
 ### Release dates and headings (`series.go`, `knownGames`)
 
-The story list groups games under a heading and sorts them by release
-date. Neither is in the packages.
+The story list groups games under a heading and sorts each group by
+release date, but *Other* by title. Neither is in the packages. A game
+not in this table, like Duskwood or Dead City, is listed under *Other*.
 
 | Game | Heading | Released |
 |------|---------|----------|
@@ -110,7 +113,7 @@ A speaker whose picture isn't in the table is marked by their style id.
 ### Signal sticker pack (`stickerpacks.json`)
 
 On Signal, the seals of Lifeline 2: Bloodline are sent as stickers from
-a pack published there. The code holds the pack's id and key and a hash
+a pack found there. The code holds the pack's id and key and a hash
 of each seal, not the pictures.
 
 | Game | Stickers | Pack |
@@ -129,10 +132,15 @@ rather than played. `internal/nodechat/spotwords.go` holds storyengine's
 own names, in the ten languages, for 27 things to look at in pictures,
 each by the one word its graph has for it. They are drawn on the pictures
 too, where its scenes have the things; Korean and Japanese ones with the
-package's own fonts. Most of its videos are not in
-the package: the game downloads them later, and storyengine doesn't. It
-posts them from a copy of the app's `media` folder put beside the
-package, by the names the package gives them. Its voice messages are
+package's own fonts. `internal/nodechat/sounds.go` holds storyengine's
+own descriptions, in the ten languages, of six sounds without words that
+one of its scenes plays, each found by a hash of its clip's name.
+
+Most of its videos are not in the package: the game downloads them
+later. The bot downloads each chapter's as a play reaches it, from the
+address the package holds, unless `STORY_MEDIA` is off, or posts them
+from a copy of the app's `media` folder put beside the package, by the
+names the package gives them. Its voice messages are
 posted as Ogg Vorbis, with their subtitles.
 
 ### Emily is Away and Dead City: nothing
