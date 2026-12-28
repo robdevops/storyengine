@@ -44,7 +44,7 @@ dl{margin:0;display:grid;gap:18px}dt{font-weight:750}dd{margin:2px 0 0;color:var
 .ways{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:clamp(24px,3.4vw,48px);margin-top:36px!important}
 .ways ol{padding-left:1.25em;margin-top:12px;display:grid;gap:11px}.ways li::marker{color:var(--mark);font-weight:800}
 .ways h3+p{color:var(--soft);margin-top:4px}
-.code{position:relative;min-width:0}.code pre{padding-top:50px}.code button{position:absolute;top:8px;right:8px;min-height:36px;padding:0 12px;background:none;color:var(--soft);border:1px solid var(--line)}
+.code{position:relative;min-width:0}.code pre{padding-top:50px}.code button{position:absolute;top:8px;right:8px;width:40px;min-height:40px;padding:0;background:none;color:var(--soft);border:0}.code button:hover{color:var(--ink)}.copy button{width:48px;padding:0}.copier{display:grid;place-items:center}.copier svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .copy{display:flex;gap:8px;margin-top:8px}.copy code{flex:1;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;display:flex;align-items:center}
 table{width:100%;border-collapse:collapse;margin-top:26px!important}
 td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-child{width:46%;padding-right:24px}td code{color:var(--mark);font-weight:600}
@@ -132,7 +132,7 @@ Alice: In your left boot, as always. There are four. We brought three.
 <ol>
 <li>Open <a href="https://twinery.org">twinery.org</a> and choose <em>Use in your browser</em>.</li>
 <li>Under <em>Twine → Story Formats → Add</em>, give this address. Then choose <em>Use As Default Story Format</em>.
-<div class="copy"><code id="address">https://campfires.ink/campfire.js</code><button type="button" id="copy">Copy</button></div></li>
+<div class="copy"><code id="address">https://campfires.ink/campfire.js</code><button type="button" id="copy"></button></div></li>
 <li><em>Library → Import</em>, and pick <code>base-camp_en.twee</code>. Open it, and choose our format under <em>Story → Details</em>.</li>
 <li>Double-click a box and change a line. The buttons above it add choices, pictures and waits.</li>
 <li>Press <em>Build → Play</em>, and drop the <code>media</code> folder on the page that opens.</li>
@@ -236,13 +236,18 @@ node scripts/twineformat.js web/player.html &gt; campfire.js</pre>
 </footer>
 <script>
 // a button beside the address, and one in the corner of each box of code
-const copier = (b, of) => b.addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(of.textContent); b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy"; }, 2000); }
-  catch (x) { getSelection().selectAllChildren(of); }
-});
+const face = (b, name, shape) => { b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`; b.title = name; b.setAttribute("aria-label", name); };
+const boxes = (b) => face(b, "Copy", '<rect x="3" y="3" width="13" height="13" rx="2"/><path d="M20.500 9.500V18q0 2.600-2.400 2.500H9.500"/>');
+const copier = (b, of) => {
+  b.classList.add("copier"); boxes(b);
+  b.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(of.textContent); face(b, "Copied", '<path d="M5 12.500l4.500 4.500L19 7.500"/>'); setTimeout(() => boxes(b), 2000); }
+    catch (x) { getSelection().selectAllChildren(of); }
+  });
+};
 copier(document.getElementById("copy"), document.getElementById("address"));
 for (const pre of document.querySelectorAll("pre")) {
-  const box = document.createElement("div"), b = document.createElement("button"); box.className = "code"; b.type = "button"; b.textContent = "Copy";
+  const box = document.createElement("div"), b = document.createElement("button"); box.className = "code"; b.type = "button";
   pre.replaceWith(box); box.append(pre, b); copier(b, pre);
 }
 </script>
