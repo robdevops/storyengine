@@ -1,7 +1,7 @@
 // Package crunch reads what the story engine needs of a Unity
 // texture's pixels: Unity's variant of the crunch format (its textures
-// of formats 28 and 29, from Unity 2017.3 on), DXT1 and DXT5 blocks, and
-// a few plain formats, decoded to images.
+// of formats 28, 29, 64 and 65, from Unity 2017.3 on), the blocks of
+// DXT, ETC, ASTC and PVRTC, and a few plain formats, decoded to images.
 package crunch
 
 import (
@@ -16,11 +16,13 @@ var ErrFormat = errors.New("crunch: not a texture it can read")
 // MaxPixels is the most pixels a texture decoded may have.
 const MaxPixels = 1 << 25
 
-// The crunch formats of a file's header that Unity's DXT1 and DXT5
-// crunched textures use.
+// The crunch formats of a file's header that Unity's crunched textures
+// use.
 const (
-	crnDXT1 = 0
-	crnDXT5 = 2
+	crnDXT1  = 0
+	crnDXT5  = 2
+	crnETC1  = 10
+	crnETC2A = 12
 )
 
 // crnSig begins a crunch file: "Hx".
@@ -82,23 +84,28 @@ func readHeader(b []byte) (*header, error) {
 }
 
 // Unpack decodes the first level of a crunch file of Unity's variant to
-// its DXT blocks: 8 bytes a block for DXT1, 16 for DXT5, a row of blocks
-// at a time, as the file has them. It gives the level's size in pixels
-// and whether the blocks are DXT5's.
-func Unpack(b []byte) (blocks []byte, width, height int, dxt5 bool, err error) {
+// the blocks of a format: DXT1, DXT5, ETCRGB4 or ETC2RGBA8, a row of
+// blocks at a time, as the file has them. It gives the level's size in
+// pixels.
+func Unpack(b []byte) (blocks []byte, width, height, format int, err error) {
 	h, err := readHeader(b)
 	if err != nil {
-		return nil, 0, 0, false, err
+		return nil, 0, 0, 0, err
 	}
 	switch h.format {
 	case crnDXT1:
+		format = DXT1
 	case crnDXT5:
-		dxt5 = true
+		format = DXT5
+	case crnETC1:
+		format = ETCRGB4
+	case crnETC2A:
+		format = ETC2RGBA8
 	default:
-		return nil, 0, 0, false, ErrFormat
+		return nil, 0, 0, 0, ErrFormat
 	}
 	if h.width*h.height > MaxPixels {
-		return nil, 0, 0, false, ErrFormat
+		return nil, 0, 0, 0, ErrFormat
 	}
 	dataSize := int(binary.BigEndian.Uint32(b[6:]))
 	start, end := h.levelOfs[0], dataSize
@@ -106,46 +113,49 @@ func Unpack(b []byte) (blocks []byte, width, height int, dxt5 bool, err error) {
 		end = h.levelOfs[1]
 	}
 	if start < 70+4*h.levels || start > end || end > dataSize {
-		return nil, 0, 0, false, ErrFormat
+		return nil, 0, 0, 0, ErrFormat
 	}
 	bx, by := (h.width+3)/4, (h.height+3)/4
 	// Each block takes at least a bit, its color selector, so a level
 	// that claims more blocks than it has bits is damaged.
 	if (bx+1)&^1*((by+1)&^1) > 8*(end-start)+slack {
-		return nil, 0, 0, false, ErrFormat
+		return nil, 0, 0, 0, ErrFormat
 	}
-	d := &decoder{h: h}
-	if err := d.palettes(b, dxt5); err != nil {
-		return nil, 0, 0, false, err
+	alpha, etc := format == DXT5 || format == ETC2RGBA8, format == ETCRGB4 || format == ETC2RGBA8
+	d := &decoder{h: h, etc: etc}
+	if err := d.palettes(b, alpha); err != nil {
+		return nil, 0, 0, 0, err
 	}
-	if err := d.tables(b, dxt5); err != nil {
-		return nil, 0, 0, false, err
+	if err := d.tables(b, alpha); err != nil {
+		return nil, 0, 0, 0, err
 	}
 	bs := 8
-	if dxt5 {
+	if alpha {
 		bs = 16
 	}
 	out := make([]byte, bx*by*bs)
-	if err := d.unpack(b[start:end], out, bx, by, dxt5); err != nil {
-		return nil, 0, 0, false, err
+	unpack := d.unpack
+	if etc {
+		unpack = d.unpackETC
 	}
-	return out, h.width, h.height, dxt5, nil
+	if err := unpack(b[start:end], out, bx, by, alpha); err != nil {
+		return nil, 0, 0, 0, err
+	}
+	return out, h.width, h.height, format, nil
 }
 
 // decoder holds a crunch file's palettes and the models its levels are
 // coded with.
 type decoder struct {
-	h          *header
-	colors     []uint32 // two 565 colors, the first in the low half
-	colorSels  []uint32 // 2 bits a pixel, as DXT1 has them
-	alphas     []uint16 // two alphas, the first in the low byte
-	alphaSels  []uint16 // 3 a block: 3 bits a pixel, as DXT5 has them
-	reference  model
-	endpoint   [2]model
-	selector   [2]model
-	hasAlphas  bool
-	hasColors  bool
-	numColorEP int
+	h         *header
+	etc       bool     // its blocks are ETC's (crunchetc.go)
+	colors    []uint32 // two 565 colors, the first in the low half; ETC's: one color of 5 bits a byte, and its table
+	colorSels []uint32 // 2 bits a pixel, as DXT1 has them; ETC's: 2 bits a pixel, in the linear order
+	alphas    []uint16 // two alphas, the first in the low byte; ETC's: an alpha, and its step and table
+	alphaSels []uint16 // 3 a block: 3 bits a pixel, as DXT5 has them; ETC's: 6, 3 by columns, then 3 by rows
+	reference model
+	endpoint  [2]model
+	selector  [2]model
 }
 
 // sub is the bit reader of a part of the file.
@@ -156,9 +166,9 @@ func sub(b []byte, p palette) *bits {
 	return &bits{b: b[p.ofs : p.ofs+p.size]}
 }
 
-func (d *decoder) palettes(b []byte, dxt5 bool) error {
+func (d *decoder) palettes(b []byte, alpha bool) error {
 	h := d.h
-	if h.color.num == 0 || h.colorSel.num == 0 || dxt5 && (h.alpha.num == 0 || h.alphaSel.num == 0) {
+	if h.color.num == 0 || h.colorSel.num == 0 || alpha && (h.alpha.num == 0 || h.alphaSel.num == 0) {
 		return ErrFormat
 	}
 	// Each entry takes at least a bit a symbol.
@@ -173,7 +183,7 @@ func (d *decoder) palettes(b []byte, dxt5 bool) error {
 	if err := d.colorSelectors(sub(b, h.colorSel), h.colorSel.num); err != nil {
 		return err
 	}
-	if !dxt5 {
+	if !alpha {
 		return nil
 	}
 	if err := d.alphaEndpoints(sub(b, h.alpha), h.alpha.num); err != nil {
@@ -183,6 +193,9 @@ func (d *decoder) palettes(b []byte, dxt5 bool) error {
 }
 
 func (d *decoder) colorEndpoints(r *bits, n int) error {
+	if d.etc {
+		return d.etcEndpoints(r, n)
+	}
 	var dm [2]model
 	for i := range dm {
 		if err := r.model(&dm[i]); err != nil {
@@ -228,6 +241,10 @@ func (d *decoder) colorSelectors(r *bits, n int) error {
 			}
 			s ^= uint32(v) << j
 		}
+		if d.etc {
+			d.colorSels[i] = s
+			continue
+		}
 		// From the linear order (0, 1/3, 2/3, 1 of the way) to DXT1's.
 		d.colorSels[i] = (s^s<<1)&0xAAAAAAAA | s>>1&0x55555555
 	}
@@ -260,6 +277,9 @@ func (d *decoder) alphaEndpoints(r *bits, n int) error {
 var dxt5FromLinear = [8]uint32{0, 2, 3, 4, 5, 6, 7, 1}
 
 func (d *decoder) alphaSelectors(r *bits, n int) error {
+	if d.etc {
+		return d.etcAlphaSelectors(r, n)
+	}
 	var dm model
 	if err := r.model(&dm); err != nil {
 		return err
@@ -286,7 +306,7 @@ func (d *decoder) alphaSelectors(r *bits, n int) error {
 	return nil
 }
 
-func (d *decoder) tables(b []byte, dxt5 bool) error {
+func (d *decoder) tables(b []byte, alpha bool) error {
 	r := sub(b, palette{d.h.tablesOfs, d.h.tablesSize, 0})
 	if err := r.model(&d.reference); err != nil {
 		return err
@@ -297,7 +317,7 @@ func (d *decoder) tables(b []byte, dxt5 bool) error {
 	if err := r.model(&d.selector[0]); err != nil {
 		return err
 	}
-	if !dxt5 {
+	if !alpha {
 		return nil
 	}
 	if err := r.model(&d.endpoint[1]); err != nil {

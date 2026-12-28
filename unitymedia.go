@@ -241,12 +241,15 @@ func openUnityVideo(data, name string) (io.ReaderAt, int64, io.Closer, error) {
 }
 
 // streamingDir is the folder of the files a Unity build keeps as they
-// are, whose data folder is dir: on Android its assets, elsewhere the
-// data folder's StreamingAssets.
+// are, whose data folder is dir: on Android its assets, on an
+// iPhone the data folder's Raw, elsewhere its StreamingAssets.
 func streamingDir(dir string) string {
 	const in = "/bin/Data"
 	if n := len(dir) - len(in); strings.HasSuffix("/"+dir, "/"+unityAndroidData) {
 		return dir[:n]
+	}
+	if ipaUnity(dir) != "" {
+		return dir + "/Raw"
 	}
 	return dir + "/StreamingAssets"
 }

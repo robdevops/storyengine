@@ -5,6 +5,7 @@ package il2cpptest
 
 import (
 	"encoding/binary"
+	"slices"
 )
 
 // The header's sections a Meta fills, by index.
@@ -19,6 +20,10 @@ const (
 	SecAttrData      = 24
 	SecAttrRanges    = 25
 	SecExported      = 30
+	// version 24's own
+	SecAttrInfo24  = 26
+	SecAttrTypes24 = 27
+	SecExported24  = 31
 	// Sections is how many (offset, size) pairs the header holds.
 	Sections = 31
 	// HeaderSize is the header's size in bytes, where the first section
@@ -72,10 +77,17 @@ type Range struct {
 	Token, Start uint32
 }
 
+// Info24 is version 24's Il2CppCustomAttributeTypeRange: a token, and
+// where its attributes' types start in AttrTypes and how many they are.
+type Info24 struct {
+	Token        uint32
+	Start, Count int32
+}
+
 // Meta is a global-metadata.dat being written. Its tables are written as
 // given; Str, Attr and Blob help fill them.
 type Meta struct {
-	Version int // 29 or 31; 0 is 29
+	Version int // 24, 29 or 31; 0 is 29
 
 	Strings       []byte
 	TypeDefs      []TypeDef
@@ -87,6 +99,8 @@ type Meta struct {
 	AttrData      []byte
 	Ranges        []Range
 	Exported      []int32
+	Infos         []Info24 // version 24's, in place of Ranges
+	AttrTypes     []int32
 
 	// Raw gives the bytes of a section the tables above don't fill.
 	Raw map[int][]byte
@@ -128,6 +142,24 @@ func (m *Meta) Blob(token uint32, b []byte) int32 {
 	return int32(len(m.Ranges) - 1)
 }
 
+// Attr24 adds the attributes of a token as version 24 has them: their
+// types, as indices into the binary's. Like Attr's, in token order.
+func (m *Meta) Attr24(token uint32, types ...int32) {
+	m.Infos = append(m.Infos, Info24{token, int32(len(m.AttrTypes)), int32(len(types))})
+	m.AttrTypes = append(m.AttrTypes, types...)
+}
+
+// SectionsOf is how many sections the header of a version holds, and
+// HeaderSizeOf that header's size.
+func SectionsOf(version int) int {
+	if version == 24 {
+		return 32
+	}
+	return Sections
+}
+
+func HeaderSizeOf(version int) int { return 8 + 8*SectionsOf(version) }
+
 // CompressedUint is il2cpp's compressed form of v, in the shortest of the
 // 1-, 2- and 4-byte forms; values from 1<<29 take 0xF0 and four bytes.
 func CompressedUint(v uint32) []byte {
@@ -156,7 +188,7 @@ func (m *Meta) Bytes() []byte {
 	if v == 0 {
 		v = 29
 	}
-	var sec [Sections][]byte
+	sec := make([][]byte, SectionsOf(v))
 	le := binary.LittleEndian
 	sec[SecStrings] = m.Strings
 	for _, t := range m.TypeDefs {
@@ -171,6 +203,9 @@ func (m *Meta) Bytes() []byte {
 		le.PutUint16(r[68:], t.FieldCount)
 		le.PutUint32(r[80:], t.Bits)
 		le.PutUint32(r[84:], t.Token)
+		if v == 24 { // the type by reference, which comes next in the types table
+			r = slices.Insert(r, 12, le.AppendUint32(nil, uint32(t.ByVal+1))...)
+		}
 		sec[SecTypeDefs] = append(sec[SecTypeDefs], r...)
 	}
 	for _, f := range m.Fields {
@@ -209,14 +244,26 @@ func (m *Meta) Bytes() []byte {
 		sec[SecAttrRanges] = le.AppendUint32(sec[SecAttrRanges], r.Token)
 		sec[SecAttrRanges] = le.AppendUint32(sec[SecAttrRanges], r.Start)
 	}
+	exported := SecExported
+	if v == 24 {
+		exported = SecExported24
+		for _, a := range m.Infos {
+			for _, x := range []uint32{a.Token, uint32(a.Start), uint32(a.Count)} {
+				sec[SecAttrInfo24] = le.AppendUint32(sec[SecAttrInfo24], x)
+			}
+		}
+		for _, x := range m.AttrTypes {
+			sec[SecAttrTypes24] = le.AppendUint32(sec[SecAttrTypes24], uint32(x))
+		}
+	}
 	for _, e := range m.Exported {
-		sec[SecExported] = le.AppendUint32(sec[SecExported], uint32(e))
+		sec[exported] = le.AppendUint32(sec[exported], uint32(e))
 	}
 	for i, b := range m.Raw {
 		sec[i] = b
 	}
 
-	out := make([]byte, HeaderSize)
+	out := make([]byte, HeaderSizeOf(v))
 	le.PutUint32(out[0:], 0xFAB11BAF)
 	le.PutUint32(out[4:], uint32(v))
 	for i, b := range sec {

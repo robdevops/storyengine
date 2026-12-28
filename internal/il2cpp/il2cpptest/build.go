@@ -40,7 +40,7 @@ const (
 // executable segment, then one writable segment with the type records,
 // the types table and the MetadataRegistration.
 type Build struct {
-	Version int // the metadata's, 29 if 0
+	Version int // the metadata's, 29 if 0, or 24 or 31
 	Modules []*Module
 
 	// Lib gives the library's options (machine, page size, RELR, a
@@ -236,7 +236,11 @@ func (w *writer) ref(r *Ref, ctx *Type, attrs uint16) uint64 {
 		// cached_class.
 		gc := w.add(32)
 		rec.ptrs[0] = gc.at
-		gc.ptrs[0] = w.leafType(ElemClass, uint64(w.typedef(r.Type)), 0, false)
+		if w.b.Version == 24 { // the typedef's index itself
+			binary.LittleEndian.PutUint64(gc.data, uint64(w.typedef(r.Type)))
+		} else {
+			gc.ptrs[0] = w.leafType(ElemClass, uint64(w.typedef(r.Type)), 0, false)
+		}
 		// Il2CppGenericInst: type_argc, type_argv.
 		inst := w.add(16)
 		gc.ptrs[8] = inst.at
@@ -338,6 +342,26 @@ func (b *Build) Bytes() (bin, meta []byte) {
 		}
 	}
 
+	addAttrs := func(token uint32, types []*Type) {
+		if len(types) == 0 {
+			return
+		}
+		if b.Version == 24 {
+			var is []int32
+			for _, a := range types {
+				is = append(is, byval[w.typedef(a)])
+			}
+			m.Attr24(token, is...)
+			return
+		}
+		var cs []uint32
+		for _, a := range types {
+			cs = append(cs, ctor[a])
+		}
+		m.Attr(token, cs...)
+	}
+	attrCount := func() int32 { return int32(len(m.Ranges) + len(m.Infos)) }
+
 	exported := map[*Module]int32{}
 	for _, im := range b.Modules {
 		exported[im] = int32(len(m.Exported))
@@ -348,10 +372,10 @@ func (b *Build) Bytes() (bin, meta []byte) {
 
 	for _, im := range b.Modules {
 		start := int32(len(m.TypeDefs))
-		attrStart := int32(len(m.Ranges))
+		attrStart := attrCount()
 		type attrs struct {
 			token uint32
-			ctors []uint32
+			types []*Type
 		}
 		var fieldRanges []attrs
 		nField := uint32(0)
@@ -384,35 +408,23 @@ func (b *Build) Bytes() (bin, meta []byte) {
 			if c, ok := containers[t]; ok {
 				td.GenericContainer = c
 			}
-			if len(t.Attrs) > 0 {
-				var cs []uint32
-				for _, a := range t.Attrs {
-					cs = append(cs, ctor[a])
-				}
-				m.Attr(td.Token, cs...)
-			}
+			addAttrs(td.Token, t.Attrs)
 			for _, f := range t.Fields {
 				nField++
 				tok := 0x04000000 + nField
 				m.Fields = append(m.Fields, Field{Name: m.Str(f.Name), Type: w.index(w.ref(f.Type, t, f.Attrs)), Token: tok})
-				if len(f.Has) > 0 {
-					var cs []uint32
-					for _, a := range f.Has {
-						cs = append(cs, ctor[a])
-					}
-					fieldRanges = append(fieldRanges, attrs{tok, cs})
-				}
+				fieldRanges = append(fieldRanges, attrs{tok, f.Has})
 			}
 			m.TypeDefs = append(m.TypeDefs, td)
 		}
 		// Field tokens come after type tokens, so the ranges stay sorted.
 		for _, r := range fieldRanges {
-			m.Attr(r.token, r.ctors...)
+			addAttrs(r.token, r.types)
 		}
 		m.Images = append(m.Images, Image{
 			Name: m.Str(im.Name), TypeStart: start, TypeCount: int32(len(im.Types)),
 			ExportStart: exported[im], ExportCount: int32(len(im.Exports)),
-			AttrStart: attrStart, AttrCount: int32(len(m.Ranges)) - attrStart,
+			AttrStart: attrStart, AttrCount: attrCount() - attrStart,
 		})
 	}
 	return w.library(len(all)), m.Bytes()

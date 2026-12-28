@@ -385,6 +385,14 @@ func openUnityFile(data, name string) (io.ReaderAt, int64, io.Closer, error) {
 			}
 		}
 	}
+	if ipaBundle(&zr.Reader) == f {
+		r, n, err := openIPABundle(zipPath)
+		pkg.Close()
+		if err != nil {
+			return nil, 0, nil, err
+		}
+		return r, n, r.(io.Closer), nil
+	}
 	fr := &forwardReader{f: f}
 	return fr, int64(f.UncompressedSize64), closeBoth{fr, pkg}, nil
 }

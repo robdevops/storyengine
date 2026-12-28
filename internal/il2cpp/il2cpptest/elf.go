@@ -58,7 +58,17 @@ type ELF struct {
 	DynamicSeg  bool        // the dynamic table in a writable segment of its own, at the end
 	Dyns        [][2]uint64 // more dynamic entries, such as DTNeeded or DTInit
 
+	MachO bool      // an iPhone app's library instead: its segments and Cmds alone
+	Cmds  []MachCmd // more of its load commands, for example LCChainedFixups
+
 	relr []uint64
+}
+
+// MachCmd is a load command of a Mach-O library: its kind, and its bytes
+// after the first two words.
+type MachCmd struct {
+	Cmd  uint32
+	Data []byte
 }
 
 // Seg is a PT_LOAD segment. The library places the segments' bytes one
@@ -98,9 +108,9 @@ func (e *ELF) Seg(vaddr uint64, flags uint32, data []byte) *Seg {
 // Pointer makes the word at va point to target, as a linker does: a
 // RELATIVE relocation with the file word left zero, or with RELR, the
 // target in the file word and va in the RELR table. va must lie in a
-// segment's Data.
+// segment's Data. A Mach-O library has the target in the file word alone.
 func (e *ELF) Pointer(va, target uint64) {
-	if e.RELR {
+	if e.RELR || e.MachO {
 		for _, s := range e.Segs {
 			if va >= s.Vaddr && va+8 <= s.Vaddr+uint64(len(s.Data)) {
 				binary.LittleEndian.PutUint64(s.Data[va-s.Vaddr:], target)
@@ -144,6 +154,9 @@ func RELREncode(addrs []uint64) []uint64 {
 
 // Bytes lays out the library.
 func (e *ELF) Bytes() []byte {
+	if e.MachO {
+		return e.machO()
+	}
 	le := binary.LittleEndian
 	align := e.Align
 	if align == 0 {

@@ -20,9 +20,13 @@ const (
 	BGRA32       = 14
 	DXT1Crunched = 28
 	DXT5Crunched = 29
+	ETCCrunched  = 64
+	ETC2Crunched = 65 // of ETC2RGBA8
 	ETCRGB4      = 34
 	ETC2RGB      = 45
 	ETC2RGBA8    = 47
+	PVRTCRGB4    = 32
+	PVRTCRGBA4   = 33
 )
 
 // Texture decodes the first level of a Unity texture of format, width w
@@ -34,15 +38,19 @@ func Texture(format, w, h int, data []byte) (*image.NRGBA, error) {
 	}
 	var m *image.NRGBA
 	switch format {
-	case DXT1Crunched, DXT5Crunched:
-		blocks, cw, ch, dxt5, err := Unpack(data)
+	case DXT1Crunched, DXT5Crunched, ETCCrunched, ETC2Crunched:
+		blocks, cw, ch, of, err := Unpack(data)
 		if err != nil {
 			return nil, err
 		}
-		if cw != w || ch != h || dxt5 != (format == DXT5Crunched) {
+		if cw != w || ch != h || of != map[int]int{DXT1Crunched: DXT1, DXT5Crunched: DXT5, ETCCrunched: ETCRGB4, ETC2Crunched: ETC2RGBA8}[format] {
 			return nil, ErrFormat
 		}
-		m = decodeDXT(blocks, w, h, dxt5)
+		if of == DXT1 || of == DXT5 {
+			m = decodeDXT(blocks, w, h, of == DXT5)
+		} else {
+			m = decodeETC(blocks, w, h, of == ETC2RGBA8)
+		}
 	case DXT1, DXT5:
 		dxt5 := format == DXT5
 		bs := 8
@@ -62,7 +70,17 @@ func Texture(format, w, h int, data []byte) (*image.NRGBA, error) {
 			return nil, ErrFormat
 		}
 		m = decodeETC(data, w, h, format == ETC2RGBA8)
+	case PVRTCRGB4, PVRTCRGBA4:
+		if m = decodePVRTC(data, w, h); m == nil {
+			return nil, ErrFormat
+		}
 	default:
+		if side := astcSizes[format]; side > 0 {
+			if m = decodeASTC(data, w, h, side); m == nil {
+				return nil, ErrFormat
+			}
+			break
+		}
 		px, ok := plain[format]
 		if !ok {
 			return nil, ErrFormat

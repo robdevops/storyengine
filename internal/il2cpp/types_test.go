@@ -112,11 +112,14 @@ func field(t *testing.T, c *il2cpp.Class, name string) il2cpp.Field {
 // each with decoy words that match the search's pattern.
 func TestOpenShapes(t *testing.T) {
 	for name, set := range map[string]func(b *it.Build){
-		"plain":   func(b *it.Build) {},
-		"v31":     func(b *it.Build) { b.Version = 31 },
-		"relr":    func(b *it.Build) { b.Lib.RELR = true },
-		"android": func(b *it.Build) { b.Lib.RELR, b.Lib.AndroidRELR = true, true },
-		"x86-64":  func(b *it.Build) { b.Lib.Machine = it.EMX8664 },
+		"plain":         func(b *it.Build) {},
+		"v31":           func(b *it.Build) { b.Version = 31 },
+		"v24":           func(b *it.Build) { b.Version = 24 },
+		"iphone":        func(b *it.Build) { b.Version, b.Lib.MachO = 24, true },
+		"iphone, newer": func(b *it.Build) { b.Lib.MachO = true },
+		"relr":          func(b *it.Build) { b.Lib.RELR = true },
+		"android":       func(b *it.Build) { b.Lib.RELR, b.Lib.AndroidRELR = true, true },
+		"x86-64":        func(b *it.Build) { b.Lib.Machine = it.EMX8664 },
 		"pairip": func(b *it.Build) {
 			b.Lib.Align, b.Lib.DynamicSeg = 0x4000, true
 			b.Lib.Seg(0, it.PFR, make([]byte, 0x200))
@@ -200,8 +203,25 @@ func TestOpenErrors(t *testing.T) {
 	}
 }
 
-func TestFieldTypes(t *testing.T) {
-	g := newGarden()
+// eachForm runs a test on the garden as an Android build's, and as an
+// iPhone's of older and newer metadata.
+func eachForm(t *testing.T, test func(t *testing.T, g *garden)) {
+	for name, set := range map[string]func(b *it.Build){
+		"android": func(b *it.Build) {},
+		"iphone":  func(b *it.Build) { b.Version, b.Lib.MachO = 24, true },
+		"newer":   func(b *it.Build) { b.Lib.MachO = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newGarden()
+			set(g.b)
+			test(t, g)
+		})
+	}
+}
+
+func TestFieldTypes(t *testing.T) { eachForm(t, checkFieldTypes) }
+
+func checkFieldTypes(t *testing.T, g *garden) {
 	im := openBuild(t, g.b)
 	alice := class(t, im, g.b.Index(g.alice))
 	if alice.Flags != 0x100001 || alice.Bits != 0 {
@@ -270,8 +290,9 @@ func TestFieldTypes(t *testing.T) {
 	}
 }
 
-func TestNestedAndEnum(t *testing.T) {
-	g := newGarden()
+func TestNestedAndEnum(t *testing.T) { eachForm(t, checkNestedAndEnum) }
+
+func checkNestedAndEnum(t *testing.T, g *garden) {
 	im := openBuild(t, g.b)
 	mood := class(t, im, g.b.Index(g.mood))
 	if mood.Namespace != "Garden" || mood.Name != "Alice/Mood" {
@@ -295,8 +316,9 @@ func TestNestedAndEnum(t *testing.T) {
 	}
 }
 
-func TestGenerics(t *testing.T) {
-	g := newGarden()
+func TestGenerics(t *testing.T) { eachForm(t, checkGenerics) }
+
+func checkGenerics(t *testing.T, g *garden) {
 	im := openBuild(t, g.b)
 	box := class(t, im, g.b.Index(g.box))
 	if f := field(t, box, "item"); f.Type.Elem != il2cpp.ElemVar || f.Type.Var != 0 {

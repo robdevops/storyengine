@@ -119,8 +119,9 @@ type Image struct {
 
 type key struct{ asm, ns, name string }
 
-// Open reads an IL2CPP build's code: binSize bytes of libil2cpp.so from
-// bin, and global-metadata.dat in meta, which is kept and must not be
+// Open reads an IL2CPP build's code: binSize bytes of its library, from
+// bin (Android's libil2cpp.so, or an iPhone app's UnityFramework), and
+// global-metadata.dat in meta, a slice it keeps and that must not be
 // changed afterwards. It finds the binary's types table without running
 // or disassembling anything (see findRegistration), so it needs no
 // symbols and nothing that varies per game. A file that isn't such a
@@ -131,7 +132,7 @@ func Open(bin io.ReaderAt, binSize int64, meta []byte) (*Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := OpenELF(bin, binSize)
+	b, err := openLibrary(bin, binSize)
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +177,7 @@ func Open(bin io.ReaderAt, binSize int64, meta []byte) (*Image, error) {
 // Literals are the strings written in the build's code.
 func (im *Image) Literals() iter.Seq[string] { return im.md.Literals() }
 
-// Version is the metadata version, 29 or 31.
+// Version is the metadata version, 24, 29 or 31.
 func (im *Image) Version() int { return im.md.Version }
 
 // Classes is the number of typedefs; Class takes an index below it.
@@ -247,12 +248,17 @@ func (im *Image) class(i int) (*Class, error) {
 // has says whether the member with the given token in an image has an
 // attribute of type ns.name.
 func (im *Image) has(image int, token uint32, ns, name string) bool {
-	for _, ctor := range im.md.Attributes(image, token) {
-		owner, ok := im.md.MethodOwner(ctor)
-		if !ok {
-			continue
+	is := func(def int) bool {
+		td, ok := im.md.TypeDef(def)
+		return ok && im.md.String(td.Name) == name && im.md.String(td.Namespace) == ns
+	}
+	for _, t := range im.md.AttributeTypes(image, token) {
+		if data, bits, ok := im.reg.raw(im.bin, int(t)); ok && Elem(bits>>16) == ElemClass && data < uint64(im.md.TypeDefs()) && is(int(data)) {
+			return true
 		}
-		if td, ok := im.md.TypeDef(int(owner)); ok && im.md.String(td.Name) == name && im.md.String(td.Namespace) == ns {
+	}
+	for _, ctor := range im.md.Attributes(image, token) {
+		if owner, ok := im.md.MethodOwner(ctor); ok && is(int(owner)) {
 			return true
 		}
 	}
@@ -361,20 +367,27 @@ func (im *Image) typeAt(va uint64, depth int) (*TypeRef, error) {
 // generic fills t from the Il2CppGenericClass at va: from metadata v27
 // on, the generic definition's type, then the class context's
 // Il2CppGenericInst, a count and the address of that many type addresses.
+// Before it, the generic definition is its typedef's index.
 func (im *Image) generic(t *TypeRef, va uint64, depth int) error {
 	defType, ok1 := im.bin.U64(va)
 	inst, ok2 := im.bin.U64(va + 8)
 	if !ok1 || !ok2 {
 		return fmt.Errorf("%w: generic class at %#x outside the binary", ErrFormat, va)
 	}
-	def, err := im.typeAt(defType, depth+1)
-	if err != nil {
-		return err
+	if im.md.Version == 24 {
+		if t.Def = int(uint32(defType)); t.Def >= im.md.TypeDefs() {
+			return fmt.Errorf("%w: generic class at %#x of typedef %d", ErrFormat, va, t.Def)
+		}
+	} else {
+		def, err := im.typeAt(defType, depth+1)
+		if err != nil {
+			return err
+		}
+		if def.Elem != ElemClass && def.Elem != ElemValueType {
+			return fmt.Errorf("%w: generic class at %#x of a %#x", ErrFormat, va, def.Elem)
+		}
+		t.Def = def.Def
 	}
-	if def.Elem != ElemClass && def.Elem != ElemValueType {
-		return fmt.Errorf("%w: generic class at %#x of a %#x", ErrFormat, va, def.Elem)
-	}
-	t.Def = def.Def
 	argc, ok1 := im.bin.U32(inst)
 	argv, ok2 := im.bin.U64(inst + 8)
 	if !ok1 || !ok2 || argc == 0 || argc > maxArgs {
@@ -386,9 +399,11 @@ func (im *Image) generic(t *TypeRef, va uint64, depth int) error {
 		if !ok {
 			return fmt.Errorf("%w: generic instance at %#x", ErrFormat, inst)
 		}
-		if t.Args[k], err = im.typeAt(p, depth+1); err != nil {
+		arg, err := im.typeAt(p, depth+1)
+		if err != nil {
 			return err
 		}
+		t.Args[k] = arg
 	}
 	return nil
 }

@@ -833,6 +833,9 @@ type pkgFiles struct {
 	// apk is the APK in the package they are of, if they are not the
 	// package's own: by its name there, read from r, of size bytes, as z.
 	apk *nestedAPK
+	// bundle is the inflated data.unity3d of an iPhone app (ipaBundle),
+	// if that is what the package is.
+	bundle *os.File
 
 	inkOnce sync.Once
 	ink     *inkIndex // the textures and clips, indexed once (inkIndexOf)
@@ -1106,6 +1109,16 @@ func openPkgFiles(pkg, digest string) (*pkgFiles, error) {
 	if err != nil {
 		return nil, fmt.Errorf("can't be read as a package: %w", err)
 	}
+	if f := ipaBundle(&zr.Reader); f != nil {
+		bf, _, kept, err := openInflated(pkg, digest, f)
+		if err != nil {
+			zr.Close()
+			return nil, fmt.Errorf("%s: %w", f.Name, err)
+		}
+		files := indexFiles(appView(&zr.Reader), closeBoth{bf, zr})
+		files.bundle, files.inflated = bf, kept
+		return files, nil
+	}
 	if z := appView(&zr.Reader); isAPK(z) {
 		return indexFiles(z, zr), nil
 	}
@@ -1136,41 +1149,54 @@ func openPkgFiles(pkg, digest string) (*pkgFiles, error) {
 		files.apk = &nestedAPK{name: apk.Name, r: io.NewSectionReader(f, off, int64(apk.UncompressedSize64)), size: int64(apk.UncompressedSize64), z: z}
 		return files, nil
 	}
-	name, err := inflateAPK(pkg, digest, apk)
+	af, size, kept, err := openInflated(pkg, digest, apk)
 	if err != nil {
 		return nil, fmt.Errorf("%s%w", in, err)
 	}
-	af, err := os.Open(name)
-	if apkDir() == "" {
-		os.Remove(name) // a file of its own: it goes once closed
-	}
-	if err != nil {
-		return nil, err
-	}
-	st, err := af.Stat()
-	if err != nil {
-		af.Close()
-		return nil, err
-	}
-	az, err := zip.NewReader(af, st.Size())
+	az, err := zip.NewReader(af, size)
 	if err != nil {
 		af.Close()
 		return nil, fmt.Errorf("%scan't be read as a package: %w", in, err)
 	}
 	files := indexFiles(az, af)
-	files.apk = &nestedAPK{name: apk.Name, r: af, size: st.Size(), z: az}
-	if apkDir() != "" {
-		files.inflated = name
-	}
+	files.apk = &nestedAPK{name: apk.Name, r: af, size: size, z: az}
+	files.inflated = kept
 	return files, nil
 }
 
-// inflateAPK is the file the package at pkg, of digest, has its APK apk
-// inflated into: in apkDir, named by the package's path and digest, kept
+// openInflated opens the file inflateAPK gives, of size bytes: kept is
+// its name if it is kept in apkDir, "" if it goes once closed.
+func openInflated(pkg, digest string, f *zip.File) (file *os.File, size int64, kept string, err error) {
+	name, err := inflateAPK(pkg, digest, f)
+	if err != nil {
+		return nil, 0, "", err
+	}
+	file, err = os.Open(name)
+	if apkDir() == "" {
+		os.Remove(name) // a file of its own: it goes once closed
+	} else {
+		kept = name
+	}
+	if err != nil {
+		return nil, 0, "", err
+	}
+	st, err := file.Stat()
+	if err != nil {
+		file.Close()
+		return nil, 0, "", err
+	}
+	return file, st.Size(), kept, nil
+}
+
+// inflateAPK is the file the package at pkg, of digest, has its APK apk,
+// or an iPhone app its Unity bundle (ipaBundle), inflated into: in apkDir, named by the package's path and digest, kept
 // for the next start (a file of an older digest of the same path goes);
 // with no apkDir, a temporary file. It is inflated only if it isn't
 // there already.
 func inflateAPK(pkg, digest string, apk *zip.File) (string, error) {
+	if apk.UncompressedSize64 > maxNested {
+		return "", fmt.Errorf("it is %d MB, over the %d MB limit", (apk.UncompressedSize64+1<<20-1)>>20, maxNested>>20)
+	}
 	dir, final := apkDir(), ""
 	if dir != "" {
 		if err := os.MkdirAll(dir, 0700); err != nil {

@@ -31,6 +31,21 @@ func nodesAPK(t *testing.T, dir string) string { return nodesAPKOf(t, dir, nct.S
 // nodesAPKOf is nodesAPK of the story sample.
 func nodesAPKOf(t *testing.T, dir string, sample nct.Build) string {
 	t.Helper()
+	bin, meta := nodesCode(t, il2cpptest.FromDomain)
+	writeTree(t, dir, map[string][]byte{"chat.apk": zipBytes(t, map[string][]byte{
+		glueAndroid + "/Managed/Metadata/global-metadata.dat": meta,
+		"lib/arm64-v8a/libil2cpp.so":                          bin,
+		glueAndroid + "/data.unity3d":                         nodesData(sample),
+		"assets/garten.mp4":                                   []byte("de"),
+		glueAndroid + "/" + nct.SoundFile:                     nct.SoundBytes(),
+	}, true)})
+	return filepath.Join(dir, "chat.apk")
+}
+
+// nodesCode is the native library and the metadata of the chat games'
+// code, as build makes them of it.
+func nodesCode(t *testing.T, build func(*clr.Domain) (bin, meta []byte)) (bin, meta []byte) {
+	t.Helper()
 	as := nct.Assemblies()
 	i2as := i2test.Assemblies("")
 	as[i2test.Corlib], as[i2test.I2] = i2as[i2test.Corlib], i2as[i2test.I2]
@@ -44,8 +59,13 @@ func nodesAPKOf(t *testing.T, dir string, sample nct.Build) string {
 			t.Fatal(err)
 		}
 	}
-	bin, meta := il2cpptest.FromDomain(&d)
-	meta = il2cpptest.WithLiterals(meta, nct.Literals...)
+	bin, meta = build(&d)
+	return bin, il2cpptest.WithLiterals(meta, nct.Literals...)
+}
+
+// nodesData is the bundle of the story sample, its terms in English and
+// German.
+func nodesData(sample nct.Build) []byte {
 	langs := glueLangs("de", "en")
 	terms := make([]i2test.Term, len(nct.Keys))
 	for i, k := range nct.Keys {
@@ -58,14 +78,7 @@ func nodesAPKOf(t *testing.T, dir string, sample nct.Build) string {
 	}
 	src := i2test.Build{NoResources: true, Sources: []i2test.Source{{Name: i2.GlobalName, Body: i2test.Asset(langs, terms, i2test.Options{})}}}
 	bun.Add("resources.assets", src.FS()["resources.assets"], true)
-	writeTree(t, dir, map[string][]byte{"chat.apk": zipBytes(t, map[string][]byte{
-		glueAndroid + "/Managed/Metadata/global-metadata.dat": meta,
-		"lib/arm64-v8a/libil2cpp.so":                          bin,
-		glueAndroid + "/data.unity3d":                         bun.Bytes(),
-		"assets/garten.mp4":                                   []byte("de"),
-		glueAndroid + "/" + nct.SoundFile:                     nct.SoundBytes(),
-	}, true)})
-	return filepath.Join(dir, "chat.apk")
+	return bun.Bytes()
 }
 
 // TestUnityNodes: an Android package made with IL2CPP, of a chat story

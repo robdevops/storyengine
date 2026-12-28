@@ -3036,7 +3036,7 @@ function validate(files) {
     if (!files.has('net/code')) missing.push(files.has('net/old') ? 'a newer version of the game: this one keeps its program in an older form, which the player cannot run' : 'libassemblies.*.blob.so: the game\'s program, in the package\'s split for a kind of processor (for example split_config.arm64_v8a.apk). Drop the whole .xapk, .apks or .apkm, or a .zip of all the split APKs');
     return { missing, langs: netLangs(files), partial: [], net: true };
   }
-  if (files.has('uni/data.unity3d')) {
+  if (uniIs(files)) {
     if (!files.has('uni/story.json')) missing.push('libil2cpp.so and global-metadata.dat: the game\'s program, in the package\'s split for a kind of processor (for example split_config.arm64_v8a.apk). Drop the whole .xapk, .apks or .apkm, or a .zip of all the split APKs');
     const langs = uniLangs([...files.keys()]); if (!missing.length && !langs.length) missing.push('the game\'s texts: none that the player can read were found in its data');
     return { missing, langs, partial: [], uni: true };
@@ -16616,7 +16616,7 @@ const UNI = (() => {
     }
     file(name) { return this.files.get(names(name)[0].toLowerCase()) || null; }
     drop(name) { this.files.delete(names(name)[0].toLowerCase()); }
-    list() { return this.bundle ? this.bundle.nodes.filter((n) => n.fl & 4).map((n) => n.name) : []; }
+    list() { return this.bundle ? this.bundle.nodes.filter((n) => n.fl & 4).map((n) => n.name) : [...this.fs.keys()].filter((n) => !/\.(resS|resource)$/.test(n)); }
     // The object p refers to from file f: [its file, it], if the file is loaded.
     at(f, p) { const g = !p || !p.id ? null : p.f ? this.file(f.ext[p.f - 1] || "") : f, o = g && g.byId.get(p.id); return o ? [g, o] : null; }
     // An object's script: {cls, ns, asm}.
@@ -16643,8 +16643,27 @@ const UNI = (() => {
 const IL2 = (() => {
   const bad = UNI.bad, td = new TextDecoder();
   // The library as the loader maps it: its segments but those of code, with the relocations of the ones that can be written.
+  const u64 = (v, p) => v.getUint32(p, true) + v.getUint32(p + 4, true) * 4294967296;
+  function mapped(segs) {
+    segs.sort((a, b) => a.va - b.va); let last = null;
+    const seg = (va) => { if (last && va >= last.va && va - last.va < last.ms) return last; for (const s of segs) if (va >= s.va && va - s.va < s.ms) return (last = s); return null; };
+    const U64 = (va) => { const s = seg(va); if (!s || !s.v) return -1; const r = va - s.va; return r + 8 > s.fs ? (r + 8 > s.ms ? -1 : 0) : u64(s.v, r); };
+    const U32 = (va) => { const s = seg(va); if (!s || !s.v) return -1; const r = va - s.va; return r + 4 > s.fs ? (r + 4 > s.ms ? -1 : 0) : s.v.getUint32(r, true); };
+    return { segs, seg, U64, U32 };
+  }
+  // An iPhone app's library (Mach-O): its pointers are in the file as they are.
+  async function macho(blob, h) {
+    if (h.getUint32(4, true) !== 0x100000c) throw bad("not 64-bit code");
+    const segs = [], n = h.getUint32(16, true), c = new DataView((await readBytes(blob, 32, h.getUint32(20, true))).buffer);
+    for (let i = 0, p = 0; i < n && p + 8 <= c.byteLength; i++, p += Math.max(8, c.getUint32(p + 4, true))) {
+      const k = c.getUint32(p, true); if (k === 0x80000034) throw bad("its pointers are in chains"); if ((k === 0x21 || k === 0x2c) && c.getUint32(p + 16, true)) throw bad("its code is encrypted");
+      if (k !== 0x19) continue; const [va, ms, off, fs] = [24, 32, 40, 48].map((x) => u64(c, p + x)), w = c.getUint32(p + 60, true) & 2;
+      if (ms) segs.push({ va, ms, off, fs, w, v: new DataView((await readBytes(blob, off, fs)).buffer) }); // (the one of code has data that needs no relocation too)
+    }
+    return mapped(segs);
+  }
   async function elf(blob) {
-    const h = new DataView((await readBytes(blob, 0, 64)).buffer), u64 = (v, p) => v.getUint32(p, true) + v.getUint32(p + 4, true) * 4294967296;
+    const h = new DataView((await readBytes(blob, 0, 64)).buffer); if (h.getUint32(0, true) === 0xfeedfacf) return macho(blob, h);
     if (h.getUint32(0) !== 0x7f454c46 || h.getUint8(4) !== 2) throw bad("not 64-bit code");
     const arm = h.getUint16(18, true) === 183, n = h.getUint16(56, true), ph = new DataView((await readBytes(blob, u64(h, 32), n * 56)).buffer), segs = []; let dyn = null;
     for (let i = 0; i < n; i++) {
@@ -16652,11 +16671,7 @@ const IL2 = (() => {
       if (t === 1 && ms) segs.push({ va, ms, off, fs, w: fl & 2, v: fl & 1 && !(fl & 2) ? null : new DataView((await readBytes(blob, off, fs)).buffer) });
       if (t === 2) dyn = [va, fs];
     }
-    segs.sort((a, b) => a.va - b.va);
-    let last = null;
-    const seg = (va) => { if (last && va >= last.va && va - last.va < last.ms) return last; for (const s of segs) if (va >= s.va && va - s.va < s.ms) return (last = s); return null; };
-    const U64 = (va) => { const s = seg(va); if (!s || !s.v) return -1; const r = va - s.va; return r + 8 > s.fs ? (r + 8 > s.ms ? -1 : 0) : u64(s.v, r); };
-    const U32 = (va) => { const s = seg(va); if (!s || !s.v) return -1; const r = va - s.va; return r + 4 > s.fs ? (r + 4 > s.ms ? -1 : 0) : s.v.getUint32(r, true); };
+    const { seg, U64, U32 } = mapped(segs);
     const put = (va, lo, hi) => { const s = seg(va); if (s && s.w && va - s.va + 8 <= s.fs) { s.v.setUint32(va - s.va, lo, true); s.v.setUint32(va - s.va + 4, hi, true); } };
     if (dyn) {
       const d = {}; for (let p = dyn[0]; p < dyn[0] + dyn[1]; p += 16) { const t = U64(p); if (!t || t < 0) break; d[t] = U64(p + 8); }
@@ -16683,9 +16698,10 @@ const IL2 = (() => {
     static async open(lib, meta) {
       const im = new Image(), b = im.b = meta, v = im.v = new DataView(b.buffer, b.byteOffset, b.byteLength), bin = im.bin = await elf(lib);
       if (v.getUint32(0, true) !== 0xFAB11BAF) throw bad("no metadata");
-      const ver = v.getInt32(4, true); if (ver !== 29 && ver !== 31) throw new Error("the game's program is in a form the player does not know (metadata " + ver + ")");
+      const ver = v.getInt32(4, true); if (ver !== 24 && ver !== 29 && ver !== 31) throw new Error("the game's program is in a form the player does not know (metadata " + ver + ")");
       const sec = (i, size) => ({ at: v.getInt32(8 + 8 * i, true), n: v.getInt32(12 + 8 * i, true) / size, size });
-      im.str = sec(2, 1); im.meth = sec(5, ver === 31 ? 36 : 32); im.fld = sec(11, 12); im.gen = sec(12, 16); im.typ = sec(19, 88); im.img = sec(20, 40); im.data = sec(24, 1); im.rng = sec(25, 8); im.exp = sec(30, 4);
+      im.str = sec(2, 1); im.meth = sec(5, ver === 31 ? 36 : 32); im.fld = sec(11, 12); im.gen = sec(12, 16); im.old = ver === 24; im.typ = sec(19, im.old ? 92 : 88); im.img = sec(20, 40);
+      if (im.old) { im.data = sec(27, 4); im.rng = sec(26, 12); } else { im.data = sec(24, 1); im.rng = sec(25, 8); } // (24 keeps attributes as types, not as calls)
       const n = im.typ.n, hits = [];
       for (const s of bin.segs) if (s.w) for (let r = (8 - s.va % 8) % 8; r + 32 <= s.fs; r += 8)
         if (s.v.getUint32(r, true) === n && s.v.getUint32(r + 16, true) === n && !s.v.getUint32(r + 4, true) && !s.v.getUint32(r + 20, true) && bin.seg(bin.U64(s.va + r + 8)) && bin.seg(bin.U64(s.va + r + 24)) && im.fits(s.va + r - 80)) hits.push(s.va + r - 80);
@@ -16700,13 +16716,14 @@ const IL2 = (() => {
       const n = this.bin.U64(reg + 48), t = this.bin.U64(reg + 56);
       if (!(n > this.typ.n && n < 1 << 22) || t % 8 || !this.bin.seg(t) || !this.bin.seg(t + n * 8 - 8)) return false;
       for (let i = 0; i < this.typ.n; i++) {
-        const y = this.v.getInt32(this.typ.at + i * 88 + 8, true), p = y >= 0 && y < n ? this.bin.U64(t + y * 8) : -1;
+        const y = this.v.getInt32(this.typ.at + i * this.typ.size + 8, true), p = y >= 0 && y < n ? this.bin.U64(t + y * 8) : -1;
         if (this.bin.U64(p) !== i || !own((this.bin.U32(p + 8) >>> 16) & 255)) return false;
       }
       return true;
     }
     string(i) { if (i < 0 || i >= this.str.n) return ""; const p = this.str.at + i, e = this.b.indexOf(0, p); return td.decode(this.b.subarray(p, e)); }
-    td(i, f) { return this.v.getInt32(this.typ.at + i * 88 + f, true); }
+    tp(i, f) { return this.typ.at + i * this.typ.size + (this.old && f > 8 ? f + 4 : f); } // (24 has an index more after the first three)
+    td(i, f) { return this.v.getInt32(this.tp(i, f), true); }
     asm(k) { return k < 0 ? "" : this.string(this.v.getInt32(this.img.at + k * 40, true)).replace(/\.dll$/i, ""); }
     name(i) {
       let s = this.string(this.td(i, 0)), at = i;
@@ -16715,12 +16732,13 @@ const IL2 = (() => {
     }
     // whether a member has the attribute UnityEngine.SerializeField
     saved(image, token) {
-      const p = this.img.at + image * 40, v = this.v, from = v.getInt32(p + 32, true); let lo = from, hi = from + v.getInt32(p + 36, true); const end = hi, R = (k, o) => v.getUint32(this.rng.at + k * 8 + o, true);
+      const p = this.img.at + image * 40, v = this.v, from = v.getInt32(p + 32, true); let lo = from, hi = from + v.getInt32(p + 36, true); const end = hi, R = (k, o) => v.getUint32(this.rng.at + k * this.rng.size + o, true), is = (o) => this.string(this.td(o, 0)) === "SerializeField" && this.string(this.td(o, 4)) === "UnityEngine";
       while (lo < hi) { const m = (lo + hi) >> 1; if (R(m, 0) >= token) hi = m; else lo = m + 1; }
       if (lo >= end || R(lo, 0) !== token) return false;
+      if (this.old) { for (let k = R(lo, 4), e = k + R(lo, 8); k < e; k++) { const t = this.typeAt(v.getInt32(this.data.at + k * 4, true)); if (t.k === "cls" && is(t.def)) return true; } return false; }
       let q = this.data.at + R(lo, 4), n = this.b[q];
       if (n < 0x80) q++; else if ((n & 0xc0) === 0x80) { n = ((n & 0x3f) << 8) | this.b[q + 1]; q += 2; } else return false;
-      for (; n > 0; n--, q += 4) { const m = v.getUint32(q, true), o = m < this.meth.n ? v.getInt32(this.meth.at + m * this.meth.size + 4, true) : -1; if (o >= 0 && this.string(this.td(o, 0)) === "SerializeField" && this.string(this.td(o, 4)) === "UnityEngine") return true; }
+      for (; n > 0; n--, q += 4) { const m = v.getUint32(q, true), o = m < this.meth.n ? v.getInt32(this.meth.at + m * this.meth.size + 4, true) : -1; if (o >= 0 && is(o)) return true; }
       return false;
     }
     // The type at an address, as {k: kind, …}: a primitive, a string, a named class with its arguments, an array, or a parameter.
@@ -16734,13 +16752,13 @@ const IL2 = (() => {
       else if (e === 0x1c) { t.k = "obj"; t.def = d; }
       else if (e === 0x1d) { t.k = "arr"; t.of = this.type(d, depth + 1); }
       else if (e === 0x13) { t.k = "var"; t.n = this.v.getUint16(this.gen.at + d * 16 + 12, true); }
-      else if (e === 0x15) { t.k = "cls"; t.def = this.type(this.bin.U64(d), depth + 1).def; const i = this.bin.U64(d + 8), n = this.bin.U32(i), a = this.bin.U64(i + 8); if (n > 32) throw bad("a generic type"); t.args = []; for (let k = 0; k < n; k++) t.args.push(this.type(this.bin.U64(a + k * 8), depth + 1)); }
+      else if (e === 0x15) { t.k = "cls"; t.def = this.old ? this.bin.U32(d) : this.type(this.bin.U64(d), depth + 1).def; const i = this.bin.U64(d + 8), n = this.bin.U32(i), a = this.bin.U64(i + 8); if (n > 32) throw bad("a generic type"); t.args = []; for (let k = 0; k < n; k++) t.args.push(this.type(this.bin.U64(a + k * 8), depth + 1)); }
       this.refs.set(va, t); return t;
     }
     typeAt(i) { return this.type(this.bin.U64(this.types + i * 8), 0); }
     cls(i) {
       let c = this.kept.get(i); if (c) return c;
-      const [ns, name] = this.name(i), v = this.v, base = this.td(i, 16), bits = v.getUint32(this.typ.at + i * 88 + 80, true), from = this.td(i, 32), n = v.getUint16(this.typ.at + i * 88 + 68, true), im = this;
+      const [ns, name] = this.name(i), v = this.v, base = this.td(i, 16), bits = v.getUint32(this.tp(i, 80), true), from = this.td(i, 32), n = v.getUint16(this.tp(i, 68), true), im = this;
       c = { i, ns, name, fl: this.td(i, 28), en: null, base: base >= 0 ? this.typeAt(base) : null, get fields() {
         const o = []; for (let k = 0; k < n; k++) { const p = im.fld.at + (from + k) * 12, t = im.typeAt(v.getInt32(p + 4, true)); o.push({ name: im.string(v.getInt32(p, true)), t, save: !(t.at & 0xf0) && ((t.at & 7) === 6 || im.saved(im.imageOf[i], v.getUint32(p + 8, true))) }); }
         Object.defineProperty(this, "fields", { value: o }); return o;
@@ -17611,7 +17629,178 @@ const DAYS = (() => {
   return { is, read, Play, plain, flat };
 })();
 
-/* ---------- a Unity build's pictures: textures of plain and ETC formats, and sprites, cut from one or made of triangles ---------- */
+/* ---------- ASTC pictures, as an iPhone app has them: blocks of 16 bytes, each of so many pixels a side (as internal/crunch/astc.go) ---------- */
+const ASTC = (() => {
+  const LEVELS = [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 192, 256]; // how many values each range has: the first 12 are those of weights
+  const RANGE = LEVELS.map((n) => { for (const k of [1, 3, 5]) { const b = Math.log2(n / k); if (n % k === 0 && Number.isInteger(b)) return [b, k]; } return [0, 1]; });
+  const size = (n, q) => { const [b, k] = RANGE[q]; return n * b + (k === 3 ? Math.floor((8 * n + 4) / 5) : k === 5 ? Math.floor((7 * n + 2) / 3) : 0); };
+  // by trit or quint and bits: its factor, and where in the result each bit but the lowest goes
+  const COLOR = { 31: [204], 32: [93, 0x116], 33: [44, 0x085, 0x10a], 34: [22, 0x041, 0x082, 0x104], 35: [11, 0x020, 0x040, 0x081, 0x102], 36: [5, 0x010, 0x020, 0x040, 0x080, 0x101], 51: [113], 52: [54, 0x10c], 53: [26, 0x082, 0x105], 54: [13, 0x040, 0x081, 0x102], 55: [6, 0x020, 0x040, 0x080, 0x101] };
+  const WEIGHT = { 31: [50], 32: [23, 0x45], 33: [11, 0x21, 0x42], 51: [28], 52: [13, 0x42] };
+  function full(m, d, q, width, how) {
+    const [nb, k] = RANGE[q];
+    if (k === 1) { let o = 0; for (let at = width - nb; at > -nb; at -= nb) o |= at >= 0 ? m << at : m >> -at; return o; }
+    if (!nb) return (k === 3 ? [0, 32, 63] : [0, 16, 32, 47, 63])[d];
+    const [c, ...where] = how["" + k + nb]; let t = d * c, b = 0; where.forEach((w, i) => { if ((m >> (i + 1)) & 0x1) b |= w; }); t += b;
+    const a = m & 1 ? (0x1 << (width + 1)) - 0x1 : 0; return (a & (1 << (width - 1))) | ((t ^ a) >> 2);
+  }
+  // full of every value of a range: at its bits * 5 + its trit or quint
+  const table = (width, n, how) => LEVELS.slice(0, n).map((_, q) => { const [nb, k] = RANGE[q], o = new Uint8Array(5 << nb); for (let m = 0; m < 1 << nb; m++) for (let d = 0; d < k; d++) { const v = full(m, d, q, width, how); o[m * 5 + d] = width === 6 && v > 32 ? v + 1 : v; } return o; });
+  const colorOf = table(8, 21, COLOR), weightOf = table(6, 12, WEIGHT), B = new Uint32Array(4), R = new Uint32Array(4);
+  const bits = (b, i, n) => { if (n <= 0 || i >= 128) return 0; const w = i >> 5, o = i & 31; return ((b[w] >>> o) | (o && w < 3 ? b[w + 1] << (32 - o) : 0)) & ((1 << n) - 1); };
+  // count values of range q from bit at of b, as places in its table; what follows them is read as 0
+  const raw = new Int32Array(64), T3 = [2, 0x2, 1, 2, 1], T5 = [3, 2, 0x2], M = [0, 0, 0, 0, 0], D = [0, 0, 0, 0, 0];
+  function ints(b, at, q, count) {
+    const [nb, k] = RANGE[q], end = at + size(count, q), get = (n) => { const v = bits(b, at, Math.min(n, end - at)); at += n; return v; };
+    if (k === 1) { for (let i = 0; i < count; i++) raw[i] = get(nb) * 5; return; }
+    const parts = k === 3 ? T3 : T5, n = parts.length;
+    for (let i = 0; i < count; i += n) {
+      let t = 0, sh = 0; for (let j = 0; j < n; j++) { M[j] = get(nb); t |= get(parts[j]) << sh; sh += parts[j]; }
+      if (k === 3) {
+        let c = t & 31;
+        if (((t >> 2) & 7) === 7) { c = (((t >> 5) & 7) << 2) | (t & 3); D[3] = D[4] = 2; } else if (((t >> 5) & 3) === 3) { D[3] = t >> 7; D[4] = 2; } else { D[3] = (t >> 5) & 3; D[4] = t >> 7; }
+        if ((c & 3) === 3) { const h = (c >> 3) & 1; D[0] = (h << 1) | ((c >> 2) & 1 & ~h); D[1] = c >> 4; D[2] = 0x2; }
+        else if (((c >> 2) & 3) === 3) { D[0] = c & 3; D[1] = D[2] = 0x2; } else { const h = (c >> 1) & 0x1; D[0] = (h << 1) | (c & 1 & ~h); D[1] = (c >> 2) & 3; D[2] = c >> 4; }
+      } else if (((t >> 1) & 3) === 3 && !(t >> 5)) { const z = ~t & 1; D[0] = D[1] = 4; D[2] = ((t & 1) << 2) | (((t >> 4) & z) << 1) | ((t >> 3) & z); }
+      else {
+        let c = t & 31; D[2] = t >> 5; if (((t >> 1) & 3) === 3) { D[2] = 4; c = (((t >> 3) & 3) << 3) | ((~(t >> 5) & 3) << 1) | (t & 1); }
+        if ((c & 7) === 5) { D[0] = c >> 3; D[1] = 4; } else { D[0] = c & 7; D[1] = c >> 3; }
+      }
+      for (let j = 0; j < n && i + j < count; j++) raw[i + j] = M[j] * 5 + D[j];
+    }
+  }
+  // a block's grid of weights: [wide, high, two planes, range], null for a mode kept free
+  function mode(m) {
+    let r = (m >> 4) & 1, dual = (m >> 10) & 1, high = (m >> 9) & 1, w, h; const a = (m >> 5) & 3, b = (m >> 7) & 3;
+    if (m & 3) { r |= (m & 3) << 1; [w, h] = [[b + 4, a + 2], [b + 8, a + 2], [a + 2, b + 8], b & 2 ? [(b & 1) + 2, a + 2] : [a + 2, (b & 1) + 6]][(m >> 2) & 3]; }
+    else {
+      if (!((m >> 2) & 3) || (b === 3 && a > 1)) return null; r |= ((m >> 2) & 3) << 1;
+      if (b === 2) { [w, h] = [a + 6, ((m >> 9) & 3) + 6]; dual = high = 0; } else [w, h] = b === 0 ? [12, a + 2] : b === 1 ? [a + 2, 12] : a ? [10, 6] : [6, 10];
+    }
+    return r < 2 ? null : [w, h, dual, r - 2 + 6 * high];
+  }
+  // which of n parts of the block the pixel at x, y is in
+  function parting(seed, n, small) {
+    seed += (n - 1) * 1024; let p = seed; p ^= p >>> 15; p = (p - (p << 17)) >>> 0; p = (p + (p << 7)) >>> 0; p = (p + (p << 4)) >>> 0; p ^= p >>> 5; p = (p + (p << 16)) >>> 0; p ^= p >>> 7; p ^= p >>> 3; p ^= p << 6; p ^= p >>> 17; p >>>= 0;
+    let s1 = seed & 2 ? 4 : 5, s2 = n === 3 ? 6 : 5; if (!(seed & 1)) [s1, s2] = [s2, s1];
+    const c = Array.from({ length: n }, (_, i) => { const x = (p >>> (8 * i)) & 15, y = (p >>> (8 * i + 4)) & 15; return [(x * x) >> s1, (y * y) >> s2, p >>> (14 - 4 * i)]; });
+    return (x, y) => { if (small) { x *= 2; y *= 2; } let best = 0, most = -1; for (let i = 0; i < n; i++) { const v = (c[i][0] * x + c[i][1] * y + c[i][2]) & 63; if (v > most) { most = v; best = i; } } return best; };
+  }
+  // the two colours, RGBA each, that the values v give; null for a mode of high dynamic range
+  function ends(k, v) {
+    const near = (c) => [(c[0] + c[2]) >> 1, (c[1] + c[2]) >> 1, c[2], c[3]], off = (i) => { let a = v[i + 1]; const b = (v[i] >> 1) | (a & 128); a = (a >> 1) & 63; return [b, a & 32 ? a - 64 : a]; }; let a, b;
+    if (k === 0 || k === 4) { a = [v[0], v[0], v[0], k ? v[2] : 255]; b = [v[1], v[1], v[1], k ? v[3] : 255]; }
+    else if (k === 1) { const l = (v[0] >> 2) | (v[1] & 192), m = l + (v[1] & 63); a = [l, l, l, 255]; b = [m, m, m, 255]; }
+    else if (k === 5) { const [l, d] = off(0), [t, e] = off(2); a = [l, l, l, t]; b = [l + d, l + d, l + d, t + e]; }
+    else if (k === 6 || k === 10) { a = [(v[0] * v[3]) >> 8, (v[1] * v[3]) >> 8, (v[2] * v[3]) >> 8, k === 10 ? v[4] : 255]; b = [v[0], v[1], v[2], k === 10 ? v[5] : 255]; }
+    else if (k === 8 || k === 12) { a = [v[0], v[2], v[4], k === 12 ? v[6] : 255]; b = [v[1], v[3], v[5], k === 12 ? v[7] : 255]; if (v[1] + v[3] + v[5] < v[0] + v[2] + v[4]) [a, b] = [near(b), near(a)]; }
+    else if (k === 9 || k === 13) { const c = [off(0), off(2), off(4), k === 13 ? off(6) : [255, 0]]; a = c.map((x) => x[0]); b = c.map((x) => x[0] + x[1]); if (c[0][1] + c[1][0x1] + c[2][1] < 0) [a, b] = [near(b), near(a)]; }
+    else return null;
+    const fit = (x) => (x < 0 ? 0 : x > 255 ? 255 : x); return [a.map(fit), b.map(fit)];
+  }
+  const flip = (x) => { x = ((x >>> 1) & 0x55555555) | ((x & 0x55555555) << 1); x = ((x >>> 2) & 0x33333333) | ((x & 0x33333333) << 2); x = ((x >>> 4) & 0x0f0f0f0f) | ((x & 0x0f0f0f0f) << 4); x = ((x >>> 8) & 0x00ff00ff) | ((x & 0x00ff00ff) << 8); return ((x >>> 16) | (x << 16)) >>> 0; };
+  const grid = [new Uint8Array(64), new Uint8Array(64)];
+  // The block at p of d, of side pixels a side, into px: RGBA, its rows one after the other. One that can't be read is magenta.
+  function block(d, p, side, px) {
+    const fill = (r, g, b, a) => { for (let i = 0; i < side * side * 4; i += 4) { px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = a; } }, bad = () => fill(255, 0, 255, 255);
+    for (let i = 0; i < 4; i++) { B[i] = d[p + 4 * i] | (d[p + 4 * i + 1] << 8) | (d[p + 4 * i + 2] << 16) | (d[p + 4 * i + 3] << 24); R[3 - i] = flip(B[i]); }
+    if (bits(B, 0, 9) === 0x1fc) return bits(B, 9, 1) ? bad() : fill(d[p + 9], d[p + 11], d[p + 13], d[p + 15]); // (one colour)
+    const m = mode(bits(B, 0, 11)), parts = bits(B, 11, 2) + 1; if (!m) return bad(); const [gw, gh, dual, lv] = m, planes = dual ? 2 : 1, count = gw * gh * planes, sz = size(count, lv);
+    if (gw > side || gh > side || count > 64 || (dual && parts === 4) || sz < 24 || sz > 96) return bad();
+    let below = 128 - sz, start = 17, plane = -1; const kinds = [];
+    if (parts === 1) kinds.push(bits(B, 13, 4));
+    else {
+      start = 29; const k = bits(B, 23, 2); if (!k) for (let i = 0; i < parts; i++) kinds.push(bits(B, 25, 4));
+      else { const more = 3 * parts - 4; below -= more; const v = bits(B, 25, 4) | (bits(B, below, more) << 4); for (let i = 0; i < parts; i++) kinds.push(((k - 1 + ((v >> i) & 1)) << 2) | ((v >> (parts + 2 * i)) & 3)); }
+    }
+    if (dual) { below -= 2; plane = bits(B, below, 2); }
+    let n = 0; for (const k of kinds) n += (k >> 2) * 0x2 + 2; if (n > 18) return bad();
+    let q = 20; while (q >= 0 && size(n, q) > below - start) q--; if (q < 4) return bad();
+    ints(B, start, q, n); const vals = Array.from({ length: n }, (_, i) => colorOf[q][raw[i]]); let at = 0; const E = kinds.map((k) => { const c = (k >> 2) * 0x2 + 2; at += c; return ends(k, vals.slice(at - c, at)); });
+    ints(R, 0, lv, count); for (let i = 0; i < count; i++) grid[i % planes][Math.floor(i / planes)] = weightOf[lv][raw[i]]; // (the weights: from the block's end backwards)
+    const scale = Math.floor((1024 + (side >> 1)) / (side - 1)), of = parts > 1 ? parting(bits(B, 13, 10), parts, side * side < 31) : null, w = [0, 0];
+    for (let y = 0, o = 0; y < side; y++) for (let x = 0; x < side; x++, o += 4) {
+      const gx = (scale * x * (gw - 1) + 32) >> 6, gy = (scale * y * (gh - 1) + 32) >> 6, fx = gx & 15, fy = gy & 15, k = (gy >> 4) * gw + (gx >> 4), both = (fx * fy + 8) >> 4;
+      for (let i = 0; i < planes; i++) { const g = grid[i]; let v = g[k] * (16 - fx - fy + both); if (fx) v += g[k + 1] * (fx - both); if (fy) v += g[k + gw] * (fy - both); if (both) v += g[k + gw + 1] * both; w[i] = (v + 8) >> 4; }
+      const e = E[of ? of(x, y) : 0]; if (!e) { px[o] = px[o + 2] = px[o + 3] = 255; px[o + 1] = 0; continue; }
+      for (let c = 0; c < 4; c++) { const f = c === plane ? w[1] : w[0]; px[o + c] = (e[0][c] * 257 * (64 - f) + e[1][c] * 257 * f + 32) >> 14; }
+    }
+  }
+  return { block };
+})();
+
+/* ---------- Unity's crunched ETC textures: a file of palettes, and which of them each block uses, in Huffman codes ---------- */
+const CRN = (() => {
+  const bad = () => { throw new Error("a damaged picture"); }, ORDER = [17, 18, 19, 20, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15, 16], EVEN = (n) => (n + 1) & ~0x1;
+  // Bits, the highest of a byte first; a few past the end read as 0.
+  function reader(b) {
+    let pos = 0; const end = 8 * b.length;
+    const bit = () => { if (pos >= end) { if (++pos > end + 64) bad(); return 0; } const v = (b[pos >> 3] >> (7 - (pos & 7))) & 1; pos++; return v; };
+    const get = (n) => { let v = 0; while (n--) v = v * 2 + bit(); return v; };
+    const code = (m) => { let c = 0, first = 0, at = 0; for (let l = 1; l <= 16; l++) { c |= bit(); const n = m.count[l]; if (c - first < n) return m.sorted[at + c - first]; at += n; first = (first + n) << 1; c <<= 1; } return bad(); };
+    // A code: how many symbols, a code for their codes' lengths, then those.
+    const model = () => {
+      const n = get(14), sent = get(5), lens = new Uint8Array(21); if (!n || n > 8192 || !sent || sent > 21) bad();
+      for (let i = 0; i < sent; i++) lens[ORDER[i]] = get(3);
+      const lm = prepare(lens), sizes = new Uint8Array(n);
+      for (let i = 0; i < n;) {
+        const c = code(lm); if (c <= 16) { sizes[i++] = c; continue; }
+        const [bits, least] = [[3, 3], [7, 11], [2, 3], [6, 7]][c - 17], run = get(bits) + least; if (run > n - i || (c > 18 && !(i && sizes[i - 1]))) bad();
+        const end = i + run; sizes.fill(c > 18 ? sizes[i - 1] : 0, i, end); i = end;
+      }
+      const m = prepare(sizes); return m.sorted.length ? m : bad();
+    };
+    return { code, model };
+  }
+  function prepare(sizes) {
+    const m = { count: new Int32Array(17), sorted: [] }; let left = 1; for (const s of sizes) m.count[s]++;
+    for (let l = 1; l <= 16; l++) { left = left * 2 - m.count[l]; if (left < 0) bad(); sizes.forEach((s, i) => { if (s === l) m.sorted.push(i); }); }
+    return m;
+  }
+  // The first level's blocks, as a plain texture has them: { w, h, fmt, blocks }, fmt ETC (34) or ETC2 with alpha (47).
+  function unpack(b) {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u24 = (at) => v.getUint32(at - 1) & 0xffffff;
+    if (b.length < 74 || v.getUint16(0) !== 0x4878) bad();
+    const size = v.getUint32(6), w = v.getUint16(12), h = v.getUint16(14), levels = b[16], kind = b[18], alpha = kind === 12; if (size > b.length || !w || !h || !levels || b[17] !== 1 || (kind !== 10 && !alpha) || w * h > 1 << 25 || 70 + 4 * levels > size) bad();
+    const sub = (at, n) => (at + n > size ? bad() : reader(b.subarray(at, at + n))), pal = (at) => { const n = v.getUint16(at + 6), len = u24(at + 3); return !n || n > 8 * len + 64 ? bad() : { n, r: sub(u24(at), len) }; };
+    // Colours of 5 bits, a byte each, with their table; selectors of 2 bits, darkest first; alphas, their steps and tables; selectors of 3 bits.
+    const read = (at, f) => { const p = pal(at), m = p.r.model(), out = []; for (let i = 0; i < p.n; i++) out.push(f(() => p.r.code(m))); return out; };
+    let c = 0, s = 0, a0 = 0, a1 = 0; const pairs = new Uint8Array(8);
+    const colors = read(33, (next) => { for (let j = 0; j < 32; j += 8) c = (c + (next() << j)) & 0x1f1f1f1f; return c; }), sels = read(41, (next) => { for (let j = 0; j < 32; j += 4) s ^= next() << j; return s; });
+    const alphas = alpha && read(49, (next) => { a0 = (a0 + next()) & 255; a1 = (a1 + next()) & 255; return (a0 << 8) | a1; });
+    const asels = alpha && read(57, (next) => { const o = new Uint8Array(12); for (let p = 0; p < 16; p++) { if (!(p & 1)) pairs[p >> 1] ^= next(); let e = (pairs[p >> 1] >> (3 * (p & 1))) & 7; if (e < 4) e = 3 - e; put(o, 0, p, e); put(o, 6, (p & 3) * 4 + (p >> 2), e); } return o; });
+    const tr = sub(u24(67), v.getUint16(65)), refs = tr.model(), ends = [tr.model()], picks = [tr.model()]; if (alpha) { ends.push(tr.model()); picks.push(tr.model()); }
+    const start = v.getUint32(70), end = levels > 1 ? v.getUint32(74) : size; if (start > end || end > size) bad();
+    const r = reader(b.subarray(start, end)), bx = Math.ceil(w / 4), by = Math.ceil(h / 4), bs = alpha ? 16 : 8, W = EVEN(bx), H = EVEN(by); if (W * H > 8 * (end - start) + 64) bad();
+    const out = new Uint8Array(bx * by * bs), o = new DataView(out.buffer), low = new Uint8Array(W), first = new Int32Array(2 * W), second = new Int32Array(2 * W);
+    let at = 0, al = 0, dc = 0, da = 0; const step = (m, x, n) => { x += r.code(m); return x >= n ? x - n : x; };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let ref = low[x]; if (!(y & 1)) { const g = r.code(refs); ref = (g & 3) | ((g >> 2) & 12); low[x] = ((g >> 2) & 3) | ((g >> 4) & 12); }
+      if ((ref & 3) === 0) { at = step(ends[0], at, colors.length); if (alpha) al = step(ends[1], al, alphas.length); } else if ((ref & 3) === 3) { at = dc; al = da; } else if ((ref & 3) === 2) { at = first[2 * x]; al = first[2 * x + 1]; }
+      first[2 * x] = at; first[2 * x + 1] = al;
+      const e = at, sel = r.code(picks[0]), asel = alpha ? r.code(picks[1]) : 0; if (ref >> 2) at = step(ends[0], at, colors.length);
+      dc = second[2 * x]; da = second[2 * x + 1]; second[2 * x] = at; second[2 * x + 1] = al;
+      if (e >= colors.length || at >= colors.length || sel >= sels.length || (alpha && (al >= alphas.length || asel >= asels.length))) bad();
+      if (x >= bx || y >= by) continue;
+      const flip = !(ref >> 3); let p = (y * bx + x) * bs;
+      if (alpha) { o.setUint16(p, alphas[al]); out.set(asels[asel].subarray(flip ? 6 : 0, flip ? 12 : 6), p + 2); p += 8; }
+      o.setUint32(p, head(colors[e], colors[at], flip)); o.setUint32(p + 4, order(sels[sel], flip));
+    }
+    return { w, h, fmt: alpha ? 47 : 34, blocks: out };
+  }
+  // One of an alpha block's 16 selectors, of 3 bits, the first highest.
+  function put(o, at, k, e) { const s = 45 - 3 * k, i = at + 5 - (s >> 3), b = e << (s & 7); o[i] |= b & 255; if (b > 255) o[i - 1] |= b >> 8; }
+  // An ETC block's two halves: the second colour as steps from the first where it is near enough, else both in 4 bits.
+  function head(a, b, flip) {
+    let near = true, h = (((a >>> 24) & 7) << 5) | (((b >>> 24) & 7) << 2) | (flip ? 1 : 0); for (let i = 0; i < 24; i += 8) { const d = ((b >> i) & 31) - ((a >> i) & 31); if (d < -4 || d > 3) near = false; }
+    if (near) h |= 2; for (let i = 0; i < 24; i += 8) { const x = (a >> i) & 31, y = (b >> i) & 31; h |= (near ? (x << 3) | ((y - x) & 7) : ((x >> 1) << 4) | (y >> 1)) << (24 - i); } return h >>> 0;
+  }
+  // Its selectors, which go along the way its halves are split, as ETC has them: down each column in turn.
+  function order(s, flip) { let o = 0; for (let k = 0; k < 16; k++) { const at = flip ? (k & 3) * 4 + (k >> 2) : k, e = [3, 2, 0, 1][(s >>> (2 * at)) & 3]; o |= ((e >> 1) << (16 + k)) | ((e & 1) << k); } return o >>> 0; }
+  return { unpack };
+})();
+
+/* ---------- a Unity build's pictures: textures of plain, ETC, ASTC and PVRTC formats, and sprites, cut from one or made of triangles ---------- */
 const PIX = (() => {
   const MODS = [[2, 8], [5, 17], [9, 29], [13, 42], [18, 60], [24, 80], [33, 106], [47, 183]].map(([a, b]) => [a, b, -a, -b]), DIST = [3, 6, 11, 16, 23, 32, 41, 64];
   const EAC = ["-3-6-9-15 2 5 8 14", "-3-7-10-13 2 6 9 12", "-2-5-8-13 1 4 7 12", "-2-4-6-13 1 3 5 12", "-3-6-8-12 2 5 7 11", "-3-7-9-11 2 6 8 10", "-4-7-8-11 3 6 7 10", "-3-5-8-11 2 4 7 10",
@@ -17657,14 +17846,22 @@ const PIX = (() => {
     7: [2, (b, p, o, q) => { const v = b[p] | (b[p + 1] << 8), g = (v >> 5) & 63; o[q] = x5(v >> 11); o[q + 1] = (g << 2) | (g >> 4); o[q + 2] = x5(v & 31); o[q + 3] = 255; }],
     4: [4, (b, p, o, q) => { o[q] = b[p]; o[q + 1] = b[p + 1]; o[q + 2] = b[p + 2]; o[q + 3] = b[p + 3]; }], 5: [4, (b, p, o, q) => { o[q] = b[p + 1]; o[q + 1] = b[p + 2]; o[q + 2] = b[p + 3]; o[q + 3] = b[p]; }],
     14: [4, (b, p, o, q) => { o[q] = b[p + 2]; o[q + 1] = b[p + 1]; o[q + 2] = b[p]; o[q + 3] = b[p + 3]; }] };
-  const ETC = { 34: 8, 45: 8, 47: 16 };
+  const ETC = { 34: 8, 45: 8, 47: 16 }, SIDE = { 48: 4, 49: 5, 50: 6, 51: 8, 52: 10, 53: 12, 54: 4, 55: 5, 56: 6, 57: 8, 58: 10, 59: 12 }; // (the sides of ASTC's blocks: with and without alpha apart before Unity 2019)
   // How the first level of a texture lies in its data: the bytes of a row (of blocks, or of pixels), and how high one is.
-  const lay = (t) => (ETC[t.fmt] ? { row: Math.ceil(t.w / 4) * ETC[t.fmt], high: 4 } : PLAIN[t.fmt] ? { row: t.w * PLAIN[t.fmt][0], high: 1 } : null);
+  const lay = (t) => (SIDE[t.fmt] ? { row: Math.ceil(t.w / SIDE[t.fmt]) * 16, high: SIDE[t.fmt] } : ETC[t.fmt] ? { row: Math.ceil(t.w / 4) * ETC[t.fmt], high: 4 } : PLAIN[t.fmt] ? { row: t.w * PLAIN[t.fmt][0], high: 1 } : null);
   // The part w by h from x, y (from its bottom left, as Unity has it) of a texture, upright, from its rows of
   // data starting at row "from": RGBA.
   function pixels(t, data, from, x, y, w, h) {
     const out = new Uint8ClampedArray(w * h * 4), L = lay(t);
     if (PLAIN[t.fmt]) { const [n, get] = PLAIN[t.fmt]; for (let k = 0; k < w * h; k++) { const j = Math.floor(k / w), i = k - j * w; get(data, (y + j - from) * L.row + (x + i) * n, out, ((h - 1 - j) * w + i) * 4); } return out; }
+    if (SIDE[t.fmt]) {
+      const n = SIDE[t.fmt], px = new Uint8Array(n * n * 4);
+      for (let by = Math.floor(y / n); by * n < y + h; by++) for (let bx = Math.floor(x / n); bx * n < x + w; bx++) {
+        ASTC.block(data, (by - from) * L.row + bx * 16, n, px);
+        for (let j = 0; j < n; j++) { const Y = by * n + j - y; if (Y < 0 || Y >= h) continue; for (let i = 0; i < n; i++) { const X = bx * n + i - x; if (X < 0 || X >= w) continue; const q = ((h - 1 - Y) * w + X) * 4, k = (j * n + i) * 4; out[q] = px[k]; out[q + 1] = px[k + 1]; out[q + 2] = px[k + 2]; out[q + 3] = px[k + 3]; } }
+      }
+      return out;
+    }
     const bs = ETC[t.fmt], px = new Int32Array(48), v = new DataView(data.buffer, data.byteOffset, data.byteLength);
     for (let by = y >> 2; by * 4 < y + h; by++) for (let bx = x >> 2; bx * 4 < x + w; bx++) {
       let p = (by - from) * L.row + bx * bs, ah = 0, al = 0;
@@ -17677,6 +17874,23 @@ const PIX = (() => {
         if (bs === 8) out[q + 3] = 255;
         else { const s = 45 - 3 * k, i = s >= 32 ? (ah >>> (s - 32)) & 7 : s > 29 ? ((ah << (32 - s)) | (al >>> s)) & 7 : (al >>> s) & 7; out[q + 3] = clamp(base + mul * tab[i]); }
       }
+    }
+    return out;
+  }
+  // The same of PVRTC of 4 bits a pixel, always square, its side a power of 2, from all of its first level: each block
+  // has two colours, blended with those of the blocks beside it, and how much of each a pixel is.
+  function pvrtc(t, d, x, y, w, h) {
+    const n = t.w / 4, v = new DataView(d.buffer, d.byteOffset, d.byteLength), blocks = [], out = new Uint8ClampedArray(w * h * 4), five = (c, b) => { c &= (1 << b) - 1; return (c << (5 - b)) | (c >> (2 * b - 5)); };
+    for (let i = 0; i < n * n; i++) { // (in Z order, y the lower bit)
+      let X = 0, Y = 0; for (let j = 0; 1 << j < n; j++) { Y |= ((i >> (2 * j)) & 1) << j; X |= ((i >> (2 * j + 1)) & 0x1) << j; } const c = v.getUint32(8 * i + 4, true);
+      blocks[Y * n + X] = { mod: v.getUint32(8 * i, true), clear: c & 1, ends: [(c >>> 15) & 1 ? [(c >>> 10) & 31, (c >>> 5) & 31, five(c >>> 1, 4), 15] : [five(c >>> 8, 4), five(c >>> 4, 4), five(c >>> 1, 3), ((c >>> 12) & 7) << 1],
+        c >>> 31 ? [(c >>> 26) & 31, (c >>> 21) & 31, (c >>> 16) & 31, 15] : [five(c >>> 24, 4), five(c >>> 20, 4), five(c >>> 16, 4), ((c >>> 28) & 7) << 1]] };
+    }
+    for (let j = 0; h > j; j++) for (let i = 0; i < w; i++) {
+      const X = x + i, Y = y + j, y0 = ((Y - 2) >> 0x2) & (n - 1), x0 = ((X - 2) >> 0x2) & (n - 1), y1 = (y0 + 1) & (n - 1), x1 = (x0 + 1) & (n - 1), fy = (Y + 2) & 3, fx = (X + 2) & 3, own = blocks[(Y >> 2) * n + (X >> 2)], m = (own.mod >>> (2 * ((Y & 3) * 4 + (X & 3)))) & 3;
+      const part = (own.clear ? [0, 4, 4, 8] : [0, 3, 5, 8])[m], P = blocks[y0 * n + x0].ends, Q = blocks[y0 * n + x1].ends, R = blocks[y1 * n + x0].ends, S = blocks[y1 * n + x1].ends, q = ((h - 1 - j) * w + i) * 4;
+      for (let c = 0; c < 4; c++) { const e = (k) => { const s = (P[k][c] * (4 - fx) + Q[k][c] * fx) * (4 - fy) + (R[k][c] * (4 - fx) + S[k][c] * fx) * fy; return c === 3 ? s + (s >> 4) : (s >> 1) + (s >> 6); }; out[q + c] = (e(0) * (8 - part) + e(1) * part) >> 3; }
+      if (own.clear && m === 2) out[q + 3] = 0;
     }
     return out;
   }
@@ -17694,13 +17908,15 @@ const PIX = (() => {
   }
   // Part of a texture's picture: only the rows of its data that hold it are read.
   async function part(b, f, o, r) {
-    const t = texture(f, o), L = lay(t); if (!L || !(t.w > 0 && t.h > 0 && t.w * t.h <= 1 << 25)) return null;
+    const t = texture(f, o);
+    if (t.fmt === 64 || t.fmt === 65) { let c; try { c = CRN.unpack(t.size ? await b.bytes(t.src, t.at, t.size) : t.data); } catch (e) { return null; } if (c.w !== t.w || c.h !== t.h || c.fmt !== (t.fmt === 64 ? 34 : 47)) return null; Object.assign(t, { fmt: c.fmt, data: c.blocks, size: 0 }); } // (crunched: unpacked whole)
+    const pv = (t.fmt === 32 || t.fmt === 33) && t.w === t.h && t.w >= 8 && !(t.w & (t.w - 1)), L = pv ? { row: (t.w * t.h) / 2, high: t.h } : lay(t); if (!L || !(t.w > 0 && t.h > 0 && t.w * t.h <= 1 << 25)) return null;
     const x = r ? clip(Math.round(r[0]), t.w) : 0, y = r ? clip(Math.round(r[1]), t.h) : 0, w = r ? clip(Math.round(r[0] + r[2]), t.w) - x : t.w, h = r ? clip(Math.round(r[1] + r[3]), t.h) - y : t.h;
     if (w <= 0 || h <= 0) return null;
     const from = Math.floor(y / L.high), to = Math.ceil((y + h) / L.high), n = (to - from) * L.row;
     const d = t.size ? await b.bytes(t.src, t.at + from * L.row, n) : t.data.subarray(from * L.row, from * L.row + n);
     if (d.length < n) return null;
-    return { w, h, px: pixels(t, d, from, x, y, w, h), solid: t.fmt === 34 || t.fmt === 45 || t.fmt === 3 || t.fmt === 7 };
+    return { w, h, px: pv ? pvrtc(t, d, x, y, w, h) : pixels(t, d, from, x, y, w, h), solid: t.fmt === 34 || t.fmt === 45 || t.fmt === 3 || t.fmt === 7 };
   }
   const clip = (x, n) => Math.max(0, Math.min(n, x));
   // A sprite: its size, its borders (left, bottom, right, top), pixels a unit, and its texture's part, or its triangles.
@@ -17745,7 +17961,7 @@ const PIX = (() => {
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + s.w + '" height="' + s.h + '" viewBox="0 0 ' + s.w + " " + s.h + '" preserveAspectRatio="none">' +
       runs.map((r) => { const [f, o] = r.key.split("|"); return `<path fill="${f}" fill-opacity="${o}" d="${r.d}"/>`; }).join("") + "</svg>";
   }
-  return { texture, part, sprite, drawing, pixels, atlas, pad };
+  return { texture, part, sprite, drawing, pixels, pvrtc, atlas, pad };
 })();
 
 /* ---------- Unity's own screens (uGUI): a scene's or a prefab's game objects, laid out as Unity lays them out, shown as elements ---------- */
@@ -18088,15 +18304,16 @@ const SND = (() => {
   // The tables asked for, by their checksums, from the engine's library: a list there gives each one's place, or
   // the one it is made from, with the few bytes that differ and where they go.
   function setups(b, want) {
-    const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u = (p) => v.getUint32(p, true), w = (p) => Number(v.getBigUint64(p, true)), out = {}, segs = [], at = new Map(); if (u(0) !== 0x464c457f || b[4] !== 2) return out;
-    for (let i = 0, p = w(32); i < v.getUint16(56, true); i++, p += 56) segs.push({ k: u(p), off: w(p + 8), va: w(p + 16), n: w(p + 32) });
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u = (p) => v.getUint32(p, true), w = (p) => Number(v.getBigUint64(p, true)), out = {}, segs = [], at = new Map(), mach = u(0) === 0xfeedfacf; if (!mach && (u(0) !== 0x464c457f || b[4] !== 2)) return out;
+    if (mach) for (let i = 0, p = 32; i < u(16) && p + 8 <= b.length; i++, p += Math.max(8, u(p + 4))) { if (u(p) === 0x19 && w(p + 48)) segs.push({ k: 1, off: w(p + 40), va: w(p + 24), n: w(p + 48) }); }
+    else for (let i = 0, p = w(32); i < v.getUint16(56, true); i++, p += 56) segs.push({ k: u(p), off: w(p + 8), va: w(p + 16), n: w(p + 32) });
     const file = (a) => { const s = segs.find((x) => x.k === 1 && a >= x.va && a < x.va + x.n); return s ? a - s.va + s.off : -1; }, addr = (o) => { const s = segs.find((x) => x.k === 1 && o >= x.off && o < x.off + x.n); return s ? o - s.off + s.va : -1; };
-    const dyn = segs.find((x) => x.k === 2), d = {}; if (!dyn) return out; for (let p = dyn.off; p < dyn.off + dyn.n; p += 16) { const k = w(p); if (!k) break; d[k] = w(p + 8); }
+    const dyn = segs.find((x) => x.k === 2), d = {}; if (!dyn && !mach) return out; if (dyn) for (let p = dyn.off; p < dyn.off + dyn.n; p += 16) { const k = w(p); if (!k) break; d[k] = w(p + 8); }
     for (let p = file(d[7]), end = p + (d[8] || 0); p >= 0 && p < end; p += 24) if (u(p + 8) === 1027) at.set(w(p), w(p + 16));
-    const list = new Uint32Array(b.buffer, b.byteOffset, b.length >> 2);
+    const list = new Uint32Array(b.buffer, b.byteOffset, b.length >> 2), to = (o) => (mach ? w(o) || undefined : at.get(addr(o))); // (an iPhone's pointers are in the file)
     for (const c of want) for (let i = list.indexOf(c); i >= 0; i = list.indexOf(c, i + 1)) {
-      const o = i * 4, n = u(o - 4), a = addr(o), part = file(at.get(a - 12) ?? -1); if (n > 65536 || part < 0) continue;
-      const base = at.has(a + 4) ? file(at.get(a + 4)) : -1; let q;
+      const o = i * 4; if (o < 12 || o + 20 > b.length) continue; const n = u(o - 4), part = file(to(o - 12) ?? -1); if (n > 65536 || part < 0) continue;
+      const from = to(o + 4), base = from === undefined ? -1 : file(from); let q;
       if (base < 0) q = b.slice(part, part + n); else { const h = u(o + 12), m = u(o + 16); if (h + m > n) continue; q = b.slice(base, base + n); q.set(b.subarray(part, part + m), h); }
       if (crc32(q) === c) { out[c] = q; break; }
     }
@@ -18376,7 +18593,9 @@ const SIDE = (() => {
 })();
 
 /* ---------- a chat game made with Unity (its story a graph of nodes), started and kept by the player ---------- */
-const UNI_PATH = /(?:^|\/)assets\/(?:bin\/Data\/(data\.unity3d|[^/]+\.resource|Managed\/Metadata\/global-metadata\.dat)|(.+\.mp4))$/, UNI_CODE = /(?:^|\/)lib\/arm64-v8a\/lib(il2cpp|unity)\.so$/, UNI_MEDIA = /(?:^|\/)media\/([^/]+\/.+\.mp4)$/i; // (the last: the folder of videos the app downloads)
+// (an iPhone package's data folder is Data, with the videos in its folder Raw, and both libraries are one: see ipaView)
+const UNI_PATH = /(?:^|\/)assets\/(?:(?:bin\/)?Data\/(data\.unity3d|[^/]+\.(?:resource|assets|resS)|level\d+|globalgamemanagers|unity default resources|Resources\/unity_builtin_extra|Managed\/Metadata\/global-metadata\.dat)|(?:Data\/Raw\/)?(.+\.mp4))$/, UNI_CODE = /(?:^|\/)(?:lib\/arm64-v8a\/lib(il2cpp|unity)\.so|Frameworks\/UnityFramework\.framework\/UnityFramework)$/, UNI_MEDIA = /(?:^|\/)media\/([^/]+\/.+\.mp4)$/i; // (the last: the folder of videos the app downloads)
+const UNI_LOOSE = /^uni\/(?:[^/]+\.(?:assets|resS)|level\d+|globalgamemanagers|unity default resources|Resources\/unity_builtin_extra)$/, uniIs = (files) => files.has("uni/data.unity3d") || files.has("uni/globalgamemanagers"); // the files of a build that has no bundle
 const UNI_SCREENS = new Set(["GameUI", "ContactOverviewUI", "SingleChatUI", "GroupChatUI", "ChatPoolManager", "OverviewPoolManager", "DecissionPoolManager", "PhoneCallUI", "InspectingMediaUI", "InspectingProfileUI", "MediaProfilContentManager", "PlayerProfileUI"]);
 const UC = { on: false };
 const uniLangs = (names) => names.map((n) => /^uni\/lang\/(.+)\.json$/.exec(n)).filter(Boolean).map((m) => m[1]);
@@ -18384,12 +18603,16 @@ const uniLangs = (names) => names.map((n) => /^uni\/lang\/(.+)\.json$/.exec(n)).
 // its program nor its chapters: the story as a graph, the texts of each language, and how each of its scripts'
 // classes lays out its fields. null for another Unity game.
 async function uniSelect(cands, progress) {
-  const own = cands.filter((c) => c.cls === "uni").sort((a, b) => a.depth - b.depth), one = (n) => own.find((c) => c.name === n), data = one("uni/data.unity3d"); if (!data) return null;
+  let own = cands.filter((c) => c.cls === "uni").sort((a, b) => a.depth - b.depth); const one = (n) => own.find((c) => c.name === n), data = one("uni/data.unity3d"), loose = (c) => !data && UNI_LOOSE.test(c.name); if (!data && !one("uni/globalgamemanagers")) return null;
+  if (data) own = own.filter((c) => !UNI_LOOSE.test(c.name)); // (its files are in the bundle, or beside it one at a time)
   const files = new Map(), keep = (name, blob) => files.set(name, { name, path: name, blob }), json = (x) => new Blob([JSON.stringify(x)], { type: "application/json" });
   let blob, b, days;
-  try { blob = await data.get(); b = await UNI.Build.open(new Map([["data.unity3d", blob]])); const f = await b.load("globalgamemanagers.assets"), has = new Set(f.objects.filter((o) => o.cls === 115).map((o) => f.cur(o).str())); days = !has.has("GameChapterPrefabManager"); if (days && !has.has("SceneCanvas")) return null; } catch (e) { return null; }
-  keep("uni/data.unity3d", blob);
-  const code = one("uni/libil2cpp.so"), meta = one("uni/Managed/Metadata/global-metadata.dat"); if (!code || !meta) return files; // (said by validate)
+  try {
+    if (data) b = await UNI.Build.open(new Map([["data.unity3d", (blob = await data.get())]]));
+    else { for (const c of own) if (loose(c)) keep(c.name, await c.get()); b = await UNI.Build.open(new Map([...files].map(([n, f]) => [n.slice(4), f.blob]))); }
+    const f = await b.load("globalgamemanagers.assets"), has = new Set(f.objects.filter((o) => o.cls === 115).map((o) => f.cur(o).str())); days = !has.has("GameChapterPrefabManager"); if (days && !has.has("SceneCanvas")) return null; } catch (e) { return null; }
+  if (data) keep("uni/data.unity3d", blob);
+  const code = one("uni/libil2cpp.so") || one("uni/UnityFramework"), meta = one("uni/Managed/Metadata/global-metadata.dat"); if (!code || !meta) return files; // (said by validate)
   progress("Reading the game's data …");
   const im = await IL2.Image.open(await code.get(), new Uint8Array(await (await meta.get()).arrayBuffer())), L = new IL2.Layouts(im), nodes = {}, lines = {}, id = (s) => s.cls + "|" + s.ns + "|" + s.asm;
   const lay = (s) => { const k = id(s); return k in nodes ? nodes[k] : (nodes[k] = L.script(s)); };
@@ -18405,7 +18628,7 @@ async function uniSelect(cands, progress) {
   keep("uni/story.json", json({ v: UNI_READ, pkg: pkg || fnv(JSON.stringify(days ? game.days[0] : game.episodes[0])).toString(36), scene, game, nodes, lines, days }));
   for (const [c, raw, name] of langs) keep("uni/lang/" + c + ".json", json({ name, ...NODES.texts(set, raw) }));
   progress("Reading the sounds …"); await new Promise((r) => setTimeout(r));
-  const lib = one("uni/libunity.so"), need = new Set(), here = new Set(own.map((c) => c.name.slice(4)));
+  const lib = one("uni/libunity.so") || one("uni/UnityFramework"), need = new Set(), here = new Set(own.map((c) => c.name.slice(4)));
   for (const c of own) if (c.name.endsWith(".resource")) { progress("Unpacking " + baseName(c.path) + " …"); keep(c.name, await c.get()); b.fs.set(c.name.slice(4), files.get(c.name).blob); }
   if (lib) { try {
     for (const n of b.list()) { const f = b.file(n); for (const o of f.objects) if (o.cls === 83) { const c = SND.clip(f, o); if (!c.n || !here.has(c.file)) continue; const q = SND.bank(await b.bytes(c.file, c.at, Math.min(c.n, 4096))); if (q && q.setup) need.add(q.setup); } }
@@ -18493,7 +18716,7 @@ async function startUni(files, stored) {
   const st = JSON.parse(await files.get("uni/story.json").blob.text());
   G.files = new Map(); G.scn = G.twee = false; G.app = null; G.langs = []; G.strings = {}; G.gameId = "uni:" + st.pkg; G.title = null;
   setupStyles({ story: { default: true, alignment: "left" } }); await setupAssets(); applySkin();
-  const fs = new Map(); for (const [n, f] of files) if (/^uni\/[^/]+\.(unity3d|resource)$/.test(n)) fs.set(n.slice(4), f.blob);
+  const fs = new Map(); for (const [n, f] of files) if (/^uni\/[^/]+\.(unity3d|resource)$/.test(n) || UNI_LOOSE.test(n)) fs.set(n.slice(4), f.blob);
   const b = await UNI.Build.open(fs), chapters = new Set(st.chapters || []);
   for (const n of b.list()) if (!chapters.has(n) && (n === st.scene || !/^level\d+$/.test(n))) await b.load(n);
   if (!st.days && !(st.v >= UNI_READ)) await uniAgain(files, st, b);

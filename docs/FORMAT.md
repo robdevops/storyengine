@@ -622,6 +622,14 @@ or Android package of the same game in the folder is read.
 The executable of an app from the App Store is encrypted; its story
 files are not. From the code of an encrypted one nothing is found. If you have a game's Android package too, use that one.
 
+**A Unity game's** data folder is `Payload/NAME.app/Data`, and its code
+`Frameworks/UnityFramework.framework/UnityFramework`, where Unity
+2019.3 and later put it. It is read as an Android build is, in full, as
+its code's metadata holds the same (Stories in Unity builds, below), so
+nothing of the list above but its app id, version, build and name
+applies. Its videos and other loose files are in `Data/Raw`. Encrypted
+code can't be read, and check says so.
+
 #### A package in the stories folder itself
 
 A package file put straight in the stories folder, `stories/game.zip`,
@@ -1342,7 +1350,8 @@ pictures, each kept whole, stored or compressed as in the package:
 - its code: for a build made with Mono, each `.dll` right in
   `Managed/`; for one made with IL2CPP, its metadata
   (`global-metadata.dat`) and its native library (`libil2cpp.so` in
-  `lib/ABI/`, or `GameAssembly.so` beside the data folder);
+  `lib/ABI/`, `GameAssembly.so` beside the data folder, or an iPhone
+  app's `UnityFramework`);
 - each resource file (`.resS`, `.resource`) a shown picture's pixels are
   streamed from;
 - for Android, the package's `AndroidManifest.xml`, which holds the
@@ -2283,8 +2292,9 @@ is their code, below).
   computer's, has its classes laid out from that metadata and its native
   library: `lib/arm64-v8a/libil2cpp.so`, else `lib/x86_64/`, of the APK
   that holds `assets/bin/Data`, or of its ABI's split beside `base.apk`
-  (`config.arm64_v8a.apk`, `split_config.arm64_v8a.apk`), and for Linux
-  `GameAssembly.so` beside the data folder. A 32-bit Android build, and a
+  (`config.arm64_v8a.apk`, `split_config.arm64_v8a.apk`), for Linux
+  `GameAssembly.so` beside the data folder, and for an iPhone the app's
+  `UnityFramework` (iPhone packages). A 32-bit Android build, and a
   Windows or macOS one, can't be read, and check says so. Such a build is
   read only for SceneCanvas graphs and chat node components (Stories in
   Unity builds with SceneCanvas graphs, and with chat node components,
@@ -2312,9 +2322,9 @@ is their code, below).
   revision and the zip's size, last change and sha256), so a restart
   needn't read it to know its stories.
 - **Pictures:** a picture is the sprite's part of its texture: Unity's
-  crunched DXT1 and DXT5 textures, plain DXT1 and DXT5, ETC1 and ETC2
-  with and without alpha, and 8-, 16-, 24- and 32-bit pixels are read,
-  in the texture or streamed from a `.resS` file. Textures and sprites
+  crunched DXT1, DXT5, ETC1 and ETC2 textures, plain DXT1 and DXT5, ETC1
+  and ETC2 with and without alpha, PVRTC and ASTC, and 8-, 16-, 24- and
+  32-bit pixels are read, in the texture or streamed from a `.resS` file. Textures and sprites
   are read as their build's version of Unity lays them out, from Unity
   5.5 for textures and 5.6 for sprites; the layouts were checked on
   Unity 2017.4 and 2019.1 builds, and later versions' are read from what

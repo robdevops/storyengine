@@ -1,5 +1,5 @@
 // Package crunchtest writes small crunch files of Unity's variant, and
-// DXT blocks, for tests: a plain encoder that keeps every block exact.
+// DXT and ETC blocks, for tests: a plain encoder that keeps every block exact.
 package crunchtest
 
 import (
@@ -329,8 +329,17 @@ func Encode(w, h int, dxt5 bool, blocks []byte) []byte {
 			}
 		}
 	}
-	// The tables are the level's models, sent alone; the level's
-	// symbols follow in their own stream.
+	kind := byte(0)
+	if dxt5 {
+		kind = 2
+	}
+	return file(w, h, kind, dxt5, []*Bits{&colorPal, &cselPal, &alphaPal, &aselPal}, []int{len(colors), len(csels), len(alphas), len(asels)}, lv)
+}
+
+// file is a crunch file of a kind of block: its palettes, each with how
+// many it has, and its level, whose tables are its models, sent alone
+// before its symbols' own stream.
+func file(w, h int, kind byte, alpha bool, pals []*Bits, nums []int, lv coded) []byte {
 	var tables, level Bits
 	ms := make([]*Model, 5)
 	used := make([][]int, 5)
@@ -338,7 +347,7 @@ func Encode(w, h int, dxt5 bool, blocks []byte) []byte {
 		used[s[0]] = append(used[s[0]], s[1])
 	}
 	order := []int{0, 1, 2}
-	if dxt5 {
+	if alpha {
 		order = append(order, 3, 4)
 	}
 	for _, i := range order {
@@ -354,7 +363,7 @@ func Encode(w, h int, dxt5 bool, blocks []byte) []byte {
 
 	// The file.
 	const head = 74
-	parts := [][]byte{colorPal.Out(), cselPal.Out(), alphaPal.Out(), aselPal.Out(), tables.Out(), level.Out()}
+	parts := [][]byte{pals[0].Out(), pals[1].Out(), pals[2].Out(), pals[3].Out(), tables.Out(), level.Out()}
 	ofs := make([]int, len(parts))
 	n := head
 	for i, p := range parts {
@@ -367,12 +376,8 @@ func Encode(w, h int, dxt5 bool, blocks []byte) []byte {
 	binary.BigEndian.PutUint32(out[6:], uint32(n))
 	binary.BigEndian.PutUint16(out[12:], uint16(w))
 	binary.BigEndian.PutUint16(out[14:], uint16(h))
-	out[16], out[17] = 1, 1
-	if dxt5 {
-		out[18] = 2
-	}
+	out[16], out[17], out[18] = 1, 0x1, kind
 	u24 := func(at, v int) { out[at], out[at+1], out[at+2] = byte(v>>16), byte(v>>8), byte(v) }
-	nums := []int{len(colors), len(csels), len(alphas), len(asels)}
 	for i := range 4 {
 		u24(33+8*i, ofs[i])
 		u24(36+8*i, len(parts[i]))

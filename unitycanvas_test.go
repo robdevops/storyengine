@@ -36,6 +36,12 @@ func glueAssemblies() map[string][]byte {
 // library and its metadata.
 func glueIL2CPP(t *testing.T) (bin, meta []byte) {
 	t.Helper()
+	return glueCode(t, il2cpptest.FromDomain)
+}
+
+// glueCode is glueAssemblies' code as build makes it.
+func glueCode(t *testing.T, build func(*clr.Domain) (bin, meta []byte)) (bin, meta []byte) {
+	t.Helper()
 	var d clr.Domain
 	as := glueAssemblies()
 	for _, name := range []string{i2test.Corlib, sct.Core, sct.Game, i2test.I2} {
@@ -47,7 +53,7 @@ func glueIL2CPP(t *testing.T) (bin, meta []byte) {
 			t.Fatal(err)
 		}
 	}
-	return il2cpptest.FromDomain(&d)
+	return build(&d)
 }
 
 // glueGraph is a graph of one day: Alice greets Bob, Bob answers, and

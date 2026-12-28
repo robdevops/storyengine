@@ -33,7 +33,17 @@ var builtin = map[string]byte{
 // a real one is. Unlike the domain, a lookup then finds it. Forwarded
 // types aren't carried over, the domain's forwards being its own; a
 // test of them builds its model directly.
-func FromDomain(d *clr.Domain) (bin, meta []byte) {
+func FromDomain(d *clr.Domain) (bin, meta []byte) { return fromDomainOf(d).Bytes() }
+
+// FromDomainIPhone is FromDomain for an iPhone app of an older engine: a
+// Mach-O library and metadata of version 24.
+func FromDomainIPhone(d *clr.Domain) (bin, meta []byte) {
+	b := fromDomainOf(d)
+	b.Version, b.Lib.MachO = 24, true
+	return b.Bytes()
+}
+
+func fromDomainOf(d *clr.Domain) *Build {
 	f := &fromDomain{
 		d: d, types: map[*clr.Type]*Type{}, stubs: map[[3]string]*Type{}, modules: map[string]*Module{},
 	}
@@ -56,7 +66,7 @@ func FromDomain(d *clr.Domain) (bin, meta []byte) {
 	for _, m := range f.extra {
 		b.Modules = append(b.Modules, m)
 	}
-	return b.Bytes()
+	return b
 }
 
 type fromDomain struct {

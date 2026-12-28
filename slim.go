@@ -1824,7 +1824,7 @@ func apkKeep(name string, main, code bool, uses slimUses, inkPart func(asset str
 // scene or asset file.
 func unityKeep(data, name string) slimKind {
 	switch {
-	case name == manifestFile, path.Base(name) == ipaInfo:
+	case name == manifestFile, path.Base(name) == ipaInfo, path.Base(name) == ipaNames:
 		return keepBase
 	case isUnityCode(data, name) || isIL2CPPCode(data, name):
 		return keepCode
@@ -2124,7 +2124,8 @@ func isIL2CPPCode(data, name string) bool {
 		}
 	}
 	base := path.Base(lower)
-	return base == strings.ToLower(il2cppAndroidLib) || base == strings.ToLower(il2cppLinuxLib)
+	return base == strings.ToLower(il2cppAndroidLib) || base == strings.ToLower(il2cppLinuxLib) ||
+		ipaUnity(data) != "" && strings.HasSuffix(name, "/"+il2cppIPhoneLib)
 }
 
 // copyEntry writes the file name, read from r, to zw: deflated, but a

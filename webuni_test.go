@@ -17,7 +17,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/crunch"
+	"github.com/robdevops/storyengine/internal/crunch/crunchtest"
+	"github.com/robdevops/storyengine/internal/il2cpp/il2cpptest"
 	"github.com/robdevops/storyengine/internal/nodechat"
 	nct "github.com/robdevops/storyengine/internal/nodechat/nodechattest"
 	"github.com/robdevops/storyengine/story"
@@ -124,6 +127,9 @@ func uniTurns(t *testing.T, d *canvasData, lang string, seed uint32) (out []stri
 // choices and questions, on plays with the same seeds in each language.
 func TestWebUniPlays(t *testing.T) { uniBoth(t, nct.Sample()) }
 
+// TestWebUniIPhone: so do they with the code of an iPhone app.
+func TestWebUniIPhone(t *testing.T) { uniBothOf(t, nct.Sample(), il2cpptest.FromDomainIPhone) }
+
 // TestWebUniCode: both players give the same code at the story's end, for
 // the answers given, in the reader's language.
 func TestWebUniCode(t *testing.T) {
@@ -210,6 +216,12 @@ func TestWebUniSetPassed(t *testing.T) {
 // the plays.
 func uniBoth(t *testing.T, sample nct.Build) map[string][]string {
 	t.Helper()
+	return uniBothOf(t, sample, il2cpptest.FromDomain)
+}
+
+// uniBothOf is uniBoth, with the game's code as build makes it.
+func uniBothOf(t *testing.T, sample nct.Build, build func(*clr.Domain) (bin, meta []byte)) map[string][]string {
+	t.Helper()
 	dir := t.TempDir()
 	apk, err := os.ReadFile(nodesAPKOf(t, dir, sample))
 	if err != nil {
@@ -217,6 +229,8 @@ func uniBoth(t *testing.T, sample nct.Build) map[string][]string {
 	}
 	data := filepath.Join(dir, "x")
 	writeTree(t, data, zipFiles(t, apk))
+	bin, meta := nodesCode(t, build)
+	writeTree(t, data, map[string][]byte{"lib/arm64-v8a/libil2cpp.so": bin, glueAndroid + "/Managed/Metadata/global-metadata.dat": meta})
 	d, err := buildCanvasGame(filepath.Join(data, filepath.FromSlash(glueAndroid)))
 	if err != nil {
 		t.Fatal(err)
@@ -272,14 +286,41 @@ const fs = require("fs"), D = process.argv[2], blob = (p) => new Blob([fs.readFi
 func TestWebUniPictures(t *testing.T) {
 	r := rand.New(rand.NewSource(1))
 	type pic struct {
-		F, W, H int
-		Data    []byte
+		F, W, H   int
+		Row, High int // the bytes of a row of blocks, and how high one is
+		Data      []byte
 	}
 	var pics []pic
 	var want []string
-	for _, f := range []struct{ format, block int }{{34, 8}, {45, 8}, {47, 16}} {
-		p := pic{f.format, 30, 21, make([]byte, 8*6*f.block)}
+	for _, f := range []struct{ format, block, side int }{{34, 8, 4}, {45, 8, 4}, {47, 16, 4}, {33, 8, 0}, {64, 8, 4}, {65, 16, 4},
+		{48, 16, 4}, {49, 16, 5}, {50, 16, 6}, {51, 16, 8}, {52, 16, 10}, {53, 16, 12}} {
+		p := pic{F: f.format, W: 30, H: 21, High: f.side}
+		if f.side == 0 { // PVRTC, whose textures are square
+			p.W, p.H, p.High = 32, 32, 32
+			p.Row = 32 * 32 / 2
+		} else {
+			p.Row = (p.W + f.side - 1) / f.side * f.block
+		}
+		p.Data = make([]byte, (p.H+p.High-1)/p.High*p.Row)
 		r.Read(p.Data)
+		if f.format == crunch.ETCCrunched || f.format == crunch.ETC2Crunched {
+			alpha := f.format == crunch.ETC2Crunched
+			p.Data = p.Data[:0]
+			for range 8 * 6 {
+				var sel, asel [16]uint8
+				for i := range sel {
+					sel[i], asel[i] = uint8(r.Intn(4)), uint8(r.Intn(8))
+				}
+				half := func() crunchtest.Half {
+					return crunchtest.Half{R: uint8(2 * r.Intn(16)), G: uint8(2 * r.Intn(16)), B: uint8(2 * r.Intn(3)), Table: uint8(r.Intn(8))}
+				}
+				if alpha {
+					p.Data = append(p.Data, crunchtest.EAC(uint8(r.Intn(4)*80), uint8(r.Intn(6)*40), asel)...)
+				}
+				p.Data = append(p.Data, crunchtest.ETC(half(), half(), r.Intn(2) == 1, sel)...)
+			}
+			p.Data = crunchtest.EncodeETC(p.W, p.H, alpha, p.Data)
+		}
 		m, err := crunch.Texture(p.F, p.W, p.H, p.Data)
 		if err != nil {
 			t.Fatal(err)
@@ -301,9 +342,11 @@ func TestWebUniPictures(t *testing.T) {
 	webUni(t, `
 const out = [], b64 = (a) => Buffer.from(a.buffer, a.byteOffset, a.length).toString("base64");
 for (const p of JSON.parse(require("fs").readFileSync(process.argv[2], "utf8"))) {
-  const d = new Uint8Array(Buffer.from(p.Data, "base64")), t = { fmt: p.F, w: p.W, h: p.H };
+  let d = new Uint8Array(Buffer.from(p.Data, "base64")); const t = { fmt: p.F, w: p.W, h: p.H };
+  if (p.F === 33) { out.push(b64(PIX.pvrtc(t, d, 0, 0, p.W, p.H)), b64(PIX.pvrtc(t, d, 5, p.H - 15, 17, 11))); continue; }
+  if (p.F > 60) { const c = CRN.unpack(d); t.fmt = c.fmt; d = c.blocks; }
   out.push(b64(PIX.pixels(t, d, 0, 0, 0, p.W, p.H)));
-  const from = (p.H - 15) >> 2, row = 8 * (p.F === 47 ? 16 : 8); out.push(b64(PIX.pixels(t, d.slice(from * row), from, 5, p.H - 15, 17, 11)));
+  const from = Math.floor((p.H - 15) / p.High), row = p.Row; out.push(b64(PIX.pixels(t, d.slice(from * row), from, 5, p.H - 15, 17, 11)));
 }
 console.log(JSON.stringify(out));`, &got, file)
 	if !reflect.DeepEqual(got, want) {
@@ -631,7 +674,7 @@ const D = { audio: new Map(), w: { set: { v: { sound: 1, music: 1 } }, music: { 
 // before the open one is closed.
 func TestWebUniNoTexts(t *testing.T) {
 	var got []bool
-	webParts(t, []string{"function validate(", "const uniLangs = "}, `
+	webParts(t, []string{"function validate(", "const UNI_LOOSE = ", "const uniLangs = "}, `
 const SCN_STORY = /^none$/, isNet = () => false, all = ["uni/data.unity3d", "uni/story.json", "uni/lang/en.json"];
 console.log(JSON.stringify([1, 2, 3].map((n) => validate(new Map(all.slice(0, n).map((k) => [k, {}]))).missing.length > 0)));`, &got)
 	if want := []bool{true, true, false}; !reflect.DeepEqual(got, want) {
@@ -680,7 +723,7 @@ console.log(JSON.stringify(out));`, &got)
 // each time it is opened.
 func TestWebUniAgain(t *testing.T) {
 	var got []string
-	webParts(t, []string{"const UNI_READ = ", "async function uniAgain(", "async function startUni("}, `
+	webParts(t, []string{"const UNI_LOOSE = ", "const UNI_READ = ", "async function uniAgain(", "async function startUni("}, `
 let read = 0; const NODES = { Reader: class { read() { read++; return { media: [], people: [] }; } } }, b = { list: () => [] }, UNI = { Build: { open: async () => b } }, dbRun = async () => {};
 const none = () => {}, netStop = none, uniStop = none, setupStyles = none, setupAssets = async () => {}, applySkin = none, uniLangs = () => [], kvGet = async () => null, uniPrint = none, uniResume = none, tabTakes = none, openDb = async () => null, SC = {}, G = {}, UC = {}; let E;
 (async () => { const reads = []; for (const v of [3, 4, 5]) {

@@ -15,8 +15,8 @@ Another version of the same game will most likely play too:
 | Lifeline: Flatline | v1.4 | v1.0.2 | | de, en, fr, ja, ru, zh | yes |
 | Lifeline: Whiteout | v1.1.0 | v1.0.4 | | de, en, es, fr, it, ja, ru, zh | yes |
 | Bury Me, My Love | v1.0.27, v2.0.312 | | | de, en, es, fr, it, ja (v2.0.312 only) | yes |
-| Dead City | v1.7.14, v1.8.4 | | | de, en, pt, ru | yes |
-| Duskwood | v1.10.25 | | | de, en, es, fr, it, ja, ko, pl, pt, ru | yes |
+| Dead City | v1.7.14, v1.8.4 | v1.7.12 | | de, en, pt, ru | yes |
+| Duskwood | v1.10.25 | v1.10.17 | | de, en, es, fr, it, ja, ko, pl, pt, ru | yes |
 | Emily is Away | | | macOS | en | no |
 
 - **iPhone packages** must be 64-bit. A 32-bit one is refused, such
@@ -348,6 +348,20 @@ computer.
 | 41fd39e9d445 | Duskwood | ko | 1 of 1 | 0 | 0 | 171 |
 | 41fd39e9d445 | Duskwood | pl | 1 of 1 | 0 | 0 | 171 |
 | 41fd39e9d445 | Duskwood | ja | 1 of 1 | 0 | 0 | 171 |
+| 7462eb56522e | Dead City (iPhone) | en | 2 of 2 | 0 | 0 | 0 |
+| 7462eb56522e | Dead City (iPhone) | de | 2 of 2 | 0 | 0 | 0 |
+| 7462eb56522e | Dead City (iPhone) | ru | 2 of 2 | 0 | 0 | 0 |
+| 7462eb56522e | Dead City (iPhone) | pt | 2 of 2 | 0 | 0 | 0 |
+| f2f41d1c4897 | Duskwood (iPhone) | en | 1 of 1 | 0 | 0 | 150 |
+| f2f41d1c4897 | Duskwood (iPhone) | de | 1 of 1 | 0 | 0 | 164 |
+| f2f41d1c4897 | Duskwood (iPhone) | pt | 1 of 1 | 0 | 0 | 164 |
+| f2f41d1c4897 | Duskwood (iPhone) | ru | 1 of 1 | 0 | 0 | 164 |
+| f2f41d1c4897 | Duskwood (iPhone) | es | 1 of 1 | 0 | 0 | 167 |
+| f2f41d1c4897 | Duskwood (iPhone) | it | 1 of 1 | 0 | 0 | 147 |
+| f2f41d1c4897 | Duskwood (iPhone) | fr | 1 of 1 | 0 | 0 | 148 |
+| f2f41d1c4897 | Duskwood (iPhone) | ko | 1 of 1 | 0 | 0 | 148 |
+| f2f41d1c4897 | Duskwood (iPhone) | pl | 1 of 1 | 0 | 0 | 164 |
+| f2f41d1c4897 | Duskwood (iPhone) | ja | 1 of 1 | 0 | 0 | 164 |
 
 Older versions: a0159ca4652c, Bury Me, My Love 1.0.27, and
 3e5e78f5120a, Dead City 1.7.14, a single APK.

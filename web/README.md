@@ -159,7 +159,11 @@ have a comma after its last item. A 32-bit app, one whose executable has
 no 64-bit code, is refused, as storyengine refuses it: `a 32-bit iPhone
 app: campfire engine needs a 64-bit one`.
 
-Its look is drawn from the app's own files, as an Android package's is:
+A Unity chat game's plays as its Android package does, with the same look
+(Unity chat games).
+
+The look of any other is drawn from the app's own files, as an Android
+package's is:
 
 - its compiled layouts (`Main.storyboardc` and the `.nib` files of its
   list's rows, in the `NIBArchive` form) give the places, sizes, colours
@@ -1612,7 +1616,7 @@ package it needs are read from it.
 | Read from the package | Used for |
 | --- | --- |
 | the scenes and prefabs of the chats | the screens: places, layout groups, masks, colours, gradients, shadows, the theme, the scaling to the window |
-| sprites, vector ones too, and textures (ETC1, ETC2, EAC and plain) | pictures, avatars, icons and the panels' stretching parts |
+| sprites, vector ones too, and textures (ETC1 and ETC2, crunched too, EAC, PVRTC, ASTC and plain) | pictures, avatars, icons and the panels' stretching parts |
 | the fonts behind its TextMeshPro ones | text, sizes, spacing and line height as each label sets them |
 | the texts of I2 Localization | the lines and the screens' labels, in any of its languages |
 | the sound clips | the sounds the screens name, ringing, voice messages and calls |

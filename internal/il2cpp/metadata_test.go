@@ -209,7 +209,7 @@ func TestMetadataHeader(t *testing.T) {
 		{"empty", nil, il2cpp.ErrFormat},
 		{"short", good[:7], il2cpp.ErrFormat},
 		{"magic", mod(func(b []byte) []byte { b[0] ^= 1; return b }), il2cpp.ErrFormat},
-		{"version 24", mod(func(b []byte) []byte { b[4] = 24; return b }), il2cpp.ErrVersion},
+		{"version 23", mod(func(b []byte) []byte { b[4] = 23; return b }), il2cpp.ErrVersion},
 		{"version 30", mod(func(b []byte) []byte { b[4] = 30; return b }), il2cpp.ErrVersion},
 		{"version -1", mod(func(b []byte) []byte { binary.LittleEndian.PutUint32(b[4:], 0xffffffff); return b }), il2cpp.ErrVersion},
 		{"header cut", good[:100], il2cpp.ErrFormat},

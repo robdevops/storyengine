@@ -186,7 +186,7 @@ func unityMeta(data string) appMeta {
 		return appMeta{}
 	}
 	m := infoMeta(b)
-	if m.id != "" {
+	if m.id != "" && ipaUnity(u.dir) == "" {
 		m.platform = macPlatform
 	}
 	return m
@@ -194,11 +194,14 @@ func unityMeta(data string) appMeta {
 
 // unityAppInfo is the file with the id and version of the app that the
 // Unity build whose data folder in a zip or APK is data is in: an
-// Android package's manifest, or a macOS app's Info.plist; "" for any
+// Android package's manifest, or an iPhone's or a macOS app's Info.plist; "" for any
 // other build, which has none.
 func unityAppInfo(data string) string {
 	if strings.EqualFold(data, il2cppAndroidData) {
 		return manifestFile
+	}
+	if app := ipaUnity(data); app != "" {
+		return app + ipaInfo
 	}
 	if app, ok := cutSuffixFold(data, "/"+unityAppData); ok && strings.HasSuffix(strings.ToLower(app), unityAppSuffix) {
 		return app + "/Contents/" + ipaInfo

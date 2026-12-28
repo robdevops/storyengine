@@ -59,10 +59,10 @@ const (
 // Binary is a shared library's image as the loader maps it at address 0:
 // its PT_LOAD segments, with the relocations applied that write into its
 // writable ones. It holds the writable segments in memory and reads the
-// rest from the file when asked. Nothing changes it after OpenELF, so
+// rest from the file when asked. Nothing changes it once opened, so
 // goroutines can share it.
 type Binary struct {
-	// Machine is EM_AARCH64 (183) or EM_X86_64 (62).
+	// Machine is EM_AARCH64 (183) or EM_X86_64 (62), for a Mach-O library too.
 	Machine uint16
 
 	r    io.ReaderAt

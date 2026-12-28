@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"slices"
 	"sort"
 )
 
@@ -36,6 +37,11 @@ const (
 	secAttrData      = 24
 	secAttrRanges    = 25
 	secExported      = 30
+
+	// version 24 keeps attributes as types, not as calls of constructors
+	secAttrInfo24  = 26 // a member's token, and the start and count of its entries in secAttrTypes24
+	secAttrTypes24 = 27 // indices into the binary's types
+	secExported24  = 31
 )
 
 // layout is what differs between metadata versions: how many sections the
@@ -48,8 +54,14 @@ type layout struct {
 
 // layouts are the versions this reader knows. v29 and v31 differ only in
 // the method record, which v31 lengthens by returnParameterToken; the
-// field this reader takes from it, declaringType, stays at +4.
+// field this reader takes from it, declaringType, stays at +4. v24 is that
+// of Unity 2019 and 2020: earlier builds call theirs 24 too, but have other
+// sections, and are ErrFormat.
 var layouts = map[int]layout{
+	24: {32, map[int]int{
+		secMethods: 32, secFields: 12, secGenericParams: 16, secTypeDefs: 92,
+		secImages: 40, secAttrInfo24: 12, secAttrTypes24: 4, secExported24: 4,
+	}},
 	29: {31, map[int]int{
 		secMethods: 32, secFields: 12, secGenericParams: 16, secTypeDefs: 88,
 		secImages: 40, secAssemblies: 64, secAttrRanges: 8, secExported: 4,
@@ -66,7 +78,7 @@ type section struct{ off, size, n int } // n: records, for a table
 // fields and attributes of its compiled scripts. It reads its tables in
 // place and is safe to share once read.
 type Metadata struct {
-	// Version is the file's metadata version, 29 or 31.
+	// Version is the file's metadata version, 24, 29 or 31.
 	Version int
 
 	b   []byte
@@ -110,7 +122,7 @@ type ImageDef struct {
 // ReadMetadata reads a global-metadata.dat. It keeps b, which must not be
 // changed afterwards. The header is checked hard: a file of another
 // layout fails with ErrFormat rather than read wrong. A version other
-// than 29 or 31 is ErrVersion.
+// than 24, 29 or 31 is ErrVersion.
 func ReadMetadata(b []byte) (*Metadata, error) {
 	if len(b) > MaxMetadata {
 		return nil, fmt.Errorf("metadata of %d bytes: %w", len(b), ErrFormat)
@@ -205,7 +217,15 @@ func (m *Metadata) Methods() int { return m.sec[secMethods].n }
 func (m *Metadata) Images() int { return m.sec[secImages].n }
 
 // ExportedTypes is the number of exported (forwarded) type entries.
-func (m *Metadata) ExportedTypes() int { return m.sec[secExported].n }
+func (m *Metadata) ExportedTypes() int { return m.sec[m.exported()].n }
+
+// exported is the section of the exported types.
+func (m *Metadata) exported() int {
+	if m.Version == 24 {
+		return secExported24
+	}
+	return secExported
+}
 
 // TypeDef is the i'th typedef, false if there is none.
 func (m *Metadata) TypeDef(i int) (TypeDef, bool) {
@@ -215,6 +235,10 @@ func (m *Metadata) TypeDef(i int) (TypeDef, bool) {
 	}
 	// 7 int32 indices, the flags, 8 int32 starts, then 8 uint16 counts of
 	// which field_count is the third, then the bitfield and the token.
+	// Version 24 has an index more, the type's by reference, after ByVal.
+	if m.Version == 24 {
+		r = append(slices.Clone(r[:12]), r[16:]...)
+	}
 	return TypeDef{
 		Name:             i32(r, 0),
 		Namespace:        i32(r, 4),
@@ -307,7 +331,7 @@ func (m *Metadata) MethodOwner(i uint32) (int32, bool) {
 // Exported is entry i of the exported types, a typedef index; false if
 // there is none.
 func (m *Metadata) Exported(i int32) (int32, bool) {
-	r := m.record(secExported, int(i))
+	r := m.record(m.exported(), int(i))
 	if r == nil {
 		return 0, false
 	}
@@ -326,7 +350,7 @@ func (m *Metadata) Exported(i int32) (int32, bool) {
 // constructor indices, then the arguments, which aren't read.
 func (m *Metadata) Attributes(image int, token uint32) []uint32 {
 	im, ok := m.Image(image)
-	if !ok {
+	if !ok || m.Version == 24 {
 		return nil
 	}
 	ranges := m.sec[secAttrRanges]
@@ -357,6 +381,34 @@ func (m *Metadata) Attributes(image int, token uint32) []uint32 {
 	out := make([]uint32, n)
 	for j := range out {
 		out[j] = u32(blob, used+4*j)
+	}
+	return out
+}
+
+// AttributeTypes are the types, as indices into the binary's, of the
+// attributes on the member or type with the given token in an image, in
+// metadata of version 24, which has no Attributes; nil as those are.
+func (m *Metadata) AttributeTypes(image int, token uint32) []int32 {
+	im, ok := m.Image(image)
+	if !ok || m.Version != 24 {
+		return nil
+	}
+	start, count := int64(im.AttrStart), int64(im.AttrCount)
+	if start < 0 || count <= 0 || start+count > int64(m.sec[secAttrInfo24].n) {
+		return nil
+	}
+	info := func(j int) []byte { return m.record(secAttrInfo24, int(start)+j) }
+	k := sort.Search(int(count), func(j int) bool { return u32(info(j), 0) >= token })
+	if k >= int(count) || u32(info(k), 0) != token {
+		return nil
+	}
+	first, n := int64(i32(info(k), 4)), int64(i32(info(k), 8))
+	if first < 0 || n < 0 || n > maxAttributes || first+n > int64(m.sec[secAttrTypes24].n) {
+		return nil
+	}
+	out := make([]int32, n)
+	for j := range out {
+		out[j] = i32(m.record(secAttrTypes24, int(first)+j), 0)
 	}
 	return out
 }

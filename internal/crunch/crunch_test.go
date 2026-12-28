@@ -125,9 +125,9 @@ func TestCrunchTiny(t *testing.T) {
 	sel[0] = 2
 	want := crunchtest.DXT1(red, blue, sel)
 	file := crunchtest.Encode(1, 1, false, want)
-	got, w, h, dxt5, err := crunch.Unpack(file)
-	if err != nil || w != 1 || h != 1 || dxt5 || !bytes.Equal(got, want) {
-		t.Fatalf("Unpack = %x %d×%d %v %v, want %x", got, w, h, dxt5, err, want)
+	got, w, h, format, err := crunch.Unpack(file)
+	if err != nil || w != 1 || h != 1 || format != crunch.DXT1 || !bytes.Equal(got, want) {
+		t.Fatalf("Unpack = %x %d×%d %v %v, want %x", got, w, h, format, err, want)
 	}
 	m, err := crunch.Texture(crunch.DXT1Crunched, 1, 1, file)
 	if err != nil {
@@ -151,19 +151,67 @@ func TestCrunch(t *testing.T) {
 			w, h := size[0], size[1]
 			want := blocks(r, (w+3)/4, (h+3)/4, dxt5)
 			file := crunchtest.Encode(w, h, dxt5, want)
-			got, gw, gh, g5, err := crunch.Unpack(file)
-			if err != nil || gw != w || gh != h || g5 != dxt5 || !bytes.Equal(got, want) {
-				t.Errorf("dxt5 %v %d×%d: Unpack = %d×%d %v %v, blocks same %v", dxt5, w, h, gw, gh, g5, err, bytes.Equal(got, want))
-				continue
-			}
 			plain, crunched := crunch.DXT1, crunch.DXT1Crunched
 			if dxt5 {
 				plain, crunched = crunch.DXT5, crunch.DXT5Crunched
+			}
+			got, gw, gh, format, err := crunch.Unpack(file)
+			if err != nil || gw != w || gh != h || format != plain || !bytes.Equal(got, want) {
+				t.Errorf("dxt5 %v %d×%d: Unpack = %d×%d %v %v, blocks same %v", dxt5, w, h, gw, gh, format, err, bytes.Equal(got, want))
+				continue
 			}
 			a, err1 := crunch.Texture(plain, w, h, want)
 			b, err2 := crunch.Texture(crunched, w, h, file)
 			if err1 != nil || err2 != nil || !bytes.Equal(a.Pix, b.Pix) {
 				t.Errorf("dxt5 %v %d×%d: textures differ: %v %v", dxt5, w, h, err1, err2)
+			}
+		}
+	}
+}
+
+// etcBlocks is a level of random ETC blocks, bx by by, from few colors
+// and selectors so that the encoder uses every kind of reference.
+func etcBlocks(r *rand.Rand, bx, by int, alpha bool) []byte {
+	var out []byte
+	colors := []crunchtest.Half{{R: 1, G: 2, B: 3, Table: 4}, {R: 4, G: 5, B: 0, Table: 4}, {R: 30, G: 2, B: 16, Table: 7}, {R: 0, G: 28, B: 30, Table: 0}}
+	for range bx * by {
+		var sel, asel [16]uint8
+		pat := r.IntN(3)
+		for i := range sel {
+			sel[i] = uint8((i*pat + pat + i/8) % 4)
+			asel[i] = uint8((pat + 5*i) % 8)
+		}
+		if alpha {
+			out = append(out, crunchtest.EAC(uint8(r.IntN(2)*200), uint8(r.IntN(3)*7), asel)...)
+		}
+		out = append(out, crunchtest.ETC(colors[r.IntN(4)], colors[r.IntN(4)], r.IntN(2) == 1, sel)...)
+	}
+	return out
+}
+
+func TestCrunchETC(t *testing.T) {
+	r := rand.New(rand.NewPCG(7, 8))
+	for _, alpha := range []bool{false, true} {
+		plain, crunched := crunch.ETCRGB4, crunch.ETCCrunched
+		if alpha {
+			plain, crunched = crunch.ETC2RGBA8, crunch.ETC2Crunched
+		}
+		for _, size := range [][2]int{{1, 0x1}, {8, 8}, {13, 9}, {28, 20}, {64, 36}} {
+			w, h := size[0], size[1]
+			want := etcBlocks(r, (w+3)/4, (h+3)/4, alpha)
+			file := crunchtest.EncodeETC(w, h, alpha, want)
+			got, gw, gh, format, err := crunch.Unpack(file)
+			if err != nil || gw != w || gh != h || format != plain || !bytes.Equal(got, want) {
+				t.Errorf("alpha %v %d×%d: Unpack = %d×%d %v %v, blocks same %v", alpha, w, h, gw, gh, format, err, bytes.Equal(got, want))
+				continue
+			}
+			a, err1 := crunch.Texture(plain, w, h, want)
+			b, err2 := crunch.Texture(crunched, w, h, file)
+			if err1 != nil || err2 != nil || !bytes.Equal(a.Pix, b.Pix) {
+				t.Errorf("alpha %v %d×%d: textures differ: %v %v", alpha, w, h, err1, err2)
+			}
+			if _, err := crunch.Texture(crunch.DXT1Crunched, w, h, file); !errors.Is(err, crunch.ErrFormat) {
+				t.Errorf("an ETC file as DXT1: %v", err)
 			}
 		}
 	}
@@ -246,7 +294,7 @@ func TestDamaged(t *testing.T) {
 		"empty":                  nil,
 		"short":                  good[:40],
 		"no signature":           set(0, 0, 0),
-		"an ETC format":          set(18, 10),
+		"an unknown format":      set(18, 11),
 		"two faces":              set(17, 2),
 		"no width":               set(12, 0, 0),
 		"a palette past its end": set(33, 0xFF, 0xFF, 0xFF),
@@ -265,15 +313,14 @@ func FuzzCrunch(f *testing.F) {
 	r := rand.New(rand.NewPCG(5, 6))
 	f.Add(crunchtest.Encode(8, 8, false, blocks(r, 2, 2, false)))
 	f.Add(crunchtest.Encode(12, 4, true, blocks(r, 3, 1, true)))
+	f.Add(crunchtest.EncodeETC(8, 8, false, etcBlocks(r, 2, 0x2, false)))
+	f.Add(crunchtest.EncodeETC(12, 4, true, etcBlocks(r, 3, 1, true)))
 	f.Fuzz(func(t *testing.T, b []byte) {
-		blocks, w, h, dxt5, err := crunch.Unpack(b)
+		blocks, w, h, of, err := crunch.Unpack(b)
 		if err != nil {
 			return
 		}
-		format := crunch.DXT1Crunched
-		if dxt5 {
-			format = crunch.DXT5Crunched
-		}
+		format := map[int]int{crunch.DXT1: crunch.DXT1Crunched, crunch.DXT5: crunch.DXT5Crunched, crunch.ETCRGB4: crunch.ETCCrunched, crunch.ETC2RGBA8: crunch.ETC2Crunched}[of]
 		m, err := crunch.Texture(format, w, h, b)
 		if err != nil || m.Rect.Dx() != w || m.Rect.Dy() != h || len(blocks) == 0 {
 			t.Fatalf("decoded blocks but not the texture: %v", err)

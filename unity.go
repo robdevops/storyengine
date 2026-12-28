@@ -395,8 +395,60 @@ func (u *unityZipFS) Open(name string) (io.ReaderAt, int64, error) {
 		return nil, 0, fmt.Errorf("%w: %q", unity.ErrMissing, name)
 	}
 	traceUnity(u.path, u.named(f.Name))
+	if b := ipaBundle(u.z); b == f {
+		return openIPABundle(u.path)
+	}
 	_, r, size := u.data()
 	return u.file(r, size, f, name, maxEntry)
+}
+
+// ipaUnity is the app's folder, "Payload/NAME.app/", of the iPhone app
+// whose Unity data folder is data in its package; "" for any other's.
+func ipaUnity(data string) string {
+	p := strings.Split(data, "/")
+	if len(p) != 3 || p[0]+"/" != ipaPayload || !strings.HasSuffix(p[1], ipaApp) || p[2] != "Data" {
+		return ""
+	}
+	return ipaPayload + p[1] + "/"
+}
+
+// ipaBundle is the Unity bundle of the iPhone app z, if it is one that
+// has it compressed, as an .ipa does: too large to hold in memory, so it
+// is read from a file it is inflated into (openIPABundle). Android's
+// packages store theirs. Nil if none.
+func ipaBundle(z *zip.Reader) *zip.File {
+	for _, f := range z.File {
+		if dir, ok := strings.CutSuffix(f.Name, "/"+unityBundle); ok && f.Method != zip.Store && ipaUnity(dir) != "" {
+			return f
+		}
+	}
+	return nil
+}
+
+// openIPABundle opens the ipaBundle of the package at path, inflated once
+// for its shared files (sharedFiles), which it holds until it is closed.
+func openIPABundle(path string) (io.ReaderAt, int64, error) {
+	files, err := sharedFiles(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	if files.bundle == nil { // the package has changed
+		files.release()
+		return nil, 0, fmt.Errorf("%w: %q", unity.ErrMissing, unityBundle)
+	}
+	st, err := files.bundle.Stat()
+	if err != nil {
+		files.release()
+		return nil, 0, err
+	}
+	return sharedBundle{files.bundle, releaser{files}}, st.Size(), nil
+}
+
+// sharedBundle reads a package's inflated bundle; closing it only
+// releases the package's shared files.
+type sharedBundle struct {
+	io.ReaderAt
+	io.Closer
 }
 
 // file is f, of the zip of size bytes in r: where it is if it is stored,
@@ -586,7 +638,7 @@ type il2cppCode struct {
 // Android, in lib/ABI/ of the APK whose data folder is assets/bin/Data,
 // or of the ABI's split beside it, config.ABI.apk or split_config.ABI.apk
 // (the ABI's name with _ for -); for Linux, GameAssembly.so beside the
-// data folder.
+// data folder; for an iPhone, UnityFramework in the app's Frameworks.
 var il2cppMetadata = []string{"Managed/Metadata/global-metadata.dat", "il2cpp_data/Metadata/global-metadata.dat"}
 
 const (
@@ -594,6 +646,7 @@ const (
 	il2cppAndroidLib  = "libil2cpp.so"
 	il2cppLinuxLib    = "GameAssembly.so"
 	il2cppWindowsLib  = "GameAssembly.dll"
+	il2cppIPhoneLib   = "Frameworks/UnityFramework.framework/UnityFramework"
 )
 
 // il2cppABIs are the Android ABIs whose IL2CPP code is read, the first
@@ -640,6 +693,8 @@ func il2cppFiles(data string, has func(name string) bool) (meta, bin, why string
 		return name
 	}
 	switch {
+	case ipaUnity(data) != "":
+		return meta, beside(il2cppIPhoneLib), ""
 	case has(beside(il2cppLinuxLib)):
 		return meta, beside(il2cppLinuxLib), ""
 	case has(beside(il2cppWindowsLib)):
@@ -1007,13 +1062,55 @@ func readUnityIL2CPP(v variant, ub *unityBuild) (*story.Story, error) {
 // unityTitle titles st, the story of v, a Unity build's, as an app's
 // stories are titled (readInk): by the name its Android manifest gives
 // the app, in the story's language where it has one; a build with no
-// manifest, or none that can be read, keeps the title its variant has,
+// manifest, or none that can be read, and that is no iPhone app's, keeps the title its variant has,
 // the product name of its data folder, or the name it was found by.
 func unityTitle(v variant, st *story.Story) {
-	if label := unityApp(v.unity).label(v.id); label != "" {
+	label := unityApp(v.unity).label(v.id)
+	if label == "" {
+		label = unityIPALabel(v)
+	}
+	if label != "" {
 		st.Title = label
 		st.Derived = append(st.Derived, "derived title: the app's name, from its manifest, in the story's language where it has one")
 	}
+}
+
+// unityIPALabel names the iPhone app that holds the Unity build
+// v is of, in v's language (infoLabel); "" for any other build.
+func unityIPALabel(v variant) string {
+	_, dir, _ := strings.Cut(v.unity, "!")
+	root := ipaUnity(dir)
+	if root == "" {
+		return ""
+	}
+	ub, err := openUnity(v.unity, false)
+	if err != nil {
+		return ""
+	}
+	defer ub.Close()
+	u, ok := ub.fs.(*unityZipFS)
+	if !ok {
+		return ""
+	}
+	var names []string
+	for _, n := range zipNames(u.z) {
+		if rest, ok := strings.CutPrefix(n, root); ok {
+			names = append(names, rest)
+		}
+	}
+	slices.Sort(names)
+	s := infoLabel(v.id, names, func(name string) ([]byte, error) {
+		f := zipEntry(u.z, root+name)
+		if f == nil {
+			return nil, fmt.Errorf("%w: %q", unity.ErrMissing, name)
+		}
+		traceUnity(u.path, f.Name)
+		return readEntry(f, maxPlist)
+	})
+	if strings.ContainsAny(s, "\n\r") {
+		return ""
+	}
+	return story.TitleCase(s)
 }
 
 // unityAndroidData is where an Android package keeps a Unity build's
