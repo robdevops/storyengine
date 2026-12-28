@@ -120,9 +120,11 @@ address under *Twine → Story Formats → Add*. (For a copy of your own, use a
 web server that compresses what it sends, as Twine waits two seconds for
 it.) Then:
 
-- **Editing**: bracket lines, speakers and links are coloured, and buttons
-  above the passage write a chat, a picture, a choice, a wait, an IF, an
-  ending and more.
+- **Editing**: bracket lines, speakers and links are coloured, and the
+  buttons and menus above the passage write every kind of line there is:
+  messages, choices, pictures, sounds, waits, ifs, chats, endings, bold
+  words and more. A line is from whoever spoke last, and the part to write
+  over is selected.
 - ***Play* and *Test*** start the story afresh each time, and first list
   the lines that are perhaps misspelt. *Test* also turns *Delays* off, and
   *Test From Here* starts at the passage open. Twine has no pictures or

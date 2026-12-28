@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os/exec"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -97,5 +98,73 @@ func TestTwineNames(t *testing.T) {
 	}
 	if !strings.Contains(got.Body, "\n:: Gate") {
 		t.Errorf("%q", got.Body)
+	}
+}
+
+// TestTwineButtons presses each button of the format's toolbar in a passage
+// that Bob spoke in last: the line it writes is one both players know, it is
+// from Bob, and the part to write over is selected.
+func TestTwineButtons(t *testing.T) {
+	f := twineFormat(t)
+	script := `
+const format = {}; new Function("return " + process.argv[2]).call(format); eval(process.argv[2].replace("call(this)", "call(format)"));
+const it = format.editorExtensions.twine["^2.4.0-alpha1"].codeMirror, bar = it.toolbar(null, { foregroundColor: "#000" });
+const buttons = bar.flatMap((b) => b.type === "menu" ? b.items.filter((x) => x.type === "button") : [b]);
+const press = (id, text, from, to = from) => {
+  const doc = { a: from, b: to, text, at: (p) => doc.text.split("\n").slice(0, p.line).reduce((n, l) => n + l.length + 1, 0) + p.ch,
+    getCursor: (w) => (w === "from" ? doc.a : doc.b), getLine: (n) => doc.text.split("\n")[n], lastLine: () => doc.text.split("\n").length - 1, getSelection: () => doc.text.slice(doc.at(doc.a), doc.at(doc.b)),
+    setCursor(p) { doc.a = doc.b = p; }, setSelection(a, b) { doc.a = a; doc.b = b; }, replaceSelection(s) { doc.text = doc.text.slice(0, doc.at(doc.a)) + s + doc.text.slice(doc.at(doc.b)); } };
+  const was = globalThis.setTimeout; globalThis.setTimeout = (g) => g(); it.commands[id]({ getDoc: () => doc, focus() {} }); globalThis.setTimeout = was;
+  return { ID: id, Text: doc.text, Picked: doc.getSelection() };
+};
+const start = "[group Neighbours: Alice, Bob]\nBob: Hello there.";
+console.log(JSON.stringify({ Tops: bar.map((b) => b.label), Icons: bar.every((b) => /path d='M/.test(decodeURIComponent(b.icon))), Same: Object.keys(it.commands).length === buttons.length, All: buttons.map((b) => press(b.command, start, { line: 1, ch: 8 })),
+  Marked: press("bold", start, { line: 1, ch: 5 }, { line: 1, ch: 10 }).Text, Line: press("strike", start, { line: 1, ch: 0 }, { line: 1, ch: 17 }).Text }));`
+	out, err := exec.Command("node", "-e", script, "--", "x", f.Hydrate).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	type pressed struct{ ID, Text, Picked string }
+	var got struct {
+		Tops         []string
+		Icons, Same  bool
+		All          []pressed
+		Marked, Line string
+	}
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Icons || !got.Same || len(got.All) < 35 || strings.Join(got.Tops, " ") != "Message Choice Media Wait If Chats Ending Style More" {
+		t.Errorf("%v icons %v same %v: %d", got.Tops, got.Icons, got.Same, len(got.All))
+	}
+	if !strings.HasSuffix(got.Marked, "Bob: **Hello** there.") || !strings.HasSuffix(got.Line, "Bob: ~~Hello there.~~") {
+		t.Errorf("%q, %q", got.Marked, got.Line)
+	}
+	missing := regexp.MustCompile(`media/|media folder|\.(png|mp3|mp4)|but never set`)
+	for _, p := range got.All {
+		if p.Picked == "" && p.ID != "musicOff" || strings.ContainsAny(p.Text, "@{}") {
+			t.Errorf("%s: %q, picked %q", p.ID, p.Text, p.Picked)
+		}
+		text := ":: Start\n" + p.Text + "\n[[What they answer]]\n\n:: What they answer\nBob: Yes.\n[[Next passage]]\n\n:: Next passage\n[ending Done]\n"
+		if p.ID == "ending" {
+			text = ":: Start\n" + p.Text + "\n"
+		} else if p.ID == "theme" {
+			text = ":: Start\nLamp.\n[ending Done]\n\n:: StorySettings\nformat: chat\n" + strings.TrimSpace(strings.SplitN(p.Text, "\n", 3)[2]) + "\n"
+		}
+		st, err := story.ParseOwn(strings.NewReader(text), "x")
+		if err != nil {
+			t.Errorf("%s: %v", p.ID, err)
+			continue
+		}
+		for _, s := range story.Check(st) {
+			if !missing.MatchString(s) {
+				t.Errorf("%s: %s", p.ID, s)
+			}
+		}
+		var web []any
+		webChat(t, `console.log(JSON.stringify(CHATS.faults(process.argv[2], null)));`, &web, text)
+		if len(web) > 0 {
+			t.Errorf("%s: the page says %v", p.ID, web)
+		}
 	}
 }
