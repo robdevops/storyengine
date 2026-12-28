@@ -93,6 +93,19 @@ test("what isn't signed right is refused", async (t) => {
   assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM stories").first()).n, 1);
 });
 
+test("a new story sent again when the answer was lost is still one story", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const was = globalThis.fetch; let lose = true; globalThis.fetch = async (u, h) => { const r = await was(u, h); if (lose && h.method === "PUT") { await r.text(); throw new Error("lost"); } return r; };
+  const count = async () => (await L.db.prepare("SELECT COUNT(*) AS n FROM stories WHERE status = 'live'").first()).n;
+  await assert.rejects(library.publish(AT, alice, story()), says(/can't be reached/)); assert.equal(await count(), 1);
+  await assert.rejects(library.publish(AT, alice, story()), says(/can't be reached/)); lose = false;
+  assert.notEqual((await library.publish(AT, bob, story())).id, "the-gate"); assert.equal((await library.publish(AT, alice, story({ said: { title: "The bell" } }))).id, "the-bell");
+  assert.equal((await library.publish(AT, alice, story())).id, "the-gate"); assert.equal(await count(), 3);
+  assert.notEqual((await library.publish(AT, alice, story())).id, "the-gate"); // (answered, so it is new)
+  lose = true; await assert.rejects(library.publish(AT, alice, story({ said: { title: "The lamp" } })), says(/can't be reached/)); lose = false;
+  await library.call(AT, "author", alice, { do: "delete", id: "the-lamp" }); assert.equal((await library.publish(AT, alice, story({ said: { title: "The lamp" } }))).id, "the-lamp");
+});
+
 test("an upload must be the file that was signed", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const files = story().files, zip = apkbuild.pack(files), sum = Buffer.from(await crypto.subtle.digest("SHA-256", zip)).toString("hex");
@@ -179,6 +192,10 @@ test("genre, tags, and stories for adults", async (t) => {
   assert.match(await (await L.go(AT + (await admin({ do: "peek", id })).path)).text(), /<title>The gate<\/title>/); // (the owner isn't asked)
   assert.match(await (await L.go(at + "play/")).text(), /18 or older/); assert.match(await (await L.go(at + "play/", { headers: { cookie } })).text(), /<title>The gate<\/title>/);
   assert.equal((await (await L.go(at + "story.json")).json()).adult, true); // (the app asks by itself)
+  // the owner's mark stays, whatever its author sends
+  await library.publish(AT, alice, { ...story(), id }); assert.match(await (await L.go(at)).text(), /18 or older/);
+  await library.call(AT, "author", alice, { do: "delete", id }); await library.publish(AT, alice, story()); assert.equal((await L.row(id)).genre, "adult");
+  const own = (await library.publish(AT, bob, story({ said: { title: "The bell", genre: "adult" } }))).id; await library.publish(AT, bob, { ...story(), id: own }); assert.equal((await L.row(own)).genre, "mystery"); // (its author's own can change)
 });
 
 test("an unlisted story", async (t) => {
@@ -239,11 +256,15 @@ test("the daily cleaning", async (t) => {
   const L = await open({ vars: { SWEEP_ALL: "yes" } }); t.after(() => L.mf.dispose());
   await library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", genre: "drama", sha: "a".repeat(64), size: 100 });
   const { id } = await library.publish(AT, bob, story());
-  await L.db.prepare("UPDATE uploads SET signed = signed - 99999999").run(); await L.db.prepare("UPDATE stories SET made = made - 99999999").run();
+  await L.db.prepare("UPDATE uploads SET signed = signed - 99999999").run(); await L.db.prepare("UPDATE stories SET made = made - 99999999, changed = changed - 99999999, signed = signed - 99999999").run();
   const live = await L.keys(); await L.files.put("abcdefgh/1", "lost"); // (an upload that broke off)
   const w = await L.mf.getWorker(); await w.scheduled({ cron: "17 16 * * *" });
   assert.deepEqual((await L.db.prepare("SELECT id FROM stories").all()).results, [{ id }]); assert.deepEqual(await L.keys(), live);
   assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM uploads").first()).n, 0);
+  // one that was taken down, and sent again without its file: the address stays its author's, and the owner's word stays
+  await admin({ do: "delete", id }); await library.call(AT, "publish", bob, { do: "publish", title: "The gate", author: "B", genre: "drama", sha: "a".repeat(64), size: 100 }); assert.equal((await L.row(id)).status, "wait");
+  await L.db.prepare("UPDATE uploads SET signed = signed - 99999999").run(); await L.db.prepare("UPDATE stories SET signed = signed - 99999999").run(); await w.scheduled({ cron: "17 16 * * *" });
+  assert.equal((await L.row(id)).status, "deleted"); assert.equal((await L.row(id)).listed, -1); assert.notEqual((await library.publish(AT, alice, story())).id, id); assert.equal((await library.publish(AT, bob, story())).id, id);
 });
 
 test("pushes at the times asked for", async (t) => {
@@ -292,6 +313,8 @@ test("a story's address is its title", async (t) => {
   const src = read("worker.js"), part = src.slice(src.indexOf("const LETTERS"), src.indexOf("const SAFE")), { nameOf, freeId } = new Function(part + "; return { nameOf, freeId };")();
   for (const [title, want] of [["Who's there?", "whos-there"], ["  Café  — 2 ", "cafe-2"], ["Straße", "strasse"], ["1999", "1999"], ["Дом 2", ""], ["!!", ""], ["a".repeat(80), "a".repeat(60)], ["word ".repeat(16), "word-word-word-word-word-word-word-word-word-word-word-word"]]) assert.equal(nameOf(title), want, title);
   assert.match(await freeId("Admin", () => false), /^admin-\w{4}$/); assert.match(await freeId("Дом", () => false), /^\w{6}$/);
+  // an address without its last slash, also one that the host's name begins with
+  await library.publish(AT, bob, story({ said: { title: "Stories" } })); assert.equal((await L.go(`${AT}/stories?a=1`)).headers.get("location"), `${AT}/stories/?a=1`);
   const tried = []; await freeId("A gate", (x) => { tried.push(x.length); return tried.length < 6; }); assert.deepEqual(tried, [6, 11, 11, 11, 12, 12]);
 });
 
