@@ -138,9 +138,12 @@ const apkbuild = (() => {
     const pkcs8 = new Uint8Array(await subtle.exportKey("pkcs8", pair.privateKey));
     return { secret: pkcs8, cert: der(0x30, tbs, alg, der(3, [0], sig)) };
   }
-  const line = (s) => s.replace(/[\0-\x1f\x7f\u2028\u2029]+/g, " ").trim();
+  const line = (s) => s.replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+/gu, " ").replace(/ +/g, " ").trim(); // (as the library wants a name: library/worker.js)
   const writeKey = (k, id, name, story) => `The key of the app "${name}"\n\nKeep this file safe, and to yourself. Every update of the app needs it, and there is no other copy.\n\nApp: ${name}\nId: ${id}\n${story ? `Story: ${story.file}\nTitle: ${line(story.title)}\n` : ""}\n`
     + pem("PRIVATE KEY", k.secret) + pem("CERTIFICATE", k.cert);
+  // the key file of an update: the same, with the story's file and title as they are now
+  const rewriteKey = (text, was, story) => !was || !story || (was.file === story.file && line(was.title) === line(story.title)) ? text
+    : text.replace(/^Story: .*?(\r?)$/m, (_, end) => `Story: ${story.file}${end}`).replace(/^Title: .*?(\r?)$/m, (_, end) => `Title: ${line(story.title)}${end}`);
   function readKey(text) { // {id, name, story, secret, cert}
     const said = label => (new RegExp(`^${label}: (.+?)\\r?$`, "m").exec(text) || [])[1];
     const part = label => { const m = new RegExp(`-----BEGIN ${label}-----([^-]+)-----END`).exec(text); return m && Uint8Array.from(atob(m[1].replace(/\s/g, "")), (c) => c.charCodeAt(0)); };
@@ -209,6 +212,7 @@ const apkbuild = (() => {
   const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
   // story: {file, title} of the story's first file. A reader's place is kept under that file's title (startChat in
   // web/player.html), so the key file remembers it, and an update puts the same file first, whatever is added beside it.
+  // Where an update's story has another file or title, the keyFile it gives has them.
   // Gives the app, and for publishing it: zip, the story's files with the icon beside them, and app, what remake needs.
   async function build({ base, files, name, icon, keyFile, story, page, skin }) {
     name = line(name);
@@ -218,7 +222,7 @@ const apkbuild = (() => {
     // the id: the name for people to know it by, and the key's mark so that no two authors' apps share one
     const id = old ? old.id : await idOf(name, key.spki), version = Math.floor(Date.now() / 60000); // (minutes, so that each build is newer than the last)
     const all = pack([...files.filter((f) => f.name !== "icon.png"), { name: "icon.png", data: icon }]), parts = await assemble({ base, story: all, id, name, icon, version, page }), block = await sign(parts, key);
-    return { id, apk: join(parts, block), keyFile: old ? keyFile : writeKey(made, id, name, story), zip: all, app: { id, name, version, skin: skin || "", base: hex(await sha(base)), block: base64(block) } };
+    return { id, apk: join(parts, block), keyFile: old ? rewriteKey(keyFile, old.story, story) : writeKey(made, id, name, story), zip: all, app: { id, name, version, skin: skin || "", base: hex(await sha(base)), block: base64(block) } };
   }
   // The app that build made, from what is published of it: the ready-made app, the story's zip, and app. page: as for build
   async function remake({ base, story, app, page }) {
@@ -233,6 +237,6 @@ const apkbuild = (() => {
     name = line(name); const k = await newKey(name), text = writeKey(k, await idOf(name, (await signer(k)).spki), name);
     return `The key of ${name} in the stories library of campfires.ink\n\nKeep this file safe, and to yourself. Whoever has it can change or delete the stories published with it,\nand there is no other copy.\n` + text.slice(text.indexOf("\n\nApp: ") + 1);
   }
-  return { build, readKey, makeKey, signer: (text) => signer(readKey(text)), pack, remake };
+  return { build, readKey, line, makeKey, signer: (text) => signer(readKey(text)), pack, remake };
 })();
 if (typeof module !== "undefined") module.exports = apkbuild; // (for the test)
