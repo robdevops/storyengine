@@ -1521,7 +1521,7 @@ body.scn #chat, body.scn #live { display: block; }
 #panel .psrc [aria-expanded=true] svg{transform:rotate(90deg)}
 #panel .psrc ul{list-style:none;margin:0;padding:0 0 0 14px}
 #panel .psrc p{margin:0 0 8px;overflow-wrap:anywhere}
-#panel .psrc>button:not([aria-expanded]){margin-left:8px;text-decoration:underline}
+#panel .psrc button:not([aria-expanded]){margin:-8px 0 4px -6px;text-decoration:underline}
 #panel .plic{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}
 #panel svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #panel :focus-visible{outline:3px solid var(--live,#5b8cff);outline-offset:-3px}
@@ -20847,6 +20847,8 @@ const CHATWORDS = (() => {
     notifyWhen: ["When a message comes while this page is hidden", "Bei neuen Nachrichten, wenn die Seite nicht zu sehen ist", "Pour les nouveaux messages, quand la page est masquée", "Cuando llega un mensaje y la página está oculta", "Quando arriva un messaggio e la pagina è nascosta", "Quando chega uma mensagem e a página está oculta", "Bij nieuwe berichten als de pagina niet zichtbaar is", "Gdy przyjdzie wiadomość, a strona jest ukryta", "När ett meddelande kommer och sidan är dold", "Sayfa gizliyken mesaj geldiğinde", "О новых сообщениях, когда страница скрыта", "Про нові повідомлення, коли сторінка прихована", "ページが隠れているときに届いたメッセージ", "페이지가 가려져 있을 때 메시지가 오면", "页面隐藏时有新消息就通知"],
     delays: ["Delays", "Wartezeiten", "Temps d’attente", "Esperas", "Attese", "Esperas", "Wachttijden", "Czas oczekiwania", "Väntetider", "Beklemeler", "Ожидание", "Очікування", "待ち時間", "대기 시간", "等待时间"],
     theme: ["Theme", "Design", "Thème", "Tema", "Tema", "Tema", "Thema", "Motyw", "Tema", "Tema", "Тема", "Тема", "テーマ", "테마", "主题"],
+    night: ["Night mode", "Nachtmodus", "Mode nuit", "Modo noche", "Modalità notte", "Modo noturno", "Nachtmodus", "Tryb nocny", "Nattläge", "Gece modu", "Ночной режим", "Нічний режим", "ナイトモード", "야간 모드", "夜间模式"],
+    auto: ["auto", "automatisch", "auto", "automático", "automatica", "automático", "automatisch", "automatyczny", "automatiskt", "otomatik", "авто", "авто", "自動", "자동", "自动"],
     standard: ["Default", "Standard", "Par défaut", "Predeterminado", "Predefinito", "Padrão", "Standaard", "Domyślny", "Standard", "Varsayılan", "По умолчанию", "За замовчуванням", "デフォルト", "기본", "默认"],
     ownTheme: ["The story’s own", "Aus der Geschichte", "Celui de l’histoire", "El de la historia", "Quello della storia", "O da história", "Van het verhaal", "Motyw historii", "Berättelsens eget", "Hikâyenin kendi teması", "Из истории", "З історії", "この物語のテーマ", "이야기 전용", "故事自带"],
     language: ["Language", "Sprache", "Langue", "Idioma", "Lingua", "Idioma", "Taal", "Język", "Språk", "Dil", "Язык", "Мова", "言語", "언어", "语言"],
@@ -21790,13 +21792,13 @@ const THIRD_PARTY = [ // what is in this page by others: its name and the id of 
 const PANEL = (() => {
   let stack = [], spec = null, rows = [], src = new Set();
   // The first page ends with the work of others this page holds: a line that opens to a list, each of which opens
-  // to its copyright and licence, and the text of each licence once, on a page of its own.
+  // to its copyright and licence, with a button to the licence's text on a page of its own.
   const licence = (id) => { const e = document.getElementById(id); return e ? e.textContent.trim() : ""; };
   function sources() {
     const l = THIRD_PARTY.filter((x) => licence(x.text)); if (!l.length) return "";
     const more = (k, t) => `<button data-src="${k}" aria-expanded="${src.has(k)}">${escHtml(t)}${chatIcon("next", 14)}</button>`;
-    const about = (x) => { const t = licence(x.text), by = t.split("\n").find((s) => s.startsWith(x.name + ": ")) || "", under = /licensed under the (.+?)\.?$/m.exec(t); return `<p lang="en">${escHtml(by.slice(x.name.length + 2))}${under ? "<br>" + escHtml(under[1]) : ""}</p>`; };
-    return `<div class="psrc">${more("all", word("thirdParty"))}${src.has("all") ? `<ul>${l.map((x) => `<li>${more(x.name, x.name)}${src.has(x.name) ? about(x) : ""}</li>`).join("")}</ul>${[...new Set(l.map((x) => x.text))].map((id) => `<button data-src="text:${id}">${escHtml(word("licence") + ": " + l.filter((x) => x.text === id).map((x) => x.name).join(", "))}</button>`).join("")}` : ""}</div>`;
+    const about = (x) => { const t = licence(x.text), by = t.split("\n").find((s) => s.startsWith(x.name + ": ")) || "", under = /licensed under the (.+?)\.?$/m.exec(t); return `<p lang="en">${escHtml(by.slice(x.name.length + 2))}${under ? "<br>" + escHtml(under[1]) : ""}</p><button data-src="text:${x.text}:${escHtml(x.name)}">${escHtml(word("licence"))}</button>`; };
+    return `<div class="psrc">${more("all", word("thirdParty"))}${src.has("all") ? `<ul>${l.map((x) => `<li>${more(x.name, x.name)}${src.has(x.name) ? about(x) : ""}</li>`).join("")}</ul>` : ""}</div>`;
   }
   const box = () => $("#panel .pbox"), arrow = () => chatIcon("back");
   const html = (r, i) => {
@@ -21827,7 +21829,7 @@ const PANEL = (() => {
     const b = e.target.closest("button"); if (!b || !spec) return;
     if (b.className === "pback") { NAV.go(); return; }
     const k = b.dataset.src;
-    if (k && k.startsWith("text:")) { stack[stack.length - 1].from = k; into({ title: word("licenceIs"), text: licence(k.slice(5)) }); return; }
+    if (k && k.startsWith("text:")) { stack[stack.length - 1].from = k; into({ title: word("licenceIs"), text: licence(k.split(":")[1]) }); return; }
     if (k) { if (!src.delete(k)) src.add(k); draw(k); return; }
     const i = +b.dataset.row, r = rows[i]; if (!r) return;
     if (r.page) { stack[stack.length - 1].from = i; into(r.page); return; }
@@ -22092,12 +22094,13 @@ const CHATLOOK = (() => {
     v["color-scheme"] = dark ? "dark" : "light";
     return v;
   }
-  // whether it is dark: as the story has it, or else the reader's device
-  const isDark = () => { const m = M && M.mode; return m ? m === "dark" : night.matches; };
-  // Has the style sheets' own rules for dark and light mode follow the story's; with none of its own, the device's again.
+  // "dark" or "light", as the reader's night mode or else the story has it; "" as their device has it
+  const modeNow = () => (M ? (!M.modeLock && { on: "dark", off: "light" }[prefs.night]) || M.mode || "" : "");
+  const isDark = () => { const m = modeNow(); return m ? m === "dark" : night.matches; };
+  // Has the style sheets' own rules for dark and light mode follow the reader's night mode or the story's; with neither, the device's again.
   const schemes = new WeakMap(); let forced = false;
   function scheme() {
-    const m = (M && M.mode) || ""; if (!m && !forced) return; forced = !!m;
+    const m = modeNow(); if (!m && !forced) return; forced = !!m;
     const walk = (rules) => { for (const r of rules) {
       if (r.media && /prefers-color-scheme/.test(schemes.get(r) || r.media.mediaText)) { if (!schemes.has(r)) schemes.set(r, r.media.mediaText); const was = schemes.get(r), now = m ? was.replace(/\(\s*prefers-color-scheme\s*:\s*(\w+)\s*\)/g, (_, k) => (k === m ? "(min-width: 0px)" : "(min-width: 99999px)")) : was; if (r.media.mediaText !== now) r.media.mediaText = now; }
       if (r.cssRules && r.cssRules.length) walk(r.cssRules);
@@ -22429,6 +22432,7 @@ const CHATLOOK = (() => {
     dress() { if (!M) return; const was = M; dress(); ownFonts(); ownSheet(); blocks = []; shown = tray = "\0"; if (was !== M) show(wide.matches && M.chats.length ? M.chats[0].id : null); else draw(); },
     draw() { if (!M) return; light(); draw(); },
     get dark() { return isDark(); },
+    turn() { if (M) { turned(); draw(); } }, // the reader's night mode is another
     // a message has come to a chat: live, as it is seen to come
     came(id, m, live) {
       if (!M) return; light(); if (M !== base) id = ALL; const c = chatOf(id), at = seeing(id); if (at) seen(id);
@@ -22797,6 +22801,7 @@ const CSM = {
     const m = CS.skin.mode, first = CS.next < 2 && CS.T && CS.T.events.find((e) => e.k !== "open" && !e.waits), h = Math.floor((first ? first.clock : CS.clock) / 3600) % 24; // (first: before any message, the time of the first)
     return m !== "time" ? m : !CS.timed ? "" : h < 7 || h >= 19 ? "dark" : "light";
   },
+  get modeLock() { return CS.skin.lock && !!CS.skin.mode; }, // (a story that locks its skin locks its mode with it)
   url(name, kind) { const m = csMedia(name || ""); if (!m || m.kind !== (kind === "voice" ? "sound" : kind)) return null; return m.url || (m.url = URL.createObjectURL(m.blob.slice(0, m.blob.size, { sound: "audio/mpeg", video: "video/mp4", picture: /png$/i.test(name) ? "image/png" : "image/jpeg" }[m.kind]))); },
   blob: (name) => csMedia(name).blob,
   face(n) { const p = CS.who.get(n); return p && p.file ? CSM.url(p.file, "picture") : null; },
@@ -22819,12 +22824,14 @@ function chatSettings(o) {
   // our own themes first, then the ones after chat apps
   const theme = (k) => ({ label: lookName(k), icon: doodle(k, 40) || swatch(k), picked: is(k), pick: () => pick(k) }), ours = Object.keys(LOOKS).slice(0, Object.keys(LOOKS).indexOf("umessage"));
   const named = () => { const l = csLook(); return l.own ? l.own.name : lookName(l.id); };
+  const night = () => prefs.night || "auto", said = (k) => { const w = word(k); return w[0].toUpperCase() + w.slice(1); };
+  const nights = () => ["auto", "on", "off"].map((k) => ({ label: said(k), picked: night() === k, pick() { if (k === "auto") delete prefs.night; else prefs.night = k; savePrefs(); CHATLOOK.turn(); } }));
   const flip = (l, k, after) => ({ label: l, get on() { return prefs[k]; }, set(v) { prefs[k] = v; savePrefs(); if (after) after(); } });
   PANEL.open({ title: word("settings"), vars: CHATLOOK.vars, groups: () => [
     [flip(word("sound"), "sound", o.sound), ...(o.music ? [flip(word("music"), "music", () => (prefs.music ? playMusic() : musicEl.pause()))] : []),
       notifyRow(), chimeRow()],
     o.delays ? [{ label: word("delays"), on: o.delays.on, set(v) { o.delays.on = v; o.delays.set(v); } }] : [],
-    CS.on && CS.skin.lock ? [] : [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [ours.map(theme), Object.keys(LOOKS).slice(ours.length).map(theme), [...(o.own ? [{ label: o.own.name, icon: swatch(CS.on && CS.skin.id, o.own), note: word("ownTheme"), picked: is("own"), pick: () => pick("own") }] : [])]] } }],
+    [...(CS.on && CSM.modeLock ? [] : [{ label: word("night"), value: said(night()), page: { title: word("night"), groups: () => [nights()] } }]), ...(CS.on && CS.skin.lock ? [] : [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [ours.map(theme), Object.keys(LOOKS).slice(ours.length).map(theme), [...(o.own ? [{ label: o.own.name, icon: swatch(CS.on && CS.skin.id, o.own), note: word("ownTheme"), picked: is("own"), pick: () => pick("own") }] : [])]] } }])],
     ...(o.more || []),
     G.place ? [{ label: word("report"), act: reportStory }] : [], // (here too, where a story's own style can't hide it)
   ] });

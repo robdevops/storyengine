@@ -569,8 +569,11 @@ full example: drop that folder on the page.
   first tap on the page.
 - **Settings** open with the gear over the list of chats: *Sound*,
   *Music* (only in a story that has some), *Notifications*, *Message
-  sounds*, *Delays* and *Theme*. Light or dark follows the device, or the story's
-  own `mode`, which can go by its clock.
+  sounds*, *Delays*, *Night mode* and *Theme*.
+- **Night mode** is *Auto* at first: dark or light as the story's own `mode`
+  has it, which can go by its clock, or else as the device has it. *On* and
+  *Off* keep every story dark or light. A story that locks its skin and sets a
+  `mode` doesn't offer it.
 - **A message makes no sound** when it comes, nor does its notification,
   until the reader turns *Message sounds* on. A story with a `message
   sound` of its own starts with it on; without one, it is a short chime.

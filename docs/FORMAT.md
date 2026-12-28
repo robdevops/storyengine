@@ -1663,7 +1663,7 @@ message sound: tap.mp3
 |---|---|
 | `skin` | The skin the story starts with: `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim` or `xitter`. Any other name is the default one |
 | `lock skin` | `on`: the reader can pick no other skin, and an app or page made of the story leaves the others out ([Lock the skin](#lock-the-skin)) |
-| `mode` | `light` or `dark`: the story is always so. `time`: light from 07:00 to 19:00 by the story's own clock and dark at night, as its `[time …]` lines and its waits have it; a story without a `[time …]` follows the reader's device. Without this setting every story does |
+| `mode` | How the story looks while the reader's *Night mode* is on *Auto*, as it is at first. `light` or `dark`: always so. `time`: light from 07:00 to 19:00 by the story's own clock and dark at night, as its `[time …]` lines and its waits have it; a story without a `[time …]` follows the reader's device. Without this setting every story does |
 | `skin name` | Makes it the story's own, listed by this name beside those. The settings below do so too, by the story's title if it has no such name. It is `skin` with their changes |
 | `light NAME`, `dark NAME` | One of the colours below, for light or dark mode: `rgb` or `rrggbb`, with no `#`, which begins a tag in ink |
 | `bubbles`, `pictures` | The corners of the messages and of profile pictures: `round`, `soft` or `square` |
@@ -1688,7 +1688,8 @@ pictures are in [`[profile …]` lines](#messages-and-bracket-lines).
 `lock skin: on` keeps the story in the skin it starts with: the player's
 settings have no *Theme* then, and a skin the reader picked before isn't
 used. It locks the story's own colours and `skin.css` too, as those go on
-top of `skin`.
+top of `skin`, and the `mode` if there is one: the settings then have no
+*Night mode* either.
 
 ```
 skin: neon
@@ -1714,7 +1715,7 @@ there, the one in `media` if both are, by every story in the folder.
 goes on top of `skin`; a skin the reader picks instead is shown without
 it. The pictures and fonts it uses are in `media`. Without a `skin.css`, a
 Twee passage tagged `stylesheet`, where Twine keeps its own, is used.
-Its rules in `@media (prefers-color-scheme: dark)` go by the story's `mode`, if it has one.
+Its rules in `@media (prefers-color-scheme: dark)` go by the reader's *Night mode* and the story's `mode`.
 
 These classes are the parts it can style, and will stay. Tags and
 attributes work too, but only the ones here are sure to stay:
