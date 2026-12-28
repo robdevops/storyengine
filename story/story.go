@@ -853,10 +853,15 @@ func (s *Story) read(r io.Reader, file string, title **Passage) error {
 	return nil
 }
 
-// Ending is passage's entry in StoryEndings, if it is listed there.
+// Ending is passage's entry in StoryEndings, if it is listed there; or a
+// chat story's [ending] whose title only play shows, as it has a variable.
 func (s *Story) Ending(passage string) (Link, bool) {
 	i := slices.IndexFunc(s.Ends, func(e Link) bool { return e.Target == passage })
 	if i < 0 {
+		title, ok := strings.CutPrefix(passage, chatEnd)
+		if _, chat := s.Engine.(*ChatEngine); chat && ok && title != "" {
+			return Link{Text: title, Target: passage}, true
+		}
 		return Link{}, false
 	}
 	return s.Ends[i], true

@@ -233,6 +233,18 @@ func TestChatRestarts(t *testing.T) {
 	}
 }
 
+// An ending whose title has a variable in it is posted with its title, and
+// counted as found.
+func TestChatEndingWithVariable(t *testing.T) {
+	r := chatRig(t, "garden_en.twee", ":: Start\n[chat Alice]\n[set nm to \"Bob\"]\nAlice: Late.\n[ending Goodbye $nm: See you.]\n", nil)
+	r.story("garden", aliceDM, alice, false)
+	r.ops()
+	got, _ := r.playChat(time.Minute)
+	if last := got[len(got)-1]; !strings.HasPrefix(last, "— The End: Goodbye Bob —\n1 of 1 endings found.") {
+		t.Errorf("the ending: %q", got)
+	}
+}
+
 // An ending offers the checkpoints passed, and the start; going back to
 // one plays on from it.
 func TestChatBack(t *testing.T) {

@@ -1901,7 +1901,7 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 func (s *server) answerWithLocked(c *addon.Context, p *play, ans string) {
 	in := *p.Input
 	s.markLocked(c.Chat, p, chosenLabel([]story.Link{{Text: ans}}, 1))
-	p.Offer = ""
+	p.Offer, p.Spoke = "", ""
 	noteReader(c, p)
 	now := s.clock.Now()
 	p.Active = now
@@ -2851,14 +2851,20 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 			found++
 		}
 	}
+	title := "— The End —"
+	if e, ok := st.Ending(p.Passage); ok {
+		if e.Text != "" {
+			title = "— The End: " + e.Text + " —"
+		}
+		if !slices.Contains(all, p.Passage) { // its title has a variable in it
+			found++
+		}
+	}
+	total := max(len(all), found)
 	// The list again, or rewind to each checkpoint reached past the
 	// start, as buttons where the chat shows them; else restart or
 	// rewind, as commands.
-	title := "— The End —"
-	if e, ok := st.Ending(p.Passage); ok && e.Text != "" {
-		title = "— The End: " + e.Text + " —"
-	}
-	text := fmt.Sprintf("%s\n%d of %d endings found.", title, found, len(all))
+	text := fmt.Sprintf("%s\n%d of %d endings found.", title, found, total)
 	reached := reachedOf(p.Reached, p.Mark)
 	menu := backMenu(st, reached)
 	extras := s.extras[p.Story]
@@ -2927,7 +2933,7 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	s.unwatchLocked(chat, p)
 	s.stopLocked(chat)
 	s.afterEndLocked(chat, ch, p)
-	s.log.Printf("story %s ended: %d of %d endings found", p.Story, found, len(all))
+	s.log.Printf("story %s ended: %d of %d endings found", p.Story, found, total)
 }
 
 // startCommandLocked is the command that starts story id in ch: by its
