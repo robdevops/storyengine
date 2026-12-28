@@ -356,6 +356,26 @@ return out;`
 	}
 }
 
+// TestWebAppFull checks the app's switch that hides the phone's status bar:
+// off at first, in the story's language, kept for the next start; a web page
+// has none.
+func TestWebAppFull(t *testing.T) {
+	const story = `
+await boot(); await story(":: Start\n[chat Bob]\nBob: Hello.\n"); CSM.settings();
+const row = [...document.querySelectorAll("body *")].filter((e) => !e.children.length && e.textContent === "Full screen");`
+	var web []string
+	webPage(t, "", story+` return [String(row.length)];`, &web)
+	if want := []string{"0"}; !slices.Equal(web, want) {
+		t.Errorf("on the web %q, want %q", web, want)
+	}
+	var app []string
+	webPage(t, `window.full = []; window.STORY_APP = { ready: null, link: async () => "", linked() {}, story: async () => null, ahead() {}, opened() {}, full: (on) => window.full.push(on) };`, story+`
+const out = [String(row.length), String(fullRow()[0].on)]; fullRow()[0].set(true); out.push(String(window.full), String(JSON.parse(lsGet("prefs")).full), fullKey(() => {})[0][0]); return out;`, &app)
+	if want := []string{"1", "false", "true", "true", "Full screen: on"}; !slices.Equal(app, want) {
+		t.Errorf("in the app %q, want %q", app, want)
+	}
+}
+
 // TestWebPickStory checks that the button for story files offers every kind
 // of file the player reads beside a chat story.
 func TestWebPickStory(t *testing.T) {

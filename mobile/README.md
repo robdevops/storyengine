@@ -91,6 +91,9 @@ has neither our app's id nor our key. The `nightly` workflow puts it on the site
   with several. They are on until turned off, in the settings panel or the
   player's menu, and make no sound until *Message sounds* is turned on there
   (a story with a `message sound` starts with it on).
+- **Full screen**, a switch in the settings panel or the player's menu, hides
+  the phone's status bar. It is off at first; with it on, a swipe down from
+  the top shows the bar for a moment.
 - **Links to published stories**, `campfires.ink/stories/ID` and
   `stories.campfires.ink/ID/`, open in the app: it downloads the story and
   starts it. The app with our id and key does this by itself, as the two sites

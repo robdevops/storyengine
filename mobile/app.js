@@ -62,6 +62,7 @@
     link: async () => { const url = ((await call("App", "getLaunchUrl")) || {}).url || ""; if (sessionStorage.getItem("link") === url) return ""; sessionStorage.setItem("link", url); return idOf(url); },
     linked: (f) => C.addListener("App", "appUrlOpen", ({ url }) => { const id = idOf(url); if (id) f(id); }),
     published: async (id) => ({ ...await (await from(id, "story.json")).json(), file: async () => new File([await (await from(id, "story.zip")).blob()], id + ".zip") }),
+    full: (on) => call("SystemBars", on ? "hide" : "show", { bar: "StatusBar" }), // the phone's status bar
     ready, leave, ahead: show, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)
     story: async () => { const r = await fetch("default.zip"); return r.ok ? new File([await r.blob()], "default.zip") : null; },
   };
