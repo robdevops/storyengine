@@ -57,10 +57,11 @@
     return r;
   };
 
+  let first = ""; // the link that link() gave: Android tells of it once more, as soon as linked() listens
   window.STORY_APP = {
     // the link the app was started with: once, as the page can be loaded again
-    link: async () => { const url = ((await call("App", "getLaunchUrl")) || {}).url || ""; if (sessionStorage.getItem("link") === url) return ""; sessionStorage.setItem("link", url); return idOf(url); },
-    linked: (f) => C.addListener("App", "appUrlOpen", ({ url }) => { const id = idOf(url); if (id) f(id); }),
+    link: async () => { const url = ((await call("App", "getLaunchUrl")) || {}).url || ""; if (sessionStorage.getItem("link") === url) return ""; sessionStorage.setItem("link", url); const id = idOf(url); if (id) first = url; return id; },
+    linked: (f) => C.addListener("App", "appUrlOpen", ({ url }) => { if (first && url === first) { first = ""; return; } const id = idOf(url); if (id) f(id); }),
     published: async (id) => ({ ...await (await from(id, "story.json")).json(), file: async () => new File([await (await from(id, "story.zip")).blob()], id + ".zip") }),
     full: (on) => call("SystemBars", on ? "hide" : "show", { bar: "StatusBar" }), // the phone's status bar
     ready, leave, ahead: show, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)

@@ -50,6 +50,16 @@ console.log(JSON.stringify(out));
 	}
 }
 
+// mobilePage stands in for what mobile/app.js finds in the app.
+const mobilePage = `
+const kept = JSON.parse(process.argv[2]), log = [], on = {};
+class Storage { constructor(o) { Object.assign(this, o); } getItem(k) { return k in this ? this[k] : null; } setItem(k, v) { this[k] = v; } removeItem(k) { delete this[k]; } }
+globalThis.Storage = Storage;
+globalThis.window = globalThis; globalThis.localStorage = new Storage(JSON.parse(process.argv[3]));
+globalThis.document = { hidden: false, addEventListener: (k, f) => { on[k] = f; } }; globalThis.addEventListener = () => {}; globalThis.location = { reload: () => log.push("reload") };
+globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { if (m === "keys") return { keys: Object.keys(kept) }; if (m === "get") return { value: kept[o.key] }; if (m === "set" && p === "Preferences") kept[o.key] = o.value; if (m === "remove") delete kept[o.key]; if (o.list) log.push("notes " + o.list.map((n) => n.title + ": " + n.body + (n.loud ? "!" : ""))); return { display: "granted" }; } };
+`
+
 // TestMobileSaves checks the mobile app's saves: each of the player's writes
 // is kept in the app's own storage too, and put back when the page has lost
 // it, before the player starts; and that one notification is asked for as a
@@ -63,14 +73,6 @@ func TestMobileSaves(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const before = `
-const kept = JSON.parse(process.argv[2]), log = [], on = {};
-class Storage { constructor(o) { Object.assign(this, o); } getItem(k) { return k in this ? this[k] : null; } setItem(k, v) { this[k] = v; } removeItem(k) { delete this[k]; } }
-globalThis.Storage = Storage;
-globalThis.window = globalThis; globalThis.localStorage = new Storage(JSON.parse(process.argv[3]));
-globalThis.document = { hidden: false, addEventListener: (k, f) => { on[k] = f; } }; globalThis.addEventListener = () => {}; globalThis.location = { reload: () => log.push("reload") };
-globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { if (m === "keys") return { keys: Object.keys(kept) }; if (m === "get") return { value: kept[o.key] }; if (m === "set" && p === "Preferences") kept[o.key] = o.value; if (m === "remove") delete kept[o.key]; if (o.list) log.push("notes " + o.list.map((n) => n.title + ": " + n.body + (n.loud ? "!" : ""))); return { display: "granted" }; } };
-`
 	const after = `
 (async () => {
   await Promise.race([STORY_APP.ready, new Promise((r) => setTimeout(r, 50))]);
@@ -80,7 +82,7 @@ globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { i
 })();
 `
 	file := filepath.Join(t.TempDir(), "run.js")
-	if err := os.WriteFile(file, []byte(before+string(app)+after), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(mobilePage+string(app)+after), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, x := range []struct{ name, kept, page, want string }{
@@ -100,6 +102,48 @@ globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { i
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %s, want %s", x.name, strings.TrimSpace(string(b)), x.want)
+		}
+	}
+}
+
+// TestMobileLinks checks that a link that starts the mobile app opens once,
+// though Android tells of it again when the player listens, and that a later
+// tap on it opens it again.
+func TestMobileLinks(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node")
+	}
+	app, err := os.ReadFile(filepath.Join("mobile", "app.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const before = `
+const held = [], heard = [], told = Capacitor.nativePromise; let start = process.argv[4]; globalThis.sessionStorage = new Storage({});
+const tap = (url) => heard.length ? heard.forEach((f) => f({ url })) : held.push(url);
+Capacitor.addListener = (p, e, f) => { if (e === "appUrlOpen") { heard.push(f); for (const url of held.splice(0)) f({ url }); } };
+Capacitor.nativePromise = async (p, m, o) => m === "getLaunchUrl" ? { url: start } : told(p, m, o);
+`
+	const after = `
+(async () => {
+  const opened = [], open = (id) => opened.push(id); await STORY_APP.ready;
+  if (start) tap(start); const id = await STORY_APP.link(); if (id) open(id);
+  STORY_APP.linked(open); const once = opened.length; tap("campfire://story/the-gate"); tap("https://campfires.ink/stories/the-bell/");
+  console.log(JSON.stringify([once, ...opened]));
+})();
+`
+	file := filepath.Join(t.TempDir(), "run.js")
+	if err := os.WriteFile(file, []byte(mobilePage+before+string(app)+after), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for start, want := range map[string]string{
+		"campfire://story/the-gate":   `[1,"the-gate","the-gate","the-bell"]`,
+		"":                            `[0,"the-gate","the-bell"]`,
+		"https://campfires.ink/play/": `[0,"the-gate","the-bell"]`,
+	} {
+		b, err := exec.Command(node, file, "{}", "{}", start).CombinedOutput()
+		if got := strings.TrimSpace(string(b)); err != nil || got != want {
+			t.Errorf("%q: %v, opened %s, want %s", start, err, got, want)
 		}
 	}
 }
