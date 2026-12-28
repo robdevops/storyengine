@@ -234,14 +234,16 @@ func TestChatRestarts(t *testing.T) {
 }
 
 // An ending whose title has a variable in it is posted with its title, and
-// counted as found.
+// counted as found, beside those with none.
 func TestChatEndingWithVariable(t *testing.T) {
-	r := chatRig(t, "garden_en.twee", ":: Start\n[chat Alice]\n[set nm to \"Bob\"]\nAlice: Late.\n[ending Goodbye $nm: See you.]\n", nil)
-	r.story("garden", aliceDM, alice, false)
-	r.ops()
-	got, _ := r.playChat(time.Minute)
-	if last := got[len(got)-1]; !strings.HasPrefix(last, "— The End: Goodbye Bob —\n1 of 1 endings found.") {
-		t.Errorf("the ending: %q", got)
+	for more, want := range map[string]string{"": "1 of 1", "\n:: Two\n[ending Dusk: Late.]\n": "1 of 2"} {
+		r := chatRig(t, "garden_en.twee", ":: Start\n[chat Alice]\n[set nm to \"Bob\"]\nAlice: Late.\n[ending Goodbye $nm: See you.]\n"+more, nil)
+		r.story("garden", aliceDM, alice, false)
+		r.ops()
+		got, _ := r.playChat(time.Minute)
+		if last := got[len(got)-1]; !strings.HasPrefix(last, "— The End: Goodbye Bob —\n"+want+" endings found.") {
+			t.Errorf("the ending, want %s: %q", want, got)
+		}
 	}
 }
 

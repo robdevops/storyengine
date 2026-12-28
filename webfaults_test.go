@@ -38,6 +38,7 @@ func TestWebFaults(t *testing.T) {
 		{"unlike.twee", start + "[if trust > 2]\nAlice: It is.\n[else if trust <> 3]\nAlice: It was.\n[end if]\n[ending Dusk]\n", "[else if trust <> 3]  isn't readable"},
 		{"quote.twee", start + "[if trust isn't 1]\nAlice: It is.\n[end if]\n[ending Dusk]\n", "[if trust isn't 1]  isn't readable"},
 		{"set.twee", start + "[set count to 7 lamps]\n[ending Dusk]\n", "[set count to 7 lamps]  isn't readable: the player skips it."},
+		{"init.twee", start + "[ending Dusk]\n\n:: StoryInit\n[set trust to 1]\n[set count to 7 lamps]\n", "[set count to 7 lamps]  isn't readable: the player skips it."},
 		{"words.twee", start + "[set mood to très joyeux]\n[if mood is\u00a0très joyeux]\nAlice: It is.\n[end if]\n[ending Dusk]\n", ""},
 		{"between-floors_en.twee", read("testdata/between-floors/between-floors_en.twee"), ""},
 		{"field-notes_en.twee", read("testdata/field-notes/field-notes_en.twee"), ""},

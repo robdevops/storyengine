@@ -2845,6 +2845,13 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 			all = append(all, e)
 		}
 	}
+	ending, ended := st.Ending(p.Passage)
+	if ended && !slices.Contains(all, p.Passage) { // its title has a variable in it
+		if len(st.Ends) == 0 { // the one end counted is this one
+			all = nil
+		}
+		all = append(all, p.Passage)
+	}
 	found := 0
 	for _, e := range ch.Found[p.Story] {
 		if slices.Contains(all, e) {
@@ -2852,19 +2859,13 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		}
 	}
 	title := "— The End —"
-	if e, ok := st.Ending(p.Passage); ok {
-		if e.Text != "" {
-			title = "— The End: " + e.Text + " —"
-		}
-		if !slices.Contains(all, p.Passage) { // its title has a variable in it
-			found++
-		}
+	if ended && ending.Text != "" {
+		title = "— The End: " + ending.Text + " —"
 	}
-	total := max(len(all), found)
 	// The list again, or rewind to each checkpoint reached past the
 	// start, as buttons where the chat shows them; else restart or
 	// rewind, as commands.
-	text := fmt.Sprintf("%s\n%d of %d endings found.", title, found, total)
+	text := fmt.Sprintf("%s\n%d of %d endings found.", title, found, len(all))
 	reached := reachedOf(p.Reached, p.Mark)
 	menu := backMenu(st, reached)
 	extras := s.extras[p.Story]
@@ -2933,7 +2934,7 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	s.unwatchLocked(chat, p)
 	s.stopLocked(chat)
 	s.afterEndLocked(chat, ch, p)
-	s.log.Printf("story %s ended: %d of %d endings found", p.Story, found, total)
+	s.log.Printf("story %s ended: %d of %d endings found", p.Story, found, len(all))
 }
 
 // startCommandLocked is the command that starts story id in ch: by its
