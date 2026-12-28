@@ -5,26 +5,7 @@ Between floors
 show countdown: on
 show time away: on
 music: lounge.mp3
-skin name: Lift 2
-light background: efe9de
-light panel: faf6ee
-light button: ece3d2
-light line: d8cdb8
-light wait: 2a211a
-light mine: 7a3b2e
-light active: 7a3b2e
-light accent: d9952b
-dark background: 14110f
-dark panel: 211b17
-dark bubble: 2e2620
-dark button: 2e2620
-dark line: 463a30
-dark wait: 2e2620
-dark mine: 8a4434
-dark active: f0b355
-dark accent: f0b355
-bubbles: soft
-pictures: round
+skin: bubblegum
 
 :: Start
 [chat Alice]

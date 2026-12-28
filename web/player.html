@@ -378,7 +378,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs h1 {font:700 30px/1.12 var(--khead);letter-spacing:-.02em;overflow-wrap:anywhere}
 #cs h1 {display:flex;gap:9px;align-items:center}
 #cs svg.kdoo, #panel svg.kdoo {fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
-#cs .kib {width:44px;height:44px;border-radius:15px;display:grid;place-items:center;flex:none}
+#cs .kib {width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
 #cs button.kib:hover {background:var(--opt)}
 #cs svg.ki {fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #cs .kface {display:block;flex:none;border-radius:var(--rface);object-fit:cover;overflow:hidden}
@@ -432,7 +432,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .kfoot button {color:var(--mut);font-size:14px;min-height:44px;padding:0 8px;border-radius:12px}
 #cs .kfoot button:hover {color:var(--ink)}
 /* a conversation */
-#cs #csChat>header {display:flex;align-items:center;gap:6px;padding:max(8px,env(safe-area-inset-top)) 8px 8px 6px;flex:none;background:none;border:0}
+#cs #csChat>header {display:flex;align-items:center;gap:6px;padding:max(8px,env(safe-area-inset-top)) 8px 8px 6px;flex:none;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 #cs #csWho {flex:1;display:flex;gap:11px;align-items:center;border-radius:16px;padding:3px}
 #cs #csFace {flex:none;margin-left:3px;border-radius:var(--rface)}
 #cs #csFace, #cs .kwho {position:relative}
@@ -1494,10 +1494,10 @@ body.scn #chat, body.scn #live { display: block; }
 /* ---------- the settings panel (see PANEL): any game can open it, in its own colours ---------- */
 #panel{position:fixed;inset:0;z-index:9;background:#0006;color:var(--ink,#e7e9ef);font:450 16px/1.36 var(--ktext,var(--font))}
 #panel .pbox{position:absolute;inset:0;background:var(--bg,#0c0e13);display:flex;flex-direction:column;outline:none}
-#panel header{display:flex;align-items:center;gap:6px;padding:max(8px,env(safe-area-inset-top)) 8px 8px 6px;flex:none;background:none;border:0}
+#panel header{display:flex;align-items:center;gap:6px;padding:max(8px,env(safe-area-inset-top)) 8px 8px 6px;flex:none;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
 #panel h1{font:700 22px/1.2 var(--khead,var(--font));margin:0}
 #panel button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:start}
-#panel .pback{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;flex:none}
+#panel .pback{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
 #panel .pback:hover{background:var(--opt,#1c2130)}
 #panel main{flex:1;min-height:0;overflow-y:auto;padding:8px 14px max(24px,env(safe-area-inset-bottom))}
 #panel section{background:var(--card,#151922);border-radius:20px;overflow:hidden;margin-bottom:14px}
