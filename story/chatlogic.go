@@ -19,13 +19,12 @@ var (
 	chatSets    = regexp.MustCompile(`^\$?([A-Za-z_][A-Za-z0-9_]*)` + chatSpace + `*(.*)$`)
 	chatSetOp   = regexp.MustCompile(`^(?:(to\b|==?)|([-+*/])=?)` + chatSpace + `*(.+)$`)
 	chatNames   = regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)|(?m:^)[^\S\n]*\[(?:set|ask) ([A-Za-z_][A-Za-z0-9_]*)`)
-	chatWord    = regexp.MustCompile(`^[A-Za-z0-9_]+`)
+	chatWord    = regexp.MustCompile(`^[\p{L}\p{M}\p{N}_]+`)
+	chatName    = regexp.MustCompile(`^[A-Za-z0-9_]+`) // of a variable, after its $
+	chatBlank   = regexp.MustCompile(`^` + chatSpace)
 	// harlowe is a macro of Twine's own story format, Harlowe.
 	harlowe = regexp.MustCompile(`\((if|else-if|elseif|else|unless|set|put|link|link-goto|link-reveal|goto|go-to|print|display|live|after):`)
 )
-
-// blanks are what parts two words.
-const blanks = " \t"
 
 // ChatVars are the names of the variables in src, a Twee chat story's
 // source: those it sets, asks for or writes with a $.
@@ -79,8 +78,9 @@ func ChatLogic(line string, known map[string]bool) string {
 
 // chatExpr is the expression s, of names with no $, as a macro has it. A
 // word is a variable; one after "is", "=" or "to" that is no variable known
-// is its own text, as are the words after it: [if mood is very happy]. text
-// is whether s starts after such a word.
+// is its own text, as are the words after it: [if mood is very happy]. Each
+// space, no-break or not, becomes a plain one. text is whether s starts
+// after such a word.
 func chatExpr(s string, known map[string]bool, text bool) string {
 	var b strings.Builder
 	is, said := false, false // after an "is", which a "not" can follow; after a word that is text
@@ -88,9 +88,9 @@ func chatExpr(s string, known map[string]bool, text bool) string {
 		c := s[0]
 		w := chatWord.FindString(s)
 		switch {
-		case strings.IndexByte(blanks, c) >= 0:
-			b.WriteByte(c)
-			s = s[1:]
+		case chatBlank.MatchString(s):
+			b.WriteString(" ")
+			s = s[len(chatBlank.FindString(s)):]
 			continue
 		case strings.IndexByte("\"'", c) >= 0 || strings.HasPrefix(s, "“") || strings.HasPrefix(s, "”"):
 			open, shut := s[:1], s[:1]
@@ -108,7 +108,7 @@ func chatExpr(s string, known map[string]bool, text bool) string {
 			b.WriteString(shut + in + shut)
 			s = rest
 		case strings.IndexByte("$.", c) >= 0:
-			w = chatWord.FindString(s[1:])
+			w = chatName.FindString(s[1:])
 			b.WriteString(s[:1+len(w)])
 			s = s[1+len(w):]
 		case w == "":
@@ -129,7 +129,7 @@ func chatExpr(s string, known map[string]bool, text bool) string {
 			case op != "" || c >= '0' && c <= '9' || strings.HasPrefix(chatTrim(s), "("): // an operator, a number, visited("gate")
 				b.WriteString(w)
 			case said:
-				t := strings.TrimRight(b.String(), " \t")
+				t := strings.TrimRight(b.String(), " ")
 				b.Reset()
 				b.WriteString(strings.TrimSuffix(t, `"`) + " " + w + `"`)
 				continue

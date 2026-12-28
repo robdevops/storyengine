@@ -20,8 +20,9 @@ const (
 	maxStoryZipFiles = 10000
 )
 
-// gameFile is a file only a game's package has.
-var gameFile = regexp.MustCompile(`(?i)(^|/)(AndroidManifest\.xml|Payload/.*|assets/.*|[^/]+_Data/.*|[^/]+\.(apk|obb|ipa))$`)
+// gameFile is a file only a game's package has: assets/ only at its top, as
+// an author's story can have a folder of that name in its own.
+var gameFile = regexp.MustCompile(`(?i)^assets/|(^|/)(AndroidManifest\.xml|Payload/.*|[^/]+_Data/.*|[^/]+\.(apk|obb|ipa))$`)
 
 // zippedStory is the files of an author's story in the zip file at pkg,
 // as a stories library gives them, by the names they have in the story's
@@ -207,7 +208,9 @@ func unpackFile(f *zip.File, to string) error {
 }
 
 // newStoryZips forgets which kept folders are in use, before the stories
-// are read, and oldStoryZips then takes away those that aren't.
+// are read, and oldStoryZips takes away those that aren't, at the bot's
+// start only: after a reload, a story loaded before still reads its media
+// from its folder, though its zip has changed or gone.
 func newStoryZips() {
 	storyZips.Lock()
 	defer storyZips.Unlock()

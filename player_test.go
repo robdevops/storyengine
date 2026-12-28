@@ -118,6 +118,7 @@ func TestSentLineCaptionsPicture(t *testing.T) {
 		{"a wait between", "Where?\n<me>By the kiosk.</me>\n[[delay 130s|Later]]\n\n:: Later\n<me><<img a.png>></me>", []string{"By the kiosk."}, true, "**You**:"},
 		{"posted for them", "Where?\n<me>By the kiosk.</me>\n<me><<img a.png>></me>", nil, false, "**You**:"},
 		{"only the first", "Where?\n<me>By the kiosk.</me>\n<me><<img a.png>></me>\n<me><<img a.png>></me>", []string{"By the kiosk."}, true, "**You**: By the kiosk.|**You**:"},
+		{"a typed answer between", "Where?\n<me>By the kiosk.</me>\n<<textinput $name \"[[Go on|Two]]\">>\n\n:: Two\n<me><<img a.png>></me>\nBye.", []string{"By the kiosk.", "Alice"}, true, "**You**:"},
 		{"a picture picked", "Where?\n<me>By the kiosk.</me>\n[[📷|Show]]\n[[Leave|Go]]\n\n:: Go\nBye.\n\n:: Show\n<me><<img a.png>></me>", []string{"By the kiosk.", "📷"}, true, "**You**: By the kiosk."},
 	} {
 		t.Run(c.name, func(t *testing.T) {

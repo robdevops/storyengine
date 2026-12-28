@@ -294,7 +294,9 @@ func (s *server) saveLoaded() {
 func (s *server) finish(st saved) {
 	began := time.Now()
 	s.log.Log("info", "reading the stories")
-	s.loadStories()
+	if s.loadStories() == nil {
+		oldStoryZips()
+	}
 	groups := map[string]bool{} // the chats of group playthroughs, saved before stories left groups
 	oldMenus := map[string][]string{}
 	for id, c := range st.Chats {
@@ -403,7 +405,6 @@ func (s *server) loadStories() error {
 		return err
 	}
 	newStoryZips()
-	defer oldStoryZips()
 	files := map[string]string{} // the file each id was taken from
 	scan := s.scanSteps(entries)
 	for _, e := range entries {

@@ -1901,7 +1901,7 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 func (s *server) answerWithLocked(c *addon.Context, p *play, ans string) {
 	in := *p.Input
 	s.markLocked(c.Chat, p, chosenLabel([]story.Link{{Text: ans}}, 1))
-	p.Offer = ""
+	p.Offer, p.Spoke = "", ""
 	noteReader(c, p)
 	now := s.clock.Now()
 	p.Active = now
@@ -2845,19 +2845,26 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 			all = append(all, e)
 		}
 	}
+	ending, ended := st.Ending(p.Passage)
+	if ended && !slices.Contains(all, p.Passage) { // its title has a variable in it
+		if len(st.Ends) == 0 { // the one end counted is this one
+			all = nil
+		}
+		all = append(all, p.Passage)
+	}
 	found := 0
 	for _, e := range ch.Found[p.Story] {
 		if slices.Contains(all, e) {
 			found++
 		}
 	}
+	title := "— The End —"
+	if ended && ending.Text != "" {
+		title = "— The End: " + ending.Text + " —"
+	}
 	// The list again, or rewind to each checkpoint reached past the
 	// start, as buttons where the chat shows them; else restart or
 	// rewind, as commands.
-	title := "— The End —"
-	if e, ok := st.Ending(p.Passage); ok && e.Text != "" {
-		title = "— The End: " + e.Text + " —"
-	}
 	text := fmt.Sprintf("%s\n%d of %d endings found.", title, found, len(all))
 	reached := reachedOf(p.Reached, p.Mark)
 	menu := backMenu(st, reached)
