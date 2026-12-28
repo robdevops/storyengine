@@ -53,7 +53,8 @@ of 2048 bits, still work.
   an update leaves it until the owner has seen it, unless they trust its author.
   Either way the owner's page shows what they haven't looked at under *New*, and
   a story they took down or out of the list stays out, even if its author deletes
-  it and publishes it again under that title.
+  it and publishes it again under that title. One they marked as adult stays
+  adult in the same way.
 - A story its author ticked *Unlisted* for is never in the list, approved or not.
 - Three reports hide a story the owner hasn't approved, until they look.
 - An author can add a link or a wallet's address for donations, with a label. The
@@ -91,7 +92,7 @@ npx wrangler d1 create campfire-stories       # its id goes into wrangler.jsonc
 npx wrangler d1 execute campfire-stories --remote --file schema.sql
 npx wrangler secret put SALT                  # 32 or more random characters
 node -e 'crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign"]).then(async k=>console.log(JSON.stringify(await crypto.subtle.exportKey("jwk",k.privateKey))))' | npx wrangler secret put PUSH_KEY  # signs the pushes; a new one ends every reader's subscription
-npx wrangler secret put ADMIN_KEY             # the mark that stories/admin/ shows for the owner's key file
+npx wrangler secret put ADMIN_KEY             # the mark that admin/ shows for the owner's key file
 npm run deploy
 ```
 

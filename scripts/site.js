@@ -9,7 +9,7 @@
    example/       the same, on the Between floors story
    app/           the app builder: a story in, an Android app out, made from BASE.apk (mobile/base.sh)
    reader.html    the player without its screens, which reads and checks a story for the app builder and publish/
-   publish/, stories/, 404.html
+   publish/, stories/, admin/, 404.html
                   the stories library's pages, only when LIBRARY says where it runs: LIBRARY=https://stories.campfires.ink
    campfire.js    the story format for Twine */
 "use strict";
@@ -92,7 +92,7 @@ function build(out, base, library) {
   const page = (html) => html.replace(/<!-- library -->([^]*?)<!-- \/library -->/g, library ? "$1" : "").replace(/<!-- alone -->([^]*?)<!-- \/alone -->/g, library ? "" : "$1").replaceAll("LIBRARY", () => library || "").replace("<!-- icon -->", () => icon[0]).replace("<!-- flame -->", () => flame);
   put("index.html", page(home));
   put("app/index.html", lock(page(read("site/app.html")), library));
-  if (library) for (const [name, from] of [["publish/index.html", "publish.html"], ["stories/index.html", "stories.html"], ["stories/admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
+  if (library) for (const [name, from] of [["publish/index.html", "publish.html"], ["stories/index.html", "stories.html"], ["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
   for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", ...(library ? ["library.js"] : [])]) put(f, read("site/" + f));
   if (library) put(".well-known/assetlinks.json", read("site/assetlinks.json")); // (with it, Android opens the links in the campfire engine app)
   put("reader.html", lock(reader(player), library));

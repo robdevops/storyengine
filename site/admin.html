@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Look after the stories: campfires</title>
 <!-- icon -->
-<link rel="stylesheet" href="../../site.css">
-<link rel="stylesheet" href="../../make.css">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../make.css">
 <style>
 main{padding-top:10px}.item{border-top:1px solid var(--line);padding:18px 0}.item h2{font-size:21px;overflow-wrap:anywhere}.item p,.item li{overflow-wrap:anywhere}.item .pick{justify-content:start}
 [aria-pressed=true]{background:var(--fire);color:#26120a}
@@ -15,7 +15,7 @@ main{padding-top:10px}.item{border-top:1px solid var(--line);padding:18px 0}.ite
 </head>
 <body>
 <main class="band">
-<nav aria-label="Main"><a href="../"><!-- flame -->Stories</a></nav>
+<nav aria-label="Main"><a href="../stories/"><!-- flame -->Stories</a></nav>
 <h1 style="font-size:34px">Look after the stories</h1>
 <div class="icon"><span><input type="file" id="key" accept=".txt,text/plain"><label for="key">Choose your key file</label></span><span class="soft">Only the owner's key opens this page. It stays in this tab and is asked for each time.</span></div>
 <div class="said" id="said" role="status"></div>
@@ -23,15 +23,15 @@ main{padding-top:10px}.item{border-top:1px solid var(--line);padding:18px 0}.ite
 <div id="items"></div>
 </main>
 <dialog id="ask"><p id="askText"></p><div class="pick" id="askButtons"></div></dialog>
-<script src="../../apk.js"></script>
-<script src="../../library.js"></script>
-<script src="../../story.js"></script>
+<script src="../apk.js"></script>
+<script src="../library.js"></script>
+<script src="../story.js"></script>
 <script>
 "use strict";
 const AT = "LIBRARY"; let key = "", what = "new", turn = 0; const played = new Map(); // id: the version that was played
 const el = (tag, text, name) => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
 const run = (m) => library.call(AT, "admin", key, m);
-const SURE = { delete: "Delete this story for good?", block: "Block this author? All their stories are hidden, and their key can't publish any more." };
+const SURE = { adult: "Mark this story as adult for good? Its author can't change that.", delete: "Delete this story for good?", block: "Block this author? All their stories are hidden, and their key can't publish any more." };
 async function load(before) {
   const mine = ++turn; for (const b of $("lists").children) b.setAttribute("aria-pressed", String(b.value === what));
   try {
@@ -55,7 +55,7 @@ function item(s) {
   if (s.listed !== 1 || s.reports.length) button(s.unlisted ? "Approve: it stays unlisted" : s.listed > 0 ? "Approve: keep it in the list" : "Approve: put it in the list", () => (played.has(s.id) ? act("approve", { changed: played.get(s.id) })() : say("said", `Play ${s.title} first.`, [], true)));
   if (s.listed > 0) button(s.unlisted ? "Never put it in the list" : "Take out of the list", act("unlist"));
   if (s.status === "live") button("Hide", act("hide")); else button("Show again, not in the list", act("unlist"));
-  if (s.genre !== "adult") button("Mark as adult", act("adult"));
+  if (!s.adult) button(s.genre === "adult" ? "Keep it adult" : "Mark as adult", act("adult")); // (else its author can change it)
   button("Delete", act("delete"));
   button(s.trusted ? "Stop trusting the author" : "Trust the author's updates", act(s.trusted ? "untrust" : "trust"));
   button(s.blocked ? "Unblock the author" : "Block the author", act(s.blocked ? "unblock" : "block"));

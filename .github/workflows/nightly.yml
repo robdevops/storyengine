@@ -37,8 +37,8 @@ jobs:
         id: changed
         run: |
           if [ "${{ github.event_name }}" = schedule ] &&
-             [ "$(git rev-parse -q --verify 'refs/tags/nightly^{commit}' || true)" = "$GITHUB_SHA" ]; then
-            echo "nightly is already $GITHUB_SHA"
+             [ "$(git rev-parse -q --verify 'refs/tags/nightly-done^{commit}' || true)" = "$GITHUB_SHA" ]; then
+            echo "all of nightly is already $GITHUB_SHA"
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
             echo "build=true" >> "$GITHUB_OUTPUT"
@@ -204,3 +204,15 @@ jobs:
           gh release create nightly-android dist/*.apk --prerelease --target "$GITHUB_SHA" \
             --title "campfire engine, the Android app: nightly $(date -u +%F) ($(git rev-parse --short HEAD))" \
             --notes "\`campfire-engine.apk\` opens on the file picker, and \`campfire-engine-example.apk\` on the example story. Each installs over the other. Untested build of main at $GITHUB_SHA, replaced every night. The signalbot addon is [its own release](https://github.com/$GITHUB_REPOSITORY/releases/tag/nightly)."
+  # Marks the commit as done, once all of the above is out: until then the next night builds it again.
+  done:
+    needs: [nightly, appbase, twine, android]
+    if: needs.nightly.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: move the tag nightly-done
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/nightly-done" -f sha="$GITHUB_SHA" -F force=true ||
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/nightly-done -f sha="$GITHUB_SHA"

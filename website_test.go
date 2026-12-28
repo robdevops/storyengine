@@ -17,7 +17,7 @@ import (
 func TestSite(t *testing.T) {
 	t.Run("without the stories library", func(t *testing.T) { testSite(t, "", "index.html", "app/index.html") })
 	t.Run("with it", func(t *testing.T) {
-		testSite(t, "https://stories.campfires.ink", "index.html", "app/index.html", "publish/index.html", "stories/index.html", "stories/admin/index.html", "404.html")
+		testSite(t, "https://stories.campfires.ink", "index.html", "app/index.html", "publish/index.html", "stories/index.html", "admin/index.html", "404.html")
 	})
 }
 

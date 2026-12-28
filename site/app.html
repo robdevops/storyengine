@@ -65,7 +65,7 @@
 <p><button type="button" class="big" id="make" disabled>Make the app</button></p>
 <div class="said" id="made" role="status"></div>
 <div class="done" id="done" hidden>
-<div id="doneKey"><h3>First, save the key file</h3><p>Keep it somewhere safe and private. If you lose it, you can't update this app: your readers would have to remove it and lose their place.</p><a class="btn" id="saveKey">Save the key file</a></div>
+<div id="doneKey"><div id="keyNew"><h3>First, save the key file</h3><p>Keep it somewhere safe and private. If you lose it, you can't update this app: your readers would have to remove it and lose their place.</p></div><div id="keyAgain"><h3>Save the key file again</h3><p>It now has this version's title and file name. Keep it in place of the one before, once your readers have this app.</p></div><a class="btn" id="saveKey">Save the key file</a></div>
 <div><h3 id="doneApp">Then save the app</h3><p id="size" class="soft"></p><p id="wait" class="soft">Save the key file first.</p><a class="btn" id="saveApp" role="link">Save the app</a></div>
 <!-- library --><div id="web"><h3>Also publish it to the web? <span class="soft">(optional)</span></h3>
 <p class="soft">You get a link to send. Whoever opens it can play the story right there, get this app, or download the story for their own player.</p>
@@ -136,7 +136,7 @@ function ready() {
   $("make").disabled = now.busy || !now.story || !now.icon || !$("name").value.trim() || (update() && !now.key);
   $("iconLost").hidden = !update() || !now.plain;
   const was = update() && now.key && now.story && apkbuild.readKey(now.key).story, same = was && now.told.find((t) => t.file === was.file);
-  say("placeLost", !was ? "" : !same ? `The app before had its story in ${was.file}, which isn't in these files. With another file name, readers start again.` : same.title !== was.title ? `The story in the app before was titled “${was.title}”. With another title, readers start again.` : "", [], true);
+  say("placeLost", !was ? "" : !same ? `The app before had its story in ${was.file}, which isn't in these files. With another file name, readers start again.` : apkbuild.line(same.title) !== apkbuild.line(was.title) ? `The story in the app before was titled “${was.title}”. With another title, readers start again.` : "", [], true);
   $("homeName").textContent = $("name").value.trim() || "My story";
 }
 // a change after the app was made: what is offered would no longer be what the page shows
@@ -180,10 +180,11 @@ $("key").addEventListener("change", async (e) => {
 let base = null; // the ready-made app, fetched once
 // the app waits for its key file to be saved, as there is no other copy of the key
 function lockApp(yes) { const a = $("saveApp"); if (yes) { a.dataset.href = a.href; a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } else { if (!a.href) a.href = a.dataset.href; a.removeAttribute("aria-disabled"); } $("wait").hidden = !yes; if ($("web")) { $("webOpen").disabled = yes; $("webWait").hidden = !yes; } }
-$("saveKey").addEventListener("click", () => { now.made.saved = true; lockApp(false); });
+$("saveKey").addEventListener("click", () => { if (!update()) now.made.saved = true; lockApp(false); });
 $("make").addEventListener("click", async () => {
   const name = $("name").value.trim(), up = update(), { turn, story, title, told, skin, icon, key } = now;
   const old = up ? key : now.made && now.made.title === title ? now.made.key : "";
+  const was = old && apkbuild.readKey(old).story, first = (was && told.find((t) => t.file === was.file)) || told[0];
   now.busy = true; changed(); say("made", "Making the app …");
   try {
     if (!base) {
@@ -192,12 +193,13 @@ $("make").addEventListener("click", async () => {
       base = await bytes(r);
     }
     const files = []; for (const f of story) files.push({ name: f.name, data: await bytes(f.blob) });
-    const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: told[0], skin, page: skin ? (p) => oneSkin(p, skin) : null });
+    const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: first, skin, page: skin ? (p) => oneSkin(p, skin) : null });
     if (turn !== now.turn || name !== $("name").value.trim() || icon !== now.icon || up !== update() || (up && key !== now.key)) throw new Error("Something was changed meanwhile. Make the app again.");
     const file = fileName(name) || "app";
     save($("saveApp"), r.apk, "application/vnd.android.package-archive", file + ".apk");
-    if (!up) { if (!old) now.made = { title, key: r.keyFile, saved: false }; save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt"); }
-    $("doneKey").hidden = up; $("doneApp").textContent = up ? "Save the app" : "Then save the app"; lockApp(!up && !now.made.saved); $("size").textContent = `${file}.apk, ${(r.apk.length / 1e6).toFixed(1)} MB`;
+    const newKey = r.keyFile !== old; if (!up && newKey) now.made = { title, key: r.keyFile, saved: false };
+    if (!up || newKey) save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt");
+    $("doneKey").hidden = up && !newKey; $("keyNew").hidden = up; $("keyAgain").hidden = !up; $("doneApp").textContent = up ? "Save the app" : "Then save the app"; lockApp(!up && !now.made.saved); $("size").textContent = `${file}.apk, ${(r.apk.length / 1e6).toFixed(1)} MB`;
     if (window.webFor) await webFor(r, title, told);
     say("made", ""); $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" });
   } catch (e) { say("made", e.message || String(e), [], true); }

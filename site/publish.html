@@ -107,7 +107,7 @@
 <script>
 "use strict";
 const AT = "LIBRARY";
-const now = { story: null, told: [], cover: null, coverOwn: false, key: "", busy: false, mine: [] };
+const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [] };
 const target = () => (document.querySelector("[name=which]:checked") || { value: "" }).value;
 function ready() {
   $("newKey").disabled = now.busy || !!now.key || !$("author").value.trim();
@@ -127,12 +127,12 @@ async function mine(pick = "") {
     if (s.id) { const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = "Delete"; b.setAttribute("aria-label", "Delete " + s.title); b.addEventListener("click", () => remove(s)); row.append(b); }
     box.append(row);
   }
-  if (had && !pick) { $("unlisted").checked = false; library.setGifts($, null); } // (they were the other story's)
+  if (had && !pick) { $("unlisted").checked = false; library.setGifts($, null); setIcon(); } // (they were the other story's)
   appNote(); ready();
 }
 // an update without its app: the link would give an app of the version before
 const appNote = () => say("hasApp", (now.mine.find((x) => x.id === target()) || {}).app ? "Readers can get this story as an Android app now. Published from here, its link stops offering the app. To keep it, make the update on the Android app page and publish it from there." : "", [], true);
-function chosen() { const s = now.mine.find((x) => x.id === target()); if (s) { for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); library.setGifts($, s.support); $("title").dataset.from = ""; } $("unlisted").checked = !!(s && s.unlisted); appNote(); changed(); }
+function chosen() { const s = now.mine.find((x) => x.id === target()); if (s) { for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); library.setGifts($, s.support); $("title").dataset.from = ""; } $("unlisted").checked = !!(s && s.unlisted); setIcon(); appNote(); changed(); }
 async function remove(s) {
   if (await choose(`Delete ${s.title}? Its link stops working for everyone. This can't be undone.`, [{ label: "Keep it", value: false }, { label: "Delete it", value: true }]) !== true) return;
   try { await library.call(AT, "author", now.key, { do: "delete", id: s.id }); await mine(); changed(); say("keySaid", `${s.title} is deleted.`); } catch (e) { say("keySaid", e.message, [], true); }
@@ -157,10 +157,14 @@ $("key").addEventListener("change", async (e) => {
 });
 
 /* how it is shown */
+let covers = 0; // (a picture that took longer to read than the next one is dropped)
 async function setCover(blob, own) {
-  const jpeg = await cover(blob);
-  now.cover = await bytes(jpeg); now.coverOwn = own; URL.revokeObjectURL($("coverNow").src); $("coverNow").src = URL.createObjectURL(jpeg); changed();
+  const mine = ++covers, jpeg = await cover(blob), data = await bytes(jpeg); if (mine !== covers) return;
+  now.cover = data; now.coverOwn = own; URL.revokeObjectURL($("coverNow").src); $("coverNow").src = URL.createObjectURL(jpeg); changed();
 }
+function noCover() { covers++; now.cover = null; now.coverOwn = false; URL.revokeObjectURL($("coverNow").src); $("coverNow").removeAttribute("src"); }
+// the picture of the story's own files, or none
+function setIcon() { noCover(); return now.icon ? setCover(now.icon, false).catch(() => {}) : null; }
 $("cover").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   say("coverSaid", ""); try { await setCover(f, true); } catch (x) { say("coverSaid", `${f.name} isn't a picture this browser can read.`, [], true); }
@@ -171,9 +175,9 @@ for (const id of ["title", "about", "author", "genre", "tags", "unlisted", "supp
 
 const setStory = takeStory(() => { now.story = null; changed(); }, async (s) => {
   if (s) {
-    now.story = s.files; now.told = s.told;
+    now.story = s.files; now.told = s.told; now.icon = s.icon;
     if (!$("title").value.trim() || $("title").dataset.from === "story") { $("title").value = s.title.slice(0, 80); $("title").dataset.from = "story"; }
-    if (s.icon && !now.coverOwn) await setCover(s.icon, false).catch(() => {});
+    if (!now.coverOwn) await setIcon();
   }
   ready();
 });
@@ -186,6 +190,7 @@ $("publish").addEventListener("click", async () => {
     const r = await library.publish(AT, now.key, { ...said, langs: library.langsOf(now.told.map((t) => t.file)), files, id: id || undefined, cover: now.cover }), link = new URL(`../stories/${r.id}`, location.href).href;
     say("made", ""); $("doneTitle").textContent = id ? "The update is out" : "Your story is out"; $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link;
     $("doneSaid").textContent = (r.hidden ? "" : "Whoever opens the link can play it there or download it as a .zip. ") + library.found(r);
+    noCover(); // (the library has it, and the next story has another)
     $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" }); $("copy").textContent = "Copy the link";
     await mine(r.id).catch(() => {}); // (so that the next press updates this story)
   } catch (e) { say("made", e.message || String(e), [], true); }

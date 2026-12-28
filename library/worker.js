@@ -183,7 +183,8 @@ async function upload(req, env, id) {
   // a new story joins at once, both as ones the owner hasn't seen (2); what was taken down (-1) stays out, deleted and sent again too
   const [r] = await env.DB.batch([
     env.DB.prepare(`UPDATE stories SET file = ?3, status = CASE status WHEN 'wait' THEN 'live' ELSE status END, listed = CASE WHEN ?5 = 1 AND listed > 0 THEN listed WHEN ?6 = 1 AND (listed > 0 OR status = 'wait' AND listed = 0) THEN 2 ELSE MIN(listed, 0) END, changed = ?4,
-      (sha, size, title, author, about, langs, genre, tags, app, unlisted, support, cover) = (SELECT sha, size, title, author, about, langs, genre, tags, app, unlisted, support, COALESCE(cover, stories.cover) FROM uploads WHERE id = ?1)
+      genre = CASE WHEN adult = 1 THEN 'adult' ELSE (SELECT genre FROM uploads WHERE id = ?1) END,
+      (sha, size, title, author, about, langs, tags, app, unlisted, support, cover) = (SELECT sha, size, title, author, about, langs, tags, app, unlisted, support, COALESCE(cover, stories.cover) FROM uploads WHERE id = ?1)
       WHERE id = ?1 AND status <> 'deleted' AND EXISTS (SELECT 1 FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3)`).bind(id, up.sha, up.signed, Date.now(), trusted, env.AUTO_APPROVE === "yes" ? 1 : 0),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3").bind(id, up.sha, up.signed),
   ]);
@@ -222,7 +223,7 @@ async function admin(req, env) {
   const run = (sql, ...with_) => env.DB.prepare(sql).bind(...with_).run();
   if (m.do === "list") {
     if (!Object.hasOwn(LISTS, m.what)) refuse(400, "No such list.");
-    const { results } = await env.DB.prepare(`SELECT s.id, s.key, status, listed, unlisted, support, title, author, about, langs, genre, tags, size, changed, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.blocked, 0) AS blocked,
+    const { results } = await env.DB.prepare(`SELECT s.id, s.key, status, listed, unlisted, support, title, author, about, langs, genre, adult, tags, size, changed, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.blocked, 0) AS blocked,
       (SELECT json_group_array(json_object('reason', reason, 'words', words, 'at', at)) FROM reports r WHERE r.id = s.id) AS reports
       FROM stories s LEFT JOIN keys k ON k.key = s.key WHERE ${LISTS[m.what]} AND changed < ? ORDER BY changed DESC LIMIT 100`).bind(Number.isSafeInteger(m.before) ? m.before : 9e15).all();
     const { n } = await env.DB.prepare("SELECT COALESCE(SUM(size), 0) AS n FROM stories").first();
@@ -240,7 +241,7 @@ async function admin(req, env) {
   }
   else if (m.do === "unlist") { await run("UPDATE stories SET status = 'live', listed = -1 WHERE id = ? AND status IN ('live', 'hidden')", s.id); await run("DELETE FROM reports WHERE id = ?", s.id); }
   else if (m.do === "hide") await run("UPDATE stories SET status = 'hidden', listed = -1 WHERE id = ? AND status IN ('live', 'hidden')", s.id);
-  else if (m.do === "adult") await run("UPDATE stories SET genre = 'adult' WHERE id = ?", s.id);
+  else if (m.do === "adult") await run("UPDATE stories SET genre = 'adult', adult = 1 WHERE id = ?", s.id); // (an update can't change it)
   else if (m.do === "delete") await erase(env, s, true);
   else if (m.do === "trust") await trust("trusted", 1);
   else if (m.do === "untrust") await trust("trusted", 0);
@@ -343,7 +344,7 @@ async function read(req, env, ctx, url) {
     const f = await env.FILES.get(`${id}/${s.file}`);
     return f ? new Response(f.body, { headers: { ...head, "content-length": String(f.size) } }) : gone(env);
   }
-  if (!url.pathname.endsWith("/")) return Response.redirect(url.href.replace(url.pathname, url.pathname + "/"), 301);
+  if (!url.pathname.endsWith("/")) return Response.redirect(`${url.origin}${url.pathname}/${url.search}`, 301);
   if (!what) return landing(req, env, url, s, id);
   const t = esc(s.title), about = esc(s.about || `A chat story by ${s.author}`), tag = (k, v) => `<meta property="og:${k}" content="${v}">\n`;
   const head = `${BEFORE}<title>${t}</title>\n<meta name="description" content="${about}">\n<meta name="campfire-story" content="${id}">\n${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${esc(url.origin)}/${id}/cover` : `${esc(env.SITE)}/og.png`)}<meta name="twitter:card" content="summary">\n`;
@@ -435,7 +436,9 @@ export default {
     const old = Date.now() - DAY;
     await env.DB.batch([
       env.DB.prepare("DELETE FROM uploads WHERE signed < ?").bind(old),
-      env.DB.prepare("DELETE FROM stories WHERE status = 'wait' AND made < ? AND id NOT IN (SELECT id FROM uploads)").bind(old),
+      // (one that was out before, so changed since it was made, was deleted: it goes back to that, and its address stays its author's)
+      env.DB.prepare("UPDATE stories SET status = 'deleted' WHERE status = 'wait' AND (changed <> made OR listed < 0) AND signed < ? AND id NOT IN (SELECT id FROM uploads)").bind(old),
+      env.DB.prepare("DELETE FROM stories WHERE status = 'wait' AND changed = made AND listed = 0 AND signed < ? AND id NOT IN (SELECT id FROM uploads)").bind(old),
       env.DB.prepare("DELETE FROM hits WHERE day < ?").bind(Math.floor(old / DAY))]);
     const { results } = await env.DB.prepare("SELECT id, file FROM stories WHERE file > 0 UNION SELECT id, signed FROM uploads").all(), has = new Set(results.map((r) => `${r.id}/${r.file}`));
     const apps = await env.DB.prepare("SELECT json_extract(app, '$.base') AS base FROM stories WHERE app IS NOT NULL UNION SELECT json_extract(app, '$.base') FROM uploads WHERE app IS NOT NULL").all();

@@ -10,20 +10,26 @@ const library = (() => {
   async function send(url, how) {
     let r, x;
     try { r = await fetch(url, how); x = await r.json(); } catch (e) { throw new Error("The stories library can't be reached. Check your connection, then press the button once more."); }
-    if (!r.ok) throw new Error(x.error || "The stories library had a problem. Wait a little and repeat it.");
+    if (!r.ok) throw Object.assign(new Error(x.error || "The stories library had a problem. Wait a little and repeat it."), { status: r.status });
     return x;
   }
   // at: the library's address; path: "publish", "author" or "admin"; m: what is signed; more: what goes beside it
   async function call(at, path, keyFile, m, more = {}) {
+    if (m.do === "delete") forget(m.id);
     const key = await apkbuild.signer(keyFile), text = JSON.stringify({ ...m, to: new URL(at).host, at: Date.now() });
     return send(`${at}/api/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...more, m: text, key: base(key.spki), sign: base(await key.sign(enc.encode(text))) }) });
   }
+  // sent: the new stories whose upload has had no answer. They can be out all the same, so sending one once more is an update of it
+  const sent = new Map(), forget = (id) => { for (const [k, x] of sent) if (x === id) sent.delete(k); };
   // story: {id (of an update), title, author, about, genre, tags: [], unlisted, support: {label, to}, langs, files: [{name, data}], cover (a JPEG)}. With an Android
   // app of it, zip and app as apkbuild.build gave them, in place of files.
   async function publish(at, keyFile, { files, zip = apkbuild.pack(files), cover, id, ...said }, more = {}) {
-    const sum = await sha(zip);
-    const r = await call(at, "publish", keyFile, { do: "publish", ...said, ...(id && { id }), sha: sum, size: zip.length, ...(cover && { cover: await sha(cover) }) }, { ...more, ...(cover && { cover: base(cover) }) });
-    return send(`${at}/api/upload/${r.id}?sha=${sum}`, { method: "PUT", body: zip });
+    const sum = await sha(zip), same = id ? "" : JSON.stringify([at, keyFile, said.title]);
+    const ask = async (id) => call(at, "publish", keyFile, { do: "publish", ...said, ...(id && { id }), sha: sum, size: zip.length, ...(cover && { cover: await sha(cover) }) }, { ...more, ...(cover && { cover: base(cover) }) });
+    const last = sent.get(same), r = await ask(id || last).catch((e) => { if (!last || e.status !== 403) throw e; forget(last); return ask(); }); // (it was deleted meanwhile: a new one)
+    if (same) sent.set(same, r.id);
+    const out = await send(`${at}/api/upload/${r.id}?sha=${sum}`, { method: "PUT", body: zip });
+    forget(r.id); return out;
   }
   // what a page's fields say, and the languages of the story's files (a story_LANG.twee says its own)
   const LANG = /_([a-z]{2,3}(?:-[a-z0-9]+)?)\.\w+$/i, tagsOf = (text) => text.split(","), langsOf = (files) => files.map((f) => (LANG.exec(f) || [])[1]).filter(Boolean);

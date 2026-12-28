@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -226,7 +227,7 @@ func TestAppBuilder(t *testing.T) {
 const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0, "utf8")), enc = new TextEncoder(), b64 = (b) => Buffer.from(b).toString("base64");
 (async () => {
   const make = (name, keyFile) => a.build({ base: new Uint8Array(Buffer.from(i.base, "base64")), files: [...(keyFile ? [{ name: "gate_de.twee", data: enc.encode(i.story) }] : []), { name: "gate_en.twee", data: enc.encode(i.story) }, { name: "media/gate.png", data: enc.encode("pic") }], name, icon: enc.encode("new icon"), keyFile, story: { file: "gate_en.twee", title: "The\ngate" } });
-  const one = await make(i.name), two = await make(i.long, one.keyFile.replace(/\n/g, "\r\n")), other = await make(i.name), bad = [];
+  const one = await make(i.name.replace(" ", "  \u202a ")), two = await make(i.long, one.keyFile.replace(/\n/g, "\r\n")), other = await make(i.name), bad = [];
   for (const k of ["hello", one.keyFile.replace(/Id: .*/, "Id: a b"), one.keyFile.replace(/KEY-----\n..../, "KEY-----\n!!!!")]) { try { a.readKey(k); } catch (e) { bad.push(e.message); } }
   // from what is published of it, a reader's browser makes the same app, and no other
   const again = (o) => a.remake({ base: new Uint8Array(Buffer.from(i.base, "base64")), story: one.zip, app: one.app, ...o }), wrong = [];
@@ -325,6 +326,82 @@ const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0,
 	}
 }
 
+// sitePage opens a page of the site built in out, runs script in it and
+// decodes what that returns into got.
+func sitePage(t *testing.T, out, page, script string, got any) {
+	t.Helper()
+	name := filepath.Join(out, page, "index.html")
+	b, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the page's lock (lock in scripts/site.js) stays on: it lets this script run too, by its hash
+	script = `(async () => {` + script + `})().catch((e) => ({ error: String(e.stack) })).then((x) => fetch("/result", { method: "POST", body: JSON.stringify(x) }));`
+	sum := sha256.Sum256([]byte(script))
+	locked := bytes.Replace(b, []byte("script-src 'self'"), []byte("script-src 'self' 'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'"), 1)
+	if len(locked) == len(b) {
+		t.Fatal("the page has no lock")
+	}
+	if err := os.WriteFile(name, append(locked, "<script>"+script+"</script>"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files := http.FileServer(http.Dir(out))
+	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/"+page+"/", http.StatusFound)
+			return
+		}
+		files.ServeHTTP(w, r)
+	}), got)
+}
+
+// TestPublishPage publishes stories one after another on the library's page,
+// with a stand-in for the library: each goes with its own picture, or none.
+func TestPublishPage(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const sent = [], mineNow = ["lamp", "door"].map((id) => ({ id, title: "The " + id, about: "", author: "Alice", genre: "drama", tags: "", status: "live" }));
+  library.call = async () => ({ stories: mineNow }); library.publish = async (at, key, o) => { sent.push((o.id || "new") + (o.cover ? " " + o.cover.length : "")); return { id: o.id || "gate" }; };
+  const pic = async (color) => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.fillStyle = color; x.fillRect(0, 0, 40, 40); return new Promise((r) => c.toBlob(r)); };
+  const f = (path, ...data) => ({ file: new File(data, path.split("/").pop()), path, folder: true }), gate = f("gate/gate_en.twee", ":: StoryTitle\nThe gate\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending The end: Done.]\n");
+  const pick = (id) => { document.querySelector("[name=which][value='" + id + "']").click(); $("genre").value = "drama"; }, until = async (f) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited for " + f + " " + $("made").textContent + JSON.stringify(sent)); await new Promise((r) => setTimeout(r, 20)); } };
+  const send = async () => { const n = sent.length; ready(); if ($("publish").disabled) throw new Error("not ready"); $("publish").click(); await until(() => sent.length > n && !now.busy); return sent[n]; };
+  now.key = "x"; $("author").value = "Alice"; $("own").checked = $("rules").checked = true; await mine();
+  const has = () => $("coverNow").hasAttribute("src"), got = [], own = await pic("red"), icon = await pic("blue");
+  await setStory([gate]); pick("lamp"); await setCover(own, true); got.push(has(), (await send()).startsWith("lamp "), has());
+  await setStory([gate]); pick("door"); got.push(await send());
+  await setStory([gate, f("gate/icon.png", icon)]); pick("lamp"); await until(has); got.push((await send()).startsWith("lamp "));
+  await setStory([gate, f("gate/icon.png", icon)]); got.push(has()); await setStory([gate]); got.push(has());
+  await setCover(own, true); pick("door"); got.push(has(), await send()); pick(""); got.push(await send());
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "publish", script, &got)
+	if want := []any{true, true, false, "door", true, true, false, false, "door", "new"}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
+	}
+	// the owner's page: a story its author calls adult can still be marked, one the owner marked can't
+	got.Got = nil
+	sitePage(t, out, "admin", `
+  const s = { id: "gate", title: "The gate", genre: "drama", author: "Alice", langs: "en", size: 1, changed: 1, status: "live", listed: 1, about: "", tags: "", reports: [] };
+  return { got: [s, { ...s, genre: "adult" }, { ...s, genre: "adult", adult: 1 }].map((x) => ([...item(x).querySelectorAll("button")].find((b) => /adult/.test(b.textContent)) || { textContent: "" }).textContent) };
+`, &got)
+	if want := []any{"Mark as adult", "Keep it adult", ""}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s the owner's page has %v, want %v", got.Error, got.Got, want)
+	}
+}
+
 // TestAppPage uses the app builder's page in a browser: what it says of a
 // story, that making an app again gives the same one, and what an update needs.
 func TestAppPage(t *testing.T) {
@@ -339,13 +416,7 @@ func TestAppPage(t *testing.T) {
 	if b, err := exec.Command("node", "scripts/site.js", out, base).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, b)
 	}
-	name := filepath.Join(out, "app", "index.html")
-	b, err := os.ReadFile(name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// the page's lock (lock in scripts/site.js) stays on: it lets this script run too, by its hash
-	script := `(async () => {
+	const script = `
   const twee = (title, more = "") => ":: StoryTitle\n" + title + "\n\n:: Start\n[chat Alice]\nAlice: Hi.\n" + more + "[ending The end: Done.]\n";
   const f = (path, ...data) => ({ file: new File(data, path.split("/").pop()), path, folder: true });
   const text = (id) => $(id).hidden ? "" : $(id).textContent, got = {}, ids = [];
@@ -361,6 +432,9 @@ func TestAppPage(t *testing.T) {
   await setStory([f("gate/gate_en.twee", twee("A gate"))]); got.title = text("placeLost");
   await setStory([f("gate/gate_de.twee", twee("Das Tor")), f("gate/gate_en.twee", twee("The gate")), f("gate/icon.png", now.icon)]);
   got.kept = text("placeLost"); got.icon = text("iconLost"); await make(); got.up = $("doneKey").hidden && !!$("saveApp").href;
+  // an update with a new title: its key file knows it, and the next update is held to that
+  await setStory([f("gate/gate_de.twee", twee("Das Tor")), f("gate/gate_en.twee", twee("The new gate"))]); await make(); const second = await key(); got.anew = !$("doneKey").hidden && !text("keyNew") && !!text("keyAgain") && !!$("saveApp").href && id(second) === id(first);
+  $("saveKey").click(); now.key = second; changed(); got.next = text("placeLost"); await make(); got.anew &&= $("doneKey").hidden;
   const png = now.icon.slice();
   await setStory([f("gate/gate.twee", twee("The gate", "Alice: [picture a.webp: A]\nAlice: [picture b.png: B]\nAlice: [picture c.png: C]\n")), f("gate/media/b.png", png, new Uint8Array(2097152))]); got.said = [...$("story").querySelectorAll("li")].map((l) => l.textContent);
   const z = await fetch("../starter/story.zip"); await setStory([{ file: new File([await z.blob()], "s.zip"), path: "s.zip" }]); got.zip = text("iconLost") !== "";
@@ -370,30 +444,16 @@ func TestAppPage(t *testing.T) {
   await setStory([f("gate/gate_en.twee", twee("The gate"))]); await make(); got.open = got.page; window.oneSkin = cut; apkbuild.build = build;
   $("make").click(); setStory([f("a.txt", "x")]); await new Promise((r) => setTimeout(r, 1500)); got.race = text("made");
   return got;
-})().catch((e) => ({ error: String(e.stack) })).then((x) => fetch("/result", { method: "POST", body: JSON.stringify(x) }));`
-	sum := sha256.Sum256([]byte(script))
-	locked := bytes.Replace(b, []byte("script-src 'self'"), []byte("script-src 'self' 'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'"), 1)
-	if len(locked) == len(b) {
-		t.Fatal("the page has no lock")
-	}
-	b = append(locked, "<script>"+script+"</script>"...)
-	if err := os.WriteFile(name, b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	files := http.FileServer(http.Dir(out))
+`
 	var got struct {
 		Error, File, Title, Kept, Icon, Race    string
+		Next                                    string
+		Anew                                    bool
 		Locked, Open                            string
 		Again, Other, Lost, Up, Zip, Held, Free bool
 		Said                                    []string
 	}
-	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" {
-			http.Redirect(w, r, "/app/", http.StatusFound)
-			return
-		}
-		files.ServeHTTP(w, r)
-	}), &got)
+	sitePage(t, out, "app", script, &got)
 	if got.Error != "" {
 		t.Fatal(got.Error)
 	}
@@ -408,6 +468,9 @@ func TestAppPage(t *testing.T) {
 	}
 	if !strings.Contains(got.File, "gate_en.twee") || !strings.Contains(got.Title, "The gate") || got.Kept != "" {
 		t.Errorf("a reader's place: %q, %q, %q", got.File, got.Title, got.Kept)
+	}
+	if !got.Anew || got.Next != "" {
+		t.Errorf("an update with a new title gives its key file: %v; the next update hears %q", got.Anew, got.Next)
 	}
 	if got.Locked != "pneon" || got.Open != "" {
 		t.Errorf("the app of a story that locks its skin is cut to %q, of another to %q", got.Locked, got.Open)
