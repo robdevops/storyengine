@@ -81,6 +81,15 @@ Um Titel, Schlagwörter, *Nicht gelistet* oder andere Angaben zur Geschichte zu 
 klick neben der Geschichte auf *Angaben bearbeiten*. Ihre Dateien und ihr Link bleiben, wie
 sie sind.
 
+*Ältere Versionen* neben einer Geschichte bringt sie auf einen früheren Stand zurück, etwa
+nach einem Fehler oder wenn jemand sie mit deinem gestohlenen Schlüssel geändert hat. Die
+Bibliothek behält eine Version pro Tag für 7 Tage, eine pro Woche für vier Wochen, eine pro
+Monat für ein Jahr und eine pro Jahr für drei Jahre: immer die, die am längsten online war.
+Mindestens drei bleiben, egal wie alt sie sind. Nur wenn die Bibliothek voll ist, machen
+ältere Versionen neuen Geschichten Platz. Behalte also auch selbst eine Kopie. Eine
+gelöschte Geschichte lässt sich 90 Tage lang zurückholen. Zum Zurückholen und zum
+endgültigen Löschen älterer Versionen brauchst du deinen Passkey.
+
 Unter *Spenden annehmen* ist Platz für einen Link (etwa zu deiner Seite auf einer
 Spendenplattform) oder die Adresse einer Wallet, mit einer Beschriftung, die sagt, was es
 ist. Die Seite der Geschichte zeigt es dann unter *Geschichte unterstützen*. Prüf die

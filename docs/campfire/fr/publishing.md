@@ -81,6 +81,16 @@ Pour changer le titre, les tags, *Non répertoriée* ou tout autre détail de pr
 ouvrez votre clé sur la même page, puis cliquez
 sur *Modifier les infos* à côté de l’histoire. Ses fichiers et son lien ne changent pas.
 
+*Versions précédentes*, à côté d’une histoire, la ramène à un état antérieur, par exemple
+après une fausse manœuvre ou si quelqu’un l’a modifiée avec votre clé volée. La bibliothèque
+garde une version par jour pendant 7 jours, une par semaine pendant quatre semaines, une par
+mois pendant un an et une par an pendant trois ans : toujours celle restée en ligne le plus
+longtemps. Au moins trois sont conservées, quel que soit leur âge. Si la bibliothèque est
+pleine, les versions précédentes laissent la place aux nouvelles histoires : gardez donc
+aussi votre propre copie. Une histoire supprimée reste récupérable pendant 90 jours. Pour
+rétablir une version, ou pour supprimer définitivement les précédentes, votre clé d’accès
+est nécessaire.
+
 Sous *Accepter les dons*, vous pouvez mettre un lien (votre page sur un site de dons, par
 exemple) ou l’adresse d’un portefeuille, avec un libellé qui dit ce que c’est. La page de
 l’histoire l’affiche alors sous *Soutenir cette histoire*. Vérifiez l’adresse deux fois :

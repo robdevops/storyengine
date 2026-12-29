@@ -345,6 +345,7 @@ func sitePage(t *testing.T, out, page, script string, got any, flags ...string) 
 	if err := os.WriteFile(name, append(locked, "<script>"+script+"</script>"...), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	defer func() { _ = os.WriteFile(name, b, 0o600) }() // (for another script on the same page)
 	files := http.FileServer(http.Dir(out))
 	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
@@ -477,6 +478,23 @@ func TestPublishPage(t *testing.T) {
 		true, "edit door The hatch unlisted", "The changes are saved", true, true, "Publish the update", false, "lamp",
 		true, "The lamp", "lamp", "3", 0.0, "", 9.0, 3.0}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
+	}
+	// the older versions of a story, and of one that was deleted
+	got.Got = nil
+	sitePage(t, out, "publish", `
+  const sent = [], got = [], at = Date.UTC(2026, 5, 20), mk = (id, o) => ({ id, title: "The " + id, about: "", author: "Alice", genre: "drama", tags: "", status: "live", sha: "2", changed: at, ...o });
+  let live = [mk("lamp", { older: 1 }), mk("door", { older: 0 })], gone = [{ id: "well", title: "The well", changed: at }]; const old = [{ since: at - 9e6, until: at, title: "The lamp", size: 5 }, { since: at - 9e8, until: at - 9e6, title: "The torch", size: 5 }];
+  library.call = async (to, path, key, m) => { sent.push([m.do, m.id, m.until].filter(Boolean).join(" ")); if (m.do === "versions") return { versions: old }; if (m.do === "restore" && m.id === "well") { live.push(mk("well", {})); gone = []; } if (m.do === "clear") throw new Error("not by the file"); return m.do === "mine" ? { passkeys: 1, behind: 0, stories: live, gone } : {}; };
+  choose = async (words, all) => { got.push(words.slice(0, 23)); return all[1].value; }; const wait = () => new Promise((r) => setTimeout(r, 40)), row = (box, name) => [...$(box).querySelectorAll(":scope > .mine")].find((x) => x.textContent.includes(name)), older = (r) => [...r.querySelectorAll("button")].find((b) => b.textContent === "Older versions");
+  now.key = await apkbuild.makeKey("Alice"); await mine(""); got.push(!!older(row("which", "lamp")), !!older(row("which", "door")), $("gone").hidden);
+  older(row("which", "lamp")).click(); await wait(); let list = row("which", "lamp").querySelector(".older"); got.push(list.querySelectorAll(".mine").length, list.textContent.includes("The torch"));
+  list.lastChild.click(); await wait(); got.push(row("which", "lamp").querySelector(".noted").textContent, !!row("which", "lamp").querySelector(".older")); list.querySelectorAll(".mine button")[1].click(); await wait(); got.push($("keySaid").textContent);
+  older(row("gone", "well")).click(); await wait(); row("gone", "well").querySelector(".older .mine button").click(); await wait(); got.push($("gone").hidden, !!row("which", "well"), sent.join(","));
+  forget(); got.push($("gone").hidden); return { got };
+`, &got)
+	if want := []any{true, false, false, 2.0, true, "Delete the older versio", "not by the file", true, "Bring this version back", "The torch is back.", true, true,
+		"mine,versions lamp,clear lamp,restore lamp 1781904600000,mine,versions well,restore well 1781913600000,mine", true}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s the older versions give %v, want %v", got.Error, got.Got, want)
 	}
 	// the owner's page: a story its author calls adult can still be marked, one the owner marked can't
 	got.Got = nil

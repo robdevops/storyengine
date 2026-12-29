@@ -78,6 +78,15 @@ Para cambiar el título, las etiquetas, *No listada* o cualquier otro detalle de
 muestra la historia, abre tu clave en la misma página y
 presiona *Editar detalles* junto a la historia. Sus archivos y su enlace quedan igual.
 
+*Versiones anteriores*, junto a una historia, la devuelve a como estaba, quizá tras un error
+o si alguien la cambió con tu clave robada. La biblioteca guarda una versión por día durante
+7 días, una por semana durante cuatro semanas, una por mes durante un año y una por año
+durante tres años: siempre la que estuvo más tiempo en línea. Al menos tres se conservan,
+por antiguas que sean. Solo si la biblioteca se llena, las versiones anteriores dejan sitio
+a historias nuevas, así que guarda también tu propia copia. Una historia eliminada se puede
+recuperar durante 90 días. Para recuperar una versión, o para eliminar definitivamente las
+anteriores, necesitas tu llave de acceso.
+
 En *Aceptar donaciones* hay lugar para un enlace (tu perfil en un sitio de donaciones, por
 ejemplo) o la dirección de tu billetera, y una etiqueta que dice qué es. La página de la
 historia lo muestra en *Apoyar al autor*. Revisa la dirección dos veces: el dinero enviado a

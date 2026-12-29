@@ -27,6 +27,15 @@ signature together again, to the same file byte for byte. The author's key for t
 app never leaves their browser. Each ready-made app is kept as `base/SHA.apk` for
 as long as a story needs it.
 
+A story keeps its older versions, to which its author can return. The database puts
+one aside by itself (`versions` and its trigger in `schema.sql`) whenever a story
+changes or is deleted, and `sift` in `worker.js` says which stay: one a day for a
+week, one a week for four, one a month for a year and one a year for three, each time the one that was
+out the longest, so that what a thief publishes can't push the real one out. At
+least three stay for good, those of a deleted story for 90 days, and none of one
+the owner deleted. When the library is full, a new story takes the place of
+older versions.
+
 A story has one main genre, from the list in `site/library.js`, and up to ten
 tags of its author's own (the page offers the genres and a few more while one is
 typed). A press on an author's name lists all of theirs that are in the list:

@@ -25,7 +25,7 @@ async function open(extra = {}) {
     bindings: { SITE: "https://site.test", SALT: "0123456789abcdef0123456789abcdef", ADMIN_KEY: await library.fingerprint(owner), ...extra.vars },
   }));
   const db = await mf.getD1Database("DB"), files = await mf.getR2Bucket("FILES");
-  for (const q of read("schema.sql").replace(/--.*$/gm, "").split(";")) if (q.trim()) await db.prepare(q).run();
+  for (const q of read("schema.sql").replace(/--.*$/gm, "").split(/;(?!\s*END)/)) if (q.trim()) await db.prepare(q).run();
   let ip = "10.0.0.1";
   const go = (url, how = {}) => mf.dispatchFetch(url, { redirect: "manual", ...how, headers: { "cf-connecting-ip": ip, ...(how.body && how.body.length !== undefined && { "content-length": String(Buffer.byteLength(how.body)) }), ...how.headers } });
   globalThis.fetch = go; // (what library.js calls)
@@ -56,14 +56,14 @@ test("publish, read, update, delete", async (t) => {
   assert.deepEqual(new Uint8Array(await (await L.go(`${AT}/${id}/cover`)).arrayBuffer()), JPEG);
   const again = await library.publish(AT, alice, { ...story({ words: "Hello again." }), id, cover: null }); assert.equal(again.id, id);
   assert.equal((await L.go(`${AT}/${id}/cover`)).status, 200); // (it keeps the picture it had)
-  assert.equal((await L.keys()).length, 1);
+  assert.equal((await L.keys()).length, 2); // (with the version before)
   assert.equal((await library.call(AT, "author", alice, { do: "mine" })).stories.length, 1);
   assert.equal((await library.call(AT, "author", alice, { do: "mine" })).stories[0].sha, again.sha); // (the editor sees by it which version it has)
   assert.equal((await library.call(AT, "author", bob, { do: "mine" })).stories.length, 0);
   await assert.rejects(library.publish(AT, bob, { ...story(), id }), says(/no such story/));
   await assert.rejects(library.call(AT, "author", bob, { do: "delete", id }), says(/no such story/));
   await library.call(AT, "author", alice, { do: "delete", id });
-  assert.deepEqual(await L.keys(), []); assert.equal((await L.go(`${AT}/${id}/`)).status, 404);
+  assert.equal((await L.go(`${AT}/${id}/`)).status, 404); assert.equal((await L.go(`${AT}/${id}/story.zip`)).status, 404); await library.call(AT, "author", alice, { do: "clear", id }); assert.deepEqual(await L.keys(), []);
   assert.equal((await L.row(id)).title, "");
   await assert.rejects(library.publish(AT, alice, { ...story(), id }), says(/no such story/));
 });
@@ -263,7 +263,7 @@ test("searching the list", async (t) => {
   // those of one author: the same key and the same name, by any of their stories, also one that isn't in the list
   const page = async (id) => (await L.go(`${AT}/${id}/`)).text(), kin = await put("The well", [], { author: "Robin" }), quiet = await put("The cellar", [], { unlisted: true }); L.from(++from); const { id: his } = await library.publish(AT, bob, story({ said: { title: "The mill", author: "Alice", tags: ["snow"] } }));
   assert.deepEqual(await ids({ by: gate }), [sea, red, gate]); assert.deepEqual(await ids({ by: quiet }), [sea, red, gate]); assert.deepEqual(await ids({ by: kin }), [kin]); assert.deepEqual(await ids({ by: his }), [his]); assert.deepEqual(await ids({ by: gate, q: "gate", genre: "horror" }), [red]); assert.deepEqual(await ids({ by: "nothing" }), []);
-  assert.deepEqual([(await ask({ by: gate })).author, (await ask({ by: "nothing" })).author, (await ask()).author], ["Alice", "", undefined]); assert.match(await page(gate), new RegExp(`by <a href="https://[^"]+/stories/\\?by=${gate}">Alice</a>`)); assert.match(await page(quiet), /\/stories\/\?by=/); for (const id of [kin, his]) assert.doesNotMatch(await page(id), /\?by=/);
+  assert.deepEqual([(await ask({ by: gate })).author, (await ask({ by: "nothing" })).author, (await ask()).author], ["Alice", "", undefined]); await L.db.prepare("UPDATE stories SET status = 'hidden' WHERE id = ?").bind(his).run(); assert.equal((await ask({ by: his, q: "x" })).author, ""); await L.db.prepare("UPDATE stories SET status = 'live' WHERE id = ?").bind(his).run(); assert.match(await page(gate), new RegExp(`by <a href="https://[^"]+/stories/\\?by=${gate}">Alice</a>`)); assert.match(await page(quiet), /\/stories\/\?by=/); for (const id of [kin, his]) assert.doesNotMatch(await page(id), /\?by=/);
   for (const [who, id] of [[alice, kin], [alice, quiet], [bob, his]]) await library.call(AT, "author", who, { do: "delete", id }); assert.deepEqual(await ids({ by: kin, genre: "mystery" }), []); // (the list without the genre is kept a minute)
   // new words are found, the old ones aren't, and nothing of a story that is deleted
   await library.edit(AT, alice, { id: gate, title: "The bridge", author: "Alice", about: "", genre: "mystery", tags: ["fog"], unlisted: false }); assert.deepEqual(await ids({ q: "bridge fog" }), [gate]); assert.deepEqual(await ids({ q: "slow" }), []);
@@ -401,7 +401,8 @@ test("a story with its Android app", async (t) => {
   await assert.rejects(library.publish(AT, alice, { ...story(), app: { ...app, base: "0".repeat(64) }, id }), says(/newer app builder/));
   // an update without it: the link has no app any more, and what it was made from goes
   await library.publish(AT, alice, { ...story({ words: "Bare." }), id }); assert.ok(!(await (await L.go(at)).text()).includes('id="get"'));
-  await w.scheduled({ cron: "17 16 * * *" }); assert.equal((await L.keys()).length, 1);
+  await w.scheduled({ cron: "17 16 * * *" }); assert.ok((await L.keys()).includes(`base/${sum}.apk`)); // (an older version has it still)
+  await library.call(AT, "author", alice, { do: "clear", id }); await w.scheduled({ cron: "17 16 * * *" }); assert.equal((await L.keys()).length, 1);
 });
 
 test("for the campfire engine app", async (t) => {
@@ -499,6 +500,52 @@ test("a new key in place of a stolen one", async (t) => {
   assert.equal((await library.publish(at, mine, { ...story(), id: one.id })).id, one.id); assert.equal((await call(mine, { do: "mine" })).stories.some((s) => s.id === one.id), true);
   // the passkey is the best one of the new key, so that she can do it again; and one with no apps
   const third = await apkbuild.makeKey("Alice"); await swap({ next: await fp(third) }, mine, third); assert.equal((await L.row(one.id)).key, await fp(third));
+});
+
+test("which older versions are kept", () => {
+  const src = read("worker.js"), spare = new Function(`${/^const WEEK = .*$/m.exec(src)[0]}\n${/^function spare[^]*?^}/m.exec(src)[0]}\nreturn spare;`)();
+  const H = 36e5, D = 24 * H, now = Date.UTC(2026, 5, 20, 12), v = (until, long) => ({ until, since: until - long }), left = (all, at = now) => { const go = spare(all, at); return all.filter((x) => !go.includes(x)); };
+  const good = v(now - 5 * H, 40 * D), junk = [4, 3, 2, 1].map((h) => v(now - h * H, H)); assert.deepEqual(left([good, ...junk]).includes(good), true); assert.equal(left([good, ...junk]).length, 3);
+  // a change an hour for five years: about one a day, a month and a year are left, whether sifted once or every day
+  const all = []; for (let t = now - 5 * 365 * D; t <= now; t += 7 * H) all.push(v(t, 7 * H - (t % 1000))); const once = left(all), n = once.length; assert.ok(n >= 7 + 3 + 12 + 2 && n <= 8 + 4 + 13 + 4 + 1, String(n));
+  let kept = []; for (let t = now - 5 * 365 * D, i = 0; t <= now; t += D) { while (i < all.length && all[i].until <= t) kept.push(all[i++]); kept = left(kept, t); assert.ok(kept.length <= 30); } assert.ok(kept.length >= 7 + 3 + 12 + 2, String(kept.length)); assert.ok(kept.some((x) => now - x.until > 2 * 365 * D));
+  const old = [...Array(6).keys()].slice(1).map((y) => v(now - (3 + y) * 365 * D, y * D)); assert.deepEqual(left(old), [old[0], old[3], old[4]]); assert.deepEqual(left([]), []);
+});
+
+test("older versions of a story", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose()); const do_ = (who, m) => library.call(AT, "author", who, m), older = async (id, who = alice) => (await do_(who, { do: "versions", id })).versions;
+  const text = async (id) => Buffer.from(await (await L.go(`${AT}/${id}/story.zip`)).arrayBuffer()).toString("latin1"), first = "ab".repeat(32), late = "cd".repeat(32), box = "AAAAAAAAAAAAAAAA.BBBB", D = 864e5;
+  const { id } = await library.publish(AT, alice, story({ words: "One." })), one = await L.row(id); await library.publish(AT, alice, { ...story({ words: "Two.", said: { title: "The door" } }), id, cover: null });
+  let [v, ...none] = await older(id); assert.deepEqual(none, []); assert.deepEqual([v.title, v.since, v.size], ["The gate", one.changed, one.size]); assert.equal((await do_(alice, { do: "mine" })).stories[0].older, 1);
+  // new words alone make one too, with the same file; Unlisted alone makes none
+  const said = { title: "The hatch", author: "Alice", about: "", genre: "drama", tags: [], unlisted: false }; await do_(alice, { do: "edit", id, ...said }); await do_(alice, { do: "edit", id, ...said, unlisted: true }); assert.deepEqual((await older(id)).map((x) => x.title), ["The door", "The gate"]); assert.equal((await L.keys()).length, 2);
+  // back to the first, with its picture and words; it stays unlisted, and what was there before can be had again
+  await assert.rejects(do_(bob, { do: "versions", id }), says(/no such story/)); await assert.rejects(do_(bob, { do: "restore", id, until: v.until }), says(/no such story/)); await assert.rejects(do_(alice, { do: "restore", id, until: 5 }), says(/isn't there any more/));
+  assert.deepEqual(await do_(alice, { do: "restore", id, until: v.until }), { id, listed: false, unlisted: true }); let s = await L.row(id); assert.deepEqual([s.title, s.genre, s.tags, s.file, s.sha, s.unlisted], ["The gate", one.genre, one.tags, one.file, one.sha, 1]); assert.equal((await L.go(`${AT}/${id}/story.zip`)).status, 200);
+  assert.ok((await older(id)).every((x) => x.title !== "The gate")); assert.ok((await older(id)).some((x) => x.title === "The hatch")); // (what is out isn't listed as older)
+  // deleted: its link is dead, its files stay, and it comes back as it was, by the author's passkey and not by the key file alone once there is one
+  await do_(alice, { do: "delete", id }); assert.equal((await L.go(`${AT}/${id}/`)).status, 404); let m = await do_(alice, { do: "mine" }); assert.deepEqual([m.stories.length, m.gone.map((x) => [x.id, x.title])], [0, [[id, "The gate"]]]); assert.deepEqual((await do_(bob, { do: "mine" })).gone, []);
+  await do_(alice, { do: "lock", id: first, box, name: box }); await do_(alice, { do: "lock", id: late, box, name: box }); [v] = await older(id); assert.equal(v.title, "The gate");
+  for (const doing of ["restore", "clear"]) { await assert.rejects(do_(alice, { do: doing, id, until: v.until }), says(/key file alone/)); await assert.rejects(do_(alice, { do: doing, id, until: v.until, by: late }), says(/added later/)); await assert.rejects(do_(alice, { do: doing, id, until: v.until, by: "ef".repeat(32) }), says(/doesn't open this key/)); }
+  assert.equal((await do_(alice, { do: "restore", id, until: v.until, by: first })).unlisted, true); assert.equal((await L.row(id)).status, "live"); assert.equal((await L.go(`${AT}/${id}/`)).status, 200); assert.deepEqual((await do_(alice, { do: "mine" })).gone, []);
+  // the owner's word stays: one marked as adult comes back so, one taken down stays down
+  await admin({ do: "adult", id }); [v] = await older(id); await admin({ do: "hide", id }); await do_(alice, { do: "restore", id, until: v.until, by: first }); s = await L.row(id); assert.deepEqual([s.genre, s.status, s.listed], ["adult", "hidden", -1]);
+  // for good
+  await do_(alice, { do: "clear", id, by: first }); assert.deepEqual(await older(id), []); assert.equal((await L.keys()).length, 1);
+  // 90 days after it was deleted nothing is left; the owner's deleting leaves nothing at once
+  const w = await L.mf.getWorker(); await do_(alice, { do: "delete", id }); await L.db.prepare("UPDATE stories SET changed = changed - ? WHERE id = ?").bind(89 * D, id).run(); await w.scheduled({}); assert.equal((await L.keys()).length, 1); await L.db.prepare("UPDATE stories SET changed = changed - ? WHERE id = ?").bind(2 * D, id).run(); await w.scheduled({}); assert.deepEqual(await L.keys(), []); assert.deepEqual(await older(id), []);
+  const other = (await library.publish(AT, bob, story({ words: "Mine." }))).id; await library.publish(AT, bob, { ...story({ words: "Mine too." }), id: other }); assert.equal((await L.keys()).length, 2); await admin({ do: "delete", id: other }); assert.deepEqual(await L.keys(), []); assert.deepEqual((await do_(bob, { do: "mine" })).gone, []);
+  // a story deleted right after an update comes back with that update, although others were out longer; unlisted, and hidden, as it was then
+  const long = (await library.publish(AT, bob, story({ words: "V1." }))).id, day = (n) => L.db.batch([L.db.prepare("UPDATE stories SET changed = changed - ? WHERE id = ?").bind(n * D, long), L.db.prepare("UPDATE versions SET since = since - ?1, until = ?1 - until WHERE id = ?2").bind(n * D, long), L.db.prepare("UPDATE versions SET until = -until WHERE id = ?").bind(long)]); // (by way of below zero, so that no two are the same meanwhile)
+  for (const [n, title] of [[90, "V2"], [40, "V3"], [58, "V4"], [2, "V5"]]) { await day(n); await library.publish(AT, bob, { ...story({ words: title, said: { title, unlisted: title === "V5" } }), id: long }); }
+  await L.db.prepare("UPDATE stories SET status = 'hidden', listed = -1 WHERE id = ?").bind(long).run(); await L.db.prepare("INSERT INTO reports VALUES (?, 'x', 'other', '', 1)").bind(long).run(); await do_(bob, { do: "delete", id: long }); await w.scheduled({});
+  const back = await older(long, bob); assert.equal(back[0].title, "V5"); assert.deepEqual((await do_(bob, { do: "mine" })).gone.map((x) => x.title), ["V5"]); assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM reports").first()).n, 1);
+  await do_(bob, { do: "restore", id: long, until: back.at(-1).until }); s = await L.row(long); assert.deepEqual([s.title, s.unlisted, s.status, s.listed], ["The gate", 1, "hidden", -1]); assert.equal((await L.go(`${AT}/${long}/`)).status, 404);
+  const before = (await older(long, bob)).length; await do_(bob, { do: "delete", id: long }); assert.ok(before > 2); await admin({ do: "delete", id: long }); assert.deepEqual([await older(long, bob), await L.keys()], [[], []]); await assert.rejects(admin({ do: "delete", id: long }), says(/No such story/)); // (the owner can take a deleted one away too)
+  await L.db.prepare("DELETE FROM hits").run();
+  // a full library: older versions make way for a story that fits then, and stay for one that wouldn't even so
+  const full = (await library.publish(AT, bob, story({ words: "Full." }))).id; await library.publish(AT, bob, { ...story({ words: "Fuller." }), id: full }); await L.db.prepare("UPDATE stories SET size = 8999999000 WHERE id = ?").bind(full).run(); await L.db.prepare("UPDATE versions SET size = 900 WHERE id = ?").bind(full).run();
+  const try_ = (title, size) => library.call(AT, "publish", alice, { do: "publish", title, author: "A", genre: "drama", sha: "a".repeat(64), size }); await assert.rejects(try_("Too big", 2000), says(/full/)); assert.equal((await older(full, bob)).length, 1); await try_("Fits", 700); assert.equal((await older(full, bob)).length, 0); assert.equal((await L.keys()).length, 1);
 });
 
 test("the pages are in the reader's language", async (t) => {

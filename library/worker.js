@@ -37,6 +37,7 @@ function language(req) {
 
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
 const LIMITS = { publish: 10, author: 100, report: 10, push: 500, search: 1000, passkey: 100, lend: 30 }, EVERYONE = 100; // a day: from one address, and stories published in all
+const WEEK = 7 * 864e5, YEAR = 365 * 864e5, YEARS = 3 * YEAR, LEAST = 3, GONE_FOR = 90 * 864e5; // which older versions of a story are kept (sift), and for how long those of a deleted one
 const PICTURES = 3e8; // all covers, in the database
 const PASSKEYS = 10, APPS = 100; // that one key can have
 const LENT = 10 * 60e3; // how long a link for another device works
@@ -195,10 +196,7 @@ async function publish(req, env) {
   if (old && m.at <= old.signed) refuse(409, "A newer request was here already. Publish once more.");
   await countAddress(req, env, "publish", LIMITS.publish);
   if (!known.trusted) await count(env, "all", "publish", EVERYONE);
-  // (an update counts beside the version it will replace, as both are there for a moment)
-  const sum = (what) => `(SELECT COALESCE(SUM(${what}), 0) FROM stories) + (SELECT COALESCE(SUM(${what}), 0) FROM uploads WHERE id <> ?1)`;
-  const { n, pics } = await env.DB.prepare(`SELECT ${sum("size")} AS n, ${sum("LENGTH(cover)")} AS pics`).bind(old ? old.id : "").first();
-  if (n + m.size > ALL || pics > PICTURES) refuse(507, "The library is full. Nothing was published.");
+  if (!await room(env, key, old ? old.id : "", m.size)) refuse(507, "The library is full. Nothing was published.");
   if (app) await keepBase(env, JSON.parse(app).base);
   const id = old ? old.id : await freeId(title, (x) => story(env, x)), todo = [];
   if (old) todo.push(env.DB.prepare("UPDATE stories SET signed = ?2, status = CASE status WHEN 'deleted' THEN 'wait' ELSE status END WHERE id = ?1 AND signed < ?2 AND key = ?3").bind(id, m.at, key));
@@ -227,9 +225,9 @@ async function upload(req, env, id) {
     env.DB.prepare("DELETE FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3").bind(id, up.sha, up.signed),
   ]);
   const now = await story(env, id);
-  if (!now || now.file !== up.signed) await env.FILES.delete(at);
+  if (!now || now.file !== up.signed) await unused(env, [{ id, file: up.signed }]); // (it can be an older version already)
   if (!r.meta.changes) refuse(409, "The story was changed meanwhile. Publish again.");
-  if (old.file && old.file !== now.file) await env.FILES.delete(`${id}/${old.file}`);
+  await sift(env, id); // (the version before is kept)
   return placed(now);
 }
 // where readers find it now
@@ -242,39 +240,111 @@ async function edit(env, m, more, key, s) {
   const x = await shown(m, more), known = await keyRow(env, key);
   if (known.blocked) refuse(403, "This key can't publish here any more.");
   if (!["live", "hidden"].includes(s.status)) refuse(409, "This story isn't out yet. Publish it first.");
-  if (x.cover && (await env.DB.prepare("SELECT (SELECT COALESCE(SUM(LENGTH(cover)), 0) FROM stories) + (SELECT COALESCE(SUM(LENGTH(cover)), 0) FROM uploads) AS n").first()).n > PICTURES) refuse(507, "The library is full. Nothing was changed.");
+  if (x.cover && !await room(env, key, "", 0)) refuse(507, "The library is full. Nothing was changed.");
   const r = await env.DB.prepare(`UPDATE stories SET (listed, changed) = (SELECT CASE WHEN same OR ?12 = 1 AND listed > 0 THEN listed WHEN ?13 = 1 AND listed > 0 THEN 2 ELSE MIN(listed, 0) END, CASE WHEN same THEN changed ELSE ?14 END
       FROM (SELECT title = ?4 AND author = ?5 AND about = ?6 AND (genre = ?7 OR adult = 1) AND tags = ?8 AND support IS ?10 AND ?11 IS NULL AS same)),
       title = ?4, author = ?5, about = ?6, genre = CASE WHEN adult = 1 THEN 'adult' ELSE ?7 END, tags = ?8, words = ?15, unlisted = ?9, support = ?10, cover = COALESCE(?11, cover), signed = ?3
       WHERE id = ?1 AND key = ?2 AND signed < ?3 AND status IN ('live', 'hidden')`)
     .bind(s.id, key, m.at, x.title, x.author, x.about, x.genre, x.tags, x.unlisted, x.support, x.cover, known.trusted, env.AUTO_APPROVE === "yes" ? 1 : 0, Date.now(), wordsOf(x.title, x.tags)).run();
   if (!r.meta.changes) refuse(409, "The story was changed meanwhile. Save once more.");
+  await sift(env, s.id);
   return placed(await story(env, s.id));
 }
 
+// The older versions of a story. The database puts one aside whenever a story changes or is deleted (schema.sql).
+const FILES_OF = "SELECT DISTINCT id, file, size FROM versions v WHERE NOT EXISTS (SELECT 1 FROM stories s WHERE s.id = v.id AND s.file = v.file)"; // (those no story has now)
+const USED = `(SELECT COALESCE(SUM(size), 0) FROM stories) + (SELECT COALESCE(SUM(size), 0) FROM (${FILES_OF}))`;
+// what readers see now is no older version, also when it was one
+const OLDER = "NOT EXISTS (SELECT 1 FROM stories s WHERE s.id = v.id AND s.file = v.file AND (s.title, s.author, s.about, s.tags) = (v.title, v.author, v.about, v.tags) AND (s.genre = v.genre OR s.adult = 1) AND s.support IS v.support AND s.cover IS v.cover)";
+// takes these away for good, with the files nothing else has. until: when each was replaced
+// (however many they are, in a few requests, as Cloudflare counts those)
+async function discard(env, list) {
+  if (!list.length) return;
+  const { results } = await env.DB.prepare("DELETE FROM versions WHERE (id, until) IN (SELECT value ->> 'id', value ->> 'until' FROM json_each(?)) RETURNING id, file").bind(JSON.stringify(list.map(({ id, until }) => ({ id, until })))).all();
+  await unused(env, results);
+}
+// deletes those of these files that nothing names (json_each has an id of its own, so the values are named in full)
+async function unused(env, files) {
+  if (!files.length) return;
+  const lost = (await env.DB.prepare("SELECT DISTINCT value ->> 'id' AS id, value ->> 'file' AS file FROM json_each(?) WHERE (value ->> 'id', value ->> 'file') NOT IN (SELECT id, file FROM stories UNION SELECT id, file FROM versions UNION SELECT id, signed FROM uploads)").bind(JSON.stringify(files.map(({ id, file }) => ({ id, file })))).all()).results.map((r) => `${r.id}/${r.file}`);
+  for (let at = 0; at < lost.length; at += 1000) await env.FILES.delete(lost.slice(at, at + 1000)); // (as many as it takes at once)
+}
+const versionsOf = async (env, id) => (await env.DB.prepare("SELECT id, until, since FROM versions WHERE id = ?").bind(id).all()).results;
+// Of those replaced on one day, for a week, in one week, for four, in one month, for a year, and in one year, for three, the one that readers saw the longest is kept, so that
+// a thief's can't push out the author's. The last one stays too, in case the story was just deleted or put back by
+// mistake. LEAST of them stay for good.
+function spare(all, now) {
+  const best = new Map(), long = (v) => v.until - v.since, order = [...all].sort((a, b) => long(b) - long(a) || b.until - a.until);
+  for (const v of order) {
+    const age = now - v.until, day = new Date(v.until).toISOString(), when = age < WEEK ? day.slice(0, 10) : age < 4 * WEEK ? "week " + Math.floor(v.until / WEEK) : age < YEAR ? day.slice(0, 7) : age < YEARS ? day.slice(0, 4) : "";
+    if (when && !best.has(when)) best.set(when, v);
+  }
+  const keep = new Set(best.values()); if (all.length) keep.add(all.reduce((a, b) => (b.until > a.until ? b : a))); for (const v of order) if (keep.size < LEAST) keep.add(v);
+  return all.filter((v) => !keep.has(v));
+}
+async function sift(env, id) {
+  await discard(env, spare(await versionsOf(env, id), Date.now()));
+}
+// Whether there is room for this many bytes more. Older versions make way: first those of this author, then the oldest.
+// (an update counts beside the version it will replace, as that is kept; what waits for this story, id, is replaced)
+async function room(env, key, id, size) {
+  const { n, pics } = await env.DB.prepare(`SELECT ${USED} + (SELECT COALESCE(SUM(size), 0) FROM uploads WHERE id <> ?1) AS n, (SELECT COALESCE(SUM(LENGTH(cover)), 0) FROM stories) + (SELECT COALESCE(SUM(LENGTH(cover)), 0) FROM versions) + (SELECT COALESCE(SUM(LENGTH(cover)), 0) FROM uploads WHERE id <> ?1) AS pics`).bind(id).first();
+  let over = n + size - ALL, much = pics - PICTURES; if (over <= 0 && much <= 0) return true;
+  const { results } = await env.DB.prepare(`SELECT v.id, v.file, MAX(LENGTH(v.cover)) AS one, SUM(LENGTH(v.cover)) AS pics, json_group_array(v.until) AS until, CASE WHEN EXISTS (SELECT 1 FROM stories s WHERE s.id = v.id AND s.file = v.file) THEN 0 ELSE v.size END AS size
+    FROM versions v GROUP BY v.id, v.file ORDER BY (SELECT key FROM stories s WHERE s.id = v.id) = ? DESC, MAX(v.until)`).bind(key).all(), go = [];
+  for (const v of results) { if (over <= 0 && much <= 0) break; if (over > 0 && v.size || much > 0 && v.pics) { go.push(v); over -= v.size; much -= v.pics || 0; } }
+  if (over > 0 || much > 0) return false; // (nothing goes for a story that wouldn't fit even so)
+  await discard(env, go.flatMap((v) => JSON.parse(v.until).map((until) => ({ id: v.id, until }))));
+  return true;
+}
+// m.do: "versions" lists them, "restore" puts one back in the story's place, as an update would, and "clear" takes them all away.
+// The last two need a passkey as good as the best, like replacing the key: a stolen key file must not bring back what its author deleted
+async function versions(env, m, key, s) {
+  const id = s.id;
+  if (m.do === "versions") return { versions: (await env.DB.prepare(`SELECT until, since, title, size FROM versions v WHERE id = ? AND ${OLDER} ORDER BY until DESC`).bind(id).all()).results };
+  const known = await keyRow(env, key); if (known.blocked) refuse(403, "This key can't publish here any more.");
+  // (a deleted story comes back as unlisted or as hidden as it was when it was deleted, whichever version is chosen)
+  const me = await rankOf(env, key, m.by); if (!me && await env.DB.prepare("SELECT 1 FROM boxes WHERE key = ? AND app = 0 LIMIT 1").bind(key).first()) refuse(403, m.by ? OTHER : $n("The key file alone isn't enough for this. Open your key with your passkey.")); if (me && me.rank > me.best) refuse(403, BEHIND); // (whoever has no passkey at all has only the key)
+  if (m.do === "clear") { await discard(env, await versionsOf(env, id)); return {}; }
+  if (m.at <= s.signed) refuse(409, "A newer request was here already. Load the page again.");
+  const it = await env.DB.prepare("SELECT file FROM versions WHERE id = ? AND until = ?").bind(id, Number(m.until)).first(), none = () => refuse(409, "This version isn't there any more. Load the page again.");
+  if (!it || !await env.FILES.head(`${id}/${it.file}`)) none();
+  const r = await env.DB.prepare(`UPDATE stories SET (file, sha, size, title, author, about, langs, genre, tags, words, cover, app, support) = (SELECT file, sha, size, title, author, about, langs, CASE WHEN stories.adult = 1 THEN 'adult' ELSE genre END, tags, words, cover, app, support FROM versions WHERE id = ?1 AND until = ?2),
+      unlisted = CASE status WHEN 'deleted' THEN (SELECT unlisted FROM versions WHERE id = ?1 ORDER BY until DESC LIMIT 1) ELSE unlisted END,
+      listed = CASE WHEN ?5 = 1 AND listed > 0 THEN listed WHEN ?6 = 1 AND (listed > 0 OR status = 'deleted' AND listed = 0) THEN 2 ELSE MIN(listed, 0) END, status = CASE status WHEN 'deleted' THEN (SELECT status FROM versions WHERE id = ?1 ORDER BY until DESC LIMIT 1) ELSE status END, changed = MAX(?7, changed + 1), signed = ?4
+      WHERE id = ?1 AND key = ?3 AND signed < ?4 AND status IN ('live', 'hidden', 'deleted') AND EXISTS (SELECT 1 FROM versions WHERE id = ?1 AND until = ?2)`).bind(id, Number(m.until), key, m.at, known.trusted, env.AUTO_APPROVE === "yes" ? 1 : 0, Date.now()).run();
+  if (!r.meta.changes) none();
+  await sift(env, id);
+  return placed(await story(env, id));
+}
+
+// down: by the owner, who wants all of it gone. Its author can bring it back for GONE_FOR
 async function erase(env, s, down = false) {
   // the row stays, so that the address is never another author's
-  const [had, sent] = await env.DB.batch([
-    env.DB.prepare("SELECT file FROM stories WHERE id = ?").bind(s.id), env.DB.prepare("SELECT signed AS file FROM uploads WHERE id = ?").bind(s.id),
-    env.DB.prepare("UPDATE stories SET status = 'deleted', listed = CASE WHEN ?2 = 1 OR listed < 0 THEN -1 ELSE 0 END, title = '', author = '', about = '', langs = '', genre = '', tags = '', words = '', sha = '', file = 0, size = 0, cover = NULL, app = NULL, unlisted = 0, support = NULL WHERE id = ?1").bind(s.id, down ? 1 : 0),
-    env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(s.id), env.DB.prepare("DELETE FROM reports WHERE id = ?").bind(s.id)]);
-  await env.FILES.delete([...had.results, ...sent.results].map((x) => `${s.id}/${x.file}`));
+  const [sent] = await env.DB.batch([
+    env.DB.prepare("SELECT signed AS file FROM uploads WHERE id = ?").bind(s.id),
+    env.DB.prepare("UPDATE stories SET status = 'deleted', listed = CASE WHEN ?2 = 1 OR listed < 0 THEN -1 ELSE 0 END, title = '', author = '', about = '', langs = '', genre = '', tags = '', words = '', sha = '', file = 0, size = 0, cover = NULL, app = NULL, unlisted = 0, support = NULL, changed = MAX(?3, changed + 1) WHERE id = ?1").bind(s.id, down ? 1 : 0, Date.now()),
+    env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(s.id), env.DB.prepare("DELETE FROM reports WHERE id = ?1 AND ?2 = 1").bind(s.id, down ? 1 : 0)]); // (its author can bring it back, and what was said of it with it)
+  await env.FILES.delete(sent.results.map((x) => `${s.id}/${x.file}`));
+  if (down) await discard(env, await versionsOf(env, s.id)); else await sift(env, s.id);
 }
 
 async function author(req, env) {
   const { m, key, more } = await signed(req, env, 12e5); // (with the locked keys of all their apps)
   await countAddress(req, env, "author", LIMITS.author); still(await keyRow(env, key));
   // behind: how many passkeys were added with the key alone, which its author should know of; not said to one of those itself
-  if (m.do === "mine") return { passkeys: (await env.DB.prepare("SELECT COUNT(*) AS n FROM boxes WHERE key = ? AND app = 0").bind(key).first()).n, behind: (await env.DB.prepare(`SELECT COUNT(*) AS n FROM boxes WHERE key = ?2 AND app = 0 AND rank > (SELECT MIN(rank) FROM boxes WHERE key = ?2 AND app = 0) AND NOT EXISTS (SELECT 1 FROM (${RANK}) WHERE rank > best)`).bind(String(m.by || ""), key).first()).n, stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
+  if (m.do === "mine") return { passkeys: (await env.DB.prepare("SELECT COUNT(*) AS n FROM boxes WHERE key = ? AND app = 0").bind(key).first()).n, behind: (await env.DB.prepare(`SELECT COUNT(*) AS n FROM boxes WHERE key = ?2 AND app = 0 AND rank > (SELECT MIN(rank) FROM boxes WHERE key = ?2 AND app = 0) AND NOT EXISTS (SELECT 1 FROM (${RANK}) WHERE rank > best)`).bind(String(m.by || ""), key).first()).n, stories: (await env.DB.prepare(`SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app, EXISTS (SELECT 1 FROM versions v WHERE v.id = stories.id AND ${OLDER}) AS older FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200`).bind(key).all()).results,
+    gone: (await env.DB.prepare("SELECT s.id, s.changed, v.title FROM stories s JOIN versions v ON v.id = s.id AND v.until = (SELECT MAX(until) FROM versions WHERE id = s.id) WHERE s.key = ? AND s.status = 'deleted' ORDER BY s.changed DESC LIMIT 200").bind(key).all()).results };
   if (m.do === "lock") return lock(env, m, key);
   if (m.do === "apps") return { boxes: (await env.DB.prepare("SELECT box FROM boxes WHERE key = ? AND app = 1 ORDER BY made DESC").bind(key).all()).results.map((x) => x.box) };
   if (m.do === "passkeys") return { passkeys: await each((await env.DB.prepare("SELECT id, name, made, rank > (SELECT MIN(rank) FROM boxes WHERE key = ?1 AND app = 0) AS behind FROM boxes WHERE key = ?1 AND app = 0 ORDER BY made").bind(key).all()).results, async (p) => ({ ...p, id: await mark(p.id) })) };
   if (m.do === "drop" || m.do === "own") return manage(env, m, key);
   if (m.do === "replace") return replace(env, m, more, key);
   if (m.do === "lend") return lend(req, env, m, key);
-  if (!["edit", "delete"].includes(m.do)) refuse(400, "This request is damaged.");
+  const past = ["versions", "restore", "clear"].includes(m.do); if (!past && !["edit", "delete"].includes(m.do)) refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
-  if (!s || s.key !== key || s.status === "deleted") refuse(403, "This key has no such story.");
+  if (!s || s.key !== key || s.status === "deleted" && !past) refuse(403, "This key has no such story.");
+  if (past) return versions(env, m, key, s);
   if (m.do === "edit") return edit(env, m, more, key, s);
   await erase(env, s);
   return {};
@@ -290,11 +360,11 @@ async function admin(req, env) {
     const { results } = await env.DB.prepare(`SELECT s.id, s.key, status, listed, unlisted, support, title, author, about, langs, genre, adult, tags, size, changed, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.blocked, 0) AS blocked,
       (SELECT json_group_array(json_object('reason', reason, 'words', words, 'at', at)) FROM reports r WHERE r.id = s.id) AS reports
       FROM stories s LEFT JOIN keys k ON k.key = s.key WHERE ${LISTS[m.what]} AND changed < ? ORDER BY changed DESC LIMIT 100`).bind(Number.isSafeInteger(m.before) ? m.before : 9e15).all();
-    const { n } = await env.DB.prepare("SELECT COALESCE(SUM(size), 0) AS n FROM stories").first();
+    const { n } = await env.DB.prepare(`SELECT ${USED} AS n`).first();
     return { stories: results.map((s) => ({ ...s, unlisted: +out(s), reports: JSON.parse(s.reports) })), used: n, most: ALL };
   }
   const s = await story(env, String(m.id));
-  if (!s || s.status === "deleted") refuse(404, "No such story.");
+  if (!s || s.status === "deleted" && !(await versionsOf(env, s.id)).length) refuse(404, "No such story.");
   if (m.do === "peek") { const till = Date.now() + 36e5; return { path: `/${s.id}~${till}.${await mac(env, `peek ${s.id} ${till} ${s.changed}`)}/`, changed: s.changed }; } // (opens this version only)
   const trust = (what, on) => run(`INSERT INTO keys (key, ${what}) SELECT key, ?2 FROM stories WHERE id = ?1 ON CONFLICT DO UPDATE SET ${what} = ?2 WHERE blocked <> 2`, s.id, on); // (the story's key as it is at that moment: its author can replace it, and a replaced one stays so)
   if (m.do === "approve") {
@@ -331,7 +401,7 @@ async function index(req, env, ctx) {
   const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${SHOWN} ${by ? `AND ${SAME}` : ""} ${genre ? "AND genre = ?" : ""}
     ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? "AND (changed, id) < (?, ?)" : ""} ORDER BY changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(by ? [by] : []), ...(genre ? [genre] : []), ...words, ...(id ? [+changed, id] : [])).all();
   const out = { stories: results.slice(0, PAGE) }, last = out.stories.at(-1); if (results.length > PAGE) out.after = `${last.changed}~${last.id}`;
-  if (by) out.author = ((await story(env, by)) || {}).author || "";
+  if (by) { const s = await story(env, by); out.author = s && s.status === "live" ? s.author : ""; }
   if (first) out.genres = (await env.DB.prepare(`SELECT DISTINCT genre FROM stories WHERE ${SHOWN}`).all()).results.map((x) => x.genre); // (to choose from)
   const r = new Response(JSON.stringify(out), { headers: head });
   ctx.waitUntil(caches.default.put(at.href, r.clone()));
@@ -621,8 +691,12 @@ export default {
       env.DB.prepare("UPDATE stories SET status = 'deleted' WHERE status = 'wait' AND (changed <> made OR listed < 0) AND signed < ? AND id NOT IN (SELECT id FROM uploads)").bind(old),
       env.DB.prepare("DELETE FROM stories WHERE status = 'wait' AND changed = made AND listed = 0 AND signed < ? AND id NOT IN (SELECT id FROM uploads)").bind(old),
       env.DB.prepare("DELETE FROM hits WHERE day < ?").bind(Math.floor(old / DAY))]);
-    const { results } = await env.DB.prepare("SELECT id, file FROM stories WHERE file > 0 UNION SELECT id, signed FROM uploads").all(), has = new Set(results.map((r) => `${r.id}/${r.file}`));
-    const apps = await env.DB.prepare("SELECT json_extract(app, '$.base') AS base FROM stories WHERE app IS NOT NULL UNION SELECT json_extract(app, '$.base') FROM uploads WHERE app IS NOT NULL").all();
+    // the older versions whose time is up
+    const past = await env.DB.prepare("SELECT v.id, json_group_array(json_object('until', until, 'since', since)) AS all_, s.status = 'deleted' AND s.changed < ? AS over FROM versions v JOIN stories s ON s.id = v.id GROUP BY v.id").bind(Date.now() - GONE_FOR).all();
+    await discard(env, past.results.flatMap((v) => { const all = JSON.parse(v.all_).map((x) => ({ ...x, id: v.id })); return v.over ? all : spare(all, Date.now()); }));
+    await env.DB.prepare("DELETE FROM reports WHERE id IN (SELECT id FROM stories WHERE status = 'deleted') AND id NOT IN (SELECT id FROM versions)").run();
+    const { results } = await env.DB.prepare("SELECT id, file FROM stories WHERE file > 0 UNION SELECT id, file FROM versions UNION SELECT id, signed FROM uploads").all(), has = new Set(results.map((r) => `${r.id}/${r.file}`));
+    const apps = await env.DB.prepare("SELECT json_extract(app, '$.base') AS base FROM stories WHERE app IS NOT NULL UNION SELECT json_extract(app, '$.base') FROM versions WHERE app IS NOT NULL UNION SELECT json_extract(app, '$.base') FROM uploads WHERE app IS NOT NULL").all();
     for (const { base } of apps.results) has.add(`base/${base}.apk`);
     for (let cursor, more = true; more;) {
       const r = await env.FILES.list({ cursor }), lost = r.objects.filter((o) => o.uploaded.getTime() < (env.SWEEP_ALL ? Infinity : old) && !has.has(o.key)).map((o) => o.key);

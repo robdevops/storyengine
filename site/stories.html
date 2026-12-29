@@ -76,7 +76,7 @@ async function show(next = false) {
   try {
     const r = await fetch(AT + "/api/stories" + (ask.size ? "?" + ask : "")), x = await r.json().catch(() => ({})); if (mine !== turn) return;
     if (!r.ok) throw new Error(r.status === 429 ? $t(x.error) : "");
-    if (by && !next) whose(by, x.author);
+    if (by && !next) { if (!x.author) { whose(""); return show(); } whose(by, x.author); } // (without one that story is gone: all of them, then)
     const some = x.stories.map(item); if (next) list.append(...some); else list.replaceChildren(...some);
     after = x.after || ""; more.hidden = !after; said.textContent = list.children.length ? "" : all ? $t("No stories here yet. Yours could be the first.") : $t("No story fits that.");
     if (next && some.length) some[0].querySelector("a").focus();

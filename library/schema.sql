@@ -7,6 +7,7 @@
 -- One whose "boxes" were made before they had "app": ALTER TABLE boxes ADD COLUMN app INTEGER NOT NULL DEFAULT 0;
 -- One whose "boxes" were made before they had "name": ALTER TABLE boxes ADD COLUMN name TEXT NOT NULL DEFAULT '';
 -- One whose "boxes" and "lent" were made before they had "rank" and "maker": ALTER TABLE boxes ADD COLUMN rank INTEGER NOT NULL DEFAULT 0; ALTER TABLE lent ADD COLUMN maker TEXT NOT NULL DEFAULT '';
+-- One made before there was "versions": first that table, then the new worker.js, then the trigger, as an older worker.js deletes the files it would name.
 CREATE TABLE IF NOT EXISTS stories (
   id TEXT PRIMARY KEY,
   key TEXT NOT NULL,                 -- SHA-256 of the author's public key
@@ -26,6 +27,17 @@ CREATE TABLE IF NOT EXISTS stories (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS stories_once ON stories (key, made);
 CREATE INDEX IF NOT EXISTS stories_index ON stories (listed, status, changed);
+-- How a story was before, for its author to go back to (sift, in worker.js, says which are kept). file: in the bucket like that of a story,
+-- and one file can be in several of these, as new words alone make one too. since, until: when it was what readers saw
+CREATE TABLE IF NOT EXISTS versions (
+  id TEXT NOT NULL, until INTEGER NOT NULL, since INTEGER NOT NULL, file INTEGER NOT NULL, sha TEXT NOT NULL, size INTEGER NOT NULL,
+  title TEXT NOT NULL, author TEXT NOT NULL, about TEXT NOT NULL, langs TEXT NOT NULL, genre TEXT NOT NULL, tags TEXT NOT NULL, words TEXT NOT NULL, cover BLOB, app TEXT, unlisted INTEGER NOT NULL, support TEXT, status TEXT NOT NULL, -- status: live, or hidden by the owner or by reports
+  PRIMARY KEY (id, until)
+);
+CREATE TRIGGER IF NOT EXISTS stories_versions AFTER UPDATE ON stories WHEN OLD.file > 0 AND NEW.changed <> OLD.changed BEGIN
+  INSERT OR REPLACE INTO versions (id, until, since, file, sha, size, title, author, about, langs, genre, tags, words, cover, app, unlisted, support, status)
+  VALUES (OLD.id, NEW.changed, OLD.changed, OLD.file, OLD.sha, OLD.size, OLD.title, OLD.author, OLD.about, OLD.langs, OLD.genre, OLD.tags, OLD.words, OLD.cover, OLD.app, OLD.unlisted, OLD.support, OLD.status);
+END;
 -- what can be uploaded: made by a signed request, used up by the upload
 CREATE TABLE IF NOT EXISTS uploads (
   id TEXT PRIMARY KEY, sha TEXT NOT NULL, size INTEGER NOT NULL, signed INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0,

@@ -70,6 +70,15 @@ To change the title, the tags, *Unlisted* or anything else about how the story i
 shown, open your key on the same page and press
 *Edit details* beside the story. Its files and its link stay as they are.
 
+*Older versions* beside a story goes back to how it was, say after a mistake or
+when somebody changed it with your stolen key. The library keeps one version a
+day for 7 days, one a week for four weeks, one a month for a year, and one a
+year for three years: always the one readers had the longest. At least three
+stay, however old they are. Only when the library is full do older versions make
+way for new stories, so keep a copy of your own too. A story you deleted can be
+brought back for 90 days. To bring one back, or to delete the older versions for
+good, you need your passkey.
+
 Under *Accept donations* there is room for a link (your page on a donation site,
 say) or a wallet's address, and a label that says what it is. The story's page
 then shows it under *Support the author*. Check the address twice: money sent to
