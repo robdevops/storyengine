@@ -93,6 +93,18 @@ button { font: inherit; color: inherit; }
 #startMsg { min-height: 1.4em; white-space: pre-line; font-size: 14px; }
 #startMsg.err { color: #ff9a9e; }
 .fine { font-size: 12px !important; }
+#libList { list-style: none; margin: 12px 0 16px; padding: 0; max-height: 60vh; max-height: 60dvh; overflow: auto; }
+#libList li { display: flex; align-items: center; border-radius: 12px; }
+#libList li + li { margin-top: 4px; }
+#libList li:hover, #libList li.on { background: var(--panel2); }
+#libList .go { flex: 1; min-width: 0; padding: 11px 12px; border: 0; background: none; text-align: left; cursor: pointer; }
+#libList b { display: block; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+#libList small { color: var(--muted); font-size: 13px; }
+#libList .new b::after { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 0 2px 8px; border-radius: 50%; background: #ff9d4d; }
+#libList .bin { flex: none; width: 44px; height: 44px; padding: 12px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+#libList .bin:hover { color: #ff9a9e; }
+#libList .bin svg { display: block; width: 20px; height: 20px; }
+@media (pointer: coarse) { #libFolder { display: none; } } /* (a phone's picker opens no folders worth the button) */
 
 /* ---------- player ---------- */
 #app { position: fixed; inset: 0; display: flex; justify-content: center; background: #07080b; }
@@ -1537,6 +1549,12 @@ body.scn #chat, body.scn #live { display: block; }
 
 <div id="start" hidden>
   <div class="card">
+    <div id="lib" hidden>
+      <h1 id="libName"></h1>
+      <ul id="libList"></ul>
+      <div class="btns"><label class="btn primary" for="pickFiles" id="libOpen"></label><label class="btn" for="pickFolder" id="libFolder"></label></div>
+    </div>
+    <div id="welcome">
     <h1>campfire engine</h1>
 <!-- [GAMES -->
     <p>Plays a chat-style story game from the game's own package. Drop in the game's Android package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b> or <b>.apkm</b>), or a <b>.zip</b> of its split APKs, or its iPhone package (<b>.ipa</b>). Or drop a story of your own: a Twee file (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>), or a chat story, from Twine or Inky, with its folder of pictures and sounds.</p>
@@ -1563,9 +1581,10 @@ STORY-ONLY] -->
       <input type="file" id="pickFiles" accept=".twee,.tw,.txt,.json,.ink,.html,.zip,.png,.jpg,.jpeg,.mp3,.mp4,.woff2,.woff,.ttf,.otf,.css" multiple hidden>
       <input type="file" id="pickFolder" webkitdirectory hidden>
     </div>
+    </div>
     <div id="startMsg" role="status"></div>
     <div class="btns" id="startBack" hidden><button class="btn" id="backToGame">Back to the story</button></div>
-    <p class="fine">Everything stays in this browser: the files are kept in its storage so the story reopens without dropping them again.</p>
+    <p class="fine" id="startFine">Everything stays in this browser: the files are kept in its storage so the story reopens without dropping them again.</p>
   </div>
 </div>
 
@@ -3111,18 +3130,55 @@ async function dbRun(store, mode, fn) {
     tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('IndexedDB transaction failed')); };
   });
 }
-async function storeFiles(files) {
-  keepSaves();
-  await dbRun('files', 'readwrite', (st) => {
-    st.clear();
-    for (const f of files.values()) st.put({ name: f.name, path: f.path, blob: f.blob }, f.name);
+// The library: every story opened here is kept until the reader deletes it, its files as "GAMEID\0NAME", and in kv the list
+// of them ("lib", as LIB.list) and which one opens by itself the next time ("now").
+const LIB = { list: [] };
+const libRange = (id) => IDBKeyRange.bound(id + '\0', id + '\0\uffff');
+const libSort = (l) => l.sort((a, b) => b.at - a.at);
+// Changes the list, as another tab might have too, and whatever else is to change with it.
+async function libChange(change, also) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['files', 'kv'], 'readwrite'), kv = tx.objectStore('kv'), had = kv.get('lib'); let list;
+    had.onsuccess = () => { list = libSort(change(had.result || [])); kv.put(list, 'lib'); if (also) also(tx.objectStore('files'), kv); };
+    tx.oncomplete = () => { db.close(); LIB.list = list; resolve(); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('IndexedDB transaction failed')); };
   });
 }
-async function loadStoredFiles() {
-  const all = await dbRun('files', 'readonly', (st) => st.getAll());
-  const files = new Map();
-  for (const f of all || []) if (f && f.name && f.blob) files.set(f.name, f);
+const libEntry = (more) => ({ id: G.gameId, title: libTitle(), at: Date.now(), ...more });
+async function storeFiles(files) {
+  keepSaves();
+  const id = G.gameId, size = [...files.values()].reduce((n, f) => n + f.blob.size, 0);
+  await libChange((l) => [...l.filter((x) => x.id !== id), libEntry({ size })], (st, kv) => {
+    st.delete(libRange(id));
+    for (const f of files.values()) st.put({ name: f.name, path: f.path, blob: f.blob }, id + '\0' + f.name);
+    kv.put(id, 'now');
+    const keys = st.getAllKeys(); // (those of the one story an older page kept, by their names alone)
+    keys.onsuccess = () => { for (const k of keys.result) if (!String(k).includes('\0')) st.delete(k); };
+  });
+}
+// The same, telling the reader if they can't be kept: then none opens by itself the next time.
+async function keepFiles(files) {
+  try { await storeFiles(files); return; } catch (e) { console.warn('files:', e && e.message); }
+  try { await kvSet('now', ''); } catch (e) { /* no storage at all */ }
+  if (LIB.list.some((x) => x.id !== G.gameId)) toast(chatSay('noRoom', 'There is no room to keep this story. Delete one in My library, then open it again.'));
+  else toast(chatSay('notKept', "The files could not be kept in this browser's storage; you will need to drop them again next time."), true);
+}
+const storeFile = (f) => dbRun('files', 'readwrite', (st) => { st.put(f, G.gameId + '\0' + f.name); });
+// The files of a story in the library, or of the one that opens by itself; old: an older page kept them.
+async function loadStoredFiles(id) {
+  const now = id || await kvGet('now'), old = now === undefined, files = new Map();
+  const keys = old && await dbRun('files', 'readonly', (st) => st.getAllKeys()), all = now === '' ? [] : await dbRun('files', 'readonly', (st) => (old ? st.getAll() : st.getAll(libRange(now))));
+  (all || []).forEach((f, i) => { if (f && f.name && f.blob && !(old && String(keys[i]).includes('\0'))) files.set(f.name, f); });
+  files.old = old;
   return files;
+}
+// The story just opened from what is kept: it comes first in the list.
+async function libSeen(files) {
+  try {
+    if (files.old) return await storeFiles(files);
+    const id = G.gameId; await libChange((l) => l.map((x) => (x.id === id ? libEntry({ size: x.size }) : x)), (st, kv) => kv.put(id, 'now'));
+  } catch (e) { console.warn('library:', e && e.message); }
 }
 const kvGet = (k) => dbRun('kv', 'readonly', (st) => st.get(k));
 const kvSet = (k, v) => dbRun('kv', 'readwrite', (st) => { st.put(v, k); });
@@ -6660,13 +6716,7 @@ async function startScene(files, stored, v) {
   refresh({ full: true });
   if (fresh) { if (!scnCall("begin_start_animation")) scnRun(); } else scnCall("end_start_animation");
   scnThumb();
-  if (!stored) {
-    try { await storeFiles(files); }
-    catch (e) {
-      try { await dbRun("files", "readwrite", (st) => { st.clear(); }); } catch (e2) { /* ignore */ }
-      toast("The files could not be kept in this browser's storage; you will need to drop them again next time.", true);
-    }
-  }
+  if (!stored) await keepFiles(files);
 }
 async function bootScene(d) {
   G.appMusic = null; G.musicKey = undefined; G.musicValues = [];
@@ -14735,14 +14785,7 @@ async function startGame(files, stored) {
   $('#app').hidden = false;
   refresh({ full: true });
   if (partial.length) toast('Skipped languages without a categories file: ' + partial.join(', '), true);
-  if (!stored) {
-    try { await storeFiles(files); }
-    catch (e) {
-      // A failed put aborts the whole transaction (including clear()), so clear separately;
-      // otherwise the previous game's files would quietly come back on the next visit.
-      try { await dbRun('files', 'readwrite', (st) => { st.clear(); }); } catch (e2) { /* ignore */ }
-      toast('The files could not be kept in this browser\'s storage; you will need to drop them again next time.', true); }
-  }
+  if (!stored) await keepFiles(files);
 /* GAMES] */
 }
 
@@ -14765,13 +14808,7 @@ async function startTwee(files, stored) {
   $('#app').hidden = false;
   refresh({ full: true });
   skIntro(); // GAMES
-  if (!stored) {
-    try { await storeFiles(files); }
-    catch (e) {
-      try { await dbRun('files', 'readwrite', (st) => { st.clear(); }); } catch (e2) { /* ignore */ }
-      toast('The files could not be kept in this browser\'s storage; you will need to drop them again next time.', true);
-    }
-  }
+  if (!stored) await keepFiles(files);
 }
 
 /* [GAMES */
@@ -16430,13 +16467,7 @@ async function startNet(files, stored) {
   for (const t of trs || []) { try { netAddFix(t); } catch (e) { toast(e.message); } }
   if (fixes.length) await netFixes(fixes);
   else netStart();
-  if (!stored) {
-    try { await storeFiles(files); }
-    catch (e) {
-      try { await dbRun("files", "readwrite", (st) => { st.clear(); }); } catch (e2) { /* ignore */ }
-      toast("The files could not be kept in this browser's storage; you will need to drop them again next time.", true);
-    }
-  }
+  if (!stored) await keepFiles(files);
 }
 // Translation files added to the game, which starts again with them.
 async function netFixes(list) {
@@ -16548,7 +16579,7 @@ function netMenu() {
   row("Translations" + (NET.tr.size ? ": " + [...NET.tr.keys()].map(netLangName).join(", ") : ""), "list", [["Add a translation file", () => $("#pickFiles").click()]]);
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); NET.O.$mute(!prefs.sound); netMenu(); }, prefs.sound ? "on" : ""]]);
   uniNotify(row, netMenu);
-  row("Game files", "list", [["Load different files", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
+  row("Game files", "list", [["My library", () => showStart()],
     ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; netStop(true); NET.fs.clear(); NET.dirty = true; netKeep(true); try { netStart(); } catch (e) { showStart(e.message, true); } }, "danger"]]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c);
   $("#menu").hidden = false;
@@ -18766,7 +18797,7 @@ class UniPictures {
 
 // Videos of the folder the app downloads, dropped once the game is open: kept with its files.
 async function uniVideos(cands) {
-  let n = 0; for (const c of cands) { const f = { name: c.name, path: c.path, blob: await c.get() }; UC.files.set(c.name, f); n++; try { await dbRun("files", "readwrite", (s) => { s.put(f, c.name); }); } catch (e) { toast("The videos do not all fit in this browser's storage; they play until the page is closed."); for (const d of cands.slice(n)) UC.files.set(d.name, { name: d.name, path: d.path, blob: await d.get() }); break; } }
+  let n = 0; for (const c of cands) { const f = { name: c.name, path: c.path, blob: await c.get() }; UC.files.set(c.name, f); n++; try { await storeFile(f); } catch (e) { toast("The videos do not all fit in this browser's storage; they play until the page is closed."); for (const d of cands.slice(n)) UC.files.set(d.name, { name: d.name, path: d.path, blob: await d.get() }); break; } }
   toast((cands.length === 1 ? "A video" : cands.length + " videos") + " added.", true); $("#start").hidden = true; uniShow();
 }
 
@@ -18776,7 +18807,7 @@ async function uniAgain(files, st, b) {
   try {
     for (const n of b.list()) await b.load(n);
     const g = new NODES.Reader(b, (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm]).read(); if (!g || g.media.length !== st.game.media.length || g.people.length !== st.game.people.length) return;
-    st.game = g; st.v = UNI_READ; const f = { ...files.get("uni/story.json"), blob: new Blob([JSON.stringify(st)], { type: "application/json" }) }; files.set(f.name, f); await dbRun("files", "readwrite", (s) => { s.put(f, f.name); });
+    st.game = g; st.v = UNI_READ; const f = { ...files.get("uni/story.json"), blob: new Blob([JSON.stringify(st)], { type: "application/json" }) }; files.set(f.name, f); await storeFile(f);
   } catch (e) { console.warn("story:", e && e.message); } // (it plays as it was kept)
 }
 
@@ -18805,10 +18836,7 @@ async function startUni(files, stored) {
   UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
   G.langs = UC.langs; tabTakes(); let kept = null; try { UC.db = await openDb(); kept = await kvKept(UC.key); } catch (e) { /* told at the first save */ }
   UC.print = uniPrint(st.game); await uniResume(kept);
-  if (!stored) {
-    try { await storeFiles(files); }
-    catch (e) { try { await dbRun("files", "readwrite", (s) => { s.clear(); }); } catch (e2) { /* ignore */ } toast(chatSay("notKept", "The files could not be kept in this browser's storage; you will need to drop them again next time."), true); }
-  }
+  if (!stored) await keepFiles(files);
 }
 
 const uniLangName = (l) => (UC.names && UC.names[l]) || netLangName(l);
@@ -19161,7 +19189,7 @@ function uniMenu() {
     [chatSay("music", "Music") + ": " + chatOn(prefs.music), () => { prefs.music = !prefs.music; savePrefs(); uniTune(); uniMenu(); }, prefs.music ? "on" : ""]]);
   uniCodeRow(sh, row); uniThemeRow(row); uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row(chatSay("map", "Map"), "list", [[chatSay("openMap", "Open the map"), () => { closeMenu(); uniMap(); }]]);
   sideRows(row);
-  row(chatSay("files", "Game files"), "list", [[chatSay("other", "Load different files"), () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
+  row(chatSay("files", "Game files"), "list", [[chatSay("other", "My library"), () => showStart()],
     [chatSay("restart", "Reset progress"), async () => { closeMenu(); if (!(await confirmBox(chatSay("eraseAsk", "Erase all progress in this story and start again?"), chatSay("restartYes", "Reset"), chatSay("cancel", ""), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
   const c = el("button", "btn close", chatSay("close", "Close")); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
 }
@@ -20333,7 +20361,7 @@ function dayMenu() {
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => flip("sound"), prefs.sound ? "on" : ""]].concat(D.w && D.w.music ? [["Music: " + (prefs.music ? "on" : "off"), () => flip("music"), prefs.music ? "on" : ""]] : []));
   row("Notifications", "seg", [["Notifications: " + (on ? "on" : "off"), () => { setNotifyMode(on ? "off" : "grouped", true); dayMenu(); }, on ? "on" : ""], chimeKey(dayMenu), ...fullKey(dayMenu)]);
   const days = Object.keys(P.s.days).map(Number).filter((d) => d <= P.s.d).sort((a, b) => a - b); if (S.done && days.length) row("Go back to", "seg", days.map((d) => [dayWord() + " " + (d + 1), () => dayBack(d)]));
-  row("Game files", "list", [["Load different files", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")], ["Reset progress", dayReset, "danger"]]);
+  row("Game files", "list", [["My library", () => showStart()], ["Reset progress", dayReset, "danger"]]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
 }
 // Once the story has been to an end: the start of a day, or any of its questions so far.
@@ -20868,7 +20896,11 @@ const CHATWORDS = (() => {
     keepOn: ["Keep playing", "Weiterspielen", "Continuer", "Seguir jugando", "Continua", "Continuar", "Doorspelen", "Graj dalej", "Fortsätt spela", "Devam et", "Продолжить", "Продовжити", "続ける", "계속하기", "继续玩"],
     restartYes: ["Start again", "Neu starten", "Recommencer", "Reiniciar", "Ricomincia", "Recomeçar", "Opnieuw starten", "Zacznij od nowa", "Börja om", "Baştan başla", "Начать заново", "Почати спочатку", "やり直す", "다시 시작", "重新开始"],
     cancel: ["Cancel", "Abbrechen", "Annuler", "Cancelar", "Annulla", "Cancelar", "Annuleren", "Anuluj", "Avbryt", "Vazgeç", "Отмена", "Скасувати", "キャンセル", "취소", "取消"],
-    other: ["Open another story", "Andere Geschichte öffnen", "Ouvrir une autre histoire", "Abrir otra historia", "Apri un’altra storia", "Abrir outra história", "Ander verhaal openen", "Otwórz inną historię", "Öppna en annan berättelse", "Başka bir hikâye aç", "Открыть другую историю", "Відкрити іншу історію", "別の物語を開く", "다른 이야기 열기", "打开其他故事"],
+    other: ["My library", "Meine Bibliothek", "Ma bibliothèque", "Mi biblioteca", "La mia libreria", "Minha biblioteca", "Mijn bibliotheek", "Moja biblioteka", "Mitt bibliotek", "Kitaplığım", "Моя библиотека", "Моя бібліотека", "マイライブラリ", "내 서재", "我的书库"],
+    openMore: ["Open…", "Öffnen …", "Ouvrir…", "Abrir…", "Apri…", "Abrir…", "Openen…", "Otwórz…", "Öppna…", "Aç…", "Открыть…", "Відкрити…", "開く…", "열기…", "打开…"],
+    openFolder: ["Open a folder…", "Ordner öffnen …", "Ouvrir un dossier…", "Abrir una carpeta…", "Apri una cartella…", "Abrir uma pasta…", "Map openen…", "Otwórz folder…", "Öppna en mapp…", "Klasör aç…", "Открыть папку…", "Відкрити теку…", "フォルダを開く…", "폴더 열기…", "打开文件夹…"],
+    openNow: ["Open now", "Gerade offen", "Ouverte", "Abierta", "Aperta", "Aberta", "Nu open", "Otwarta", "Öppen nu", "Şu an açık", "Открыта", "Відкрита", "開いています", "열려 있음", "已打开"],
+    deleteAsk: ["Delete “{title}” from your library? Your place in it is kept.", "„{title}“ aus der Bibliothek löschen? Dein Spielstand bleibt erhalten.", "Supprimer « {title} » de ta bibliothèque ? Ta progression est conservée.", "¿Eliminar «{title}» de tu biblioteca? Tu progreso se conserva.", "Eliminare «{title}» dalla libreria? I tuoi progressi restano salvati.", "Apagar “{title}” da sua biblioteca? Seu progresso fica salvo.", "‘{title}’ uit je bibliotheek verwijderen? Je voortgang blijft bewaard.", "Usunąć „{title}” z biblioteki? Twoje postępy zostaną zachowane.", "Ta bort ”{title}” från ditt bibliotek? Din plats i den sparas.", "“{title}” kitaplığından silinsin mi? Kaldığın yer saklanır.", "Удалить «{title}» из библиотеки? Твой прогресс сохранится.", "Видалити «{title}» з бібліотеки? Твій прогрес збережеться.", "「{title}」をライブラリから削除しますか？進行状況は残ります。", "“{title}”을(를) 서재에서 삭제할까요? 진행 상황은 그대로 남아요.", "要从书库中删除“{title}”吗？进度会保留。"],
     whichStory: ["Which story?", "Welche Geschichte?", "Quelle histoire ?", "¿Qué historia?", "Quale storia?", "Qual história?", "Welk verhaal?", "Która historia?", "Vilken berättelse?", "Hangi hikâye?", "Какая история?", "Яка історія?", "どの物語にしますか？", "어떤 이야기인가요?", "选择哪个故事？"],
     whichLang: ["Which language?", "Welche Sprache?", "Quelle langue ?", "¿Qué idioma?", "Quale lingua?", "Qual idioma?", "Welke taal?", "W jakim języku?", "Vilket språk?", "Hangi dil?", "На каком языке?", "Якою мовою?", "どの言語にしますか？", "어떤 언어로 할까요?", "选择哪种语言？"],
     // settings
@@ -20924,6 +20956,7 @@ const CHATWORDS = (() => {
     over: ["The story is over. The settings can start it again.", "Die Geschichte ist zu Ende. In den Einstellungen kannst du sie neu starten.", "L’histoire est finie. Relance-la dans les réglages.", "La historia terminó. Puedes reiniciarla en los ajustes.", "La storia è finita. Puoi ricominciarla dalle impostazioni.", "A história acabou. Você pode recomeçá-la nas configurações.", "Het verhaal is afgelopen. Je kunt het opnieuw starten via de instellingen.", "To koniec historii. Możesz zacząć ją od nowa w ustawieniach.", "Berättelsen är slut. Du kan börja om i inställningarna.", "Hikâye bitti. Ayarlardan baştan başlatabilirsin.", "История закончилась. Начать её заново можно в настройках.", "Історія закінчилася. Почати її спочатку можна в налаштуваннях.", "物語はこれで終わりです。設定から最初に戻れます。", "이야기가 끝났어요. 설정에서 다시 시작할 수 있어요.", "故事结束了。可以在设置中重新开始。"],
     chapter: ["Chapter {num}", "Kapitel {num}", "Chapitre {num}", "Capítulo {num}", "Capitolo {num}", "Capítulo {num}", "Hoofdstuk {num}", "Rozdział {num}", "Kapitel {num}", "Bölüm {num}", "Глава {num}", "Розділ {num}", "第{num}章", "{num}장", "第{num}章"],
     unsaved: ["This browser would not store the progress; it will be lost when the page is closed.", "Der Browser kann den Spielstand nicht speichern. Er geht beim Schließen der Seite verloren.", "Le navigateur ne peut pas enregistrer la progression. Elle sera perdue si la page est fermée.", "El navegador no puede guardar el progreso. Se perderá al cerrar la página.", "Il browser non può salvare i progressi. Andranno persi alla chiusura della pagina.", "O navegador não consegue salvar o progresso. Ele será perdido ao fechar a página.", "De browser kan de voortgang niet opslaan. Die gaat verloren als je de pagina sluit.", "Przeglądarka nie może zapisać postępów. Przepadną po zamknięciu strony.", "Webbläsaren kan inte spara hur långt du har kommit. Det går förlorat när sidan stängs.", "Tarayıcı ilerlemeyi kaydedemiyor. Sayfa kapanınca kaybolacak.", "Браузер не может сохранить прогресс. Он пропадёт, когда страница закроется.", "Браузер не може зберегти прогрес. Він зникне, коли сторінка закриється.", "ブラウザに進行状況を保存できません。ページを閉じると失われます。", "브라우저에 진행 상황을 저장할 수 없어요. 페이지를 닫으면 사라져요.", "浏览器无法保存进度，关闭页面后进度会丢失。"],
+    noRoom: ["There is no room to keep this story. Delete one in My library, then open it again.", "Für diese Geschichte ist kein Platz mehr. Lösche eine in deiner Bibliothek und öffne sie danach erneut.", "Pas assez de place pour garder cette histoire. Supprimes-en une de ta bibliothèque, puis rouvre-la.", "No queda espacio para guardar esta historia. Elimina otra de tu biblioteca y vuelve a abrirla.", "Non c’è spazio per conservare questa storia. Eliminane una dalla libreria, poi riaprila.", "Não há espaço para guardar esta história. Apague outra da sua biblioteca e abra-a de novo.", "Er is geen ruimte om dit verhaal te bewaren. Verwijder er een uit je bibliotheek en open het daarna opnieuw.", "Brak miejsca, żeby zachować tę historię. Usuń inną z biblioteki i otwórz tę ponownie.", "Det finns inte plats för den här berättelsen. Ta bort en annan i ditt bibliotek och öppna den sedan igen.", "Bu hikâyeyi saklayacak yer yok. Kitaplığından birini sil, sonra yeniden aç.", "Для этой истории не хватает места. Удали одну из библиотеки и открой эту снова.", "Для цієї історії бракує місця. Видали одну з бібліотеки й відкрий цю знову.", "この物語を保存する空きがありません。ライブラリからどれか削除して、もう一度開いてください。", "이 이야기를 보관할 공간이 없어요. 서재에서 하나를 삭제한 뒤 다시 열어 주세요.", "空间不足，无法保留这个故事。请先从书库中删除一个，再重新打开。"],
     notKept: ["The files could not be kept in this browser’s storage; you will need to drop them again next time.", "Der Browser kann die Dateien nicht speichern. Du musst sie beim nächsten Mal neu öffnen.", "Le navigateur ne peut pas garder les fichiers. Il faudra les rouvrir la prochaine fois.", "El navegador no puede guardar los archivos. Ábrelos de nuevo la próxima vez.", "Il browser non può conservare i file. La prossima volta dovrai riaprirli.", "O navegador não consegue guardar os arquivos. Você terá que abri-los de novo na próxima vez.", "De browser kan de bestanden niet bewaren. De volgende keer moet je ze opnieuw openen.", "Przeglądarka nie może zachować plików. Następnym razem trzeba będzie otworzyć je ponownie.", "Webbläsaren kan inte spara filerna. Du behöver öppna dem igen nästa gång.", "Tarayıcı dosyaları saklayamıyor. Bir dahaki sefere yeniden açman gerekecek.", "Браузер не может сохранить файлы. В следующий раз их придётся открыть снова.", "Браузер не може зберегти файли. Наступного разу їх доведеться відкрити знову.", "ブラウザにファイルを保存できません。次回はもう一度開いてください。", "브라우저에 파일을 보관할 수 없어요. 다음에 다시 열어 주세요.", "浏览器无法保留文件，下次需要重新打开。"],
     noVoice: ["This voice message can’t be played", "Diese Sprachnachricht lässt sich nicht abspielen", "Impossible de lire ce message vocal", "No se puede reproducir este mensaje de voz", "Impossibile riprodurre questo messaggio vocale", "Não é possível reproduzir esta mensagem de voz", "Dit spraakbericht kan niet worden afgespeeld", "Nie można odtworzyć tej wiadomości głosowej", "Det går inte att spela upp röstmeddelandet", "Bu sesli mesaj oynatılamıyor", "Не удаётся воспроизвести это сообщение", "Не вдається відтворити це повідомлення", "このボイスメッセージは再生できません", "이 음성 메시지를 재생할 수 없어요", "无法播放这条语音消息"],
     noFont: ["The theme’s font {file} can’t be used", "Die Schrift {file} des Designs ist nicht nutzbar", "Impossible d’utiliser la police {file} du thème", "No se puede usar la fuente {file} del tema", "Impossibile usare il font {file} del tema", "Não é possível usar a fonte {file} do tema", "Het lettertype {file} van het thema werkt niet", "Nie można użyć czcionki motywu: {file}", "Temats typsnitt {file} kan inte användas", "Temanın {file} yazı tipi kullanılamıyor", "Не удаётся использовать шрифт темы {file}", "Не вдається використати шрифт теми {file}", "テーマのフォント{file}を使えません", "테마 글꼴 {file}을(를) 쓸 수 없어요", "无法使用主题字体 {file}"],
@@ -22715,8 +22748,8 @@ async function startChat(files, stored) {
   CHATLOOK.start(CSM, kept && CS.K === kept ? kept.open : null); csMusic(); csRun();
   for (const n of CS.notes) toast(n, true);
   if (!stored) {
-    try { await (G.tw ? G.tw.keep(files) : storeFiles(files)); }
-    catch (e) { if (!G.tw) try { await dbRun("files", "readwrite", (d) => { d.clear(); }); } catch (e2) { /* ignore */ } toast(word("notKept"), true); }
+    if (!G.tw) await keepFiles(files);
+    else try { await G.tw.keep(files); } catch (e) { toast(word("notKept"), true); }
   }
 }
 // A media file by the name the story has it by, whatever its case, or its own copy for the language played, FILE_XX.png.
@@ -22963,7 +22996,7 @@ const CSM = {
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   get testing() { return CS.testing; }, noted: (m) => CS.noted.has(csNoteKey(m)), note: csNote,
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
-  get foot() { return [...(G.tw ? G.tw.foot : []), ...(G.place ? [[word("report"), reportStory]] : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...((APP && APP.only) || G.only ? [] : [[word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]])]; },
+  get foot() { return [...(G.tw ? G.tw.foot : []), ...(G.place ? [[word("report"), reportStory]] : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...((APP && APP.only) || G.only ? [] : [[word("other"), () => showStart()]])]; },
   settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: [
     CS.langs.length > 1 ? [{ label: word("language"), value: csLangName(CS.code), page: { title: word("language"), groups: () => [CS.langs.map((l) => ({ label: csLangName(l), picked: l === CS.code, pick: () => csLang(l) }))] } }] : [],
     CSM.look.own && CSM.look.own.layout ? CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } })) : [], ...csNoteRows()], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
@@ -23085,7 +23118,7 @@ const UPM = {
     const o = a.offers[i]; if (o.kind === "type" || o.kind === "again") { P.now = Math.max(P.now, uniNow()); P.take(o); U.ask = o; CHATLOOK.ask(); } else { uniTake(o, a.choices[i]); CHATLOOK.ask(); }
   },
   mark() {}, again() {}, changed() { uniKeep(); }, tap() { if (UC.snd) UC.snd.wake(); },
-  get foot() { return [[word("other"), () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")]]; },
+  get foot() { return [[word("other"), () => showStart()]]; },
   settings() {
     const p = UC.P.next(), wait = p ? p.due - uniNow() : 0;
     chatSettings({ sound: () => UC.snd.mute(!prefs.sound), more: [
@@ -23104,14 +23137,71 @@ const UPM = {
    ====================================================================== */
 function startMsg(text, err) { const m = $('#startMsg'); m.textContent = text || ''; m.classList.toggle('err', !!err); }
 function showStart(msg, err) {
-  closeMenu();
+  closeMenu(); libLeave();
   clearTimeout(G.timer); // pause the chat while the start screen is open; "Back to the story" resumes it
   $('#app').hidden = true;
   $('#start').hidden = false;
   $('#startBack').hidden = !E && !NET.on && !UC.on && !CS.on;
   stopFade(true); musicEl.pause(); csShow();
   scnLoopsSync(); netShow(); uniShow(); // GAMES
-  startMsg(msg, err);
+  libShow(); startMsg(msg, err);
+}
+// The library's screen: its stories, or the first page's words while it has none. A page or app made with its own story has no library.
+const libOwn = () => !!(G.only || (APP && APP.only));
+const libOn = () => CS.on || NET.on || UC.on || !!E; // (whether a story is open)
+const libWord = (k, o) => (libOn() && (CS.on || !CHATWORDS.english) ? word(k, o) : fillWords(chatGuess(k), o));
+const fillWords = (t, o) => t.replace(/\{(\w+)\}/g, (m, k) => (o && k in o ? o[k] : m));
+const libSay = () => (CS.on ? CS.code || "en" : navigator.language);
+function libTitle() {
+  const name = String(G.from || "").replace(/\.[^.]+$/, ""), title = (CS.on ? CS.S.title : (UC.on && UC.st && UC.st.title) || G.title) || (G.roles && G.roles.def && !NET.on && !UC.on && !G.twee ? prettify(G.roles.def) : "");
+  return oneLine(title || name || String(G.gameId).replace(/^\w+:/, "")).slice(0, 80);
+}
+function libShow() {
+  const on = !libOwn() && LIB.list.length > 0, list = $("#libList"), here = libOn() && G.gameId, say = libSay(), day = (t) => { try { return new Intl.DateTimeFormat(say, { dateStyle: "medium" }).format(t); } catch (e) { return new Date(t).toLocaleDateString(); } };
+  $("#lib").hidden = !on; $("#welcome").hidden = $("#startFine").hidden = on; if (!on) return;
+  const size = (n) => { const mb = n / 1048576, u = mb < 1000 ? "megabyte" : "gigabyte"; try { return new Intl.NumberFormat(say, { style: "unit", unit: u, maximumFractionDigits: mb < 10 || mb >= 1000 ? 1 : 0 }).format(mb < 1000 ? mb : mb / 1024); } catch (e) { return Math.ceil(mb) + " MB"; } };
+  $("#libName").textContent = libWord("other"); $("#libOpen").textContent = libWord("openMore"); $("#libFolder").textContent = libWord("openFolder");
+  if (here) $("#backToGame").textContent = libWord("backTo", { place: libTitle() });
+  list.textContent = "";
+  for (const s of LIB.list) {
+    const li = el("li"), go = el("button", "go"), bin = el("button", "bin"), due = s.id !== here && (s.ahead || []).some((x) => x.at <= Date.now());
+    li.className = s.id === here ? "on" : due ? "new" : "";
+    go.append(el("b", null, s.title), el("small", null, [s.id === here ? libWord("openNow") : due ? libWord("unreadOnes") : day(s.at), s.size >= 1048576 ? size(s.size) : ""].filter(Boolean).join(" · ")));
+    go.addEventListener("click", () => libGo(s.id));
+    bin.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+    bin.title = libWord("remove"); bin.setAttribute("aria-label", libWord("remove") + ": " + s.title); bin.addEventListener("click", () => libDrop(s));
+    li.append(go, bin); list.append(li);
+  }
+}
+// Opens a story of the library; true if it is open.
+async function libGo(id) {
+  if (libOn() && G.gameId === id) { if (!$("#start").hidden) $("#backToGame").click(); return true; }
+  await handleInput(id); return G.gameId === id && $("#start").hidden;
+}
+async function libDrop(s) {
+  if (loading || !(await confirmBox(libWord("deleteAsk", { title: s.title }), libWord("remove"), libWord("cancel"), true))) return;
+  const here = libOn() && G.gameId === s.id;
+  try { await libChange((l) => l.filter((x) => x.id !== s.id), (st, kv) => { st.delete(libRange(s.id)); const now = kv.get("now"); now.onsuccess = () => { if (now.result === s.id) kv.put("", "now"); }; }); }
+  catch (e) { startMsg(e.message, true); return; }
+  if (here) { chatStop(); E = null; G.files = null; $("#startBack").hidden = true;
+    netStop(); uniStop(); if (SC.on) scnReset(); // GAMES
+  }
+  libShow();
+}
+// What the story that is open is to tell of while it is off the screen: the app's notifications, and the mark in the list.
+function libLeave() {
+  if (!libOn() || libOwn() || !$("#start").hidden) return;
+  const s = LIB.list.find((x) => x.id === G.gameId); if (!s) return;
+  try { s.ahead = gameAhead().map((x) => ({ ...x, loud: chimes() })); } catch (e) { console.warn("ahead:", e); return; }
+  const { id, ahead } = s; libChange((l) => l.map((x) => (x.id === id ? { ...x, ahead } : x))).catch(() => {});
+}
+// Those of the stories in the library that aren't on the screen, each naming its story (libTap).
+const libAhead = () => { const here = $("#start").hidden && libOn() ? G.gameId : ""; return libOwn() ? [] : LIB.list.flatMap((s) => (s.id === here ? [] : (s.ahead || []).filter((x) => x.at > Date.now()).map((x) => ({ ...x, chat: "story:" + s.id + "\n" + (x.chat || "") })))); };
+// A notification tapped in the app: its story, then its chat.
+async function libTap(chat) {
+  const m = /^story:([^\n]*)\n([^]*)$/.exec(chat || ""); if (!m) return gameGo(chat);
+  while (loading) await new Promise((r) => setTimeout(r, 50));
+  if (await libGo(m[1]) && m[2]) gameGo(m[2]);
 }
 // The files of the game that is open, if one is.
 const openFiles = () => (CS.on ? CS : NET.on ? NET : UC.on ? UC : E ? G : {}).files || null;
@@ -23129,14 +23219,19 @@ document.addEventListener('visibilitychange', tabSeen);
 window.addEventListener('focus', tabSeen); // (two windows side by side)
 // A tab opened behind the one being played doesn't take the game from it (its opening deletes the mark, then sets it).
 window.addEventListener('storage', (e) => { if (e.key === LS + 'tab:' + G.gameId && !e.oldValue && e.newValue && document.hasFocus() && $('#start').hidden) lsSet('tab:' + G.gameId, TAB); });
-async function handleInput(list) {
+async function handleInput(list) { // (the files dropped or picked, or the id of a story in the library)
   if (loading) return;
   if (!list.length) return;
+  const kept = typeof list === 'string' && list; if (!kept) G.from = baseName(list[0].path || list[0].file.name || ''); if (!kept)
   if (G.tw && !(list = list.filter((it) => Object.values(CHAT_MEDIA).flat().includes(extOf(it.file.name)))).length) { startMsg("None of these files is a picture, a sound, a video, a font or a style sheet.", true); return; } // (its story is in the page)
-  loading = true;
+  loading = true; libLeave();
   const was = openFiles();
   startMsg('Reading files …');
   try {
+    if (kept) {
+      const files = await loadStoredFiles(kept); if (!files.size) throw new Error('This story is no longer here. Open its files again.');
+      musicEl.pause(); await startGame(files, true); await libSeen(files); startMsg(''); return;
+    }
     const chat = await chatGather(list, (t) => startMsg(t));
     if (chat) { startMsg('Starting …'); await startGame(chat, false); startMsg(''); return; }
     list = list.filter((it) => !it.folder); // (of a folder dropped, only a chat story is read)
@@ -23173,9 +23268,9 @@ STORY-ONLY] */
 }
 
 function bindStart() {
-  const drop = $('#drop');
-  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
-  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  const drop = $('#start'), zone = $('#drop');
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => zone.classList.remove('over')));
   drop.addEventListener('drop', async (e) => {
     e.preventDefault();
     const list = await filesFromDataTransfer(e.dataTransfer);
@@ -23184,6 +23279,7 @@ function bindStart() {
   // a drop anywhere else on the start screen should not navigate away
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => { if (!drop.contains(e.target)) e.preventDefault(); });
+  if ($("#pickArchive")) $("#pickFiles").accept += "," + $("#pickArchive").accept; // (one button for all of them, in the library)
   for (const id of ['pickArchive', 'pickFiles', 'pickFolder']) {
     const inp = $("#" + id); if (!inp) continue;
     if (APP) inp.removeAttribute('accept'); // (a phone doesn't know every type listed, and would refuse them)
@@ -23348,8 +23444,8 @@ function openMenu() {
   // files and progress
   section('Game files');
   const fl = el('div', 'list');
-  const ld = el('button', 'btn', 'Load different files');
-  ld.addEventListener('click', () => showStart('Drop the new story or game. The current one stays until the new one loads.'));
+  const ld = el('button', 'btn', 'My library');
+  ld.addEventListener('click', () => showStart());
   const rs = el('button', 'btn danger', 'Reset progress');
   rs.addEventListener('click', async () => {
     closeMenu();
@@ -23396,7 +23492,7 @@ document.addEventListener('visibilitychange', () => {
 if (APP || "serviceWorker" in navigator) document.addEventListener("visibilitychange", () => {
   if (!document.hidden) { notifyBack(); return; } if (!APP && !NT.push) return;
   let l = []; try { l = gameAhead().map((x) => ({ ...x, loud: chimes() })); } catch (e) { console.error(e); }
-  if (!APP) notifyAway(l); else if (l.length || $("#start").hidden) APP.ahead(l, NT.here !== null);
+  if (!APP) notifyAway(l); else if ((l = [...l, ...libAhead()].sort((a, b) => a.at - b.at)).length || $("#start").hidden) APP.ahead(l, NT.here !== null);
 });
 
 // The app's back button (mobile/app.js): closes what is on top, or goes back; false if there is nothing to.
@@ -23430,7 +23526,7 @@ function unpackOwn(z) {
   for (let at = 0; at < text.length; at += step) { const raw = atob(text.slice(at, at + step)), a = new Uint8Array(raw.length); for (let j = 0; j < raw.length; j++) a[j] = raw.charCodeAt(j); parts.push(a); }
   return new Blob(parts);
 }
-async function boot() { await bootStory(); tabSeen(); if (APP) { APP.opened(gameGo); APP.linked(openLink); } } // (a tap that started the app waits for the story)
+async function boot() { await bootStory(); tabSeen(); if (APP) { APP.opened(libTap); APP.linked(openLink); } } // (a tap that started the app waits for the story)
 async function bootStory() {
   // (reloaded with a screen of the app's open: back past the history entry its opening added)
   try { if (history.state && history.state.skScreen) history.back(); } catch (e) { /* no history here */ }
@@ -23455,12 +23551,13 @@ async function bootStory() {
   }
 STORY-ONLY] */
   keepPage();
+  try { LIB.list = libSort(await kvGet('lib') || []); } catch (e) { /* no storage */ }
   try { files = await loadStoredFiles(); } catch (e) { files = null; }
   if (files && files.size) {
     $('#start').hidden = false;
     startMsg('Opening the stored game files …');
-    try { await startGame(files, true); keepSaves(); notifyBack(); return; }
-    catch (e) { showStart(e.message + '\n\nDrop the game files again.', true); return; }
+    try { await startGame(files, true); await libSeen(files); keepSaves(); notifyBack(); return; }
+    catch (e) { showStart(e.message + '\n\nOpen the files again.', true); return; }
   }
   showStart('');
 }

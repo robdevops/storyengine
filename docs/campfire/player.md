@@ -132,6 +132,20 @@ anything while the page is in view, and lines that came due while the page was c
   worker, [switched off for now](../../web/README.md#install-it): the
   switch for them says so.
 
+## My library
+
+*My library*, under the list of chats and in a game's menu, lists every story
+you have opened, the last one first. Tap one to go on where you left it. *Open…*
+picks the files of another; dropping them on the screen works too.
+
+- Each story's files stay in this browser, or in the app, until you delete it
+  with the bin beside it. Your place in it is kept even then.
+- An orange dot marks a story with messages that came while another was open. In
+  the app, those show as notifications too.
+- In the app, a story opened from its link is kept as well. In a browser, a
+  link plays on a page of its own, which isn't in the list.
+- A page or app made for one story has no library.
+
 ## Limits
 
 - Progress lives in this browser only. On `file://`, some browsers share storage between

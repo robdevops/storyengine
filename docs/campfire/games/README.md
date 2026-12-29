@@ -122,8 +122,8 @@ A language is offered only if it has both a waypoints and a categories
 file (for a Twee game, a story file). JSON files can start with a UTF-8 byte order mark.
 
 The files kept are stored in the browser (IndexedDB), so the page reopens
-the game without dropping them again; "Load different files" in the menu
-replaces them. Progress (the engine's player data and game data) is saved
+the game without dropping them again. *My library* in the menu lists every
+game and story kept and opens [more](../player.md#my-library). Progress (the engine's player data and game data) is saved
 in `localStorage` after every change, per game and language, so real-time
 waits carry on across reloads.
 
