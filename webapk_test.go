@@ -378,7 +378,7 @@ func TestAddDevice(t *testing.T) {
   const step = () => out.push($("storyFirst").textContent + " " + [$("yours"), $("second"), $("notMe"), $("keyMore")].map((e) => e.hidden).join()), keep = (e) => e.preventDefault();
   step(); $("other").click(); await opened(key, "", true); ready(); step(); $("keySave").addEventListener("click", keep); $("keySave").click(); step(); $("skipSecond").click(); step(); await opened(key, "", true); ready(); step();
   // one the app page made is asked for too, however it is opened, and another key doesn't end that
-  const made = await apkbuild.makeKey("Bob"); passkey.unsaved(made, true); await opened(made); ready(); step(); await opened(key, "", true); $("keySave").click(); await opened(made); ready(); step(); passkey.unsaved(made, false); await opened(key, "", true); ready();
+  const bobs = await apkbuild.makeKey("Bob"); passkey.unsaved(bobs, true); await opened(bobs); ready(); step(); await opened(key, "", true); $("keySave").click(); await opened(bobs); ready(); step(); passkey.unsaved(bobs, false); await opened(key, "", true); ready();
   await press("lend"); const link = $("lentLink").href, secret = link.split("=")[1]; out.push("link " + link.startsWith(HOME + "publish/#device=") + " " + !!document.querySelector("#lentCode svg path") + " " + !$("lent").hidden);
   // the other device
   now.key = ""; now.byPass = false; location.hash = "#device=" + secret; await idle(() => !$("device").hidden); await press("deviceGo"); out.push("asks " + (now.key === "") + " " + boxes.size + " " + $("deviceSaid").textContent); await press("deviceGo");
