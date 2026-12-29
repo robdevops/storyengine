@@ -61,10 +61,11 @@
 <div class="icon"><img id="coverNow" alt="The picture"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a picture</label></span><span class="soft">Any square picture. It is optional: an update then keeps the one it has.</span></div>
 <details id="gifts" class="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
 <p class="soft">Shown on the story's page under <em>Support the author</em>. Anyone can see it. The money never passes through campfires.</p>
-<label class="field" for="support">A link, or a wallet's address</label>
+<div class="gift"><label class="field" for="support">A link, or a wallet's address</label>
 <input type="text" id="support" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
 <label class="field" for="supportLabel">Label: the site's name, or the kind of wallet and its network</label>
-<input type="text" id="supportLabel" maxlength="40" autocomplete="off">
+<input type="text" id="supportLabel" maxlength="40" autocomplete="off"></div>
+<button type="button" class="words" id="moreGifts">Add another</button>
 </details>
 <div class="said bad" id="coverSaid" role="status"></div></li>
 
@@ -144,12 +145,17 @@ function ready() {
 const changed = () => { if ($("author").value.trim()) say("nameSaid", ""); $("done").hidden = true; say("made", ""); ready(); };
 
 /* the info: what is known of it fills the fields that nobody has typed in */
-const FIELDS = ["title", "about", "author", "genre", "tags", "unlisted", "support", "supportLabel"], typed = new Set();
+const FIELDS = ["title", "about", "author", "genre", "tags", "unlisted", "gifts"], typed = new Set();
 const HOLD = (id) => ($(id).type === "checkbox" ? "checked" : "value");
+let giftsWere = []; // the donations as they were last filled in
 // all: over what was typed too. (Of Unlisted, its author's own tick is kept, not the one a story for adults has)
 function fillInfo(put, all = false) {
-  const was = FIELDS.filter((id) => !all && typed.has(id)).map((id) => [id, id === "unlisted" && $(id).disabled ? !!$(id).dataset.was : $(id)[HOLD(id)]]); put(); if (all) typed.clear();
+  const mine = !all && typed.has("gifts") && library.gifts($), was = FIELDS.filter((id) => id !== "gifts" && !all && typed.has(id)).map((id) => [id, id === "unlisted" && $(id).disabled ? !!$(id).dataset.was : $(id)[HOLD(id)]]); put(); if (all) typed.clear();
   for (const [id, v] of was) $(id)[HOLD(id)] = v;
+  // donations: what was added and taken away since is done to those the story has, so that none is lost unseen
+  const own = library.gifts($), has = (list, x) => list.some((y) => y.to === x.to && y.label === x.label);
+  if (mine) library.setGifts($, JSON.stringify(JSON.stringify(own) === JSON.stringify(giftsWere) ? mine : [...own.filter((x) => has(mine, x) || !has(giftsWere, x)), ...mine.filter((x) => !has(giftsWere, x) && !has(own, x))]));
+  giftsWere = own;
 }
 // from the story's files, and from the editor. now.known: {title, author, about, genre, tags, unlisted, support}
 const fillKnown = () => fillInfo(() => { const k = now.known; library.fill($, { title: (k.title || "").slice(0, 80), author: (k.author || now.who).slice(0, 40), about: (k.about || "").slice(0, 300), genre: k.genre || "", tags: k.tags || "", unlisted: k.unlisted, support: k.support }); });
@@ -244,8 +250,8 @@ $("cover").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   say("coverSaid", ""); try { await setCover(f, true); } catch (x) { say("coverSaid", $t("{file} isn't a picture this browser can read.", { file: f.name }), [], true); }
 });
-library.fillGenres($("genre")); library.tagHelp($);
-for (const id of ["title", "about", "author", "genre", "tags", "unlisted", "support", "supportLabel", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
+library.fillGenres($("genre")); library.tagHelp($); library.giftHelp($);
+for (const id of ["title", "about", "author", "genre", "tags", "unlisted", "gifts", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
 
 const setStory = takeStory(() => { now.story = null; now.edit = false; appNote(); changed(); }, async (s) => {
   if (s) {
@@ -269,7 +275,7 @@ $("publish").addEventListener("click", async () => {
     const link = `${HOME}stories/${r.id}`;
     say("made", ""); $("doneApp").hidden = edit; $("doneTitle").textContent = edit ? $t("The changes are saved") : id ? $t("The update is out") : $t("Your story is out"); $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link;
     $("doneSaid").textContent = [!r.hidden && !edit && $t("Whoever opens the link can play it there or download it as a .zip."), library.found(r)].filter(Boolean).join(" ");
-    if (!edit || shelved && shelved.web === r.id) await shelve({ web: r.id, key: now.key, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.to ? JSON.stringify(said.support) : null }, by: said.author, ...(edit ? {} : { webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }) });
+    if (!edit || shelved && shelved.web === r.id) await shelve({ web: r.id, key: now.key, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.length ? JSON.stringify(said.support) : null }, by: said.author, ...(edit ? {} : { webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }) });
     typed.clear(); noCover(); // (the library has it, and the next story has another)
     $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" }); $("copy").textContent = $t("Copy the link");
     await mine(r.id).catch(() => {}); // (so that the next press updates this story)

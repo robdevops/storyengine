@@ -48,7 +48,8 @@ shown, press *Open your key first* on the same page, open your key, and press
 Under *Accept donations* there is room for a link (your page on a donation site,
 say) or a wallet's address, and a label that says what it is. The story's page
 then shows it under *Support the author*. Check the address twice: money sent to
-a wrong one can't be brought back.
+a wrong one can't be brought back. *Add another* makes room for
+more, up to five in all.
 
 ## Put it online
 

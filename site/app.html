@@ -92,10 +92,11 @@
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
 <details id="gifts" class="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
 <p class="soft">Shown on the story's page under <em>Support the author</em>. Anyone can see it. The money never passes through campfires.</p>
-<label class="field" for="support">A link, or a wallet's address</label>
+<div class="gift"><label class="field" for="support">A link, or a wallet's address</label>
 <input type="text" id="support" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
 <label class="field" for="supportLabel">Label: the site's name, or the kind of wallet and its network</label>
-<input type="text" id="supportLabel" maxlength="40" autocomplete="off">
+<input type="text" id="supportLabel" maxlength="40" autocomplete="off"></div>
+<button type="button" class="words" id="moreGifts">Add another</button>
 </details>
 <fieldset><legend hidden>Before you publish</legend>
 <div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
@@ -300,7 +301,7 @@ fromEditor(setStory, async (rec) => {
   };
   $("otherKey").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) other(() => f.text()); });
   $("otherPass").hidden = !passkey.can; $("otherPass").addEventListener("click", () => other(() => passkey.use(AT)));
-  library.fillGenres($("genre")); library.tagHelp($); $("which").addEventListener("change", () => { if (!$("which").value) library.listed($); fill(); });
+  library.fillGenres($("genre")); library.tagHelp($); library.giftHelp($); $("which").addEventListener("change", () => { if (!$("which").value) library.listed($); fill(); });
   for (const id of ["author", "title", "about", "genre", "tags", "own", "rules"]) $(id).addEventListener("input", readyWeb);
   $("publish").addEventListener("click", async () => {
     const { app, told } = web, id = $("which").value;

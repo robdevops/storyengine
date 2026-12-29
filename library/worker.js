@@ -128,8 +128,14 @@ function appOf(a) {
     || !/^\w{0,30}$/.test(skin) || !/^[0-9a-f]{64}$/.test(base) || typeof block !== "string" || block.length > 8e3 || !atobSafe(block).endsWith("APK Sig Block 42")) refuse(400, "The app can't be used. Make it once more.");
   return JSON.stringify({ id, name, version, skin, base, block });
 }
-// Where an author takes donations: an https link, or anything else (a wallet's address, say), only shown to be copied.
+// Where an author takes donations, as JSON: a list, or the only one by itself.
+const GIFTS = 10; // (the pages stop at 5, but join those typed before the key was opened with those the story has)
 function supportOf(x) {
+  const all = [].concat(x ?? []); if (all.length > GIFTS) refuse(400, "This request is damaged.");
+  const good = all.map(giftOf).filter(Boolean); return good.length ? JSON.stringify(good.length > 1 ? good : good[0]) : null;
+}
+// one of them: an https link, or anything else (a wallet's address, say), only shown to be copied
+function giftOf(x) {
   const { label, to } = x && typeof x === "object" ? x : {}, name = line(label, 40);
   let at = line(to, 400); if (!at && !name) return null;
   if (!at) refuse(400, "The donations have a label, but no link or wallet.");
@@ -137,7 +143,7 @@ function supportOf(x) {
   if (/^https?:/i.test(at)) { const u = URL.canParse(at) ? new URL(at) : null; if (!u || u.protocol !== "https:" || u.username || u.password) refuse(400, "The donation link must be a whole one that begins with https://"); at = u.href; }
   else if (!name) refuse(400, "Name the kind of wallet in the label, so that nobody sends the wrong money.");
   if (at.length > 300) refuse(400, "The donation link or wallet is too long."); // (never cut short: money would go astray)
-  return JSON.stringify({ label: name, to: at });
+  return { label: name, to: at };
 }
 const atobSafe = (s) => { try { return atob(s); } catch (e) { return ""; } };
 // The ready-made app it was made from, fetched from the site itself: every build of the site can have another (its sum in the address keeps an older one, cached on the way, out).
@@ -318,12 +324,17 @@ async function index(req, env, ctx) {
 // A story's own page, where its link leads: what it is, and the ways to play it.
 const APP = "https://localhost";
 function landing(req, env, url, s, id, lang) {
-  const $t = TALK[lang], site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || $t("A chat story by {author}", { author: s.author })), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null, give = s.support ? JSON.parse(s.support) : null, pay = give && give.to.startsWith("https://") ? new URL(give.to) : null;
+  const $t = TALK[lang], site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || $t("A chat story by {author}", { author: s.author })), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null, gifts = s.support ? [].concat(JSON.parse(s.support)) : [], isLink = (g) => g.to.startsWith("https://");
   // on Android the campfire engine app can open the story itself; without it, this page comes back with ?app=none
   const engine = "https://github.com/robdevops/storyengine/releases/tag/nightly-android", none = url.searchParams.get("app") === "none";
   const ours = !/Android/.test(agent) ? "" : none ? `<li><div><h2>${$t("The campfire engine app didn't open")}</h2><p>${$t("It isn't on this phone, or it is an old version. Install the newest one, then open this page again.")}</p></div><a class="btn" href="${engine}">${$t("Get campfire engine")}</a></li>`
     : `<li><div><h2>${$t("Open it in the campfire engine app")}</h2><p>${$t("If you have it on this phone, the story is kept there with your others.")}</p></div><a class="btn" href="${esc(`intent://story/${id}#Intent;scheme=campfire;package=org.robstevens.campfire;S.browser_fallback_url=${encodeURIComponent(`${url.origin}/${id}/?app=none`)};end`)}">${$t("Open the app")}</a></li>`;
   const tag = (k, v) => `<meta property="og:${k}" content="${v}">`, name = (g) => g && $t(g[0].toUpperCase() + g.slice(1)), said = (x) => (lang !== "en" && TAGS.includes(x) ? name(x) : x); // (as in site/library.js, which marks them)
+  // a place for donations: what it is, and its button
+  const gift = (g, i) => {
+    const to = isLink(g) && new URL(g.to), place = to && `<b>${esc(to.host)}</b>`, what = to ? g.label ? $t("{label}, at {place}", { label: esc(g.label), place }) : $t("At {place}", { place }) : `${esc(g.label)}:<br><code>${esc(g.to)}</code>`;
+    return `<div>${i ? "" : `<h2>${$t("Support the author")}</h2>`}<p id="gift${i}">${what}</p></div>${to ? `<a class="btn" href="${esc(to.href)}" target="_blank" rel="noopener noreferrer nofollow ugc" aria-describedby="gift${i}">${$t("Donate")}</a>` : `<button class="btn copy" type="button" aria-describedby="gift${i}">${$t("Copy")}</button>`}`;
+  };
   const body = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${t}</title><meta name="description" content="${about}">
 ${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${at}/${id}/cover` : `${site}/og.png`)}<meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,${esc(encodeURIComponent(FLAME.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ')))}">
@@ -338,7 +349,7 @@ main{max-width:46rem;margin:0 auto;padding:28px 20px 60px}h2{font-size:20px;line
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border:0;border-radius:23px;font:700 16px Fig,system-ui,sans-serif;text-decoration:none;cursor:pointer;background:var(--ink);color:light-dark(#fff,#121b35)}
 .btn[disabled]{opacity:.6;cursor:default}.play{background:#ff8f3f;color:#26120a;font-size:19px;min-height:58px;padding:0 34px;border-radius:29px;margin-top:26px}
 .ways{list-style:none;padding:0;border-top:1px solid var(--line)}.ways li{padding:22px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center}.ways p{color:var(--soft);font-size:16px;margin-top:4px}
-code{font:15px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;color:var(--ink)}.said{grid-area:auto/1/auto/-1}.said:empty{display:none}.foot{margin-top:26px;color:var(--soft);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 22px}[hidden]{display:none!important}
+code{font:15px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;color:var(--ink)}.said{grid-area:auto/1/auto/-1}.said:empty{display:none}#support{row-gap:14px}.foot{margin-top:26px;color:var(--soft);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 22px}[hidden]{display:none!important}
 @media(max-width:560px){.story img{width:104px;height:104px;border-radius:20px}.story{gap:16px}.play{width:100%}.ways li{grid-template-columns:minmax(0,1fr);justify-items:start}.ways .btn{margin-top:8px}}</style></head>
 <body><header><p class="site"><a href="${site}/">${FLAME}campfires</a></p>
 <div class="story${s.pic ? "" : " bare"}">${s.pic ? '<img src="cover" alt="" width="148" height="148">' : ""}<div><h1>${t}</h1><p class="by">${$t("by {author}", { author: esc(s.author) })}</p></div></div>
@@ -347,10 +358,10 @@ ${s.about ? `<p class="about">${esc(s.about)}</p>` : ""}<p class="tags">${[name(
 <main><ul class="ways">
 ${app ? `<li id="app" data-app="${esc(JSON.stringify(app))}" data-file="${nameOf(app.name) || "app"}"><div><h2>${$t("Get it as an Android app")}</h2><p>${$t("For Android 8 or later. It plays without a connection, and tells you when a message comes.")}</p></div><button class="btn" id="get" type="button">${$t("Get the app")}</button><p class="said" id="said" role="status"></p></li>` : ""}
 ${ours}<li><div><h2>${$t("Download it for your own player")}</h2><p>${$t("The story as a .zip. Open it in the {app}campfire engine app{end} on Android, or put it in the stories folder of your {bot}storyengine bot{end}.", { app: `<a href="${engine}">`, bot: '<a href="https://github.com/robdevops/storyengine#readme">', end: "</a>" })}</p></div><a class="btn" href="story.zip" download>${$t("Download the .zip")}</a></li>
-${give ? `<li id="support"><div><h2>${$t("Support the author")}</h2><p>${pay ? give.label ? $t("{label}, at {place}", { label: esc(give.label), place: `<b>${esc(pay.host)}</b>` }) : $t("At {place}", { place: `<b>${esc(pay.host)}</b>` }) : `${esc(give.label)}:<br><code id="wallet">${esc(give.to)}</code>`}</p><p>${$t("It goes to the author. campfires has no part in it.")}</p></div>${pay ? `<a class="btn" href="${esc(pay.href)}" target="_blank" rel="noopener noreferrer nofollow ugc">${$t("Donate")}</a>` : `<button class="btn" id="copy" type="button">${$t("Copy")}</button>`}</li>` : ""}
+${gifts.length ? `<li id="support">${gifts.map(gift).join("")}<p class="said">${$t("It goes to the author. campfires has no part in it.")}</p></li>` : ""}
 </ul>
 <p class="foot"><a href="${site}/stories/">${$t("More stories")}</a><a href="${site}/publish/">${$t("Publish your own")}</a><a href="report">${$t("Report this story")}</a></p></main>
-${app || (give && !pay) ? `<script src="/open.js${lang === "en" ? "" : "?lang=" + lang}"></script>` : ""}</body></html>`;
+${app || gifts.some((g) => !isLink(g)) ? `<script src="/open.js${lang === "en" ? "" : "?lang=" + lang}"></script>` : ""}</body></html>`;
   return new Response(body, { headers: { ...SAFE, "x-frame-options": "DENY", "content-type": "text/html; charset=utf-8", vary: "user-agent, accept-language", "cache-control": "private, no-cache",
     "content-security-policy": `default-src 'none'; script-src ${url.origin}/open.js; style-src 'unsafe-inline'; img-src 'self' data:; font-src ${env.SITE}; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` } });
 }

@@ -52,6 +52,7 @@ Sous *Accepter les dons*, vous pouvez mettre un lien (votre page sur un site de 
 exemple) ou l’adresse d’un portefeuille, avec un libellé qui dit ce que c’est. La page de
 l’histoire l’affiche alors sous *Soutenir cette histoire*. Vérifiez l’adresse deux fois :
 l’argent envoyé à une adresse fausse est perdu.
+Avec *En ajouter un autre*, vous pouvez en mettre jusqu’à cinq.
 
 <a id="put-it-online"></a>
 

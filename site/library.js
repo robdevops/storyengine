@@ -27,7 +27,7 @@ const library = (() => {
   }
   // sent: the new stories whose upload has had no answer. They can be out all the same, so sending one once more is an update of it
   const sent = new Map(), forget = (id) => { for (const [k, x] of sent) if (x === id) sent.delete(k); };
-  // story: {id (of an update), title, author, about, genre, tags: [], unlisted, support: {label, to}, langs, files: [{name, data}], cover (a JPEG)}. With an Android
+  // story: {id (of an update), title, author, about, genre, tags: [], unlisted, support: [{label, to}], langs, files: [{name, data}], cover (a JPEG)}. With an Android
   // app of it, zip and app as apkbuild.build gave them, in place of files.
   async function publish(at, keyFile, { files, zip = apkbuild.pack(files), cover, id, ...said }, more = {}) {
     const sum = await sha(zip), same = id ? "" : JSON.stringify([at, keyFile, said.title]);
@@ -41,9 +41,25 @@ const library = (() => {
   const edit = async (at, keyFile, { cover, ...said }) => call(at, "author", keyFile, { do: "edit", ...said, ...(cover && { cover: await sha(cover) }) }, cover ? { cover: base(cover) } : {});
   // what a page's fields say, and the languages of the story's files (a story_LANG.twee says its own)
   const FILE = /_([a-z]{2,3}(?:-[a-z0-9]+)?)\.\w+$/i, tagsOf = (text) => text.split(/[,、，]/), langsOf = (files) => files.map((f) => (FILE.exec(f) || [])[1]).filter(Boolean);
-  // where the author takes donations: the two fields of a page, and filling them again for an update
-  const gifts = ($) => ({ label: $("supportLabel").value.trim(), to: $("support").value.trim() });
-  const setGifts = ($, was) => { const { label = "", to = "" } = was ? JSON.parse(was) : {}; $("support").value = to; $("supportLabel").value = label; $("gifts").open = !!to; };
+  // where the author takes donations: a link or a wallet with its label, up to GIFTS of them, and
+  // filling them again for an update. was: as JSON, a list, or the only one
+  const GIFTS = 5, giftRows = ($) => [...$("gifts").querySelectorAll(".gift")];
+  const gifts = ($) => giftRows($).map((row) => { const [to, label] = row.querySelectorAll("input"); return { label: label.value.trim(), to: to.value.trim() }; }).filter((x) => x.to || x.label);
+  let giftId = 1;
+  function addGift($) {
+    const row = giftRows($)[0].cloneNode(true), off = document.createElement("button"), more = $("moreGifts"); giftId++;
+    for (const e of row.querySelectorAll("label")) e.htmlFor += giftId;
+    for (const e of row.querySelectorAll("input")) { e.id += giftId; e.value = ""; }
+    off.type = "button"; off.className = "words"; off.textContent = $t("Remove"); off.setAttribute("aria-describedby", row.querySelector("input").id);
+    off.addEventListener("click", () => { row.remove(); more.hidden = false; more.focus(); more.dispatchEvent(new Event("input", { bubbles: true })); }); // (as if typed: the page looks again)
+    row.append(off); more.before(row); more.hidden = giftRows($).length >= GIFTS; return row;
+  }
+  const giftHelp = ($) => $("moreGifts").addEventListener("click", () => addGift($).querySelector("input").focus());
+  const setGifts = ($, was) => {
+    const all = was ? [].concat(JSON.parse(was)) : []; for (const row of giftRows($).slice(1)) row.remove(); $("moreGifts").hidden = false;
+    for (let i = 0; i < Math.max(all.length, 1); i++) { const [to, label] = (i ? addGift($) : giftRows($)[0]).querySelectorAll("input"), x = all[i] || {}; to.value = x.to || ""; label.value = x.label || ""; }
+    $("gifts").open = !!all.length;
+  };
   // all that a page's fields say of how it is shown, and filling them with what a story has
   const said = ($) => ({ title: $("title").value.trim(), author: $("author").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: tagsOf($("tags").value), unlisted: $("unlisted").checked || $("genre").value === "adult", support: gifts($) });
   // a story for adults is always unlisted: its box is ticked for it, and as it was before under another genre
@@ -69,6 +85,6 @@ const library = (() => {
   }
   const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? $t("Adult (unlisted)") : name(g), g)); };
   const fingerprint = async (keyFile) => sha((await apkbuild.signer(keyFile)).spki);
-  return { send, call, publish, edit, fingerprint, GENRES, name, tag, langsOf, said, fill, setGifts, found, fillGenres, tagHelp, grown, listed };
+  return { send, call, publish, edit, fingerprint, GENRES, name, tag, langsOf, said, fill, gifts, setGifts, giftHelp, found, fillGenres, tagHelp, grown, listed };
 })();
 if (typeof module !== "undefined") module.exports = library; // (for the test)

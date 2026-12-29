@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS stories (
   signed INTEGER NOT NULL,           -- the time in the last signed request: an older one is refused
   app TEXT,                          -- JSON: the Android app its author made of it (site/apk.js), all but the app itself
   unlisted INTEGER NOT NULL DEFAULT 0, -- its author wants it found by its link alone: never in the index, approved or not
-  support TEXT,                      -- JSON: where its author takes donations, {label, to}, "to" an https link or a wallet's address
+  support TEXT,                      -- JSON: where its author takes donations, a list of {label, to}, or the only one, "to" an https link or a wallet's address
   adult INTEGER NOT NULL DEFAULT 0,  -- the owner marked it as adult: its genre stays that, whatever an update says
   words TEXT NOT NULL DEFAULT ''     -- the title and the tags as they are searched: small letters, no accents
 );

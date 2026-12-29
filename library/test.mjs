@@ -301,11 +301,15 @@ test("donations", async (t) => {
   assert.deepEqual(JSON.parse(await kept()), { label: "<b>Tips", to: "https://pay.example/alice?a=1&b=2" });
   let html = await page(); assert.match(html, /Support the author/); assert.match(html, /<b>pay\.example<\/b>/); assert.match(html, /href="https:\/\/pay\.example\/alice\?a=1&#38;b=2"[^>]*rel="noopener/); assert.ok(!html.includes("<b>Tips") && !html.includes("/open.js\"></script>"));
   L.from(2); await put({ label: "Made-up coin", to: 'abc"><script>123' }, id); html = await page();
-  assert.match(html, /Made-up coin:<br><code id="wallet">abc&#34;&#62;&#60;script&#62;123<\/code>/); assert.match(html, /id="copy"/); assert.ok(html.includes('<script src="/open.js">'));
+  assert.match(html, /Made-up coin:<br><code>abc&#34;&#62;&#60;script&#62;123<\/code>/); assert.match(html, /class="btn copy"/); assert.ok(html.includes('<script src="/open.js">'));
   await put({ label: "Odd", to: "javascript:alert(1)" }, id); assert.ok(!(await page()).includes('href="javascript'));
   for (const [x, re] of [[{ label: "Coin", to: "" }, /no link or wallet/], [{ to: "abc123" }, /the kind of wallet/], [{ label: "a", to: "http://pay.example/" }, /https/], [{ label: "a", to: "https://bank.example@pay.example/" }, /https/], [{ label: "a", to: "x".repeat(301) }, /too long/], [{ label: "a", to: "https://pay.example/" + "é".repeat(60) }, /too long/]]) await assert.rejects(put(x, id), says(re));
+  L.from(4); await put([{ label: "Tips", to: "https://pay.example/alice" }, { label: "", to: "" }, { label: "Coin", to: "abc" }, { label: "Chip", to: "def" }], id); html = await page();
+  assert.deepEqual(JSON.parse(await kept()).map((x) => x.to), ["https://pay.example/alice", "abc", "def"]); assert.equal(html.split("Support the author").length, 2); assert.equal(html.split('class="btn copy"').length, 3); assert.match(html, /Tips, at <b>pay\.example<\/b>/); assert.ok(html.includes('<script src="/open.js">'));
+  await assert.rejects(put([{ label: "Coin", to: "abc" }, { label: "Coin", to: "" }], id), says(/no link or wallet/)); await assert.rejects(put(Array(11).fill({ label: "Coin", to: "abc" }), id), says(/damaged/));
+  await put([{ label: "Coin", to: "abc" }], id); assert.deepEqual(JSON.parse(await kept()), { label: "Coin", to: "abc" });
   await put(undefined, id); assert.equal(await kept(), null);
-  L.from(3); await put({ label: "Coin", to: "abc" }, id); await library.call(AT, "author", alice, { do: "delete", id }); assert.equal((await L.row(id)).support, null);
+  L.from(5); await put({ label: "Coin", to: "abc" }, id); await library.call(AT, "author", alice, { do: "delete", id }); assert.equal((await L.row(id)).support, null);
 });
 
 test("the daily cleaning", async (t) => {

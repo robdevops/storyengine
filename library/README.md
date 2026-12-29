@@ -74,8 +74,8 @@ is locked with the author's own key, so one passkey opens them all.
   *New*, as with an update; *Unlisted* alone changes nothing they approved.
 - A story its author ticked *Unlisted* for is never in the list, approved or not.
 - Three reports hide a story the owner hasn't approved, until they look.
-- An author can add a link or a wallet's address for donations, with a label. The
-  story's page shows it under *Support the author*: an `https` link with the name of the site it
+- An author can add up to five links or wallets' addresses for donations, each with a
+  label. The story's page shows them under *Support the author*: an `https` link with the name of the site it
   leads to, anything else as text to copy.
 - One story is up to 25 MB, and the library stops taking stories at 9 GB,
   below the 10 GB that R2 keeps for nothing. An address can publish 10 times

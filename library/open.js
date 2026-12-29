@@ -1,9 +1,8 @@
 /* A published story's page (landing in library/worker.js): makes the Android app its author made, here in the reader's
-   browser, from the ready-made app, the story's zip and the author's signature. It also copies the address of an author's wallet. After site/apk.js and site/oneskin.js. */
+   browser, from the ready-made app, the story's zip and the author's signature. It also copies the addresses of an author's wallets. After site/apk.js and site/oneskin.js. */
 "use strict";
 (() => {
-  const copy = document.getElementById("copy"), wallet = document.getElementById("wallet");
-  if (copy) copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(wallet.textContent); copy.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(wallet); } });
+  for (const copy of document.querySelectorAll(".copy")) { const wallet = copy.previousElementSibling.querySelector("code"); copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(wallet.textContent); copy.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(wallet); } }); }
 })();
 (() => {
   const at = document.getElementById("app"); if (!at) return;

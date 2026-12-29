@@ -50,6 +50,8 @@ En *Aceptar donaciones* hay lugar para un enlace (tu perfil en un sitio de donac
 ejemplo) o la dirección de tu billetera, y una etiqueta que dice qué es. La página de la
 historia lo muestra en *Apoyar al autor*. Revisa la dirección dos veces: el dinero enviado a
 una equivocada no se puede recuperar.
+Con *Agregar otra opción*
+puedes poner hasta cinco.
 
 <a id="put-it-online"></a>
 

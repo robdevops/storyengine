@@ -470,6 +470,48 @@ func TestPublishInfo(t *testing.T) {
 	}
 }
 
+// TestDonations adds and removes places for donations, on both pages that ask
+// for them, and keeps what was typed when a key is opened.
+func TestDonations(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const got = [], more = $("moreGifts"), rows = () => [...document.querySelectorAll("#gifts .gift")], say = () => got.push(rows().length + " " + more.hidden + " " + $("gifts").open + " " + library.gifts($).map((g) => g.label + "=" + g.to).join());
+  say(); $("gifts").open = true; more.click(); got.push(typeof fillInfo !== "function" || document.activeElement === rows()[1].querySelector("input")); $("support").value = "https://pay.test/a"; const [to, label] = rows()[1].querySelectorAll("input"); to.value = " abc "; label.value = "Coin"; say();
+  got.push(rows()[1].querySelectorAll("label")[1].control === label, new Set([...document.querySelectorAll("#gifts input")].map((e) => e.id)).size);
+  more.click(); more.click(); more.click(); say(); rows()[2].querySelector("button").click(); say(); rows()[1].querySelector("button").click(); say();
+  library.setGifts($, JSON.stringify({ label: "One", to: "x" })); say(); library.setGifts($, JSON.stringify([{ label: "", to: "https://pay.test/b" }, { label: "Two", to: "y" }])); say();
+  if (typeof fillInfo === "function") {
+    const type = (n, to) => { const e = rows()[n].querySelector("input"); e.value = to; e.dispatchEvent(new Event("input", { bubbles: true })); }, has = (...all) => { now.known = { support: JSON.stringify(all.map((to) => ({ label: "", to }))) }; fillKnown(); say(); };
+    typed.clear(); has(); more.click(); rows()[1].querySelector("button").click(); has("a", "b"); // nothing typed: theirs stay
+    typed.clear(); has(); type(0, "c"); has("a", "b"); rows()[1].querySelector("button").click(); has("a", "b"); type(0, "d"); has("a", "b"); typed.clear(); has("a"); // joined, and what was removed or changed stays so
+  }
+  library.setGifts($, null); say();
+  return { got };
+`
+	same := []any{"1 false false ", true, "2 false true =https://pay.test/a,Coin=abc", true, 4.0, "5 true true =https://pay.test/a,Coin=abc",
+		"4 false true =https://pay.test/a,Coin=abc", "3 false true =https://pay.test/a", "1 false true One=x", "2 false true =https://pay.test/b,Two=y"}
+	for page, more := range map[string][]any{"app": nil, "publish": {"1 false false ", "2 false true =a,=b", "1 false false ",
+		"3 false true =a,=b,=c", "2 false true =a,=c", "2 false true =d,=c", "1 false true =a"}} {
+		var got struct {
+			Error string
+			Got   []any
+		}
+		sitePage(t, out, page, script, &got)
+		want := append(append(append([]any{}, same...), more...), "1 false false ")
+		if !reflect.DeepEqual(got.Got, want) {
+			t.Errorf("%s: %s\n got %q\nwant %q", page, got.Error, got.Got, want)
+		}
+	}
+}
+
 // TestStoriesPage searches the list of stories, with a stand-in for the library.
 func TestStoriesPage(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {

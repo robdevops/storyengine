@@ -53,6 +53,8 @@ Unter *Spenden annehmen* ist Platz für einen Link (etwa zu deiner Seite auf ein
 Spendenplattform) oder die Adresse einer Wallet, mit einer Beschriftung, die sagt, was es
 ist. Die Seite der Geschichte zeigt es dann unter *Geschichte unterstützen*. Prüf die
 Adresse zweimal: Geld an eine falsche lässt sich nicht zurückholen.
+Mit *Weitere hinzufügen*
+passen bis zu fünf hinein.
 
 <a id="put-it-online"></a>
 
