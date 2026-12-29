@@ -67,3 +67,48 @@ func TestWritePage(t *testing.T) {
 		t.Error("the story has no messages")
 	}
 }
+
+// A translation in the editor: written line by line, kept when the story changes, in the preview, and out and in again.
+func TestWriteTranslation(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f + " " + $("sorry").textContent + $("toast").textContent); await new Promise((r) => setTimeout(r, 20)); } };
+  await until(() => run.at); const got = [], side = $("side"), doc = () => $("frame").contentWindow.document, said = () => doc().querySelector("#csMsgs").textContent;
+  await load(...blank(), true); const p = by(start); step(); D.title = "The gate"; p.text = "[chat Alice]\nAlice: Is the gate open?\nAlice: [picture gate.png: Our gate]\nAlice: …\n[[It is|Open]]\n[[Shut]]"; remake(p); named("Open").text = "[wait 10s]\nAlice: Then come in.\n[ending In: You are home.]"; named("Shut").text = "[Alice is asleep 8h]\n[ending Out: You are not.]"; draw(); await save();
+  langsPanel(); $("lNew").value = "de"; $("lNew").onchange({ target: $("lNew") }); got.push($("lFar").textContent);
+  const box = (t) => [...side.querySelectorAll("[data-of]")].find((d) => +d.dataset.of === named(t).id), show = async (t) => { box(t).open = true; await until(() => box(t).querySelector("textarea")); }, type = (t, n, v) => { const a = box(t).querySelector('[data-n="' + n + '"] textarea'); a.value = v; a.dispatchEvent(new Event("input", { bubbles: true })); };
+  await show("Start"); type("Start", 0, "Ist das Tor offen?"); type("Start", 1, "Unser Tor"); type("Start", 3, "Ja [klar]"); type("Start", 4, "Zu"); await show("Open"); type("Open", 0, "Dann komm rein."); type("Open", 1, "Drin: ja"); await show("Shut"); type("Shut", 0, "Alice schläft");
+  const who = side.querySelector('[data-person="alice"]'); who.value = "Alina"; who.dispatchEvent(new Event("input", { bubbles: true })); got.push($("lFar").textContent);
+  const text = toldText("de"); await until(() => said().includes("Ist das Tor offen?")); got.push(doc().documentElement.lang, said().includes("Is the gate")); side.hidden = true; await until(() => said().includes("Is the gate open?"));
+  // the story changes: a line reworded, one more, a passage renamed and back
+  step(); p.text = p.text.replace("Is the gate open?", "Is the gate open yet?").replace("Alice: [pic", "Alice: Hm, wait.\nAlice: [pic"); rename(named("Shut"), "Closed"); draw(); got.push(howFar(tally(rec.tr.de)), toldText("de").includes("[[Zu|Closed]]")); back(past, next); got.push(toldText("de") === text); back(next, past);
+  const slip = document.createElement("div"); slip.innerHTML = worth(); got.push(slip.querySelector("[data-tongue] span").textContent); await save(); got.push(Object.keys(rec.others).join());
+  langPanel("de"); await show("Start"); got.push(box("Start").querySelector(".old .note").textContent); box("Start").querySelector(".old [data-same]").click(); got.push(howFar(tally(rec.tr.de)));
+  // as a zip, and back: the same words, line by line
+  const was = toldText("de"), zip = await packed((await shelf.folder(rec, media)).map((f) => ({ ...f, name: "gate/" + f.name }))); await bring(new File([zip], "gate.zip")); got.push(rec.file, Object.keys(rec.tr).join(), howFar(tally(rec.tr.de)), toldText("de") === was);
+  // one whose lines are not the story's is kept as it is; one of another story is refused
+  const other = adopted("a_fr.twee", toldText("de").replace("[wait 10s]\n", "")); got.push(Object.keys(other.whole).join(), adopted("a_fr.twee", ":: X\n[chat Bob]\nBob: Hi.") === null);
+  return { got, text };
+`
+	var got struct {
+		Error, Text string
+		Got         []any
+	}
+	sitePage(t, out, "write", script, &got)
+	if want := []any{"0 of 10 lines", "7 of 10 lines", "de", false, "7 of 11 lines, 1 to look at", true, true,
+		"4 lines not translated yet. Readers see English there. 1 line changed in the story since.", "the-gate_de.twee", "It was: Is the gate open?", "7 of 11 lines",
+		"the-gate_en.twee", "de", "7 of 11 lines", true, "Open", true}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+	for _, l := range []string{"[chat Alina]\n", "Alina: Ist das Tor offen?\n", "Alina: [picture gate.png: Unser Tor]\n", "[[Ja (klar)|Open]]\n[[Zu|Shut]]\n", "[ending Drin – ja: You are home.]", "[Alice schläft 8h]", `"translation-of": "en"`} {
+		if !strings.Contains(got.Text, l) {
+			t.Errorf("no %q in\n%s", l, got.Text)
+		}
+	}
+}

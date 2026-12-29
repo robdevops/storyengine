@@ -97,7 +97,8 @@ Twine. The nightly build publishes it from `main`. To look at it:
 too; it isn't set up yet, so the nightly build leaves them out.
 
 `write/` is the story editor: `site/write.html`, `write.css` and `write.js`,
-with `twee.js`, which reads and writes Twee 3, and `shelf.js`, which keeps the
+with `twee.js`, which reads and writes Twee 3, `translate.js`, which keeps a
+translation's words apart from the story's lines, and `shelf.js`, which keeps the
 stories in the browser (IndexedDB, `campfires-editor`). Its live preview,
 `write/play.html`, is this player with a hook at its end (`preview` in
 `site.js`), given the whole story at each change; it keeps the reader's

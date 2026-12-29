@@ -22,6 +22,13 @@ yours is done, or read on to write it with another program.
   is gone. Published again, it keeps its link.
 - *Import* also takes a `.twee` file, from Twine or a text editor, and
   *Export Twee* gives one back. Twine shows the passages where you left them.
+- *Translations* in the menu puts the story into other languages: the
+  original above, a box below for each message, choice and name, and the
+  preview in that language. Change the story later, and only the lines that
+  changed ask for another look; one with no translation yet shows as the
+  story has it. A translated `.twee` file, or [a fix file](FORMAT.md#translations),
+  can be imported, and *Export Twee* gives one to send to a translator. All
+  languages go into the zip, the published story and the app.
 - *Theme* sets the colours, fonts and sounds, which [a theme file](FORMAT.md#a-theme-file)
   takes to another story.
 
