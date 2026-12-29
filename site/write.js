@@ -484,8 +484,8 @@ const own_clear = () => own.clear();
 let loading = Promise.resolve(); const load = (...a) => { const l = loading.then(() => opens(...a)); loading = l.catch(() => {}); return l; };
 async function opens(r, m, fresh) {
   await flush(); lay(r.text); trouble = ""; for (const u of urls.values()) URL.revokeObjectURL(u); urls = new Map(); media = m; rec = r; stored = !fresh; D.lang = /_([a-z]{2,3})\.\w+$/i.exec(r.file)?.[1].toLowerCase() || "en"; $("side").hidden = $("menu").hidden = true;
-  readOnly = true; await mineTo?.(); mineTo = null; readOnly = !await locked("editor:" + r.id);
-  await readTold(); toldWas = JSON.stringify(rec.tr || ""); rec.text = whole(); if (!fresh) localStorage.setItem("campfires-editor", r.id); titled(); draw(); fit(); warned(); begin();
+  await readTold(); toldWas = JSON.stringify(rec.tr || ""); rec.text = whole(); // (read before the lock is asked for: anything written till it is here counts as a change)
+  readOnly = true; await mineTo?.(); mineTo = null; readOnly = !await locked("editor:" + r.id); if (!fresh) localStorage.setItem("campfires-editor", r.id); titled(); draw(); fit(); warned(); begin();
 }
 // a story is written in one tab at a time. mineTo lets go of it, and is done once it is free. (Waits a little: the page before a reload can still have it)
 const locked = (name) => !navigator.locks || new Promise((go) => { const held = navigator.locks.request(name, { signal: AbortSignal.timeout(700) }, () => new Promise((done) => { mineTo = () => { done(); return held; }; go(true); })); held.catch(() => go(false)); });

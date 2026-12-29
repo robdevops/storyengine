@@ -54,7 +54,7 @@ async function fromEditor(take, then) {
 }
 async function shelve(more) {
   const was = shelved, r = was && await shelf.get(was.id).catch(() => null); if (!r) return;
-  if (r.changed !== was.changed) { more = { ...more }; delete more.dirty; delete more.webDirty; } // (written on in another tab since: that isn't out)
+  if (r.changed !== was.changed) { more = { ...more }; if ("webDirty" in more) more.webDirty = r.webDirty || r.changed; delete more.dirty; } // (written on in another tab since: that isn't out)
   Object.assign(r, more); shelved = { ...r, changed: was.changed, title: was.title }; await shelf.put(r).catch(() => {});
 }
 

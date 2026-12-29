@@ -313,6 +313,8 @@ func TestWriteReopen(t *testing.T) {
   await opened("gate"); $("outNew").click(); await until(() => rec.id !== gate); await quiet(); got.theirs = [whole().includes("Mine."), await all(), readOnly]; await write("Mine."); got.kept = await all();
   // open in another tab: nothing is changed under it
   const third = rec.id; await load(await shelf.get(hers), new Map()); await out("gate", "4", text("Gate", "Two.")); let free; navigator.locks.request("editor:" + third, () => new Promise((r) => { free = r; })); await until(() => free); await opened("gate"); $("outNew").click(); await quiet(); await until(() => !$("toast").hidden); got.tab = [$("toast").textContent.includes("another tab"), await all()]; free();
+  // written while the page still waits for the story's lock: it is kept, as a change that isn't published
+  const again = await shelf.get(third), leave = mineTo; mineTo = () => new Promise((r) => setTimeout(() => r(leave()), 300)); const wait = load({ ...again, webDirty: 0 }, new Map()); await until(() => rec.id === third); await write("Late."); await wait; await save(); const late = await shelf.get(third); got.late = [readOnly, late.text.includes("Late."), !!late.webDirty];
   return { got };
 `
 	var got struct {
@@ -324,7 +326,8 @@ func TestWriteReopen(t *testing.T) {
 		t.Fatal(got.Error)
 	}
 	want := map[string]any{
-		"bad": []any{"There is no passage in it.", true, true, 1.0}, "folk": []any{"Opened. Publish it again to send your changes to the same link.", "Folk", 1.0, 0.0, true},
+		"late": []any{false, true, true},
+		"bad":  []any{"There is no passage in it.", true, true, 1.0}, "folk": []any{"Opened. Publish it again to send your changes to the same link.", "Folk", 1.0, 0.0, true},
 		"lost": "There is no such story in the library: the link is wrong, or it was taken down.", "title": []any{"Folk", "Folk"},
 		"again": []any{"It was in this browser already: this is what you had here.", true, false, true}, "lock": false, "twice": []any{1.0, 1.0},
 		"newer":  []any{"The library's newer version is open.", true, true, 1.0, "2", "gate|Gate|Two.,undefined|My story|"},

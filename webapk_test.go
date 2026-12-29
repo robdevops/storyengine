@@ -390,7 +390,7 @@ func TestPublishPage(t *testing.T) {
   const keep = { id: "r", changed: 1, title: "Lamp", webTitle: "Lamp", text: "", web: "lamp", webSha: "1", webDirty: 5 }; await shelf.put(keep); mineNow[0].sha = "2"; shelved = keep; await mine("lamp"); chosen(); got.push($("hasApp").textContent.includes("newer version"), $("title").value);
   edit("door"); await send(); got.push((await shelf.get("r")).web); const was = library.publish; library.publish = async (...a) => ({ ...await was(...a), sha: "3" }); $("own").checked = $("rules").checked = true; pick("lamp"); mineNow[0].sha = "3"; await send(); const r = await shelf.get("r"); got.push(r.webSha, r.webDirty, $("hasApp").textContent);
   // written on in another tab before it went out
-  await shelf.put({ ...r, changed: 2, webDirty: 9 }); await send(); got.push((await shelf.get("r")).webDirty);
+  await shelf.put({ ...r, changed: 2, webDirty: 9 }); await send(); got.push((await shelf.get("r")).webDirty); await shelf.put({ ...r, changed: 3, webDirty: 0 }); await send(); got.push((await shelf.get("r")).webDirty);
   return { got };
 `
 	var got struct {
@@ -400,7 +400,7 @@ func TestPublishPage(t *testing.T) {
 	sitePage(t, out, "publish", script, &got)
 	if want := []any{true, true, false, "door", true, true, false, false, "door", "new",
 		true, "edit door The hatch unlisted", "The changes are saved", true, true, "Publish the update", false, "lamp",
-		true, "The lamp", "lamp", "3", 0.0, "", 9.0}; !reflect.DeepEqual(got.Got, want) {
+		true, "The lamp", "lamp", "3", 0.0, "", 9.0, 3.0}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
 	}
 	// the owner's page: a story its author calls adult can still be marked, one the owner marked can't
@@ -411,6 +411,17 @@ func TestPublishPage(t *testing.T) {
 `, &got)
 	if want := []any{"Mark as adult", "Keep it adult", ""}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s the owner's page has %v, want %v", got.Error, got.Got, want)
+	}
+	// the app page tells of a newer version too, before an update replaces it
+	got.Got = nil
+	sitePage(t, out, "app", `
+  library.call = async () => ({ stories: ["lamp", "door"].map((id) => ({ id, sha: "2", title: "The " + id, about: "", author: "Alice", genre: "drama", tags: "", status: "live" })) });
+  const got = [], pick = (id) => { $("which").value = id; $("which").dispatchEvent(new Event("change")); got.push($("webSaid").textContent.includes("newer version")); }; shelved = { id: "r", web: "lamp", webSha: "1" };
+  await webFor({ app: { id: "a.b" }, keyFile: "" }, "Lamp", []); $("webOpen").click(); for (let n = 0; n < 100 && !$("which").value; n++) await new Promise((r) => setTimeout(r, 20));
+  got.push($("which").value, $("webSaid").textContent.includes("newer version")); pick("door"); pick(""); pick("lamp"); shelved.webSha = "2"; pick("lamp"); return { got };
+`, &got)
+	if want := []any{"lamp", true, false, false, true, false}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s the app page has %v, want %v", got.Error, got.Got, want)
 	}
 }
 

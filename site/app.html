@@ -228,7 +228,10 @@ fromEditor(setStory, async (rec) => {
     web.mine = stories; $("which").replaceChildren(new Option("A new story", ""), ...stories.map((s) => new Option(`An update of ${s.title}`, s.id))); $("whichRow").hidden = !stories.length;
     $("which").value = pick ? pick.id : ""; if (had && !pick) { $("unlisted").checked = false; library.setGifts($, null); } fill(); // (they were the other story's)
   }
-  function fill() { const s = web.mine.find((x) => x.id === $("which").value); if (s) library.fill($, s); readyWeb(); }
+  function fill() {
+    const s = web.mine.find((x) => x.id === $("which").value); if (s) library.fill($, s); readyWeb();
+    say("webSaid", s && shelved && shelved.web === s.id && shelf.behind(shelved, s) ? "The library has a newer version of this story than the one in this app, and this update would replace it. Open a published story, in the editor, shows you the newer one." : "", [], true);
+  }
   window.webFor = async (made, title, told) => {
     const same = web.app && web.app.app.id === made.app.id;
     web.app = made; web.told = told; web.key = made.keyFile; $("webDone").hidden = true; $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); say("webSaid", "");
