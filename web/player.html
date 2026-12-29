@@ -552,7 +552,7 @@ body.scn #chat, body.scn #live { display: block; }
 @keyframes kshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @keyframes kdrop{from{transform:translateY(-120%)}}
 /* ---------- the skins: each its own style sheet over the rules above ---------- */
-/* Each is also an example of what a story's style sheet can do (docs/FORMAT.md, "A style sheet"). The parts not every skin
+/* Each is also an example of what a story's style sheet can do (docs/campfire/looks.md, "A style sheet"). The parts not every skin
    shows are hidden above: .khd, .kst, .kat, .ksent, .kint, .kow, #csTabs, #csFaces, #csHome and the words in .kbar. */
 /* What several share: a bar of buttons below the list, a search field that is always there, times between messages */
 #cs:is(.whazzup,.bookface,.wegossip) .kbar {position:static;order:9;justify-content:space-around;padding:4px 8px max(4px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
@@ -16061,7 +16061,7 @@ function netWhole($) {
 }
 
 /* GAMES] */
-/* ---------- a translation file (docs/FORMAT.md, fix files), put into the game's story and strings as fixink.go does ---------- */
+/* ---------- a translation file (docs/campfire/translations.md), put into the game's story and strings as fixink.go does ---------- */
 // The first 16 hex digits of the SHA-256 of a text's UTF-8. (crypto.subtle is not there on every page, nor at once.)
 const SHA_K = (() => { const k = []; for (let n = 2; k.length < 64; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; } if (p) { const c = Math.cbrt(n); k.push(((c - Math.floor(c)) * 2 ** 32) | 0); } } return k; })();
 function textPrint(s) {
@@ -20994,8 +20994,8 @@ const chatSay = (k, en) => (CS.on || uniPlainOn() || (UC.on && !UC.day && !CHATW
 const chatSay = (k, en) => (CS.on ? word(k) : en);
 STORY-ONLY] */
 /* ---------- chat stories: the engine, a port of storyengine's story/chat.go, chattwee.go and chatink.go ----------
-   A story whose lines are messages, "Alice: text", and bracket lines, "[picture gate.png]" (docs/FORMAT.md, "The
-   chat format"), the same from Twee and from ink. webchat_test.go plays both this and storyengine's own. */
+   A story whose lines are messages, "Alice: text", and bracket lines, "[picture gate.png]" (docs/campfire/chat-format.md),
+   the same from Twee and from ink. webchat_test.go plays both this and storyengine's own. */
 const CHATS = (() => {
   const UNKNOWN = "\x01", MAX_SKIP = 5000, BUDGET = 10000, HOPS = 1000, MIN_BUSY = 30000, DAY = 86400;
   const LENGTH = /^(?:[0-9]+(?:\.[0-9]+)?[smhd])+$/, ASK_LINE = /^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$/, ASK_VAR = /^(\s*\[ask )\$/;
@@ -21955,7 +21955,7 @@ const PANEL = (() => {
   };
 })();
 
-/* The looks to choose from, by name (Default's is translated), and what a story's settings change of one (docs/FORMAT.md, "A skin"). */
+/* The looks to choose from, by name (Default's is translated), and what a story's settings change of one (docs/campfire/looks.md, "A skin"). */
 const LOOKS = {
   default: { name: "Default", bubbles: "round", pictures: "soft", text: "ChatFig", title: "ChatBri",
     light: { background: "#dee5f2", panel: "#fbfcff", text: "#172039", muted: "#505c7a", line: "#c2cce1", button: "#e8edf7", bubble: "#fbfcff", bubbleText: "#172039", mine: "#2f4f8f", mineText: "#ffffff", accent: "#ffc247", accentText: "#2b1d00", active: "#2c4e97", wait: "#172039", waitText: "#ffffff" },
@@ -22086,7 +22086,7 @@ function chatSkinLock(langs) {
   return got.every((x) => x === got[0]) ? got[0] || "" : "";
 }
 
-/* The parts a story's style sheet can name, as classes (docs/FORMAT.md, "A style sheet"), and what they are here. */
+/* The parts a story's style sheet can name, as classes (docs/campfire/looks.md, "A style sheet"), and what they are here. */
 const SKIN_PARTS = { story: "#cs", chats: "#csList", "chat-row": ".krow", chat: "#csChat", header: "#csChat>header", title: "#csTitle", search: "#csQ", filters: "#csTabs", people: "#csFaces", buttons: "#csBar", scroll: "#csLog", messages: "#csMsgs", turn: ".kg", "turn-body": ".kg>div",
   message: ".km,.ksys", name: ".km em", time: ".km time", photo: ".km.pic img,.km.pic video", face: ".kface", typing: ".km.typ", intro: ".kint", stamp: ".kat", sent: ".ksent", choices: "#csTray", question: ".kq", choice: ".kopt", answer: ".kown", wait: ".kwait", ending: ".kact",
   profile: ".kprof", "profile-photo": ".kbig", bio: ".kbio" };

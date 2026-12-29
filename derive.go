@@ -17,7 +17,7 @@ import (
 // from the package, as far as its own files say them: its strings file,
 // its code (appcode.go) and the story itself. They are a layer over the
 // story's own passages, which they replace. A rule that finds nothing,
-// or more than one answer, makes nothing. See docs/FORMAT.md.
+// or more than one answer, makes nothing. See docs/bots/derived-passages.md.
 
 // item is one passage or setting derive made, or didn't, and how.
 type item struct {

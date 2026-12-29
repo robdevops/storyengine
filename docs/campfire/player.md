@@ -1,0 +1,141 @@
+# The player
+
+[campfires.ink/play](https://campfires.ink/play/) plays a chat story in the browser, and
+nothing you drop on it is uploaded. The Android app is the same player. This page is
+what a reader can do in it. All the pages are in the [index](README.md).
+
+It also opens [some commercial chat games](games/README.md), from your own copy.
+
+## Playing a chat story
+
+- **Files:** a story is one Twee or ink file and its `media` folder
+  (pictures, voice messages, music, videos, fonts). Drop the folder, a
+  `.zip` of it, or the files themselves. Of a folder,
+  media is read from its `media` folder and the folders in it, whatever the case
+  of the names, and `skin.css` from either. With several stories the player
+  asks which one, and with several languages, which language, once; a page or
+  app made with its own story takes the reader's own instead, where it has it.
+  *Language* in the settings changes it at any time, the story and the
+  player's own words together, and the reader's place is kept.
+  Translation files and media can also be dropped later, on
+  the story that is open.
+- **Slips.** As a story is dropped, a note lists lines that are perhaps
+  misspelt, with a suggestion for each, an `[if …]` with no `[end if]`, and a
+  story with no line that opens a chat. A web page from Twine or an `.ink`
+  file isn't read, and the note says what to export instead. A page or app
+  made with its own story shows none of this to its readers.
+- **Time is real.** Waits go on while the page is closed, and a reload
+  goes on from the same place. There is no button to skip a wait. With
+  *Delays* off in the settings, none is over 5 seconds.
+  `show countdown: on` in the story shows how long a wait has left, and
+  `show time away: on` how long the reader was gone.
+- **Answers:** a choice can be tapped or typed in the reader's own words.
+  On a keyboard, the key A picks the first, B the second and so on,
+  though no letters are shown. Words that fit no single choice are not posted:
+  a line only the reader sees asks again.
+- **Profiles:** a tap on a picture, in a chat's header or beside a
+  message, opens that person's: the picture, the name and the bio the
+  story has given them so far (`[profile Alice alice.png: …]`); a group's has its
+  members. A tap on the name in the header still lists the chat's people
+  and pictures. A picture, a profile's or one sent, opens full screen and
+  can be looked at closer: two fingers, a double tap, the wheel, or `+`,
+  `-` and the arrow keys. The button at the top left, Escape and the
+  device's back button go back a step at a time.
+- **Going back** is offered at an ending only: to the days and
+  checkpoints passed, or to the start.
+- **Errors** in a story, for instance a link whose passage is missing,
+  are told and are no ending. After an answer, the question can be
+  answered again; after a wait, the play stops there, offers the ways
+  back an ending has, and tries again on a reload.
+- **Reminders** of an open question come at the story's times, 1 and 24
+  hours if it gives none, as a line in the chat, and as a notification if
+  those are on.
+- **Music** fades from one piece to the next, pauses while the page is
+  hidden, and starts at the first tap where the browser wants one. After a
+  reload, a piece that plays once starts again if it hadn't ended.
+- **Sound effects** (`[sound door.mp3]`) play once over the music, up to
+  three at a time, as the story gets to them: none is played late, after a
+  reload or time away. One that is playing pauses while the page is hidden.
+  *Sound* in the settings turns them off. A browser plays none before the
+  first tap on the page.
+- **Settings** open with the gear over the list of chats: *Sound*,
+  *Music* (only in a story that has some), *Notifications*, *Message
+  sounds*, *Delays*, *Night mode* and *Theme*.
+- **Night mode** is *Auto* at first: dark or light as the story's own `mode`
+  has it, which can go by its clock, or else as the device has it. *On* and
+  *Off* keep every story dark or light. A story that locks its skin and sets a
+  `mode` doesn't offer it.
+- **A message makes no sound** when it comes, nor does its notification,
+  until the reader turns *Message sounds* on. A story with a `message
+  sound` of its own starts with it on; without one, it is a short chime.
+- **Skins:** *Default*, ten themes of our own (*Bubblegum*, *Paper*,
+  *Wildflower*, *Night garden*, *Neon*, *Terminal*, *Riot*, *Brick*,
+  *Orbit* and *Walnut*), eight inspired by chat apps people know
+  (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
+  *Crapchat*, *Telegrim* and *Xitter*), each with a layout and a doodle
+  of its own, and the story's own, if its
+  settings or a `skin.css` in its folder or `media` make one
+  ([A skin](looks.md#a-skin)); a story starts
+  with its own. What the reader picks is kept. A story
+  can [lock its skin](looks.md#lock-the-skin): *Theme* isn't in the settings then. The
+  [style sheet](looks.md#a-style-sheet) reaches the chats
+  only and loads nothing from elsewhere; with one, the gear is then outside them, at
+  the top right.
+- **If the story file changes** while it is being played, the play goes on
+  from the last place the new file still has.
+- **Not played:** `StoryExtras` and `StoryAfterEnd`, and of ink [what isn't
+  supported](chat-format.md#files).
+
+**The player's own words** follow the story's language: English, German, French,
+Spanish (one for both), Italian, Portuguese, Dutch, Polish, Swedish, Turkish,
+Russian, Ukrainian, Japanese, Korean and Chinese; any other gets English. The
+start screen, errors in loading a story and notes to its author stay in English.
+So do typed answers' little words ("not", "the"): the player knows only the
+English ones.
+
+## Notifications
+
+While the page is open but hidden (another tab, or the window minimised), a line the
+story delivers after a wait is shown by the browser's notifications, and so is the
+reminder of a question left open. Not shown: the reader's own lines, an ending's row,
+anything while the page is in view, and lines that came due while the page was closed.
+
+- **In the mobile app** ([mobile/README.md](../../mobile/README.md)) they
+  come with the app closed, too, from every kind of story and game, and
+  are on until turned off.
+- **One at a time.** Once a notification has been shown
+  no other is, whatever comes in, until the page has been in view again.
+  Reminders are the exception: of a question left open, or after an
+  ending, each is shown when due, in place of the one before it.
+- **With the page in view** a chat story notifies of a message to another
+  chat than the open one, if its balloon goes away without a click. It
+  stays until that chat is opened.
+- **A tap** brings the page up, and in a chat story opens the message's
+  chat.
+- The title is who speaks, else the story's title, and the text is the line
+  without its marks. It is silent unless *Message sounds* is on in the settings,
+  which it isn't until the reader turns it on, or in a story with a `message
+  sound`.
+- **Turning them on:** *Notifications* in the settings, off until then, and kept per
+  story. Choosing it asks for the browser's permission. Refused, or with no
+  notifications in the browser, a note says so and the story goes on.
+- Once allowed, turning them on shows one at once, to try them. If the
+  browser refuses to show one, a toast gives its reason.
+- A phone pauses a page soon after another app is opened (Android 14 and
+  later can do so after 10 seconds), and a paused page notifies of nothing. In a
+  chat story a toast says so when the reader is back. The mobile app
+  isn't affected: it hands its notifications to the phone ahead of time.
+- **With the page closed** the browser shows none: waits keep counting, and the
+  lines are there when it is opened again. A hidden tab's timers are slowed by
+  the browser, so one can come late. There are no buttons to answer from one.
+- **Chrome on Android** shows a page's notifications only through a service
+  worker, [switched off for now](../../web/README.md#install-it): the
+  switch for them says so.
+
+## Limits
+
+- Progress lives in this browser only. On `file://`, some browsers share storage between
+  all local files, and Safari might refuse to keep the dropped files: drop them again on
+  each visit then.
+- Audio starts after the first tap or key press if the browser blocks autoplay.
+- With a story open in two tabs, the one opened last keeps the progress.

@@ -26,7 +26,7 @@ import (
 
 // A compiled-ink package's journey map: the package's own data and
 // art, found by their shape alone, never by a file, key or variable
-// name of the game's (docs/FORMAT.md, Compiled ink packages):
+// name of the game's (docs/bots/formats/compiled-ink.md):
 //
 //   - a JSON file with point tables, each id an integer string and each
 //     value [tile, x, y], and one path table, each key "p-q" and each

@@ -22,7 +22,7 @@ func TestWebLooks(t *testing.T) {
 	}
 	var got map[string]look
 	webParts(t, []string{"const LOOKS = "}, `console.log(JSON.stringify(LOOKS));`, &got)
-	doc, err := os.ReadFile("docs/FORMAT.md")
+	doc, err := os.ReadFile("docs/campfire/looks.md")
 	if err != nil {
 		t.Fatal(err)
 	}

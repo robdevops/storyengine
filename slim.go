@@ -210,7 +210,7 @@ the copy was made from another version of the app, or by an older
 storyengine with no list of what it left out, when it reads the full
 package and says to remake the copy. A Unity build made with
 IL2CPP without its metadata or native library is not supported. See
-docs/FORMAT.md.
+docs/bots/slim-packages.md.
 
 It prints a line for each package: its size, and the copy's, or why no
 copy was written; -v also says what each copy keeps and how it plays.

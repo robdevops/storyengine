@@ -10,7 +10,7 @@
 // <<else>>…<<endif>>, <<silently>>…<<endsilently>>; <<display>> shows
 // another passage, <<textinput>> asks for a typed answer and <<d id>>
 // names a line's speaker. A passage with no links ends the story. See
-// docs/FORMAT.md. Stories in some other formats, like a Unity game's
+// docs/bots/twee.md. Stories in some other formats, like a Unity game's
 // SceneCanvas graphs (ParseSceneCanvas), are read as Twee.
 package story
 

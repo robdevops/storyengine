@@ -19,7 +19,7 @@ import (
 // The chat format: a story whose lines are messages, "Alice: text", and
 // bracket lines, "[picture gate.png]", the same whether it is written in
 // Twee or ink. ChatEngine plays it; a ChatSource gives it the lines,
-// Twee's (chattwee.go) or a compiled ink story's. See docs/FORMAT.md.
+// Twee's (chattwee.go) or a compiled ink story's. See docs/bots/chat-stories.md.
 
 // ChatFormat is a chat story's own settings.
 type ChatFormat struct {

@@ -15,7 +15,7 @@ import (
 // Fix files for a Unity build's package (fix.go): a fix of S:KEY replaces
 // the text the game itself names KEY. Of a build with I2 Localization
 // that is the term. A chat game whose story is its code gives its lines no
-// such names, so no fix file is for one. See docs/FORMAT.md.
+// such names, so no fix file is for one. See docs/bots/fix-files.md.
 
 // keyedTexts are the texts of a story whose texts have keys.
 type keyedTexts struct {

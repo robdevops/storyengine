@@ -13,7 +13,7 @@ import (
 
 // This file reads a folder story's strings file, strings_XX.json: a flat
 // JSON object of string ids and their text. The few ids the engine knows
-// become special passages of the converted story. See docs/FORMAT.md.
+// become special passages of the converted story. See docs/bots/formats/waypoints.md.
 
 // The ids the engine takes from a strings file: those of StoryBusy,
 // StoryBusyLong and StoryWaiting, the speaker's name key the middle.

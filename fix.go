@@ -31,7 +31,7 @@ import (
 // and nothing else; a fix whose English has changed since is skipped.
 // Waypoints, Twee (fixtwee.go), compiled-ink (fixink.go) and Unity
 // (fixunity.go) stories' packages have such ids.
-// See docs/FORMAT.md.
+// See docs/bots/fix-files.md.
 
 // The bytes the parsers and ids look for, by name.
 const (
@@ -1032,7 +1032,7 @@ English doesn't have, which are left as they are. With -check it changes
 nothing, and exits 1 if any fix needs stamping or has an unknown id.
 On a terminal it shows its progress on stderr, a bar on one line,
 redrawn in place and erased before anything else is printed; -q, or
-stderr not a terminal, shows none. See docs/FORMAT.md.
+stderr not a terminal, shows none. See docs/bots/fix-files.md.
 `)
 		return 2
 	}

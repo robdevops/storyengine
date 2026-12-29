@@ -2,7 +2,7 @@
 // story's lines arrive one at a time, with real-time waits between them,
 // and the reader picks what happens next with buttons, where the chat
 // shows them, or /pick. Stories are Twee files (Twine 1, Tweego), or
-// folders in a waypoints/categories JSON format; see docs/FORMAT.md.
+// folders in a waypoints/categories JSON format; see docs/bots/formats/README.md.
 //
 // It is an MCP server on stdio (protocol 2025-06-18, newline-delimited
 // JSON-RPC) that speaks signalbot's addon extension: signalbot starts it
@@ -27,7 +27,7 @@
 // bar on stderr (progress.go); headless, or with -q, they draw none.
 //
 // Every setting is a STORY_ variable, which signalbot passes to an addon
-// server called story; see README.md.
+// server called story; see docs/bots/settings.md.
 package main
 
 import (
@@ -72,7 +72,7 @@ progress on stderr: a bar on one line, redrawn in place and erased before
 anything else is printed. -q, or stderr not a terminal (a pipe, a file,
 TERM=dumb), shows none, and they print only what they always have.
 
-The README says how to set it up, and docs/DETAILS.md how it plays.
+docs/bots/README.md says how to set it up and how it plays.
 `
 
 func main() {

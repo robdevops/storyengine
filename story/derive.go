@@ -19,7 +19,7 @@ import (
 // This file holds what a game package's own files say of its story:
 // Derived, the special passages and settings made of it, read over the
 // story's own passages (ParseLayered), and the rules on a story's own
-// text that find them. See docs/FORMAT.md.
+// text that find them. See docs/bots/derived-passages.md.
 
 // Derived is what a story's game package says of it. Each field set is
 // a special passage, or a StorySettings line, of the layer Twee writes.

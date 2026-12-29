@@ -17,7 +17,7 @@ import (
 // day, into a story, as Twee read by Parse: each node that shows a line
 // a passage, each choice a link, the game's flags story variables, and
 // each line timed as the game times it, its wait and typing given by a
-// <<typing>>. See docs/FORMAT.md.
+// <<typing>>. See docs/bots/formats/unity-scenecanvas.md.
 
 // SceneCanvasOptions is what else a SceneCanvas story needs: its lines'
 // translator into the story's language, its title, and the game's own

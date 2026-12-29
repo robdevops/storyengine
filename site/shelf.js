@@ -38,7 +38,7 @@ const shelf = (() => {
   async function take(file) {
     const all = await unzip(file), twees = all.filter((e) => /\.(?:twee|tw)$/i.test(e.name)), m = new Map(); if (!twees.length) throw new Error(all.some((e) => /\.(?:ink|json)$/i.test(e.name)) ? "This story is in ink. The editor takes stories in Twee." : "There is no .twee file in this zip.");
     for (const e of twees) e.text = await (await e.blob()).text(); const own = twees.filter((e) => !e.text.includes('"translation-of"')), main = own.find((e) => /_en\.\w+$/i.test(e.name)) || own[0] || twees[0], r = record(main.text, base(main.name)); for (const e of twees) if (e !== main) r.others[base(e.name)] = e.text;
-    for (const e of all) if (/\.fix\.\w+\.json$/i.test(e.name)) r.others[base(e.name)] = await (await e.blob()).text(); // (a translation as a fix file: docs/FORMAT.md)
+    for (const e of all) if (/\.fix\.\w+\.json$/i.test(e.name)) r.others[base(e.name)] = await (await e.blob()).text(); // (a translation as a fix file: docs/campfire/translations.md)
     for (const e of all) if (/(^|\/)media\/[^/]+$/i.test(e.name) || (base(e.name) === "skin.css" && !m.has("skin.css"))) m.set(base(e.name), await e.blob()); return [r, m];
   }
   async function keep(r, m) { await put(r); for (const [n, b] of m) await putFile(r.id, n, b); return r.id; }

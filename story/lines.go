@@ -11,7 +11,7 @@ import (
 )
 
 // This file reads a Twee file's lines and strings for fix files, which
-// replace a line's words and nothing else. See docs/FORMAT.md.
+// replace a line's words and nothing else. See docs/bots/fix-files.md.
 
 // SourceLine is where a passage's line is in its file: its first byte
 // and the one after its last, the spaces around it left out.

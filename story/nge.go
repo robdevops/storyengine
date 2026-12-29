@@ -17,7 +17,7 @@ import (
 // <narrative> of <settings>, <nodes> and <connections>, each node of a
 // kind its element names, joined by numbered output sockets. Like a
 // waypoints story, the graph is turned into Twee and read by Parse. See
-// docs/FORMAT.md.
+// docs/bots/formats/nge.md.
 
 // The node kinds, by element name without its "Node" ending, in lower
 // case. The format spells the narrative kind with one r; both spellings

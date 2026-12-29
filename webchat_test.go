@@ -1005,7 +1005,7 @@ func TestWebNumberFinite(t *testing.T) {
 	}
 }
 
-// starterStory is the story docs/AUTHORS.md begins with.
+// starterStory is the story docs/campfire/first-story.md begins with.
 func starterStory(t *testing.T) string {
 	t.Helper()
 	b, err := os.ReadFile("starter/base-camp_en.twee")
@@ -1015,7 +1015,7 @@ func starterStory(t *testing.T) string {
 	return string(b)
 }
 
-// guideStory has each form of [set …] and [if …] that docs/FORMAT.md lists.
+// guideStory has each form of [set …] and [if …] that docs/campfire/chat-format.md lists.
 const guideStory = `:: Start
 [group Garden keepers: Alice, Bob]
 [if trust < 1]

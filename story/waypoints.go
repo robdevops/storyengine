@@ -19,7 +19,7 @@ import (
 // waypoints file maps each waypoint's name to its entries, run in order,
 // and a categories file holds the choices' buttons. ParseWaypoints turns
 // them into Twee, which Parse reads, so the story plays as one written in
-// Twee would. See docs/FORMAT.md.
+// Twee would. See docs/bots/formats/waypoints.md.
 
 // maxJSON bounds a waypoints or categories file.
 const maxJSON = 64 << 20

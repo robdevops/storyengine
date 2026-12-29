@@ -10,8 +10,8 @@ import (
 // Voices is how a story's app shows who says each line: a picture beside
 // it, by the line's speaker. A chat shows it in its own way: a speaker's
 // line after a mark of theirs, in italics, their picture posted the first
-// time they speak, and their lines heard as on a call (docs/FORMAT.md,
-// "Speakers' pictures").
+// time they speak, and their lines heard as on a call (docs/bots/
+// formats/waypoints.md).
 type Voices struct {
 	// Default is the speaker a line with none is shown as: such a line
 	// is shown plain.

@@ -146,12 +146,12 @@ func TestWebSkinParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := os.ReadFile("docs/FORMAT.md")
+	doc, err := os.ReadFile("docs/campfire/looks.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, sec, _ := strings.Cut(string(doc), "### A style sheet\n")
-	sec, _, _ = strings.Cut(sec, "\n### ")
+	_, sec, _ := strings.Cut(string(doc), "## A style sheet\n")
+	sec, _, _ = strings.Cut(sec, "\n## ")
 	var said []string
 	for _, m := range regexp.MustCompile("`\\.([a-z-]+)`").FindAllStringSubmatch(sec, -1) {
 		if !slices.Contains(said, m[1]) {

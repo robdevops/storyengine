@@ -1,0 +1,53 @@
+# The editor
+
+[campfires.ink/write](https://campfires.ink/write/) is where to write a chat story in
+the browser: a map of the story, a phone beside it that plays what you write as you
+type, and buttons for every kind of line. It opens with the starter story, ready to
+change. The lines themselves are in [Your first story in ten minutes](first-story.md).
+All the pages are in the [index](README.md).
+
+## Save a story, and take it elsewhere
+
+- Your stories are kept in your browser as you type, and nowhere else until
+  you publish them. *Export the project (zip)* in the menu saves one as a
+  file, with its pictures and sounds; *Import* opens it on another computer.
+- *Open a published story* fetches one of yours from the library, with your
+  key file, to go on with on another computer or after the browser's data
+  is gone. Published again, it keeps its link.
+- *Import* also takes a `.twee` file, from Twine or a text editor, and
+  *Export Twee* gives one back. Twine shows the passages where you left them.
+- *Export web page* gives one `.html` file with the player, the story and its
+  pictures and sounds in it. It opens with a double click, without a connection,
+  and works on any web host or game site. The menu shows its size. With a lot
+  of video, publish the story instead: a page has to load as a whole before the
+  story starts.
+
+## Translate
+
+*Translations* in the menu puts the story into other languages: the original
+above, a box below for each message, choice and name, and the preview in that
+language. Change the story later, and only the lines that changed ask for
+another look; one with no translation yet shows as the story has it. A
+translated `.twee` file, or [a translation
+file](translations.md#a-translation-file), can be imported, and *Export Twee*
+gives one to send to a translator. All languages go into the zip, the published
+story and the app.
+
+## Notes from test readers
+
+*Test notes* in the menu shows what your test readers wrote. Publish the story,
+*Unlisted* if you like, and send them its link. In the player's settings they
+turn on *Test mode*, tap a message to write a note on it, and use *Export notes*
+to save a file, which they send you. Import that file here: each note is with
+its passage, the message and the variables as they were then. *Done* removes it.
+Notes are never part of the published story.
+
+## On a phone or tablet
+
+Tap a passage to select it, then drag to move it; double tap opens it; press and
+hold selects more than one; two fingers zoom.
+
+## Theme
+
+*Theme* sets the colours, fonts and sounds, which [a theme
+file](looks.md#a-theme-file) takes to another story.

@@ -22,7 +22,7 @@ import (
 // places: an activity a button over the story opens, whose code picks
 // the pictures it shows by the story's variables. It is found by the
 // shape of the code and layouts, never by a name of the game's (see
-// docs/DETAILS.md, Maps); the chat gets the screen as a picture.
+// docs/bots/pictures-and-maps.md); the chat gets the screen as a picture.
 
 // screenCode is an app's code's buttons that open a screen of its own,
 // each with the dex file that has it.

@@ -13,7 +13,7 @@ import (
 // the engine's script, engine.js, which says which typed answers are
 // personal data; its styles file, styles.json, which says who the
 // speakers are; and its header, StatusRule, which a caller derives from
-// the app's code. See docs/FORMAT.md.
+// the app's code. See docs/bots/formats/waypoints.md.
 
 // WaypointsOptions is what a waypoints story's app has besides its
 // waypoints and categories files; each may be missing.

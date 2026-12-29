@@ -13,7 +13,7 @@ import (
 // speaker: its code fills a map from its styles' ids to pictures, a line
 // in no style shown with the picture of a key of the map, "<id>_typing",
 // that it gets by name. facesOf finds it by those shapes, never by a name
-// of the game's (docs/FORMAT.md, "Speakers' pictures").
+// of the game's (docs/bots/formats/waypoints.md).
 
 // The library calls the shapes are made of.
 const (

@@ -1,0 +1,80 @@
+# Publish, put it online, or make an app
+
+Three ways to give a finished story to readers. All the pages are in the
+[index](README.md).
+
+- [On campfires.ink](#publish-it-on-campfiresink): a link to send, with no website or
+  account
+- [On a website of your own](#put-it-online)
+- [As an Android app](#make-it-an-android-app)
+
+[The editor](editor.md) can also save a story as one `.html` file that opens with a
+double click.
+
+## Publish it on campfires.ink
+
+Open [campfires.ink/publish](https://campfires.ink/publish/) and drop your
+story's folder on it. Make a key file, pick a genre and publish. A link to
+send is ready at once, named after the story's title:
+`campfires.ink/stories/the-gate`. If another story has that name, a few letters
+are added. There is no account.
+
+Whoever opens the link can play the story right there, or download it as a `.zip`
+for the campfire engine app on Android or a chat bot. If you made
+[an Android app](#make-it-an-android-app) of it and published that too, they can
+get the app there as well.
+
+The key file is how the page knows the story is yours, so keep it safe and
+private: an update or a removal asks for it. An update keeps the link, even
+under a new title. The story is also listed under
+[Stories](https://campfires.ink/stories/), unless you tick *Unlisted*: then only
+people with the link can find it.
+
+To change the title, the tags, *Unlisted* or anything else about how the story is
+shown, add your key file on the same page and press *Edit details* beside the
+story. Its files and its link stay as they are.
+
+Under *Accept donations* there is room for a link (your page on a donation site,
+say) or a wallet's address, and a label that says what it is. The story's page
+then shows it under *Support the author*. Check the address twice: money sent to
+a wrong one can't be brought back.
+
+## Put it online
+
+Get the player, `index.html`, from *Share it* on
+[campfires.ink](https://campfires.ink/#share). It plays stories of your own
+and holds nothing for commercial games. Or make it from a copy of
+this repo, with [Node](https://nodejs.org):
+
+```sh
+node scripts/storyonly.js web/player.html STORY_FOLDER > index.html
+```
+
+Zip your story's folder as `story.zip`, and put both files in one folder of
+any web host. The page opens on your story, and offers no other. Without a
+`story.zip` it asks for a story, as the whole player does.
+
+From Twine with [our story format](twine.md),
+*Build → Publish to File* gives the one page. Put the story's `media` folder
+beside it.
+
+## Make it an Android app
+
+Open the [app builder](https://campfires.ink/app/) and drop your story's
+folder on it. Give the app a name and an icon, and download it. This happens
+in your browser: the story isn't uploaded.
+
+When the app is made, the builder asks whether to publish the story to the web as
+well. That is optional. It gives you [a link](#publish-it-on-campfiresink) where
+readers can play the story or get this app. Published stories of yours already?
+Pick their key file there, and the app joins the story's own link. After that, make
+each update in the app builder: one from the publish page has no app, and the
+link stops offering it.
+
+With a new app you get a key file. Keep it safe and private: the builder asks
+for it to make an update, and there is no other copy. Keep the icon too, and
+don't change the story's title or file name, or readers start again after an
+update.
+
+To build the app from the code instead, see
+[campfire engine for Android](../../mobile/README.md).

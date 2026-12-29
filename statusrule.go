@@ -18,7 +18,7 @@ import (
 // the shapes of the code that shows it, never by a name of the game's,
 // and statusOf checks that the app's layouts have the views it fills: a
 // story whose app has the code but not the views shows no header. See
-// docs/FORMAT.md, "StoryStatus".
+// docs/bots/derived-passages.md.
 
 // varName is a story variable's name.
 var varName = regexp.MustCompile(`^[A-Za-z_]\w*$`)

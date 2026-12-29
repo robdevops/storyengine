@@ -15,7 +15,7 @@ import (
 // loaded, the method that reads the save is given values of the story's
 // variables, and the one that takes the story's entries is given one of
 // each type; how the texts of the screen's labels change is the rule. No
-// name of the game's is used. See docs/FORMAT.md, "StoryStatus".
+// name of the game's is used. See docs/bots/derived-passages.md.
 
 // The values of a variable tried, wide of any a header's level has.
 const (

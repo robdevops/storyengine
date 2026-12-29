@@ -688,7 +688,7 @@ func (a *appFiles) Close() {
 }
 
 // A compiled-ink story's files are found in a package's assets/ by what
-// they hold, not by their names (docs/FORMAT.md, Compiled ink packages):
+// they hold, not by their names (docs/bots/formats/compiled-ink.md):
 // each .json file up to four folders deep that no other reader reads is
 // sniffed, its first inkSniff bytes only. One that starts, after a byte
 // order mark and JSON whitespace, with '{' and then, after more JSON

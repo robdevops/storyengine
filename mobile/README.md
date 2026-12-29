@@ -3,6 +3,8 @@
 The web player as an Android app, with one story in it. It opens on that
 story; built without one, it opens on the player's file picker.
 
+All the Campfire pages are in the [index](../docs/campfire/README.md).
+
 The easy way to an app of your own is the [app builder](https://campfires.ink/app/):
 it makes one from your story in the browser, with nothing to install. What
 follows is for building it from the code.
@@ -16,18 +18,18 @@ It needs Linux, Node 22, a JDK 21 and the Android SDK (platform 36), with
 mobile/build.sh STORY_FOLDER
 ```
 
-This makes `mobile/build/campfire-engine.apk`, a test build to copy to a
-phone (Android 8 or later) and open there. `STORY_FOLDER` holds a chat story
-as in [docs/AUTHORS.md](../docs/AUTHORS.md): its `.twee` or ink `.json`, its
-translations and its `media` folder. The story starts in the phone's
-language where it has it. Without a folder the app gets the example story,
-and with `-` none.
+This makes `mobile/build/campfire-engine.apk`, a test build to copy to a phone
+(Android 8 or later) and open there. `STORY_FOLDER` holds a chat story as in
+[Your first story](../docs/campfire/first-story.md): its `.twee` or ink `.json`,
+its translations and its `media` folder. The story starts in the phone's
+language where it has it. Without a folder the app gets the example story, and
+with `-` none.
 
-An app with a story in it leaves out what the player has for commercial
-games: the readers of their packages, their looks and the words about them.
-If the story [locks its skin](../docs/FORMAT.md#lock-the-skin), the other skins are left out too.
-`ALL_GAMES=1 mobile/build.sh STORY_FOLDER` keeps it all. An app built with
-`-` always has it all, as it opens any game.
+An app with a story in it leaves out what the player has for commercial games:
+the readers of their packages, their looks and the words about them. If the
+story [locks its skin](../docs/campfire/looks.md#lock-the-skin), the other skins
+are left out too. `ALL_GAMES=1 mobile/build.sh STORY_FOLDER` keeps it all. An
+app built with `-` always has it all, as it opens any game.
 
 **Icon:** an `icon.png` in the `media` folder, or beside the story, becomes
 the app's icon and its opening screen, in place of the campfire. Make it
@@ -58,12 +60,13 @@ with another key, uninstall the app first, which deletes its saves.
 
 ### Every night
 
-The `nightly` workflow builds main's app each night and puts it on the
-[its own nightly release](https://github.com/robdevops/storyengine/releases/tag/nightly-android):
+The `nightly` workflow builds main's app each night and puts it on [its own
+nightly
+release](https://github.com/robdevops/storyengine/releases/tag/nightly-android):
 `campfire-engine.apk` opens on the file picker, and
-`campfire-engine-example.apk` on the example story. Both are the same app to
-the phone, so each installs over the other. They are signed with one lasting
-key, so every build installs over the last. It needs two secrets in the repo:
+`campfire-engine-example.apk` on the example story. Both are the same app to the
+phone, so each installs over the other. They are signed with one lasting key, so
+every build installs over the last. It needs two secrets in the repo:
 
 - `ANDROID_KEYSTORE`: a PKCS12 keystore holding one key, as base64
 - `ANDROID_KEYSTORE_PASSWORD`: its password
@@ -82,15 +85,15 @@ has neither our app's id nor our key. The `nightly` workflow puts it on the site
   page's, and are put back if the phone clears the page's. The large saves of
   Unity and MonoGame games and the like stay in the page's storage only.
 - **Notifications** come with the app closed, too, from chat stories and
-  the games in [GAMES.md](../GAMES.md) alike. When you leave the app, the
-  player works out what comes next and the phone keeps it: the next
-  message, once, and then no more until the app has been opened again, but
-  for the reminders the story or game has of its own (of a waiting
-  question, or after an ending). There is never more than one: each takes
-  the place of the one before. A tap opens its chat, in a story or game
-  with several. They are on until turned off, in the settings panel or the
-  player's menu, and make no sound until *Message sounds* is turned on there
-  (a story with a `message sound` starts with it on).
+  [commercial games](../docs/campfire/games/README.md) alike. When you leave the
+  app, the player works out what comes next and the phone keeps it: the next
+  message, once, and then no more until the app has been opened again, but for
+  the reminders the story or game has of its own (of a waiting question, or
+  after an ending). There is never more than one: each takes the place of the
+  one before. A tap opens its chat, in a story or game with several. They are on
+  until turned off, in the settings panel or the player's menu, and make no
+  sound until *Message sounds* is turned on there (a story with a `message
+  sound` starts with it on).
 - **Full screen**, a switch in the settings panel or the player's menu, hides
   the phone's status bar. It is off at first; with it on, a swipe down from
   the top shows the bar for a moment.

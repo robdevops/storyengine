@@ -22,7 +22,7 @@ import (
 // stays. O:KNOT#N names the piece in the language's own file, where the
 // knot has another number of pieces than in English. In a translation made from another of the package's languages, a
 // knot with another number of pieces there is the English one, if it is
-// translated whole. See docs/FORMAT.md.
+// translated whole. See docs/bots/fix-files.md.
 
 // inkText is a "^text" string of an ink part: its node, and whether it
 // is a value the story computes with, not one it shows.

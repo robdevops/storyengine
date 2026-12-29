@@ -19,7 +19,7 @@ import (
 // of O:PASSAGE#N the language's own Nth, where it has another number of
 // lines than the English, and one of S:KEY a string of its strings file. And translations: a fix
 // file whose "kind" is "translation" makes a story in a language,
-// from its English one, whether or not the package has one. See docs/FORMAT.md.
+// from its English one, whether or not the package has one. See docs/bots/fix-files.md.
 
 // fixable reports whether v is of a kind fix files are for.
 func (v variant) fixable() bool {

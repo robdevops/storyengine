@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestPathLayoutAsDocumented checks the state layout docs/DETAILS.md
+// TestPathLayoutAsDocumented checks the state layout docs/bots/internals.md
 // gives ("States are paths"): a version byte that also says whether the
 // play stopped, the build's 8 bytes, the kept start values as JSON if
 // any, the lines on from the last choice (0 when stopped), then about 3
