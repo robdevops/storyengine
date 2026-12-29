@@ -722,3 +722,32 @@ return out;`
 		}
 	}
 }
+
+// testNotes is the file a test reader exports, without its times: written
+// by the player in TestWebNotes, and read by the editor in TestWriteNotes.
+const testNotes = `{"format":"campfire notes","version":1,"story":"The gate","language":"","notes":[` +
+	`{"passage":"Start","chat":"Alice","who":"Alice","kind":"say","text":"Bring 2 lamps.","file":"","variables":{"lamps":2},"note":"Why two?"},` +
+	`{"passage":"Start","chat":"Alice","who":"Me","kind":"say","text":"Right","file":"","variables":{"lamps":2},"note":"Too short"},` +
+	`{"passage":"Open","chat":"Alice","who":"","kind":"sys","text":"Alice is asleep","file":"","variables":{"lamps":3},"note":"Already?"}]}`
+
+// testNotesStory is the story they are on.
+const testNotesStory = ":: StoryTitle\nThe gate\n\n:: StoryData\n{\"format\":\"campfire\"}\n\n:: Start\n<<set $lamps to 2>>\n[chat Alice]\nAlice: Bring $lamps lamps.\n[[Right|Open]]\n\n:: Open\n<<set $lamps to 3>>\n[Alice is asleep]\nAlice: Good **night**.\n[ending Dark]\n"
+
+// Test mode: a message tapped takes a note, which stays with its message
+// when the story is opened once more, and all of them go into one file.
+func TestWebNotes(t *testing.T) {
+	const script = `
+await story(` + "`" + testNotesStory + "`" + `); const out = [], all = (q) => [...document.querySelectorAll(q)], row = (l) => { CSM.settings(); all("#panel button").find((b) => b.textContent.startsWith(l)).click(); };
+const tap = (t) => { all("#csMsgs [id^=csm]").find((e) => e.textContent.includes(t)).click(); return document.querySelector("#csNote"); }, write = (t, n) => { tap(t).value = n; document.querySelector("[data-jot='1']").click(); };
+const enter = () => { if (CHATLOOK.at == null) document.querySelector("#csRows [data-open]").click(); };
+enter(); out.push(!!tap("Bring")); row("Test mode"); PANEL.close();
+write("Bring 2", "Why?"); write("Bring 2", "Why two?"); document.querySelector("#csTray [data-pick]").click(); await sleep(9000); write("Right", "Too short"); write("asleep", "Already?"); write("night", "x"); tap("night"); document.querySelector("[data-jot='0']").click();
+out.push(all("[data-noted]").length); await startChat(CS.files, true); await sleep(500); enter(); out.push(all("[data-noted]").length);
+let file = null; URL.createObjectURL = (f) => { file = f; return "#"; }; row("Export notes"); await sleep(500); const d = JSON.parse(await file.text()); out.push(file.name, d.notes.every((n) => !isNaN(Date.parse(n.at)))); for (const n of d.notes) n.at = undefined; out.push(JSON.stringify(d));
+PANEL.close(); row("Test mode"); PANEL.close(); tap("night"); out.push(all("[data-noted]").length, document.querySelector("#csSheet").open); return out;`
+	var got []any
+	webPage(t, "", script, &got)
+	if want := []any{false, 3.0, 3.0, "the-gate-notes.json", true, testNotes, 0.0, false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("\n got %v\nwant %v", got, want)
+	}
+}

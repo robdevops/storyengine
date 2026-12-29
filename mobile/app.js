@@ -64,6 +64,7 @@
     linked: (f) => C.addListener("App", "appUrlOpen", ({ url }) => { if (first && url === first) { first = ""; return; } const id = idOf(url); if (id) f(id); }),
     published: async (id) => ({ ...await (await from(id, "story.json")).json(), file: async () => new File([await (await from(id, "story.zip")).blob()], id + ".zip") }),
     full: (on) => call("SystemBars", on ? "hide" : "show", { bar: "StatusBar" }), // the phone's status bar
+    save: (name, text) => call("Notes", "save", { name, text }), // a file, where the reader picks
     ready, leave, ahead: show, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)
     story: async () => { const r = await fetch("default.zip"); return r.ok ? new File([await r.blob()], "default.zip") : null; },
   };

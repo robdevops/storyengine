@@ -106,6 +106,12 @@ place, and stores nothing. The publish page and the app builder read a story
 from the same shelf when their address ends in `#story=ID`, and write its web
 address and keys back there.
 
+*Test mode*, in the player's settings for a chat story, is how its test
+readers tell the author what they think: `csNote` in `player.html` keeps
+their notes in the browser and exports them as a `.json` file, and
+`addJots` in `write.js` reads that file. `TestWebNotes` and `TestWriteNotes`
+hold the two to one format.
+
 ## A player for your own stories only
 
 `node scripts/storyonly.js web/player.html > index.html` writes a copy

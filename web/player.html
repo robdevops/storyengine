@@ -508,6 +508,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .kshake {animation:kshake .3s}
 #cs .kact {display:flex;gap:8px;flex-wrap:wrap}
 #cs .kact button {flex:1 0 140px;min-height:48px;border-radius:16px;background:var(--opt);font-weight:650;padding:8px 14px;text-align:center}
+#cs .knq {margin:0;color:var(--mut);overflow-wrap:anywhere}
+#cs #csNote {width:100%;border:1px solid var(--line);border-radius:12px;background:var(--field,var(--opt));color:var(--ink);font:inherit;font-size:16px;padding:10px 12px;margin:10px 0;resize:vertical}
+#cs [data-noted] {outline:2px solid var(--key);outline-offset:2px}
 #cs .kact .pri {background:var(--key);color:var(--keyink)}
 /* sheets */
 #cs dialog {border:0;color:var(--ink);background:var(--card);font:inherit;padding:20px 18px 24px;width:min(100%,460px);max-width:none;max-height:88%;border-radius:26px 26px 0 0;margin:auto auto 0;overflow-y:auto}
@@ -20871,6 +20874,15 @@ const CHATWORDS = (() => {
     chime: ["Message sounds", "Nachrichtentöne", "Sons des messages", "Sonidos de mensajes", "Suoni dei messaggi", "Sons das mensagens", "Berichtgeluiden", "Dźwięki wiadomości", "Meddelandeljud", "Mesaj sesleri", "Звуки сообщений", "Звуки повідомлень", "メッセージ音", "메시지 소리", "消息提示音"],
     full: ["Full screen", "Vollbild", "Plein écran", "Pantalla completa", "Schermo intero", "Tela cheia", "Volledig scherm", "Pełny ekran", "Helskärm", "Tam ekran", "Полный экран", "Повний екран", "全画面表示", "전체 화면", "全屏"],
     notifyWhen: ["When a message comes while this page is hidden", "Bei neuen Nachrichten, wenn die Seite nicht zu sehen ist", "Pour les nouveaux messages, quand la page est masquée", "Cuando llega un mensaje y la página está oculta", "Quando arriva un messaggio e la pagina è nascosta", "Quando chega uma mensagem e a página está oculta", "Bij nieuwe berichten als de pagina niet zichtbaar is", "Gdy przyjdzie wiadomość, a strona jest ukryta", "När ett meddelande kommer och sidan är dold", "Sayfa gizliyken mesaj geldiğinde", "О новых сообщениях, когда страница скрыта", "Про нові повідомлення, коли сторінка прихована", "ページが隠れているときに届いたメッセージ", "페이지가 가려져 있을 때 메시지가 오면", "页面隐藏时有新消息就通知"],
+// notes on a story (test mode)
+    testMode: ["Test mode", "Testmodus", "Mode test", "Modo de prueba", "Modalità di prova", "Modo de teste", "Testmodus", "Tryb testowy", "Testläge", "Test modu", "Тестовый режим", "Тестовий режим", "テストモード", "테스트 모드", "测试模式"],
+    testHint: ["Tap a message to write a note for the author", "Tippe Nachrichten an, um dem Autor etwas dazu zu notieren", "Touche un message pour écrire une note à l’auteur", "Toca un mensaje para escribir una nota al autor", "Tocca un messaggio per scrivere una nota all’autore", "Toque em uma mensagem para escrever uma nota ao autor", "Tik op een bericht om een notitie voor de auteur te schrijven", "Dotknij wiadomości, aby napisać uwagę dla autora", "Tryck på ett meddelande för att skriva en anteckning till författaren", "Yazara not yazmak için bir mesaja dokun", "Нажми на сообщение, чтобы написать заметку автору", "Торкнися повідомлення, щоб написати нотатку автору", "メッセージをタップすると、作者へのメモを書けます", "메시지를 누르면 작가에게 메모를 남길 수 있어요", "点一下消息，就能给作者写备注"],
+    note: ["Note", "Notiz", "Note", "Nota", "Nota", "Nota", "Notitie", "Uwaga", "Anteckning", "Not", "Заметка", "Нотатка", "メモ", "메모", "备注"],
+    notes: ["Notes", "Notizen", "Notes", "Notas", "Note", "Notas", "Notities", "Uwagi", "Anteckningar", "Notlar", "Заметки", "Нотатки", "メモ", "메모", "备注"],
+    exportNotes: ["Export notes", "Notizen exportieren", "Exporter les notes", "Exportar notas", "Esporta le note", "Exportar notas", "Notities exporteren", "Eksportuj uwagi", "Exportera anteckningar", "Notları dışa aktar", "Экспортировать заметки", "Експортувати нотатки", "メモを書き出す", "메모 내보내기", "导出备注"],
+    removeNotes: ["Delete all notes", "Alle Notizen löschen", "Supprimer toutes les notes", "Eliminar todas las notas", "Elimina tutte le note", "Apagar todas as notas", "Alle notities verwijderen", "Usuń wszystkie uwagi", "Ta bort alla anteckningar", "Tüm notları sil", "Удалить все заметки", "Видалити всі нотатки", "メモをすべて削除", "메모 모두 삭제", "删除全部备注"],
+    remove: ["Delete", "Löschen", "Supprimer", "Eliminar", "Elimina", "Apagar", "Verwijderen", "Usuń", "Ta bort", "Sil", "Удалить", "Видалити", "削除", "삭제", "删除"],
+    save: ["Save", "Speichern", "Enregistrer", "Guardar", "Salva", "Salvar", "Opslaan", "Zapisz", "Spara", "Kaydet", "Сохранить", "Зберегти", "保存", "저장", "保存"],
     delays: ["Delays", "Wartezeiten", "Temps d’attente", "Esperas", "Attese", "Esperas", "Wachttijden", "Czas oczekiwania", "Väntetider", "Beklemeler", "Ожидание", "Очікування", "待ち時間", "대기 시간", "等待时间"],
     theme: ["Theme", "Design", "Thème", "Tema", "Tema", "Tema", "Thema", "Motyw", "Tema", "Tema", "Тема", "Тема", "テーマ", "테마", "主题"],
     night: ["Night mode", "Nachtmodus", "Mode nuit", "Modo noche", "Modalità notte", "Modo noturno", "Nachtmodus", "Tryb nocny", "Nattläge", "Gece modu", "Ночной режим", "Нічний режим", "ナイトモード", "야간 모드", "夜间模式"],
@@ -21258,6 +21270,7 @@ const CHATS = (() => {
       }
       throw new Error('passage "' + this.here.slice(0, 60) + '": links that lead on with no line to show');
     }
+    get origin() { return { passage: this.here, vars: this.at ? this.at.vars : this.vars }; } // where the last line given out is from (csNote)
     choices() { const at = this.show(); return at.asked || !at.r.choices ? [] : at.r.choices.map((c) => ({ text: html(c.text), reply: html(c.reply || "") })); }
     choose(i) { this.leave(this.show().r.choices[i].target); }
     lone() { const at = this.show(), l = at.asked ? null : at.r.choices; return !!l && l.length === 1 && !l[0].choice; } // whether a link alone waits to be tapped
@@ -21332,6 +21345,7 @@ const CHATS = (() => {
       if (this.st.error) throw new Error("ink: " + this.st.error);
       return null;
     }
+    get origin() { const vars = {}; for (const [n, v] of this.st.s.vars) if (v && v.t <= INKPLAY.STR) vars[n] = v.v; return { passage: "", vars }; }
     choices() { return this.st.offered.map((c) => ({ text: plain(single(c.text)), reply: "" })); }
     choose(i) { const c = this.st.offered[i]; if (c && (c.cp.f & 6) === 2) this.echo = single(c.text); this.st.choose(i); }
     set(name, value) {
@@ -21420,20 +21434,20 @@ const CHATS = (() => {
         t.mark = { label: st.mark, path: before, kept: st.at.kept(this.kept) };
         st.passed = has(step, "k") ? 0 : st.passed + 1;
       }
-      if (st.dawn) { st.day = st.dawn; t.events.push({ k: "day", text: st.day, chat: st.chat, clock: st.clock }); }
+      if (st.dawn) { st.day = st.dawn; t.events.push(Object.assign({ k: "day", text: st.day, chat: st.chat, clock: st.clock }, this.trace && { from: st.at.origin })); }
       st.open = null; st.ask = st.mark = st.dawn = "";
       this.read(st, t);
       t.kept = st.at.kept(this.kept); t.chat = st.chat; t.clock = st.clock;
       return t;
     }
     read(st, t) {
-      const add = (e) => { e.chat = st.chat; e.clock = st.clock; t.events.push(e); };
+      const add = (e) => { e.chat = st.chat; e.clock = st.clock; if (this.trace) e.from = st.at.origin; t.events.push(e); };
       for (let n = 0; n < BUDGET; n++) {
         const raw = st.at.next();
         if (raw === null) {
           const cs = st.at.choices();
           if (!cs.length) { t.end = ""; return; }
-          st.open = cs.map((c) => shown(c.text));
+          st.open = cs.map((c) => shown(c.text)); if (this.trace) t.from = st.at.origin;
           const names = labels(st.open);
           t.choices = cs.map((c, i) => ({ text: st.open[i], label: bare(names[i]), pic: pickOf(st.open[i]), reply: shown(c.reply) || names[i], own: !!c.reply }));
           return;
@@ -21470,7 +21484,7 @@ const CHATS = (() => {
             t.wait = this.skip ? Math.min(e.wait, MAX_SKIP) : e.wait; t.full = e.wait; t.on = true;
             return;
           }
-          case "ask": st.ask = e.name; t.input = { name: e.name, text: e.text }; return;
+          case "ask": st.ask = e.name; if (this.trace) t.from = st.at.origin; t.input = { name: e.name, text: e.text }; return;
           case "checkpoint": st.mark = e.text; t.on = true; return;
           case "ending": if (e.text) add({ k: "last", text: e.text }); t.end = e.name; return;
         }
@@ -22264,7 +22278,7 @@ const CHATLOOK = (() => {
   }
   const bars = (id, n = 24) => Array.from({ length: n }, (_, x) => `<i style="height:${(5 + Math.abs(Math.sin(x * 1.7 + id) * 11 + Math.cos(x * 0.6) * 9)).toFixed(0)}px"></i>`).join("");
   const isBig = (t) => /^(?:[\p{Extended_Pictographic}\p{Emoji_Component}\s])+$/u.test(t) && /\p{Extended_Pictographic}/u.test(t) && [...t].length < 14;
-  const from = (m) => `data-from="${m.me ? "me" : m.who ? "other" : "notice"}" data-kind="${m.k === "sys" ? "status" : m.k}"${m.who && !m.me ? ` data-name="${esc(m.who)}"` : ""}`; // (for a story's style sheet)
+  const from = (m) => `${M.testing && M.noted(m) ? 'data-noted="" ' : ""}data-from="${m.me ? "me" : m.who ? "other" : "notice"}" data-kind="${m.k === "sys" ? "status" : m.k}"${m.who && !m.me ? ` data-name="${esc(m.who)}"` : ""}`; // (for a story's style sheet)
   function bubble(m, c, first) {
     const t = m.time ? `<time>${esc(m.time)}</time>` : "", at = `id="csm${m.id}" ${from(m)}`, who = first && m.who ? `<em class="${c.group && !m.me ? "" : "kow"}" style="--who:oklch(${dark ? "82%" : "46%"} .13 ${hue(m.who)})">${esc(nameOf(m))}</em>` : "";
     if (m.k === "picture" || m.k === "video") {
@@ -22289,7 +22303,7 @@ const CHATLOOK = (() => {
     const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : who(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
     for (const m of l) {
       if (m.k === "sys" && !m.text) continue;
-      if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}" ${from(m.k === "say" ? { k: "sys" } : m)}>${m.k === "gap" ? ring(1, 15) : ""}<span>${m.k === "day" ? esc(m.text) : rich(m.text)}</span></div>`); continue; }
+      if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}" ${from(m.k === "say" ? Object.assign({}, m, { k: "sys", as: m }) : m)}>${m.k === "gap" ? ring(1, 15) : ""}<span>${m.k === "day" ? esc(m.text) : rich(m.text)}</span></div>`); continue; }
       if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11 || far(m)) { shut(); stamp(m); g = { who: m.who, me: !!m.me, b: [] }; }
       g.b.push(bubble(m, c, !g.b.length));
     }
@@ -22477,15 +22491,24 @@ const CHATLOOK = (() => {
     if (window.ResizeObserver) new ResizeObserver(() => put()).observe(box);
   }
 
+  // Test mode: a message tapped opens the note on it (csNote).
+  function note(m, was, put) {
+    const own = m.k === "picture" || m.k === "video" ? M.url(m.file, m.k) : null;
+    sheet(`<h2>${esc(word("note"))}</h2><p class="knq">${m.who ? `<b>${esc(nameOf(m))}</b> ` : ""}${esc(brief(m))}</p><textarea id="csNote" rows="4" maxlength="2000" aria-label="${esc(word("note"))}">${esc(was)}</textarea><div class="kact">${own ? `<button data-see="${m.id}">${esc(word(m.k === "video" ? "openVideo" : "openPicture"))}</button>` : ""}${was ? `<button data-jot="0">${esc(word("remove"))}</button>` : ""}<button class="pri" data-jot="1">${esc(word("save"))}</button></div>`);
+    jot = (on) => { put(on ? ID("csNote").value.trim() : ""); ID("csSheet").close(); blocks = []; drawLog(); }; ID("csNote").focus();
+  }
+  let jot = null;
   /* input */
   root.addEventListener("click", (e) => {
-    if (!M) return; const b = e.target.closest("button");
+    if (!M) return; const b = e.target.closest("button"), t = M.testing && !(b && (b.dataset.play || b.dataset.who || "face" in b.dataset)) && e.target.closest("#csMsgs [id^=csm]");
+    if (t) { const m = M.log(open).find((x) => x.id === +t.id.slice(3)); if (m) M.note(m); return; }
     if (!b) { if (e.target.id === "csSheet" || (e.target.closest("#csView") && !e.target.closest("video,.kzoom"))) e.target.closest("dialog").close(); return; }
     const d = b.dataset;
     if ("open" in d) { if (q) { q = ID("csQ").value = ""; } go(d.open, +d.msg || 0); }
     else if (d.pick) answer(+d.pick, null);
     else if (d.play) playVoice(+d.play);
     else if (d.see) see(+d.see);
+    else if (d.jot) jot(d.jot === "1");
     else if (d.who) profile(d.who);
     else if ("zoom" in d) b.closest("dialog").zoom();
     else if (d.mark) M.mark(+d.mark);
@@ -22521,6 +22544,7 @@ const CHATLOOK = (() => {
   ID("csOut").onclick = () => { if (M) M.settings(); }; // outside #cs: no style sheet reaches it
 
   return {
+    note, nameOf, seen(m) { blocks = []; drawLog(); },
     // start shows a model's chats, with chat at open
     start(m, at) {
       this.stop(); M = base = m; shown = tray = "\0"; blocks = []; lens.clear(); heard.clear(); tall.clear(); asked = null; draft = hint = q = ID("csQ").value = ""; ID("csQ").classList.add("koff"); root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts(); ownSheet();
@@ -22668,7 +22692,7 @@ async function startChat(files, stored) {
   const there = (n, kind) => { const m = csMedia(n); return !!m && m.kind === kind; };
   CS.skin = chatSkinRead(S.skin, S.title.slice(0, 40), there); CS.notes = [...notes, ...CS.skin.notes, ...(files.has("cst/media/" + SHEET) && !media.has(SHEET) ? [SHEET + ": it is over 256 KB, so the skin is shown without it"] : []), ...S.faces.filter((n) => !there(n, "picture")).map((n) => `[profile ${n}]: no such picture in the media folder`)];
   document.documentElement.lang = v.code || "en"; document.title = S.title || "campfire engine";
-  S.skip = !csDelays();
+  S.skip = !csDelays(); CS.testing = !!(prefs.test && prefs.test[id]) && !(G.tw && G.tw.trial); S.trace = true; csNotesRead();
   tabTakes(); let kept = null; try { kept = JSON.parse(lsGet("play:" + id) || "null"); } catch (e) { kept = null; }
   try { if (!kept || !csRestore(kept)) csBegin(null); else csRename(names, ends); } catch (e) { csBegin(null); }
   $("#start").hidden = true; $("#app").hidden = true;
@@ -22732,7 +22756,7 @@ function csOpen(title, people) {
   else if (people) { c.people = people; c.group = true; }
   return c;
 }
-function csAdd(title, m) { const c = csOpen(title); m.id = CS.next++; CS.log[c.id].push(m); return m; }
+function csAdd(title, m, from) { if (from) m.from = from; const c = csOpen(title); m.id = CS.next++; CS.log[c.id].push(m); return m; }
 // One thing of the story, put where it shows: the message it adds, if any.
 function csPut(e) {
   if (!e.waits) CS.clock = e.clock; // (a wait's has the time after it)
@@ -22742,12 +22766,12 @@ function csPut(e) {
   switch (e.k) {
     case "sound": return null; // (heard as it comes: csRun)
     case "music": if (e.once) CS.cue = e.file; else { CS.loop = e.file; CS.cue = ""; } return null;
-    case "profile": { const p = CS.who.get(e.name) || { file: "", text: "" }; CS.who.set(e.name, { file: e.file || p.file, text: e.text === null ? p.text : e.text }); return e.said ? csAdd(e.to, { k: "sys", text: e.said }) : null; }
-    case "day": CS.day = e.text; return csAdd(e.chat, { k: "day", text: e.text });
+    case "profile": { const p = CS.who.get(e.name) || { file: "", text: "" }; CS.who.set(e.name, { file: e.file || p.file, text: e.text === null ? p.text : e.text }); return e.said ? csAdd(e.to, { k: "sys", text: e.said }, e.from) : null; }
+    case "day": CS.day = e.text; return csAdd(e.chat, { k: "day", text: e.text }, e.from);
     case "last": CS.last = e.text; return null;
-    case "joined": case "left": { const c = csOpen(e.chat); if (c.group) c.people = e.people; return csAdd(e.chat, { k: "sys", text: word(e.k === "left" ? "gone" : "joined", { name: e.name }) }); }
-    case "status": { if (e.waits) return null; const c = csOpen(e.chat); if (!c.group && CHATWORDS.state(e.text, c.title)) c.state = e.text; return csAdd(e.chat, { k: "sys", text: e.text }); }
-    default: { const c = csOpen(e.chat); c.state = ""; return csAdd(e.chat, { k: e.k, who: e.who, me: false, text: e.text, file: e.file, at: Math.floor(e.clock / 60), time: csTime(e.clock) }); }
+    case "joined": case "left": { const c = csOpen(e.chat); if (c.group) c.people = e.people; return csAdd(e.chat, { k: "sys", text: word(e.k === "left" ? "gone" : "joined", { name: e.name }) }, e.from); }
+    case "status": { if (e.waits) return null; const c = csOpen(e.chat); if (!c.group && CHATWORDS.state(e.text, c.title)) c.state = e.text; return csAdd(e.chat, { k: "sys", text: e.text }, e.from); }
+    default: { const c = csOpen(e.chat); c.state = ""; return csAdd(e.chat, { k: e.k, who: e.who, me: false, text: e.text, file: e.file, at: Math.floor(e.clock / 60), time: csTime(e.clock) }, e.from); }
   }
 }
 // What choices are called: a picture by its caption, or its number of those with none.
@@ -22756,8 +22780,8 @@ const csNames = (cs) => { let n = 0; return cs.map((c) => (c.pic ? CHATS.bare(c.
 function csSaid(t, step, own) {
   const c = "c" in step, text = c ? own || (t.choices && t.choices[step.c] ? t.choices[step.c].reply : step.t || "") : step.a; if (!c && !("a" in step)) return null;
   CS.said++; const o = c && t.choices && t.choices[step.c];
-  if (o && o.pic) return csAdd(t.chat, { k: "picture", who: "Me", me: true, text: own || (o.own ? o.reply : o.pic.text), file: o.pic.file, at: Math.floor(t.clock / 60), time: csTime(t.clock) });
-  return csAdd(t.chat, { k: "say", who: "Me", me: true, text, at: Math.floor(t.clock / 60), time: csTime(t.clock) });
+  if (o && o.pic) return csAdd(t.chat, { k: "picture", who: "Me", me: true, text: own || (o.own ? o.reply : o.pic.text), file: o.pic.file, at: Math.floor(t.clock / 60), time: csTime(t.clock) }, t.from);
+  return csAdd(t.chat, { k: "say", who: "Me", me: true, text, at: Math.floor(t.clock / 60), time: csTime(t.clock) }, t.from);
 }
 // Back from a wait that said so, where the story shows it.
 function csBack(t) {
@@ -22920,12 +22944,46 @@ const CSM = {
   blob: (name) => csMedia(name).blob,
   face(n) { const p = CS.who.get(n); return p && p.file ? CSM.url(p.file, "picture") : null; },
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
+  get testing() { return CS.testing; }, noted: (m) => CS.noted.has(csNoteKey(m)), note: csNote,
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
   get foot() { return [...(G.tw ? G.tw.foot : []), ...(G.place ? [[word("report"), reportStory]] : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...((APP && APP.only) || G.only ? [] : [[word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]])]; },
   settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: [
     CS.langs.length > 1 ? [{ label: word("language"), value: csLangName(CS.code), page: { title: word("language"), groups: () => [CS.langs.map((l) => ({ label: csLangName(l), picked: l === CS.code, pick: () => csLang(l) }))] } }] : [],
-    CSM.look.own && CSM.look.own.layout ? CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } })) : []], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
+    CSM.look.own && CSM.look.own.layout ? CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } })) : [], ...csNoteRows()], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
+
+/* Test mode, a setting of each chat story: a message tapped takes a note. The notes stay on this device until the reader exports them,
+   as a file for the story's author, who opens it in the editor (site/write.js). Each has its passage, its message and the variables as they were. */
+const csNoteKey = (m) => { const x = m.as || m; return [(x.from || {}).passage || "", x.k, x.me ? "Me" : x.who || "", x.text || "", x.file || ""].join("\0"); };
+const csNoteOf = (n) => [n.passage, n.kind, n.who, n.text, n.file].join("\0");
+function csNotesRead() { try { CS.jots = JSON.parse(lsGet("notes:" + CS.id) || "[]"); } catch (e) { CS.jots = []; } CS.noted = new Set(CS.jots.map(csNoteOf)); }
+function csNotesKeep() { if (CS.jots.length) { if (!lsSet("notes:" + CS.id, JSON.stringify(CS.jots))) toast(word("notKept"), true); } else lsDel("notes:" + CS.id); csNotesRead(); }
+function csNote(m) {
+  const key = csNoteKey(m), was = CS.jots.find((n) => csNoteOf(n) === key), chat = CS.chats.find((c) => CS.log[c.id].includes(m));
+  CHATLOOK.note(m, was ? was.note : "", (text) => {
+    csNotesRead(); const i = CS.jots.findIndex((n) => csNoteOf(n) === key); if (i < 0 && !text) return;
+    const f = m.from || {}, n = { passage: f.passage || "", chat: chat ? chat.title : "", who: m.me ? "Me" : m.who || "", kind: m.k, text: m.text || "", file: m.file || "", variables: f.vars || {}, note: text, at: new Date().toISOString() };
+    if (!text) CS.jots.splice(i, 1); else if (i < 0) CS.jots.push(n); else CS.jots[i].note = text; csNotesKeep();
+  });
+}
+async function csNotesOut() {
+  const name = (CS.S.title || "story").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").toLowerCase() + "-notes.json", text = JSON.stringify({ format: "campfire notes", version: 1, story: CS.S.title, language: CS.code, notes: CS.jots }, null, 1) + "\n";
+  if (APP) { if (APP.save) try { await APP.save(name, text); } catch (e) { toast(e.message || String(e), true); } return; }
+  const file = new File([text], name, { type: "application/json" }), plain = new File([text], name + ".txt", { type: "text/plain" }), touch = matchMedia("(pointer:coarse)").matches;
+  // (few phones share a .json, all of them text)
+  if (touch && navigator.canShare) for (const f of [file, plain]) if (navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+function csNoteRows() {
+  if (G.tw && G.tw.trial) return []; const l = CS.jots, m = (n) => ({ k: n.kind, who: n.who, me: n.who === "Me", text: n.text, file: n.file });
+  return [[{ label: word("testMode"), note: word("testHint"), get on() { return CS.testing; }, set(v) { prefs.test = prefs.test || {}; if (v) prefs.test[CS.id] = 1; else delete prefs.test[CS.id]; savePrefs(); CS.testing = v; CHATLOOK.seen(); } },
+    ...(l.length ? [{ label: word("notes"), value: String(l.length), page: { title: word("notes"), groups: () => [CS.jots.map((n) => ({ label: n.note, note: (n.who ? CHATLOOK.nameOf(m(n)) + ": " : "") + CHATLOOK.brief(m(n)), act: () => csNoteOpen(n) }))] } },
+      { label: word("exportNotes"), act: csNotesOut }, { label: word("removeNotes"), danger: true, async act() { if (await confirmBox(word("removeNotes") + "?", word("remove"), word("cancel"), true)) { CS.jots = []; csNotesKeep(); CHATLOOK.seen(); PANEL.draw(); } } }] : [])]];
+}
+// A note of the list, in the settings: changed there, as its message can be on another path.
+function csNoteOpen(n) {
+  PANEL.close(); NAV.clear(); csNote({ id: 0, k: n.kind, who: n.who, me: n.who === "Me", text: n.text, file: n.file, from: { passage: n.passage, vars: n.variables } });
+}
 const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : LOOKS[k].name);
 // The look chosen for a game: the reader's, unless the story locks its own, or else the one the story starts with.
 function csLook() {

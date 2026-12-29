@@ -29,6 +29,12 @@ yours is done, or read on to write it with another program.
   story has it. A translated `.twee` file, or [a fix file](FORMAT.md#translations),
   can be imported, and *Export Twee* gives one to send to a translator. All
   languages go into the zip, the published story and the app.
+- *Test notes* in the menu shows what your test readers wrote. Publish the
+  story, *Unlisted* if you like, and send them its link. In the player's
+  settings they turn on *Test mode*, tap a message to write a note on it, and
+  use *Export notes* to save a file, which they send you. Import that file
+  here: each note is with its passage, the message and the variables as they
+  were then. *Done* removes it. Notes are never part of the published story.
 - On a phone or tablet: tap a passage to select it, then drag to move it;
   double tap opens it; press and hold selects more than one; two fingers zoom.
 - *Theme* sets the colours, fonts and sounds, which [a theme file](FORMAT.md#a-theme-file)

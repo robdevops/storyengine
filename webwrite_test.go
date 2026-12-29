@@ -118,3 +118,32 @@ func TestWriteTranslation(t *testing.T) {
 		}
 	}
 }
+
+// Test readers' notes, imported: listed by passage, marked on the map, kept
+// with the story but in none of its files, and gone one by one.
+func TestWriteNotes(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 20)); } };
+  await until(() => run.at); const got = [], side = $("side"), notes = (t) => new File([t], "n.json"), text = ` + "`" + testNotes + "`" + `; await bring(new File([` + "`" + testNotesStory + "`" + `], "gate.twee"));
+  for (const t of ["{}", text.replaceAll("Start", "Elsewhere").replaceAll("Open", "Elsewhere").replaceAll("Alice is asleep", "Hm")]) got.push(await bring(notes(t)).then(() => "", (e) => e.message.split(".").slice(-3)[0]));
+  await bring(notes(text)); await bring(notes(text)); got.push(rec.notes.length, [...side.querySelectorAll("h3")].map((h) => h.textContent).join(), [...document.querySelectorAll(".jot")].map((e) => e.textContent).join(), [...side.querySelector(".jotted").children].slice(0, 3).map((e) => e.textContent).join("; "));
+  rename(named("Open"), "Ajar"); jotsPanel(); got.push(side.querySelectorAll("h3")[1].textContent); side.querySelector('[data-jot="2"]').click(); const w = win(named("Ajar").id); got.push(w.text.value.slice(w.text.selectionStart, w.text.selectionEnd));
+  side.querySelector('[data-done="0"]').click(); await save(); got.push((await shelf.get(rec.id)).notes.length, (await shelf.folder(rec, media)).length); return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "write", script, &got)
+	if want := []any{"json has no test notes in it", "None of these notes is on a passage of this story", 3.0, "Start,Open", "2 notes,1 note",
+		"Why two?; Alice Bring 2 lamps.; lamps: 2", "Ajar", "Alice is asleep", 2.0, 1.0}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+}
