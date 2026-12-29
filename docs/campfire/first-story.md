@@ -56,7 +56,7 @@ Each box of the map, a passage, holds lines like these:
 ```
 [chat Alice]
 Alice: Hey, are you awake?
-Alice: [picture base-camp.png: Count the tents.]
+Alice: [picture base-camp.png: Uh... count the tents.]
 [[There are four]]
 [[I'll find my torch|Torch]]
 ```
@@ -154,7 +154,7 @@ The starter again, a little shorter, as you would write it in Inky.
 VAR has_torch = false
 
 [chat Alice]
-Alice: Count the tents.
+Alice: Uh... count the tents.
 * [There are four] -> fourth_tent
 * [I'll find my torch] -> torch
 

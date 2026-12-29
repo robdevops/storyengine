@@ -363,7 +363,7 @@ func TestWriteChats(t *testing.T) {
   const c = cast().map((x) => x.name + x.colour); got.push(c.map((x) => x.split("#")[0]).join(), new Set(c.map((x) => x.split("#")[1])).size);
   t.value = "[group Friends: Alice, Bob]\nAlice: Hi.\nBob: Hello.\n[[Hm]]"; t.dispatchEvent(new Event("input")); from(by(start));
   const inside = () => [...document.querySelector(".phone iframe").contentDocument.querySelectorAll(".km .kface rect, .km.kface rect, .kwho .kface rect")].map((r) => r.getAttribute("fill"));
-  await until(() => new Set(inside()).size > 1); got.push(cast().slice(0, 2).every((x) => inside().includes(x.colour))); return { got };
+  await until(() => new Set(inside()).size > 1); got.push(cast().slice(0, 2).every((x) => inside().includes(x.colour))); const d = $("debug"); got.push(d.open); d.querySelector("summary").click(); await until(() => localStorage.getItem("campfires-debug") === "shut"); got.push(d.open); return { got };
 `
 	var got struct {
 		Error string
@@ -371,7 +371,7 @@ func TestWriteChats(t *testing.T) {
 	}
 	sitePage(t, out, "write", script, &got)
 	if want := []any{"Message,Switch chat", "Who is in the group?", false, "Friends is a group already. Pick another name.", "Alice,Friends,Zoe",
-		"[chat Alice]\nAlice: Hello.\n[chat Zoe]\n[group Friends: Alice, Bob, Carol]\n[group Friends]", "Alice,Zoe,Bob,Carol", 4.0, true}; !reflect.DeepEqual(got.Got, want) {
+		"[chat Alice]\nAlice: Hello.\n[chat Zoe]\n[group Friends: Alice, Bob, Carol]\n[group Friends]", "Alice,Zoe,Bob,Carol", 4.0, true, true, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }

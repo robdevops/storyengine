@@ -6,6 +6,9 @@ type, and buttons for every kind of line. It opens with the starter story, ready
 change. The lines themselves are in [Your first story in ten minutes](first-story.md).
 All the pages are in the [index](README.md).
 
+*Debug*, a section below the phone that folds away, is for trying things out: set the
+story's variables by hand, skip its waits, and show on the map the passage that plays.
+
 ## Save a story, and take it elsewhere
 
 - Your stories are kept in your browser as you type, and nowhere else until

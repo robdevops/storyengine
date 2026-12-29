@@ -49,7 +49,7 @@ function choose(text, buttons) {
 let shelved = null;
 async function fromEditor(take, then) {
   const id = /^#story=([\w-]+)$/.exec(location.hash), rec = id && await shelf.get(id[1]).catch(() => null); if (!rec) return;
-  const back = document.createElement("p"), a = document.createElement("a"); a.href = "../write/"; a.textContent = "Back to the editor"; back.append(a); $("drop").before(back);
+  const back = document.createElement("p"), a = document.createElement("a"); a.href = "../write/"; a.className = "btn"; back.style.margin = "14px 0"; a.textContent = "Back to the editor"; back.append(a); $("drop").before(back);
   await take((await shelf.folder(rec)).map((f) => ({ file: new File([f.blob], f.name.split("/").pop()), path: "story/" + f.name, folder: true }))); shelved = rec; await then(rec);
 }
 async function shelve(more) {
