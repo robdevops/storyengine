@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
@@ -14,6 +14,7 @@ const library = require("../site/library.js");
 
 const AT = "https://stories.test", keys = {};
 const owner = await apkbuild.makeKey("Owner"), alice = await apkbuild.makeKey("Alice"), bob = await apkbuild.makeKey("Bob");
+const mark = (id) => createHash("sha256").update(id).digest("hex"); // (a passkey in the list)
 const read = (f) => fs.readFileSync(path.join(HERE, f), "utf8");
 async function open(extra = {}) {
   const mf = new Miniflare(convertV4MiniflareOptions({
@@ -431,7 +432,7 @@ test("a key locked by a passkey", async (t) => {
 test("a key for another device, and a list of the passkeys", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const id = "ab".repeat(32), other = "cd".repeat(32), box = "AAAAAAAAAAAAAAAA.BBBB", take = async (id) => { const r = await L.go(`${AT}/api/device`, { method: "POST", body: JSON.stringify({ id }) }); return [r.status, (await r.json()).box]; };
-  const call = (who, m) => library.call(AT, "author", who, m), list = async (who) => (await call(who, { do: "passkeys" })).passkeys.map((p) => [p.id, p.name]);
+  const call = (who, m) => library.call(AT, "author", who, m), list = async (who) => (await call(who, { do: "passkeys" })).passkeys.map((p) => [p.id, p.name]), drop = (who, id, by) => call(who, { do: "drop", id: mark(id), by });
   // it can be fetched once, and a new one takes the place of the one before
   assert.equal((await take(id))[0], 404); assert.equal((await take("x"))[0], 400); await assert.rejects(call(alice, { do: "lend", id, box: "<b>" }), /damaged/);
   await call(alice, { do: "lend", id, box }); assert.deepEqual(await take(id), [200, box]); assert.equal((await take(id))[0], 404);
@@ -442,13 +443,44 @@ test("a key for another device, and a list of the passkeys", async (t) => {
   const db = await L.mf.getD1Database("DB"); await call(alice, { do: "lend", id, box }); await db.prepare("UPDATE lent SET made = made - 600001").run(); assert.equal((await take(id))[0], 404);
   // the passkeys: only the key they open lists or removes them, and an app's key isn't one
   await call(alice, { do: "lock", id, box, name: "CCCCCCCCCCCCCCCC.DDDD" }); await call(alice, { do: "lock", id: other, box }); await call(alice, { do: "lock", app: true, id: "12".repeat(32), box });
-  assert.deepEqual((await list(alice)).sort(), [[id, "CCCCCCCCCCCCCCCC.DDDD"], [other, ""]]); assert.deepEqual(await list(bob), []); await assert.rejects(call(alice, { do: "lock", id, box, name: "Alice's phone" }), /damaged/);
-  await call(bob, { do: "drop", id }); await call(alice, { do: "drop", id: "12".repeat(32) }); assert.equal((await list(alice)).length, 2); assert.equal((await call(alice, { do: "apps" })).boxes.length, 1);
-  await call(alice, { do: "drop", id }); assert.deepEqual(await list(alice), [[other, ""]]); assert.equal((await L.go(`${AT}/api/passkey`, { method: "POST", body: JSON.stringify({ id }) })).status, 404);
+  assert.deepEqual((await list(alice)).sort(), [[mark(id), "CCCCCCCCCCCCCCCC.DDDD"], [mark(other), ""]].sort()); assert.deepEqual(await list(bob), []); await assert.rejects(call(alice, { do: "lock", id, box, name: "Alice's phone" }), /damaged/);
+  await assert.rejects(drop(bob, id, id), /doesn't open this key/); await assert.rejects(drop(alice, id), /Load the page again/); await assert.rejects(drop(alice, id, mark(id)), /doesn't open this key/); await assert.rejects(drop(alice, id, "12".repeat(32)), /doesn't open this key/); await drop(alice, "12".repeat(32), id); assert.equal((await list(alice)).length, 2); assert.equal((await call(alice, { do: "apps" })).boxes.length, 1);
+  // a new passkey can't remove an older one, till it is a week old; it can remove itself, and the first one any
+  await db.prepare("UPDATE boxes SET made = made - 5000 WHERE id = ?").bind(id).run(); await assert.rejects(drop(alice, id, other), /under a week/); await call(alice, { do: "lock", id, box, name: "CCCCCCCCCCCCCCCC.DDDD" }); await assert.rejects(drop(alice, id, other), /under a week/); // (nor does locking once more make a passkey a newer one)
+  await call(alice, { do: "lock", id: "34".repeat(32), box }); await drop(alice, "34".repeat(32), "34".repeat(32)); await call(alice, { do: "lock", id: "34".repeat(32), box }); await drop(alice, "34".repeat(32), id);
+  await assert.rejects(drop(alice, id, id), /your oldest passkey/); // (the next one, which can be a thief's, would be the first then)
+  await db.prepare("UPDATE boxes SET made = made - 604800000").run(); await drop(alice, id, other); assert.deepEqual(await list(alice), [[mark(other), ""]]); assert.equal((await L.go(`${AT}/api/passkey`, { method: "POST", body: JSON.stringify({ id }) })).status, 404);
   // how many links one address can make in a day
   for (let n = 5; n < 30; n++) await call(bob, { do: "lend", id, box }); await assert.rejects(call(bob, { do: "lend", id, box }), /enough for one day/); L.from(2); await call(bob, { do: "lend", id: other, box });
   // with no room for one more passkey there is no link either
   for (let n = 1; n < 10; n++) await call(alice, { do: "lock", id: String(n).repeat(64), box }); await assert.rejects(call(alice, { do: "lend", id, box }), /passkeys already/);
+});
+
+test("a new key in place of a stolen one", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose()); const at = AT, next = await apkbuild.makeKey("Alice"), box = "AAAAAAAAAAAAAAAA.BBBB", name = "CCCCCCCCCCCCCCCC.DDDD", first = "ab".repeat(32), thief = "cd".repeat(32), app = (n) => ({ id: String(n).repeat(64), box: box + n });
+  const call = (who, m, ...more) => library.call(at, "author", who, m, ...more), fp = library.fingerprint, open_ = async (id) => { const r = await L.go(`${at}/api/passkey`, { method: "POST", body: JSON.stringify({ id }) }); return (await r.json()).box; };
+  const swap = async (m = {}, who = alice, by = next) => call(who, { do: "replace", id: first, box: box + "EEEE", name, apps: [app(7), app(8)], had: 2, next: await fp(next), ...m }, {}, by), rows = async (sql) => (await L.db.prepare(sql).all()).results;
+  const one = await library.publish(at, alice, story()), two = await library.publish(at, alice, { ...story(), title: "Snowed in" }), bobs = await library.publish(at, bob, { ...story(), title: "Bob\x27s own" }); await call(alice, { do: "delete", id: two.id });
+  await call(alice, { do: "lock", id: first, box, name }); await L.db.prepare("UPDATE boxes SET made = made - 5000").run(); await call(alice, { do: "lock", id: thief, box, name }); for (const n of [1, 2]) await call(alice, { do: "lock", app: true, ...app(n) }); await call(alice, { do: "lend", id: "ef".repeat(32), box });
+  // not with the key alone, a passkey that is new or another author's, another key's signature, a key in use, or the owner's
+  await call(bob, { do: "lock", id: "12".repeat(32), box }); const was = JSON.stringify([await rows("SELECT * FROM stories ORDER BY id"), await rows("SELECT * FROM boxes ORDER BY id"), await rows("SELECT * FROM keys")]);
+  for (const [m, says, who, by] of [[{ id: "99".repeat(32) }, /doesn't open/], [{ id: createHash("sha256").update(first).digest("hex") }, /doesn't open/], [{ id: "12".repeat(32) }, /doesn't open/], [{ id: thief }, /under a week/], [{}, /damaged/, alice, bob], [{ next: await fp(bob) }, /changed meanwhile/, alice, bob], [{ next: await fp(alice) }, /damaged/, alice, alice], [{ had: 1 }, /changed meanwhile/], [{ box: "<b>" }, /damaged/], [{ apps: [{ id: "x", box }] }, /damaged/], [{ apps: [app(7), app(7)] }, /damaged/], [{}, /owner's page/, owner]]) await assert.rejects(swap(m, who, by), says);
+  await assert.rejects(call(alice, { do: "replace", id: first, box, name, apps: [], had: 2, next: await fp(next) }), /damaged/);
+  assert.equal(JSON.stringify([await rows("SELECT * FROM stories ORDER BY id"), await rows("SELECT * FROM boxes ORDER BY id"), await rows("SELECT * FROM keys")]), was);
+  // two at the same moment: one gets it. What was signed with the old key before and not sent yet doesn't count after
+  await L.db.prepare("INSERT INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags) VALUES (?, ?, 1, ?, 'x', 'x', '', '', 'war', '')").bind(one.id, "a".repeat(64), Date.now()).run();
+  const rival = await apkbuild.makeKey("Mallory"), both = await Promise.allSettled([swap(), swap({ next: await fp(rival) }, alice, rival)]); assert.deepEqual(both.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
+  const mine = both[0].status === "fulfilled" ? next : rival, now_ = await fp(mine), old = await fp(alice);
+  assert.equal((await rows("SELECT * FROM uploads")).length, 0); assert.equal((await rows("SELECT * FROM lent")).length, 0); assert.deepEqual(await rows(`SELECT key, blocked FROM keys WHERE key = '${old}'`), [{ key: old, blocked: 2 }]);
+  assert.deepEqual((await rows("SELECT id, key FROM stories")).filter((r) => r.key === now_).map((r) => r.id).sort(), [one.id, two.id].sort()); assert.equal((await L.row(bobs.id)).key, await fp(bob)); assert.equal((await rows(`SELECT * FROM boxes WHERE key = '${old}'`)).length, 0);
+  assert.equal(await open_(first), box + "EEEE"); assert.equal(await open_(thief), undefined); assert.deepEqual((await call(mine, { do: "apps" })).boxes, [app(7).box, app(8).box]); assert.equal((await call(mine, { do: "passkeys" })).passkeys.length, 1);
+  await library.call(at, "admin", owner, { do: "block", id: one.id }); assert.deepEqual((await rows("SELECT key, blocked FROM keys")).sort((a, b) => a.blocked - b.blocked), [{ key: now_, blocked: 1 }, { key: old, blocked: 2 }]); await library.call(at, "admin", owner, { do: "unblock", id: one.id });
+  // the old key can do nothing any more, and the page can tell why
+  for (const m of [{ do: "mine" }, { do: "lock", id: thief, box }, { do: "delete", id: one.id }, { do: "lend", id: thief, box }]) await assert.rejects(call(alice, m), (e) => e.status === 410 && /replaced by a newer/.test(e.message));
+  await assert.rejects(library.publish(at, alice, { ...story(), id: one.id }), /replaced by a newer/); await assert.rejects(library.publish(at, alice, story()), /replaced by a newer/); await assert.rejects(swap(), /replaced by a newer/);
+  assert.equal((await library.publish(at, mine, { ...story(), id: one.id })).id, one.id); assert.equal((await call(mine, { do: "mine" })).stories.some((s) => s.id === one.id), true);
+  // the first passkey stays the first, so that she can do it again; and one with no apps
+  const third = await apkbuild.makeKey("Alice"); await swap({ next: await fp(third) }, mine, third); assert.equal((await L.row(one.id)).key, await fp(third));
 });
 
 test("the pages are in the reader's language", async (t) => {

@@ -369,14 +369,17 @@ func TestAddDevice(t *testing.T) {
 	}
 	const script = `
   const out = [], boxes = new Map(), lent = new Map(), sent = []; let made = 0;
-  library.call = async (at, path, key, m) => { sent.push(JSON.stringify(m)); if (m.do === "lock") boxes.set(m.id, { box: m.box, name: m.name, made: Date.UTC(2026, 0, ++made) }); if (m.do === "lend") lent.set(m.id, m.box); if (m.do === "drop") boxes.delete(m.id); return { stories: [], passkeys: [...boxes].map(([id, x]) => ({ id, ...x })) }; };
+  const mark = library.fingerprint, hash = async (id) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id)))].map((x) => x.toString(16).padStart(2, "0")).join(""), gone = [], kept = []; let swapped = null, mineOf = null;
+  library.call = async (at, path, key, m, more, next) => { sent.push(JSON.stringify(m)); if (gone.includes(key)) throw Object.assign(new Error("replaced"), { status: 410 }); if (m.do === "replace") { gone.push(key); swapped = [boxes.has(m.id), m.had, m.apps.length, m.next === await mark(next)].join(); for (const k of boxes.keys()) if (k !== m.id) boxes.delete(k); boxes.set(m.id, { ...boxes.get(m.id), box: m.box, name: m.name }); } if (m.app) { kept.push(m.box); return {}; } if (m.do === "lock") boxes.set(m.id, { box: m.box, name: m.name, made: Date.UTC(2026, 0, ++made) }); if (m.do === "lend") lent.set(m.id, m.box); if (m.do === "drop") { if (!boxes.has(m.by)) throw new Error("no passkey"); for (const k of boxes.keys()) if (await hash(k) === m.id) boxes.delete(k); } return { stories: [], boxes: kept, passkeys: await Promise.all([...boxes].map(async ([id, x]) => ({ ...x, id: await hash(id) }))) }; };
   library.send = async (url, how) => { sent.push(how.body); const { id } = JSON.parse(how.body), box = url.endsWith("/device") ? lent.get(id) : boxes.get(id)?.box; lent.delete(id); if (!box) throw new Error("gone"); return { box }; };
-  navigator.credentials.create = async () => { const first = crypto.getRandomValues(new Uint8Array(32)).buffer; return { rawId: new ArrayBuffer(8), authenticatorAttachment: "platform", getClientExtensionResults: () => ({ prf: { enabled: true, results: { first } } }) }; };
+  navigator.credentials.create = async () => { const first = crypto.getRandomValues(new Uint8Array(32)).buffer; navigator.credentials.get = async () => ({ authenticatorAttachment: "platform", getClientExtensionResults: () => ({ prf: { results: { first } } }) }); return { rawId: new ArrayBuffer(8), authenticatorAttachment: "platform", getClientExtensionResults: () => ({ prf: { enabled: true, results: { first } } }) }; };
   const idle = async (f = () => !now.busy) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited: " + f); await new Promise((r) => setTimeout(r, 50)); } }, press = async (id) => { $(id).click(); await idle(); };
   $("who").value = "Alice"; await press("passNew"); const key = now.key; out.push("one " + boxes.size + " " + $("passNew").hidden);
-  // its file is saved first, also when the page was left before that; then a second device, or not
+  // its file or a second device comes first, also when the page was left before that
   const step = () => out.push($("storyFirst").textContent + " " + [$("yours"), $("second"), $("notMe"), $("keyMore")].map((e) => e.hidden).join()), keep = (e) => e.preventDefault();
-  step(); $("other").click(); await opened(key, "", true); ready(); step(); $("keySave").addEventListener("click", keep); $("keySave").click(); step(); $("skipSecond").click(); step(); await opened(key, "", true); ready(); step();
+  step(); $("other").click(); await opened(key, "", true); ready(); step(); $("keySave").addEventListener("click", keep); $("keySave").click(); step(); await opened(key, "", true); ready(); step();
+  // the second device alone is enough as well, once it is there
+  passkey.unsaved(key, true); await opened(key, "", true); ready(); await press("lentDone"); out.push($("keySaid").textContent); step(); boxes.set("other", { box: "", name: "", made: 1 }); await press("lentDone"); out.push($("keySaid").textContent); step(); boxes.delete("other");
   // one the app page made is asked for too, however it is opened, and another key doesn't end that
   const bobs = await apkbuild.makeKey("Bob"); passkey.unsaved(bobs, true); await opened(bobs); ready(); step(); await opened(key, "", true); $("keySave").click(); await opened(bobs); ready(); step(); passkey.unsaved(bobs, false); await opened(key, "", true); ready();
   await press("lend"); const link = $("lentLink").href, secret = link.split("=")[1]; out.push("link " + link.startsWith(HOME + "publish/#device=") + " " + !!document.querySelector("#lentCode svg path") + " " + !$("lent").hidden);
@@ -385,20 +388,28 @@ func TestAddDevice(t *testing.T) {
   out.push("two " + boxes.size + " " + (now.key === key) + " " + $("deviceSaid").textContent, "hash " + location.hash, "told " + sent.some((x) => x.includes(secret) || x.includes("BEGIN")));
   $("keys").open = true; await idle(() => document.querySelector("#keyList .mine")); const rows = () => [...document.querySelectorAll("#keyList .mine span")].map((x) => x.textContent.replace(/^\w+/, "NAME")).join(" | "); out.push(rows());
   document.querySelector("#keyList button").click(); [...$("askButtons").children].at(-1).click(); await idle(() => document.querySelectorAll("#keyList .mine").length === 1); out.push(rows());
+  // (what somebody with the key put beside an app's key, twice the same and one that grows when it is read, doesn't stop it)
+  const mill = await apkbuild.makeKey("Mill"), real = crypto.subtle.encrypt; await passkey.keep("", key, mill); kept.push(kept[0]); crypto.subtle.encrypt = function (how, k, data) { const more = new Uint8Array(data.length + 2500).fill(255); more.set(data); return real.call(this, how, k, more); };
+  await passkey.keep("", key, await apkbuild.makeKey("Weir")); delete crypto.subtle.encrypt; out.push("fits " + kept.every((b) => b.length <= 1e4));
+  // a new key in its place, and a page that still has the old one puts it away
+  await shelf.put({ id: "s1", title: "The gate", key, files: [], at: 1 }); $("swapGo").click(); $("askButtons").children[0].click(); await idle(); out.push("kept " + (now.key === key)); $("swapGo").click(); [...$("askButtons").children].at(-1).click(); await idle(() => !now.busy && now.key !== key);
+  const fresh = now.key; out.push("new " + swapped + " " + apkbuild.readKey(fresh).name + " " + boxes.size + " " + $("keySaid").textContent, "shelf " + ((await shelf.list()).find((r) => r.id === "s1").key === fresh)); step(); passkey.unsaved(fresh, false);
+  now.key = key; await listed().catch((e) => out.push("old " + e.message + " " + JSON.stringify(now.key))); await opened(fresh, "", true); ready();
   // the link once more, and one that is cut short
   location.hash = "#device=" + secret; await idle(() => !$("deviceGo").parentElement.hidden); await press("deviceGo"); out.push($("deviceSaid").textContent);
   $("device").hidden = true; location.hash = "#device=" + secret.slice(1); await new Promise((r) => setTimeout(r, 100)); out.push("short " + $("deviceGo").parentElement.hidden + " " + $("deviceSaid").textContent);
-  const asked = library.call; library.call = async () => { throw new Error("offline"); }; await passkey.make("", "Alice", () => apkbuild.makeKey("Alice")).catch(() => {}); library.call = asked; out.push("left over " + (await passkey.make("", "Alice", key) === key));
+  const asked = library.call; library.call = async () => { throw new Error("offline"); }; await passkey.make("", "Alice", () => apkbuild.makeKey("Alice")).catch(() => {}); library.call = asked; out.push("left over " + (await passkey.make("", "Alice", fresh) === fresh));
   return { out };`
 	var got struct {
 		Error string
 		Out   []string
 	}
 	sitePage(t, out, "publish", script, &got)
-	want := []string{"one 1 true", "First save your key file. true,true,true,false", "First save your key file. true,true,true,false",
-		"First add a second device, or leave that for later. false,false,true,false", " false,true,false,false", " false,true,false,false",
-		"First save your key file. true,true,true,false", "First save your key file. true,true,true,false", "link true true true", "asks true 1 This is the key of Alice.", "two 2 true This device's passkey opens the key of Alice from now on.", "hash ", "told false",
-		"NAME, added 1 Jan 2026 | NAME, added 2 Jan 2026. Used just now.", "NAME, added 2 Jan 2026. Used just now.", "gone", "short true This link was used already, or it is older than 10 minutes. Make a new one on your other device.", "left over true"}
+	const first = "First save your key file, or add a second device. false,false,true,false"
+	want := []string{"one 1 true", first, first, " false,true,false,false", " false,true,false,false",
+		"There is no second passkey yet. Make one on your other device first, then press this again.", first, "Your second device opens your key too.", " false,true,false,false", first, first, "link true true true", "asks true 1 This is the key of Alice.", "two 2 true This device's passkey opens the key of Alice from now on.", "hash ", "told false",
+		"NAME, added 1 Jan 2026 | NAME, added 2 Jan 2026. Used just now.", "NAME, added 2 Jan 2026. Used just now.", "fits true", "kept true",
+		"new true,3,1,true Alice 1 Your new key has taken over all your stories, and their links stay the same. Delete the old key file: it opens nothing any more. Now make sure of a way back, in case you lose this passkey: save your key file somewhere private, or add a second device. One of them is enough.", "shelf true", first, `old replaced ""`, "gone", "short true This link was used already, or it is older than 10 minutes. Make a new one on your other device.", "left over true"}
 	if got.Error != "" || !reflect.DeepEqual(got.Out, want) {
 		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Out, want)
 	}

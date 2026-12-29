@@ -58,7 +58,9 @@ const shelf = (() => {
     const f = await fetch(`${at}/${s.id}/story.zip`).catch(() => null); if (!f) throw new Error($t("The stories library can't be reached. Check your connection, then press the button once more."));
     if (!f.ok) throw new Error(f.status !== 404 ? $t("The stories library had a problem. Wait a little and repeat it.") : s.status === "hidden" ? $t("This story is taken down for now, so there is nothing to fetch.") : $t("There is no such story in the library: the link is wrong, or it was taken down.")); return take(await f.blob());
   }
+  // the author's key was replaced: the stories here that were published with it go on with the new one
+  const rekey = async (was, key) => { for (const r of await list()) if (r.key === was) await put({ ...r, key }); };
   // whether the library (s) has another version than the one that r came from or was published as
   const behind = (r, s) => (s.sha && r.webSha ? s.sha !== r.webSha : s.changed > (r.out || 0) + 60000); // (kept before versions were: by the time)
-  return { get, list, put, putFile, dropFile, drop, files, folder, unzip, inside, record, take, keep, fetched, behind };
+  return { get, list, put, putFile, dropFile, drop, files, folder, unzip, inside, record, take, keep, fetched, behind, rekey };
 })();

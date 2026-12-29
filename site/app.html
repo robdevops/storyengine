@@ -229,7 +229,7 @@ fromEditor(setStory, async (rec) => {
 {
   const AT = "LIBRARY", mine = { author: "", text: "" }; // author: the key the passkey opened; text: the key file of the app just made
   const busy = (yes) => { for (const id of ["keyPass", "keepUse", "keepNew"]) $(id).disabled = yes; };
-  const press = (id, at, run) => $(id).addEventListener("click", async () => { busy(true); say(at, ""); try { await run(); } catch (e) { say(at, e.message || String(e), [], true); } busy(false); });
+  const press = (id, at, run) => $(id).addEventListener("click", async () => { busy(true); say(at, ""); try { await run(); } catch (e) { if (e.status === 410) mine.author = ""; say(at, e.message || String(e), [], true); } busy(false); }); // (410: the key was replaced, so the passkey is asked again)
   window.keepFor = (text, asks) => {
     const known = !!mine.author; mine.text = text; $("keep").hidden = !asks || !passkey.can; say("keepSaid", ""); $("keepUse").hidden = false; $("keepNew").hidden = known || update();
     $("keepWords").textContent = update() ? $t("Or keep it with your passkey, in place of the one before.") : $t("Or keep it with a passkey: your fingerprint, face or screen lock then opens it for the next update, on every device that shares your passkeys. The library keeps it locked, and can't open it.");

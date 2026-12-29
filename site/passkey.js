@@ -8,7 +8,8 @@
    Needs apk.js and library.js. */
 "use strict";
 const passkey = (() => {
-  const enc = new TextEncoder(), dec = new TextDecoder(), subtle = crypto.subtle, random = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const enc = new TextEncoder(), dec = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }), // (exactly what was locked, or nothing)
+    subtle = crypto.subtle, random = (n) => crypto.getRandomValues(new Uint8Array(n));
   const base = (b) => { let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s); }, unbase = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const can = !!(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
   const SALT = enc.encode("campfires: an author's key, v1"), LONG = 3e5;
@@ -21,11 +22,11 @@ const passkey = (() => {
     return { id: [...id].map((x) => x.toString(16).padStart(2, "0")).join(""), lock: await subtle.deriveKey(of(`campfires ${what}: lock`), k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]) };
   }
   const secretOf = (c) => { const p = c.getClientExtensionResults().prf; return p && p.results && p.results.first; };
-  let last = { id: "", here: true }; // the passkey that opened or locked a key last. here: this device's own one, not that of a phone beside it
+  let last = { id: "", here: true, key: "" }; // the passkey that opened or locked a key last, and that key. here: this device's own one, not that of a phone beside it
   // only: the passkey that was just made. Without it the person picks one of theirs
   async function ask(only) {
     const c = await navigator.credentials.get({ publicKey: { challenge: random(32), timeout: LONG, userVerification: "required", allowCredentials: only ? [{ type: "public-key", id: only }] : [], extensions: { prf: { eval: { first: SALT } } } } }).catch((e) => { throw said(e); });
-    const s = secretOf(c); if (!s) throw new Error(NOT); const p = await parts(s); last = { id: p.id, here: c.authenticatorAttachment !== "cross-platform" }; return p;
+    const s = secretOf(c); if (!s) throw new Error(NOT); const p = await parts(s); last = { id: p.id, here: c.authenticatorAttachment !== "cross-platform", key: "" }; return p;
   }
   const shut = async (lock, text) => { const iv = random(12); return base(iv) + "." + base(new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv }, lock, enc.encode(text)))); };
   const open = async (lock, box) => { const [iv, b] = box.split(".").map(unbase); return dec.decode(await subtle.decrypt({ name: "AES-GCM", iv }, lock, b)); };
@@ -50,7 +51,7 @@ const passkey = (() => {
     const mine = half, { id, lock } = mine.secret ? await parts(mine.secret) : await ask(mine.raw); // (some give the secret only when the passkey is used)
     const text = typeof key === "string" ? key : mine.text ||= await key(); // (one that was made is the same at the next press)
     await library.call(at, "author", text, { do: "lock", id, box: await shut(lock, text), name: await shut(await names(text), device().padEnd(16)) });
-    half = null; last = { id, here: mine.here }; if (typeof key !== "string") unsaved(text, true); return text;
+    half = null; last = { id, here: mine.here, key: text }; if (typeof key !== "string") unsaved(text, true); return text;
   }
   // what a passkey is called in the list: the device it was made on, which the library can't read either. (All are
   // made equally long, as a locked text shows its length)
@@ -60,12 +61,31 @@ const passkey = (() => {
     const l = { iPhone: "iPhone", iPad: "iPad", Android: "Android", CrOS: "Chromebook", Windows: "Windows", Macintosh: "Mac", Linux: "Linux" }; // (Android says Linux too)
     return l[Object.keys(l).find((k) => ua.includes(k))] || "";
   }
+  // what the list calls a passkey, as its id is only for those who have it
+  const mark = async (id) => [...new Uint8Array(await subtle.digest("SHA-256", enc.encode(id)))].map((x) => x.toString(16).padStart(2, "0")).join("");
   // The author's passkeys, the first one first: [{id, name, made, last}]. last: it opened the key just now
   async function list(at, author) {
-    const { passkeys } = await library.call(at, "author", author, { do: "passkeys" }), lock = await names(author);
-    return Promise.all(passkeys.map(async (p) => ({ ...p, name: p.name && (await open(lock, p.name).catch(() => "")).trim(), last: p.id === last.id })));
+    const { passkeys } = await library.call(at, "author", author, { do: "passkeys" }), lock = await names(author), used = await mark(last.id);
+    return Promise.all(passkeys.map(async (p) => ({ ...p, name: p.name && (await open(lock, p.name).catch(() => "")).trim(), last: p.id === used })));
   }
-  const drop = (at, author, id) => library.call(at, "author", author, { do: "drop", id });
+  // The library wants an older passkey of the author's for this, as a copy of the key alone could be anyone's. id: as in the list
+  async function drop(at, author, id) {
+    const by = last.key === author ? last.id : (await ask()).id; last.key = ""; // (refused, or gone itself, it is asked for anew)
+    await library.call(at, "author", author, { do: "drop", id, by }); if (await mark(by) !== id) last.key = author;
+  }
+  // A new key in place of the author's, locked with the passkey that is asked for: their stories go over to it, and the old one
+  // and the other passkeys open nothing any more. The keys of their apps are locked with it anew. Gives its text.
+  async function replace(at, author) {
+    const { id, lock } = await ask(), was = await list(at, author), all = await boxes(at, author), text = await apkbuild.makeKey(apkbuild.readKey(author).name), { secret } = apkbuild.readKey(text);
+    const own = await Promise.all([...new Map((await opened(author, all)).reverse().map((t) => [apkbuild.readKey(t).id, t])).values()].reverse().map(async (t) => { // (each app's once: whoever has the key could have put it there twice)
+       const p = await parts(secret, "app key", " " + apkbuild.readKey(t).id); return { id: p.id, box: await shut(p.lock, t) };
+    }));
+    const fit = own.filter((x) => x.box.length <= 1e4); // (the library's limit for one. An app's key takes half of it: a longer one was put there to stop this)
+    const name = (was.find((p) => p.last) || { name: device() }).name; // (where it was made, a different device at times)
+    unsaved(text, true); // (before it goes: the answer can get lost on its way)
+    await library.call(at, "author", author, { do: "replace", id, box: await shut(lock, text), name: await shut(await names(text), name.padEnd(16)), apps: fit, had: all.length, next: await library.fingerprint(text) }, {}, text);
+    last.key = text; return text;
+  }
   const web = (b) => base(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   // Leaves the key at the library for another device of the author's, and gives the secret for the link to it.
   async function lend(at, author) {
@@ -79,7 +99,7 @@ const passkey = (() => {
   // The key that one of the author's passkeys opens.
   async function use(at) {
     const { id, lock } = await ask(), { box } = await library.send(`${at}/api/passkey`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
-    try { return await unshut(lock, box); } catch (e) { throw new Error($t("The key that this passkey opens is damaged. Use your key file.")); }
+    try { return last.key = await unshut(lock, box); } catch (e) { throw new Error($t("The key that this passkey opens is damaged. Use your key file.")); }
   }
   // Keeps the key file of an app beside the author's key, in place of the one kept for that app before.
   async function keep(at, author, text) {
@@ -88,8 +108,9 @@ const passkey = (() => {
   }
   // The key files of the author's apps, the one kept last first.
   async function apps(at, author) {
-    const { boxes } = await library.call(at, "author", author, { do: "apps" }), { lock } = await parts(apkbuild.readKey(author).secret, "app key");
-    return (await Promise.all(boxes.map((b) => unshut(lock, b).catch(() => null)))).filter(Boolean);
+    return opened(author, await boxes(at, author));
   }
-  return { can, unsaved, make, use, keep, apps, list, drop, lend, take, get last() { return last; } };
+  const boxes = async (at, author) => (await library.call(at, "author", author, { do: "apps" })).boxes;
+  async function opened(author, all) { const { lock } = await parts(apkbuild.readKey(author).secret, "app key"); return (await Promise.all(all.map((b) => unshut(lock, b).catch(() => null)))).filter(Boolean); }
+  return { can, unsaved, make, use, keep, apps, list, drop, replace, lend, take, get last() { return last; } };
 })();

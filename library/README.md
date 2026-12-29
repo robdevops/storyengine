@@ -65,6 +65,17 @@ open this one either. The new device then makes a passkey of its own. The author
 can list their passkeys and remove any; the names of their devices are locked
 with their key as well.
 
+An author can put a new key in place of theirs, say after it was stolen. In one
+step their stories go over to it, the old key is marked as replaced (`blocked` 2)
+and can do nothing more, and its passkeys go, except the one that was used. A
+copy of the key isn't enough for that, or to remove a passkey older than one's
+own: whoever stole it could lock the author out. The request names the passkey by
+its id, which only the passkey itself gives (the list shows a hash of it), and
+that passkey must be the key's first or a week old. The oldest one can't be
+removed while all the others are newer than that, as the next would then be the
+first. The owner's own key can't be
+replaced this way: it is the `ADMIN_KEY` secret.
+
 The keys of the author's Android apps can be kept the same way, up to 100: each
 is locked with the author's own key, so one passkey opens them all.
 

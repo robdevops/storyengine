@@ -38,14 +38,13 @@ sie dort ebenfalls.
 
 An deinem Schlüssel erkennt die Seite, dass die Geschichte dir gehört: Zum Aktualisieren
 oder Löschen fragt sie danach. Mit einem Passkey öffnest du ihn per Fingerabdruck, Gesicht
-oder Displaysperre, auf allen Geräten, die deine Passkeys teilen (etwa über iCloud oder
-dein Google-Konto). Die Bibliothek bewahrt den Schlüssel verschlossen auf und kann ihn
-nicht öffnen. Eine Schlüsseldatei ist derselbe Schlüssel als Datei: Bewahre sie an einem
-sicheren, privaten Ort auf. Du hast schon eine Schlüsseldatei? Wähle sie aus und klick auf
-*Passkey erstellen*: Ab dann öffnet er den Schlüssel. Zu einem neuen Schlüssel speicherst
-du gleich die Datei: Wenn du deine Passkeys verlierst, kommst du nur damit wieder an deine
-Geschichten. Danach bietet die Seite an, ein zweites Gerät hinzuzufügen; das lässt sich
-überspringen.
+oder Displaysperre, auf allen Geräten, die deine Passkeys teilen (etwa über iCloud oder dein
+Google-Konto). Die Bibliothek bewahrt den Schlüssel verschlossen auf und kann ihn nicht
+öffnen. Eine Schlüsseldatei ist derselbe Schlüssel als Datei: Bewahre sie an einem sicheren,
+privaten Ort auf. Du hast schon eine Schlüsseldatei? Wähle sie aus und klick auf *Passkey
+erstellen*: Ab dann öffnet er den Schlüssel. Zu einem neuen Schlüssel verlangt die Seite
+auch einen Rückweg, falls du den Passkey verlierst: Speichere seine Datei oder füg ein
+zweites Gerät hinzu. Eins davon genügt, beides ist sicherer.
 
 Dein anderes Gerät teilt deine Passkeys nicht, etwa ein iPad und ein Android-Handy? Öffne
 den Schlüssel auf dem ersten und klick auf *Weiteres Gerät hinzufügen*: Es erscheinen ein
@@ -58,6 +57,16 @@ deinen Schlüssel: Nutze ihn nur für deine eigenen Geräte. *Deine Passkeys* li
 und dort entfernst du einen, etwa den eines verlorenen Geräts. Das reicht nicht, wenn auf dem
 Gerät eine Schlüsseldatei liegt oder du dort aus dem Editor veröffentlicht oder eine
 veröffentlichte Geschichte darin geöffnet hast: Der Browser dort behält den Schlüssel.
+
+Könnte jemand anderes deinen Schlüssel haben? Unter *Meinen Schlüssel ersetzen* bekommst du
+einen neuen, der deine Geschichten samt Links übernimmt. Der alte Schlüssel, seine Dateien
+und alle Passkeys außer dem dabei verwendeten werden damit ungültig: Speichere also die neue
+Datei und füg deine anderen Geräte wieder hinzu. Dafür, und um einen älteren Passkey zu
+entfernen, reicht eine Kopie des Schlüssels nicht, damit dich niemand damit aussperrt: Es
+braucht auch einen Passkey, und einer aus der letzten Woche zählt nur, wenn er der erste
+war. Hast du alle Passkeys verloren, öffne den Schlüssel mit seiner Datei und erstell einen
+neuen Passkey: Veröffentlichen kannst du sofort, diese beiden Dinge eine Woche später. Die
+Schlüssel deiner Android-Apps bleiben gleich.
 
 Ein Update behält den Link, auch unter
 neuem Titel. Die Geschichte steht außerdem unter

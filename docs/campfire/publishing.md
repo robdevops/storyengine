@@ -32,14 +32,13 @@ for the campfire engine app on Android or a chat bot. If you made
 [an Android app](#make-it-an-android-app) of it and published that too, they can
 get the app there as well.
 
-Your key is how the page knows the story is yours: an update or a removal asks
-for it. With a passkey you open it by fingerprint, face or screen lock, on every
-device that shares your passkeys (through iCloud or your Google account, say).
-The library keeps the key locked, and can't open it. A key file is the same key
-as a file: keep it safe and private. Have you a key file already? Choose it, and
-press *Make a passkey*: that opens it from then on. When your key is made, the page has
-you save its file: if you lose your passkeys, only that brings you back to your stories.
-It then offers to add a second device. That part is optional.
+Your key is how the page knows the story is yours: an update or a removal asks for it. With
+a passkey you open it by fingerprint, face or screen lock, on every device that shares your
+passkeys (through iCloud or your Google account, say). The library keeps the key locked, and
+can't open it. A key file is the same key as a file: keep it safe and private. Have you a
+key file already? Choose it, and press *Make a passkey*: that opens it from then on. When
+your key is made, the page asks for a way back as well, in case you lose that passkey: save
+its file, or add a second device. Either is enough, and both is safer.
 
 Your other device doesn't share your passkeys, as with an iPad and an Android phone?
 Open your key on the first and press *Add another device*: a QR code and a link appear,
@@ -50,6 +49,15 @@ passkey*. Or copy the link and send it to yourself. Whoever opens it gets your k
 *Your passkeys* lists them all, with a button to remove each, say of a device that
 you lost. That doesn't shut out a device that has a key file on it, or whose editor
 you published from or opened a published story in: its browser keeps the key.
+
+Could anyone else have your key? Under *Replace my key* you get a new one, which takes over
+your stories with their links. The old key, its files and all passkeys but the one you use
+for it stop working, so save the new file and add your other devices again. As a copy of the
+key isn't enough for this, or to remove an older passkey, no thief can lock you out with it:
+a passkey is needed too, and one added in the last week doesn't count unless it was the
+first. If you lost all your passkeys, open your key with its file and make a new passkey:
+publishing works at once, and these two things a week later. The keys of your Android apps
+stay the same.
 
 An update keeps the link, even
 under a new title. The story is also listed under

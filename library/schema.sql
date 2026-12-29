@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS uploads (
   title TEXT NOT NULL, author TEXT NOT NULL, about TEXT NOT NULL, langs TEXT NOT NULL, genre TEXT NOT NULL, tags TEXT NOT NULL, cover BLOB, app TEXT,
   unlisted INTEGER NOT NULL DEFAULT 0, support TEXT
 );
+-- blocked: 1 by the owner, 2 its author has a new key in its place
 CREATE TABLE IF NOT EXISTS keys (key TEXT PRIMARY KEY, blocked INTEGER NOT NULL DEFAULT 0, trusted INTEGER NOT NULL DEFAULT 0);
 -- what an author's browser locked (site/passkey.js), which nobody here can open. app 0: the author's key, locked by a passkey of theirs, whose secret
 -- id is made of. app 1: the key of an Android app of theirs, locked by the author's key. name: the device a passkey was made on, locked the same way

@@ -38,14 +38,13 @@ campfire engine sur Android ou un bot. Si vous en avez créé
 
 Votre clé indique à la page que l’histoire est à vous : elle est demandée pour une mise à
 jour ou une suppression. Avec une clé d’accès, vous l’ouvrez par empreinte, visage ou
-verrouillage de l’écran, sur tous les appareils qui partagent vos clés d’accès (par
-iCloud ou votre compte Google, par exemple). La bibliothèque garde la clé verrouillée et
-ne peut pas l’ouvrir. Un fichier de clé est la même clé, sous forme de fichier :
-gardez-le en lieu sûr. Vous avez déjà un fichier de clé ? Choisissez-le, puis *Créer une
-clé d’accès* : c’est elle qui l’ouvre désormais. À la création de votre clé,
-la page vous fait enregistrer son fichier : si vous perdez vos clés d’accès, lui seul permet
-de retrouver vos histoires. Elle propose ensuite d’ajouter un second appareil, étape que
-vous pouvez passer.
+verrouillage de l’écran, sur tous les appareils qui partagent vos clés d’accès (par iCloud
+ou votre compte Google, par exemple). La bibliothèque garde la clé verrouillée et ne peut
+pas l’ouvrir. Un fichier de clé est la même clé, sous forme de fichier : gardez-le en lieu
+sûr. Vous avez déjà un fichier de clé ? Choisissez-le, puis *Créer une clé d’accès* : c’est
+elle qui l’ouvre désormais. À la création de votre clé, la page vous demande aussi un moyen
+de revenir si vous perdez cette clé d’accès : enregistrez son fichier, ou ajoutez un second
+appareil. L’un des deux suffit, les deux sont plus sûrs.
 
 Votre autre appareil ne partage pas vos clés d’accès, comme un iPad et un téléphone
 Android ? Sur l’appareil habituel, ouvrez votre clé, puis *Ajouter un autre appareil* : un code QR
@@ -58,6 +57,17 @@ l’ouvre obtient votre clé : réservez-le à vos appareils. *Vos clés d’a
 toutes, et permet d’en supprimer une, celle d’un appareil perdu par exemple. Cela ne
 suffit pas si l’appareil contient un fichier de clé, ou si vous avez publié depuis son
 éditeur ou y avez ouvert une histoire publiée : son navigateur garde la clé.
+
+Quelqu’un d’autre pourrait-il avoir votre clé ? Sous *Remplacer ma clé*, vous en obtenez une
+nouvelle, qui reprend vos histoires avec leurs liens. L’ancienne clé, ses fichiers et toutes
+les clés d’accès sauf celle utilisée pour cela cessent de fonctionner : enregistrez le
+nouveau fichier et ajoutez de nouveau vos autres appareils. Pour cela, comme pour retirer
+une clé d’accès plus ancienne, une copie de la clé ne suffit pas, afin que personne ne
+puisse vous exclure : une clé d’accès est aussi nécessaire, et si elle date de moins d’une
+semaine, elle ne compte que s’il s’agit de la première. Si vous avez perdu toutes vos clés
+d’accès, ouvrez votre clé avec son fichier et créez une nouvelle clé d’accès : vous pouvez
+publier aussitôt, et faire ces deux choses une semaine plus tard. Les clés de vos applis
+Android ne changent pas.
 
 Une mise à jour conserve le lien, même avec un
 nouveau titre. L’histoire est aussi dans la liste des

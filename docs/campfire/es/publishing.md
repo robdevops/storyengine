@@ -40,10 +40,9 @@ Con una llave de acceso la abres con tu huella, tu rostro o el bloqueo de pantal
 los dispositivos que comparten tus llaves de acceso (por iCloud o tu cuenta de Google, por
 ejemplo). La biblioteca guarda la clave cifrada y no puede abrirla. Un archivo de clave es
 la misma clave como archivo: guárdalo bien y en privado. ¿Ya tienes uno? Elígelo y presiona
-*Crear una llave de acceso*: desde entonces la llave abre esa clave. Al crear tu
-clave, la página te pide guardar su archivo: si pierdes tus llaves de acceso, solo con él
-puedes volver a tus historias. Luego te ofrece agregar un segundo dispositivo, un paso
-opcional.
+*Crear una llave de acceso*: desde entonces la llave abre esa clave. Al crear tu clave, la
+página también te pide una forma de volver por si pierdes esa llave de acceso: guarda su
+archivo o agrega un segundo dispositivo. Con uno basta; con los dos es más seguro.
 
 ¿Tu otro dispositivo no comparte tus llaves de acceso, como un iPad y un teléfono Android?
 Abre la clave en el primero y presiona *Agregar otro dispositivo*: aparecen un código QR y
@@ -56,6 +55,16 @@ muestra un código para tu teléfono, con el Bluetooth activado en ambos. Despu�
 quitar una, como la de un dispositivo perdido. Eso no basta si el dispositivo tiene
 un archivo de clave, o si publicaste desde su editor o abriste en él una historia publicada:
 su navegador conserva la clave.
+
+¿Alguien más podría tener tu clave? En *Reemplazar mi clave* obtienes una nueva, que se hace
+cargo de tus historias con sus enlaces. La clave anterior, sus archivos y todas las llaves
+de acceso menos la que uses para esto dejan de funcionar: guarda el archivo nuevo y vuelve a
+agregar tus otros dispositivos. Para esto, y para quitar una llave de acceso más antigua, no
+basta una copia de la clave, así nadie puede dejarte fuera con ella: también hace falta una
+llave de acceso, y una agregada en la última semana solo cuenta si fue la primera. Si
+perdiste todas tus llaves de acceso, abre tu clave con su archivo y crea una llave de acceso
+nueva: puedes publicar enseguida, y hacer estas dos cosas una semana después. Las claves de
+tus apps de Android no cambian.
 
 Una actualización conserva el enlace,
 incluso con un título nuevo. La historia también aparece en

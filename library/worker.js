@@ -14,7 +14,8 @@
      PUT  /api/upload/ID   its zip, whose SHA-256 was in what was signed
      POST /api/author      an author's own: "mine", "edit" (how it is shown), "delete", and
                            "lock" (their key, locked by a passkey: site/passkey.js), "passkeys" (a list of
-                           them), "drop" (one of them), "lend" (their key, for another device of theirs)
+                           them), "drop" (one of them), "lend" (their key, for another device of theirs), "replace" (a new key
+                           in place of theirs)
      POST /api/passkey     {id}: the locked key that a passkey opens
      POST /api/device      {id}: the locked key that such a link opens, once
      POST /api/admin       the owner's page
@@ -38,6 +39,7 @@ const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
 const LIMITS = { publish: 10, author: 100, report: 10, push: 500, search: 1000, passkey: 100, lend: 30 }, EVERYONE = 100; // a day: from one address, and stories published in all
 const PICTURES = 3e8; // all covers, in the database
 const PASSKEYS = 10, APPS = 100; // that one key can have
+const WEEK = 7 * DAY; // how long a passkey is a new one, which can't take the key from the older ones (elder)
 const LENT = 10 * 60e3; // how long a link for another device works
 const PAGE = 60; // stories that the list gives at a time
 const HIDE = 3; // reports that hide a story the owner hasn't approved
@@ -94,13 +96,18 @@ async function signed(req, env, most = 2e5) {
   let r, m;
   try { r = JSON.parse(await body(req, most)); m = JSON.parse(r.m); } catch (e) { if (e instanceof Refused) throw e; refuse(400, "This request is damaged."); }
   if (!m || typeof m !== "object" || typeof r.key !== "string" || typeof r.sign !== "string") refuse(400, "This request is damaged.");
-  const spki = unbase(r.key), alg = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+  const key = await proven(r.key, r.sign, r.m); if (m.to !== new URL(req.url).host) refuse(403, "The signature doesn't fit.");
+  if (!Number.isSafeInteger(m.at) || Math.abs(Date.now() - m.at) > FRESH) refuse(400, "This device's clock is wrong. Put it right, then send this once more.");
+  return { m, key, more: r };
+}
+// the SHA-256 of a public key whose signature of a text this is
+async function proven(key, sign, text) {
+  if (typeof key !== "string" || typeof sign !== "string") refuse(400, "This request is damaged.");
+  const spki = unbase(key), alg = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
   if (spki.length !== 422 && spki.length !== 294) refuse(400, "This isn't a key made here."); // (RSA, 3072 bits; 2048 in the first keys)
   let good = false;
-  try { good = await crypto.subtle.verify(alg, await crypto.subtle.importKey("spki", spki, alg, false, ["verify"]), unbase(r.sign), enc.encode(r.m)); } catch (e) { /* not a key */ }
-  if (!good || m.to !== new URL(req.url).host) refuse(403, "The signature doesn't fit.");
-  if (!Number.isSafeInteger(m.at) || Math.abs(Date.now() - m.at) > FRESH) refuse(400, "This device's clock is wrong. Put it right, then send this once more.");
-  return { m, key: await sha(spki), more: r };
+  try { good = await crypto.subtle.verify(alg, await crypto.subtle.importKey("spki", spki, alg, false, ["verify"]), unbase(sign), enc.encode(text)); } catch (e) { /* not a key */ }
+  return good ? sha(spki) : refuse(403, "The signature doesn't fit.");
 }
 
 const secret = (env) => (env.SALT && env.SALT.length >= 32 ? env.SALT : refuse(500, "The library isn't set up.")); // (never without it: what is hashed could be guessed)
@@ -175,7 +182,7 @@ async function shown(m, more) {
 async function publish(req, env) {
   const { m, key, more } = await signed(req, env);
   if (m.do !== "publish") refuse(400, "This request is damaged.");
-  const known = await keyRow(env, key);
+  const known = still(await keyRow(env, key));
   if (known.blocked) refuse(403, "This key can't publish here any more.");
   const { title, author, about, genre, tags, unlisted, support, cover } = await shown(m, more);
   const langs = (Array.isArray(m.langs) ? m.langs : []).filter((l) => /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(l)).slice(0, 40).join(" ");
@@ -195,9 +202,9 @@ async function publish(req, env) {
   if (n + m.size > ALL || pics > PICTURES) refuse(507, "The library is full. Nothing was published.");
   if (app) await keepBase(env, JSON.parse(app).base);
   const id = old ? old.id : await freeId(title, (x) => story(env, x)), todo = [];
-  if (old) todo.push(env.DB.prepare("UPDATE stories SET signed = ?2, status = CASE status WHEN 'deleted' THEN 'wait' ELSE status END WHERE id = ?1 AND signed < ?2").bind(id, m.at));
-  else todo.push(env.DB.prepare("INSERT INTO stories (id, key, status, made, changed, signed) VALUES (?1, ?2, 'wait', ?3, ?3, ?3)").bind(id, key, m.at));
-  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags, cover, app, unlisted, support) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, genre, tags, cover, app, unlisted, support));
+  if (old) todo.push(env.DB.prepare("UPDATE stories SET signed = ?2, status = CASE status WHEN 'deleted' THEN 'wait' ELSE status END WHERE id = ?1 AND signed < ?2 AND key = ?3").bind(id, m.at, key));
+  else todo.push(env.DB.prepare("INSERT INTO stories (id, key, status, made, changed, signed) SELECT ?1, ?2, 'wait', ?3, ?3, ?3 WHERE NOT EXISTS (SELECT 1 FROM keys WHERE key = ?2 AND blocked = 2)").bind(id, key, m.at));
+  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags, cover, app, unlisted, support) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM stories WHERE id = ? AND key = ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, genre, tags, cover, app, unlisted, support, id, key)); // (the key can be replaced at this very moment)
   try { await env.DB.batch(todo); } catch (e) { if (/UNIQUE/.test(e.message)) refuse(409, "This was sent already."); throw e; }
   return { id };
 }
@@ -256,13 +263,14 @@ async function erase(env, s, down = false) {
 }
 
 async function author(req, env) {
-  const { m, key, more } = await signed(req, env);
-  await countAddress(req, env, "author", LIMITS.author);
+  const { m, key, more } = await signed(req, env, 12e5); // (with the locked keys of all their apps)
+  await countAddress(req, env, "author", LIMITS.author); still(await keyRow(env, key));
   if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
   if (m.do === "lock") return lock(env, m, key);
   if (m.do === "apps") return { boxes: (await env.DB.prepare("SELECT box FROM boxes WHERE key = ? AND app = 1 ORDER BY made DESC").bind(key).all()).results.map((x) => x.box) };
-  if (m.do === "passkeys") return { passkeys: (await env.DB.prepare("SELECT id, name, made FROM boxes WHERE key = ? AND app = 0 ORDER BY made").bind(key).all()).results };
-  if (m.do === "drop") { await env.DB.prepare("DELETE FROM boxes WHERE id = ? AND key = ? AND app = 0").bind(String(m.id), key).run(); return {}; }
+  if (m.do === "passkeys") return { passkeys: await each((await env.DB.prepare("SELECT id, name, made FROM boxes WHERE key = ? AND app = 0 ORDER BY made").bind(key).all()).results, async (p) => ({ ...p, id: await mark(p.id) })) };
+  if (m.do === "drop") return drop(env, m, key);
+  if (m.do === "replace") return replace(env, m, more, key);
   if (m.do === "lend") return lend(req, env, m, key);
   if (!["edit", "delete"].includes(m.do)) refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
@@ -288,7 +296,7 @@ async function admin(req, env) {
   const s = await story(env, String(m.id));
   if (!s || s.status === "deleted") refuse(404, "No such story.");
   if (m.do === "peek") { const till = Date.now() + 36e5; return { path: `/${s.id}~${till}.${await mac(env, `peek ${s.id} ${till} ${s.changed}`)}/`, changed: s.changed }; } // (opens this version only)
-  const trust = (what, on) => run(`INSERT INTO keys (key, ${what}) VALUES (?1, ?2) ON CONFLICT DO UPDATE SET ${what} = ?2`, s.key, on);
+  const trust = (what, on) => run(`INSERT INTO keys (key, ${what}) SELECT key, ?2 FROM stories WHERE id = ?1 ON CONFLICT DO UPDATE SET ${what} = ?2 WHERE blocked <> 2`, s.id, on); // (the story's key as it is at that moment: its author can replace it, and a replaced one stays so)
   if (m.do === "approve") {
     // only the version that was looked at
     const r = await run("UPDATE stories SET status = 'live', listed = 1 WHERE id = ? AND changed = ? AND status IN ('live', 'hidden')", s.id, m.changed ?? 0);
@@ -302,7 +310,7 @@ async function admin(req, env) {
   else if (m.do === "trust") await trust("trusted", 1);
   else if (m.do === "untrust") await trust("trusted", 0);
   else if (m.do === "unblock") await trust("blocked", 0);
-  else if (m.do === "block") { await trust("blocked", 1); await run("DELETE FROM uploads WHERE id IN (SELECT id FROM stories WHERE key = ?)", s.key); await run("UPDATE stories SET status = 'hidden', listed = -1 WHERE key = ? AND status = 'live'", s.key); }
+  else if (m.do === "block") { await trust("blocked", 1); await run("DELETE FROM uploads WHERE id IN (SELECT id FROM stories WHERE key = (SELECT key FROM stories WHERE id = ?))", s.id); await run("UPDATE stories SET status = 'hidden', listed = -1 WHERE key = (SELECT key FROM stories WHERE id = ?) AND status = 'live'", s.id); }
   else refuse(400, "No such thing to do.");
   await caches.default.delete(new URL("/api/stories", req.url).href);
   return {};
@@ -477,11 +485,53 @@ export class Bell {
 const HAS = $n("This key has {n} passkey already. Use it, or the key file.|This key has {n} passkeys already. Use one of them, or the key file.");
 const boxed = (box, most) => typeof box === "string" && box.length <= most && /^[\w+/=]{16}\.[\w+/=]+$/.test(box);
 async function lock(env, m, key) {
-  if (!/^[0-9a-f]{64}$/.test(m.id) || !boxed(m.box, 2e4) || m.name && !boxed(m.name, 400)) refuse(400, "This request is damaged.");
+  if (!/^[0-9a-f]{64}$/.test(m.id) || !boxed(m.box, m.app === true ? 1e4 : 2e4) || m.name && !boxed(m.name, 400)) refuse(400, "This request is damaged.");
   const app = m.app === true ? 1 : 0, most = app ? APPS : PASSKEYS;
   await count(env, "all", "lock", 2 * EVERYONE);
-  const r = await env.DB.prepare("INSERT INTO boxes (id, key, box, made, app, name) SELECT ?1, ?2, ?3, ?4, ?6, ?7 WHERE (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = ?6 AND id <> ?1) < ?5 ON CONFLICT (id) DO UPDATE SET box = ?3, made = ?4, name = ?7 WHERE key = ?2 AND app = ?6").bind(m.id, key, m.box, Date.now(), most, app, m.name || "").run();
+  const r = await env.DB.prepare("INSERT INTO boxes (id, key, box, made, app, name) SELECT ?1, ?2, ?3, ?4, ?6, ?7 WHERE NOT EXISTS (SELECT 1 FROM keys WHERE key = ?2 AND blocked = 2) AND (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = ?6 AND id <> ?1) < ?5 ON CONFLICT (id) DO UPDATE SET box = ?3, made = CASE app WHEN 1 THEN ?4 ELSE made END, name = ?7 WHERE key = ?2 AND app = ?6").bind(m.id, key, m.box, Date.now(), most, app, m.name || "").run();
   if (!r.meta.changes) refuse(409, app ? $n("The key of {n} app is kept already. Keep this one as a file.|The keys of {n} apps are kept already. Keep this one as a file.") : HAS, { n: most });
+  return {};
+}
+// Whoever has a copy of a key could take it from its author, so a new key, or an older passkey's end, needs a passkey of theirs as well: its id, which
+// only the passkey tells (the list says a mark of it), and no new one, as a copy of the key is enough to add those. Its first
+// passkey always can, one of a week or more too, and any can remove those added after it.
+const mark = (id) => sha(enc.encode(id)), each = (l, f) => Promise.all(l.map(f));
+async function elder(env, key, by) {
+  const me = await env.DB.prepare("SELECT made, (SELECT MIN(made) FROM boxes WHERE key = ?2 AND app = 0) AS first FROM boxes WHERE id = ?1 AND key = ?2 AND app = 0").bind(String(by), key).first();
+  if (!me) refuse(403, "This passkey doesn't open this key. Pick a different one, or make one first.");
+  return { made: me.made, old: me.made === me.first || me.made < Date.now() - WEEK };
+}
+const YOUNG = $n("This passkey is under a week old, too new for that. Use an older one, or wait.");
+async function drop(env, m, key) {
+  if (typeof m.by !== "string") refuse(400, "Load the page again: it is an older one."); // (from before a passkey was asked for)
+  const me = await elder(env, key, m.by), all = await each((await env.DB.prepare("SELECT id, made FROM boxes WHERE key = ? AND app = 0").bind(key).all()).results, async (p) => ({ ...p, mark: await mark(p.id) })), it = all.find((p) => p.mark === m.id);
+  if (it && !me.old && it.made < me.made) refuse(403, YOUNG);
+  // (the oldest can't go while all the others are new: the next one would be the first then, and that can be a thief's)
+  if (it && !(await env.DB.prepare("DELETE FROM boxes WHERE id = ?1 AND key = ?2 AND app = 0 AND (NOT EXISTS (SELECT 1 FROM boxes WHERE key = ?2 AND app = 0 AND id <> ?1) OR EXISTS (SELECT 1 FROM boxes o WHERE o.key = ?2 AND o.app = 0 AND o.id <> ?1 AND (o.made < ?3 OR o.made <= boxes.made)))").bind(it.id, key, Date.now() - WEEK).run()).meta.changes) refuse(409, "This is your oldest passkey, and the others are less than a week old. Remove those first, or wait until one is a week old.");
+  return {};
+}
+// A new key in place of an author's: all their stories and addresses go over to it, and the old one can do nothing any more
+// (blocked 2). Of the passkeys the one that this was asked with stays, with the new key locked by it. All of it happens or
+// nothing, so that a key which has the stories always has a passkey too.
+const still = (known) => (known.blocked === 2 ? refuse(410, "This key was replaced by a newer one. Open that with your passkey or its key file.") : known);
+async function replace(env, m, more, key) {
+  const id = String(m.id), apps = Array.isArray(m.apps) ? m.apps : [], next = await proven(more.next, more.nextSign, more.m);
+  if (next !== m.next || next === key || !boxed(m.box, 2e4) || !boxed(m.name, 400) || apps.length > APPS || !apps.every((a) => a && /^[0-9a-f]{64}$/.test(a.id) && boxed(a.box, 1e4))) refuse(400, "This request is damaged.");
+  if (key === env.ADMIN_KEY) refuse(403, "This key also opens the owner's page, so this page doesn't replace it.");
+  if (!(await elder(env, key, id)).old) refuse(403, YOUNG);
+  if (new Set(apps.map((a) => a.id)).size !== apps.length) refuse(400, "This request is damaged.");
+  // The first statement is no JSON, which stops them all, unless the passkey and as many keys of apps are still there, and the new key is one
+  const run = (sql, ...with_) => env.DB.prepare(sql).bind(id, key, ...with_), none = (t) => `NOT EXISTS (SELECT 1 FROM ${t} WHERE key = ?3)`;
+  await env.DB.batch([
+    run(`SELECT json(CASE WHEN EXISTS (SELECT 1 FROM boxes WHERE id = ?1 AND key = ?2 AND app = 0) AND (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = 1) = ?4 AND ${none("stories")} AND ${none("boxes")} AND ${none("keys")} THEN '1' ELSE 'changed' END)`, next, Number(m.had)),
+    run("DELETE FROM uploads WHERE id IN (SELECT id FROM stories WHERE key = ?2) AND ?1 <> ''"), // (one signed with the old key could still come)
+    run("UPDATE stories SET key = ?3 WHERE key = ?2 AND ?1 <> ''", next),
+    run("DELETE FROM lent WHERE key = ?2 AND ?1 <> ''"),
+    run("INSERT INTO keys (key, blocked, trusted) SELECT ?3, COALESCE(MAX(blocked), 0), COALESCE(MAX(trusted), 0) FROM keys WHERE key = ?2 AND ?1 <> ''", next),
+    run("INSERT INTO keys (key, trusted, blocked) SELECT ?2, 0, 2 WHERE ?1 <> '' ON CONFLICT (key) DO UPDATE SET blocked = 2, trusted = 0"),
+    run("DELETE FROM boxes WHERE key = ?2 AND id <> ?1"),
+    run("INSERT INTO boxes (id, key, box, made, app) SELECT value ->> 'id', ?3, value ->> 'box', ?5 - key, 1 FROM json_each(?4) WHERE ?1 <> ?2", next, JSON.stringify(apps), Date.now()),
+    run("UPDATE boxes SET key = ?3, box = ?4, name = ?5 WHERE id = ?1 AND key = ?2", next, m.box, m.name)]).catch((e) => { if (/malformed JSON/i.test(e.message)) refuse(409, "Your passkeys or the keys of your apps changed meanwhile. Press the button once more."); throw e; });
   return {};
 }
 // An author's key for another device of theirs: locked by a secret that is only in the link, which never reaches this place.
