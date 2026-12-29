@@ -403,6 +403,10 @@ body:has(>#ph)>:not(#ph) {display:none!important}
   // a phone's screen shows the player itself, and so does a frame (the home page's phone)
   if (window.top !== window || Math.min(screen.width, screen.height) < 600) return;
   window.campfirePhone = true; // (the player on this page then does nothing: web/player.html, boot)
+  // a page with its story inside (the editor's Export web page): the frame gets this page's own text, without the story, as the browser
+  // keeps a page opened from a file out of a frame that shows another file, even this one
+  const own = document.getElementById("ownStory"); let text = "";
+  if (own) { const next = own.nextSibling, at = own.parentNode; own.remove(); text = "<!DOCTYPE html>\n" + document.documentElement.outerHTML.replace(/<\/body>\s*<\/html>\s*$/, ""); at.insertBefore(own, next); }
   const el = (name, to) => { const e = document.createElement("div"); e.className = name; to.append(e); return e; };
   addEventListener("DOMContentLoaded", () => {
     const ph = el("", document.body), room = (ph.id = "ph", el("phroom", ph)), box = el("phcase", ph), back = el("phback", box), glass = el("phglass", box), front = el("phfront", box), f = document.createElement("iframe");
@@ -416,7 +420,7 @@ body:has(>#ph)>:not(#ph) {display:none!important}
     };
     // an empty style sheet for a story's own rules (skinSheet)
     window.campfireSheet = () => { const old = document.getElementById("phSheet"); if (old) old.remove(); return document.head.appendChild(Object.assign(document.createElement("style"), { id: "phSheet" })); };
-    f.title = document.title; f.allow = "autoplay; fullscreen; clipboard-write"; f.src = location.pathname + "?phone"; glass.append(f);
+    f.title = document.title; f.allow = "autoplay; fullscreen; clipboard-write"; if (own) f.srcdoc = text + "<script>" + [...document.scripts].pop().textContent + "<\/script><\/body><\/html>"; else f.src = location.pathname + "?phone"; glass.append(f);
     f.addEventListener("load", () => {
       f.contentWindow.focus(); const t = f.contentDocument.querySelector("title"), tell = () => { document.title = f.contentDocument.title; };
       if (t) new MutationObserver(tell).observe(t, { childList: true, characterData: true, subtree: true }); tell();

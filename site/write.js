@@ -328,7 +328,7 @@ const mark = (e, b, q) => { e.querySelectorAll(q).forEach((x) => x.classList.tog
 // asks first, and says what would be left leading nowhere
 let doomed = [], surely = null; // (what the question is for, if not for passages)
 function ask(ids) {
-  if (!ids.length) return; if (joining) joined(); if (ids.length >= P.length) { toast("A story needs a passage."); return; } doomed = ids; surely = null; const one = by(ids[0]), n = P.filter((p) => !ids.includes(p.id)).flatMap((p) => links(p.text)).filter((l) => ids.includes(named(l.to)?.id)).length;
+  if (!ids.length) return; if (joining) joined(); $("sureYes").textContent = "Delete"; if (ids.length >= P.length) { toast("A story needs a passage."); return; } doomed = ids; surely = null; const one = by(ids[0]), n = P.filter((p) => !ids.includes(p.id)).flatMap((p) => links(p.text)).filter((l) => ids.includes(named(l.to)?.id)).length;
   $("sureSay").textContent = ids.length === 1 ? `Delete "${one.title}"?` : `Delete ${ids.length} passages?`; $("sureMore").textContent = n ? `${n} ${n === 1 ? "choice leads" : "choices lead"} there and will need another passage.` : "No choice leads there."; $("sure").showModal(); $("sureNo").focus();
 }
 $("sureNo").onclick = () => $("sure").close(); $("sureYes").onclick = () => { $("sure").close(); const f = surely; surely = null; if (f) f(); else remove(doomed); };
@@ -503,7 +503,7 @@ const warned = () => { $("warn").hidden = !(rec && rec.dirty && Date.now() - (re
 
 /* files out: to the one chosen before, where the browser can, else as a download */
 async function saveAs(kind, name, make, anew) {
-  const type = { zip: ["application/zip", ".zip"], twee: ["text/plain", ".twee"], theme: ["application/zip", ".zip"] }[kind.split("_")[0]]; let h = !anew && rec.handles?.[kind];
+  const type = { zip: ["application/zip", ".zip"], twee: ["text/plain", ".twee"], theme: ["application/zip", ".zip"], page: ["text/html", ".html"] }[kind.split("_")[0]]; let h = !anew && rec.handles?.[kind];
   if (window.showSaveFilePicker) try {
     if (h && await h.requestPermission({ mode: "readwrite" }) !== "granted") h = null; h ||= await showSaveFilePicker({ suggestedName: name, types: [{ accept: { [type[0]]: [type[1]] } }] });
     const w = await h.createWritable(); await w.write(await make()); await w.close(); rec.handles = { ...rec.handles, [kind]: h }; toast(`Saved to ${h.name}.`); return true;
@@ -516,11 +516,23 @@ const exporting = (kind, anew) => tried(async () => {
   if (!await saveAs(kind, kind === "twee" ? file : base + ".zip", () => (kind === "twee" ? new Blob([text], { type: "text/plain" }) : packed(folder.map((f) => ({ ...f, name: base + "/" + f.name })))), anew)) return;
   if (kind === "zip") { rec.file = file; rec.out = Date.now(); rec.dirty = 0; } rec.sum = ""; if (stored || kind === "zip") { await save(); if (!stored && !readOnly) await touched().then(() => { rec.dirty = 0; rec.sum = ""; return save(); }); } warned();
 });
+// one web page with the player, the story and its files in it (page.html, made by scripts/site.js)
+async function asPage(zip, title) {
+  const r = await fetch("page.html", { cache: "no-cache" }); if (!r.ok) throw new Error("The player couldn't be fetched. Check your connection, then export once more.");
+  const [top, rest] = (await r.text()).replace("{{ID}}", () => esc(D.data.ifid)).split("{{STORY}}").map((x) => x.replaceAll("{{TITLE}}", () => esc(title))), parts = [], step = 3 << 20; // (in parts: one text of it all could be too long for the browser)
+  for (let at = 0; at < zip.size; at += step) parts.push(await new Promise((done, bad) => { const f = new FileReader(); f.onload = () => done(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = () => bad(f.error); f.readAsDataURL(zip.slice(at, at + step)); }));
+  return new Blob([top, ...parts, rest], { type: "text/html" });
+}
+const pageSize = () => 9e5 + weight() * 4 / 3; // (the player, and the files as text)
+const exportPage = (anew) => {
+  const go = () => tried(async () => { const text = whole(), file = rec.out || rec.web ? rec.file : naming(), folder = await shelf.folder({ ...rec, text, file, others: othersOf(file) }, media); await saveAs("page", plainName(D.title) + ".html", async () => asPage(await packed(folder), D.title), anew); });
+  if (pageSize() > 3e8) toast("Its pictures, sounds and videos are too much for one page. Publish the story, or export the project."); else if (pageSize() > 2e7) sure(`Export a page of about ${big(pageSize())}?`, "It has to load as a whole before the story starts, and a phone can run out of memory. A published story fetches each video when it is needed.", go, "Export"); else go();
+};
 async function bring(file) { if (/\.(?:json|json\.txt)$/i.test(file.name)) { await addJots([file]); return; } if (/\.zip$/i.test(file.name)) { const [r, m] = await takeZip(file); await load(r, m, true); } else if (/\.(?:twee|tw)$/i.test(file.name)) await load(record(await file.text(), file.name.replace(/\.tw$/i, ".twee")), new Map(), true); else throw new Error("The editor opens project zips and .twee files."); rec.dirty = 0; rec.text = ""; await save(); rec.dirty = 0; rec.sum = ""; await save(); }
 
 const choosing = (accept, many) => new Promise((done) => { const f = $("pickFile"); f.value = ""; f.accept = accept; f.multiple = !!many; f.onchange = () => done([...f.files]); f.oncancel = () => done([]); f.click(); });
-$("bStory").onclick = () => { const m = $("menu"); m.hidden = !m.hidden; $("bStory").setAttribute("aria-expanded", !m.hidden); const more = (k) => (rec.handles?.[k] ? `<button data-t="${k}2">… to another file</button>` : ""); m.innerHTML = `<button data-t="about">Title, writer and language …</button><button data-t="langs">Translations …</button><button data-t="jots">Test notes${rec.notes?.length ? ` (${rec.notes.length})` : ""} …</button><hr><button data-t="new">New story</button><button data-t="base">New story from the example</button><button data-t="open">My stories …</button>${AT ? `<button data-t="out">Open a published story …</button>` : ""}<hr><button data-t="in">Import a project or Twee file …</button><button data-t="zip">Export the project (zip) …</button>${more("zip")}<button data-t="twee">Export Twee …</button>${more("twee")}<p class="note">Project files are not saved in the cloud unless published.</p><hr><button data-t="app">Make an Android app …</button>`; };
-$("menu").onclick = (e) => { const t = e.target.closest("button")?.dataset.t; if (!t) return; $("menu").hidden = true; ({ about: aboutPanel, langs: langsPanel, jots: jotsPanel, new: () => tried(async () => { await load(...blank(), true); toast("A new story. Change it, and it is saved."); }), base: () => tried(async () => { await load(...await starter(), true); }), open: () => tried(stories), out: () => tried(published), in: () => tried(async () => { const [f] = await choosing(".zip,.twee,.tw"); if (f) await bring(f); }), zip: () => exporting("zip"), zip2: () => exporting("zip", true), twee: () => exporting("twee"), twee2: () => exporting("twee", true), app: () => handOver("app") })[t](); };
+$("bStory").onclick = () => { const m = $("menu"); m.hidden = !m.hidden; $("bStory").setAttribute("aria-expanded", !m.hidden); const more = (k) => (rec.handles?.[k] ? `<button data-t="${k}2">… to another file</button>` : ""); m.innerHTML = `<button data-t="about">Title, writer and language …</button><button data-t="langs">Translations …</button><button data-t="jots">Test notes${rec.notes?.length ? ` (${rec.notes.length})` : ""} …</button><hr><button data-t="new">New story</button><button data-t="base">New story from the example</button><button data-t="open">My stories …</button>${AT ? `<button data-t="out">Open a published story …</button>` : ""}<hr><button data-t="in">Import a project or Twee file …</button><button data-t="zip">Export the project (zip) …</button>${more("zip")}<button data-t="twee">Export Twee …</button>${more("twee")}<button data-t="page">Export web page (${big(pageSize())}) …</button>${more("page")}<p class="note">Project files are not saved in the cloud unless published.</p><hr><button data-t="app">Make an Android app …</button>`; };
+$("menu").onclick = (e) => { const t = e.target.closest("button")?.dataset.t; if (!t) return; $("menu").hidden = true; ({ about: aboutPanel, langs: langsPanel, jots: jotsPanel, new: () => tried(async () => { await load(...blank(), true); toast("A new story. Change it, and it is saved."); }), base: () => tried(async () => { await load(...await starter(), true); }), open: () => tried(stories), out: () => tried(published), in: () => tried(async () => { const [f] = await choosing(".zip,.twee,.tw"); if (f) await bring(f); }), zip: () => exporting("zip"), zip2: () => exporting("zip", true), twee: () => exporting("twee"), twee2: () => exporting("twee", true), page: () => exportPage(), page2: () => exportPage(true), app: () => handOver("app") })[t](); };
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu,#bStory")) $("menu").hidden = true; });
 async function stories() {
   await flush(); const all = await shelf.list(), when = (t) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -539,7 +551,7 @@ async function published(key) {
   $("outCopy").onclick = () => { const m = /([A-Za-z0-9-]{1,80})\/?(?:play\/?)?(?:[?#].*)?$/.exec($("outLink").value.trim()), mine = m && all.find(([x]) => x.id === m[1]); if (!m) toast("Paste the story's link."); else if (mine) go(...mine); else go({ id: m[1], title: "" }); };
 }
 // the same question for anything that can't be undone
-const sure = (title, more, yes) => { doomed = []; $("sureSay").textContent = title; $("sureMore").textContent = more; $("sure").showModal(); $("sureNo").focus(); surely = yes; };
+const sure = (title, more, yes, word = "Delete") => { doomed = []; $("sureYes").textContent = word; $("sureSay").textContent = title; $("sureMore").textContent = more; $("sure").showModal(); $("sureNo").focus(); surely = yes; };
 const LANGS = "en de es fr it pt nl pl sv da nb fi cs hu ro tr ru uk el ar he hi id vi th ja ko zh".split(" "), GENRE = typeof library === "undefined" ? null : library.GENRES;
 const passageOf = (t) => D.rest.find((q) => q.title === t), putRest = (t, text) => { const q = passageOf(t); if (!text.trim()) D.rest = D.rest.filter((x) => x !== q); else if (q) q.text = text; else D.rest.push({ title: t, tags: [], meta: {}, text }); };
 function aboutPanel() {

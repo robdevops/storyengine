@@ -14130,7 +14130,9 @@ const chimes = () => prefs.sound && chimeOn();
 // The player as a browser's app, with its service worker (web/sw.js): switched off for now
 const PWA = false;
 // (Chrome on Android, and the browsers made from it, show a page's notifications only through a service worker)
-const canNotify = () => 'Notification' in window && (PWA || !/Android.*Chrome/.test(navigator.userAgent));
+const ownPage = (() => { let z = document.getElementById("ownStory"); try { z ||= window.parent !== window && window.parent.campfireLook ? window.parent.document.getElementById("ownStory") : null; } catch (e) { /* another site's page around this one */ } return z; })(); // the story inside this page (the editor's Export web page), or in the page of the phone around it
+// (a page opened from a file can't keep the permission)
+const canNotify = () => 'Notification' in window && !(ownPage && window.origin === "null") && (PWA || !/Android.*Chrome/.test(navigator.userAgent));
 // whether they are on and the browser lets this page show them, for the player's own switch
 const notifyOn = () => notifyMode() !== 'off' && (!!APP || (canNotify() && Notification.permission === 'granted'));
 // Notifications are on from the start, so the browser is asked at the first tap in a story, as the app asks Android (mobile/app.js).
@@ -22669,7 +22671,7 @@ async function startChat(files, stored) {
   const text = []; for (const [n, f] of files) if (n.startsWith("cst/") && !n.startsWith("cst/media/")) text.push({ name: n.slice(4), text: await f.blob.text() });
   const { stories, notes } = CHATS.stories(text), s = stories[0]; if (!s) throw new Error("There is no chat story in these files.");
   let title = s.title; try { title = s.langs[0].make().title || title; } catch (e) { /* told below */ }
-  const id = G.tw ? G.tw.id : "chat:" + fnv(s.id + "\0" + title).toString(36) + (G.place ? "@" + G.place : "");
+  const id = G.tw ? G.tw.id : "chat:" + fnv(s.id + "\0" + title).toString(36) + (G.place ? "@" + G.place : ownPage ? "@" + ownPage.dataset.id : ""); // (many pages can share an address: a game site's, or that of all files)
   let v = s.langs.find((l) => l.code === (prefs.lang[id] || "-"));
   if (!v && s.langs.length > 1) {
     const mine = (navigator.languages || [navigator.language || "en"]).map((l) => CHATS.langCode(String(l)) || CHATS.langCode(String(l).split("-")[0]));
@@ -23405,6 +23407,12 @@ async function openLink(id) {
     throw new Error($("#startMsg").textContent || "The story couldn't be opened.");
   } catch (e) { startMsg(""); toast(e.message || String(e), true); return false; }
 }
+// The zip in a page, as base64: read in parts, which takes less memory.
+function unpackOwn(z) {
+  const text = z.textContent.trim(), parts = [], step = 1 << 20; // (a multiple of 4)
+  for (let at = 0; at < text.length; at += step) { const raw = atob(text.slice(at, at + step)), a = new Uint8Array(raw.length); for (let j = 0; j < raw.length; j++) a[j] = raw.charCodeAt(j); parts.push(a); }
+  return new Blob(parts);
+}
 async function boot() { await bootStory(); tabSeen(); if (APP) { APP.opened(gameGo); APP.linked(openLink); } } // (a tap that started the app waits for the story)
 async function bootStory() {
   // (reloaded with a screen of the app's open: back past the history entry its opening added)
@@ -23419,8 +23427,8 @@ async function bootStory() {
 /* [STORY-ONLY
   if (window.campfirePhone) return; // (this page is the phone around the player: web/phone.html)
   const tw = document.querySelector("tw-storydata"); if (tw) return twineBoot(tw);
-  // a story.zip beside this page: that story, and then no other
-  const own = /^http/.test(location.protocol) ? await fetch("story.zip").then((x) => (x.ok ? x.blob() : null)).catch(() => null) : null;
+  // the story inside this page, or a story.zip beside it: that story, and then no other
+  const own = ownPage ? unpackOwn(ownPage) : /^http/.test(location.protocol) ? await fetch("story.zip").then((x) => (x.ok ? x.blob() : null)).catch(() => null) : null;
   if (own && own.size > 4 && String.fromCharCode(...await readBytes(own, 0, 2)) === "PK") { // (a host can answer with a page of its own)
     // in the stories library (library/worker.js) many stories share an address: each keeps its own place
     const lib = document.querySelector('meta[name="campfire-story"]'); if (lib) G.place = lib.content;

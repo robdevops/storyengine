@@ -22,6 +22,11 @@ yours is done, or read on to write it with another program.
   is gone. Published again, it keeps its link.
 - *Import* also takes a `.twee` file, from Twine or a text editor, and
   *Export Twee* gives one back. Twine shows the passages where you left them.
+- *Export web page* gives one `.html` file with the player, the story and its
+  pictures and sounds in it. It opens with a double click, without a connection,
+  and works on any web host or game site. The menu shows its size. With a lot
+  of video, publish the story instead: a page has to load as a whole before the
+  story starts.
 - *Translations* in the menu puts the story into other languages: the
   original above, a box below for each message, choice and name, and the
   preview in that language. Change the story later, and only the lines that

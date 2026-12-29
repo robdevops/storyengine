@@ -106,6 +106,12 @@ place, and stores nothing. The publish page and the app builder read a story
 from the same shelf when their address ends in `#story=ID`, and write its web
 address and keys back there.
 
+`write/page.html` is the player that *Export web page* puts a story in
+(`single` in `site.js`, `asPage` in `write.js`): a zip of the story as base64,
+in the script element `ownStory`. On a wide screen the phone around the player
+gives its frame the page's own text, as the browser keeps a page opened from a file
+out of a frame that shows another file.
+
 *Test mode*, in the player's settings for a chat story, is how its test
 readers tell the author what they think: `csNote` in `player.html` keeps
 their notes in the browser and exports them as a `.json` file, and

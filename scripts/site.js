@@ -8,7 +8,8 @@
    starter/       the same, on the starter story (starter/story.zip, also the download)
    example/       the same, on the Between floors story
    app/           the app builder: a story in, an Android app out, made from BASE.apk (mobile/base.sh)
-   write/         the story editor: site/write.html, and play.html, the player as its live preview
+   write/         the story editor: site/write.html, and play.html, the player as its live preview,
+                  and page.html, the player that Export web page puts a story in
    reader.html    the player without its screens, which reads and checks a story for the app builder and publish/
    publish/, stories/, admin/, 404.html
                   the stories library's pages, only when LIBRARY says where it runs: LIBRARY=https://stories.campfires.ink
@@ -98,6 +99,15 @@ window.playStory = async (list, how) => {
 </script>`);
 }
 
+// The page the editor puts a story in, for one file that plays by itself: site/write.js (asPage) fills in its title and its story.
+function single(player) {
+  let s = player.replace(/\n<meta (?:property="og:image|name="twitter:card|name="robots)[^\n]*/g, "");
+  const swap = (from, to) => { if (s.split(from).length !== 2) throw new Error("the player has not one " + from); s = s.replace(from, () => to); }, og = (t) => `<meta property="og:title" content="${t}">`;
+  swap("<title>campfire engine</title>", "<title>{{TITLE}}</title>"); swap(og("campfire engine"), og("{{TITLE}}"));
+  swap("\n<body>\n", '\n<body>\n<script type="text/plain" id="ownStory" data-id="{{ID}}">{{STORY}}</script>\n');
+  return s;
+}
+
 // A page that can run its own code only, and send to nowhere but this site and the library: for the pages where an author
 // chooses a key file, the reader inside them, and those that show what others wrote. (GitHub Pages sends no headers.)
 function lock(html, library) {
@@ -118,7 +128,7 @@ function build(out, base, library) {
   const page = (html) => html.replace(/<!-- library -->([^]*?)<!-- \/library -->/g, library ? "$1" : "").replace(/<!-- alone -->([^]*?)<!-- \/alone -->/g, library ? "" : "$1").replaceAll("LIBRARY", () => library || "").replace("<!-- icon -->", () => icon[0]).replace("<!-- flame -->", () => flame);
   put("index.html", page(home));
   put("app/index.html", lock(page(read("site/app.html")), library));
-  put("write/index.html", lock(page(read("site/write.html")), library)); put("write/play.html", lock(preview(player), library));
+  put("write/index.html", lock(page(read("site/write.html")), library)); put("write/play.html", lock(preview(player), library)); put("write/page.html", inPhone(single(player)));
   if (library) for (const [name, from] of [["publish/index.html", "publish.html"], ["stories/index.html", "stories.html"], ["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
   for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js"] : [])]) put(f, read("site/" + f));
   if (library) put(".well-known/assetlinks.json", read("site/assetlinks.json")); // (with it, Android opens the links in the campfire engine app)

@@ -147,3 +147,34 @@ func TestWriteNotes(t *testing.T) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }
+
+// Export web page: one file with the player, the story and its picture,
+// which plays on a page with nothing beside it, on a wide screen in a phone.
+func TestWritePageExport(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 20)); } };
+  await until(() => run.at); let file = null; window.showSaveFilePicker = undefined; URL.createObjectURL = (f) => { file = f; return "#"; }; const all = media;
+  await load(...blank(), true); const p = by(start); D.title = "A <b> & {{ID}}"; p.text = "[chat Alice]\nAlice: [picture alice.png: Me]\nAlice: Hello, \"Bob\".\n[[Hi]]"; await keepFile("alice.png", all.get("base-camp.png")); draw(); await save();
+  $("bStory").click(); $("menu").querySelector("[data-t=page]").click(); await until(() => file); const text = await file.text(), got = [text.includes("{{STORY}}"), text.includes("og.png")];
+  const z = new DOMParser().parseFromString(text, "text/html"); got.push(z.title, z.getElementById("ownStory").dataset.id === D.data.ifid); const b = Uint8Array.from(atob(z.getElementById("ownStory").textContent), (c) => c.charCodeAt(0)), [r, m] = await takeZip(new File([b], "a.zip"));
+  got.push(r.text === whole(), [...m.keys()].join());
+  // over the size a phone can hold it asks first; far over it, it refuses
+  file = null; const size = (n) => { media.set("big.mp4", { size: n }); exportPage(); }; size(2e7); got.push($("sure").open, $("sureYes").textContent); $("sure").close(); size(9e8); got.push($("sure").open, $("toast").textContent.includes("too much for one page"), file); media.delete("big.mp4");
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "write", script, &got)
+	if want := []any{false, false, "A <b> & {{ID}}", true, true, "alice.png", true, "Export", false, true, nil}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+}

@@ -751,3 +751,17 @@ PANEL.close(); row("Test mode"); PANEL.close(); tap("night"); out.push(all("[dat
 		t.Errorf("\n got %v\nwant %v", got, want)
 	}
 }
+
+// The story inside a page (the editor's Export web page) is read in parts,
+// and comes out as it went in.
+func TestWebOwnPage(t *testing.T) {
+	const script = `
+const out = [], z = document.body.appendChild(Object.assign(document.createElement("script"), { type: "text/plain", id: "ownStory" })), raw = new Uint8Array(3000000).map((_, k) => k * 7);
+let s = ""; for (let at = 0; at < raw.length; at += 3e4) s += btoa(String.fromCharCode(...raw.subarray(at, at + 3e4))); z.textContent = "\n" + s + "\n";
+const back = new Uint8Array(await unpackOwn(z).arrayBuffer()); out.push(back.length === raw.length && back.every((x, k) => x === raw[k])); return out;`
+	var got []any
+	webPage(t, "", script, &got)
+	if want := []any{true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
