@@ -90,7 +90,7 @@ has neither our app's id nor our key. The `nightly` workflow puts it on the site
   message, once, and then no more until the app has been opened again, but for
   the reminders the story or game has of its own (of a waiting question, or
   after an ending). There is never more than one: each takes the place of the
-  one before. Stories in *My library* that aren't open count too. A tap opens
+  one before. Only the story viewed last sends any. A tap opens
   the story and its chat. They are on
   until turned off, in the settings panel or the player's menu, and make no
   sound until *Message sounds* is turned on there (a story with a `message

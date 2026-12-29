@@ -211,6 +211,9 @@ function fly(p, [x, y, w, h], spot, el) {
 }
 const LEFT = 0, RIGHT = 1, GAP = 14, LEAST = 300, EASY = 360;
 let row = []; // the open windows from left to right
+// The places windows can have, side by side, are numbered from the left, as many as fit (most). The windows share the width evenly, until one is
+// dragged to a place that would leave them uneven: then each stays where it is put (loose: how many places there were then; 0: evenly)
+let loose = 0; const evenly = (w, i, n, max) => (n > 1 ? i * (max - 1) / (n - 1) : w.side === LEFT ? 0 : max - 1);
 let wins = [], tray = [], trayed = ""; // open windows, the oldest first; passages in the task bar
 const map = $("map"), win = (n) => wins.find((w) => w.id === n), frameOf = (w) => [w.el.offsetLeft, w.el.offsetTop, w.el.offsetWidth, w.el.offsetHeight];
 const spotOf = (p) => { const b = box(p); return [view.x + b.x * view.z, view.y + b.y * view.z, b.w * view.z, b.h * view.z]; };
@@ -221,7 +224,9 @@ const room = () => map.clientWidth - (!$("side").hidden && map.clientWidth > 700
 function gap() { const f = wins.map(frameOf).sort((a, b) => a[0] - b[0]); let at = 0, best = [0, 0]; for (const [x, , w] of [...f, [room(), 0, 0]]) { if (x - at > best[1] - best[0]) best = [at, x]; at = x + w; } return best[1] - best[0] > 150 ? (best[0] + best[1]) / 2 : room() / 2; }
 function layout() {
   if (!map.clientWidth) return; const max = most(), R = room(); while (wins.length > max) lower(wins[0].id); row = row.filter((w) => wins.includes(w));
-  const n = row.length, wide = Math.min(430, (R - GAP * (n + 1)) / n); row.forEach((w, i) => { if (n > 1) w.side = i / (n - 1) < .5 ? LEFT : RIGHT; w.el.style.width = wide + "px"; w.el.style.left = (n > 1 ? GAP + i * (R - 2 * GAP - wide) / (n - 1) : w.side === LEFT ? GAP : R - GAP - wide) + "px"; w.placed = true; });
+  const n = row.length, last = max - 1; if (loose !== max || n === max) loose = 0; if (!loose) row.forEach((w, i) => { w.at = evenly(w, i, n, max); });
+  const near = Math.min(last, ...row.slice(1).map((w, i) => w.at - row[i].at)), wide = Math.min(430, n > 1 ? (near * (R - 2 * GAP) - GAP * last) / (last + near) : R - 2 * GAP); // (near: how close the two closest are)
+  row.forEach((w) => { if (last) w.side = w.at < last / 2 ? LEFT : RIGHT; w.el.style.width = wide + "px"; w.el.style.left = (last ? GAP + w.at * (R - 2 * GAP - wide) / last : w.side === LEFT ? GAP : R - GAP - wide) + "px"; w.placed = true; });
 }
 // a window has come or gone, so the others share the width anew. They are in their new places at once; only their pictures slide, which costs no layout
 function settle(but) {
@@ -229,16 +234,18 @@ function settle(but) {
   for (const [w, x, , wide] of was) { if (!wins.includes(w)) continue; const [nx, , nw] = frameOf(w), a = x - nx, b = x + wide - nx - nw; if (a * b > 0) slide(w, Math.abs(a) < Math.abs(b) ? a : b); }
 }
 const slide = (w, dx, dy = 0) => { if ((dx || dy) && !matchMedia("(prefers-reduced-motion:reduce)").matches) w.el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.2,.8,.3,1)" }); };
-// a window dragged by its title or its toolbar: the one whose place it is over changes places with it. They stay tiled: let go, and it slides into its place
+// a window dragged by its title or its toolbar: let go, it slides into the place nearest to it. If a window has that place, the two change places
 let dragged = false;
 function dragging(e, n) {
   let d = null; const grip = (on) => on === e || on.matches(".head,.top,.name"), name = e.querySelector(".name");
   name.addEventListener("mousedown", (m) => { if (name !== document.activeElement && most() > 1) m.preventDefault(); });
   name.addEventListener("click", () => { if (!dragged && name !== document.activeElement) { name.focus(); name.setSelectionRange(name.value.length, name.value.length); } });
-  e.addEventListener("pointerdown", (m) => { if (m.button || !m.isPrimary || most() < 2 || !grip(m.target) || m.target === document.activeElement) return; d = { x: m.clientX, y: m.clientY, left: e.offsetLeft, row: [...row], on: false }; });
+  e.addEventListener("pointerdown", (m) => { if (m.button || !m.isPrimary || most() < 2 || !grip(m.target) || m.target === document.activeElement) return; d = { x: m.clientX, y: m.clientY, left: e.offsetLeft, wide: e.offsetWidth, row: row.map((w) => [w, Math.round(w.at)]), on: false }; });
   e.addEventListener("pointermove", (m) => { if (!d) return; const dx = m.clientX - d.x, dy = m.clientY - d.y; if (!d.on) { if (Math.hypot(dx, dy) < 6) return; d.on = true; e.setPointerCapture(m.pointerId); e.classList.add("held"); }
-    const w = win(n), at = (m.clientX - map.getBoundingClientRect().left) / room(), many = row.length, to = Math.max(0, Math.min(Math.max(many, 2) - 1, Math.floor(at * Math.max(many, 2)))), now = many > 1 ? row.indexOf(w) : w.side;
-    if (to !== now) { const was = row.map((q) => [q, q.el.offsetLeft]); if (many < 2) w.side = to; else { row = d.row.filter((q) => wins.includes(q)); /* (as they stood at the start, so one it only passed over goes back) */ const from = row.indexOf(w); [row[from], row[to]] = [row[to], w]; } layout(); for (const [q, x] of was) if (q !== w) slide(q, x - q.el.offsetLeft); }
+    const w = win(n), max = most(), to = Math.max(0, Math.min(max - 1, Math.round((d.left + dx - GAP) / (room() - 2 * GAP - d.wide) * (max - 1))));
+    if (to !== d.to) { const was = row.map((q) => [q, q.el.offsetLeft]), from = (d.row.find(([q]) => q === w) || [0, to])[1]; d.to = to; // (the others as they stood at the start, so one it only passed over goes back)
+      for (const [q, at] of d.row) q.at = q === w ? to : at === to ? from : at; row = d.row.map(([q]) => q).filter((q) => wins.includes(q)).sort((a, b) => a.at - b.at); if (row.length < 2) w.side = to < (max - 1) / 2 ? LEFT : RIGHT;
+      loose = row.every((q, i) => q.at === Math.round(evenly(q, i, row.length, max))) ? 0 : max; layout(); for (const [q, x] of was) if (q !== w) slide(q, x - q.el.offsetLeft); }
     d.dx = d.left + dx - e.offsetLeft; d.dy = dy; e.style.transform = `translate(${d.dx}px,${dy}px)`; });
   const drop = () => { if (!d) return; const was = d; d = null; if (!was.on) return; e.style.transform = ""; e.classList.remove("held"); const w = win(n); if (w) slide(w, was.dx, was.dy); dragged = true; setTimeout(() => { dragged = false; }); };
   e.addEventListener("pointerup", drop); e.addEventListener("pointercancel", drop);
@@ -254,9 +261,10 @@ function sync() {
 function use(n) { if (open === n && sel.size === 1 && sel.has(n)) return; open = n; sel = new Set([n]); draw(); }
 function openIt(n) {
   if (map.clientWidth < 700) $("side").hidden = true; if (win(n)) { use(n); return; } const p = by(n), from = chipOf(n) || spotOf(p), max = most(), near = view.x + box(p).cx * view.z < room() / 2 ? LEFT : RIGHT; tray = tray.filter((id) => id !== n);
-  while (wins.length > max) lower(wins[0].id); row = row.filter((w) => wins.includes(w)); const full = wins.length === max ? row.indexOf(wins[0]) : -1; if (full >= 0) lower(wins[0].id);
+  while (wins.length > max) lower(wins[0].id); row = row.filter((w) => wins.includes(w)); if (!row.length) loose = 0; const full = wins.length === max ? row.indexOf(wins[0]) : -1; if (full >= 0) lower(wins[0].id);
   // by itself: the side nearer to its card; the second: the other side; more: between them, nearest to the card; no room: the oldest one's place
-  const w = make(p), many = row.length; w.side = full < 0 && many === 1 ? (row[0].side === LEFT ? RIGHT : LEFT) : near; if (full >= 0) row[full] = w; else if (many === 1) w.side === LEFT ? row.unshift(w) : row.push(w); else row.splice(many ? Math.max(1, Math.min(many - 1, Math.round((view.x + box(p).cx * view.z) / room() * many))) : 0, 0, w);
+  const w = make(p), many = row.length; w.side = full < 0 && many === 1 ? (row[0].side === LEFT ? RIGHT : LEFT) : near; if (loose === max && many < max) { const at = (view.x + box(p).cx * view.z) / room() * (max - 1), open = [...Array(max).keys()].filter((i) => !row.some((q) => q.at === i)); w.at = open.sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0]; row.push(w); row.sort((a, b) => a.at - b.at); }
+  else if (full >= 0) row[full] = w; else if (many === 1) w.side === LEFT ? row.unshift(w) : row.push(w); else row.splice(many ? Math.max(1, Math.min(many - 1, Math.round((view.x + box(p).cx * view.z) / room() * many))) : 0, 0, w);
   wins.push(w); open = n; sel = new Set([n]); draw(); settle(w); place(); fly(p, frameOf(w), from, w.el);
 }
 // takes a window off the map: into its card, or into the task bar

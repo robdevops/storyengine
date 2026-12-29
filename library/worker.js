@@ -27,7 +27,7 @@ import OPEN from "./out/open.bin";
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
 const LIMITS = { publish: 10, author: 100, report: 10, push: 500, search: 1000, passkey: 100 }, EVERYONE = 100; // a day: from one address, and stories published in all
 const PICTURES = 3e8; // all covers, in the database
-const PASSKEYS = 10; // that one key can have
+const PASSKEYS = 10, APPS = 100; // that one key can have
 const PAGE = 60; // stories that the list gives at a time
 const HIDE = 3; // reports that hide a story the owner hasn't approved
 const REASONS = { copied: "It copies someone else's work", harm: "It is hateful, or harms someone", adult: "It is sexual or very violent, and not marked as adult", person: "It is about a real person", other: "Something else" };
@@ -60,7 +60,7 @@ async function freeId(title, taken) {
 const SAFE = { "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "x-frame-options": "DENY", "cross-origin-opener-policy": "same-origin", "strict-transport-security": "max-age=31536000" };
 const PLAIN = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 // the player can run its own code only, and reach nothing but this address
-const PLAYER = `default-src 'none'; script-src ${HASHES}; style-src 'unsafe-inline' blob:; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-src 'self'; frame-ancestors 'self'`;
+const player = (env) => `default-src 'none'; script-src ${HASHES}; style-src 'unsafe-inline' blob:; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-src 'self' ${env.SITE}; frame-ancestors 'self'`; // (the site's: site/keep.html)
 
 function page(status, title, body) {
   return new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
@@ -240,6 +240,7 @@ async function author(req, env) {
   await countAddress(req, env, "author", LIMITS.author);
   if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
   if (m.do === "lock") return lock(env, m, key);
+  if (m.do === "apps") return { boxes: (await env.DB.prepare("SELECT box FROM boxes WHERE key = ? AND app = 1 ORDER BY made DESC").bind(key).all()).results.map((x) => x.box) };
   if (!["edit", "delete"].includes(m.do)) refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
   if (!s || s.key !== key || s.status === "deleted") refuse(403, "This key has no such story.");
@@ -392,10 +393,10 @@ async function read(req, env, ctx, url) {
   if (!url.pathname.endsWith("/")) return Response.redirect(`${url.origin}${url.pathname}/${url.search}`, 301);
   if (!what) return landing(req, env, url, s, id);
   const t = esc(s.title), about = esc(s.about || `A chat story by ${s.author}`), tag = (k, v) => `<meta property="og:${k}" content="${v}">\n`;
-  const head = `${BEFORE}<title>${t}</title>\n<meta name="description" content="${about}">\n<meta name="campfire-story" content="${id}">\n${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${esc(url.origin)}/${id}/cover` : `${esc(env.SITE)}/og.png`)}<meta name="twitter:card" content="summary">\n`;
+  const head = `${BEFORE}<title>${t}</title>\n<meta name="description" content="${about}">\n<meta name="campfire-story" content="${id}">\n${till ? "" : `<meta name="campfire-site" content="${esc(env.SITE)}">\n`}${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${esc(url.origin)}/${id}/cover` : `${esc(env.SITE)}/og.png`)}<meta name="twitter:card" content="summary">\n`;
   const { readable, writable } = new TransformStream();
   ctx.waitUntil((async () => { const w = writable.getWriter(); await w.write(enc.encode(head)); await w.write(new Uint8Array(REST)); await w.close(); })().catch(() => {})); // (a reader can leave before the end)
-  return new Response(readable, { headers: { ...SAFE, "x-frame-options": "SAMEORIGIN", "content-type": "text/html; charset=utf-8", "content-security-policy": PLAYER, "cache-control": "private, max-age=60" } });
+  return new Response(readable, { headers: { ...SAFE, "x-frame-options": "SAMEORIGIN", "content-type": "text/html; charset=utf-8", "content-security-policy": player(env), "cache-control": "private, max-age=60" } });
 }
 
 // Notifications while the player is closed. A phone's browser gives an address to push to; it is kept here with the times
@@ -442,19 +443,21 @@ export class Bell {
 }
 
 // An author's key, locked by their passkey (site/passkey.js). It is kept as it is: only that passkey opens it. An id is
-// never another key's, and whoever knows it has the passkey, or had it.
+// never another key's, and whoever knows it has the passkey, or had it. The keys of the author's Android apps (m.app) are
+// kept beside it, locked by the author's own key, which alone can ask for them (author).
 async function lock(env, m, key) {
   if (!/^[0-9a-f]{64}$/.test(m.id) || typeof m.box !== "string" || m.box.length > 2e4 || !/^[\w+/=]{16}\.[\w+/=]+$/.test(m.box)) refuse(400, "This request is damaged.");
+  const app = m.app === true ? 1 : 0, most = app ? APPS : PASSKEYS;
   await count(env, "all", "lock", 2 * EVERYONE);
-  const r = await env.DB.prepare("INSERT INTO boxes SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND id <> ?1) < ?5 ON CONFLICT (id) DO UPDATE SET box = ?3 WHERE key = ?2").bind(m.id, key, m.box, Date.now(), PASSKEYS).run();
-  if (!r.meta.changes) refuse(409, `This key has ${PASSKEYS} passkeys already. Use one of them, or the key file.`);
+  const r = await env.DB.prepare("INSERT INTO boxes SELECT ?1, ?2, ?3, ?4, ?6 WHERE (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = ?6 AND id <> ?1) < ?5 ON CONFLICT (id) DO UPDATE SET box = ?3, made = ?4 WHERE key = ?2 AND app = ?6").bind(m.id, key, m.box, Date.now(), most, app).run();
+  if (!r.meta.changes) refuse(409, app ? `The keys of ${APPS} apps are kept already. Keep this one as a file.` : `This key has ${PASSKEYS} passkeys already. Use one of them, or the key file.`);
   return {};
 }
 async function unlock(req, env) {
   let id; try { ({ id } = JSON.parse(await body(req, 1000))); } catch (e) { if (e instanceof Refused) throw e; }
   if (typeof id !== "string" || !/^[0-9a-f]{64}$/.test(id)) refuse(400, "This request is damaged.");
   await countAddress(req, env, "passkey", LIMITS.passkey);
-  return (await env.DB.prepare("SELECT box FROM boxes WHERE id = ?").bind(id).first()) || refuse(404, "This passkey opens no key here. Pick a different one, or use your key file.");
+  return (await env.DB.prepare("SELECT box FROM boxes WHERE id = ? AND app = 0").bind(id).first()) || refuse(404, "This passkey opens no key here. Pick a different one, or use your key file.");
 }
 
 const API = { "/api/passkey": ["POST", unlock], "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };

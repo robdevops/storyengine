@@ -416,4 +416,9 @@ test("a key locked by a passkey", async (t) => {
   await assert.rejects(library.call(AT, "author", alice, { do: "lock", id: "cd".repeat(32), box: "<b>" }), /damaged/);
   for (let n = 1; n < 10; n++) await library.call(AT, "author", alice, { do: "lock", id: String(n).repeat(64), box });
   await assert.rejects(library.call(AT, "author", alice, { do: "lock", id: "cd".repeat(32), box }), /passkeys already/);
+  // the keys of her apps have a place of their own, which only her key opens
+  const app = "ef".repeat(32), hers = async (who) => (await library.call(AT, "author", who, { do: "apps" })).boxes; assert.deepEqual(await hers(alice), []);
+  await library.call(AT, "author", alice, { do: "lock", app: true, id: app, box }); await library.call(AT, "author", alice, { do: "lock", app: true, id: app, box: box + "DDDD" });
+  assert.deepEqual(await hers(alice), [box + "DDDD"]); assert.deepEqual(await hers(bob), []); assert.equal((await ask(app))[0], 404);
+  await assert.rejects(library.call(AT, "author", bob, { do: "lock", app: true, id: app, box }), /kept already/); await assert.rejects(library.call(AT, "author", alice, { do: "lock", id: app, box }), /passkeys already/);
 });

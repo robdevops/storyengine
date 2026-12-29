@@ -3161,7 +3161,7 @@ async function storeFiles(files) {
 async function keepFiles(files) {
   try { await storeFiles(files); return; } catch (e) { console.warn('files:', e && e.message); }
   try { await kvSet('now', ''); } catch (e) { /* no storage at all */ }
-  if (LIB.list.some((x) => x.id !== G.gameId)) toast(chatSay('noRoom', 'There is no room to keep this story. Delete one in My library, then open it again.'));
+  if (LIB.list.some((x) => x.id !== G.gameId && !x.link)) toast(chatSay('noRoom', 'There is no room to keep this story. Delete one in My library, then open it again.'));
   else toast(chatSay('notKept', "The files could not be kept in this browser's storage; you will need to drop them again next time."), true);
 }
 const storeFile = (f) => dbRun('files', 'readwrite', (st) => { st.put(f, G.gameId + '\0' + f.name); });
@@ -22996,7 +22996,7 @@ const CSM = {
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   get testing() { return CS.testing; }, noted: (m) => CS.noted.has(csNoteKey(m)), note: csNote,
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
-  get foot() { return [...(G.tw ? G.tw.foot : []), ...(G.place ? [[word("report"), reportStory]] : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...((APP && APP.only) || G.only ? [] : [[word("other"), () => showStart()]])]; },
+  get foot() { return [...(G.tw ? G.tw.foot : []), ...(G.place ? [[word("report"), reportStory]] : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...(G.home ? [[word("other"), () => { top.location.href = G.home + "/play/#library"; }]] : (APP && APP.only) || G.only ? [] : [[word("other"), () => showStart()]])]; },
   settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: [
     CS.langs.length > 1 ? [{ label: word("language"), value: csLangName(CS.code), page: { title: word("language"), groups: () => [CS.langs.map((l) => ({ label: csLangName(l), picked: l === CS.code, pick: () => csLang(l) }))] } }] : [],
     CSM.look.own && CSM.look.own.layout ? CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } })) : [], ...csNoteRows()], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
@@ -23173,9 +23173,12 @@ function libShow() {
     li.append(go, bin); list.append(li);
   }
 }
+// What another page did to the list meanwhile, seen when this one is looked at again.
+if (!APP) for (const k of ["visibilitychange", "pageshow"]) window.addEventListener(k, async () => { if (document.hidden || libOwn() || loading) return; try { LIB.list = libSort(await kvGet("lib") || []); libShow(); } catch (e) { /* no storage */ } });
 // Opens a story of the library; true if it is open.
 async function libGo(id) {
   if (libOn() && G.gameId === id) { if (!$("#start").hidden) $("#backToGame").click(); return true; }
+  const s = LIB.list.find((x) => x.id === id); if (s && s.link) { location.href = s.link; return false; } // (played at an address of its own)
   await handleInput(id); return G.gameId === id && $("#start").hidden;
 }
 async function libDrop(s) {
@@ -23195,8 +23198,16 @@ function libLeave() {
   try { s.ahead = gameAhead().map((x) => ({ ...x, loud: chimes() })); } catch (e) { console.warn("ahead:", e); return; }
   const { id, ahead } = s; libChange((l) => l.map((x) => (x.id === id ? { ...x, ahead } : x))).catch(() => {});
 }
-// Those of the stories in the library that aren't on the screen, each naming its story (libTap).
-const libAhead = () => { const here = $("#start").hidden && libOn() ? G.gameId : ""; return libOwn() ? [] : LIB.list.flatMap((s) => (s.id === here ? [] : (s.ahead || []).filter((x) => x.at > Date.now()).map((x) => ({ ...x, chat: "story:" + s.id + "\n" + (x.chat || "") })))); };
+// Those of the story viewed last, while the library is on the screen: each names its story (libTap)..
+const libAhead = () => { const s = LIB.list[0]; return libOwn() || !s || (libOn() && $("#start").hidden) ? [] : (s.ahead || []).filter((x) => x.at > Date.now()).map((x) => ({ ...x, chat: "story:" + s.id + "\n" + (x.chat || "") })); };
+/* [STORY-ONLY
+// A story played from its link is put in the library of the player at the site, which has another address: by a page of it
+// in a hidden frame (site/keep.html). (G.home: the site's address, in the stories library only)
+function libLink() {
+  if (!G.home) return; const f = el("iframe"); f.hidden = true; f.src = G.home + "/play/keep.html";
+  f.onload = () => f.contentWindow.postMessage({ story: G.place, title: libTitle() }, G.home); document.body.append(f);
+}
+STORY-ONLY] */
 // A notification tapped in the app: its story, then its chat.
 async function libTap(chat) {
   const m = /^story:([^\n]*)\n([^]*)$/.exec(chat || ""); if (!m) return gameGo(chat);
@@ -23545,13 +23556,15 @@ async function bootStory() {
   if (own && own.size > 4 && String.fromCharCode(...await readBytes(own, 0, 2)) === "PK") { // (a host can answer with a page of its own)
     // in the stories library (library/worker.js) many stories share an address: each keeps its own place
     const lib = document.querySelector('meta[name="campfire-story"]'); if (lib) G.place = lib.content;
-    try { G.only = true; const files = await chatGather([{ file: new File([own], "story.zip") }], () => {}); if (!files) throw new Error("There is no chat story in story.zip."); await startGame(files, true); }
+    const home = document.querySelector('meta[name="campfire-site"]'); if (home) G.home = home.content;
+    try { G.only = true; const files = await chatGather([{ file: new File([own], "story.zip") }], () => {}); if (!files) throw new Error("There is no chat story in story.zip."); await startGame(files, true); libLink(); }
     catch (e) { showStart(e.message, true); }
     return;
   }
 STORY-ONLY] */
   keepPage();
   try { LIB.list = libSort(await kvGet('lib') || []); } catch (e) { /* no storage */ }
+  if (location.hash === "#library") { history.replaceState(null, "", location.pathname + location.search); showStart(""); return; } // (from a published story: libLink)
   try { files = await loadStoredFiles(); } catch (e) { files = null; }
   if (files && files.size) {
     $('#start').hidden = false;

@@ -4,6 +4,7 @@
 -- One made before there was "support": ALTER TABLE stories ADD COLUMN support TEXT; ALTER TABLE uploads ADD COLUMN support TEXT;
 -- One made before there was "adult": ALTER TABLE stories ADD COLUMN adult INTEGER NOT NULL DEFAULT 0;
 -- One made before there was "words": ALTER TABLE stories ADD COLUMN words TEXT NOT NULL DEFAULT ''; UPDATE stories SET words = LOWER(title || char(10) || tags);
+-- One whose "boxes" were made before they had "app": ALTER TABLE boxes ADD COLUMN app INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS stories (
   id TEXT PRIMARY KEY,
   key TEXT NOT NULL,                 -- SHA-256 of the author's public key
@@ -30,8 +31,9 @@ CREATE TABLE IF NOT EXISTS uploads (
   unlisted INTEGER NOT NULL DEFAULT 0, support TEXT
 );
 CREATE TABLE IF NOT EXISTS keys (key TEXT PRIMARY KEY, blocked INTEGER NOT NULL DEFAULT 0, trusted INTEGER NOT NULL DEFAULT 0);
--- an author's key, locked by a passkey of theirs in their browser (site/passkey.js): id is made of the passkey's secret, and nobody here can open box
-CREATE TABLE IF NOT EXISTS boxes (id TEXT PRIMARY KEY, key TEXT NOT NULL, box TEXT NOT NULL, made INTEGER NOT NULL);
+-- what an author's browser locked (site/passkey.js), which nobody here can open. app 0: the author's key, locked by a passkey of theirs, whose secret
+-- id is made of. app 1: the key of an Android app of theirs, locked by the author's key
+CREATE TABLE IF NOT EXISTS boxes (id TEXT PRIMARY KEY, key TEXT NOT NULL, box TEXT NOT NULL, made INTEGER NOT NULL, app INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS boxes_key ON boxes (key);
 CREATE TABLE IF NOT EXISTS reports (id TEXT NOT NULL, who TEXT NOT NULL, reason TEXT NOT NULL, words TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, who));
 -- how often an address did something today (who: a salted hash that changes every day)

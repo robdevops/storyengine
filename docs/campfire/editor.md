@@ -59,6 +59,12 @@ its passage, the message and the variables as they were then. *Done* removes it,
 also from the files that reader sends later, and *Bring back the last one done*
 undoes that. Notes are never part of the published story.
 
+## Side by side
+
+On a wide window several passages can be open at once. Drag one sideways by its
+name or its toolbar, to anywhere: let go, and it settles in the nearest place
+beside the others. If a passage is there, the two change places.
+
 ## On a phone or tablet
 
 Tap a passage to select it, then drag to move it; double tap opens it; press and

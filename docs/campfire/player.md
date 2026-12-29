@@ -140,10 +140,12 @@ picks the files of another; dropping them on the screen works too.
 
 - Each story's files stay in this browser, or in the app, until you delete it
   with the bin beside it. Your place in it is kept even then.
-- An orange dot marks a story with messages that came while another was open. In
-  the app, those show as notifications too.
-- In the app, a story opened from its link is kept as well. In a browser, a
-  link plays on a page of its own, which isn't in the list.
+- An orange dot marks a story with messages that came while another was open.
+  In the app, only the story you looked at last sends notifications. The others
+  send none, and show what is new when you open them.
+- A story played from its link on campfires.ink is listed too, in the browser as
+  in the app. In the browser it opens at its link and has no orange dot, and the
+  bin takes only the entry away.
 - A page or app made for one story has no library.
 
 ## Limits

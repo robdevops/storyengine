@@ -272,6 +272,10 @@ func TestWritePageExport(t *testing.T) {
   { const go = (o, button) => { for (const q of P.slice(0, 2)) openIt(q.id); $("menu").hidden = !o; for (const k of ["down", "up"]) map.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, button, pointerId: 7, isPrimary: true, clientX: 5, clientY: 5 })); $("menu").hidden = true; return wins.length; }; got.push([go(true, 0), go(false, 2), go(false, 0)].map((x) => !x).join()); }
   // new passages go round the palette from the newest one's colour; black is for endings
   { const c = P.at(-1).colour, at = COLOURS.indexOf(c), l = COLOURS.map(() => add().colour); got.push(l.every((x, n) => x === COLOURS[(at + 1 + n) % COLOURS.length]), COLOURS.includes(BLACK)); const q = P.at(-1); step(); q.colour = "#123456"; got.push(add().colour === COLOURS[at]); }
+  // a passage's window goes to any of the places beside each other, four here, and stays in the nearest one
+  { for (const w of [...wins]) lower(w.id); const [a, b, c] = P, had = HTMLElement.prototype.setPointerCapture; HTMLElement.prototype.setPointerCapture = () => {}; const at = () => row.map((w) => "abc"[P.indexOf(by(w.id))] + Math.round((w.el.offsetLeft - 14) / (room() - 28 - w.el.offsetWidth) * 3)).join(" ");
+    const drag = (p, to) => { const e = win(p.id).el, go = (k, x) => e.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, isPrimary: true, pointerId: 9, clientX: x, clientY: 9 })), x = e.offsetLeft; go("down", x); go("move", x + 9); go("move", 14 + (to + .3) / 3 * (room() - 28 - e.offsetWidth)); go("up", 0); return at(); };
+    openIt(a.id); const l = [most(), drag(a, 2), drag(a, 1)]; openIt(b.id); l.push(row.length, new Set(row.map((w) => w.at)).size, win(a.id).at); const spot = win(b.id).at; l.push(drag(b, 1) === "b1 a" + spot); l.push(drag(b, 0).startsWith("b0")); drag(a, 3); l.push(loose, at()); HTMLElement.prototype.setPointerCapture = had; got.push(l.join(" then ")); }
   got.push(await back(new File(["<tw-storydata></tw-storydata>"], "gate.html")));
   // over the size a phone can hold it asks first; far over it, it refuses
   file = null; const size = (n) => { media.set("big.mp4", { size: n }); exportPage(); }; size(2e7); got.push($("sure").open, $("sureYes").textContent); $("sure").close(); size(9e8); got.push($("sure").open, $("toast").textContent.includes("too much for one page"), file); media.delete("big.mp4");
@@ -283,7 +287,7 @@ func TestWritePageExport(t *testing.T) {
 	}
 	sitePage(t, out, "write", script, &got)
 	if want := []any{false, false, "A <b> & {{ID}}", true, true, "alice.png", "true,true,alice.png", "true,true,alice.png", "true,true,", "gate.apk isn't a story app: only an app made on this site's app page can be opened here.", "gate.html has no story in it: only a web page exported from the editor can be opened here.",
-		2.0, 0.0, 2.0, "Image,Wait,Uses seen", true, "false,false,true", true, false, true, "gate.html is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", true, "Export", false, true, nil}; !reflect.DeepEqual(got.Got, want) {
+		2.0, 0.0, 2.0, "Image,Wait,Uses seen", true, "false,false,true", true, false, true, "4 then a2 then a1 then 2 then 2 then 1 then true then true then 0 then b0 a3", "gate.html is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", true, "Export", false, true, nil}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }

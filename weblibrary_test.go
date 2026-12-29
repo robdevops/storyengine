@@ -25,7 +25,7 @@ await handleInput([file("pond.twee", pond)]); await sleep(9000); showStart(); ou
 await go(1); out.push(CS.S.title + " " + (said().join() === place) + " " + $("#start").hidden + " " + (await kvGet("now") === G.gameId));
 showStart(); out.push(rows()); const id = G.gameId;
 out.push("tells: " + libAhead().map((x) => x.chat.replace(id, "ID").replace("\n", "|") + " " + x.body).join());
-await handleInput([file("pond.twee", pond)]); await sleep(9000); out.push("tells: " + libAhead().length); await libTap(libAhead()[0].chat); out.push("tapped: " + CS.S.title);
+const its = libAhead()[0].chat; await handleInput([file("pond.twee", pond)]); await sleep(9000); showStart(); out.push("tells: " + libAhead().length + " " + rows()); await libTap(its); out.push("tapped: " + CS.S.title);
 // a story that can't be kept
 const real = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { if (String(k).includes("reed")) throw new DOMException("full", "QuotaExceededError"); return real.call(this, v, k); };
 await handleInput([file("reed.twee", pond.replace("Pond", "Reed"))]); IDBObjectStore.prototype.put = real;
@@ -48,7 +48,7 @@ return out;`
 		"Lamp true true true",
 		"on Lamp, - Pond",
 		"tells: story:ID|Alice Morning.",
-		"tells: 1", "tapped: Lamp",
+		"tells: 0 on Pond, - Lamp", "tapped: Lamp",
 		"full: Reed 0 2 true",
 		"Delete “Lamp” from your library? Your place in it is kept.",
 		"deleted: 1 - Pond false true 0",

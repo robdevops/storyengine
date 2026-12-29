@@ -593,3 +593,43 @@ func TestAppPage(t *testing.T) {
 		t.Errorf("a story changed meanwhile: %q", got.Race)
 	}
 }
+
+// TestAppKeyKept checks the app page's other way to keep an app's key: with the
+// author's passkey, which finds it again for an update. The passkey and the
+// library are stood in for.
+func TestAppKeyKept(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	dir := t.TempDir()
+	base, out := filepath.Join(dir, "base.apk"), filepath.Join(dir, "out")
+	if err := os.WriteFile(base, apkBase(t, "x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("node", "scripts/site.js", out, base)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	var got struct {
+		Error string
+		Out   []string
+	}
+	sitePage(t, out, "app", `
+  const out = [], boxes = [], author = await apkbuild.makeKey("Alice"); let used = 0;
+  Object.assign(passkey, { can: true, use: async () => { used++; return author; }, keep: async (at, a, text) => { if (a !== author) throw new Error("another author"); boxes.unshift(text); }, apps: async () => [...boxes] });
+  const put = (title, file) => setStory([{ file: new File([":: StoryTitle\n" + title + "\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending The end: Done.]\n"], file), path: file }]);
+  const idle = async (f) => { for (let n = 0; n < 200; n++) { if (f()) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error("waited: " + f); };
+  const make = async () => { $("make").click(); await idle(() => !now.busy && !$("make").disabled); if (!$("made").hidden && $("made").textContent) throw new Error($("made").textContent); }, free = () => $("saveApp").href.startsWith("blob:");
+  await put("The gate", "gate_en.twee"); await make(); out.push("held " + !free()); $("keepUse").click(); await idle(() => !$("keepUse").disabled); out.push("free " + free());
+  await put("The lamp", "lamp_en.twee"); await make(); $("keepUse").click(); await idle(() => !$("keepUse").disabled); out.push("kept " + boxes.length + ", passkey used " + used);
+  await put("The gate", "gate_en.twee"); document.querySelector("[name=way][value=update]").click(); $("keyPass").click(); await idle(() => !$("keyPass").disabled);
+  out.push([...$("keyWhich").options].map((o) => o.text) + ": " + $("keyWhich").selectedOptions[0].text + " " + (now.key === boxes[1])); await make(); out.push("asks " + !$("doneKey").hidden);
+  const was = now.key; await put("The bell", "bell_en.twee"); $("keyPass").click(); await idle(() => !$("keyPass").disabled); out.push($("keyWhich").selectedOptions[0].text + " " + (now.key === was) + " " + !$("keyWhichRow").hidden);
+  boxes.length = 0; $("keyPass").click(); await idle(() => !$("keyPass").disabled); out.push($("keySaid").textContent);
+  return { out };`, &got)
+	want := []string{"held true", "free true", "kept 2, passkey used 1", "The lamp,The gate: The gate true", "asks false", "Choose the app true true", "No app's key is kept with this passkey. Choose the key file."}
+	if got.Error != "" || !reflect.DeepEqual(got.Out, want) {
+		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Out, want)
+	}
+}

@@ -79,7 +79,10 @@ each update in the app builder: one from the publish page has no app, and the
 link stops offering it.
 
 With a new app you get a key file. Keep it safe and private: the builder asks
-for it to make an update, and there is no other copy. Keep the icon too, and
+for it to make an update, and there is no other copy. Or press *Keep it with my
+passkey*: the passkey that opens your publishing key then opens the keys of your
+apps too, up to 100 of them. Save the file as well, in case you ever lose the
+passkey. Keep the icon too, and
 don't change the story's title or file name, or readers start again after an
 update.
 

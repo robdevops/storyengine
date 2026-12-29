@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>My library: campfires</title>
+</head>
+<body>
+<script>
+"use strict";
+/* A published story plays at the stories library's own address, where the player here can't see it. This page, in a hidden
+   frame there (libLink in web/player.html), adds the story to the player's My library: its name and its link, no files.
+   The list is as the player keeps it (LIB there). */
+addEventListener("message", (e) => {
+  const s = e.data; if (e.origin !== "LIBRARY" || !s || !/^[A-Za-z0-9-]{1,80}$/.test(s.story) || typeof s.title !== "string") return;
+  const r = indexedDB.open("story-player", 1);
+  r.onupgradeneeded = () => { for (const name of ["files", "kv"]) if (!r.result.objectStoreNames.contains(name)) r.result.createObjectStore(name); };
+  r.onsuccess = () => {
+    const db = r.result, tx = db.transaction("kv", "readwrite"), kv = tx.objectStore("kv"), had = kv.get("lib"), id = "link:" + s.story;
+    had.onsuccess = () => kv.put([{ id, title: s.title.slice(0, 80) || s.story, at: Date.now(), link: `${e.origin}/${s.story}/play/` }, ...(had.result || []).filter((x) => x.id !== id)], "lib");
+    tx.oncomplete = tx.onabort = () => db.close();
+  };
+});
+</script>
+</body>
+</html>

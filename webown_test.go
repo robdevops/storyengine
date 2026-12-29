@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -327,5 +328,59 @@ func TestStoryOnlyLibrary(t *testing.T) {
 	}), &got)
 	if got.Error != "" || got.Opened != "report" || !got.Kept {
 		t.Errorf("got %+v", got)
+	}
+}
+
+// TestStoryOnlyListed checks that a story played from its link is in My library
+// of the player at the site, which has another address, and opens from there.
+func TestStoryOnlyListed(t *testing.T) {
+	const wait = `const wait = async (f) => { for (let n = 0; n < 200; n++) { const x = f(); if (x) return x; await new Promise((r) => setTimeout(r, 50)); } throw new Error("waited: " + f); };`
+	story := zipOf(t, map[string]string{"gate_en.twee": ":: StoryTitle\nThe gate\n\n:: Start\n[chat Alice]\nAlice: Shut it?\n[[Yes|Shut]]\n\n:: Shut\nAlice: Thanks.\n[ending Shut: Done.]\n"})
+	page, site := string(ownPlayer(t)), ""
+	library := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/the-gate/play/":
+			io.WriteString(w, strings.Replace(page, "<title>", `<meta name="campfire-story" content="the-gate"><meta name="campfire-site" content="`+site+`"><title>`, 1)+`<script>(async () => { `+wait+`
+  await wait(() => document.querySelector(".krow")); if (sessionStorage.back) return { back: true };
+  await wait(() => [...document.querySelectorAll("iframe")].some((f) => f.src.endsWith("/play/keep.html"))); await new Promise((r) => setTimeout(r, 1000)); sessionStorage.back = 1;
+  (await wait(() => [...document.querySelectorAll("button")].find((x) => x.offsetParent && x.textContent === "My library"))).click();
+})().catch((e) => ({ error: String(e.stack) })).then((x) => x && fetch("`+site+`/result", { method: "POST", mode: "no-cors", body: JSON.stringify(x) }));</script>`)
+		case "/the-gate/play/story.zip":
+			io.WriteString(w, story)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer library.Close()
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY="+library.URL)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	files, listed := http.FileServer(http.Dir(out)), ""
+	var got struct {
+		Error string
+		Back  bool
+	}
+	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/":
+			site = "http://" + r.Host
+			http.Redirect(w, r, library.URL+"/the-gate/play/", http.StatusFound)
+		case "/listed":
+			b, _ := io.ReadAll(r.Body)
+			listed = string(b)
+		case "/play/":
+			b, _ := os.ReadFile(filepath.Join(out, "play/index.html"))
+			io.WriteString(w, string(b)+`<script>(async () => { `+wait+`
+  const go = await wait(() => document.querySelector("#libList .go")); await fetch("/listed", { method: "POST", body: [...document.querySelectorAll("#libList b")].map((b) => b.textContent) + " " + document.getElementById("welcome").hidden + location.hash }); go.click();
+})();</script>`)
+		default:
+			files.ServeHTTP(w, r)
+		}
+	}), &got)
+	if got.Error != "" || !got.Back || listed != "The gate true" {
+		t.Errorf("got %+v, listed %q", got, listed)
 	}
 }

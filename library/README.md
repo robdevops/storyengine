@@ -57,6 +57,9 @@ is found by a name made of the same secret, so no account or name is asked for.
 A key can have 10 passkeys, and the key file works beside them. Without either,
 the key is lost.
 
+The keys of the author's Android apps can be kept the same way, up to 100: each
+is locked with the author's own key, so one passkey opens them all.
+
 - A new story can be played by anyone who has its link. For now it joins the
   list at once, and an update stays there (`AUTO_APPROVE` in `wrangler.jsonc`).
   Without that, a story joins the list only once the owner has approved it, and
