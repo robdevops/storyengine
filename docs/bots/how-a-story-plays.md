@@ -19,7 +19,7 @@ rewinds. For what to send, see [Playing](playing.md). All the bot pages are in t
   at 75). The old 8-second most belonged to the other and is gone: the apps that
   time a line by its length have none. A story's author can give it another
   (`pace:` in `StorySettings`), which overrides it. The web player plays each
-  game at its own app's pace instead . The first line of a passage after a
+  game at its own app's pace instead. The first line of a passage after a
   choice or with no line before it waits the pace's first wait (2 seconds, the
   pace's fixed part); one reached by a link goes on as one passage, waiting for
   the line before it to be read. A delay starts once its passage's last line is
@@ -79,7 +79,7 @@ rewinds. For what to send, see [Playing](playing.md). All the bot pages are in t
   and another 23 hours after it: the story's `StoryWaiting` passage,
   rendered with the play's variables, or "[Waiting for your answer.]",
   in italics, notifying. Neither is posted outside the posting window
-  (see Long waits): one that would fall past its end is dropped, never
+  ([Long waits](waits-and-restarts.md#long-waits)): one that would fall past its end is dropped, never
   moved; if the first would, neither comes. A typed
   answer that picks nothing renews the window, which can let one come.
   Asking the question again (`/story`) starts them afresh; an answer, a

@@ -3,8 +3,8 @@
 Besides chat stories, the player opens some commercial chat games, from your own
 copy of the game. Nothing from any game is built in: the engine, story, choices,
 styles, strings, fonts, music and images all come from the package you drop in.
-All the Campfire pages are in the [index](../README.md). A list of the games
-tried is in the [main README](../../../README.md).
+All the Campfire pages are in the [index](../README.md). [GAMES.md](../../../GAMES.md) lists the games
+tried, with a column for this player.
 
 The kinds of game it plays:
 
@@ -24,7 +24,7 @@ How the first two kinds look comes from the app itself:
 - [App code](app-code.md): the music, speakers, pictures, sounds and rules read from it
 - [The app's look](app-look.md): its story screen, drawn as it draws it
 - [The app's settings](app-settings.md)
-- [Other looks](other-looks.md): of the second and third kind
+- [Other looks](other-looks.md): two more kinds of story screen
 
 ## What to drop
 
@@ -254,7 +254,7 @@ tracks (in an `.apk` they are in `res/raw/`):
   so far. A program that uses more of .NET or MonoGame than the player has might
   stop, or go on without it. Other compiled ink packages play only in a chat
   bot.
-- A look of the third kind: the app's code runs without its error
+- A look of the third kind ([Other looks](other-looks.md)): the app's code runs without its error
   handlers (a call that fails ends that run of it), and its debug
   buttons are not shown.
 - App code: only the shapes [listed there](app-code.md) are recognised; a game whose app

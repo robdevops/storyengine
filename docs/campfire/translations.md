@@ -67,9 +67,3 @@ What to know:
   status or a profile's words can change.
 - The story's file must name its language (`_en`).
 - A story file in a language is used over a translation into it.
-
-## Translations by readers
-
-A reader can write such a file too, and a chat bot can download those that others share.
-The story's own file is never sent. How that is set up is with the bots, in the
-[main README](../../README.md).

@@ -39,19 +39,6 @@ revisiting past choices are unavailable for Unity games whose story is their
 code; a Unity game of SceneCanvas graphs or of chat node components has both
 after an ending, as a Twee story does.
 
-- **Resetting:** `/story reset The Relay Station` or `/story "The Relay Station" reset`
-  clears the game’s saved
-  milestones, endings and rewind history for this DM, including its languages
-  and extras. `/story reset` alone does it for the story you're in. If the
-  game is running, reset stops it. Start it again from `/story`
-  for a fresh playthrough. A title that itself starts or ends with the word
-  reset starts its story; reset before or after it erases that story's progress.
-- **Starting:** on Telegram, Discord and Slack, `/story` shows the
-  stories as buttons; tap one to start it. `/story "The Relay Station"`
-  or `/story relay` answers
-  "Starting 📖 Title"; `/story` with a story on picks it up again,
-  "Resuming 📖 Title". Sent in a group, it goes on in your DM with the
-
 ## Starting, languages and starting over
 
 - **Starting:** on Telegram, Discord and Slack, `/story` shows the

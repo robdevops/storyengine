@@ -106,8 +106,8 @@ func TestDocLinks(t *testing.T) {
 			if a != "" && z != "" && a != z {
 				t.Errorf("%s: a page for %s links to one for %s: %s", f, a, z, m[1])
 			}
-			if a == "campfire" && strings.HasPrefix(to, "GAMES") {
-				t.Errorf("%s: a page for campfire links to %s, the bots' list", f, to)
+			if a == "campfire" && to == "GAMES-CAVEATS.md" {
+				t.Errorf("%s: a page for campfire links to %s, the bots' notes", f, to)
 			}
 			if docMoved[to] && !docMoved[f] {
 				t.Errorf("%s: link to a page that moved: %s", f, m[1])

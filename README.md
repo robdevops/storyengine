@@ -8,7 +8,7 @@ Two things for people who like stories told as chats:
   you own, in Signal, Telegram, Discord and Slack.
 
 They read the same chat stories, and each works without the other. Pick one
-below; its pages stay with it.
+below: from there on, its pages are about it alone.
 
 ## Campfire: write and play chat stories
 
@@ -23,9 +23,10 @@ the browser, with nothing to install and no account.
 3. Play: your readers need only the link. A story in a file opens in
    [the player](https://campfires.ink/play/).
 
-Stories written in [Twine](docs/campfire/twine.md) and in
+Stories made in [Twine](docs/campfire/twine.md) and in
 [ink](docs/campfire/first-story.md#in-ink) work too. The player and the Android
-app also open some commercial chat games, from your own copy of the game.
+app also open some commercial [chat games](docs/campfire/games/README.md), from
+your own copy of the game: [GAMES.md](GAMES.md) lists those tested.
 
 **[All the Campfire pages](docs/campfire/README.md)**: the chat format, looks,
 translations, the player, the Android app and the code behind the site.
@@ -45,7 +46,7 @@ of each.
    package](docs/bots/game-packages.md). [GAMES.md](GAMES.md) lists the games
    tested, and [GAMES-CAVEATS.md](GAMES-CAVEATS.md) what is built in for single
    ones.
-3. Send the bot `/story`: [the commands](docs/bots/playing.md).
+3. Play: send the bot `/story`. See [what else to send](docs/bots/playing.md).
 
 **[All the bot pages](docs/bots/README.md)**: settings, how a story plays, game
 packages and their formats, fix files, slim copies, checking, and the protocol.
@@ -57,9 +58,9 @@ their apps, servers and phones are gone. It also aims to honour the original
 writers, artists, musicians and developers, who deserve full credit for their
 work.
 
-It is a clean-slate interpreter for these games' story files: written from
-scratch, not derived from proprietary or copyrighted code. The one exception is
-the part for stories in [ink](https://www.inklestudios.com/ink/), a port of
+storyengine is a clean-slate interpreter for chat games' story files: written
+from scratch, not derived from proprietary or copyrighted code. The one
+exception is the part for stories in [ink](https://www.inklestudios.com/ink/), a port of
 inkle's own open source runtime, used under
 [its MIT licence](internal/ink/LICENSE). None of the games' copyrighted material
 is included, whether code, text, pictures or sound. The original game is needed,

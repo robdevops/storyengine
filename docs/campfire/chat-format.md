@@ -127,9 +127,7 @@ Alice: Stay on the line.
   `-> gate` does.
 - **A choice can be a picture:** `[[picture gate.png|Gate]]` in Twee, `*
   [picture gate.png] -> gate` in ink, or `picture gate.png: Our gate` with a
-  caption. In a chat bot, which can't put a picture on a button, the pictures
-  come first, then a button for each: `📷 Our gate`, or `📷 1`, `📷 2` with no
-  captions.
+  caption.
 - **An end with no `[ending]` line** counts as an ending of its own only
   if the story has no `[ending]` line at all.
 - **Every day is a checkpoint**, with no line for it, so an ending of a
@@ -287,19 +285,8 @@ long a wait has left and how long the reader was away.
 While a play goes on, choices already made stay closed. An ending offers the checkpoints
 the play has passed, and to start again.
 
-## In a chat bot
-
-The same file plays on Signal, Telegram, Discord or Slack, with a bot of your own (see
-the [main README](../../README.md)). A bot has less to show with:
-
-- It leaves out profiles, music, sound effects, skins, the story's clock,
-  `show countdown` and `show time away`. So let a message mention a sound that matters.
-- It posts a voice message's words with it, or right after it.
-- It posts only within a day of the reader's last message, so a reminder at a day comes
-  at 23 hours, and a later one not at all.
-- It posts a video only up to what the chat service takes.
-- `StoryExtras`, `StoryAfterEnd`, `released`, `category` and `formerly` are for the bots
-  only.
+The same file plays in a chat bot, which leaves some of this out: the
+[main README](../../README.md) says where that is explained.
 
 ## Checking a chat story
 

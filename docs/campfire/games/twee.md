@@ -2,7 +2,7 @@
 
 One of the kinds of [game the player opens](README.md).
 
-- The story plays as storyengine plays it in a chat bot: lines, `<<choice>>` and
+- What a story can have: lines, `<<choice>>` and
   plain links (two or more make a choice), `[[delay 1h30m|…]]` waits,
   `[[either(A, B)]]` (one of them at random), `<<set>>`, `<<if>>` (one
   left open ends with its passage), `<<silently>>`, `<<countdown 3000>>`,
@@ -88,8 +88,8 @@ One of the kinds of [game the player opens](README.md).
   is 1 s a line and 3 s a delay; the second form also has Superfast, 0.1 s each.
   The story's `pace:` changes nothing here: the app's own pace wins. The typing
   row shows for a line due within 15 s, as the app's spinner.
-- Speeds, for a Twee story with no app: Normal waits as in a chat bot, so an
-  author sees the same timing in both: a line comes once the line before it is
+- Speeds, for a Twee story with no app: Normal waits as storyengine does in
+  a chat bot: a line comes once the line before it is
   read, its own length aside, at `StorySettings`' `pace:` if it gives one, else
   2 s + 1/30 s (33.3 ms) a character of the line before (a Chinese or Japanese
   character 100 ms, a Korean syllable two characters' time), with no most, the
