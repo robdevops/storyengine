@@ -142,6 +142,12 @@ func TestWriteTranslationKept(t *testing.T) {
   await make({ Start: "[chat Alice]\nAlice: One lamp.\nAlice: Two doors." }); lang(); await show("Start"); type("Start", 0, "Eine Lampe."); openIt(start); const w = win(start); side.hidden = false; side.scrollTop = 7;
   change(w.text, by(start).text.replace("Alice: One", "Alice: Good evening.\nAlice: One")); got.beside = [box("Start").open, [...side.querySelectorAll("[data-n] > p")].map((e) => e.textContent).join()]; type("Start", 2, "Zwei Türen."); got.beside.push(told("Start")); back(past, next); got.beside.push([...side.querySelectorAll("textarea")].map((e) => e.value).join());
 
+  // a line deleted, another translated meanwhile, and the first one back: its words are there, and still where another passage shares them
+  await make({ Start: "[chat Alice]\nAlice: One lamp.\nAlice: Two doors.\n[[Go on|Two]]", Two: "Alice: One lamp." }); lang(); await show("Start"); type("Start", 0, "Eine Lampe."); const full = by(start).text;
+  by(start).text = full.replace("Alice: One lamp.\n", ""); draw(); type("Start", 0, "Zwei Türen."); got.back = [told("Two")]; by(start).text = full; draw(); got.back.push(told("Start"));
+  // a fix file that no longer fits doesn't keep a German story file from being taken in
+  const good = toldText("de"); delete rec.tr; rec.told = []; rec.others = { "gate_en.twee.fix.de.json": JSON.stringify({ fixes: [{ id: "T:Start#1", en: "00", text: "Alice: X" }] }), "gate_de.twee": good }; await readTold(); got.back.push(!!rec.tr && told("Start"), Object.keys(rec.others).join());
+
   // a fix file: a note is no line, and a line that moved is found by its fingerprint; one the story doesn't have now is left out
   await make({ Start: "[chat Alice]\n// my own note\nAlice: One lamp.\nAlice: Two doors." }); const fix = (fixes) => adopted("gate_en.twee.fix.de.json", JSON.stringify({ lang: "de", kind: "translation", fixes })), F = [{ id: "T:StoryTitle#0", en: "", text: "Das Tor" }, { id: "T:Start#1", en: await print("Alice: One lamp."), text: "Alice: Eine Lampe." }, { id: "T:Start#2", en: "", text: "Alice: Zwei Türen." }], words = (tr) => Object.values(tr.passages).flat().map((l) => l[1] + "=" + l[2]).join();
   const a = await fix(F); got.fix = [a.title, Object.keys(a.whole).length, words(a)]; by(start).text = by(start).text.replace("// my", "Alice: Good evening.\n// my"); F[2].en = await print("Alice: Two gates."); $("toast").textContent = ""; got.fix.push(words(await fix(F)), $("toast").textContent, await fix(F.slice(2)).then(() => "", (e) => e.message));
@@ -174,6 +180,7 @@ func TestWriteTranslationKept(t *testing.T) {
 	want := map[string]any{
 		"twice":  []any{"[chat Alice]\nAlice: Hallo?\nAlice: Are you there?\nAlice: Hallo?", "Hallo?", "", "2 of 3 lines", "[chat Alice]\nAlice: Hallo?\nAlice: Are you there?\nAlice: Hey?"},
 		"beside": []any{true, "Good evening.,One lamp.,Two doors.", "[chat Alice]\nAlice: Good evening.\nAlice: Eine Lampe.\nAlice: Zwei Türen.", "Eine Lampe.,Zwei Türen."},
+		"back":   []any{"Alice: Eine Lampe.", "[chat Alice]\nAlice: Eine Lampe.\nAlice: Zwei Türen.\n[[Go on|Two]]", "[chat Alice]\nAlice: Eine Lampe.\nAlice: Zwei Türen.\n[[Go on|Two]]", "gate_en.twee.fix.de.json"},
 		"fix": []any{"Das Tor", 0.0, "One lamp.=Eine Lampe.,Two doors.=Zwei Türen.", "Good evening.=,One lamp.=Eine Lampe.,Two doors.=",
 			"1 line of the translation left out: the story's own changed since.", "None of its lines is made from a line this story has now."},
 		"own":   []any{true, false, "", true, "gate_de.twee,gate-2_de.twee", true, "gate_de.twee", false},

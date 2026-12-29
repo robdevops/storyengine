@@ -7,7 +7,8 @@
      translate.marks(story, passages, tr) // what the file made of tr can't show by its lines, for its StoryData: adopt reads it back
 
    passages: {name: pairs}; whole: {name: [the passage it was made from, its text]}, for one whose lines aren't the story's;
-   more: passages the story doesn't have; rest: settings of its own; title: only when it differs. Looked up by name, so without a prototype (none, plain). */
+   more: passages the story doesn't have; rest: settings of its own; title: only when it differs;
+   spare: pairs whose line the story doesn't have now, for when it is back. Looked up by name, so without a prototype (none, plain). */
 "use strict";
 const translate = (() => {
   const none = () => Object.create(null), fresh = () => ({ names: none(), passages: none(), whole: none(), more: [], rest: [] }), plain = (tr) => { for (const k of ["names", "passages", "whole"]) tr[k] = Object.assign(none(), tr[k]); return tr; };
@@ -76,7 +77,7 @@ const translate = (() => {
   // every name of a line, changed: for a person's new name in the story itself too
   const rename = (text, name) => put(text, [], name);
   // the whole story in the other language, as twee.write takes it
-  const poolOf = (tr) => new Map(Object.values(tr.passages).flatMap((l) => l.filter((p) => p[2]).map((p) => [p[0] + "\n" + p[1], p[2]])));
+  const poolOf = (tr) => new Map([tr.spare || [], ...Object.values(tr.passages)].flatMap((l) => l.filter((p) => p[2]).map((p) => [p[0] + "\n" + p[1], p[2]])));
   const naming = (tr) => (n) => tr.names[low(n)] || n;
   function text(p, tr, pool = poolOf(tr)) { if (tr.whole[p.title]) return tr.whole[p.title][1]; return put(p.text, match(segs(p.text), tr.passages[p.title], pool).map((m) => m && m.now), naming(tr)); }
   // the lines whose own in the story have changed since, and those left as they are, [passage, place, was, now]; the text a passage kept as a whole was made from, when it has changed; and the story's title.
