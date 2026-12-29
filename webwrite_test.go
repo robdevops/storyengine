@@ -53,6 +53,8 @@ func TestWritePage(t *testing.T) {
   const hold = async (t, dx) => { touch("down", 7, 300, 300, card(t)); await new Promise((r) => setTimeout(r, 500)); if (dx) touch("move", 7, 300 + dx, 300); touch("up", 7, 300 + dx, 300); }, shutAt = named("Shut").x;
   await hold("Shut", 40); got.push(sel.size, Math.round((named("Shut").x - shutAt) * view.z), named("Open").x - had); await hold("Open", 0); await hold("Shut", -40); got.push(sel.size, Math.round((named("Open").x - had) * view.z)); await hold("Open", 40); await hold("Shut", 0); got.push(sel.size); touch("down", 7, 300, 300, card("Shut")); await new Promise((r) => setTimeout(r, 500)); touch("up", 7, 300, 300); got.push(sel.size);
   const z = view.z; touch("down", 7, 300, 300); touch("down", 8, 400, 300); touch("move", 8, 350, 300); touch("up", 8, 350, 300); touch("up", 7, 300, 300); got.push(Math.round(100 * view.z / z), sel.size);
+  // a passage with nothing in it is deleted at once, any other after a question
+  { const count = P.length, q = add(); q.text = " \n"; ask([q.id]); got.push(P.length - count, $("sure").open); const v = add(); v.text = ""; ask([v.id, p.id]); got.push($("sure").open); $("sure").close(); remove([v.id]); }
   // a tap on the empty map closes the panel, with what was typed in it, and leaves the open passages; the next one minimises those
   { openIt(p.id); $("bTheme").click(); const f = side("Theme", "<input id=typed>").querySelector("#typed"); let kept = ""; f.onchange = () => { kept = f.value; }; f.focus(); document.execCommand("insertText", false, "ink"); const tapMap = () => { touch("down", 7, 3, 4); touch("up", 7, 3, 4); }; tapMap(); got.push($("side").hidden + kept + wins.length); tapMap(); got.push(wins.length); tray = []; draw(); sel = new Set([named("Open").id, named("Shut").id]); }
   // the click after a double tap isn't for the window it opened; a later one is. A tap on a button there keeps the cursor in the text
@@ -76,7 +78,7 @@ func TestWritePage(t *testing.T) {
 		"Alice", false, true, "alice.png", "skin: paper\nlight mine: ff0000", true, 3.0,
 		true, "gate-x", "drama", false, 1.0, true, false, "The gate",
 		40.0, 0.0, 1.0, 0.0, 40.0, 1.0, 40.0, 0.0, 2.0, -40.0, 1.0, 2.0, 50.0, 2.0,
-		"trueink1", 0.0,
+		0.0, false, true, "trueink1", 0.0,
 		false, true, true, false, "Alice: One.\nAlice: \nAlice: Two.", "none", 0.0, true, 0.0, 1.0, false, false, -300.0, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Fatalf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}

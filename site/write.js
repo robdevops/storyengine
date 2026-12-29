@@ -346,7 +346,7 @@ const mark = (e, b, q) => { e.querySelectorAll(q).forEach((x) => x.classList.tog
 // asks first, and says what would be left leading nowhere
 let doomed = [], surely = null; // (what the question is for, if not for passages)
 function ask(ids) {
-  if (!ids.length) return; if (joining) joined(); $("sureYes").textContent = "Delete"; if (ids.length >= P.length) { toast("A story needs a passage."); return; } doomed = ids; surely = null; const one = by(ids[0]), n = P.filter((p) => !ids.includes(p.id)).flatMap((p) => links(p.text)).filter((l) => ids.includes(named(l.to)?.id)).length;
+  if (!ids.length) return; if (joining) joined(); $("sureYes").textContent = "Delete"; if (ids.length >= P.length) { toast("A story needs a passage."); return; } if (ids.every((n) => !by(n).text.trim())) { remove(ids); return; } /* (nothing is written there, and Undo brings it back) */ doomed = ids; surely = null; const one = by(ids[0]), n = P.filter((p) => !ids.includes(p.id)).flatMap((p) => links(p.text)).filter((l) => ids.includes(named(l.to)?.id)).length;
   $("sureSay").textContent = ids.length === 1 ? `Delete "${one.title}"?` : `Delete ${ids.length} passages?`; $("sureMore").textContent = n ? `${n} ${n === 1 ? "choice leads" : "choices lead"} there and will need another passage.` : "No choice leads there."; $("sure").showModal(); $("sureNo").focus();
 }
 $("sureNo").onclick = () => $("sure").close(); $("sureYes").onclick = () => { $("sure").close(); const f = surely; surely = null; if (f) f(); else remove(doomed); };
