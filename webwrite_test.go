@@ -46,6 +46,11 @@ func TestWritePage(t *testing.T) {
   library.call = async () => ({ stories: [{ id: "gate-x", title: "The gate", author: "Alice", about: "It shuts.", genre: "drama", status: "live" }] });
   await out(); const first = rec.id; got.push(whole() === text, rec.web, rec.about.genre, !!rec.dirty, media.size); await load(...blank(), true); await out(); got.push(rec.id === first);
   $("bStory").click(); $("menu").querySelector("[data-t=out]").click(); await until(() => $("outCopy")); $("outLink").value = "https://campfires.ink/stories/gate-x/"; library.call = async () => ({ stories: [] }); await published(); $("outLink").value = "https://campfires.ink/stories/gate-x/"; $("outCopy").click(); await until(() => rec.id !== first); got.push(!!rec.web, D.title);
+  // touch: a finger on a passage moves the map, and once it is selected the passage; held, it selects more; two zoom
+  map.setPointerCapture = () => {}; $("side").hidden = true; fit(); const touch = (type, id, x, y, at = map) => at.dispatchEvent(new PointerEvent("pointer" + type, { bubbles: true, pointerId: id, pointerType: "touch", clientX: x, clientY: y, isPrimary: id === 7 })), card = (t) => [...$("cards").querySelectorAll("[data-id]")].find((c) => +c.dataset.id === named(t).id), look = view.x, had = named("Open").x;
+  touch("down", 7, 300, 300, card("Open")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(view.x - look, sel.size); await new Promise((r) => setTimeout(r, 460)); touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); got.push(sel.size); await new Promise((r) => setTimeout(r, 460));
+  touch("down", 7, 300, 300, card("Open")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(Math.round((named("Open").x - had) * view.z)); touch("down", 7, 300, 300, card("Shut")); await new Promise((r) => setTimeout(r, 500)); touch("up", 7, 300, 300); got.push(sel.size);
+  const z = view.z; touch("down", 7, 300, 300); touch("down", 8, 400, 300); touch("move", 8, 350, 300); touch("up", 8, 350, 300); touch("up", 7, 300, 300); got.push(Math.round(100 * view.z / z), sel.size);
   return { got, text };
 `
 	var got struct {
@@ -56,7 +61,8 @@ func TestWritePage(t *testing.T) {
 	if want := []any{"Base camp", false, 1.0, 1.0, false, 1.0, "[profile Alice alice.png]", 0.0,
 		"the-gate_en.twee", "The gate", "Start", "300,200", "200,100", true, true, true,
 		"Alice", false, true, "alice.png", "skin: paper\nlight mine: ff0000", true, 3.0,
-		true, "gate-x", "drama", false, 1.0, true, false, "The gate"}; !reflect.DeepEqual(got.Got, want) {
+		true, "gate-x", "drama", false, 1.0, true, false, "The gate",
+		40.0, 0.0, 1.0, 40.0, 2.0, 50.0, 2.0}; !reflect.DeepEqual(got.Got, want) {
 		t.Fatalf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 	dir := t.TempDir()

@@ -29,6 +29,8 @@ yours is done, or read on to write it with another program.
   story has it. A translated `.twee` file, or [a fix file](FORMAT.md#translations),
   can be imported, and *Export Twee* gives one to send to a translator. All
   languages go into the zip, the published story and the app.
+- On a phone or tablet: tap a passage to select it, then drag to move it;
+  double tap opens it; press and hold selects more than one; two fingers zoom.
 - *Theme* sets the colours, fonts and sounds, which [a theme file](FORMAT.md#a-theme-file)
   takes to another story.
 

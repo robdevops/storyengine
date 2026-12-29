@@ -412,13 +412,21 @@ $("bVars").onclick = varPanel; $("side").addEventListener("click", (e) => { cons
 /* the map */
 let drag = null, tap = {}; const free = (e) => e.target.closest(".float,#warn,#tray");
 map.addEventListener("pointerdown", (e) => { if (free(e)) return; const c = e.button === 0 && e.target.closest(".card"), p = c && by(+c.dataset.id); $("pop").hidden = true; if (document.activeElement && document.activeElement.closest(".edit")) document.activeElement.blur();
-  if (joining && p) { joined(p); return; }
+  if (joining && p) { joined(p); return; } if (e.pointerType === "touch") { finger(e, p); return; }
   if (p) { if (e.ctrlKey || e.metaKey) { sel.has(p.id) ? sel.delete(p.id) : sel.add(p.id); } else if (!sel.has(p.id)) sel = new Set([p.id]); open = 0; }
   const twice = p && tap.id === p.id && e.timeStamp - tap.at < 450; tap = { id: p ? p.id : 0, at: e.timeStamp }; if (twice && !e.ctrlKey && !e.metaKey) { openIt(p.id); return; } // (the card is drawn anew at each click, so the browser sees no double one)
   drag = { x: e.clientX, y: e.clientY, p, was: p ? [...sel].map((i) => ({ q: by(i), x: by(i).x, y: by(i).y })) : { ...view }, moved: false }; map.setPointerCapture(e.pointerId); draw(); });
-map.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 5) return; if (!drag.moved && drag.p) step(); drag.moved = true;
+// touch: a finger moves the map, or the passages that are selected; two zoom it; held on a passage, it adds it to those selected or takes it out
+const fingers = new Map(); let pinch = null, holding = 0; const spread = () => { const [a, b] = [...fingers.values()], M = map.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2 - M.left, y: (a.y + b.y) / 2 - M.top }; };
+function finger(e, p) {
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); map.setPointerCapture(e.pointerId); clearTimeout(holding); if (fingers.size > 1) { drag = null; pinch = fingers.size === 2 ? { ...spread(), was: { ...view } } : null; draw(); return; }
+  const twice = p && tap.id === p.id && e.timeStamp - tap.at < 450; tap = { id: p ? p.id : 0, at: e.timeStamp }; if (twice) { openIt(p.id); return; }
+  const on = p && sel.has(p.id) ? p : null, d = drag = { x: e.clientX, y: e.clientY, p: on, hit: p, was: on ? [...sel].map((i) => ({ q: by(i), x: by(i).x, y: by(i).y })) : { ...view }, moved: false };
+  if (p) holding = setTimeout(() => { if (drag !== d || d.moved) return; d.held = true; tap = {}; sel.has(p.id) ? sel.delete(p.id) : sel.add(p.id); open = 0; navigator.vibrate?.(12); draw(); }, 450);
+}
+map.addEventListener("pointermove", (e) => { if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && fingers.size === 2) { const n = spread(), z = Math.max(.25, Math.min(2, pinch.was.z * n.d / pinch.d)), k = z / pinch.was.z; view = { z, x: n.x - (pinch.x - pinch.was.x) * k, y: n.y - (pinch.y - pinch.was.y) * k }; place(); return; } } if (!drag || drag.held) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 5) return; if (!drag.moved && drag.p) step(); drag.moved = true; clearTimeout(holding);
   if (drag.p) { for (const { q, x, y } of drag.was) { q.x = x + dx / view.z; q.y = y + dy / view.z; const c = document.querySelector(`.card[data-id="${q.id}"]`); c.style.left = q.x + "px"; c.style.top = q.y + "px"; } drawLines(); $("bar").hidden = true; } else { map.classList.add("pan"); view.x = drag.was.x + dx; view.y = drag.was.y + dy; place(); } });
-const drop = (e) => { if (!drag) return; if (drag.p && !drag.moved && !joining && !e.ctrlKey && !e.metaKey && sel.size > 1) sel = new Set([drag.p.id]); if (!drag.p && !drag.moved && !joining) { sel.clear(); if (open) { lower(open); settle(); replay(); } } drag = null; map.classList.remove("pan"); draw(); }; map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop);
+const drop = (e) => { clearTimeout(holding); if (fingers.delete(e.pointerId)) { pinch = null; const d = drag; if (d && e.type === "pointercancel") d.moved = true; if (d && d.hit) { drag = null; map.classList.remove("pan"); if (!d.moved && !d.held) { sel = new Set([d.hit.id]); open = 0; } draw(); return; } } if (!drag) return; if (drag.p && !drag.moved && !joining && !e.ctrlKey && !e.metaKey && sel.size > 1) sel = new Set([drag.p.id]); if (!drag.p && !drag.moved && !joining) { sel.clear(); if (open) { lower(open); settle(); replay(); } } drag = null; map.classList.remove("pan"); draw(); }; map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop);
 map.addEventListener("contextmenu", (e) => { if (!free(e)) e.preventDefault(); });
 map.addEventListener("wheel", (e) => { if (e.target.closest(".edit,#side,#join,#tray")) return; e.preventDefault(); const M = map.getBoundingClientRect(); if (e.ctrlKey || e.metaKey) zoom(Math.exp(-e.deltaY * .008), e.clientX - M.left, e.clientY - M.top); else { view.x -= e.deltaX; view.y -= e.deltaY; place(); } }, { passive: false });
 // Enter opens the passage that is selected. (A button clicked with the mouse doesn't keep the keyboard, or Enter would press it again)
@@ -539,7 +547,7 @@ function aboutPanel() {
   const tell = () => { rec.about = { ...rec.about, about: $("aAbout").value.trim(), genre: $("aGenre")?.value || "" }; touched(); }; $("aAbout").onchange = tell; if ($("aGenre")) $("aGenre").onchange = tell; return s;
 }
 $("title").onclick = aboutPanel;
-$("bHelp").onclick = () => { side("Help", `<div class="stack"><p style="margin:0">Double click a passage to write in it. Each line is a message: <b>Alice: Hello.</b> A choice is <b>[[Say hello|Next passage]]</b>. The buttons under the text add the rest.</p><p style="margin:0">Hold Control or Command to select more than one passage. The wheel moves the map, and with Control or Command it zooms.</p><a href="https://github.com/robdevops/storyengine/blob/main/docs/FORMAT.md#the-chat-format" target="_blank" rel="noopener">Every line and setting</a><a href="https://github.com/robdevops/storyengine/blob/main/docs/FORMAT.md#a-skin" target="_blank" rel="noopener">Themes, colours and style sheets</a><a href="https://github.com/robdevops/storyengine/blob/main/docs/AUTHORS.md" target="_blank" rel="noopener">The writer's guide</a></div>`); };
+$("bHelp").onclick = () => { side("Help", `<div class="stack"><p style="margin:0">Double click a passage to write in it. Each line is a message: <b>Alice: Hello.</b> A choice is <b>[[Say hello|Next passage]]</b>. The buttons under the text add the rest.</p><p style="margin:0">Hold Control or Command to select more than one passage. The wheel moves the map, and with Control or Command it zooms.</p><p style="margin:0">On a touch screen: tap a passage to select it, then drag to move it. Double tap opens it. Press and hold selects more than one. Two fingers zoom the map, and a button held down says what it does.</p><a href="https://github.com/robdevops/storyengine/blob/main/docs/FORMAT.md#the-chat-format" target="_blank" rel="noopener">Every line and setting</a><a href="https://github.com/robdevops/storyengine/blob/main/docs/FORMAT.md#a-skin" target="_blank" rel="noopener">Themes, colours and style sheets</a><a href="https://github.com/robdevops/storyengine/blob/main/docs/AUTHORS.md" target="_blank" rel="noopener">The writer's guide</a></div>`); };
 const side = (title, html) => { const s = $("side"); tab(false); s.hidden = false; s.innerHTML = `<div class="row"><h2>${title}</h2>${ib("x", "Close", 'id="close"')}</div>${html}`; $("close").onclick = () => { s.hidden = true; }; s.scrollTop = 0; delete s.dataset.lang; if (run.lang) replay(); return s; };
 // search: names and words, with the passages that don't have them faded on the map
 let looked = "";
@@ -690,6 +698,9 @@ async function handOver(to, sureOf) {
   await tried(async () => { if (!stored) await touched(); await save(); if (readOnly) throw new Error("This story is open in another tab. Go on from there."); if (trouble) throw new Error(trouble); location.href = `../${to}/#story=${rec.id}`; });
 }
 if ($("bPub")) $("bPub").onclick = () => handOver("publish");
+
+// a keyboard on the screen takes its room from the page, so that what is typed stays in sight (Safari lays it over the page)
+if (window.visualViewport) for (const v of ["resize", "scroll"]) visualViewport.addEventListener(v, () => { const h = visualViewport.height; if (visualViewport.scale > 1.01) return; document.body.style.height = h < innerHeight - 80 ? h + "px" : ""; if (h < innerHeight - 80) scrollTo(0, 0); });
 
 (async () => {
   seen(true); try {
