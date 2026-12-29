@@ -55,7 +55,8 @@ public class Notes extends Plugin {
             call.resolve();
             return;
         }
-        try (OutputStream out = getContext().getContentResolver().openOutputStream(in.getData())) {
+        // "wt": a longer file saved over is emptied first, which "w" doesn't promise since Android 10
+        try (OutputStream out = getContext().getContentResolver().openOutputStream(in.getData(), "wt")) {
             out.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8));
             call.resolve();
         } catch (IOException | RuntimeException e) {

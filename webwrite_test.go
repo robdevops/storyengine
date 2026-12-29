@@ -223,7 +223,12 @@ func TestWriteNotes(t *testing.T) {
   for (const t of ["{}", text.replaceAll("Start", "Elsewhere").replaceAll("Open", "Elsewhere").replaceAll("Alice is asleep", "Hm")]) got.push(await bring(notes(t)).then(() => "", (e) => e.message.split(".").slice(-3)[0]));
   await bring(notes(text)); await bring(notes(text)); got.push(rec.notes.length, [...side.querySelectorAll("h3")].map((h) => h.textContent).join(), [...document.querySelectorAll(".jot")].map((e) => e.textContent).join(), [...side.querySelector(".jotted").children].slice(0, 3).map((e) => e.textContent).join("; "));
   rename(named("Open"), "Ajar"); jotsPanel(); got.push(side.querySelectorAll("h3")[1].textContent); side.querySelector('[data-jot="2"]').click(); const w = win(named("Ajar").id); got.push(w.text.value.slice(w.text.selectionStart, w.text.selectionEnd));
-  side.querySelector('[data-done="0"]').click(); await save(); got.push((await shelf.get(rec.id)).notes.length, (await shelf.folder(rec, media)).length); return { got };
+  side.querySelector('[data-done="0"]').click(); await save(); got.push((await shelf.get(rec.id)).notes.length, (await shelf.folder(rec, media)).length);
+  // two later files dropped at once: what is done with stays away, unless worded anew since, and a note worded anew takes its new words
+  const dated = (f) => { const d = JSON.parse(text); d.notes = d.notes.map((n, k) => ({ ...n, at: "2026-01-0" + (k + 1), ...f(n, k) })); return new File([JSON.stringify(d)], "n.json"); }, words = () => rec.notes.map((n) => n.note).join(), drop = async (...l) => { const d = new DataTransfer(); for (const f of l) d.items.add(f); $("toast").textContent = ""; document.body.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: d })); await until(() => $("toast").textContent); };
+  rec.notes = []; await drop(dated(() => ({})), dated((n) => ({ note: "Bob: " + n.note, who: "Bob" }))); got.push(rec.notes.length, $("toast").textContent); rec.notes = rec.notes.slice(0, 3); jotsPanel(); side.querySelector('[data-done="0"]').click(); side.querySelector('[data-done="0"]').click();
+  await drop(dated((n, k) => (k ? { note: k > 1 ? "Newest" : "Newer", edited: "2026-02-01" } : {}))); got.push(words(), $("toast").textContent); await drop(dated(() => ({}))); got.push(words(), $("toast").textContent);
+  got.push(jotAt({ passage: "Start ~1", text: "" })?.title); return { got };
 `
 	var got struct {
 		Error string
@@ -231,7 +236,8 @@ func TestWriteNotes(t *testing.T) {
 	}
 	sitePage(t, out, "write", script, &got)
 	if want := []any{"json has no test notes in it", "None of these notes is on a passage of this story", 3.0, "Start,Open", "2 notes,1 note",
-		"Why two?; Alice Bring 2 lamps.; lamps: 2", "Ajar", "Alice is asleep", 2.0, 1.0}; !reflect.DeepEqual(got.Got, want) {
+		"Why two?; Alice Bring 2 lamps.; lamps: 2", "Ajar", "Alice is asleep", 2.0, 1.0, 6.0, "6 notes added.",
+		"Newest,Newer", "1 added, 1 changed.", "Newest,Newer", "No new notes: these are here already, or done.", "Start"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }

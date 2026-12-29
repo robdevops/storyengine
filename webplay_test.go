@@ -743,11 +743,41 @@ const enter = () => { if (CHATLOOK.at == null) document.querySelector("#csRows [
 enter(); out.push(!!tap("Bring")); row("Test mode"); PANEL.close();
 write("Bring 2", "Why?"); write("Bring 2", "Why two?"); document.querySelector("#csTray [data-pick]").click(); await sleep(9000); write("Right", "Too short"); write("asleep", "Already?"); write("night", "x"); tap("night"); document.querySelector("[data-jot='0']").click();
 out.push(all("[data-noted]").length); await startChat(CS.files, true); await sleep(500); enter(); out.push(all("[data-noted]").length);
-let file = null; URL.createObjectURL = (f) => { file = f; return "#"; }; row("Export notes"); await sleep(500); const d = JSON.parse(await file.text()); out.push(file.name, d.notes.every((n) => !isNaN(Date.parse(n.at)))); for (const n of d.notes) n.at = undefined; out.push(JSON.stringify(d));
+let file = null; URL.createObjectURL = (f) => { file = f; return "#"; }; row("Export notes"); await sleep(500); const d = JSON.parse(await file.text()); out.push(file.name, d.notes.every((n) => !isNaN(Date.parse(n.at)))); for (const n of d.notes) n.at = n.edited = undefined; out.push(JSON.stringify(d));
 PANEL.close(); row("Test mode"); PANEL.close(); tap("night"); out.push(all("[data-noted]").length, document.querySelector("#csSheet").open); return out;`
 	var got []any
 	webPage(t, "", script, &got)
 	if want := []any{false, 3.0, 3.0, "the-gate-notes.json", true, testNotes, 0.0, false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("\n got %v\nwant %v", got, want)
+	}
+}
+
+// A note is kept however its sheet closes, unless it is removed; it is of
+// its passage as written, also after a pause, with the variables of its line;
+// and one opened from the list is undone by back like any other screen.
+func TestWebNotesKept(t *testing.T) {
+	const script = `
+await story(":: StoryTitle\nThe lamps\n\n:: StoryData\n{\"format\":\"campfire\"}\n\n:: Start\n<<set $lamps to 2>>\n[chat Alice]\nAlice: Bring $lamps lamps.\n[picture gate.png]\n[[delay 1s]]\nAlice: Hurry $lamps.\n<<set $lamps to 9>>\nAlice: Go.\n[[Right]]\n[[Wrong]]\n\n:: Right\n[ending A]\n\n:: Wrong\n[ending B]\n");
+const out = [], all = (q) => [...document.querySelectorAll(q)], $s = document.querySelector("#csSheet"), box = () => document.querySelector("#csNote"), row = (l) => all("#panel button").find((b) => b.textContent.startsWith(l)).click();
+if (CHATLOOK.at == null) document.querySelector("#csRows [data-open]").click(); CSM.settings(); row("Test mode"); NAV.go(); await sleep(9000);
+for (let n = 0; n < 200 && !document.querySelector("#csTray [data-pick]"); n++) await sleep(100);
+const tap = (t) => { all("#csMsgs [id^=csm]").find((e) => e.textContent.includes(t)).click(); }, has = () => CS.jots.map((n) => n.note).join(), nap = () => sleep(9000);
+const at = (type, e, x, y) => e.dispatchEvent(new (type === "click" ? MouseEvent : PointerEvent)(type, { bubbles: true, clientX: x, clientY: y }));
+tap("Hurry"); box().value = "one"; const r = $s.getBoundingClientRect(), inside = [r.left + 5, r.top + 5], over = [r.left + 5, r.top - 20];
+at("pointerdown", $s, ...inside); at("click", $s, ...inside); out.push($s.open); at("pointerdown", box(), ...inside); at("click", $s, ...over); out.push($s.open);
+at("pointerdown", $s, ...over); at("click", $s, ...over); await nap(); out.push($s.open, has());
+tap("Hurry"); box().value = "two"; $s.querySelector("[data-close]").click(); await nap(); out.push(has());
+tap("Hurry"); box().value = ""; history.back(); await nap(); out.push($s.open, has());
+tap("Bring"); box().value = "three"; CHATLOOK.stop(); out.push(has()); CHATLOOK.start(CSM, "Alice"); await nap();
+out.push(CS.jots.map((n) => n.passage + n.variables.lamps).join());
+CSM.settings(); row("Notes"); await nap(); row("two"); box().value = "four"; history.back(); await nap(); out.push($s.open, PANEL.on, document.querySelector("#panel main button").textContent.startsWith("four"));
+history.back(); await nap(); history.back(); await nap(); out.push(PANEL.on, CHATLOOK.at);
+const kept = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error("full"); }; tap("Go."); box().value = "five"; $s.querySelector("[data-close]").click(); await nap(); Storage.prototype.setItem = kept; out.push(has());
+tap("Hurry"); $s.querySelector("[data-jot='0']").click(); await nap(); out.push(has()); const c = document.createElement("canvas"); c.width = c.height = 4; CS.media.set("gate.png", { kind: "picture", blob: await new Promise((go) => c.toBlob(go)), url: null });
+csNoteOpen({ passage: "Start", kind: "picture", who: "Alice", text: "", file: "gate.png", variables: {} }); $s.querySelector("[data-see]").click(); out.push(document.querySelector("#csView").open); return out;`
+	var got []any
+	webPage(t, "", script, &got)
+	if want := []any{true, true, false, "one", "two", false, "two", "two,three", "Start2,Start2", false, true, true, false, "Alice", "four,three,five", "three,five", true}; !reflect.DeepEqual(got, want) {
 		t.Errorf("\n got %v\nwant %v", got, want)
 	}
 }

@@ -39,8 +39,9 @@ story and the app.
 *Unlisted* if you like, and send them its link. In the player's settings they
 turn on *Test mode*, tap a message to write a note on it, and use *Export notes*
 to save a file, which they send you. Import that file here: each note is with
-its passage, the message and the variables as they were then. *Done* removes it.
-Notes are never part of the published story.
+its passage, the message and the variables as they were then. *Done* removes it,
+also from the files that reader sends later, and *Bring back the last one done*
+undoes that. Notes are never part of the published story.
 
 ## On a phone or tablet
 
