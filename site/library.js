@@ -63,14 +63,14 @@ const library = (() => {
     $("gifts").open = !!all.length;
   };
   // all that a page's fields say of how it is shown, and filling them with what a story has
-  const said = ($) => ({ title: $("title").value.trim(), author: $("author").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: tagsOf($("tags").value), unlisted: $("unlisted").checked || $("genre").value === "adult", support: gifts($) });
+  const said = ($) => ({ title: $("title").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: tagsOf($("tags").value), unlisted: $("unlisted").checked || $("genre").value === "adult", support: gifts($) });
   // a story for adults is always unlisted: its box is ticked for it, and as it was before under another genre
   function grown($) {
     const box = $("unlisted"), is = $("genre").value === "adult"; if (is && !box.disabled) box.dataset.was = box.checked ? "yes" : ""; else if (!is && box.disabled) box.checked = !!box.dataset.was;
     if (is) box.checked = true; box.disabled = is; $("grown").hidden = !is;
   }
   const listed = ($) => { $("unlisted").disabled = $("unlisted").checked = false; }; // (as for a new story)
-  const fill = ($, s) => { $("unlisted").disabled = false; for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setGifts($, s.support); };
+  const fill = ($, s) => { $("unlisted").disabled = false; for (const k of ["title", "about", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setGifts($, s.support); };
   // where readers find it, once it is out
   const found = (r) => r.hidden ? $t("It is taken down for now: its link works once the site's owner has looked at it.") : r.unlisted ? $t("It is unlisted: only people with the link can find it.") : r.listed ? $t("It is in the list of stories too.") : $t("It joins the list of stories here once it has been looked at.");
   // buttons under the tags for those that the last word so far can become, in English or in the page's language. The English one is put in

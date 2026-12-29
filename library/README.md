@@ -83,6 +83,11 @@ open this one either. The new device then makes a passkey of its own. The author
 can list their passkeys; the names of their devices are locked with their key as
 well.
 
+A key has one name (`keys.name`), shown on all its stories. It is the one the
+author gave when they made the key, until they change it: that changes it on
+every story of theirs, and on the older versions. A second name needs a second
+key.
+
 An author can put a new key in place of theirs. In one step their stories go
 over to it, the old key is marked as replaced (`blocked` 2) and can do nothing
 more, and its passkeys go, except the one that was used.

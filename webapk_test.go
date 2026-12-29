@@ -448,7 +448,7 @@ func TestPublishPage(t *testing.T) {
   const f = (path, ...data) => ({ file: new File(data, path.split("/").pop()), path, folder: true }), gate = f("gate/gate_en.twee", ":: StoryTitle\nThe gate\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending The end: Done.]\n");
   const pick = (id) => { document.querySelector("[name=which][value='" + id + "']").click(); $("genre").value = "drama"; }, until = async (f) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited for " + f + " " + $("made").textContent + JSON.stringify(sent)); await new Promise((r) => setTimeout(r, 20)); } };
   const send = async () => { const n = sent.length; ready(); if ($("publish").disabled) throw new Error("not ready"); $("publish").click(); await until(() => sent.length > n && !now.busy); return sent[n]; };
-  now.key = "x"; now.who = $("author").value = "Alice"; $("own").checked = $("rules").checked = true; await mine();
+  now.key = "x"; now.who = "Alice"; $("own").checked = $("rules").checked = true; await mine();
   const has = () => $("coverNow").hasAttribute("src"), got = [], own = await pic("red"), icon = await pic("blue");
   await setStory([gate]); pick("lamp"); await setCover(own, true); got.push(has(), (await send()).startsWith("lamp "), has());
   await setStory([gate]); pick("door"); got.push(await send());
@@ -511,7 +511,7 @@ func TestPublishPage(t *testing.T) {
   await webFor({ app: { id: "a.b" }, keyFile: "" }, "Lamp", []); passkey.use = async () => apkbuild.makeKey("Alice"); $("webOpen").click(); $("otherPass").click(); for (let n = 0; n < 100 && !$("which").value; n++) await new Promise((r) => setTimeout(r, 20));
   got.push($("which").value, $("webSaid").textContent.includes("newer version")); pick("door"); pick(""); pick("lamp"); shelved.webSha = "2"; pick("lamp");
   // no list of the author's stories, no publishing: an update could go out as a new story
-  for (const id of ["author", "title", "genre"]) $(id).value ||= id === "genre" ? "drama" : "A"; $("own").checked = $("rules").checked = true; const off = () => { $("title").dispatchEvent(new Event("input")); got.push($("publish").disabled); }, calm = () => new Promise((r) => setTimeout(r, 50)), all = library.call; off();
+  for (const id of ["title", "genre"]) $(id).value ||= id === "genre" ? "drama" : "A"; $("own").checked = $("rules").checked = true; const off = () => { $("title").dispatchEvent(new Event("input")); got.push($("publish").disabled); }, calm = () => new Promise((r) => setTimeout(r, 50)), all = library.call; off();
   library.call = async () => { throw new Error("offline"); }; const app = { app: { id: "a.b" }, keyFile: "" }; await webFor(app, "Lamp", []); $("webOpen").click(); await calm(); off(); got.push($("webKeySaid").textContent);
   library.call = all; await webFor(app, "Lamp", []); $("webOpen").click(); await calm(); off(); signWith(await passkey.use()); off(); await calm(); off(); return { got };
 `, &got)
@@ -536,7 +536,7 @@ func TestPublishInfo(t *testing.T) {
   let mineNow = [["gate", "The gate", "mystery", "gate,night"], ["door", "The door", "drama", ""]].map(([id, title, genre, tags]) => ({ id, title, genre, tags, about: "Of the " + id, author: "Ally", status: "live" }));
   library.call = async () => ({ stories: mineNow });
   const enc = new TextEncoder(), got = [], twee = (t) => ":: StoryTitle\n" + t + "\n\n:: StoryAuthor\nAlice\n\n:: StorySubtitle\nIt hums.\n\n:: Start\n[chat Bob]\nBob: Hi.\n[ending The end: Done.]\n";
-  const info = () => got.push(["title", "author", "about", "genre", "tags"].map((id) => $(id).value).join("|") + " " + target()), pick = (id) => document.querySelector("[name=which][value='" + id + "']").click();
+  const info = () => got.push(["title", "about", "genre", "tags"].map((id) => $(id).value).join("|") + " " + target()), pick = (id) => document.querySelector("[name=which][value='" + id + "']").click();
   const app = (files) => ({ file: new File([apkbuild.pack([{ name: "AndroidManifest.xml", data: enc.encode("x") }, ...files])], "lamp.apk"), path: "lamp.apk", folder: false });
   const inside = (t) => app([{ name: "assets/public/default.zip", data: apkbuild.pack([{ name: "a_en.twee", data: enc.encode(twee(t)) }]) }]);
   await setStory([app([])]); got.push($("story").textContent); await setStory([inside("The gate")]); info();
@@ -552,15 +552,15 @@ func TestPublishInfo(t *testing.T) {
 	}
 	sitePage(t, out, "publish", script, &got)
 	if want := []string{"lamp.apk isn't a story app: only an app made on this site's app page can be opened here.",
-		"The gate|Alice|It hums.|| ",                   // from the story
-		"The gate|Alice|It hums.|| ",                   // from a web page of it
-		"The gate|Ally|Mine.|mystery|gate, night gate", // what the library has, but for what was typed
-		"The gate|Alice|It hums.|| ",                   // a new story after all
-		"The door|Ally|Of the door|drama| door",        // another one's
-		"The gate|Alice|It hums.|| ",                   //
-		"The door|Ally|Of the door|drama| door",        // the title is one of theirs: an update
-		"The lamp|Alice|It hums.|| ",                   // and then it isn't
-		"The door|Ally|Of the door|drama| door"}; !reflect.DeepEqual(got.Got, want) {
+		"The gate|It hums.|| ",                    // from the story
+		"The gate|It hums.|| ",                    // from a web page of it
+		"The gate|Mine.|mystery|gate, night gate", // what the library has, but for what was typed
+		"The gate|It hums.|| ",                    // a new story after all
+		"The door|Of the door|drama| door",        // another one's
+		"The gate|It hums.|| ",                    //
+		"The door|Of the door|drama| door",        // the title is one of theirs: an update
+		"The lamp|It hums.|| ",                    // and then it isn't
+		"The door|Of the door|drama| door"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s got\n%q, want\n%q", got.Error, got.Got, want)
 	}
 }
@@ -679,10 +679,10 @@ func TestPublishFromEditor(t *testing.T) {
   box.checked = false; typed.add("unlisted").add("genre"); to("adult"); fillKnown(); ready(); to("drama"); box.checked = true; to("adult"); library.listed($); to("drama"); box.checked = true;
   const tag = (t) => { $("tags").value = t; $("tags").dispatchEvent(new Event("input")); got.push([...$("tagHints").children].map((b) => b.textContent).join()); };
   tag("snow, FIC"); tag("snow, boys l"); $("tagHints").firstElementChild.click(); got.push($("tags").value, $("tagHints").hidden, library.said($).tags.join("+")); tag("adult"); tag("fan fiction, fi");
-  $("genre").value = ""; $("author").value = ""; await opened(await apkbuild.makeKey("Bob")); now.safe = true; ready(); off(); got.push($("author").value, $("passNew").hidden, $("ways").hidden, $("notMe").hidden); ready(); got.push($("passNew").hidden);
-  $("genre").value = "drama"; ready(); off(); now.known = {}; $("title").value = "Mine"; $("other").click(); got.push(now.key, $("author").value, $("title").value, $("keySaid").textContent, $("passNew").hidden); off();
-  await opened(await apkbuild.makeKey("Alice")); const first = $("author").value; await opened(await apkbuild.makeKey("Bob")); got.push(first + " " + $("author").value);
-  const held = now.key, asked = library.call; $("other").click(); passkey.use = async () => held; library.call = async () => { throw new Error("no library"); }; $("passUse").click(); while (now.busy) await new Promise((r) => setTimeout(r, 20)); library.call = asked; got.push(now.key, $("ways").hidden, $("keySaid").textContent);
+  $("genre").value = ""; await opened(await apkbuild.makeKey("Bob")); now.safe = true; ready(); off(); got.push(now.who, $("passNew").hidden, $("ways").hidden, $("notMe").hidden); ready(); got.push($("passNew").hidden);
+  $("genre").value = "drama"; ready(); off(); now.known = {}; $("title").value = "Mine"; $("other").click(); got.push(now.key, now.who, $("title").value, $("keySaid").textContent, $("passNew").hidden); off();
+  await opened(await apkbuild.makeKey("Alice")); const first = now.who; await opened(await apkbuild.makeKey("Bob")); got.push(first + " " + now.who); const asked = library.call; library.call = async () => ({ safe: true, stories: [], name: "Carol!" }); passkey.rename = async (at, key, to) => to + "!"; ready(); $("rename").open = true; $("nameGo").click(); got.push(document.activeElement.id); while (now.busy) await new Promise((r) => setTimeout(r, 20)); $("newName").value = " Carol "; $("nameGo").click(); while (now.busy) await new Promise((r) => setTimeout(r, 20)); got.push(now.who, $("newName").value, $("keySaid").textContent);
+  const held = now.key; $("other").click(); passkey.use = async () => held; library.call = async () => { throw new Error("no library"); }; $("passUse").click(); while (now.busy) await new Promise((r) => setTimeout(r, 20)); library.call = asked; got.push(now.key, $("ways").hidden, $("keySaid").textContent);
   return { got };
 `
 	var got struct {
@@ -698,7 +698,7 @@ func TestPublishFromEditor(t *testing.T) {
 		"fan fiction,science fiction", "boys' love", "snow, boys' love, ", true, "snow+ boys' love+ ", "", "science fiction",
 		"false,false,true First fill in the main genre, under Info.true", "Bob", true, true, false, true,
 		"false,false,false true", "", "", "Mine", "", false, "true,true,true First say who you are.First say who you are.true",
-		"Alice Bob", "", false, "no library"}; !reflect.DeepEqual(got.Got, want) {
+		"Alice Bob", "newName", "Carol!", "", "Your name is Carol! now, on all your stories.", "", false, "no library"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }

@@ -19,9 +19,9 @@ se abre con doble clic.
 
 Presiona *Publicar* en [el editor](editor.md) y tu historia va incluida. O abre
 [campfires.ink/es/publish](https://campfires.ink/es/publish/). Primero te identificas:
-escribe tu nombre o un alias, que todos verán, y crea una llave de acceso. Desde entonces
-basta con *Usar mi llave de acceso*, y tu nombre ya aparece. Hace falta un sistema y un navegador
-recientes.
+escribe tu nombre o un alias, que todos verán, y crea una llave de acceso. Desde
+entonces basta con *Usar mi llave de acceso*, y tus historias llevan tu nombre. Hace
+falta un sistema y un navegador recientes.
 
 Luego suelta en la página la carpeta de tu historia, o un `.zip`, un archivo `.twee`, una
 página web exportada o nuestra [app de Android](#make-it-an-android-app) de ella; desde el
@@ -74,7 +74,9 @@ adultos* nunca aparece en la lista.
 
 Para cambiar el título, las etiquetas, *No listada* o cualquier otro detalle de cómo se
 muestra la historia, presiona *Usar mi llave de acceso* en la misma página y luego
-*Editar detalles* junto a la historia. Sus archivos y su enlace quedan igual.
+*Editar detalles* junto a la historia. Sus archivos y su enlace quedan igual. Tu nombre
+es el mismo en todas tus historias: *Cambiar mi nombre*, en esa misma página, lo cambia
+en todas a la vez. Un segundo nombre necesita su propia llave de acceso.
 
 *Versiones anteriores*, junto a una historia, la devuelve a como estaba, quizá tras un
 error o si alguien la cambió en uno de tus dispositivos. La biblioteca guarda una

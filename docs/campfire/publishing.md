@@ -18,7 +18,8 @@ double click.
 Press *Publish* in [the editor](editor.md), and your story goes along. Or open
 [campfires.ink/publish](https://campfires.ink/publish/). First it asks who you are: type
 your name or an alias, which everyone sees, and make a passkey. From then on, *Use my
-passkey* is enough, and your name is filled in. This needs a recent system and browser.
+passkey* is enough, and your stories carry your name. This needs a recent system and
+browser.
 
 Then drop your story's folder on the page, or a `.zip`, `.twee` file, exported web page or
 our [Android app](#make-it-an-android-app) of it; from the editor it is there already.
@@ -66,7 +67,9 @@ unlisted.
 
 To change the title, the tags, *Unlisted* or anything else about how the story is shown,
 press *Use my passkey* on the same page, then *Edit details* beside the story. Its files
-and its link stay as they are.
+and its link stay as they are. Your name is the same on all your stories: *Change my
+name*, on that page too, changes it on every one of them. A second name needs a passkey
+of its own.
 
 *Older versions* beside a story goes back to how it was, say after a mistake or when
 somebody changed it on a device of yours. The library keeps one version a day for 7

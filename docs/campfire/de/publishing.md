@@ -18,10 +18,10 @@ sich per Doppelklick öffnet.
 ## Auf campfires.ink veröffentlichen
 
 Klick im [Editor](editor.md) auf *Veröffentlichen*, und deine Geschichte kommt mit. Oder
-öffne [campfires.ink/publish](https://campfires.ink/de/publish/). Zuerst sagst du, wer du
-bist: Gib deinen Namen oder ein Pseudonym ein, das alle sehen, und erstell einen Passkey. Ab
-dann reicht *Meinen Passkey verwenden*, und dein Name steht schon da. Das braucht ein aktuelles
-System und einen aktuellen Browser.
+öffne [campfires.ink/publish](https://campfires.ink/de/publish/). Zuerst sagst du, wer
+du bist: Gib deinen Namen oder ein Pseudonym ein, das alle sehen, und erstell einen
+Passkey. Ab dann reicht *Meinen Passkey verwenden*, und dein Name steht bei deinen
+Geschichten. Das braucht ein aktuelles System und einen aktuellen Browser.
 
 Zieh dann den Ordner deiner Geschichte auf die Seite, eine `.zip` oder `.twee`-Datei, eine
 exportierte Webseite oder unsere [Android-App](#make-it-an-android-app) davon; aus dem Editor
@@ -75,7 +75,9 @@ gelistet.
 
 Um Titel, Schlagwörter, *Nicht gelistet* oder andere Angaben zur Geschichte zu ändern,
 klick auf derselben Seite auf *Meinen Passkey verwenden* und dann neben der Geschichte
-auf *Angaben bearbeiten*. Ihre Dateien und ihr Link bleiben, wie sie sind.
+auf *Angaben bearbeiten*. Ihre Dateien und ihr Link bleiben, wie sie sind. Dein Name ist
+bei allen deinen Geschichten gleich: *Meinen Namen ändern*, auf derselben Seite, ändert
+ihn bei allen auf einmal. Ein zweiter Name braucht einen eigenen Passkey.
 
 *Ältere Versionen* neben einer Geschichte bringt sie auf einen früheren Stand zurück,
 etwa nach einem Fehler oder wenn jemand sie auf einem deiner Geräte geändert hat. Die

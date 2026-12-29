@@ -18,10 +18,10 @@ qui s’ouvre d’un double-clic.
 ## Publier sur campfires.ink
 
 Cliquez sur *Publier* dans [l’éditeur](editor.md), et votre histoire suit. Ou ouvrez
-[campfires.ink/fr/publish](https://campfires.ink/fr/publish/). Indiquez d’abord votre identité :
-écrivez votre nom ou un pseudo, visible par tous, et créez une clé d’accès. Ensuite,
-*Utiliser ma clé d’accès* suffit, et votre nom est déjà rempli. Un système et un
-navigateur récents sont nécessaires.
+[campfires.ink/fr/publish](https://campfires.ink/fr/publish/). Indiquez d’abord votre
+identité : écrivez votre nom ou un pseudo, visible par tous, et créez une clé d’accès.
+Ensuite, *Utiliser ma clé d’accès* suffit, et vos histoires portent votre nom. Un
+système et un navigateur récents sont nécessaires.
 
 Déposez alors sur la page le dossier de votre histoire, ou un `.zip`, un fichier `.twee`, une
 page web exportée ou son [appli Android](#make-it-an-android-app) créée ici ; depuis
@@ -75,7 +75,9 @@ principal est *Adulte* n’est jamais répertoriée.
 
 Pour changer le titre, les tags, *Non répertoriée* ou tout autre détail de présentation,
 cliquez sur *Utiliser ma clé d’accès* sur la même page, puis sur *Modifier les infos* à
-côté de l’histoire. Ses fichiers et son lien ne changent pas.
+côté de l’histoire. Ses fichiers et son lien ne changent pas. Votre nom est le même sur
+toutes vos histoires : *Changer mon nom*, sur la même page, le change partout à la fois.
+Un second nom demande sa propre clé d’accès.
 
 *Versions précédentes*, à côté d’une histoire, la ramène à un état antérieur, par
 exemple après une fausse manœuvre ou si quelqu’un l’a modifiée sur l’un de vos

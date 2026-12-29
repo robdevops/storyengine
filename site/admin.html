@@ -50,9 +50,9 @@ function item(s) {
   };
   button("Play", async () => {
     const w = open("", "_blank"); if (w) w.opener = null; // (opened in the click itself, or the browser stops it)
-    try { const r = await run({ do: "peek", id: s.id }), to = AT + r.path; played.set(s.id, r.changed); if (w) w.location = to; else location.href = to; } catch (e) { if (w) w.close(); say("said", e.message, [], true); }
+    try { const r = await run({ do: "peek", id: s.id }), to = AT + r.path; played.set(s.id, r); if (w) w.location = to; else location.href = to; } catch (e) { if (w) w.close(); say("said", e.message, [], true); }
   });
-  if (s.listed !== 1 || s.reports.length) button(s.unlisted ? "Approve: it stays unlisted" : s.listed > 0 ? "Approve: keep it in the list" : "Approve: put it in the list", () => (played.has(s.id) ? act("approve", { changed: played.get(s.id) })() : say("said", `Play ${s.title} first.`, [], true)));
+  if (s.listed !== 1 || s.reports.length) button(s.unlisted ? "Approve: it stays unlisted" : s.listed > 0 ? "Approve: keep it in the list" : "Approve: put it in the list", () => (played.has(s.id) ? act("approve", { changed: played.get(s.id).changed, author: played.get(s.id).author })() : say("said", `Play ${s.title} first.`, [], true)));
   if (s.listed > 0) button(s.unlisted ? "Never put it in the list" : "Take out of the list", act("unlist"));
   if (s.status === "live") button("Hide", act("hide")); else button("Show again, not in the list", act("unlist"));
   if (!s.adult) button(s.genre === "adult" ? "Keep it adult" : "Mark as adult", act("adult")); // (else its author can change it)

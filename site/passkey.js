@@ -27,6 +27,9 @@ const passkey = (() => {
   // of each key that was opened here: the passkey that opened it (by), which the library asks for, and the pass of the link that brought it, which lets
   // a new passkey in. They stay when a request fails, so that the next press has them as well
   const came = new Map(), opens = (key) => { came.set(key, { by: last.id }); return key; };
+  // what the author is called: as they changed it since, which the library says, or else as in the key
+  const called = new Map(), name = (key, now) => { if (now) called.set(key, now); return called.get(key) || apkbuild.readKey(key).name; }; // (now: what the library has just said)
+  async function rename(at, key, to) { const r = await library.call(at, "author", key, { do: "rename", name: to }); called.set(key, r.name); return r.name; }
   // whether its maker keeps a passkey in the person's account, beyond this device (the backup state, in the authenticator's data)
   const synced = (data) => !!data && !!(new Uint8Array(data)[32] & 16);
   // only: the passkey that was just made. Without it the person picks one of theirs
@@ -65,7 +68,7 @@ const passkey = (() => {
   const mark = async (id) => [...new Uint8Array(await subtle.digest("SHA-256", enc.encode(id)))].map((x) => x.toString(16).padStart(2, "0")).join("");
   // The author's passkeys, the first one first: [{id, name, made, synced, last}]. last: it opened the key just now
   async function list(at, author) {
-    const { passkeys } = await library.call(at, "author", author, { do: "passkeys" }), lock = await names(author), used = await mark(last.id);
+    const { passkeys, name: now } = await library.call(at, "author", author, { do: "passkeys" }), lock = await names(author), used = await mark(last.id); name(author, now);
     return Promise.all(passkeys.map(async (p) => ({ ...p, name: p.name && (await open(lock, p.name).catch(() => "")).trim(), last: p.id === used })));
   }
   // the passkey that opened this key here, which every request names (library.call), as a copy of the key alone could be anyone's
@@ -75,13 +78,13 @@ const passkey = (() => {
   // A new key in place of the author's, locked with the passkey that is asked for: their stories go over to it, and the old one
   // and the other passkeys open nothing any more. The keys of their apps are locked with it anew. Gives its text.
   async function replace(at, author) {
-    const { id, lock } = await ask(), was = await list(at, author), all = await boxes(at, author), text = await apkbuild.makeKey(apkbuild.readKey(author).name), { secret } = apkbuild.readKey(text);
+    const { id, lock } = await ask(), was = await list(at, author), all = await boxes(at, author), /* (its name now, as the list came with it) */ text = await apkbuild.makeKey(name(author)), { secret } = apkbuild.readKey(text);
     const own = await Promise.all([...new Map((await opened(author, all)).reverse().map((t) => [apkbuild.readKey(t).id, t])).values()].reverse().map(async (t) => { // (each app's once: whoever has the key could have put it there twice)
        const p = await parts(secret, "app key", " " + apkbuild.readKey(t).id); return { id: p.id, box: await shut(p.lock, t) };
     }));
     const fit = own.filter((x) => x.box.length <= 1e4); // (the library's limit for one. An app's key takes half of it: a longer one was put there to stop this)
-    const name = (was.find((p) => p.last) || { name: device() }).name; // (where it was made, a different device at times)
-    await library.call(at, "author", author, { do: "replace", id, by: id, box: await shut(lock, text), name: await shut(await names(text), name.padEnd(16)), apps: fit, had: all.length, next: await library.fingerprint(text) }, {}, text);
+    const where = (was.find((p) => p.last) || { name: device() }).name; // (where it was made, a different device at times)
+    await library.call(at, "author", author, { do: "replace", id, by: id, box: await shut(lock, text), name: await shut(await names(text), where.padEnd(16)), apps: fit, had: all.length, next: await library.fingerprint(text) }, {}, text);
     return opens(text);
   }
   const web = (b) => base(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -91,13 +94,13 @@ const passkey = (() => {
   }
   // The key that such a link brings. It works once.
   async function take(at, secret) {
-    const { id, lock } = await parts(unbase(secret.replace(/-/g, "+").replace(/_/g, "/")), "device link"), { box, pass } = await library.send(`${at}/api/device`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
-    const key = await unshut(lock, box); came.set(key, { ...came.get(key), pass }); return key; // (open here already, it keeps its passkey)
+    const { id, lock } = await parts(unbase(secret.replace(/-/g, "+").replace(/_/g, "/")), "device link"), { box, pass, name } = await library.send(`${at}/api/device`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+    const key = await unshut(lock, box); came.set(key, { ...came.get(key), pass }); called.set(key, name); return key; // (open here already, it keeps its passkey)
   }
   // The key that one of the author's passkeys opens.
   async function use(at) {
-    const { id, lock, synced } = await ask(), { box } = await library.send(`${at}/api/passkey`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, synced }) });
-    try { return opens(await unshut(lock, box)); } catch (e) { throw new Error($t("The key that this passkey opens is damaged.")); }
+    const { id, lock, synced } = await ask(), { box, name } = await library.send(`${at}/api/passkey`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, synced }) });
+    try { const key = opens(await unshut(lock, box)); called.set(key, name); return key; } catch (e) { throw new Error($t("The key that this passkey opens is damaged.")); }
   }
   // Keeps the key of an app beside the author's key, in place of the one kept for that app before.
   async function keep(at, author, text) {
@@ -110,5 +113,5 @@ const passkey = (() => {
   }
   const boxes = async (at, author) => (await library.call(at, "author", author, { do: "apps" })).boxes;
   async function opened(author, all) { const { lock } = await parts(apkbuild.readKey(author).secret, "app key"); return (await Promise.all(all.map((b) => unshut(lock, b).catch(() => null)))).filter(Boolean); }
-  return { can, make, use, keep, apps, list, drop, by, replace, lend, take, get last() { return last; } };
+  return { can, name, rename, make, use, keep, apps, list, drop, by, replace, lend, take, get last() { return last; } };
 })();

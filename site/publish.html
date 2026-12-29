@@ -66,6 +66,11 @@
 <p class="link" style="font-size:15px"><a id="lentLink"></a></p><div class="both"><button type="button" id="lentCopy">Copy the link</button><button type="button" class="plain" id="lentDone" hidden>I've added it</button></div></div></div>
 <details id="keys" class="gifts"><summary>Your passkeys</summary><div id="keyList"></div>
 <p class="soft">A passkey that you remove opens nothing any more. Remove the one of a device that you lost.</p></details>
+<details id="rename" class="gifts"><summary>Change my name</summary>
+<p class="soft">It changes on all your stories, and on their older versions. To publish under a second name as well, press <em>Use a different key</em> and make a passkey for that one.</p>
+<label class="field" for="newName">Your name or alias (publicly visible)</label>
+<input type="text" id="newName" maxlength="40" autocomplete="off">
+<div class="icon"><button type="button" class="plain" id="nameGo">Change my name</button></div></details>
 <details id="keyFiles" class="gifts"><summary>Save my keys</summary>
 <p class="soft">Your keys as files, to use with other tools and in other places. Keep them to yourself.</p>
 <div id="fileList"></div>
@@ -92,8 +97,6 @@
 <p class="soft">What readers see of your story. What is known already is filled in.</p>
 <label class="field" for="title">Title</label>
 <input type="text" id="title" maxlength="80" autocomplete="off">
-<label class="field" for="author">Your name or alias (publicly visible)</label>
-<input type="text" id="author" maxlength="40" autocomplete="off">
 <label class="field" for="about">What it is about, in a sentence or two</label>
 <textarea id="about" maxlength="300"></textarea>
 <label class="field" for="genre">Main genre</label>
@@ -157,7 +160,7 @@
 <script>
 "use strict";
 const AT = "LIBRARY";
-const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "", byPass: false, safe: null }; // safe: whether a second passkey or a synced one opens the key, without which the library takes no story. null: not known yet; auto: the update that the page chose by itself; who: the name in the key; byPass: a passkey opened it // edit: only how a story that is out is shown
+const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "", byPass: false, safe: null }; // safe: whether a second passkey or a synced one opens the key, without which the library takes no story. null: not known yet; auto: the update that the page chose by itself; who: the author's name; byPass: a passkey opened it // edit: only how a story that is out is shown
 const target = () => (document.querySelector("[name=which]:checked") || { value: "" }).value;
 // a step stays off until the one before it is done, and says what that needs
 function step(id, note, needs) {
@@ -166,18 +169,18 @@ function step(id, note, needs) {
 }
 function ready() {
   library.grown($); const alone = !!now.key && !now.safe;
-  const l = [["title", $t("the title")], ["author", $t("your name")], ["genre", $t("the main genre")]].filter(([id]) => !$(id).value.trim()).map((x) => x[1]), info = l.length ? $t("First fill in {fields}, under Info.", { fields: new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG).format(l) }) : "";
+  const l = [["title", $t("the title")], ["genre", $t("the main genre")]].filter(([id]) => !$(id).value.trim()).map((x) => x[1]), info = l.length ? $t("First fill in {fields}, under Info.", { fields: new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG).format(l) }) : "";
   const who = !now.key ? $t("First say who you are.") : alone && !now.edit ? $t("First add a second device.") : ""; step("stepStory", "storyFirst", who); step("stepInfo", "infoFirst", who); step("stepOut", "outFirst", who || info); $("skip").hidden = !now.mine.length || $("drop").hidden;
-  for (const id of ["passNew", "passUse", "lend", "deviceGo", "other", "swapGo", "lentDone"]) $(id).disabled = now.busy; $("yours").hidden = !now.key; $("alone").hidden = $("second").hidden = $("lentDone").hidden = !alone || now.safe === null; $("swap").hidden = alone; $("ways").hidden = !!now.key; $("notMe").hidden = !now.key; $("passNew").hidden = !passkey.can || !!now.key && now.byPass;
+  for (const id of ["passNew", "passUse", "lend", "deviceGo", "other", "swapGo", "nameGo", "lentDone"]) $(id).disabled = now.busy; $("yours").hidden = !now.key; $("alone").hidden = $("second").hidden = $("lentDone").hidden = !alone || now.safe === null; $("swap").hidden = alone; $("ways").hidden = !!now.key; $("notMe").hidden = !now.key; $("passNew").hidden = !passkey.can || !!now.key && now.byPass;
   for (const id of ["own", "rules"]) $(id).parentElement.hidden = now.edit;
   $("editing").hidden = !now.edit; $("last").textContent = now.edit ? $t("Save the changes") : $t("Publish it");
-  $("publish").disabled = now.busy || !now.key || alone && !now.edit || !$("author").value.trim() || !$("title").value.trim() || !$("genre").value || !now.edit && (!now.story || !$("own").checked || !$("rules").checked);
+  $("publish").disabled = now.busy || !now.key || alone && !now.edit || !$("title").value.trim() || !$("genre").value || !now.edit && (!now.story || !$("own").checked || !$("rules").checked);
   $("publish").textContent = now.edit ? $t("Save") : target() ? $t("Publish the update") : $t("Publish");
 }
 const changed = () => { if ($("who").value.trim()) say("nameSaid", ""); $("done").hidden = true; say("made", ""); ready(); };
 
 /* the info: what is known of it fills the fields that nobody has typed in */
-const FIELDS = ["title", "about", "author", "genre", "tags", "unlisted", "gifts"], typed = new Set();
+const FIELDS = ["title", "about", "genre", "tags", "unlisted", "gifts"], typed = new Set();
 const HOLD = (id) => ($(id).type === "checkbox" ? "checked" : "value");
 let giftsWere = []; // the donations as they were last filled in
 // all: over what was typed too. (Of Unlisted, its author's own tick is kept, not the one a story for adults has)
@@ -190,7 +193,7 @@ function fillInfo(put, all = false) {
   giftsWere = own;
 }
 // from the story's files, and from the editor. now.known: {title, author, about, genre, tags, unlisted, support}
-const fillKnown = () => fillInfo(() => { const k = now.known; library.fill($, { title: (k.title || "").slice(0, 80), author: (k.author || now.who).slice(0, 40), about: (k.about || "").slice(0, 300), genre: k.genre || "", tags: k.tags || "", unlisted: k.unlisted, support: k.support }); });
+const fillKnown = () => fillInfo(() => { const k = now.known; library.fill($, { title: (k.title || "").slice(0, 80), about: (k.about || "").slice(0, 300), genre: k.genre || "", tags: k.tags || "", unlisted: k.unlisted, support: k.support }); });
 
 /* the key, and the stories published with it */
 // pick: the story that is updated; without it, one that has this story's title already
@@ -198,6 +201,7 @@ const fillKnown = () => fillInfo(() => { const k = now.known; library.fill($, { 
 const renamed = () => { if (!typed.has("title") && shelved && target() === shelved.web && shelved.title !== shelved.webTitle) $("title").value = shelved.title.slice(0, 80); };
 async function mine(pick) {
   const key = now.key, got = await library.call(AT, "author", key, { do: "mine" }), list = got.stories; if (key !== now.key) return; now.mine = list; now.safe = !!got.safe; goneRows(got.gone || []);
+  const known = $t("This is the key of {name}.", { name: now.who }); if (got.name) now.who = passkey.name(key, got.name); if ($("keySaid").textContent === known) say("keySaid", $t("This is the key of {name}.", { name: now.who })); // (it can be changed on another device)
   const found = pick === undefined; if (found) { const same = now.mine.filter((x) => now.story && x.title === $("title").value.trim()); pick = same.length === 1 ? same[0].id : ""; if (shelved && now.mine.some((x) => x.id === shelved.web)) pick = shelved.web; }
   const had = target(), box = $("which"), legend = box.querySelector("legend"); box.replaceChildren(legend); box.hidden = !now.mine.length;
   if (now.mine.length) for (const s of [{ id: "", title: $t("A new story") }, ...now.mine]) {
@@ -275,8 +279,8 @@ function goneRows(list) {
 }
 // a key that was opened: what is published with it, and what else can be done with the key
 async function opened(text, words) {
-  const k = apkbuild.readKey(text); if (k.name !== now.who && !typed.has("author") && $("author").value === now.who.slice(0, 40)) $("author").value = (now.known.author || "").slice(0, 40); if (text !== now.key) now.safe = null; now.key = text; now.who = k.name; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
-  now.byPass = passkey.last.here; $("lent").hidden = true; $("keys").open = $("keyFiles").open = $("swap").open = false; say("keySaid", words || $t("This is the key of {name}.", { name: k.name }));
+  const name = passkey.name(text); if (text !== now.key) now.safe = null; now.key = text; now.who = name;
+  now.byPass = passkey.last.here; $("lent").hidden = true; $("keys").open = $("keyFiles").open = $("swap").open = $("rename").open = false; say("keySaid", words || $t("This is the key of {name}.", { name })); $("newName").value = "";
 }
 // whether a second passkey opens the key by now
 async function second() {
@@ -301,13 +305,13 @@ press("lentDone", async () => { if (!await second()) say("keySaid", $t("There is
 $("other").addEventListener("click", () => { forget(); say("keySaid", ""); changed(); $("passUse").focus(); });
 function forget() {
   const had = !!target(); now.key = now.who = ""; now.safe = null; now.byPass = now.edit = false; now.mine = []; now.auto = last = ""; $("keyFiles").open = false; $("which").hidden = true; goneRows([]); for (const r of document.querySelectorAll("[name=which]")) r.closest(".mine").remove();
-  $("author").value = (now.known.author || "").slice(0, 40); typed.delete("author"); if (had) { typed.clear(); fillKnown(); setIcon(); } say("hasApp", "");
+  if (had) { typed.clear(); fillKnown(); setIcon(); } say("hasApp", "");
 }
 // the author's stories. If they don't come, the key is put away: the same button is there for one more go, and no update goes out as a new story
 const listed = (pick) => mine(pick).catch((e) => { forget(); throw e; });
 press("passUse", async () => { const text = await passkey.use(AT); await opened(text); await listed(); });
 press("passNew", async () => {
-  if (now.key) { const k = apkbuild.readKey(now.key); await passkey.make(AT, k.name, now.key); await opened(now.key, ADDED(k.name)); await listed(target()); return; }
+  if (now.key) { await passkey.make(AT, now.who, now.key); await opened(now.key, ADDED(now.who)); await listed(target()); return; }
   const name = named(); if (!name) return; await opened(await passkey.make(AT, name, () => apkbuild.makeKey(name)), $t("Your passkey is made.")); await listed();
 });
 // (the question comes before the passkey: Safari shows that only right after a press, which the answer is)
@@ -315,6 +319,10 @@ press("swapGo", async () => {
   const was = now.key; if (await choose($t("Replace your key? The old one and your other passkeys stop working. This can't be undone."), [{ label: $t("Keep it"), value: false }, { label: $t("Replace it"), value: true }]) !== true) { say("keySaid", $t("This is the key of {name}.", { name: now.who })); return; }
   const text = await passkey.replace(AT, was); await opened(text, $t("Your new key has taken over all your stories, and their links stay the same.")); $("stepKey").scrollIntoView({ block: "nearest" });
   await listed(target());
+});
+press("nameGo", async () => {
+  const to = $("newName").value.trim(); if (!to) { $("newName").focus(); return; }
+  now.who = await passkey.rename(AT, now.key, to); $("newName").value = ""; $("rename").open = false; say("keySaid", $t("Your name is {name} now, on all your stories.", { name: now.who })); await listed(target());
 });
 /* the author's other devices */
 let lentUntil = 0;
@@ -365,9 +373,9 @@ $("deviceGo").addEventListener("click", async () => {
   try {
     if (!brought) {
       brought = await passkey.take(AT, linked()); history.replaceState(null, "", location.pathname);
-      words = $t("This is the key of {name}.", { name: apkbuild.readKey(brought).name }) + (now.key && now.key !== brought ? " " + $t("It takes the place of the key that is open here now.") : ""); $("deviceGo").textContent = $t("Make a passkey here");
+      words = $t("This is the key of {name}.", { name: passkey.name(brought) }) + (now.key && now.key !== brought ? " " + $t("It takes the place of the key that is open here now.") : ""); $("deviceGo").textContent = $t("Make a passkey here");
     } else {
-      const name = apkbuild.readKey(brought).name; await passkey.make(AT, name, brought); await opened(brought); words = ADDED(name);
+      const name = passkey.name(brought); await passkey.make(AT, name, brought); await opened(brought); words = ADDED(name);
       $("deviceGo").parentElement.hidden = true; listed().catch((e) => say("keySaid", e.message, [], true));
     }
   } catch (e) { bad = true; words = e.message || String(e); }
@@ -390,7 +398,7 @@ $("cover").addEventListener("change", async (e) => {
   say("coverSaid", ""); try { await setCover(f, true); } catch (x) { say("coverSaid", $t("{file} isn't a picture this browser can read.", { file: f.name }), [], true); }
 });
 library.fillGenres($("genre")); library.tagHelp($); library.giftHelp($);
-for (const id of ["title", "about", "author", "genre", "tags", "unlisted", "gifts", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
+for (const id of ["title", "about", "genre", "tags", "unlisted", "gifts", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
 
 const setStory = takeStory(() => { now.story = null; now.edit = false; appNote(); changed(); }, async (s) => {
   if (s) {
@@ -406,7 +414,7 @@ const setStory = takeStory(() => { now.story = null; now.edit = false; appNote()
 });
 
 $("publish").addEventListener("click", async () => {
-  const id = target(), said = library.said($), edit = now.edit;
+  const id = target(), said = { ...library.said($), author: now.who }, edit = now.edit;
   now.busy = true; changed(); say("made", edit ? $t("Saving …") : $t("Publishing …"));
   try {
     const files = []; if (!edit) for (const f of now.story) files.push({ name: f.name, data: await bytes(f.blob) });
