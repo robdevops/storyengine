@@ -21407,6 +21407,8 @@ const CHATS = (() => {
         else if (e.k === "joined") add(this.cast, e.name);
       }
       for (const l of src.lines) { const e = readLine(l, nobody); if (e.k === "chat") { add(this.chats, e.text); if (!this.groups.includes(e.text)) add(this.cast, e.text); } }
+      // who is brought in first, second …: each has a colour of their own by it (the editor counts the same way)
+      this.order = []; for (const l of src.lines) { const e = readLine(l, nobody); for (const n of e.k === "group" ? e.people || [] : e.k === "chat" ? [e.text] : e.k === "joined" ? [e.name] : []) if (this.cast.includes(n)) add(this.order, n); }
       for (const l of src.lines) { const e = readLine(l, (n) => this.speaks(n), this.chats); if (e.k === "ending") add(this.ends, e.name); else if (e.k === "checkpoint" || e.k === "day") add(this.labels, e.text); else if (e.k === "music") add(this.tracks, e.file); else if (e.k === "profile") add(this.faces, e.file); }
       add(this.tracks, this.music);
     }
@@ -22173,11 +22175,13 @@ const CHATLOOK = (() => {
   const DOTS = '<span class="kdots">' + "<i class=kd></i>".repeat(3) + "</span>";
   let M = null, base = null, told = null, open = null, stick = true, draft = "", hint = "", q = "", shown = "", tray = "", asked = null, blocks = [], more = 80, held = false, late = false, banT = 0, dark = false, L = LOOKS.default, fonts = [], tab = "all";
 
-  const hue = (p) => ((([...p].reduce((n, c) => (Math.imul(n, 31) + c.codePointAt(0)) | 0, 7) % 360) + 360) % 360);
+  // a person without a picture: a colour of their own, by when the story brings them in; in a game, by their name
+  const TINTS = ["#2f5fd0", "#c2447f", "#1f7a55", "#b3541e", "#6a45c4", "#0f7285", "#8a6a12", "#a8323a", "#4b5670", "#9434a3", "#5c7a1a", "#7a4a2f", "#1f3f8f", "#d0561f", "#147a78", "#8f2f5c"], TURNS = [262, 355, 160, 50, 292, 215, 90, 22, 250, 320, 125, 70, 272, 38, 190, 5];
+  const nth = (p) => (M && M.nth ? M.nth(p) : -1), hue = (p) => (nth(p) >= 0 ? TURNS[nth(p) % TURNS.length] : (([...p].reduce((n, c) => (Math.imul(n, 31) + c.codePointAt(0)) | 0, 7) % 360) + 360) % 360);
   const face = (p, s) => {
     const u = M.face(p); if (u) return `<img class="kface" src="${esc(u)}" width="${s}" height="${s}" alt="">`;
     const letter = esc(([...String(p).trim()][0] || "?").toUpperCase());
-    return `<svg class="kface" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${L.face || `hsl(${hue(p)} 45% 38%)`}"/><text x="24" y="33" text-anchor="middle" font-size="25" font-weight="700" fill="#fff" style="font-family:var(--ktext)">${letter}</text></svg>`;
+    return `<svg class="kface" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${L.face || TINTS[nth(p) % TINTS.length] || `hsl(${hue(p)} 45% 38%)`}"/><text x="24" y="33" text-anchor="middle" font-size="25" font-weight="700" fill="#fff" style="font-family:var(--ktext)">${letter}</text></svg>`;
   };
   const icon = (c, s) => (!c.group ? face(c.people[0] || c.title, s) : M.face(c.title) || c.people.length < 2 ? face(M.face(c.title) || !c.people.length ? c.title : c.people[0], s) : `<span class="kduo" style="--s:${s}px">${face(c.people[1], s * 0.66)}${face(c.people[0], s * 0.66)}</span>`);
   const who = (p, s) => `<button class="kwho" data-who="${esc(p)}" aria-label="${esc(word("profile", { name: p }))}">${face(p, s)}</button>`; // a picture that opens the profile
@@ -22954,6 +22958,7 @@ const CSM = {
   get modeLock() { return CS.skin.lock && !!CS.skin.mode; }, // (a story that locks its skin locks its mode with it)
   url(name, kind) { const m = csMedia(name || ""); if (!m || m.kind !== (kind === "voice" ? "sound" : kind)) return null; return m.url || (m.url = URL.createObjectURL(m.blob.slice(0, m.blob.size, { sound: "audio/mpeg", video: "video/mp4", picture: /png$/i.test(name) ? "image/png" : "image/jpeg" }[m.kind]))); },
   blob: (name) => csMedia(name).blob,
+  nth: (n) => CS.S.order.indexOf(n),
   face(n) { const p = CS.who.get(n); return p && p.file ? CSM.url(p.file, "picture") : null; },
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   get testing() { return CS.testing; }, noted: (m) => CS.noted.has(csNoteKey(m)), note: csNote,

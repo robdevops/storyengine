@@ -64,7 +64,7 @@ func webCode(t *testing.T, starts []string) string {
 var notifyParts = []string{"const NT = ", "function notifyMode(", "const PWA = ", "const canNotify = ", "const notifyOn = ", "const chimeOn = ", "const chimes = ", "function setNotifyMode(", "const notifyFailed = ", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
 
 const notifyStubs = `
-const APP = null, prefs = { sound: true }, CS = { on: false }, G = { gameId: "made up", app: null, title: null }, appNotifyRow = () => false, savePrefs = () => {}, notifyIcon = () => undefined, decodeEntities = (s) => s, oneLine = (s) => s, toast = () => {};
+const APP = null, ownPage = null, prefs = { sound: true }, CS = { on: false }, G = { gameId: "made up", app: null, title: null }, appNotifyRow = () => false, savePrefs = () => {}, notifyIcon = () => undefined, decodeEntities = (s) => s, oneLine = (s) => s, toast = () => {};
 const shown = []; class Notification { static permission = "granted"; constructor(title, o) { this.title = title; this.body = o.body; this.silent = o.silent; this.shut = false; shown.push(this); } close() { this.shut = true; } }
 const window = { Notification, focus() { document.hidden = false; notifyClear(); } }, document = { hidden: false }; globalThis.Notification = Notification;
 const told = () => shown.splice(0).map((n) => n.title + ": " + n.body);

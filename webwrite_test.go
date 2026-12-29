@@ -341,3 +341,37 @@ func TestWriteReopen(t *testing.T) {
 		}
 	}
 }
+
+// TestWriteChats opens chats from the passage's bar: those there are, by
+// name, and new ones, private or a group. Each new person has a colour of
+// their own, the same in the player.
+func TestWriteChats(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 20)); } };
+  await until(() => run.at); await load(...blank(), true); const got = [], q = (s) => document.querySelector(".edit " + s), menu = () => q('[aria-label="Switch chat"]').click();
+  openIt(start); got.push([...document.querySelectorAll(".ins button")].slice(0, 2).map((b) => b.ariaLabel).join()); const t = win(start).text; t.setSelectionRange(t.value.length, t.value.length);
+  const fresh = (group, name, more) => { menu(); q('[data-chat="new"]').click(); if (group) q('[data-kind="1"]').click(); q('.newchat [name="name"]').value = name; if (more) q('.newchat [name="more"]').value = more; q(".newchat").requestSubmit(); };
+  fresh(false, "Zoe"); fresh(true, "Friends"); got.push($("toast").textContent, q(".pchat").hidden); q('[data-in="0"]').click(); q('.newchat [name="more"]').value = "Bob, alice, Carol"; q(".newchat").requestSubmit();
+  fresh(false, "friends"); got.push($("toast").textContent); q(".pchat").hidden = true; menu(); got.push([...q(".pchat").querySelectorAll("[data-chat] span")].map((e) => e.textContent).join()); q('[data-chat="1"]').click(); got.push(t.value);
+  const c = cast().map((x) => x.name + x.colour); got.push(c.map((x) => x.split("#")[0]).join(), new Set(c.map((x) => x.split("#")[1])).size);
+  t.value = "[group Friends: Alice, Bob]\nAlice: Hi.\nBob: Hello.\n[[Hm]]"; t.dispatchEvent(new Event("input")); from(by(start));
+  const inside = () => [...document.querySelector(".phone iframe").contentDocument.querySelectorAll(".km .kface rect, .km.kface rect, .kwho .kface rect")].map((r) => r.getAttribute("fill"));
+  await until(() => new Set(inside()).size > 1); got.push(cast().slice(0, 2).every((x) => inside().includes(x.colour))); return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "write", script, &got)
+	if want := []any{"Message,Switch chat", "Who is in the group?", false, "Friends is a group already. Pick another name.", "Alice,Friends,Zoe",
+		"[chat Alice]\nAlice: Hello.\n[chat Zoe]\n[group Friends: Alice, Bob, Carol]\n[group Friends]", "Alice,Zoe,Bob,Carol", 4.0, true}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+}
