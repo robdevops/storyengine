@@ -570,6 +570,7 @@ func TestPublishFromEditor(t *testing.T) {
 	const script = `
   const got = [], li = $("drop").closest("li"), come = async (id, text) => {
     li.hidden = false; const t = Date.now(); await shelf.put({ id, title: "The gate", file: "story_en.twee", text, made: t, changed: t }); location.hash = "story=" + id; await fromEditor(setStory, async () => {}); got.push(li.hidden, $("drop").hidden); };
+  location.hash = "story=gone"; await fromEditor(setStory, async () => {}); got.push($("story").textContent.slice(0, 33), $("drop").hidden, document.querySelectorAll("script[src*='.js?v=']").length === document.querySelectorAll("script[src]").length);
   got.push(li.hidden); await come("a", ":: StoryTitle\nThe gate\n\n:: Start\n[chat Bob]\nBob: Hi.\n[ending The end: Done.]\n"); got.push(!!now.story, $("title").value);
   await come("b", ":: StoryTitle\nThe gate\n\n:: Start\n[chat Bob]\n[picture lamp.png]\n[ending The end: Done.]\n");
   await come("c", ":: StoryTitle\nThe gate\n\n:: Start\nNothing opens.\n");
@@ -589,7 +590,7 @@ func TestPublishFromEditor(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "publish", script, &got)
-	if want := []any{false, true, true, true, "The gate", false, true, false, false,
+	if want := []any{"This story isn't in this browser.", false, true, false, true, true, true, "The gate", false, true, false, false,
 		"true,true First fill in your name and the main genre, under Info.First fill in your name and the main genre, under Info.",
 		"false,true First open or make your key.", "false,true First fill in your name and the main genre, under Info.",
 		false, false, "Your key needs a name.", "author", "",

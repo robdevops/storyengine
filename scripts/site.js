@@ -134,7 +134,8 @@ function lock(html, library) {
 }
 
 function build(out, base, library) {
-  const put = (name, data) => { const f = path.join(out, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
+  const pages = []; // the .html files made here
+  const put = (name, data) => { const f = path.join(out, name); if (name.endsWith(".html")) pages.push(f); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
   const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8"), whole = read("web/player.html");
   const player = cut(whole).replace('content="og.png"', `content="${HOME}og.png"`);
   const icon = /<link rel="icon"[^>]*>/.exec(whole), font = /\n  ChatFig: \["300 900", "([^"]+)"/.exec(whole);
@@ -168,6 +169,12 @@ function build(out, base, library) {
   put("play/sw.js", fs.readFileSync(path.join(ROOT, "web/sw.js"), "utf8").replace('const PUSH = ""', `const PUSH = ${JSON.stringify(library && library + "/api/push")}`));
   for (const f of ["player.webmanifest", "icon-192.png", "icon-512.png"]) put("play/" + f, fs.readFileSync(path.join(ROOT, "web", f)));
   put("campfire.js", format(whole));
+  // a page names the scripts and styles it was made with, so that a browser that has kept an older one doesn't mix the two
+  for (const f of new Set(pages)) {
+    fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/(<script src="|<link rel="stylesheet" href=")((?:\.\.\/|\/)*[\w-]+\.(?:js|css))"/g, (all, tag, at) => {
+      const to = at.startsWith("/") ? path.join(out, at) : path.join(path.dirname(f), at); return `${tag}${at}?v=${crypto.createHash("sha256").update(fs.readFileSync(to)).digest("hex").slice(0, 10)}"`;
+    }));
+  }
 }
 
 if (require.main === module) {

@@ -196,6 +196,7 @@
  "https://": "https://",
  "Label: the site's name, or the kind of wallet and its network": "라벨: 사이트 이름이나 지갑 종류와 네트워크",
  "Add another": "하나 더 추가",
+ "This story isn't in this browser. Open it in the editor and publish it from there, or choose its files here.": "이 이야기는 이 브라우저에 없어요. 편집기에서 열어 거기서 게시하거나, 여기서 파일을 고르세요.",
  "Your key": "내 키",
  "It stands in for an account: only with it can a story be changed or deleted. One is enough for all your stories.": "계정을 대신해요. 이 키가 있어야만 이야기를 바꾸거나 삭제할 수 있어요. 하나로 모든 이야기에 쓸 수 있어요.",
  "Use my passkey": "내 패스키 사용",

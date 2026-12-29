@@ -49,7 +49,7 @@ function choose(text, buttons) {
    the page makes of it, like its address and keys, is written back there */
 let shelved = null;
 async function fromEditor(take, then) {
-  const id = /^#story=([\w-]+)$/.exec(location.hash), rec = id && await shelf.get(id[1]).catch(() => null); if (!rec) return;
+  const id = /^#story=([\w-]+)$/.exec(location.hash), rec = id && await shelf.get(id[1]).catch(() => null); if (!rec) { if (id) say("story", $t("This story isn't in this browser. Open it in the editor and publish it from there, or choose its files here."), [], true); return; }
   const back = document.createElement("p"), a = document.createElement("a"); a.href = "../write/"; a.className = "btn"; back.style.margin = "0 0 30px"; a.textContent = $t("Back to the editor"); back.append(a);
   const step = $("drop").closest("li"), ask = [...step.querySelectorAll(":scope > .soft"), $("drop")]; $("fromEditor").append(back); for (const e of ask) e.hidden = true;
   await take((await shelf.folder(rec)).map((f) => ({ file: new File([f.blob], f.name.split("/").pop()), path: "story/" + f.name, folder: true })));
