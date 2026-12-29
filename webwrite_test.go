@@ -53,7 +53,9 @@ func TestWritePage(t *testing.T) {
   const z = view.z; touch("down", 7, 300, 300); touch("down", 8, 400, 300); touch("move", 8, 350, 300); touch("up", 8, 350, 300); touch("up", 7, 300, 300); got.push(Math.round(100 * view.z / z), sel.size);
   // the click after a double tap isn't for the window it opened; a later one is. A tap on a button there keeps the cursor in the text
   const press = (at, kind = "touch") => { const e = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: kind }); at.dispatchEvent(e); return e.defaultPrevented; }, click = (at) => at.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-  shutAll(); tap = {}; for (let i = 0; i < 2; i++) { touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); } const w = win(named("Open").id), bin = w.el.querySelector(".wdel"), plus = w.el.querySelector(".ins button"); click(bin); got.push($("sure").open); press(bin); click(bin); got.push($("sure").open); $("sure").close(); w.text.focus(); got.push(press(plus), press(plus, "mouse")); away(w.id);
+  shutAll(); tap = {}; for (let i = 0; i < 2; i++) { touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); } const w = win(named("Open").id), bin = w.el.querySelector(".wdel"), plus = w.el.querySelector(".ins button"); click(bin); got.push($("sure").open); press(bin); click(bin); got.push($("sure").open); $("sure").close(); w.text.focus(); got.push(press(plus), press(plus, "mouse"));
+  // the bar adds after the line the cursor is in, also when the last line is a name left alone; a toast over the bar lets a tap through
+  const was = w.text.value; w.text.value = "Alice: One.\nAlice: Two.\nBob: "; w.text.setSelectionRange(3, 3); click(plus); got.push(w.text.value); w.text.value = was; w.text.dispatchEvent(new Event("input")); got.push(getComputedStyle($("toast")).pointerEvents); away(w.id);
   // a finger that moves the map while a passage is picked to join to picks none; a tap does, and its click is for nothing
   const lines = () => links(by(p.id).text).length, had2 = lines(); openIt(p.id); join(p); aim(true); touch("down", 7, 300, 300, card("Shut")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(lines() - had2, !!joining); touch("down", 7, 300, 300, card("Shut")); got.push(lines() - had2); touch("up", 7, 300, 300); click(win(p.id).el.querySelector(".wdel")); got.push(lines() - had2, !!joining, $("sure").open); away(p.id);
   // on a touch screen a new height leaves the view alone, and a new width fits the story
@@ -70,7 +72,7 @@ func TestWritePage(t *testing.T) {
 		"Alice", false, true, "alice.png", "skin: paper\nlight mine: ff0000", true, 3.0,
 		true, "gate-x", "drama", false, 1.0, true, false, "The gate",
 		40.0, 0.0, 1.0, 40.0, 2.0, 50.0, 2.0,
-		false, true, true, false, 0.0, true, 0.0, 1.0, false, false, -300.0, false}; !reflect.DeepEqual(got.Got, want) {
+		false, true, true, false, "Alice: One.\nAlice: \nAlice: Two.", "none", 0.0, true, 0.0, 1.0, false, false, -300.0, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Fatalf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 	dir := t.TempDir()
