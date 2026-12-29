@@ -51,6 +51,13 @@ func TestWritePage(t *testing.T) {
   touch("down", 7, 300, 300, card("Open")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(view.x - look, sel.size); await new Promise((r) => setTimeout(r, 460)); touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); got.push(sel.size); await new Promise((r) => setTimeout(r, 460));
   touch("down", 7, 300, 300, card("Open")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(Math.round((named("Open").x - had) * view.z)); touch("down", 7, 300, 300, card("Shut")); await new Promise((r) => setTimeout(r, 500)); touch("up", 7, 300, 300); got.push(sel.size);
   const z = view.z; touch("down", 7, 300, 300); touch("down", 8, 400, 300); touch("move", 8, 350, 300); touch("up", 8, 350, 300); touch("up", 7, 300, 300); got.push(Math.round(100 * view.z / z), sel.size);
+  // the click after a double tap isn't for the window it opened; a later one is. A tap on a button there keeps the cursor in the text
+  const press = (at, kind = "touch") => { const e = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: kind }); at.dispatchEvent(e); return e.defaultPrevented; }, click = (at) => at.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  shutAll(); tap = {}; for (let i = 0; i < 2; i++) { touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); } const w = win(named("Open").id), bin = w.el.querySelector(".wdel"), plus = w.el.querySelector(".ins button"); click(bin); got.push($("sure").open); press(bin); click(bin); got.push($("sure").open); $("sure").close(); w.text.focus(); got.push(press(plus), press(plus, "mouse")); away(w.id);
+  // a finger that moves the map while a passage is picked to join to picks none; a tap does, and its click is for nothing
+  const lines = () => links(by(p.id).text).length, had2 = lines(); openIt(p.id); join(p); aim(true); touch("down", 7, 300, 300, card("Shut")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(lines() - had2, !!joining); touch("down", 7, 300, 300, card("Shut")); got.push(lines() - had2); touch("up", 7, 300, 300); click(win(p.id).el.querySelector(".wdel")); got.push(lines() - had2, !!joining, $("sure").open); away(p.id);
+  // on a touch screen a new height leaves the view alone, and a new width fits the story
+  const media2 = window.matchMedia, frames = () => new Promise((r) => setTimeout(r, 150)); window.matchMedia = (m) => (m === "(pointer:coarse)" ? { matches: true } : media2(m)); await frames(); view = { z: 1.2, x: -300, y: -300 }; place(); map.style.height = "300px"; await frames(); got.push(view.x); map.style.width = "350px"; await frames(); got.push(view.x === -300);
   return { got, text };
 `
 	var got struct {
@@ -62,7 +69,8 @@ func TestWritePage(t *testing.T) {
 		"the-gate_en.twee", "The gate", "Start", "300,200", "200,100", true, true, true,
 		"Alice", false, true, "alice.png", "skin: paper\nlight mine: ff0000", true, 3.0,
 		true, "gate-x", "drama", false, 1.0, true, false, "The gate",
-		40.0, 0.0, 1.0, 40.0, 2.0, 50.0, 2.0}; !reflect.DeepEqual(got.Got, want) {
+		40.0, 0.0, 1.0, 40.0, 2.0, 50.0, 2.0,
+		false, true, true, false, 0.0, true, 0.0, 1.0, false, false, -300.0, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Fatalf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 	dir := t.TempDir()
