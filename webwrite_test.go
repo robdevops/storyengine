@@ -393,3 +393,32 @@ func TestWriteChats(t *testing.T) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }
+
+// TestWriteKeyboard checks that a passage's window ends above the keyboard of a
+// touch screen, with the buttons under its text in view.
+func TestWriteKeyboard(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	var got struct {
+		Error string
+		Out   []string
+	}
+	sitePage(t, out, "write", `
+  const out = [], media = window.matchMedia.bind(window); window.matchMedia = (q) => (q === "(pointer:coarse)" ? { matches: true } : media(q));
+  for (let n = 0; n < 100 && !(P.length && run.who); n++) await new Promise((r) => setTimeout(r, 50));
+  openIt(P[0].id); const e = win(P[0].id).el, bottom = (q) => e.querySelector(q).getBoundingClientRect().bottom; win(P[0].id).text.focus();
+  $("tabs").style.display = "none"; // (as a style for touch screens only does)
+  for (const left of [420, 250, 170]) {
+    Object.defineProperty(visualViewport, "height", { value: left, configurable: true }); visualViewport.dispatchEvent(new Event("resize")); await new Promise((r) => setTimeout(r, 50));
+    out.push([bottom(".ins") <= left, bottom(".code") <= e.querySelector(".ins").getBoundingClientRect().top, e.querySelector(".code").clientHeight > 40].join());
+  }
+  delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize")); out.push(document.body.style.height + (e.querySelector(".head").offsetHeight > 0)); return { out };`, &got)
+	if want := []string{"true,true,true", "true,true,true", "true,true,true", "true"}; got.Error != "" || !reflect.DeepEqual(got.Out, want) {
+		t.Errorf("%s got %q, want %q", got.Error, got.Out, want)
+	}
+}

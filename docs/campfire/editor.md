@@ -69,6 +69,8 @@ beside the others. If a passage is there, the two change places.
 
 Tap a passage to select it, then drag to move it; double tap opens it; press and
 hold selects more than one; two fingers zoom.
+While the keyboard is open, the passage shrinks to the room above it, so the
+buttons under the text stay in view.
 
 ## Theme
 
