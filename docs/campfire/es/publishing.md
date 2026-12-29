@@ -21,7 +21,7 @@ Presiona *Publicar* en [el editor](editor.md) y tu historia va contigo. O abre
 [campfires.ink/publish](https://campfires.ink/es/publish/) y suelta ahí la carpeta de tu
 historia, o un `.zip`, un archivo `.twee`, una página web exportada o nuestra [app de
 Android](#make-it-an-android-app) de ella. Lo que la historia dice de sí misma aparece
-completado. Elige un género y publica. El enlace para compartir está listo enseguida,
+completado. Elige un género, revisa el idioma y publica. El enlace para compartir está listo enseguida,
 con el título de la historia: `campfires.ink/stories/the-gate`. Si otra historia ya
 tiene ese nombre, se agregan unas letras.
 

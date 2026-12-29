@@ -14,7 +14,7 @@
 
 ## campfires.inkで公開する
 
-[エディター](editor.md)で「公開」を押すと、物語がそのまま引き継がれます。または[campfires.ink/publish](https://campfires.ink/ja/publish/)を開き、物語のフォルダをドロップします。`.zip`、`.twee`ファイル、書き出したウェブページ、物語から作った[Androidアプリ](#make-it-an-android-app)でもかまいません。物語に書かれている情報は入力済みです。ジャンルを選んで公開します。送れるリンクがすぐにでき、`campfires.ink/stories/the-gate`のように物語のタイトルから名前が付きます。同じ名前の物語があれば、数文字が加わります。
+[エディター](editor.md)で「公開」を押すと、物語がそのまま引き継がれます。または[campfires.ink/publish](https://campfires.ink/ja/publish/)を開き、物語のフォルダをドロップします。`.zip`、`.twee`ファイル、書き出したウェブページ、物語から作った[Androidアプリ](#make-it-an-android-app)でもかまいません。物語に書かれている情報は入力済みです。ジャンルを選び、言語を確かめて公開します。送れるリンクがすぐにでき、`campfires.ink/stories/the-gate`のように物語のタイトルから名前が付きます。同じ名前の物語があれば、数文字が加わります。
 
 リンクを開いた人は、その場で読むことも、Androidのcampfire engineアプリやチャットボット用に`.zip`でダウンロードすることもできます。物語の[Androidアプリ](#make-it-an-android-app)も作って公開してあれば、そこから入手できます。
 

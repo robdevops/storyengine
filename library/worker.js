@@ -195,6 +195,8 @@ async function shown(m, more, known) {
   return { title, author, about, genre: m.genre, tags, unlisted: m.unlisted === true || m.genre === "adult" ? 1 : 0, support: supportOf(m.support), cover };
 }
 
+// the languages of a story, the one it is written in first
+const langsOf = (m) => (Array.isArray(m.langs) ? m.langs : []).filter((l) => /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(l)).slice(0, 40).join(" ");
 async function publish(req, env) {
   const { m, key, more } = await signed(req, env);
   if (m.do !== "publish") refuse(400, "This request is damaged.");
@@ -202,7 +204,7 @@ async function publish(req, env) {
   if (known.blocked) refuse(403, "This key can't publish here any more.");
   await holds(env, key, m); if (!(await ways(env, key)).safe) refuse(409, "Add a second device first, in your settings. Your only passkey is on one device, and without it you could never change your stories again.");
   const { title, author, about, genre, tags, unlisted, support, cover } = await shown(m, more, known);
-  const langs = (Array.isArray(m.langs) ? m.langs : []).filter((l) => /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(l)).slice(0, 40).join(" ");
+  const langs = langsOf(m);
   if (!/^[0-9a-f]{64}$/.test(m.sha) || !Number.isSafeInteger(m.size) || m.size < 22) refuse(400, "This request is damaged.");
   if (m.size > MAX) refuse(413, "The story is {size} MB. The library takes up to {most} MB.", { size: (m.size / 1e6).toFixed(1), most: MAX / 1e6 });
   const app = m.app == null ? null : appOf(m.app);
@@ -259,10 +261,10 @@ async function edit(env, m, more, key, s) {
   if (!["live", "hidden"].includes(s.status)) refuse(409, "This story isn't out yet. Publish it first.");
   if (x.cover && !await room(env, key, "", 0)) refuse(507, "The library is full. Nothing was changed.");
   const r = await env.DB.prepare(`UPDATE stories SET (listed, changed) = (SELECT CASE WHEN same OR ?12 = 1 AND listed > 0 THEN listed WHEN ?13 = 1 AND listed > 0 THEN 2 ELSE MIN(listed, 0) END, CASE WHEN same THEN changed ELSE ?14 END
-      FROM (SELECT title = ?4 AND author = COALESCE(${CALLED}, ?5) AND about = ?6 AND (genre = ?7 OR adult = 1) AND tags = ?8 AND support IS ?10 AND ?11 IS NULL AS same)),
-      title = ?4, author = COALESCE(${CALLED}, ?5), about = ?6, genre = CASE WHEN adult = 1 THEN 'adult' ELSE ?7 END, tags = ?8, words = ?15, unlisted = ?9, support = ?10, cover = COALESCE(?11, cover), signed = ?3
+      FROM (SELECT title = ?4 AND author = COALESCE(${CALLED}, ?5) AND about = ?6 AND (genre = ?7 OR adult = 1) AND tags = ?8 AND support IS ?10 AND ?11 IS NULL AND COALESCE(?16, langs) = langs AS same)),
+      title = ?4, author = COALESCE(${CALLED}, ?5), about = ?6, langs = COALESCE(?16, langs), genre = CASE WHEN adult = 1 THEN 'adult' ELSE ?7 END, tags = ?8, words = ?15, unlisted = ?9, support = ?10, cover = COALESCE(?11, cover), signed = ?3
       WHERE id = ?1 AND key = ?2 AND signed < ?3 AND status IN ('live', 'hidden')`)
-    .bind(s.id, key, m.at, x.title, x.author, x.about, x.genre, x.tags, x.unlisted, x.support, x.cover, known.trusted, env.AUTO_APPROVE === "yes" ? 1 : 0, Date.now(), wordsOf(x.title, x.tags)).run();
+    .bind(s.id, key, m.at, x.title, x.author, x.about, x.genre, x.tags, x.unlisted, x.support, x.cover, known.trusted, env.AUTO_APPROVE === "yes" ? 1 : 0, Date.now(), wordsOf(x.title, x.tags), langsOf(m) || null).run();
   if (!r.meta.changes) refuse(409, "The story was changed meanwhile. Save once more.");
   await sift(env, s.id);
   return placed(await story(env, s.id));
@@ -434,23 +436,24 @@ async function admin(req, env) {
 }
 
 const SHOWN = "listed > 0 AND unlisted = 0 AND genre <> 'adult' AND status = 'live'";
-// The stories in the list, the newest first, PAGE at a time: ?q= words that are all in a title or the tags, ?genre=, and
+// The stories in the list, the newest first, PAGE at a time: ?q= words that are all in a title or the tags, ?genre=, ?lang=, and
 // ?after= the last one of the page before. ?by= an author's name, or one they had before: only theirs, and how they are shown on
 // their page. Those for adults are never in it.
 async function index(req, env, ctx) {
-  const url = new URL(req.url), ask = (k) => url.searchParams.get(k) || "", words = [...new Set(plain(line(ask("q"), 100)).split(/[\s,#]+/).filter(Boolean))].slice(0, 10), genre = GENRES.includes(ask("genre")) ? ask("genre") : "", by = markOf(line(ask("by"), 100));
+  const url = new URL(req.url), ask = (k) => url.searchParams.get(k) || "", words = [...new Set(plain(line(ask("q"), 100)).split(/[\s,#]+/).filter(Boolean))].slice(0, 10), genre = GENRES.includes(ask("genre")) ? ask("genre") : "", lang = /^[a-z]{2,3}$/.test(ask("lang")) ? ask("lang") : "", by = markOf(line(ask("by"), 100));
   const [, changed, id] = /^(\d{1,15})~([A-Za-z0-9-]{1,80})$/.exec(ask("after")) || [], at = new URL("/api/stories", url);
-  for (const [k, v] of [["q", words.join(" ")], ["genre", genre], ["by", by], ["after", id ? `${changed}~${id}` : ""]]) if (v) at.searchParams.set(k, v);
+  for (const [k, v] of [["q", words.join(" ")], ["genre", genre], ["lang", lang], ["by", by], ["after", id ? `${changed}~${id}` : ""]]) if (v) at.searchParams.set(k, v);
   const head = { ...SAFE, "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=60" };
   const kept = await caches.default.match(at.href); if (kept) return new Response(kept.body, { headers: head }); // (what Cloudflare kept says four hours to the browser)
   if (at.search) await countAddress(req, env, "search", LIMITS.search);
-  const first = !words.length && !genre && !id && !by;
+  const first = !words.length && !genre && !lang && !id && !by;
   const them = by && await env.DB.prepare("SELECT k.key, k.name, k.links, k.support FROM names n JOIN keys k ON k.key = n.key WHERE n.name = ? AND k.blocked = 0").bind(by).first();
-  const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${SHOWN} ${by ? "AND key = ?" : ""} ${genre ? "AND genre = ?" : ""}
-    ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? "AND (changed, id) < (?, ?)" : ""} ORDER BY changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(by ? [them ? them.key : ""] : []), ...(genre ? [genre] : []), ...words, ...(id ? [+changed, id] : [])).all();
+  const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${SHOWN} ${by ? "AND key = ?" : ""} ${genre ? "AND genre = ?" : ""} ${lang ? "AND (char(32) || langs || char(32) LIKE ? OR char(32) || langs LIKE ?)" : ""}
+    ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? "AND (changed, id) < (?, ?)" : ""} ORDER BY changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(by ? [them ? them.key : ""] : []), ...(genre ? [genre] : []), ...(lang ? [`% ${lang} %`, `% ${lang}-%`] : []), ...words, ...(id ? [+changed, id] : [])).all();
   const out = { stories: results.slice(0, PAGE).map((s) => ({ ...s, by: markOf(s.author) })) }, last = out.stories.at(-1); if (results.length > PAGE) out.after = `${last.changed}~${last.id}`;
   if (by) out.author = them ? { name: them.name, at: markOf(them.name), links: them.links, support: them.support } : null;
   if (first) out.genres = (await env.DB.prepare(`SELECT DISTINCT genre FROM stories WHERE ${SHOWN}`).all()).results.map((x) => x.genre); // (to choose from)
+  if (first) out.langs = [...new Set((await env.DB.prepare(`SELECT DISTINCT langs FROM stories WHERE ${SHOWN}`).all()).results.flatMap((x) => x.langs.toLowerCase().split(" ")).map((l) => l.split("-")[0]).filter(Boolean))]; // (es-419 is found under es)
   const r = new Response(JSON.stringify(out), { headers: head });
   ctx.waitUntil(caches.default.put(at.href, r.clone()));
   return r;

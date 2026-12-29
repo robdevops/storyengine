@@ -12,8 +12,8 @@ historia en diez minutos](first-story.md).
 
 - [Tu primera historia en diez minutos](first-story.md): las líneas, las opciones, las
   condiciones, las imágenes y los sonidos, en el editor, Twine, un editor de texto o Inky
-- [El editor](editor.md): guardar, importar, traducir, notas de los lectores de prueba,
-  pantallas táctiles
+- [El editor](editor.md): guardar, importar, notas de los lectores de prueba, pantallas
+  táctiles
 - [El formato de chat](chat-format.md): todas las líneas y ajustes
 - [Aspecto](looks.md): temas, colores, fuentes y hojas de estilos
 - [Traducciones](translations.md)

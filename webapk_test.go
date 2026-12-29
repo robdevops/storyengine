@@ -487,11 +487,11 @@ func TestPublishPage(t *testing.T) {
 	// Edit details: what the library has, and what is saved of it
 	got.Got = nil
 	sitePage(t, out, "edit", siteLogin+`
-  const got = [], sent = []; library.call = async () => ({ safe: true, name: "Alice", at: "alice", stories: [{ id: "", title: "The door", about: "A.", author: "Alice", genre: "drama", tags: "", status: "live" }] }); library.edit = async (at, who, o) => { sent.push([o.id, o.title, !!o.unlisted, o.cover || ""].join()); return { id: o.id }; };
+  const got = [], sent = []; library.call = async () => ({ safe: true, name: "Alice", at: "alice", stories: [{ id: "", title: "The door", about: "A.", author: "Alice", langs: "en de", genre: "drama", tags: "", status: "live" }] }); library.edit = async (at, who, o) => { sent.push([o.id, o.title, !!o.unlisted, o.cover || "", o.langs.join(" ")].join()); return { id: o.id }; };
   await login("Alice"); for (let n = 0; n < 100 && $("form").hidden; n++) await new Promise((r) => setTimeout(r, 20)); got.push($("title").value, $("save").disabled); $("title").value = "The hatch"; $("unlisted").checked = true; $("form").requestSubmit(); await new Promise((r) => setTimeout(r, 100)); got.push(sent.join("|"), $("made").textContent.slice(0, 21));
   await account.out(); got.push($("form").hidden, $("outside").hidden); return { got };
 `, &got)
-	if want := []any{"The door", false, ",The hatch,true,", "The changes are saved", true, false}; !reflect.DeepEqual(got.Got, want) {
+	if want := []any{"The door", false, ",The hatch,true,,en de", "The changes are saved", true, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s the edit page gives %v, want %v", got.Error, got.Got, want)
 	}
 	// the author's own page: the older versions of a story, and of one that was deleted
@@ -526,12 +526,12 @@ func TestPublishPage(t *testing.T) {
 	// the app page tells of a newer version too, before an update replaces it
 	got.Got = nil
 	sitePage(t, out, "app", siteLogin+`
-  library.call = async () => ({ name: "Alice", at: "alice", safe: true, stories: ["lamp", "door"].map((id) => ({ id, sha: "2", title: "The " + id, about: "", author: "Alice", genre: "drama", tags: "", status: "live" })) });
+  library.call = async () => ({ name: "Alice", at: "alice", safe: true, stories: ["lamp", "door"].map((id) => ({ id, sha: "2", title: "The " + id, about: "", author: "Alice", langs: "en", genre: "drama", tags: "", status: "live" })) });
   const got = [], pick = (id) => { $("which").value = id; $("which").dispatchEvent(new Event("change")); got.push($("webSaid").textContent.includes("newer version")); }; shelved = { id: "r", web: "lamp", webSha: "1" };
   await login("Alice"); await webFor({ app: { id: "a.b" }, keyFile: "" }, "Lamp", []); $("webOpen").click(); for (let n = 0; n < 100 && !$("which").value; n++) await new Promise((r) => setTimeout(r, 20));
   got.push($("which").value, $("webSaid").textContent.includes("newer version")); pick("door"); pick(""); pick("lamp"); shelved.webSha = "2"; pick("lamp");
   // no list of the author's stories, no publishing: an update could go out as a new story
-  for (const id of ["title", "genre"]) $(id).value ||= id === "genre" ? "drama" : "A"; $("own").checked = $("rules").checked = true; const off = () => { $("title").dispatchEvent(new Event("input", { bubbles: true })); got.push($("publish").disabled); }, calm = () => new Promise((r) => setTimeout(r, 50)), all = library.call; off();
+  for (const id of ["title", "genre", "lang"]) $(id).value ||= { genre: "drama", lang: "en" }[id] || "A"; $("own").checked = $("rules").checked = true; const off = () => { $("title").dispatchEvent(new Event("input", { bubbles: true })); got.push($("publish").disabled); }, calm = () => new Promise((r) => setTimeout(r, 50)), all = library.call; off();
   library.call = async () => { throw new Error("offline"); }; const app = { app: { id: "a.b" }, keyFile: "" }; await webFor(app, "Lamp", []); $("webOpen").click(); await calm(); off(); got.push($("webSaid").textContent);
   library.call = all; await webFor(app, "Lamp", []); $("webOpen").click(); await calm(); off(); await account.out(); off(); await login("Bob"); $("webOpen").click(); await calm(); off();
   // one passkey on one device: a second one first, or their word that they go on without it
@@ -657,6 +657,7 @@ func TestStoriesPage(t *testing.T) {
   type(""); await until(() => names() === "The lamp,The door"); got.push(new URL(list.querySelector(".tags a").href).search); type("slow burn"); await until(() => names() === "The lamp" && !more.hidden); got.push(q.value);
   more.click(); await until(() => names() === "The lamp,The door"); got.push(more.hidden, asked.at(-1));
   const n = asked.length; if (genre.options.length < 2) genre.append(new Option("Drama", "drama")); genre.value = "drama"; genre.dispatchEvent(new Event("change")); await until(() => asked.length > n); got.push(asked.at(-1), genre.options.length);
+  const m = asked.length, lang = document.getElementById("lang"); library.fillLangs(lang, [["English", "en"]]); lang.value = "en"; lang.dispatchEvent(new Event("change")); await until(() => asked.length > m); got.push(asked.at(-1));
   return { got };
 `
 	var got struct {
@@ -664,7 +665,7 @@ func TestStoriesPage(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "stories", script, &got)
-	if want := []any{true, true, "The door", "?q=door", "No story fits that.", "", "?q=slow%20burn", "slow burn", true, "?q=slow+burn&after=1%7Elamp", "?q=slow+burn&genre=drama", 2.0}; !reflect.DeepEqual(got.Got, want) {
+	if want := []any{true, true, "The door", "?q=door", "No story fits that.", "", "?q=slow%20burn", "slow burn", true, "?q=slow+burn&after=1%7Elamp", "?q=slow+burn&genre=drama", 2.0, "?q=slow+burn&genre=drama&lang=en"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
 	}
 }

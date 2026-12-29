@@ -18,7 +18,7 @@
 [편집기](editor.md)에서 *게시*를 누르면 이야기가 함께 넘어가요. 또는
 [campfires.ink/publish](https://campfires.ink/ko/publish/)를 열고 이야기 폴더를 끌어다 놓으세요.
 `.zip`이나 `.twee` 파일, 내보낸 웹페이지, 이야기로 만든 [Android 앱](#make-it-an-android-app)도 돼요. 이야기에 적힌
-정보는 채워져 있어요. 장르를 고르고 게시하세요. 보낼 링크가 바로 생겨요. 이야기 제목을 딴 `campfires.ink/stories/the-gate` 같은
+정보는 채워져 있어요. 장르를 고르고 언어를 확인한 뒤 게시하세요. 보낼 링크가 바로 생겨요. 이야기 제목을 딴 `campfires.ink/stories/the-gate` 같은
 주소예요. 같은 이름의 이야기가 있으면 글자가 몇 개 더 붙어요.
 
 링크를 연 사람은 바로 읽거나, Android의 campfire engine 앱이나 채팅 봇에서 쓸 `.zip`으로

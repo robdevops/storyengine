@@ -6,10 +6,8 @@ Eine Geschichte kann mehrere Sprachen haben. Beim Lesen erscheint sie in der eig
 es sie gibt, und unter *Sprache* in den Einstellungen lässt sie sich wechseln, ohne die
 Stelle zu verlieren. Alle Seiten stehen in der [Übersicht](README.md).
 
-Es gibt drei Wege, in Twee und in ink gleichermaßen:
+Es gibt zwei Wege, in Twee und in ink gleichermaßen:
 
-- **Im [Editor](editor.md#translate)**, mit *Übersetzungen* im Menü. Er schreibt die
-  Dateien unten für dich.
 - **Eine Geschichtsdatei pro Sprache:** Schreib die ganze Geschichte noch einmal als
   `gate_de.twee`, im selben Ordner.
 - **Eine Übersetzungsdatei** neben der Datei der Geschichte, nur mit den übersetzten

@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
 const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve("wrangler/package.json"))("miniflare");
-const { speak } = await import("./out/page.js"); Object.assign(globalThis, { LANG: "en" }, speak("en", {})); // (the site's own $t and $n, for its scripts)
+const { speak } = await import("./out/page.js"); Object.assign(globalThis, { LANG: "en", languageName: (l) => `the ${l}` }, speak("en", {})); // (the site's own $t and $n, for its scripts)
 globalThis.apkbuild = require("../site/apk.js");
 const library = require("../site/library.js");
 
@@ -283,6 +283,12 @@ test("searching the list", async (t) => {
   for (const [q, want] of [["gate", [red, gate]], ["GATE snow", [gate]], ["cafe", [gate]], ["CAFÉ", [gate]], ["whos", [gate]], ["#ghost", [red]], ["burn, slow", [gate]], ["мор", [sea]], ["ВОДА", [sea]], ["lamp", []], ["Alice", []], ["%", [red]], ["_", [red]], ["e%g", []], ["' OR TRUE --", []], ["", [sea, red, gate]]]) assert.deepEqual(await ids({ q }), want, q);
   assert.deepEqual(await ids({ q: "gate", genre: "horror" }), [red]); assert.deepEqual(await ids({ q: "snow", genre: "adult" }), []); assert.deepEqual(await ids({ genre: "nothing" }), [sea, red, gate]);
   assert.deepEqual((await ask()).genres.sort(), ["horror", "mystery"]);
+  // by language, also one of a story's translations and a country's form of it. Its author can change the one it is written in
+  const two = await put("La puerta", ["hielo"], { langs: ["es-419", "de"] }); assert.deepEqual((await ask()).langs.sort(), ["de", "en", "es"]); for (const [lang, want] of [["es", [two]], ["de", [two]], ["en", [sea, red, gate]], ["s", [two, sea, red, gate]], ["fr", []]]) assert.deepEqual(await ids({ lang }), want, lang);
+  const words = { id: two, title: "La puerta", author: "Alice", about: "Words about a lamp", genre: "mystery", tags: ["hielo"], unlisted: false }, { changed } = await L.row(two); await library.edit(AT, alice, words); assert.deepEqual([(await L.row(two)).langs, (await L.row(two)).changed], ["es-419 de", changed]);
+  await library.edit(AT, alice, { ...words, langs: library.langsWith("fr", ["es-419", "de"]) }); assert.equal((await L.row(two)).langs, "fr de"); assert.deepEqual(await ids({ lang: "fr", q: "hielo" }), [two]); await library.call(AT, "author", alice, { do: "delete", id: two });
+  assert.deepEqual([library.langsWith("de", ["en", "de"]), library.langsWith("de", ["en"]), library.langsWith("en", []), library.langsWith("en", library.langsOf(["gate.twee", "gate_de.twee"])), library.langsWith("zh", library.langsOf(["gate_cn.twee", "gate_en.twee"]))], [["de", "en"], ["de"], ["en"], ["en", "de"], ["zh", "en"]]);
+  assert.deepEqual([["a_de.twee", "a_en.twee"], ["a_en.twee", "a_en.twee"], ["a_de.twee"], ["a.twee", "a_en.twee"]].map(([file, webFile]) => library.newLang({ file, webFile })), ["de", "", "", ""]); // (changed in the editor since it was published)
   // those of one author, by their name
   const page = async (id) => (await L.go(`${AT}/${id}/`)).text(), kin = await put("The well", []), quiet = await put("The cellar", [], { unlisted: true }); L.from(++from); const { id: his } = await library.publish(AT, bob, story({ said: { title: "The mill", tags: ["snow"] } }));
   assert.deepEqual(await ids({ by: "alice" }), [kin, sea, red, gate]); assert.deepEqual(await ids({ by: "Bob" }), [his]); assert.deepEqual(await ids({ by: "alice", q: "gate", genre: "horror" }), [red]); assert.deepEqual(await ids({ by: "nobody" }), []);

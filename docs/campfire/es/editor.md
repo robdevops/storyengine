@@ -25,11 +25,12 @@ siempre son negros, y el negro es solo para ellos.
 - Tus historias se guardan en tu navegador mientras escribes, y en ningún otro lugar hasta
   que las publicas. *Exportar proyecto (zip)*, en el menú, guarda una como archivo, con sus
   imágenes y sonidos; *Importar* la abre en otra computadora.
-- *Abrir una historia publicada* trae una de las tuyas desde la biblioteca, si iniciaste sesión, para seguir en otra computadora o si se borraron los datos
-  del navegador. Si la publicas otra vez, conserva su enlace. Si publicaste una versión
-  más nueva desde otra computadora, se abre esa. Si además este navegador tiene cambios sin publicar,
-  tú eliges, y no se pierde nada: la versión de la biblioteca se abre junto a la tuya, que
-  queda en *Mis historias*.
+- *Mis historias* muestra las historias de este navegador y, si iniciaste sesión, las
+  demás que publicaste, para seguir en otra computadora o si se borraron los datos del
+  navegador. Si publicas otra vez una historia, conserva su enlace. Si publicaste una
+  versión más nueva desde otra computadora, se abre esa. Si además este navegador tiene
+  cambios sin publicar, tú eliges, y no se pierde nada: la versión de la biblioteca se
+  abre junto a la tuya, que queda en *Mis historias*.
 - *Importar* abre todo lo que el editor produce: el zip del proyecto, un archivo `.twee`
   (también de Twine o de un editor de texto), una página web exportada (`.html`) y la app de
   Android (`.apk`) de una historia. *Exportar Twee* crea un archivo para Twine, que muestra
@@ -38,18 +39,6 @@ siempre son negros, y el negro es solo para ellos.
   imágenes y sonidos. Se abre con doble clic, sin conexión, y funciona en cualquier hosting
   o sitio de juegos. El menú muestra su tamaño. Si hay mucho video, mejor publica la
   historia: una página tiene que cargarse completa antes de que la historia empiece.
-
-<a id="translate"></a>
-
-## Traducir
-
-*Traducciones*, en el menú, pasa la historia a otros idiomas: el original arriba y, debajo,
-un campo para el título y cada mensaje, opción y nombre, con la vista previa en ese idioma.
-Si después cambias la historia, solo hay que revisar las líneas que cambiaron; una línea aún
-sin traducir aparece como está en la historia. Se puede importar un archivo `.twee`
-traducido o [un archivo de traducción](translations.md#a-translation-file), y *Exportar
-Twee* crea uno para enviárselo a un traductor. Todos los idiomas van en el zip, en la
-historia publicada y en la app.
 
 ## Notas de los lectores de prueba
 

@@ -39,11 +39,13 @@ older versions.
 A story has one main genre, from the list in `site/library.js`, and up to ten
 tags of its author's own (the page offers the genres and a few more while one is
 typed). A press on an author's name opens their page, `campfires.ink/by/NAME`:
-their name, their links and all of theirs that are in the list. The search bar above the list
-looks through titles and tags in the database (`words` in `schema.sql`), whole
-or part of a word, without regard to capitals or accents, and leaves unlisted
-stories out. Adult stories are always unlisted, and their page asks for the
-reader's age first, once in each browser.
+their name, their links and all of theirs that are in the list. The search bar
+above the list looks through titles and tags in the database (`words` in
+`schema.sql`), whole or part of a word, without regard to capitals or accents,
+and leaves unlisted stories out. The genre and the language narrow it down; a
+story is found under the language it is written in, which its author sets, and
+those of its translations. Adult stories are always unlisted, and their page
+asks for the reader's age first, once in each browser.
 
 On a computer or tablet a story is shown in a phone (`web/phone.html`), on a
 phone it fills the screen.

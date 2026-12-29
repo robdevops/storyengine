@@ -88,7 +88,7 @@ function own(s) {
   both.append(to("pen", $t("Edit details"), $t("Edit details of {title}", { title: s.title }), `${account.ROOT}edit/#${s.id}`), press("map", $t("Open in the editor"), $t("Open in the editor: {title}", { title: s.title }), () => reopen(s, li)), to("up", $t("Update files"), $t("Update the files of {title}", { title: s.title }), `${account.ROOT}publish/#update=${s.id}`));
   if (s.older) both.append(olderButton(s, li)); both.append(press("trash", $t("Delete"), $t("Delete {title}", { title: s.title }), () => remove(s, li))); li.append(both); return li;
 }
-// (the editor fetches it, as it does its own Open a published story)
+// (the editor fetches it, as it does those in its My stories)
 function reopen(s, li) { try { sessionStorage.setItem("campfires-out", JSON.stringify([s, true])); location.href = account.ROOT + "write/"; } catch (e) { note(li, e.message); } }
 async function remove(s, li) {
   if (await choose($t("Delete {title}? Its link stops working for everyone. For 90 days it can be brought back, under Deleted stories.", { title: s.title }), [{ label: $t("Keep it"), value: false }, { label: $t("Delete it"), value: true }]) !== true) return;

@@ -17,11 +17,11 @@ double click.
 
 Press *Publish* in [the editor](editor.md), and your story goes along. Or open
 [campfires.ink/publish](https://campfires.ink/publish/) and drop your story's folder on
-it, or a `.zip`, `.twee` file, exported web page or our
-[Android app](#make-it-an-android-app) of it. What the story says of itself is filled
-in. Pick a genre and publish. A link to send is ready at once, named after the story's
-title: `campfires.ink/stories/the-gate`. If another story has that name, a few letters
-are added.
+it, or a `.zip`, `.twee` file, exported web page or our [Android
+app](#make-it-an-android-app) of it. What the story says of itself is filled in. Pick a
+genre, check the language and publish. A link to send is ready at once, named after the
+story's title: `campfires.ink/stories/the-gate`. If another story has that name, a few
+letters are added.
 
 Whoever opens the link can play the story right there, or download it as a `.zip`
 for the campfire engine app on Android or a chat bot. If you made

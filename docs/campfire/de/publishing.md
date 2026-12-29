@@ -21,7 +21,7 @@ Klick in [dem Editor](editor.md) auf *Veröffentlichen*, und deine Geschichte ko
 Oder öffne [campfires.ink/publish](https://campfires.ink/de/publish/) und zieh den
 Ordner deiner Geschichte auf die Seite, eine `.zip` oder `.twee`-Datei, eine exportierte
 Webseite oder unsere [Android-App](#make-it-an-android-app) davon. Was die Geschichte
-über sich verrät, ist ausgefüllt. Wähle ein Genre und veröffentliche. Sofort gibt es
+über sich verrät, ist ausgefüllt. Wähle ein Genre, prüf die Sprache und veröffentliche. Sofort gibt es
 einen Link zum Verschicken, benannt nach dem Titel der Geschichte:
 `campfires.ink/stories/the-gate`. Heißt schon eine andere Geschichte so, kommen ein paar
 Buchstaben dazu.

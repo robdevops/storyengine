@@ -12,7 +12,7 @@ Vous débutez ? Ouvrez [l’éditeur](https://campfires.ink/fr/write/) et suiv
 
 - [Votre première histoire en dix minutes](first-story.md) : les lignes, les choix, les
   conditions, les images et les sons, dans l’éditeur, Twine, un éditeur de texte ou Inky
-- [L’éditeur](editor.md) : enregistrer, importer, traduire, notes de test, écran tactile
+- [L’éditeur](editor.md) : enregistrer, importer, notes de test, écran tactile
 - [Le format des discussions](chat-format.md) : toutes les lignes et tous les réglages
 - [Apparence](looks.md) : habillages, couleurs, polices, feuilles de style et thèmes
 - [Traductions](translations.md)

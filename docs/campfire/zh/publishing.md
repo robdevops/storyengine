@@ -14,7 +14,7 @@
 
 ## 发布到 campfires.ink
 
-在[编辑器](editor.md)里点*发布*，故事会一起带过去。也可以打开 [campfires.ink/publish](https://campfires.ink/zh/publish/)，把故事文件夹拖到页面上，或者用 `.zip`、`.twee` 文件、导出的网页，或用它做成的 [Android 应用](#make-it-an-android-app)。故事自带的信息会自动填好。选一个类型，然后发布。可以分享的链接马上就有，地址取自故事标题：`campfires.ink/stories/the-gate`。如果别的故事已经用了这个地址，会在后面加几个字母。
+在[编辑器](editor.md)里点*发布*，故事会一起带过去。也可以打开 [campfires.ink/publish](https://campfires.ink/zh/publish/)，把故事文件夹拖到页面上，或者用 `.zip`、`.twee` 文件、导出的网页，或用它做成的 [Android 应用](#make-it-an-android-app)。故事自带的信息会自动填好。选一个类型，确认语言，然后发布。可以分享的链接马上就有，地址取自故事标题：`campfires.ink/stories/the-gate`。如果别的故事已经用了这个地址，会在后面加几个字母。
 
 打开链接的人可以直接读，也可以下载 `.zip`，用 Android 上的 campfire engine 应用或聊天机器人来读。如果你还把它做成 [Android 应用](#make-it-an-android-app)并一起发布，他们也能在那里获取应用。
 

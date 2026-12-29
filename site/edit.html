@@ -34,6 +34,8 @@
 <textarea id="about" maxlength="300"></textarea>
 <label class="field" for="genre">Main genre</label>
 <select id="genre"><option value="">Choose one</option></select>
+<label class="field" for="lang">Language of the story</label>
+<select id="lang"><option value="">Choose one</option></select>
 <label class="field" for="tags">Tags, with commas between them: up to 10 words that readers can search for. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
@@ -69,8 +71,8 @@
 "use strict";
 const { AT } = account, id = location.hash.slice(1);
 let story = null, busy = false, touched = false; // touched: something is typed that isn't saved
-const ready = () => { library.grown($); $("save").disabled = busy || !$("title").value.trim() || !$("genre").value; }, picture = pictureField(() => { touched = true; say("made", ""); ready(); });
-library.fillGenres($("genre")); library.tagHelp($); library.giftHelp($); $("form").addEventListener("input", () => { touched = true; say("made", ""); ready(); }); $("enter").addEventListener("click", () => account.need()); $("coverNow").addEventListener("error", () => picture.clear());
+const ready = () => { library.grown($); $("save").disabled = busy || !$("title").value.trim() || !$("genre").value || !$("lang").value; }, picture = pictureField(() => { touched = true; say("made", ""); ready(); });
+library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($); library.giftHelp($); $("form").addEventListener("input", () => { touched = true; say("made", ""); ready(); }); $("enter").addEventListener("click", () => account.need()); $("coverNow").addEventListener("error", () => picture.clear());
 function fill(s) { story = s; library.fill($, s); if (s.cover) picture.show(`${AT}/${s.id}/cover?${s.changed}`); else picture.clear(); ready(); }
 async function look(me) {
   $("outside").hidden = !!me; $("form").hidden = true; if (!me) { say("said", account.why, [], true); return; } $("back").href = account.pageOf(me.at); say("said", "…");
@@ -79,7 +81,7 @@ async function look(me) {
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault(); if ($("save").disabled) return; const said = library.said($); busy = true; ready(); say("made", $t("Saving …"));
   try {
-    const r = await library.edit(AT, account.me, { ...said, id, cover: picture.data }); say("made", [$t("The changes are saved"), library.found(r)].filter(Boolean).join(". ")); picture.data = null; touched = false;
+    const r = await library.edit(AT, account.me, { ...said, langs: library.langsWith($("lang").value, (story.langs || "").split(" ")), id, cover: picture.data }); say("made", [$t("The changes are saved"), library.found(r)].filter(Boolean).join(". ")); picture.data = null; touched = false;
     // what the editor has of this story, so that it goes out the same the next time
     for (const rec of (await shelf.list().catch(() => [])).filter((x) => x.web === id)) await shelf.put({ ...rec, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.length ? JSON.stringify(said.support) : null } }).catch(() => {});
   } catch (x) { say("made", x.message || String(x), [], true); }

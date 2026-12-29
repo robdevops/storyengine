@@ -24,11 +24,12 @@ Endings are always black, and black is only for them.
 - Your stories are kept in your browser as you type, and nowhere else until
   you publish them. *Export the project (zip)* in the menu saves one as a
   file, with its pictures and sounds; *Import* opens it on another computer.
-- *Open a published story* fetches one of yours from the library, once you are logged in, to go on
-  with on another computer or after the browser's data is gone. Published again, it keeps its link. If you published a newer
-  version from another computer, that one opens. If this browser has changes
-  that aren't published too, you choose, and nothing is lost: the library's
-  version opens beside yours, which stays in *My stories*.
+- *My stories* lists the stories in this browser and, once you are logged in, those you
+  have published from elsewhere: go on with them on another computer, or after the
+  browser's data is gone. Published again, a story keeps its link. If you published a
+  newer version from another computer, that one opens. If this browser has changes that
+  aren't published too, you choose, and nothing is lost: the library's version opens
+  beside yours, which stays in *My stories*.
 - *Import* opens everything the editor gives out: the project zip, a `.twee`
   file (also one from Twine or a text editor), an exported web page (`.html`) and
   the Android app (`.apk`) made of a story. *Export Twee* gives a file for
@@ -38,17 +39,6 @@ Endings are always black, and black is only for them.
   and works on any web host or game site. The menu shows its size. With a lot
   of video, publish the story instead: a page has to load as a whole before the
   story starts.
-
-## Translate
-
-*Translations* in the menu puts the story into other languages: the original
-above, a box below for the title and each message, choice and name, and the
-preview in that language. Change the story later, and only the lines that changed ask for
-another look; one with no translation yet shows as the story has it. A
-translated `.twee` file, or [a translation
-file](translations.md#a-translation-file), can be imported, and *Export Twee*
-gives one to send to a translator. All languages go into the zip, the published
-story and the app.
 
 ## Notes from test readers
 

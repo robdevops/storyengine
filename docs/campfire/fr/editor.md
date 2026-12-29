@@ -28,13 +28,13 @@ une autre. Les fins sont toujours noires, et le noir leur est réservé.
   part ailleurs tant que vous ne les publiez pas. *Exporter le projet (zip)*, dans le
   menu, en enregistre une dans un fichier, avec ses images et ses sons ; *Importer*
   l’ouvre sur un autre ordinateur.
-- *Ouvrir une histoire publiée* va chercher une de vos histoires dans la bibliothèque,
-  quand vous êtes connecté, pour la continuer sur un autre
-  ordinateur ou après la perte des données du navigateur. Publiée à nouveau, elle garde
-  son lien. Si vous avez publié une version plus récente depuis un autre ordinateur,
-  c’est elle qui s’ouvre. Si ce navigateur a aussi des modifications non publiées, vous
-  choisissez, et rien n’est perdu : la version de la bibliothèque s’ouvre à côté de la
-  vôtre, qui reste dans *Mes histoires*.
+- *Mes histoires* montre les histoires de ce navigateur et, quand vous êtes connecté,
+  les autres que vous avez publiées, pour les continuer sur un autre ordinateur ou après
+  la perte des données du navigateur. Publiée à nouveau, une histoire garde son lien. Si
+  vous avez publié une version plus récente depuis un autre ordinateur, c’est elle qui
+  s’ouvre. Si ce navigateur a aussi des modifications non publiées, vous choisissez, et
+  rien n’est perdu : la version de la bibliothèque s’ouvre à côté de la vôtre, qui reste
+  dans *Mes histoires*.
 - *Importer* ouvre tout ce que produit l’éditeur : le zip du projet, un fichier `.twee`
   (même s’il vient de Twine ou d’un éditeur de texte), une page web exportée (`.html`)
   et l’appli Android (`.apk`) d’une histoire. *Exporter en Twee* donne un fichier pour
@@ -44,19 +44,6 @@ une autre. Les fins sont toujours noires, et le noir leur est réservé.
   marche chez tous les hébergeurs web et sur les sites de jeux. Le menu indique sa
   taille. S’il y a beaucoup de vidéo, publiez plutôt l’histoire : une page doit se
   charger en entier avant que l’histoire commence.
-
-<a id="translate"></a>
-
-## Traduire
-
-*Traductions*, dans le menu, met l’histoire dans d’autres langues : l’original en haut,
-une case en dessous pour le titre et pour chaque message, choix et nom, et l’aperçu dans
-cette langue. Si vous modifiez l’histoire plus tard, seules les lignes changées sont à
-revoir ; une ligne sans traduction s’affiche comme dans l’histoire. On peut importer un
-fichier `.twee` traduit ou [un fichier de
-traduction](translations.md#a-translation-file), et *Exporter en Twee* en donne un à
-envoyer pour traduction. Toutes les langues vont dans le zip, l’histoire publiée et
-l’appli.
 
 ## Les notes de test
 

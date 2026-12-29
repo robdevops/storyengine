@@ -27,12 +27,13 @@ andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
 - Deine Geschichten werden beim Tippen in deinem Browser gespeichert, und sonst nirgends,
   bis du sie veröffentlichst. *Projekt exportieren (zip)* im Menü speichert eine als
   Datei, mit Bildern und Tönen; *Importieren* öffnet sie auf einem anderen Computer.
-- *Veröffentlichte Geschichte öffnen* holt eine deiner Geschichten aus der Bibliothek, sobald du angemeldet bist. So machst du auf einem anderen Computer weiter
-  oder wenn die Daten des Browsers weg sind. Veröffentlichst du sie wieder, behält sie
-  ihren Link. Hast du auf einem anderen Computer eine neuere Version veröffentlicht,
-  öffnet sich diese. Gibt es in diesem Browser dazu unveröffentlichte Änderungen, wählst
-  du, und nichts geht verloren: Die Version aus der Bibliothek öffnet sich neben deiner,
-  und die bleibt unter *Meine Geschichten*.
+- *Meine Geschichten* zeigt die Geschichten in diesem Browser und, sobald du angemeldet
+  bist, auch deine anderen veröffentlichten. So machst du auf einem anderen Computer
+  weiter oder wenn die Daten des Browsers weg sind. Veröffentlichst du eine Geschichte
+  wieder, behält sie ihren Link. Hast du auf einem anderen Computer eine neuere Version
+  veröffentlicht, öffnet sich diese. Gibt es in diesem Browser dazu unveröffentlichte
+  Änderungen, wählst du, und nichts geht verloren: Die Version aus der Bibliothek öffnet
+  sich neben deiner, und die bleibt unter *Meine Geschichten*.
 - *Importieren* öffnet alles, was der Editor ausgibt: die zip eines Projekts, eine
   `.twee`-Datei (auch aus Twine oder einem Texteditor), eine exportierte Webseite
   (`.html`) und die Android-App (`.apk`) einer Geschichte. *Twee exportieren* ergibt eine
@@ -41,19 +42,6 @@ andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
   und Tönen. Sie öffnet sich per Doppelklick, ohne Verbindung, und läuft auf jedem
   Webspace und jeder Spieleseite. Das Menü zeigt ihre Größe. Bei viel Video veröffentliche
   die Geschichte lieber: Eine Seite muss vollständig laden, bevor die Geschichte beginnt.
-
-<a id="translate"></a>
-
-## Übersetzen
-
-*Übersetzungen* im Menü bringt die Geschichte in andere Sprachen: oben das Original,
-darunter ein Feld für den Titel und jede Nachricht, jede Antwort und jeden Namen, dazu die
-Vorschau in dieser Sprache. Änderst du die Geschichte später, musst du nur die geänderten
-Zeilen prüfen; fehlt zu einer die Übersetzung, erscheint sie wie im Original. Importieren
-lässt sich eine übersetzte `.twee`-Datei oder [eine
-Übersetzungsdatei](translations.md#a-translation-file), und *Twee exportieren*
-ergibt eine, die du zum Übersetzen verschicken kannst. Alle Sprachen kommen in die zip, in
-die veröffentlichte Geschichte und in die App.
 
 ## Notizen vom Testlesen
 

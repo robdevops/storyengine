@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="../make.css">
 <style>
-.head form{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.head .btns{margin-top:18px}.find input,.find select{font:500 17px Fig,system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--soft);background:var(--code);color:var(--ink)}.find input{flex:1 280px;max-width:600px;min-width:0;margin:0}.find select{margin:0}
+.head form{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.head .btns{margin-top:18px}.find input,.find select{font:500 17px Fig,system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--soft);background:var(--code);color:var(--ink)}.find input{flex:1 280px;max-width:600px;min-width:0;margin:0}.find select{margin:0;min-width:0}@media(max-width:620px){.find select{flex:1 40%}}
 .more{display:block;margin:34px auto 0}
 </style>
 </head>
@@ -27,7 +27,7 @@
 </nav>
 <h1>Stories</h1>
 <p class="lead"><span>Told in chat messages. Pick one and it plays right here in your browser.</span></p>
-<form class="find" id="find" role="search"><input type="search" id="q" maxlength="100" enterkeyhint="search" autocomplete="off" aria-label="Search the stories" placeholder="Search by title or tag"><select id="genre" aria-label="Genre" hidden><option value="">All genres</option></select></form>
+<form class="find" id="find" role="search"><input type="search" id="q" maxlength="100" enterkeyhint="search" autocomplete="off" aria-label="Search the stories" placeholder="Search by title or tag"><select id="genre" aria-label="Genre" hidden><option value="">All genres</option></select><select id="lang" aria-label="Language" hidden><option value="">All languages</option></select></form>
 <div class="btns"><a class="btn" href="../publish/">Publish your own</a></div>
 </header>
 <main>
@@ -50,11 +50,11 @@
 <script>
 "use strict";
 const { AT } = account, said = document.getElementById("said");
-const q = document.getElementById("q"), genre = document.getElementById("genre"), list = document.getElementById("list"), more = document.getElementById("more");
+const q = document.getElementById("q"), genre = document.getElementById("genre"), lang = document.getElementById("lang"), list = document.getElementById("list"), more = document.getElementById("more");
 let after = "", turn = 0, wait = 0;
 // the library does the searching. next: the stories after those that are here
 async function show(next = false) {
-  clearTimeout(wait); const mine = ++turn, ask = new URLSearchParams(); if (q.value.trim()) ask.set("q", q.value.trim()); if (genre.value) ask.set("genre", genre.value);
+  clearTimeout(wait); const mine = ++turn, ask = new URLSearchParams(); if (q.value.trim()) ask.set("q", q.value.trim()); if (genre.value) ask.set("genre", genre.value); if (lang.value) ask.set("lang", lang.value);
   history.replaceState(null, "", ask.size ? "?" + ask : location.pathname); const all = !ask.size; if (next) ask.set("after", after);
   said.classList.remove("bad"); if (!list.children.length) said.textContent = $t("Loading the stories …");
   try {
@@ -65,14 +65,15 @@ async function show(next = false) {
     if (next && some.length) some[0].querySelector("a").focus();
   } catch (e) { if (mine === turn) { said.textContent = e instanceof SyntaxError || e instanceof TypeError || !e.message ? $t("The stories can't be loaded right now. Wait a little and reload the page.") : e.message; said.classList.add("bad"); } }
 }
-q.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(show, 250); }); genre.addEventListener("change", () => show()); more.addEventListener("click", () => show(true));
+q.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(show, 250); }); for (const x of [genre, lang]) x.addEventListener("change", () => show()); more.addEventListener("click", () => show(true));
 document.getElementById("find").addEventListener("submit", (e) => { e.preventDefault(); show(); q.blur(); });
 (async () => {
   const asked = new URLSearchParams(location.search); q.value = asked.get("q") || "";
   try {
-    const { genres } = await (await fetch(AT + "/api/stories")).json();
+    const { genres, langs = [] } = await (await fetch(AT + "/api/stories")).json();
     for (const g of library.GENRES) if (genres.includes(g)) genre.append(new Option(library.name(g), g));
     genre.hidden = !genres.length; if (genres.includes(asked.get("genre"))) genre.value = asked.get("genre");
+    library.fillLangs(lang, langs.filter((l) => languageName(l) !== l).map((l) => [languageName(l), l]).sort((a, b) => a[0].localeCompare(b[0], LANG))); lang.hidden = !langs.length; if (langs.includes(asked.get("lang"))) lang.value = asked.get("lang");
   } catch (e) { /* (what comes next says so) */ }
   show();
 })();

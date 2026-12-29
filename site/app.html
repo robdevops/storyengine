@@ -87,6 +87,8 @@
 <textarea id="about" maxlength="300"></textarea>
 <label class="field" for="genre">Main genre</label>
 <select id="genre"><option value="">Choose one</option></select>
+<label class="field" for="lang">Language of the story</label>
+<select id="lang"><option value="">Choose one</option></select>
 <label class="field" for="tags">Tags, with commas between them. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
@@ -261,7 +263,7 @@ fromEditor(setStory, async (rec) => {
   const readyWeb = () => {
     library.grown($);
     $("alone").hidden = !account.me || web.listed !== account.me.by || web.safe; $("lend").disabled = $("risk").disabled = web.busy;
-    $("publish").disabled = web.busy || !account.me || !web.safe || web.listed !== account.me.by || !["title", "genre"].every((id) => $(id).value.trim()) || !$("own").checked || !$("rules").checked;
+    $("publish").disabled = web.busy || !account.me || !web.safe || web.listed !== account.me.by || !["title", "genre", "lang"].every((id) => $(id).value.trim()) || !$("own").checked || !$("rules").checked;
     $("publish").textContent = $("which").value ? $t("Publish the update") : $t("Publish"); $("which").disabled = web.busy;
   };
   // the stories of this key: the one with this app is what is published again
@@ -272,7 +274,7 @@ fromEditor(setStory, async (rec) => {
     $("which").value = pick ? pick.id : ""; if (had && !pick) { library.listed($); library.setGifts($, null); } fill(); // (they were the other story's)
   }
   function fill() {
-    const s = web.mine.find((x) => x.id === $("which").value); if (s) library.fill($, s); readyWeb();
+    const s = web.mine.find((x) => x.id === $("which").value); const own = library.langsOf(web.told.map((t) => t.file))[0]; if (s) library.fill($, { ...s, langs: (shelved && shelved.web === s.id && library.newLang(shelved)) || s.langs || own }); else if (!$("lang").value) library.setLang($, own); readyWeb();
     say("webSaid", s && shelved && shelved.web === s.id && shelf.behind(shelved, s) ? $t("The library has a newer version of this story than the one in this app, and this update would replace it. Open it in the editor from your page to get the newer one.") : "", [], true);
   }
   const list = async () => { say("webSaid", ""); $("retry").hidden = true; try { await mine(); } catch (e) { say("webSaid", e.message, [], true); $("retry").hidden = !account.me; } readyWeb(); };
@@ -282,7 +284,7 @@ fromEditor(setStory, async (rec) => {
   window.webFor = async (made, title, told) => {
     const same = web.app && web.app.app.id === made.app.id;
     web.app = made; web.told = told; web.listed = ""; $("webDone").hidden = true; $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); say("webSaid", "");
-    if (!same) { web.mine = []; $("which").replaceChildren(new Option($t("A new story"), "")); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); library.listed($); library.setGifts($, null); }
+    if (!same) { web.mine = []; $("which").replaceChildren(new Option($t("A new story"), "")); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); library.setLang($, library.langsOf(told.map((t) => t.file))[0]); library.listed($); library.setGifts($, null); }
     if (shelved && !same) { const about = shelved.about || {}; $("about").value = about.about || ""; $("genre").value = about.genre || ""; if (shelved.web) web.out[made.app.id] = shelved.web; }
     readyWeb();
   };
@@ -290,16 +292,16 @@ fromEditor(setStory, async (rec) => {
     if (!await account.need()) return; $("webForm").hidden = false; $("webOpen").hidden = true; $("webOpen").setAttribute("aria-expanded", "true"); $("title").focus(); await list();
   });
   $("retry").addEventListener("click", list);
-  library.fillGenres($("genre")); library.tagHelp($); library.giftHelp($); $("which").addEventListener("change", () => { if (!$("which").value) library.listed($); fill(); });
-  for (const id of ["title", "about", "genre", "tags", "own", "rules"]) $(id).addEventListener("input", readyWeb);
+  library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($); library.giftHelp($); $("which").addEventListener("change", () => { if (!$("which").value) library.listed($); fill(); });
+  for (const id of ["title", "about", "genre", "lang", "tags", "own", "rules"]) $(id).addEventListener("input", readyWeb);
   $("publish").addEventListener("click", async () => {
     const { app, told } = web, { me } = account, id = $("which").value;
     web.busy = true; readyWeb(); say("webSaid", $t("Publishing …"));
     try {
-      const said = { ...library.said($), author: me.name, langs: library.langsOf(told.map((t) => t.file)) };
+      const said = { ...library.said($), author: me.name, langs: library.langsWith($("lang").value, library.langsOf(told.map((t) => t.file))) };
       const pic = await bytes(await cover(new Blob([now.icon], { type: "image/png" })));
       const r = await library.publish(AT, me, { ...said, id: id || undefined, zip: app.zip, app: app.app, cover: pic }), link = `${HOME}stories/${r.id}`;
-      web.out[app.app.id] = r.id; await shelve({ web: r.id, about: { about: said.about, genre: said.genre }, by: said.author, webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }); say("webSaid", ""); if (app !== web.app) return;
+      web.out[app.app.id] = r.id; await shelve({ web: r.id, about: { about: said.about, genre: said.genre }, by: said.author, webTitle: shelved && shelved.title, webFile: shelved && shelved.file, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }); say("webSaid", ""); if (app !== web.app) return;
       $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("copy").textContent = $t("Copy the link");
       $("webMore").textContent = [!r.hidden && $t("Whoever opens it can play the story there, get the app, or download the story as a .zip."), library.found(r)].filter(Boolean).join(" ");
       $("webForm").hidden = true; $("webDone").hidden = false; $("webDone").scrollIntoView({ block: "nearest" });

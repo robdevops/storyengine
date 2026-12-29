@@ -12,7 +12,7 @@ New here? Open [the editor](https://campfires.ink/write/) and follow
 
 - [Your first story in ten minutes](first-story.md): the lines, choices, IF, pictures
   and sounds, in the editor, Twine, a text editor or Inky
-- [The editor](editor.md): saving, importing, translating, testers' notes, touch
+- [The editor](editor.md): saving, importing, testers' notes, touch
 - [The chat format](chat-format.md): every line and setting
 - [Looks](looks.md): skins, colours, fonts, style sheets and themes
 - [Translations](translations.md)

@@ -42,7 +42,12 @@ const library = (() => {
   // how a story that is out is shown, changed without sending the story again: {id, title, author, about, genre, tags, unlisted, support, cover}
   const edit = async (at, who, { cover, ...said }) => call(at, "author", who, { do: "edit", ...said, ...(cover && { cover: await sha(cover) }) }, cover ? { cover: base(cover) } : {});
   // what a page's fields say, and the languages of the story's files (a story_LANG.twee says its own)
-  const FILE = /_([a-z]{2,3}(?:-[a-z0-9]+)?)\.\w+$/i, tagsOf = (text) => text.split(/[,、，]/), langsOf = (files) => files.map((f) => (FILE.exec(f) || [])[1]).filter(Boolean);
+  const FILE = /_([a-z]{2,3}(?:-[a-z0-9]+)?)\.\w+$/i, tagsOf = (text) => text.split(/[,、，]/), langsOf = (files) => files.map((f) => { const [, l = ""] = FILE.exec(f) || []; return /^cn$/i.test(l) ? "zh" : l && languageName(l) !== l ? l : ""; }); // ("": the name doesn't say)
+  // the field for the language a story is written in. l: a story's languages, that one first; it has others only through its translations
+  const languages = () => WRITTEN.map((l) => [languageName(l), l]).sort((a, b) => a[0].localeCompare(b[0], LANG)), fillLangs = (select, l = languages()) => { for (const x of l) select.append(new Option(...x)); };
+  const setLang = ($, l) => { const box = $("lang"); if (l && ![...box.options].some((o) => o.value === l)) box.append(new Option(languageName(l), l)); box.value = l || ""; };
+  const newLang = (rec) => { const [now, was] = langsOf([rec?.file || "", rec?.webFile || ""]); return rec?.webFile && now !== was ? now : ""; }; // (changed in the editor since it was published)
+  const langsWith = (main, l) => [main, ...l.filter((x, n) => x !== main && (n || l.includes(main)))].filter(Boolean);
   // Rows of an address and its label, up to GIFTS of them, in the box with this id: where the author takes donations, or the links of their page.
   // Its last button adds one. was: as JSON, a list, or the only one
   const GIFTS = 5, rowsOf = (box) => [...box.querySelectorAll(".gift")], moreOf = (box) => box.querySelector(":scope > button.words");
@@ -70,7 +75,7 @@ const library = (() => {
     if (is) box.checked = true; box.disabled = is; $("grown").hidden = !is;
   }
   const listed = ($) => { $("unlisted").disabled = $("unlisted").checked = false; }; // (as for a new story)
-  const fill = ($, s) => { $("unlisted").disabled = false; for (const k of ["title", "about", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setGifts($, s.support); };
+  const fill = ($, s) => { $("unlisted").disabled = false; for (const k of ["title", "about", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setLang($, (s.langs || "").split(" ")[0]); setGifts($, s.support); };
   // where readers find it, once it is out
   const found = (r) => r.hidden ? $t("It is taken down for now: its link works once the site's owner has looked at it.") : r.unlisted ? $t("It is unlisted: only people with the link can find it.") : r.listed ? $t("It is in the list of stories too.") : $t("It joins the list of stories here once it has been looked at.");
   // buttons under the tags for those that the last word so far can become, in English or in the page's language. The English one is put in
@@ -87,6 +92,6 @@ const library = (() => {
   }
   const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? $t("Adult (unlisted)") : name(g), g)); };
   const fingerprint = async (who) => sha((typeof who === "string" ? await apkbuild.signer(who) : who).spki);
-  return { send, call, publish, edit, fingerprint, GENRES, name, tag, langsOf, said, fill, gifts, setGifts, giftHelp, found, fillGenres, tagHelp, grown, listed };
+  return { send, call, publish, edit, fingerprint, GENRES, name, tag, langsOf, languages, fillLangs, setLang, newLang, langsWith, said, fill, gifts, setGifts, giftHelp, found, fillGenres, tagHelp, grown, listed };
 })();
 if (typeof module !== "undefined") module.exports = library; // (for the test)

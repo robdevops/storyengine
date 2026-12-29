@@ -59,6 +59,8 @@
 <textarea id="about" maxlength="300"></textarea>
 <label class="field" for="genre">Main genre</label>
 <select id="genre"><option value="">Choose one</option></select>
+<label class="field" for="lang">Language of the story</label>
+<select id="lang"><option value="">Choose one</option></select>
 <label class="field" for="tags">Tags, with commas between them: up to 10 words that readers can search for. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
@@ -128,16 +130,16 @@ function step(id, note, needs) {
 }
 function ready() {
   library.grown($); const { me } = account, up = now.update, alone = !!me && now.safe === false, twin = up || !now.story ? [] : now.mine.filter((x) => x.title === $("title").value.trim());
-  const l = [["title", $t("the title")], ["genre", $t("the main genre")]].filter(([id]) => !$(id).value.trim()).map((x) => x[1]), info = l.length ? $t("First fill in {fields}, under Info.", { fields: new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG).format(l) }) : "";
+  const l = [["title", $t("the title")], ["genre", $t("the main genre")], ["lang", $t("the language")]].filter(([id]) => !$(id).value.trim()).map((x) => x[1]), info = l.length ? $t("First fill in {fields}, under Info.", { fields: new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG).format(l) }) : "";
   const who = !me ? $t("First sign up or log in.") : alone ? $t("First add a second device.") : ""; step("stepStory", "storyFirst", who); step("stepInfo", "infoFirst", who); step("stepOut", "outFirst", who || info);
   $("outside").hidden = !!me; $("alone").hidden = !alone; $("lend").disabled = $("risk").disabled = now.busy; $("same").hidden = twin.length !== 1; if (twin.length === 1) $("sameSaid").textContent = $t("You have published a story called {title} already.", { title: twin[0].title });
   $("anew").hidden = !now.auto; $("top").textContent = up ? $t("Update {title}", { title: up.title }) : $t("Publish your story"); $("last").textContent = $("publish").textContent = up ? $t("Publish the update") : $t("Publish");
-  $("publish").disabled = now.busy || !me || now.safe !== true || !$("title").value.trim() || !$("genre").value || !now.story || !$("own").checked || !$("rules").checked;
+  $("publish").disabled = now.busy || !me || now.safe !== true || !$("title").value.trim() || !$("genre").value || !$("lang").value || !now.story || !$("own").checked || !$("rules").checked;
 }
 const changed = () => { $("done").hidden = true; say("made", ""); ready(); }, picture = pictureField(changed);
 
 /* the info: what is known of it fills the fields that nobody has typed in */
-const FIELDS = ["title", "about", "genre", "tags", "unlisted", "gifts"], typed = new Set();
+const FIELDS = ["title", "about", "genre", "lang", "tags", "unlisted", "gifts"], typed = new Set();
 const HOLD = (id) => ($(id).type === "checkbox" ? "checked" : "value");
 let giftsWere = []; // the donations as they were last filled in
 // all: over what was typed too. (Of Unlisted, its author's own tick is kept, not the one a story for adults has)
@@ -149,10 +151,11 @@ function fillInfo(put, all = false) {
   if (mine) library.setGifts($, JSON.stringify(JSON.stringify(own) === JSON.stringify(giftsWere) ? mine : [...own.filter((x) => has(mine, x) || !has(giftsWere, x)), ...mine.filter((x) => !has(giftsWere, x) && !has(own, x))]));
   giftsWere = own;
 }
-// from the story's files, and from the editor. now.known: {title, about, genre, tags, unlisted, support}. Of an update, from the library
+// from the story's files, and from the editor. now.known: {title, about, genre, tags, unlisted, support}, and what the files are called says the language. Of an update, from the library
 function fillKnown(all = false) {
-  const k = now.known, s = now.update; fillInfo(() => library.fill($, s || { title: (k.title || "").slice(0, 80), about: (k.about || "").slice(0, 300), genre: k.genre || "", tags: k.tags || "", unlisted: k.unlisted, support: k.support }), all);
-  if (s && shelved && shelved.web === s.id && !typed.has("title") && shelved.title !== shelved.webTitle) $("title").value = shelved.title.slice(0, 80); // (a story from the editor keeps the title it has there)
+  const k = now.known, s = now.update, langs = library.langsOf(now.told.map((t) => t.file))[0] || ""; fillInfo(() => library.fill($, s ? { ...s, langs: s.langs || langs } : { langs, title: (k.title || "").slice(0, 80), about: (k.about || "").slice(0, 300), genre: k.genre || "", tags: k.tags || "", unlisted: k.unlisted, support: k.support }), all);
+  if (s && shelved && shelved.web === s.id && !typed.has("title") && shelved.title !== shelved.webTitle) $("title").value = shelved.title.slice(0, 80); // (a story from the editor keeps the title and the language it has there)
+  const l = s && shelved && shelved.web === s.id && !typed.has("lang") && library.newLang(shelved); if (l) library.setLang($, l);
 }
 // the picture of the story's own files, or the one it is out with
 const setIcon = () => { if (picture.own) return null; if (now.icon) return picture.set(now.icon, false).catch(() => {}); const s = now.update; return s && s.cover ? picture.show(`${AT}/${s.id}/cover?${s.changed}`) : picture.clear(); };
@@ -178,8 +181,8 @@ $("lend").addEventListener("click", async () => { await account.device(); await 
 $("risk").addEventListener("click", async () => { try { await library.call(AT, "author", account.me, { do: "alone" }); await listed(); } catch (e) { say("accountSaid", e.message, [], true); } });
 addEventListener("focus", () => { if (account.me && now.safe !== true && !now.busy && !document.querySelector("dialog[open]")) listed(); }); // (it was perhaps added in the settings)
 
-library.fillGenres($("genre")); library.tagHelp($); library.giftHelp($);
-for (const id of ["title", "about", "genre", "tags", "unlisted", "gifts", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
+library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($); library.giftHelp($);
+for (const id of ["title", "about", "genre", "lang", "tags", "unlisted", "gifts", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
 
 const setStory = takeStory(() => { now.story = null; changed(); }, async (s) => {
   if (s && now.auto && s.title !== now.auto) { now.auto = ""; now.update = null; picture.own = false; typed.clear(); } // (another story than the one that went out here)
@@ -192,10 +195,10 @@ $("publish").addEventListener("click", async () => {
   now.busy = true; changed(); say("made", $t("Publishing …"));
   try {
     const files = []; for (const f of now.story) files.push({ name: f.name, data: await bytes(f.blob) });
-    const r = await library.publish(AT, me, { ...said, langs: library.langsOf(now.told.map((t) => t.file)), files, id: id || undefined, cover: picture.data }), link = `${HOME}stories/${r.id}`;
+    const r = await library.publish(AT, me, { ...said, langs: library.langsWith($("lang").value, library.langsOf(now.told.map((t) => t.file))), files, id: id || undefined, cover: picture.data }), link = `${HOME}stories/${r.id}`;
     say("made", ""); $("doneTitle").textContent = id ? $t("The update is out") : $t("Your story is out"); $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("doneMine").href = account.pageOf(me.at);
     $("doneSaid").textContent = [!r.hidden && $t("Whoever opens the link can play it there or download it as a .zip."), library.found(r)].filter(Boolean).join(" ");
-    await shelve({ web: r.id, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.length ? JSON.stringify(said.support) : null }, by: said.author, webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() });
+    await shelve({ web: r.id, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.length ? JSON.stringify(said.support) : null }, by: said.author, webTitle: shelved && shelved.title, webFile: shelved && shelved.file, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() });
     typed.clear(); if (!asked()) now.auto = now.known.title; await mine(r.id).catch(() => {}); // (so that the next press updates this story)
     $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" }); $("copy").textContent = $t("Copy the link");
   } catch (e) { say("made", e.message || String(e), [], true); }

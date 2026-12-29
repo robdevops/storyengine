@@ -6,10 +6,8 @@ Une histoire peut exister en plusieurs langues. Chaque personne la lit dans la s
 elle y est, et peut en changer sous *Langue* dans les réglages sans perdre sa
 progression. Toutes les pages sont dans l’[index](README.md).
 
-Il y a trois façons de faire, en Twee comme en ink :
+Il y a deux façons de faire, en Twee comme en ink :
 
-- **Dans [l’éditeur](editor.md#translate)**, avec *Traductions* dans le menu. Il écrit
-  pour vous les fichiers décrits ci-dessous.
 - **Un fichier d’histoire par langue :** réécrivez toute l’histoire dans
   `gate_de.twee`, dans le même dossier.
 - **Un fichier de traduction** à côté du fichier de l’histoire, avec seulement les lignes

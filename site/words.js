@@ -29,6 +29,8 @@ const FLAGS = {
   ru: '<path fill="#fff" d="M0 0h30v20H0z"/><path fill="#0039a6" d="M0 6.67h30v13.33H0z"/><path fill="#d52b1e" d="M0 13.33h30V20H0z"/>',
   zh: '<path fill="#ee1c25" d="M0 0h30v20H0z"/><path fill="#ff0" d="M5 2L6.760 7.430L2.150 4.070L7.850 4.070L3.240 7.430zM9.140 2.510L10.390 1.080L10.220 2.970L9.250 1.340L11 2.090zM11.010 4.140L12.720 3.300L11.830 4.990L11.560 3.100L12.880 4.470zM11.040 6.730L12.940 6.660L11.440 7.830L11.960 6L12.620 7.790zM9.220 8.380L11 9.050L9.160 9.550L10.350 8.060L10.260 9.960z"/>',
 };
+// the languages a story can be said to be in, and what one is called on this page
+const WRITTEN = "en de es fr it pt nl pl sv da nb fi cs hu ro tr ru uk el ar he hi id vi th ja ko zh".split(" "), languageName = (l) => { try { return new Intl.DisplayNames([LANG], { type: "language" }).of(l); } catch (e) { return l; } };
 const flagOf = (lang) => `<svg class="flag" viewBox="0 0 30 20" aria-hidden="true">${FLAGS[lang]}</svg>`;
 // a button for each language, with its flag and its own name for itself. pick(lang): what a press does
 const languageButtons = (pick) => Object.entries(LANGS).map(([k, v]) => {

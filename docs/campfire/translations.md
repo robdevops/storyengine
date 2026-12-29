@@ -6,10 +6,8 @@ A story can be in several languages. Readers get it in their own where it has it
 can change it under *Language* in the settings without losing their place. All the
 pages are in the [index](README.md).
 
-There are three ways, in Twee and in ink alike:
+There are two ways, in Twee and in ink alike:
 
-- **In [the editor](editor.md#translate)**, with *Translations* in the menu. It writes
-  the files below for you.
 - **A story file for each language:** write the whole story again as `gate_de.twee`, in
   the same folder.
 - **A translation file** beside the story's file, with only the translated lines.
