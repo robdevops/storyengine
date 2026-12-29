@@ -14,7 +14,7 @@ const library = require("../site/library.js");
 
 const AT = "https://stories.test", keys = {};
 const owner = await apkbuild.makeKey("Owner"), alice = await apkbuild.makeKey("Alice"), bob = await apkbuild.makeKey("Bob");
-const PASS = new Map([[owner, "0a".repeat(32)], [alice, "0b".repeat(32)], [bob, "0c".repeat(32)]]), BOX = "AAAAAAAAAAAAAAAA.BBBB"; // the passkey that opened each key
+const PASS = new Map([[alice, "0b".repeat(32)], [bob, "0c".repeat(32)]]), BOX = "AAAAAAAAAAAAAAAA.BBBB"; // the passkey that opened each key
 globalThis.passkey = { by: (key) => PASS.get(key) }; // (what library.js asks)
 const mark = (id) => createHash("sha256").update(id).digest("hex"); // (a passkey in the list)
 const read = (f) => fs.readFileSync(path.join(HERE, f), "utf8");
@@ -116,6 +116,14 @@ test("a new story sent again when the answer was lost is still one story", async
   const cut = async (title) => { lose = true; await assert.rejects(library.publish(AT, alice, story({ said: { title } })), says(/can't be reached/)); lose = false; };
   await cut("The door"); await admin({ do: "delete", id: "the-door" }); assert.equal((await library.publish(AT, alice, story({ said: { title: "The door" } }))).id, "the-door");
   await cut("The well"); await library.publish(AT, alice, { ...story({ said: { title: "The well" } }), id: "the-well" }); assert.notEqual((await library.publish(AT, alice, story({ said: { title: "The well" } }))).id, "the-well");
+});
+
+test("the owner's key is never kept", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose()); const id = "0a".repeat(32), ask = (m) => assert.rejects(library.call(AT, "author", owner, m), says(/the owner's key/));
+  for (const by of [undefined, id]) for (const m of [{ do: "lock", id, box: BOX, synced: true }, { do: "lock", app: true, id, box: BOX }, { do: "lend", id, box: BOX }, { do: "mine" }, { do: "passkeys" }]) await ask({ ...m, by });
+  for (const by of [undefined, id]) await assert.rejects(library.call(AT, "publish", owner, { do: "publish", title: "A", author: "B", genre: "drama", sha: "a".repeat(64), size: 9, by }), says(/the owner's key.*different key/));
+  const mark = await library.fingerprint(owner); for (const table of ["boxes", "lent", "stories"]) assert.equal((await L.db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE key = ?`).bind(mark).first()).n, 0);
+  assert.deepEqual((await admin({ do: "list", what: "new" })).stories, []); // (its file alone opens the owner's page)
 });
 
 test("what a removed passkey signed can't come in after it", async (t) => {
@@ -492,14 +500,14 @@ test("a key for another device, and a list of the passkeys", async (t) => {
 
 test("a new key in place of a stolen one", async (t) => {
   const L = await open({ bare: true }), had = [...PASS]; t.after(() => { PASS.clear(); for (const [k, id] of had) PASS.set(k, id); return L.mf.dispose(); }); const at = AT, next = await apkbuild.makeKey("Alice"), box = "AAAAAAAAAAAAAAAA.BBBB", name = "CCCCCCCCCCCCCCCC.DDDD", first = "ab".repeat(32), thief = "cd".repeat(32), app = (n) => ({ id: String(n).repeat(64), box: box + n });
-  const his = "12".repeat(32), first_ = (who, id) => library.call(at, "author", who, { do: "lock", id, box, by: undefined, synced: true }); PASS.set(alice, first); PASS.set(next, first); PASS.set(bob, his); await first_(alice, first); await first_(bob, his); await L.db.prepare("INSERT INTO boxes (id, key, box, made, synced) VALUES (?, ?, ?, 5, 1)").bind(PASS.get(owner), await library.fingerprint(owner), box).run();
+  const his = "12".repeat(32), first_ = (who, id) => library.call(at, "author", who, { do: "lock", id, box, by: undefined, synced: true }); PASS.set(alice, first); PASS.set(next, first); PASS.set(bob, his); await first_(alice, first); await first_(bob, his);
   const call = (who, m, ...more) => library.call(at, "author", who, m, ...more), fp = library.fingerprint, open_ = async (id) => { const r = await L.go(`${at}/api/passkey`, { method: "POST", body: JSON.stringify({ id }) }); return (await r.json()).box; };
-  const swap = async (m = {}, who = alice, by = next) => call(who, { do: "replace", id: first, by: who === owner ? PASS.get(owner) : first, box: box + "EEEE", name, apps: [app(7), app(8)], had: 2, next: await fp(next), ...m }, {}, by), rows = async (sql) => (await L.db.prepare(sql).all()).results;
+  const swap = async (m = {}, who = alice, by = next) => call(who, { do: "replace", id: first, by: first, box: box + "EEEE", name, apps: [app(7), app(8)], had: 2, next: await fp(next), ...m }, {}, by), rows = async (sql) => (await L.db.prepare(sql).all()).results;
   const one = await library.publish(at, alice, story()), two = await library.publish(at, alice, { ...story(), title: "Snowed in" }), bobs = await library.publish(at, bob, { ...story(), title: "Bob\x27s own" }); await call(alice, { do: "delete", id: two.id });
   await call(alice, { do: "lock", id: first, box, name, synced: true }); await call(alice, { do: "lock", id: thief, box, name }); for (const n of [1, 2]) await call(alice, { do: "lock", app: true, ...app(n) }); await call(alice, { do: "lend", id: "ef".repeat(32), box, by: first });
-  // not with a passkey that isn't its own or isn't the one that asks, another key's signature, a key in use, or the owner's
+  // not with a passkey that isn't its own or isn't the one that asks, another key's signature or a key in use, or any of it for the owner's key
   const was = JSON.stringify([await rows("SELECT * FROM stories ORDER BY id"), await rows("SELECT * FROM boxes ORDER BY id"), await rows("SELECT * FROM keys")]);
-  for (const [m, says, who, by] of [[{ id: thief }, /damaged/], ...["99".repeat(32), mark(first), his].map((id) => [{ id, by: id }, /doesn't open/]), [{}, /damaged/, alice, bob], [{ next: await fp(bob) }, /changed meanwhile/, alice, bob], [{ next: await fp(alice) }, /damaged/, alice, alice], [{ had: 1 }, /changed meanwhile/], [{ box: "<b>" }, /damaged/], [{ apps: [{ id: "x", box }] }, /damaged/], [{ apps: [app(7), app(7)] }, /damaged/], [{ id: PASS.get(owner) }, /owner's page/, owner]]) await assert.rejects(swap(m, who, by), says);
+  for (const [m, says, who, by] of [[{ id: thief }, /damaged/], ...["99".repeat(32), mark(first), his].map((id) => [{ id, by: id }, /doesn't open/]), [{}, /damaged/, alice, bob], [{ next: await fp(bob) }, /changed meanwhile/, alice, bob], [{ next: await fp(alice) }, /damaged/, alice, alice], [{ had: 1 }, /changed meanwhile/], [{ box: "<b>" }, /damaged/], [{ apps: [{ id: "x", box }] }, /damaged/], [{ apps: [app(7), app(7)] }, /damaged/], [{}, /the owner's key/, owner], [{ next: await fp(owner) }, /damaged/, alice, owner]]) await assert.rejects(swap(m, who, by), says);
   await assert.rejects(call(alice, { do: "replace", id: first, box, name, apps: [], had: 2, next: await fp(next) }), /damaged/);
   assert.equal(JSON.stringify([await rows("SELECT * FROM stories ORDER BY id"), await rows("SELECT * FROM boxes ORDER BY id"), await rows("SELECT * FROM keys")]), was);
   // two at the same moment: one gets it. What was signed with the old key before and not sent yet doesn't count after

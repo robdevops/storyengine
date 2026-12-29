@@ -497,9 +497,10 @@ func TestPublishPage(t *testing.T) {
 	got.Got = nil
 	sitePage(t, out, "admin", `
   const s = { id: "gate", title: "The gate", genre: "drama", author: "Alice", langs: "en", size: 1, changed: 1, status: "live", listed: 1, about: "", tags: "", reports: [] };
-  return { got: [s, { ...s, genre: "adult" }, { ...s, genre: "adult", adult: 1 }].map((x) => ([...item(x).querySelectorAll("button")].find((b) => /adult/.test(b.textContent)) || { textContent: "" }).textContent) };
+  return { got: [s, { ...s, genre: "adult" }, { ...s, genre: "adult", adult: 1 }].map((x) => ([...item(x).querySelectorAll("button")].find((b) => /adult/.test(b.textContent)) || { textContent: "" }).textContent).concat(!!$("key"), typeof passkey) };
 `, &got)
-	if want := []any{"Mark as adult", "Keep it adult", ""}; !reflect.DeepEqual(got.Got, want) {
+	// (it opens with the owner's key file alone: that key is never kept in the library)
+	if want := []any{"Mark as adult", "Keep it adult", "", true, "undefined"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s the owner's page has %v, want %v", got.Error, got.Got, want)
 	}
 	// the app page tells of a newer version too, before an update replaces it

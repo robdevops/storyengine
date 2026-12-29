@@ -22,7 +22,8 @@
      POST /api/push        when to wake the player's service worker (web/sw.js), and GET for the key it needs
 
    There are no accounts. A signed request is {m, key, sign}: m is JSON as text, key the author's public key and sign
-   its signature of m. Whoever holds the key that published a story can change it, and nobody else but the owner. */
+   its signature of m. Whoever has the key that published a story and one of its passkeys can change it, and nobody else but
+   the owner, whose own key (ADMIN_KEY) is a file of theirs that is never kept here, not even locked. */
 import { BEFORE, HASHES, GENRES, TAGS, FLAME, LINKS, WORDS, OPENS, speak } from "./out/page.js";
 import REST from "./out/player.bin";
 import OPEN from "./out/open.bin";
@@ -331,6 +332,7 @@ async function erase(env, s, down = false) {
 async function author(req, env) {
   const { m, key, more } = await signed(req, env, 12e5); // (with the locked keys of all their apps)
   await countAddress(req, env, "author", LIMITS.author); still(await keyRow(env, key));
+  others(env, key);
   if (m.do === "lock" && m.app !== true) return lock(env, m, key, await vouched(env, key, m));
   await holds(env, key, m);
   if (m.do === "mine") return { ...await ways(env, key), stories: (await env.DB.prepare(`SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app, EXISTS (SELECT 1 FROM versions v WHERE v.id = stories.id AND ${OLDER}) AS older FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200`).bind(key).all()).results,
@@ -353,8 +355,7 @@ async function author(req, env) {
 const LISTS = { "new": "status = 'live' AND listed <> 1", reported: "status <> 'deleted' AND EXISTS (SELECT 1 FROM reports r WHERE r.id = s.id)", hidden: "status = 'hidden'", listed: "status = 'live' AND listed > 0" };
 async function admin(req, env) {
   const { m, key } = await signed(req, env);
-  if (!env.ADMIN_KEY || key !== env.ADMIN_KEY) refuse(403, "This isn't the owner's key.");
-  await holds(env, key, m);
+  if (!env.ADMIN_KEY || key !== env.ADMIN_KEY) refuse(403, "This isn't the owner's key."); // (it has no passkey: author refuses it)
   const run = (sql, ...with_) => env.DB.prepare(sql).bind(...with_).run();
   if (m.do === "list") {
     if (!Object.hasOwn(LISTS, m.what)) refuse(400, "No such list.");
@@ -573,7 +574,8 @@ async function lock(env, m, key, by) {
 // passkey tells: the list says a mark of it. Whoever has a passkey can remove the others, but never the last one.
 const mark = (id) => sha(enc.encode(id)), each = (l, f) => Promise.all(l.map(f));
 const OTHER = $n("This passkey doesn't open this key. Pick a different one."), OLD = $n("Load the page again: it is an older one."); // (from when the key was enough)
-const holds = async (env, key, m) => { if (typeof m.by !== "string") refuse(400, OLD); if (!await env.DB.prepare("SELECT 1 FROM boxes WHERE id = ? AND key = ? AND app = 0").bind(m.by, key).first()) refuse(403, OTHER); };
+const others = (env, key) => { if (key === env.ADMIN_KEY) refuse(403, "This is the owner's key, which only opens the owner's page. Use a different key."); };
+const holds = async (env, key, m) => { others(env, key); if (typeof m.by !== "string") refuse(400, OLD); if (!await env.DB.prepare("SELECT 1 FROM boxes WHERE id = ? AND key = ? AND app = 0").bind(m.by, key).first()) refuse(403, OTHER); };
 // how many passkeys open a key, and whether its author has a way back when a device is lost: a second one, or one that is synced
 const ways = async (env, key) => { const { n, synced } = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(synced) AS synced FROM boxes WHERE key = ? AND app = 0").bind(key).first(); return { passkeys: n, safe: n > 1 || synced === 1 }; };
 const letter = (env, key, maker, till) => mac(env, `device ${key} ${maker} ${till}`), GONE = $n("This link was used already, or it is older than 10 minutes. Make a new one on your other device.");
@@ -600,8 +602,7 @@ async function drop(env, m, key) {
 const still = (known) => (known.blocked === 2 ? refuse(410, "This key was replaced by a newer one. Open that with your passkey.") : known);
 async function replace(env, m, more, key) {
   const id = String(m.id), apps = Array.isArray(m.apps) ? m.apps : [], next = await proven(more.next, more.nextSign, more.m);
-  if (next !== m.next || next === key || !boxed(m.box, 2e4) || !boxed(m.name, 400) || apps.length > APPS || !apps.every((a) => a && /^[0-9a-f]{64}$/.test(a.id) && boxed(a.box, 1e4))) refuse(400, "This request is damaged.");
-  if (key === env.ADMIN_KEY) refuse(403, "This key also opens the owner's page, so this page doesn't replace it.");
+  if (next !== m.next || next === key || next === env.ADMIN_KEY || !boxed(m.box, 2e4) || !boxed(m.name, 400) || apps.length > APPS || !apps.every((a) => a && /^[0-9a-f]{64}$/.test(a.id) && boxed(a.box, 1e4))) refuse(400, "This request is damaged.");
   if (id !== m.by) refuse(400, "This request is damaged."); // (the one that stays is the one it is asked with)
   if (new Set(apps.map((a) => a.id)).size !== apps.length) refuse(400, "This request is damaged.");
   // The first statement is no JSON, which stops them all, unless the passkey and as many keys of apps are still there, and the new key is one

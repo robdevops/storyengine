@@ -964,7 +964,7 @@
  "Your Android apps keep their own keys, as Android needs those for updates. Whoever had your key could have copied them too.": "У ваших приложений для Android остаются свои ключи: они нужны Android для обновлений. Тот, у кого был ваш ключ, мог скопировать и их.",
  "Get a new key": "Получить новый ключ",
  "Replace it": "Заменить",
- "This key also opens the owner's page, so this page doesn't replace it.": "Этот ключ открывает и страницу владельца, поэтому здесь его заменить нельзя.",
+ "This is the owner's key, which only opens the owner's page. Use a different key.": "Это ключ владельца, он открывает только страницу владельца. Используйте другой ключ.",
  "Load the page again: it is an older one.": "Обновите страницу: это старая версия.",
  "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "Ваши ключи доступа или ключи приложений тем временем изменились. Нажмите кнопку ещё раз.",
  "Stories by {author}": "Истории автора {author}",

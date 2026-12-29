@@ -964,7 +964,7 @@
  "Your Android apps keep their own keys, as Android needs those for updates. Whoever had your key could have copied them too.": "你的 Android 应用仍使用各自的密钥，因为 Android 更新应用时需要它们。拿到过你密钥的人，可能也复制了这些密钥。",
  "Get a new key": "获取新密钥",
  "Replace it": "更换",
- "This key also opens the owner's page, so this page doesn't replace it.": "这个密钥也用于所有者页面，不能在这里更换。",
+ "This is the owner's key, which only opens the owner's page. Use a different key.": "这是所有者的密钥，只能打开所有者页面。请使用其他密钥。",
  "Load the page again: it is an older one.": "请重新加载页面：这是旧版本。",
  "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "你的通行密钥或应用密钥刚刚有变化。请再按一次按钮。",
  "Stories by {author}": "{author} 的故事",

@@ -55,7 +55,7 @@ wake-up: which story it is, and what comes, stay on the reader's device. This is
 ([`web/README.md`](../web/README.md#install-it)).
 
 There are no accounts. The author's browser makes a publishing key, and every
-request is signed with it. The owner's page is the same with the owner's key.
+request is signed with it.
 Keys are RSA of 3072 bits, made by the browser's own generator; the first ones,
 of 2048 bits, still work.
 
@@ -87,7 +87,10 @@ An author can put a new key in place of theirs. In one step their stories go
 over to it, the old key is marked as replaced (`blocked` 2) and can do nothing
 more, and its passkeys go, except the one that was used.
 
-The owner's own key can't be replaced this way: it is the `ADMIN_KEY` secret.
+The owner's own key is for the owner's page only, which opens with its file. The
+library has just its mark (the `ADMIN_KEY` secret) and never the key, not even
+locked: it refuses a passkey, a link or anything else of an author's for it, so
+it can't publish either. Use a different key for your own stories.
 
 The keys of the author's Android apps can be kept the same way, up to 100: each
 is locked with the author's own key, so one passkey opens them all.

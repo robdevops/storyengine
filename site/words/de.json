@@ -964,7 +964,7 @@
  "Your Android apps keep their own keys, as Android needs those for updates. Whoever had your key could have copied them too.": "Deine Android-Apps behalten ihre eigenen Schlüssel, denn Android braucht sie für Updates. Wer deinen Schlüssel hatte, könnte auch diese kopiert haben.",
  "Get a new key": "Neuen Schlüssel holen",
  "Replace it": "Ersetzen",
- "This key also opens the owner's page, so this page doesn't replace it.": "Dieser Schlüssel öffnet auch die Seite des Betreibers und lässt sich hier nicht ersetzen.",
+ "This is the owner's key, which only opens the owner's page. Use a different key.": "Das ist der Schlüssel des Betreibers, der nur die Seite des Betreibers öffnet. Nimm einen anderen Schlüssel.",
  "Load the page again: it is an older one.": "Lade die Seite neu: Sie ist eine ältere Fassung.",
  "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "Deine Passkeys oder die Schlüssel deiner Apps haben sich inzwischen geändert. Drück noch einmal auf den Knopf.",
  "Stories by {author}": "Geschichten von {author}",

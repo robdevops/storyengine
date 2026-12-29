@@ -964,7 +964,7 @@
  "Your Android apps keep their own keys, as Android needs those for updates. Whoever had your key could have copied them too.": "Androidアプリのキーは変わりません。Androidがアップデートに必要とするためです。あなたのキーを手に入れた人は、アプリのキーもコピーしているおそれがあります。",
  "Get a new key": "新しいキーを取得",
  "Replace it": "交換する",
- "This key also opens the owner's page, so this page doesn't replace it.": "このキーは運営者のページにも使われているため、ここでは交換できません。",
+ "This is the owner's key, which only opens the owner's page. Use a different key.": "これは運営者のキーで、運営者のページを開くためだけのものです。別のキーを使ってください。",
  "Load the page again: it is an older one.": "ページが古いバージョンです。読み込み直してください。",
  "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "その間にパスキーかアプリのキーが変わりました。もう一度ボタンを押してください。",
  "Stories by {author}": "{author}の物語",
