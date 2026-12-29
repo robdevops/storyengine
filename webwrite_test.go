@@ -49,10 +49,12 @@ func TestWritePage(t *testing.T) {
   // touch: a finger on a passage moves the map, also once it is selected; held, it moves the passage, or selects more; two zoom
   map.setPointerCapture = () => {}; $("side").hidden = true; fit(); const touch = (type, id, x, y, at = map) => at.dispatchEvent(new PointerEvent("pointer" + type, { bubbles: true, pointerId: id, pointerType: "touch", clientX: x, clientY: y, isPrimary: id === 7 })), card = (t) => [...$("cards").querySelectorAll("[data-id]")].find((c) => +c.dataset.id === named(t).id), look = view.x, had = named("Open").x;
   touch("down", 7, 300, 300, card("Open")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(view.x - look, sel.size); await new Promise((r) => setTimeout(r, 460)); touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); got.push(sel.size); await new Promise((r) => setTimeout(r, 460));
-  touch("down", 7, 300, 300, card("Open")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(Math.round((named("Open").x - had) * view.z), view.x - look);
+  const from2 = view.x; touch("down", 7, 300, 300, card("Open")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(Math.round((named("Open").x - had) * view.z), view.x - from2);
   const hold = async (t, dx) => { touch("down", 7, 300, 300, card(t)); await new Promise((r) => setTimeout(r, 500)); if (dx) touch("move", 7, 300 + dx, 300); touch("up", 7, 300 + dx, 300); }, shutAt = named("Shut").x;
   await hold("Shut", 40); got.push(sel.size, Math.round((named("Shut").x - shutAt) * view.z), named("Open").x - had); await hold("Open", 0); await hold("Shut", -40); got.push(sel.size, Math.round((named("Open").x - had) * view.z)); await hold("Open", 40); await hold("Shut", 0); got.push(sel.size); touch("down", 7, 300, 300, card("Shut")); await new Promise((r) => setTimeout(r, 500)); touch("up", 7, 300, 300); got.push(sel.size);
   const z = view.z; touch("down", 7, 300, 300); touch("down", 8, 400, 300); touch("move", 8, 350, 300); touch("up", 8, 350, 300); touch("up", 7, 300, 300); got.push(Math.round(100 * view.z / z), sel.size);
+  // a tap on the empty map closes the panel, with what was typed in it, and leaves the open passages; the next one minimises those
+  { openIt(p.id); $("bTheme").click(); const f = side("Theme", "<input id=typed>").querySelector("#typed"); let kept = ""; f.onchange = () => { kept = f.value; }; f.focus(); document.execCommand("insertText", false, "ink"); const tapMap = () => { touch("down", 7, 3, 4); touch("up", 7, 3, 4); }; tapMap(); got.push($("side").hidden + kept + wins.length); tapMap(); got.push(wins.length); tray = []; draw(); sel = new Set([named("Open").id, named("Shut").id]); }
   // the click after a double tap isn't for the window it opened; a later one is. A tap on a button there keeps the cursor in the text
   const press = (at, kind = "touch") => { const e = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: kind }); at.dispatchEvent(e); return e.defaultPrevented; }, click = (at) => at.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   shutAll(); tap = {}; for (let i = 0; i < 2; i++) { touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); } const w = win(named("Open").id), bin = w.el.querySelector(".wdel"), plus = w.el.querySelector(".ins button"); click(bin); got.push($("sure").open); press(bin); click(bin); got.push($("sure").open); $("sure").close(); w.text.focus(); got.push(press(plus), press(plus, "mouse"));
@@ -73,7 +75,8 @@ func TestWritePage(t *testing.T) {
 		"the-gate_en.twee", "The gate", "Start", "300,200", "200,100", true, true, true,
 		"Alice", false, true, "alice.png", "skin: paper\nlight mine: ff0000", true, 3.0,
 		true, "gate-x", "drama", false, 1.0, true, false, "The gate",
-		40.0, 0.0, 1.0, 0.0, 80.0, 1.0, 40.0, 0.0, 2.0, -40.0, 1.0, 2.0, 50.0, 2.0,
+		40.0, 0.0, 1.0, 0.0, 40.0, 1.0, 40.0, 0.0, 2.0, -40.0, 1.0, 2.0, 50.0, 2.0,
+		"trueink1", 0.0,
 		false, true, true, false, "Alice: One.\nAlice: \nAlice: Two.", "none", 0.0, true, 0.0, 1.0, false, false, -300.0, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Fatalf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}

@@ -65,6 +65,12 @@ On a wide window several passages can be open at once. Drag one sideways by its
 name or its toolbar, to anywhere: let go, and it settles in the nearest place
 beside the others. If a passage is there, the two change places.
 
+## Panels
+
+A panel at the right, like *Theme* or *Search*, closes with its ×, or with a
+click on an empty spot of the map. Another click there minimises the open
+passages.
+
 ## On a phone or tablet
 
 Tap a passage to select it; double tap opens it. Press and hold one, then drag to
