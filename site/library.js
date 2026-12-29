@@ -29,7 +29,7 @@ const library = (() => {
     const last = sent.get(same), r = await ask(id || last).catch((e) => { if (!last || e.status !== 403) throw e; forget(last); return ask(); }); // (it was deleted meanwhile: a new one)
     if (same) sent.set(same, r.id);
     const out = await send(`${at}/api/upload/${r.id}?sha=${sum}`, { method: "PUT", body: zip });
-    forget(r.id); return out;
+    forget(r.id); return { ...out, sha: sum };
   }
   // how a story that is out is shown, changed without sending the story again: {id, title, author, about, genre, tags, unlisted, support, cover}
   const edit = async (at, keyFile, { cover, ...said }) => call(at, "author", keyFile, { do: "edit", ...said, ...(cover && { cover: await sha(cover) }) }, cover ? { cover: base(cover) } : {});

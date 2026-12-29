@@ -257,7 +257,7 @@ fromEditor(setStory, async (rec) => {
       const said = { ...library.said($), langs: library.langsOf(told.map((t) => t.file)) };
       const pic = await bytes(await cover(new Blob([now.icon], { type: "image/png" })));
       const r = await library.publish(AT, key(), { ...said, id: id || undefined, zip: app.zip, app: app.app, cover: pic }), link = new URL(`../stories/${r.id}`, location.href).href;
-      web.out[app.app.id] = r.id; await shelve({ web: r.id, key: key(), about: { about: said.about, genre: said.genre }, by: said.author, webTitle: shelved && shelved.title, dirty: 0, out: Date.now() }); say("webSaid", ""); if (app !== web.app) return;
+      web.out[app.app.id] = r.id; await shelve({ web: r.id, key: key(), about: { about: said.about, genre: said.genre }, by: said.author, webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }); say("webSaid", ""); if (app !== web.app) return;
       $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("copy").textContent = "Copy the link";
       $("webMore").textContent = (r.hidden ? "" : "Whoever opens it can play the story there, get the app, or download the story as a .zip. ") + library.found(r);
       $("webForm").hidden = true; $("webDone").hidden = false; $("webDone").scrollIntoView({ block: "nearest" });

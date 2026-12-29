@@ -13,7 +13,10 @@ All the pages are in the [index](README.md).
   file, with its pictures and sounds; *Import* opens it on another computer.
 - *Open a published story* fetches one of yours from the library, with your
   key file, to go on with on another computer or after the browser's data
-  is gone. Published again, it keeps its link.
+  is gone. Published again, it keeps its link. If you published a newer
+  version from another computer, that one opens. If this browser has changes
+  that aren't published too, you choose, and nothing is lost: the library's
+  version opens beside yours, which stays in *My stories*.
 - *Import* also takes a `.twee` file, from Twine or a text editor, and
   *Export Twee* gives one back. Twine shows the passages where you left them.
 - *Export web page* gives one `.html` file with the player, the story and its
@@ -25,8 +28,8 @@ All the pages are in the [index](README.md).
 ## Translate
 
 *Translations* in the menu puts the story into other languages: the original
-above, a box below for each message, choice and name, and the preview in that
-language. Change the story later, and only the lines that changed ask for
+above, a box below for the title and each message, choice and name, and the
+preview in that language. Change the story later, and only the lines that changed ask for
 another look; one with no translation yet shows as the story has it. A
 translated `.twee` file, or [a translation
 file](translations.md#a-translation-file), can be imported, and *Export Twee*

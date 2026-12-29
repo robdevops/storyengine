@@ -137,12 +137,14 @@ async function mine(pick = "") {
   if (had && !pick) { $("unlisted").checked = false; library.setGifts($, null); setIcon(); } // (they were the other story's)
   appNote(); ready();
 }
-// an update without its app: the link would give an app of the version before
-const appNote = () => say("hasApp", !now.edit && (now.mine.find((x) => x.id === target()) || {}).app ? "Readers can get this story as an Android app now. Published from here, its link stops offering the app. To keep it, make the update on the Android app page and publish it from there." : "", [], true);
-function chosen(edit = false) { const s = now.mine.find((x) => x.id === target()); now.edit = edit; if (s) { library.fill($, s); $("title").dataset.from = ""; } else $("unlisted").checked = false; setIcon(); appNote(); changed(); }
-async function reopen(s) {
-  say("keySaid", "Opening …"); try { localStorage.setItem("campfires-editor", (await shelf.reopen(AT, s, now.key)).id); location.href = "../write/"; } catch (e) { say("keySaid", e.message, [], true); }
+// what an update would undo: its app (the link would give an app of the version before), or a version newer than the one that is here
+function appNote() {
+  const s = !now.edit && now.mine.find((x) => x.id === target()), l = []; if (s && shelved && shelved.web === s.id && shelf.behind(shelved, s)) l.push("The library has a newer version of this story than the one you are about to publish, and this update would replace it. Open in the editor shows you the newer one.");
+  if (s && s.app) l.push("Readers can get this story as an Android app now. Published from here, its link stops offering the app. To keep it, make the update on the Android app page and publish it from there."); say("hasApp", l.join(" "), [], true);
 }
+function chosen(edit = false) { const s = now.mine.find((x) => x.id === target()); now.edit = edit; if (s) { library.fill($, s); $("title").dataset.from = ""; } else $("unlisted").checked = false; setIcon(); appNote(); changed(); }
+// (the editor fetches it, as it does its own Open a published story)
+function reopen(s) { try { sessionStorage.setItem("campfires-out", JSON.stringify([s, now.key])); location.href = "../write/"; } catch (e) { say("keySaid", e.message, [], true); } }
 async function remove(s) {
   if (await choose(`Delete ${s.title}? Its link stops working for everyone. This can't be undone.`, [{ label: "Keep it", value: false }, { label: "Delete it", value: true }]) !== true) return;
   try { await library.call(AT, "author", now.key, { do: "delete", id: s.id }); await mine(); changed(); say("keySaid", `${s.title} is deleted.`); } catch (e) { say("keySaid", e.message, [], true); }
@@ -201,7 +203,7 @@ $("publish").addEventListener("click", async () => {
     const link = new URL(`../stories/${r.id}`, location.href).href;
     say("made", ""); $("doneApp").hidden = edit; $("doneTitle").textContent = edit ? "The changes are saved" : id ? "The update is out" : "Your story is out"; $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link;
     $("doneSaid").textContent = (r.hidden || edit ? "" : "Whoever opens the link can play it there or download it as a .zip. ") + library.found(r);
-    await shelve({ web: r.id, key: now.key, about: { about: said.about, genre: said.genre }, by: said.author, ...(edit ? {} : { webTitle: shelved && shelved.title, dirty: 0, out: Date.now() }) });
+    if (!edit || shelved && shelved.web === r.id) await shelve({ web: r.id, key: now.key, about: { about: said.about, genre: said.genre }, by: said.author, ...(edit ? {} : { webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }) });
     noCover(); // (the library has it, and the next story has another)
     $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" }); $("copy").textContent = "Copy the link";
     await mine(r.id).catch(() => {}); // (so that the next press updates this story)

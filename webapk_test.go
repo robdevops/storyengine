@@ -386,6 +386,11 @@ func TestPublishPage(t *testing.T) {
   const edit = (id) => document.querySelector("[name=which][value='" + id + "']").closest(".mine").querySelector("button").click();
   $("own").checked = $("rules").checked = false; await setStory([gate, f("gate/icon.png", icon)]); edit("door"); $("title").value = "The hatch"; $("unlisted").checked = true; got.push($("own").offsetParent === null, await send(), $("doneTitle").textContent, now.edit);
   pick("door"); ready(); got.push($("publish").disabled, $("publish").textContent); edit("lamp"); await setStory([gate]); got.push(now.edit, target());
+  // a story from the editor: a newer version in the library is told of, till this one replaces it. Its title there stays, and details of another story aren't written to it
+  const keep = { id: "r", changed: 1, title: "Lamp", webTitle: "Lamp", text: "", web: "lamp", webSha: "1", webDirty: 5 }; await shelf.put(keep); mineNow[0].sha = "2"; shelved = keep; await mine("lamp"); chosen(); got.push($("hasApp").textContent.includes("newer version"), $("title").value);
+  edit("door"); await send(); got.push((await shelf.get("r")).web); const was = library.publish; library.publish = async (...a) => ({ ...await was(...a), sha: "3" }); $("own").checked = $("rules").checked = true; pick("lamp"); mineNow[0].sha = "3"; await send(); const r = await shelf.get("r"); got.push(r.webSha, r.webDirty, $("hasApp").textContent);
+  // written on in another tab before it went out
+  await shelf.put({ ...r, changed: 2, webDirty: 9 }); await send(); got.push((await shelf.get("r")).webDirty);
   return { got };
 `
 	var got struct {
@@ -394,7 +399,8 @@ func TestPublishPage(t *testing.T) {
 	}
 	sitePage(t, out, "publish", script, &got)
 	if want := []any{true, true, false, "door", true, true, false, false, "door", "new",
-		true, "edit door The hatch unlisted", "The changes are saved", true, true, "Publish the update", false, "lamp"}; !reflect.DeepEqual(got.Got, want) {
+		true, "edit door The hatch unlisted", "The changes are saved", true, true, "Publish the update", false, "lamp",
+		true, "The lamp", "lamp", "3", 0.0, "", 9.0}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
 	}
 	// the owner's page: a story its author calls adult can still be marked, one the owner marked can't

@@ -52,7 +52,11 @@ async function fromEditor(take, then) {
   const back = document.createElement("p"), a = document.createElement("a"); a.href = "../write/"; a.textContent = "Back to the editor"; back.append(a); $("drop").before(back);
   await take((await shelf.folder(rec)).map((f) => ({ file: new File([f.blob], f.name.split("/").pop()), path: "story/" + f.name, folder: true }))); shelved = rec; await then(rec);
 }
-async function shelve(more) { const r = shelved && await shelf.get(shelved.id).catch(() => null); if (r) { shelved = Object.assign(r, more); await shelf.put(r).catch(() => {}); } }
+async function shelve(more) {
+  const was = shelved, r = was && await shelf.get(was.id).catch(() => null); if (!r) return;
+  if (r.changed !== was.changed) { more = { ...more }; delete more.dirty; delete more.webDirty; } // (written on in another tab since: that isn't out)
+  Object.assign(r, more); shelved = { ...r, changed: was.changed, title: was.title }; await shelf.put(r).catch(() => {});
+}
 
 // Calls start() when a story is chosen, then done(story, how the reader found it) or done(null).
 // Returns what takes a list of files.

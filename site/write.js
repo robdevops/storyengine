@@ -465,22 +465,31 @@ function whole() {
   const own = { folk: [...folk.values()].map((f) => f.name).filter((n) => !P.some((p) => low(p.text).includes(low(n)))), vars: [...extra].filter(([k]) => !P.some((p) => p.text.includes(k))) }, data = { ...D.data }; delete data.editor; if (own.folk.length || own.vars.length) data.editor = own;
   return twee.write({ title: D.title, data, rest: D.rest, start: by(start).title, passages: P.map((p) => ({ title: p.title, tags: p.tags, meta: { ...p.meta, position: `${round(p.x / SCALE)},${round(p.y / SCALE)}`, size: MEASURE[p.size], ...(p.colour === COLOURS[0] ? {} : { colour: p.colour }) }, text: p.text })) });
 }
-// a story put on the map
+// a story file read whole, before anything of the open story changes. What another program or a hand got wrong in its data is passed over
+function understood(text) {
+  const s = twee.read(text), said = s.passages.some((p) => chatsIn(p.text).length || p.text.split("\n").some((l) => SPEAKS.test(l))), data = s.data && typeof s.data === "object" && !Array.isArray(s.data) ? s.data : {}, ours = low(String(data.format || "")) === "campfire"; if (!ours && !said) throw new Error("This isn't a story told in chat messages: no line in it opens a chat, as [chat Alice] does.");
+  const own = data.editor || {}, list = (v) => (Array.isArray(v) ? v : []), word = (v) => typeof v === "string" && !!v.trim(); delete data[OF]; let placed = 0;
+  const passages = s.passages.map((p, n) => { const { position, size, colour, ...meta } = p.meta, m = /^(-?[\d.]+),(-?[\d.]+)$/.exec(String(position || "")), at = m && isFinite(m[1]) && isFinite(m[2]) && m, [w, h] = String(size || "").split(",").map(Number); if (at) placed++; return { id: n + 1, title: p.title, tags: p.tags, meta, x: at ? at[1] * SCALE : 0, y: at ? at[2] * SCALE : 0, size: w > 150 ? h > 150 ? "Large" : "Wide" : h > 150 ? "Tall" : "Small", colour: /^#[0-9a-f]{6}$/i.test(colour) ? String(colour) : COLOURS[0], text: p.text }; });
+  return { title: s.title || "My story", rest: s.rest, passages, placed, start: s.passages.findIndex((p) => p.title === s.start) + 1, folk: new Map(list(own.folk).filter(word).map((n) => [low(n), { name: n }])), extra: new Map(list(own.vars).filter((v) => Array.isArray(v) && /^[A-Za-z_]\w*$/.test(v[0])).map(([n, kind]) => [String(n), word(kind) ? kind : ""])),
+    data: { ...data, ifid: word(data.ifid) ? data.ifid : crypto.randomUUID().toUpperCase(), format: "campfire", "format-version": ours && data["format-version"] || "1.0.0" } };
+}
+// and put on the map
 function lay(text) {
-  const s = twee.read(text), said = s.passages.some((p) => chatsIn(p.text).length || p.text.split("\n").some((l) => SPEAKS.test(l))); if (low(String(s.data.format || "")) !== "campfire" && !said) throw new Error("This isn't a story told in chat messages: no line in it opens a chat, as [chat Alice] does.");
-  const own = s.data.editor || {}; delete s.data[OF]; D = { ...D, title: s.title || "My story", rest: s.rest, data: { ...s.data, ifid: s.data.ifid || crypto.randomUUID().toUpperCase(), format: "campfire", "format-version": s.data["format-version"] && low(String(s.data.format)) === "campfire" ? s.data["format-version"] : "1.0.0" } };
-  let placed = 0; id = 0; P = s.passages.map((p) => { const at = /^(-?[\d.]+),(-?[\d.]+)$/.exec(p.meta.position || ""), [w, h] = (p.meta.size || "").split(",").map(Number), { position, size, colour, ...meta } = p.meta; if (at) placed++; return { id: ++id, title: p.title, tags: p.tags, meta, x: at ? at[1] * SCALE : 0, y: at ? at[2] * SCALE : 0, size: w > 150 ? h > 150 ? "Large" : "Wide" : h > 150 ? "Tall" : "Small", colour: /^#[0-9a-f]{6}$/i.test(colour || "") ? colour : COLOURS[0], text: p.text }; });
-  start = named(s.start).id; folk = new Map((own.folk || []).map((n) => [low(n), { name: n }])); extra = new Map(own.vars || []); hues.clear();
+  const s = understood(text); D = { ...D, title: s.title, rest: s.rest, data: s.data }; P = s.passages; id = P.length; ({ start, folk, extra } = s); hues.clear();
   for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = ""; open = joining = 0; sel = new Set(); own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, last: "" });
-  if (placed < P.length) tidy(); past = []; next = []; lastKind = ""; own_clear();
+  if (s.placed < P.length) tidy(); past = []; next = []; lastKind = ""; own_clear();
 }
 const own_clear = () => own.clear();
-// opens a record: r, with its files m. fresh: it isn't kept yet, and is once something in it changes
-async function load(r, m, fresh) {
-  await flush(); lay(r.text); mineTo?.(); mineTo = null; readOnly = false; trouble = ""; for (const u of urls.values()) URL.revokeObjectURL(u); urls = new Map(); media = m; rec = r; stored = !fresh; D.lang = /_([a-z]{2,3})\.\w+$/i.exec(r.file)?.[1].toLowerCase() || "en"; $("side").hidden = $("menu").hidden = true;
-  if (navigator.locks) await new Promise((go) => { navigator.locks.request("editor:" + r.id, { ifAvailable: true }, (l) => { readOnly = !l; go(); return l ? new Promise((done) => { mineTo = done; }) : null; }); });
+// opens a record: r, with its files m. fresh: it isn't kept yet, and is once something in it changes. (One after another: each has the lock of its story)
+let loading = Promise.resolve(); const load = (...a) => { const l = loading.then(() => opens(...a)); loading = l.catch(() => {}); return l; };
+async function opens(r, m, fresh) {
+  await flush(); lay(r.text); trouble = ""; for (const u of urls.values()) URL.revokeObjectURL(u); urls = new Map(); media = m; rec = r; stored = !fresh; D.lang = /_([a-z]{2,3})\.\w+$/i.exec(r.file)?.[1].toLowerCase() || "en"; $("side").hidden = $("menu").hidden = true;
+  readOnly = true; await mineTo?.(); mineTo = null; readOnly = !await locked("editor:" + r.id);
   await readTold(); toldWas = JSON.stringify(rec.tr || ""); rec.text = whole(); if (!fresh) localStorage.setItem("campfires-editor", r.id); titled(); draw(); fit(); warned(); begin();
 }
+// a story is written in one tab at a time. mineTo lets go of it, and is done once it is free. (Waits a little: the page before a reload can still have it)
+const locked = (name) => !navigator.locks || new Promise((go) => { const held = navigator.locks.request(name, { signal: AbortSignal.timeout(700) }, () => new Promise((done) => { mineTo = () => { done(); return held; }; go(true); })); held.catch(() => go(false)); });
+const elsewhere = async (n) => (rec?.id !== n || readOnly) && !!navigator.locks && (await navigator.locks.query()).held.some((l) => l.name === "editor:" + n);
 const titled = () => { $("title").textContent = D.title; document.title = D.title + ": campfires"; };
 const naming = () => `${plainName(D.title)}_${D.lang}.twee`;
 const { record, take: takeZip } = shelf, AT = document.documentElement.dataset.library;
@@ -494,14 +503,14 @@ const kept = () => (readOnly ? "Open in another tab, so nothing is saved here" :
 const later = () => { $("state").classList.toggle("bad", readOnly || !!trouble); clearTimeout(soon); soon = setTimeout(save, 500); };
 const save = () => (saving = saving.then(async () => {
   clearTimeout(soon); if (!rec || readOnly || !P.length) return; const text = whole(), words = JSON.stringify(rec.tr || ""), sum = text + "\0" + JSON.stringify([rec.about, rec.notes]) + words; if (text === rec.text && rec.title === D.title && stored && sum === rec.sum) return; if (!stored && text === rec.text && words === toldWas) return;
-  const now = Date.now(), changed = text !== rec.text || words !== toldWas; if (!rec.out && !rec.web) rec.file = naming(); toldWas = words; rec.others = othersOf(rec.file); const first = !stored; Object.assign(rec, { text, title: D.title, sum }); if (changed) { rec.changed = now; rec.dirty ||= now; }
-  try { const put = first ? null : await shelf.get(rec.id); if (put) for (const k of ["web", "webTitle", "key", "app", "by"]) if (put[k]) rec[k] = put[k]; await shelf.put(rec); if (first) { for (const [n, b] of media) await shelf.putFile(rec.id, n, b); stored = true; localStorage.setItem("campfires-editor", rec.id); navigator.storage?.persist?.(); } trouble = ""; }
+  const now = Date.now(), changed = text !== rec.text || words !== toldWas; if (!rec.out && !rec.web) rec.file = naming(); toldWas = words; rec.others = othersOf(rec.file); const first = !stored; Object.assign(rec, { text, title: D.title, sum }); if (changed) { rec.changed = now; rec.dirty ||= now; rec.webDirty ||= now; }
+  try { const put = first ? null : await shelf.get(rec.id); if (put) for (const k of ["web", "webTitle", "webSha", "key", "app", "by"]) if (put[k]) rec[k] = put[k]; await shelf.put(rec); if (first) { for (const [n, b] of media) await shelf.putFile(rec.id, n, b); stored = true; localStorage.setItem("campfires-editor", rec.id); navigator.storage?.persist?.(); } trouble = ""; }
   catch (e) { trouble = "NOT saved: " + (e.message || e) + ". Export the project now"; }
   $("state").textContent = $("state").textContent.replace(/(\d\. |check\. )[^.]*.*$/, "$1") + kept(); $("state").classList.toggle("bad", !!trouble); warned();
 }));
 const flush = () => save();
 // something that isn't in the text has changed: a file, or what is told of the story
-const touched = async () => { rec.dirty ||= Date.now(); rec.changed = Date.now(); rec.sum = ""; await save(); if (!stored && !readOnly) { rec.text = ""; await save(); } };
+const touched = async () => { rec.dirty ||= Date.now(); rec.webDirty ||= Date.now(); rec.changed = Date.now(); rec.sum = ""; await save(); if (!stored && !readOnly) { rec.text = ""; await save(); } };
 addEventListener("visibilitychange", () => { if (document.hidden) flush(); }); addEventListener("pagehide", flush); addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 const warned = () => { $("warn").hidden = !(rec && rec.dirty && Date.now() - (rec.out || rec.dirty) > DAY); }; setInterval(warned, 60000); $("warn").onclick = () => exporting("zip");
 
@@ -540,7 +549,7 @@ $("menu").onclick = (e) => { const t = e.target.closest("button")?.dataset.t; if
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu,#bStory")) $("menu").hidden = true; });
 async function stories() {
   await flush(); const all = await shelf.list(), when = (t) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-  const s = side("My stories", `<div class="stack">${all.map((r) => `<div class="shelf"><button data-open="${r.id}"${r.id === rec.id ? ' class="on"' : ""}><b>${esc(r.title)}</b><small>${when(r.changed)}${r.web ? ". Published" : ""}</small></button>${ib("trash", `Delete ${esc(r.title)}`, `data-drop="${r.id}"`)}</div>`).join("") || "<p>None yet. A story is kept once you change it.</p>"}<p class="note" style="margin:0">Project files are not saved in the cloud unless published. Clearing this browser's data deletes them.</p></div>`);
+  const s = side("My stories", `<div class="stack">${all.map((r) => `<div class="shelf"><button data-open="${r.id}"${r.id === rec.id ? ' class="on"' : ""}><b>${esc(r.title)}</b><small>${when(r.changed)}${r.web ? ". Published" : r.aside ? ". Your version, not published" : ""}</small></button>${ib("trash", `Delete ${esc(r.title)}`, `data-drop="${r.id}"`)}</div>`).join("") || "<p>None yet. A story is kept once you change it.</p>"}<p class="note" style="margin:0">Project files are not saved in the cloud unless published. Clearing this browser's data deletes them.</p></div>`);
   s.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => tried(async () => { if (b.dataset.open === rec.id) { s.hidden = true; return; } await load(await shelf.get(b.dataset.open), await shelf.files(b.dataset.open)); }); });
   s.querySelectorAll("[data-drop]").forEach((b) => { b.onclick = () => { const r = all.find((x) => x.id === b.dataset.drop); sure(`Delete "${r.title}"?`, `Its text and files are gone from this browser. This can't be undone.${r.web ? " What is published stays." : ""}`, () => tried(async () => { if (r.id === rec.id) { rec = null; } await shelf.drop(r.id); if (!rec) { const [next] = await shelf.list(); if (next) await load(next, await shelf.files(next.id)); else await load(...await starter(), true); } await stories(); })); }; });
 }
@@ -549,10 +558,28 @@ async function published(key) {
   await flush(); const keys = [...new Set([key, ...(await shelf.list()).map((r) => r.key)].filter(Boolean))], all = []; let bad = "";
   for (const k of keys) try { for (const s of (await library.call(AT, "author", k, { do: "mine" })).stories) all.push([s, k]); } catch (e) { bad = e.message; }
   const s = side("Published stories", `<div class="stack">${all.map(([x], i) => `<div class="shelf"><button data-out="${i}"><b>${esc(x.title)}</b><small>${esc(x.author)}${x.status === "hidden" ? ". Taken down for now" : ""}</small></button></div>`).join("") || `<p style="margin:0">${esc(bad || (keys.length ? "Nothing is published with your key yet." : "Your key file lists the stories you have published."))}</p>`}<button class="edge" id="outKey" style="min-height:44px">${keys.length ? "Use another key file …" : "Choose your key file …"}</button><details><summary style="font-weight:600;cursor:pointer;padding:8px 0">No key file?</summary><label>The story's link<input id="outLink" type="url" inputmode="url" placeholder="${esc(AT.replace(/^https?:\/\//, ""))}/…" autocomplete="off"></label><button class="edge" id="outCopy" style="min-height:44px;margin-top:8px">Open a copy</button><p class="note">Published, a copy is a new story with a link of its own.</p></details></div>`);
-  const go = (x, k) => tried(async () => { toast("Opening …"); const { id, was } = await shelf.reopen(AT, x, k); await load(await shelf.get(id), await shelf.files(id)); toast(was ? "It was in this browser already: this is what you had here." : k ? "Opened. Publish it again to send your changes to the same link." : "A copy of the story is open."); });
   s.querySelectorAll("[data-out]").forEach((b) => { b.onclick = () => go(...all[b.dataset.out]); });
   $("outKey").onclick = () => tried(async () => { const [f] = await choosing(".txt,text/plain"); if (!f) return; const text = await f.text(); apkbuild.readKey(text); await published(text); });
   $("outCopy").onclick = () => { const m = /([A-Za-z0-9-]{1,80})\/?(?:play\/?)?(?:[?#].*)?$/.exec($("outLink").value.trim()), mine = m && all.find(([x]) => x.id === m[1]); if (!m) toast("Paste the story's link."); else if (mine) go(...mine); else go({ id: m[1], title: "" }); };
+}
+let opening = false; const go = (x, k) => tried(async () => { if (opening) return; opening = true; toast("Opening …"); clearTimeout(toast.t); try { await reopen(x, k); } finally { opening = false; } }); // (said until it is open)
+// x: the story as the library lists it; k: its author's key file, or without it a copy that is a story of its own
+async function reopen(x, k) {
+  const here = async () => { await flush(); const l = k ? (await shelf.list()).filter((r) => r.web === x.id) : []; return l.find((r) => !shelf.behind(r, x)) || l[0]; };
+  const have = async (r, said = "It was in this browser already: this is what you had here.") => { if (r.id === rec?.id) $("side").hidden = true; else await load(await shelf.get(r.id), await shelf.files(r.id)); toast(said); };
+  let was = await here(), got; if (was && !shelf.behind(was, x)) return have(was);
+  try { got = await shelf.fetched(AT, x); got[0].title = understood(got[0].text).title; } catch (e) { if (!was) throw e; return have(was, "The library has another version, which can't be opened now. This is what you had here."); }
+  was = await here(); if (was && !shelf.behind(was, x)) return have(was); if (!was || was.webDirty === 0) return takeIn(was, got, x, k);
+  $("toast").hidden = true; const day = (t) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }), s = side("Which version?", `<div class="stack"><p style="margin:0">The library has a newer version of "${esc(x.title)}" than this browser, and your changes here aren't published.</p><div class="shelf"><button class="edge" id="outNew"><b>The library's</b><small>${x.changed ? day(x.changed) + ". " : ""}Yours stays in My stories, as a story of its own.</small></button></div><div class="shelf"><button class="edge" id="outOld"><b>Yours</b><small>${day(was.changed)}. Published, it replaces the library's.</small></button></div></div>`);
+  $("outNew").onclick = () => tried(async () => { if (opening) return; opening = true; try { await takeIn(was, got, x, k); } finally { opening = false; } }); $("outOld").onclick = () => tried(() => have(was)); return s;
+}
+// keeps and opens what was fetched. A copy here without changes becomes this version; one with changes stays as a story of its own
+async function takeIn(was, [r, m], x, k) {
+  if (was && await elsewhere(was.id)) throw new Error("The library has a newer version, but yours is open in another tab. Close that tab, then open the story here."); await flush(); was = was && await shelf.get(was.id);
+  const now = Date.now(), same = was && was.webDirty === 0, on = was && rec?.id === was.id; if (k) Object.assign(r, { web: x.id, webTitle: r.title, webSha: x.sha, webDirty: 0, key: k, by: x.author, about: { about: x.about, genre: x.genre }, out: now, dirty: 0, app: was?.app });
+  if (same) Object.assign(r, { id: was.id, notes: was.notes, handles: was.handles });
+  if (on) readOnly = true; try { await shelf.keep(r, m, was && !same ? { ...was, web: "", webTitle: "", webSha: "", aside: now } : null); } catch (e) { if (on) readOnly = false; throw e; }
+  await load(await shelf.get(r.id), m); toast(was ? "The library's newer version is open." : k ? "Opened. Publish it again to send your changes to the same link." : "A copy of the story is open.");
 }
 // the same question for anything that can't be undone
 const sure = (title, more, yes, word = "Delete") => { doomed = []; $("sureYes").textContent = word; $("sureSay").textContent = title; $("sureMore").textContent = more; $("sure").showModal(); $("sureNo").focus(); surely = yes; };
@@ -765,6 +792,7 @@ if (window.visualViewport) for (const v of ["resize", "scroll"]) visualViewport.
   seen(true); try {
     const last = localStorage.getItem("campfires-editor"), r = (last && await shelf.get(last)) || (await shelf.list())[0]; if (r) await load(r, await shelf.files(r.id)); else await load(...await starter(), true);
   } catch (e) { try { await load(...blank(), true); } catch (x) { /* told below */ } toast(e.message || String(e)); }
+  await tried(async () => { const out = AT && sessionStorage.getItem("campfires-out"); if (out) { sessionStorage.removeItem("campfires-out"); await go(...JSON.parse(out)); } }); // (from the publish page)
   // (on a touch screen the keyboard and the tabs change the height alone: the view stays)
   let wide = 0; new ResizeObserver(() => { const w = map.clientWidth, same = w === wide && matchMedia("(pointer:coarse)").matches; wide = w; layout(); if (!wins.length && !same) fit(); }).observe(map);
 })();

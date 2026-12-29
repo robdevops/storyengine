@@ -31,6 +31,7 @@ async function open(extra = {}) {
 }
 const enc = new TextEncoder(), JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const story = (o = {}) => ({ title: "The gate", author: "Alice", about: "Who left it open?", genre: "mystery", tags: ["Snow", " #ghosts, ", "snow", ""], langs: ["en"], files: [{ name: "gate_en.twee", data: enc.encode(":: Start\n[chat Alice]\nAlice: " + (o.words || "Hello.") + "\n") }], cover: JPEG, ...o.said });
+const where = ({ sha, ...r }) => r; // (what publishing says, without the version's mark)
 const says = (re) => (e) => { assert.match(e.message, re); return true; };
 const admin = (m) => library.call(AT, "admin", owner, m);
 
@@ -51,10 +52,11 @@ test("publish, read, update, delete", async (t) => {
   assert.equal((await L.go(`${AT}/${id}`)).headers.get("location"), `${AT}/${id}/`);
   assert.equal((await L.go(`${AT}/${id}/play`)).headers.get("location"), `${AT}/${id}/play/`); assert.equal((await L.go(`${AT}/${id}/play/story.zip`)).status, 200);
   assert.deepEqual(new Uint8Array(await (await L.go(`${AT}/${id}/cover`)).arrayBuffer()), JPEG);
-  assert.equal((await library.publish(AT, alice, { ...story({ words: "Hello again." }), id, cover: null })).id, id);
+  const again = await library.publish(AT, alice, { ...story({ words: "Hello again." }), id, cover: null }); assert.equal(again.id, id);
   assert.equal((await L.go(`${AT}/${id}/cover`)).status, 200); // (it keeps the picture it had)
   assert.equal((await L.keys()).length, 1);
   assert.equal((await library.call(AT, "author", alice, { do: "mine" })).stories.length, 1);
+  assert.equal((await library.call(AT, "author", alice, { do: "mine" })).stories[0].sha, again.sha); // (the editor sees by it which version it has)
   assert.equal((await library.call(AT, "author", bob, { do: "mine" })).stories.length, 0);
   await assert.rejects(library.publish(AT, bob, { ...story(), id }), says(/no such story/));
   await assert.rejects(library.call(AT, "author", bob, { do: "delete", id }), says(/no such story/));
@@ -208,14 +210,14 @@ test("an unlisted story", async (t) => {
   const list = async () => (await (await L.go(`${AT}/api/stories`)).json()).stories.map((s) => s.id);
   const approve = async (id) => { const s = (await admin({ do: "list", what: "new" })).stories.find((x) => x.id === id); await admin({ do: "approve", id, changed: s.changed }); return s; };
   const first = await library.publish(AT, alice, story({ said: { unlisted: true } })), { id } = first;
-  assert.deepEqual(first, { id: "the-gate", listed: false, unlisted: true });
+  assert.deepEqual(where(first), { id: "the-gate", listed: false, unlisted: true });
   assert.equal((await library.call(AT, "author", alice, { do: "mine" })).stories[0].unlisted, 1);
   assert.equal((await approve(id)).unlisted, 1); assert.deepEqual(await list(), []); // (the owner has seen it, and it stays out)
   assert.equal((await L.go(`${AT}/${id}/`)).status, 200);
   await admin({ do: "trust", id });
-  assert.deepEqual(await library.publish(AT, alice, { ...story(), id }), { id, listed: true, unlisted: false });
-  assert.deepEqual(await library.publish(AT, alice, { ...story({ said: { unlisted: "yes" } }), id }), { id, listed: true, unlisted: false }); // (only a true one counts)
-  assert.deepEqual(await library.publish(AT, alice, { ...story({ said: { unlisted: true } }), id }), { id, listed: false, unlisted: true });
+  assert.deepEqual(where(await library.publish(AT, alice, { ...story(), id })), { id, listed: true, unlisted: false });
+  assert.deepEqual(where(await library.publish(AT, alice, { ...story({ said: { unlisted: "yes" } }), id })), { id, listed: true, unlisted: false }); // (only a true one counts)
+  assert.deepEqual(where(await library.publish(AT, alice, { ...story({ said: { unlisted: true } }), id })), { id, listed: false, unlisted: true });
 });
 
 test("how a story is shown can be changed without sending it again", async (t) => {
@@ -276,17 +278,17 @@ test("stories listed without waiting for the owner", async (t) => {
   assert.equal((await library.publish(AT, alice, { ...story(), id })).listed, true); assert.equal((await fresh())[0].id, id);
   // three reports hide one the owner hasn't seen, and an update doesn't bring it back
   for (const n of [11, 12, 13]) await report(n);
-  assert.deepEqual(await list(), []); assert.deepEqual(await library.publish(AT, alice, { ...story(), id }), { id, listed: false, unlisted: false, hidden: true }); assert.deepEqual(await list(), []);
+  assert.deepEqual(await list(), []); assert.deepEqual(where(await library.publish(AT, alice, { ...story(), id })), { id, listed: false, unlisted: false, hidden: true }); assert.deepEqual(await list(), []);
   // what the owner took out stays out, even an update of a trusted author's
   await admin({ do: "unlist", id }); assert.equal((await library.publish(AT, alice, { ...story(), id })).listed, false);
   // nor does deleting it and publishing it once more bring it back, whoever deleted it; approving it does
-  const again = async () => assert.deepEqual(await library.publish(AT, alice, story()), { id, listed: false, unlisted: false });
+  const again = async () => assert.deepEqual(where(await library.publish(AT, alice, story())), { id, listed: false, unlisted: false });
   await library.call(AT, "author", alice, { do: "delete", id }); await again(); await admin({ do: "approve", id, changed: (await fresh())[0].changed }); assert.deepEqual(await list(), [id]);
   await admin({ do: "delete", id }); await again(); assert.deepEqual(await list(), []);
   await admin({ do: "trust", id }); assert.equal((await library.publish(AT, alice, { ...story(), id })).listed, false); assert.deepEqual(await list(), []);
   const own = (await library.publish(AT, bob, story({ said: { title: "Loud" } }))).id; await library.call(AT, "author", bob, { do: "delete", id: own }); assert.equal((await library.publish(AT, bob, story({ said: { title: "Loud" } }))).listed, true); // (never taken down)
   await library.call(AT, "author", bob, { do: "delete", id: own });
-  assert.deepEqual(await library.publish(AT, bob, story({ said: { title: "Quiet", unlisted: true } })), { id: "quiet", listed: false, unlisted: true }); assert.deepEqual(await list(), []);
+  assert.deepEqual(where(await library.publish(AT, bob, story({ said: { title: "Quiet", unlisted: true } }))), { id: "quiet", listed: false, unlisted: true }); assert.deepEqual(await list(), []);
 });
 
 test("donations", async (t) => {
@@ -398,5 +400,8 @@ test("for the campfire engine app", async (t) => {
   const zip = await L.go(`${AT}/${id}/story.zip`, from); assert.equal(zip.status, 200); assert.equal(zip.headers.get("access-control-allow-origin"), "https://localhost"); await zip.arrayBuffer();
   const ours = await L.go(`${AT}/${id}/story.zip`, { headers: { origin: "https://site.test", "sec-fetch-site": "same-site" } }); assert.equal(ours.status, 200); assert.equal(ours.headers.get("access-control-allow-origin"), "https://site.test"); assert.equal(ours.headers.get("cross-origin-resource-policy"), "cross-origin"); await ours.arrayBuffer(); // (the editor)
   const other = await L.go(`${AT}/${id}/story.zip`, { headers: { origin: "https://elsewhere.test", "sec-fetch-site": "cross-site" } }); assert.equal(other.status, 302); assert.equal(other.headers.get("access-control-allow-origin"), null);
+  // a story that is gone: the editor and the app can read that it is, others can't
+  for (const file of ["story.zip", "story.json"]) for (const [origin, reads] of [["https://site.test", true], ["https://localhost", true], ["https://elsewhere.test", false]]) { const r = await L.go(`${AT}/no-such-story/${file}`, { headers: { origin } }); assert.equal(r.status, 404); assert.equal(r.headers.get("access-control-allow-origin"), reads ? origin : null); await r.text(); }
+  await library.call(AT, "author", alice, { do: "delete", id }); const erased = await L.go(`${AT}/${id}/story.zip`, { headers: { origin: "https://site.test" } }); assert.equal(erased.status, 404); assert.equal(erased.headers.get("access-control-allow-origin"), "https://site.test"); assert.match(erased.headers.get("vary"), /origin/); await erased.text();
   const links = await L.go(`${AT}/.well-known/assetlinks.json`); assert.match(links.headers.get("content-type"), /json/); assert.equal((await links.json())[0].target.package_name, "org.robstevens.campfire");
 });

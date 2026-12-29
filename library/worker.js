@@ -235,7 +235,7 @@ async function erase(env, s, down = false) {
 async function author(req, env) {
   const { m, key, more } = await signed(req, env);
   await countAddress(req, env, "author", LIMITS.author);
-  if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, json_extract(app, '$.id') AS app FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
+  if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
   if (!["edit", "delete"].includes(m.do)) refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
   if (!s || s.key !== key || s.status === "deleted") refuse(403, "This key has no such story.");
@@ -355,10 +355,15 @@ async function report(req, env, s) {
 
 async function read(req, env, ctx, url) {
   const m = /^\/([A-Za-z0-9-]{1,80})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(play|(?:play\/)?(?:story\.zip|report)|play\/|story\.json|cover)?)?$/.exec(url.pathname);
-  if (!m) return gone(env);
+  // (the campfire engine app's page is at this address on the phone)
+  // (and the site's editor opens a published story again)
+  const from = req.headers.get("origin"), known = from === APP || from === env.SITE, cors = { vary: "origin, sec-fetch-site", ...(known && { "access-control-allow-origin": from }) };
+  // (both read that a story is gone, too)
+  const none = () => { const r = gone(env); if (/\/story\.(?:zip|json)$/.test(url.pathname)) for (const [k, v] of Object.entries(cors)) r.headers.set(k, v); return r; };
+  if (!m) return none();
   const [, id, till, sign, part = ""] = m, what = part === "play/" ? part : part.replace("play/", ""), s = await story(env, id);
   const peek = !!s && !!till && +till > Date.now() && sign === await mac(env, `peek ${id} ${till} ${s.changed}`);
-  if (!s || !(s.status === "live" || (s.status === "hidden" && peek)) || (till && !peek)) return gone(env);
+  if (!s || !(s.status === "live" || (s.status === "hidden" && peek)) || (till && !peek)) return none();
   if (s.genre === "adult" && (what === "play/" || (!what && url.pathname.endsWith("/"))) && !peek && !/(^|;\s*)adult=yes(;|$)/.test(req.headers.get("cookie") || "")) {
     // asked once in each browser
     if (req.method === "POST" && req.headers.get("origin") === url.origin) return new Response(null, { status: 303, headers: { ...SAFE, location: url.href, "set-cookie": "adult=yes; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax", "cache-control": "no-store" } });
@@ -370,9 +375,6 @@ async function read(req, env, ctx, url) {
     const c = await env.DB.prepare("SELECT cover FROM stories WHERE id = ?").bind(id).first();
     return c.cover ? new Response(new Uint8Array(c.cover), { headers: { ...SAFE, "content-type": "image/jpeg", "content-security-policy": PLAIN, "cross-origin-resource-policy": "cross-origin", "cache-control": "public, max-age=300" } }) : gone(env);
   }
-  // (the campfire engine app's page is at this address on the phone)
-  // (and the site's editor opens a published story again)
-  const from = req.headers.get("origin"), known = from === APP || from === env.SITE, cors = { vary: "origin, sec-fetch-site", ...(known && { "access-control-allow-origin": from }) };
   if (what === "story.json") return new Response(JSON.stringify({ id, title: s.title, author: s.author, adult: s.genre === "adult" }), { headers: { ...SAFE, ...cors, "content-type": "application/json", "cache-control": "no-store" } });
   if (what === "story.zip") {
     // for this address's own pages, the site and the app, so that the library is no place to host files for others
@@ -381,7 +383,7 @@ async function read(req, env, ctx, url) {
     const head = { ...SAFE, etag: `"${s.sha}"`, "content-type": "application/zip", ...cors, "content-disposition": `attachment; filename="${nameOf(s.title) || "story"}.zip"`, "cross-origin-resource-policy": known ? "cross-origin" : "same-origin", "cache-control": "private, no-cache" };
     if (req.headers.get("if-none-match") === head.etag) return new Response(null, { status: 304, headers: head });
     const f = await env.FILES.get(`${id}/${s.file}`);
-    return f ? new Response(f.body, { headers: { ...head, "content-length": String(f.size) } }) : gone(env);
+    return f ? new Response(f.body, { headers: { ...head, "content-length": String(f.size) } }) : none();
   }
   if (!url.pathname.endsWith("/")) return Response.redirect(`${url.origin}${url.pathname}/${url.search}`, 301);
   if (!what) return landing(req, env, url, s, id);

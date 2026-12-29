@@ -273,3 +273,68 @@ func TestWritePageExport(t *testing.T) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }
+
+// TestWriteReopen opens published stories in the editor, with a stand-in for
+// the library: damaged ones, one that is open already, one pressed twice, and
+// ones the library has a newer version of. No text here or there is lost.
+func TestWriteReopen(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f + " " + $("toast").textContent + $("state").textContent); await new Promise((r) => setTimeout(r, 20)); } };
+  const real = window.fetch, had = {}, listed = {}, got = {}; let slow = 0, asked = 0; await until(() => run.at);
+  const text = (title, words, data = {}, meta = "") => ":: StoryTitle\n" + title + "\n\n:: StoryData\n" + JSON.stringify({ format: "campfire", ...data }) + "\n\n:: Start" + meta + "\n[chat Alice]\nAlice: " + words + "\n";
+  const out = async (id, sha, t, changed = 5) => { had[id] = await packed([{ name: id + "_en.twee", blob: new Blob([t]) }]); listed[id] = { id, sha, changed, title: "The " + id, author: "Alice", about: "", genre: "drama", status: "live" }; };
+  window.fetch = async (u, o) => { const m = /^https:\/\/stories\.test\/(.+)\/story\.zip$/.exec(String(u)); if (!m) return real(u, o); asked++; if (slow) await new Promise((r) => setTimeout(r, slow)); return had[m[1]] ? new Response(had[m[1]]) : new Response("", { status: 404 }); };
+  library.call = async () => ({ stories: Object.values(listed) });
+  const press = async (id) => { await published("k"); [...document.querySelectorAll("[data-out]")].find((b) => b.textContent.includes("The " + id)).click(); }, quiet = () => until(() => !opening), opened = async (id) => { await press(id); await quiet(); return $("toast").hidden ? "" : $("toast").textContent; };
+  const write = async (words) => { step(); by(start).text += "\nBob: " + words; draw(); await save(); }, all = async () => (await shelf.list()).map((r) => r.web + "|" + r.title + "|" + ["One.", "Two.", "Mine."].filter((w) => r.text.includes(w)).join("")).sort().join();
+  // the story that is open is as it was after one that can't be read, and what is wrong in a story's data is passed over
+  await load(...blank(), true); await write("Hers."); const hers = rec.id, before = (await shelf.get(hers)).text; await out("odd", "1", ":: StoryData\n{\"format\":\"campfire\"}\n"); got.bad = [await opened("odd"), rec.id === hers, whole() === before, (await shelf.list()).length]; delete listed.odd;
+  await out("folk", "1", text("Folk", "One.", { ifid: 5, editor: { folk: 5, vars: [["tea", 3], 7] } }, ' {"size":100,"position":[1],"colour":7}')); got.folk = [await opened("folk"), D.title, extra.size, folk.size, (await shelf.get(hers)).text === before];
+  got.lost = await (async () => { await go({ id: "none", title: "" }); return $("toast").textContent; })();
+  // the library's own title of it isn't taken for a new name given here
+  got.title = [rec.title, rec.webTitle];
+  // open already: it stays open, and is still kept
+  await write("Mine."); const was = [rec.id, past.length]; got.again = [await opened("folk"), rec.id === was[0], readOnly, past.length === was[1]]; await load(await shelf.get(rec.id), new Map()); await load(rec, media); got.lock = readOnly;
+  // pressed twice while it is fetched
+  await shelf.drop(rec.id); rec = null; delete listed.folk; await load(await shelf.get(hers), new Map()); await out("gate", "1", text("Gate", "One.")); slow = 300; asked = 0; await press("gate"); await press("gate"); await quiet(); slow = 0; got.twice = [asked, (await shelf.list()).filter((r) => r.web === "gate").length];
+  // a newer version, and no change in this browser: it takes the old one's place
+  const gate = rec.id; rec.notes = [{ passage: "Start", text: "One.", note: "Hm" }]; rec.sum = ""; await save(); await out("gate", "2", text("Gate", "Two.")); got.newer = [await opened("gate"), rec.id === gate, whole().includes("Two."), rec.notes.length, rec.webSha, await all()];
+  // the zip saved here is no publishing: changes are still asked about. Yours first, then the library's, with yours beside it
+  await write("Mine."); rec.dirty = 0; rec.out = Date.now(); await save(); await out("gate", "3", text("Gate", "One.")); await opened("gate"); $("outOld").click(); await until(() => $("side").hidden); got.yours = [rec.id === gate, whole().includes("Mine."), await all()];
+  await opened("gate"); $("outNew").click(); await until(() => rec.id !== gate); await quiet(); got.theirs = [whole().includes("Mine."), await all(), readOnly]; await write("Mine."); got.kept = await all();
+  // open in another tab: nothing is changed under it
+  const third = rec.id; await load(await shelf.get(hers), new Map()); await out("gate", "4", text("Gate", "Two.")); let free; navigator.locks.request("editor:" + third, () => new Promise((r) => { free = r; })); await until(() => free); await opened("gate"); $("outNew").click(); await quiet(); await until(() => !$("toast").hidden); got.tab = [$("toast").textContent.includes("another tab"), await all()]; free();
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   map[string]any
+	}
+	sitePage(t, out, "write", script, &got)
+	if got.Error != "" {
+		t.Fatal(got.Error)
+	}
+	want := map[string]any{
+		"bad": []any{"There is no passage in it.", true, true, 1.0}, "folk": []any{"Opened. Publish it again to send your changes to the same link.", "Folk", 1.0, 0.0, true},
+		"lost": "There is no such story in the library: the link is wrong, or it was taken down.", "title": []any{"Folk", "Folk"},
+		"again": []any{"It was in this browser already: this is what you had here.", true, false, true}, "lock": false, "twice": []any{1.0, 1.0},
+		"newer":  []any{"The library's newer version is open.", true, true, 1.0, "2", "gate|Gate|Two.,undefined|My story|"},
+		"yours":  []any{true, true, "gate|Gate|Two.Mine.,undefined|My story|"},
+		"theirs": []any{false, "gate|Gate|One.,undefined|My story|,|Gate|Two.Mine.", false}, "kept": "gate|Gate|One.Mine.,undefined|My story|,|Gate|Two.Mine.",
+		"tab": []any{true, "gate|Gate|One.Mine.,undefined|My story|,|Gate|Two.Mine."},
+	}
+	for k, w := range want {
+		if !reflect.DeepEqual(got.Got[k], w) {
+			t.Errorf("%s:\n got %v\nwant %v", k, got.Got[k], w)
+		}
+	}
+}

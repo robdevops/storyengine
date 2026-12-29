@@ -41,15 +41,14 @@ const shelf = (() => {
     for (const e of all) if (/\.fix\.\w+\.json$/i.test(e.name)) r.others[base(e.name)] = await (await e.blob()).text(); // (a translation as a fix file: docs/campfire/translations.md)
     for (const e of all) if (/(^|\/)media\/[^/]+$/i.test(e.name) || (base(e.name) === "skin.css" && !m.has("skin.css"))) m.set(base(e.name), await e.blob()); return [r, m];
   }
-  async function keep(r, m) { await put(r); for (const [n, b] of m) await putFile(r.id, n, b); return r.id; }
-  // A story that is out, put on the shelf again: its id here, and whether it was here already, with what is newer in it.
-  // at: the library's address; s: the story as the library lists it; key: its author's key file, or without it a copy that is a story of its own
-  async function reopen(at, s, key) {
-    const was = key && (await list()).find((r) => r.web === s.id); if (was) return { id: was.id, was: true };
-    const f = await fetch(`${at}/${s.id}/story.zip`).catch(() => null); if (!f) throw new Error("The stories library can't be reached. Check your connection, then press the button once more."); if (!f.ok) throw new Error(s.status === "hidden" ? "This story is taken down for now, so there is nothing to fetch." : "There is no such story in the library.");
-    const [r, m] = await take(await f.blob()), now = Date.now(); r.title = s.title;
-    if (key) Object.assign(r, { web: s.id, webTitle: s.title, key, by: s.author, about: { about: s.about, genre: s.genre }, out: now, dirty: 0 });
-    return { id: await keep(r, m), was: false };
+  // a record and its files, all or nothing. also: another record that changes with it
+  const keep = (r, m, also) => run(["stories", "files"], "readwrite", (t) => { const s = t.objectStore("stories"), f = t.objectStore("files"); if (also) s.put(also); f.delete(under(r.id)); for (const [n, b] of m) f.put(b, [r.id, n]); s.put(r); });
+  // a story that is out, as take() gives it. at: the library's address; s: the story as the library lists it
+  async function fetched(at, s) {
+    const f = await fetch(`${at}/${s.id}/story.zip`).catch(() => null); if (!f) throw new Error("The stories library can't be reached. Check your connection, then press the button once more.");
+    if (!f.ok) throw new Error(f.status !== 404 ? "The stories library had a problem. Wait a little and repeat it." : s.status === "hidden" ? "This story is taken down for now, so there is nothing to fetch." : "There is no such story in the library: the link is wrong, or it was taken down."); return take(await f.blob());
   }
-  return { get, list, put, putFile, dropFile, drop, files, folder, unzip, record, take, reopen };
+  // whether the library (s) has another version than the one that r came from or was published as
+  const behind = (r, s) => (s.sha && r.webSha ? s.sha !== r.webSha : s.changed > (r.out || 0) + 60000); // (kept before versions were: by the time)
+  return { get, list, put, putFile, dropFile, drop, files, folder, unzip, record, take, keep, fetched, behind };
 })();
