@@ -355,6 +355,59 @@ func sitePage(t *testing.T, out, page, script string, got any, flags ...string) 
 	}), got, flags...)
 }
 
+// TestAddDevice takes an author's key to a second device by a link and lists
+// their passkeys, with stand-ins for the library and for the passkeys.
+func TestAddDevice(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const out = [], boxes = new Map(), lent = new Map(), sent = []; let made = 0;
+  library.call = async (at, path, key, m) => { sent.push(JSON.stringify(m)); if (m.do === "lock") boxes.set(m.id, { box: m.box, name: m.name, made: Date.UTC(2026, 0, ++made) }); if (m.do === "lend") lent.set(m.id, m.box); if (m.do === "drop") boxes.delete(m.id); return { stories: [], passkeys: [...boxes].map(([id, x]) => ({ id, ...x })) }; };
+  library.send = async (url, how) => { sent.push(how.body); const { id } = JSON.parse(how.body), box = url.endsWith("/device") ? lent.get(id) : boxes.get(id)?.box; lent.delete(id); if (!box) throw new Error("gone"); return { box }; };
+  navigator.credentials.create = async () => { const first = crypto.getRandomValues(new Uint8Array(32)).buffer; return { rawId: new ArrayBuffer(8), authenticatorAttachment: "platform", getClientExtensionResults: () => ({ prf: { enabled: true, results: { first } } }) }; };
+  const idle = async (f = () => !now.busy) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited: " + f); await new Promise((r) => setTimeout(r, 50)); } }, press = async (id) => { $(id).click(); await idle(); };
+  $("author").value = "Alice"; $("early").click(); await press("passNew"); const key = now.key; out.push("one " + boxes.size + " " + $("passNew").hidden);
+  await press("lend"); const link = $("lentLink").href, secret = link.split("=")[1]; out.push("link " + link.startsWith(HOME + "publish/#device=") + " " + !!document.querySelector("#lentCode svg path") + " " + !$("lent").hidden);
+  // the other device
+  now.key = ""; now.byPass = false; location.hash = "#device=" + secret; await idle(() => !$("device").hidden); await press("deviceGo"); out.push("asks " + (now.key === "") + " " + boxes.size + " " + $("deviceSaid").textContent); await press("deviceGo");
+  out.push("two " + boxes.size + " " + (now.key === key) + " " + $("deviceSaid").textContent, "hash " + location.hash, "told " + sent.some((x) => x.includes(secret) || x.includes("BEGIN")));
+  $("keys").open = true; await idle(() => document.querySelector("#keyList .mine")); const rows = () => [...document.querySelectorAll("#keyList .mine span")].map((x) => x.textContent.replace(/^\w+/, "NAME")).join(" | "); out.push(rows());
+  document.querySelector("#keyList button").click(); [...$("askButtons").children].at(-1).click(); await idle(() => document.querySelectorAll("#keyList .mine").length === 1); out.push(rows());
+  // the link once more, and one that is cut short
+  location.hash = "#device=" + secret; await idle(() => !$("deviceGo").parentElement.hidden); await press("deviceGo"); out.push($("deviceSaid").textContent);
+  $("device").hidden = true; location.hash = "#device=" + secret.slice(1); await new Promise((r) => setTimeout(r, 100)); out.push("short " + $("deviceGo").parentElement.hidden + " " + $("deviceSaid").textContent);
+  const asked = library.call; library.call = async () => { throw new Error("offline"); }; await passkey.make("", "Alice", () => apkbuild.makeKey("Alice")).catch(() => {}); library.call = asked; out.push("left over " + (await passkey.make("", "Alice", key) === key));
+  return { out };`
+	var got struct {
+		Error string
+		Out   []string
+	}
+	sitePage(t, out, "publish", script, &got)
+	want := []string{"one 1 true", "link true true true", "asks true 1 This is the key of Alice.", "two 2 true This device's passkey opens the key of Alice from now on.", "hash ", "told false",
+		"NAME, added 1 Jan 2026 | NAME, added 2 Jan 2026. Used just now.", "NAME, added 2 Jan 2026. Used just now.", "gone", "short true This link was used already, or it is older than 10 minutes. Make a new one on your other device.", "left over true"}
+	if got.Error != "" || !reflect.DeepEqual(got.Out, want) {
+		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Out, want)
+	}
+}
+
+// TestQR holds the drawn QR code to one that a separate reader has read.
+func TestQR(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	b, err := exec.Command("node", "-e", `const q = require("./site/qr.js"); console.log(require("crypto").createHash("sha256").update(JSON.stringify(q.modules("https://campfires.ink/publish/#device=abc"))).digest("hex").slice(0, 16), q.modules("x".repeat(106)).length, q.modules("x".repeat(107)))`).CombinedOutput()
+	if want := "83766e25613949d2 41 null\n"; err != nil || string(b) != want {
+		t.Errorf("got %q (%v), want %q", b, err, want)
+	}
+}
+
 // TestPublishPage publishes stories one after another on the library's page,
 // with a stand-in for the library: each goes with its own picture, or none.
 func TestPublishPage(t *testing.T) {

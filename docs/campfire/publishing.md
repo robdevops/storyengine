@@ -35,7 +35,17 @@ device that shares your passkeys (through iCloud or your Google account, say).
 The library keeps the key locked, and can't open it. A key file is the same key
 as a file: keep it safe and private. Have you a key file already? Choose it, and
 press *Make a passkey*: that opens it from then on. A saved key file still helps if you
-ever lose the passkey. An update keeps the link, even
+ever lose the passkey.
+
+Your other device doesn't share your passkeys, as with an iPad and an Android phone?
+Open your key on the first and press *Add another device*: a QR code and a link appear,
+which work once, for 10 minutes. Open either on the other device, and it makes a
+passkey of its own. Whoever opens it gets your key, so keep it to devices of yours.
+*Your passkeys* lists them all, with a button to remove each, say of a device that
+you lost. That doesn't shut out a device that has a key file on it, or whose editor
+you published from or opened a published story in: its browser keeps the key.
+
+An update keeps the link, even
 under a new title. The story is also listed under
 [Stories](https://campfires.ink/stories/), unless you tick *Unlisted*: then only
 people with the link can find it. A story whose main genre is *Adult* is always

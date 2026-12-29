@@ -38,7 +38,18 @@ iCloud ou votre compte Google, par exemple). La bibliothèque garde la clé verr
 ne peut pas l’ouvrir. Un fichier de clé est la même clé, sous forme de fichier :
 gardez-le en lieu sûr. Vous avez déjà un fichier de clé ? Choisissez-le, puis *Créer une
 clé d’accès* : c’est elle qui l’ouvre désormais. Un fichier de clé enregistré reste
-utile si vous perdez un jour la clé d’accès. Une mise à jour conserve le lien, même avec un
+utile si vous perdez un jour la clé d’accès.
+
+Votre autre appareil ne partage pas vos clés d’accès, comme un iPad et un téléphone
+Android ? Sur l’appareil habituel, ouvrez votre clé, puis *Ajouter un autre appareil* : un code QR
+et un lien s’affichent, valables une seule fois, pendant 10 minutes. Ouvrez l’un ou
+l’autre sur le second appareil, qui crée sa propre clé d’accès. Toute personne qui
+l’ouvre obtient votre clé : réservez-le à vos appareils. *Vos clés d’accès* les montre
+toutes, et permet d’en supprimer une, celle d’un appareil perdu par exemple. Cela ne
+suffit pas si l’appareil contient un fichier de clé, ou si vous avez publié depuis son
+éditeur ou y avez ouvert une histoire publiée : son navigateur garde la clé.
+
+Une mise à jour conserve le lien, même avec un
 nouveau titre. L’histoire est aussi dans la liste des
 [Histoires](https://campfires.ink/fr/stories/), sauf si vous cochez *Non répertoriée* :
 seules les personnes qui ont le lien peuvent alors la trouver. Une histoire dont le genre

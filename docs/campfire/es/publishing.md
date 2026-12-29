@@ -36,7 +36,18 @@ los dispositivos que comparten tus llaves de acceso (por iCloud o tu cuenta de G
 ejemplo). La biblioteca guarda la clave cifrada y no puede abrirla. Un archivo de clave es
 la misma clave como archivo: guárdalo bien y en privado. ¿Ya tienes uno? Elígelo y presiona
 *Crear una llave de acceso*: desde entonces la llave abre esa clave. El archivo guardado
-sigue siendo útil si pierdes la llave de acceso. Una actualización conserva el enlace,
+sigue siendo útil si pierdes la llave de acceso.
+
+¿Tu otro dispositivo no comparte tus llaves de acceso, como un iPad y un teléfono Android?
+Abre la clave en el primero y presiona *Agregar otro dispositivo*: aparecen un código QR y
+un enlace que funcionan una sola vez, durante 10 minutos. Abre cualquiera de los dos en el
+otro dispositivo y este crea su propia llave de acceso. Quien lo abra obtiene tu clave:
+úsalo solo para tus dispositivos. *Tus llaves de acceso* las muestra todas, y ahí puedes
+quitar una, como la de un dispositivo perdido. Eso no basta si el dispositivo tiene
+un archivo de clave, o si publicaste desde su editor o abriste en él una historia publicada:
+su navegador conserva la clave.
+
+Una actualización conserva el enlace,
 incluso con un título nuevo. La historia también aparece en
 [Historias](https://campfires.ink/es/stories/), a menos que marques *No listada*: entonces
 solo la encuentra quien tiene el enlace. Una historia cuyo género principal es *Para

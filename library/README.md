@@ -58,6 +58,13 @@ is found by a name made of the same secret, so no account or name is asked for.
 A key can have 10 passkeys, and the key file works beside them. Without either,
 the key is lost.
 
+A device that doesn't share the author's passkeys gets the key by a link, or its
+QR code, that works once, for ten minutes (`lent`). What unlocks the key is
+behind the link's `#`, which a browser sends to nobody, so the library can't
+open this one either. The new device then makes a passkey of its own. The author
+can list their passkeys and remove any; the names of their devices are locked
+with their key as well.
+
 The keys of the author's Android apps can be kept the same way, up to 100: each
 is locked with the author's own key, so one passkey opens them all.
 
@@ -124,6 +131,8 @@ npm run deploy
 `.github/workflows/nightly.yml` builds the site with
 `LIBRARY=https://stories.campfires.ink`. Without `LIBRARY` the site has no trace of the library. After a change to the player, the Worker or the translations,
 `npm run deploy` again. An older database needs the `ALTER TABLE` lines at the top
-of `schema.sql` that it hasn't had yet, before the Worker is deployed, and the
+of `schema.sql` that it hasn't had yet, and then the whole file once more for new
+tables (it leaves what is there alone). Deploy the Worker right after that: the
+one before can't always write to a changed table. The
 Worker comes before a site that sends it anything new: an older Worker ignores
 what it doesn't know.

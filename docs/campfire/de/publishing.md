@@ -38,7 +38,18 @@ dein Google-Konto). Die Bibliothek bewahrt den Schlüssel verschlossen auf und k
 nicht öffnen. Eine Schlüsseldatei ist derselbe Schlüssel als Datei: Bewahre sie an einem
 sicheren, privaten Ort auf. Du hast schon eine Schlüsseldatei? Wähle sie aus und klick auf
 *Passkey erstellen*: Ab dann öffnet er den Schlüssel. Eine gespeicherte Schlüsseldatei
-hilft weiterhin, falls du den Passkey je verlierst. Ein Update behält den Link, auch unter
+hilft weiterhin, falls du den Passkey je verlierst.
+
+Dein anderes Gerät teilt deine Passkeys nicht, etwa ein iPad und ein Android-Handy? Öffne
+den Schlüssel auf dem ersten und klick auf *Weiteres Gerät hinzufügen*: Es erscheinen ein
+QR-Code und ein Link, die einmal funktionieren, 10 Minuten lang. Öffne Code oder Link auf
+dem anderen Gerät, und es erstellt seinen eigenen Passkey. Wer den Link öffnet, bekommt
+deinen Schlüssel: Nutze ihn nur für deine eigenen Geräte. *Deine Passkeys* listet alle auf,
+und dort entfernst du einen, etwa den eines verlorenen Geräts. Das reicht nicht, wenn auf dem
+Gerät eine Schlüsseldatei liegt oder du dort aus dem Editor veröffentlicht oder eine
+veröffentlichte Geschichte darin geöffnet hast: Der Browser dort behält den Schlüssel.
+
+Ein Update behält den Link, auch unter
 neuem Titel. Die Geschichte steht außerdem unter
 [Geschichten](https://campfires.ink/de/stories/), außer du kreuzt *Nicht gelistet* an: Dann
 findet sie nur, wer den Link hat. Eine Geschichte mit dem Hauptgenre *Ab 18* ist nie

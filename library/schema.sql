@@ -5,6 +5,7 @@
 -- One made before there was "adult": ALTER TABLE stories ADD COLUMN adult INTEGER NOT NULL DEFAULT 0;
 -- One made before there was "words": ALTER TABLE stories ADD COLUMN words TEXT NOT NULL DEFAULT ''; UPDATE stories SET words = LOWER(title || char(10) || tags);
 -- One whose "boxes" were made before they had "app": ALTER TABLE boxes ADD COLUMN app INTEGER NOT NULL DEFAULT 0;
+-- One whose "boxes" were made before they had "name": ALTER TABLE boxes ADD COLUMN name TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS stories (
   id TEXT PRIMARY KEY,
   key TEXT NOT NULL,                 -- SHA-256 of the author's public key
@@ -32,9 +33,11 @@ CREATE TABLE IF NOT EXISTS uploads (
 );
 CREATE TABLE IF NOT EXISTS keys (key TEXT PRIMARY KEY, blocked INTEGER NOT NULL DEFAULT 0, trusted INTEGER NOT NULL DEFAULT 0);
 -- what an author's browser locked (site/passkey.js), which nobody here can open. app 0: the author's key, locked by a passkey of theirs, whose secret
--- id is made of. app 1: the key of an Android app of theirs, locked by the author's key
-CREATE TABLE IF NOT EXISTS boxes (id TEXT PRIMARY KEY, key TEXT NOT NULL, box TEXT NOT NULL, made INTEGER NOT NULL, app INTEGER NOT NULL DEFAULT 0);
+-- id is made of. app 1: the key of an Android app of theirs, locked by the author's key. name: the device a passkey was made on, locked the same way
+CREATE TABLE IF NOT EXISTS boxes (id TEXT PRIMARY KEY, key TEXT NOT NULL, box TEXT NOT NULL, made INTEGER NOT NULL, app INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS boxes_key ON boxes (key);
+-- an author's key on its way to another device of theirs, locked by what is in the link: one at a time, for ten minutes, and gone once it is fetched
+CREATE TABLE IF NOT EXISTS lent (key TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE, box TEXT NOT NULL, made INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS reports (id TEXT NOT NULL, who TEXT NOT NULL, reason TEXT NOT NULL, words TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, who));
 -- how often an address did something today (who: a salted hash that changes every day)
 CREATE TABLE IF NOT EXISTS hits (day INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who, what));
