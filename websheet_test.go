@@ -85,7 +85,7 @@ $("#result").textContent = JSON.stringify(out);</script>`
 	if err := os.WriteFile(file, []byte(page), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	dom, err := exec.Command(chrome, "--headless", "--no-sandbox", "--disable-gpu", "--user-data-dir="+t.TempDir(), "--dump-dom", "file://"+file).Output()
+	dom, err := exec.Command(chrome, "--headless", "--no-sandbox", "--disable-gpu", "--user-data-dir="+browserDir(t), "--dump-dom", "file://"+file).Output()
 	if err != nil {
 		t.Skipf("Chrome doesn't run here: %v", err)
 	}

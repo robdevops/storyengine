@@ -54,6 +54,22 @@ const said = () => CS.chats.flatMap((c) => CS.log[c.id]).map((m) => (m.me ? "Me:
 	}), out)
 }
 
+// browserDir is a folder for a browser's own files. Its helpers can write there
+// a moment after the browser has closed, which t.TempDir takes for a failure.
+func browserDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "browser")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for i := 0; os.RemoveAll(dir) != nil && i < 20; i++ {
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+	return dir
+}
+
 // chromePage opens the front page of site in a real browser with a phone's
 // window, or that of flags, and decodes what it posts to /result into out.
 func chromePage(t *testing.T, site http.Handler, out any, flags ...string) {
@@ -78,7 +94,7 @@ func chromePage(t *testing.T, site http.Handler, out any, flags ...string) {
 		}
 	}))
 	defer srv.Close()
-	args := append([]string{"--headless", "--no-sandbox", "--disable-gpu", "--disable-background-networking", "--window-size=500,800", "--lang=en", "--user-data-dir=" + t.TempDir(), "--remote-debugging-port=0"}, flags...)
+	args := append([]string{"--headless", "--no-sandbox", "--disable-gpu", "--disable-background-networking", "--window-size=500,800", "--lang=en", "--user-data-dir=" + browserDir(t), "--remote-debugging-port=0"}, flags...)
 	cmd := exec.Command(chrome, append(args, srv.URL)...)
 	cmd.WaitDelay = 5 * time.Second
 	if err := cmd.Start(); err != nil {
