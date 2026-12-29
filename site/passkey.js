@@ -12,8 +12,8 @@ const passkey = (() => {
   const base = (b) => { let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s); }, unbase = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const can = !!(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
   const SALT = enc.encode("campfires: an author's key, v1"), LONG = 3e5;
-  const NOT = $t("This device's passkeys can't lock a key: it needs a newer system or browser. Use a key file here.");
-  const said = (e) => (e.name === "NotAllowedError" ? new Error($t("The passkey wasn't used. Press the button once more, or use a key file.")) : e.name === "SecurityError" ? new Error($t("Passkeys don't work at this address. Use a key file.")) : e.name === "NotSupportedError" ? new Error(NOT) : e);
+  const NOT = $t("This device's passkeys can't lock a key: it needs a newer system or browser.");
+  const said = (e) => (e.name === "NotAllowedError" ? new Error($t("The passkey wasn't used. Press the button once more.")) : e.name === "SecurityError" ? new Error($t("Passkeys don't work at this address.")) : e.name === "NotSupportedError" ? new Error(NOT) : e);
   // from a secret: the name a locked key is kept under, and what locks it. One doesn't tell the other
   async function parts(secret, what = "passkey", which = "") {
     const k = await subtle.importKey("raw", secret, "HKDF", false, ["deriveBits", "deriveKey"]), of = (info) => ({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: enc.encode(info) });

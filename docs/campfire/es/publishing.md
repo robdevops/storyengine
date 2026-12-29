@@ -18,10 +18,15 @@ se abre con doble clic.
 ## Publícala en campfires.ink
 
 Presiona *Publicar* en [el editor](editor.md) y tu historia va incluida. O abre
-[campfires.ink/es/publish](https://campfires.ink/es/publish/) y suelta ahí la carpeta de tu
-historia, o un `.zip`, un archivo `.twee`, una página web exportada o nuestra [app de
-Android](#make-it-an-android-app) de ella. En *Información*, lo que ya se sabe aparece
-completado. Elige un género, crea una llave de acceso o un archivo de clave, y publica. El
+[campfires.ink/es/publish](https://campfires.ink/es/publish/). Primero te identificas:
+escribe tu nombre o un alias, que todos verán, y crea una llave de acceso. Desde entonces
+basta con *Usar mi llave de acceso*, y tu nombre ya aparece. Hace falta un sistema y un navegador
+recientes.
+
+Luego suelta en la página la carpeta de tu historia, o un `.zip`, un archivo `.twee`, una
+página web exportada o nuestra [app de Android](#make-it-an-android-app) de ella; desde el
+editor ya está ahí. Lo que la historia dice de sí misma aparece completado. Elige un género y
+publica. El
 enlace para compartir está listo enseguida, con el título de la historia:
 `campfires.ink/stories/the-gate`. Si otra historia ya tiene ese nombre, se agregan unas
 letras. No hay cuentas.
@@ -41,7 +46,10 @@ sigue siendo útil si pierdes la llave de acceso.
 ¿Tu otro dispositivo no comparte tus llaves de acceso, como un iPad y un teléfono Android?
 Abre la clave en el primero y presiona *Agregar otro dispositivo*: aparecen un código QR y
 un enlace que funcionan una sola vez, durante 10 minutos. Abre cualquiera de los dos en el
-otro dispositivo y este crea su propia llave de acceso. Quien lo abra obtiene tu clave:
+otro dispositivo y este crea su propia llave de acceso. Una
+computadora no tiene que escanear nada: presiona ahí *Usar mi llave de acceso* y el navegador
+muestra un código para tu teléfono, con el Bluetooth activado en ambos. Después presiona
+*Crear una llave de acceso*. O copia el enlace y envíatelo. Quien lo abra obtiene tu clave:
 úsalo solo para tus dispositivos. *Tus llaves de acceso* las muestra todas, y ahí puedes
 quitar una, como la de un dispositivo perdido. Eso no basta si el dispositivo tiene
 un archivo de clave, o si publicaste desde su editor o abriste en él una historia publicada:
@@ -54,7 +62,7 @@ solo la encuentra quien tiene el enlace. Una historia cuyo género principal es 
 adultos* nunca aparece en la lista.
 
 Para cambiar el título, las etiquetas, *No listada* o cualquier otro detalle de cómo se
-muestra la historia, presiona *Abre primero tu clave* en la misma página, abre tu clave y
+muestra la historia, abre tu clave en la misma página y
 presiona *Editar detalles* junto a la historia. Sus archivos y su enlace quedan igual.
 
 En *Aceptar donaciones* hay lugar para un enlace (tu perfil en un sitio de donaciones, por

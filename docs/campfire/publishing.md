@@ -15,11 +15,14 @@ double click.
 
 ## Publish it on campfires.ink
 
-Press *Publish* in [the editor](editor.md), and your story goes along. Or
-open [campfires.ink/publish](https://campfires.ink/publish/) and drop your
-story's folder on it, or a `.zip`, `.twee` file, exported web page or our [Android app](#make-it-an-android-app)
-of it. Under *Info*, what is known already is filled in. Pick a genre, make a
-passkey or a key file, and publish. A link to
+Press *Publish* in [the editor](editor.md), and your story goes along. Or open
+[campfires.ink/publish](https://campfires.ink/publish/). First it asks who you are: type
+your name or an alias, which everyone sees, and make a passkey. From then on, *Use my
+passkey* is enough, and your name is filled in. This needs a recent system and browser.
+
+Then drop your story's folder on the page, or a `.zip`, `.twee` file, exported web page or
+our [Android app](#make-it-an-android-app) of it; from the editor it is there already.
+What the story says of itself is filled in. Pick a genre and publish. A link to
 send is ready at once, named after the story's title:
 `campfires.ink/stories/the-gate`. If another story has that name, a few letters
 are added. There is no account.
@@ -40,7 +43,9 @@ ever lose the passkey.
 Your other device doesn't share your passkeys, as with an iPad and an Android phone?
 Open your key on the first and press *Add another device*: a QR code and a link appear,
 which work once, for 10 minutes. Open either on the other device, and it makes a
-passkey of its own. Whoever opens it gets your key, so keep it to devices of yours.
+passkey of its own. A computer has no need to scan: press *Use my passkey* on it, and its
+browser shows a code for your phone to scan, with Bluetooth on for both. Then press *Make a
+passkey*. Or copy the link and send it to yourself. Whoever opens it gets your key, so keep it to devices of yours.
 *Your passkeys* lists them all, with a button to remove each, say of a device that
 you lost. That doesn't shut out a device that has a key file on it, or whose editor
 you published from or opened a published story in: its browser keeps the key.
@@ -52,7 +57,7 @@ people with the link can find it. A story whose main genre is *Adult* is always
 unlisted.
 
 To change the title, the tags, *Unlisted* or anything else about how the story is
-shown, press *Open your key first* on the same page, open your key, and press
+shown, open your key on the same page and press
 *Edit details* beside the story. Its files and its link stay as they are.
 
 Under *Accept donations* there is room for a link (your page on a donation site,

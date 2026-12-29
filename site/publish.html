@@ -27,7 +27,7 @@
 <span id="languages"></span>
 </nav>
 <h1>Publish your story</h1>
-<p class="lead"><span>One button puts your story on the web, and you get a link to send. Whoever opens it can play the story right there, or download it for their own player. There is no account to make: a passkey or a key file says that the story is yours.</span></p>
+<p class="lead"><span>One button puts your story on the web, and you get a link to send. Whoever opens it can play the story right there, or download it for their own player. There is no account to make: a passkey says that the story is yours.</span></p>
 </header>
 
 <main>
@@ -42,19 +42,45 @@
 <div class="said" id="deviceSaid" role="status"></div></div>
 <div class="make">
 <ol class="steps">
-<li><h2 style="font-size:26px">Your story</h2>
+<li id="stepKey"><h2 style="font-size:26px">Who you are</h2>
+<p class="soft">Your key stands in for an account: only with it can a story be changed or deleted. One is enough for all your stories.</p>
+<div id="ways">
+<div id="pass" hidden><div class="icon"><button type="button" id="passUse">Use my passkey</button></div>
+<p class="soft" style="margin-top:12px">Your fingerprint, face or screen lock opens your key, on every device that shares your passkeys. The library keeps the key locked: nobody there can open it.</p>
+<label class="field" for="who">First time here? Type your name or alias (publicly visible)</label>
+<input type="text" id="who" maxlength="40" autocomplete="off">
+<div class="said bad" id="nameSaid" role="status"></div></div>
+<p id="noPass" hidden>This browser can't make passkeys. Open this page in a newer one.</p></div>
+<div class="icon"><button type="button" id="passNew" hidden>Make a passkey</button></div>
+<div id="byFile" class="icon"><span><input type="file" id="key" accept=".txt,text/plain"><label for="key" class="plain">I have a key file</label></span></div>
+<div class="said" id="keySaid" role="status"></div>
+<div class="pick" id="keyMore" style="justify-content:start;margin-top:12px" hidden><a class="btn2" id="keySave" style="text-decoration:none">Save a key file</a></div>
+<p id="notMe" hidden><button type="button" class="words" id="other">Use a different key</button></p>
+<div id="yours" hidden>
+<div class="icon"><button type="button" class="plain" id="lend">Add another device</button></div>
+<div class="lent" id="lent" hidden><div id="lentCode"></div><div><p>Scan this with your other device, or open the link there. It works once, for 10 minutes.</p>
+<p class="soft">Whoever opens it gets your key. Use it only for devices of your own.</p>
+<p class="soft">Adding a computer? Press <em>Use my passkey</em> there: its browser shows a code to scan with this device, with Bluetooth on for both. Or copy the link and send it to yourself.</p>
+<p class="link" style="font-size:15px"><a id="lentLink"></a></p><button type="button" id="lentCopy">Copy the link</button></div></div>
+<details id="keys" class="gifts"><summary>Your passkeys</summary><div id="keyList"></div>
+<p class="soft">A passkey that you remove no longer opens your key. The device still can if a key file is saved on it, or if you published from the editor or opened a published story in it there.</p></details></div>
+<fieldset id="which" hidden><legend class="soft">What are you publishing?</legend></fieldset>
+<div class="said" id="hasApp" role="status"></div></li>
+
+<li id="stepStory"><h2 style="font-size:26px">Your story</h2>
+<p class="first" id="storyFirst" hidden></p>
 <p class="soft">Its folder, with the <code>media</code> folder of its pictures and sounds, or what you made of it: a <code>.twee</code> file, a web page from the editor, or <a href="../app/">an Android app</a>. Up to 25 MB in all.</p>
-<p class="soft">Changing only the title, tags or the like of a story that is out? Skip this: give your key below, and press <em>Edit details</em>.</p>
+<p class="soft" id="skip" hidden>Changing only the title, tags or the like of a story that is out? Skip this, and press <em>Edit details</em> beside it, above.</p>
 <div class="drop" id="drop"><strong>Drop the folder, a .zip of it, its app or its web page here</strong>
 <div class="pick"><span><input type="file" id="folder" webkitdirectory><label for="folder">Choose a folder</label></span><span><input type="file" id="files" multiple><label for="files">Choose files, a .zip, .apk or web page</label></span></div></div>
 <div class="said" id="story" role="status"></div></li>
 
-<li><h2 style="font-size:26px">Info</h2>
+<li id="stepInfo"><h2 style="font-size:26px">Info</h2>
+<p class="first" id="infoFirst" hidden></p>
 <p class="soft">What readers see of your story. What is known already is filled in.</p>
-<p class="soft" id="before">Published here before? <button type="button" class="words" id="early">Open your key first</button> to change or update a story.</p>
 <label class="field" for="title">Title</label>
 <input type="text" id="title" maxlength="80" autocomplete="off">
-<label class="field" for="author">Your name, as readers see it. It can be made up.</label>
+<label class="field" for="author">Your name or alias (publicly visible)</label>
 <input type="text" id="author" maxlength="40" autocomplete="off">
 <div class="said bad" id="nameSaid" role="status"></div>
 <label class="field" for="about">What it is about, in a sentence or two</label>
@@ -74,25 +100,6 @@
 <button type="button" class="words" id="moreGifts">Add another</button>
 </details>
 <div class="said bad" id="coverSaid" role="status"></div></li>
-
-<li id="stepKey"><h2 style="font-size:26px">Your key</h2>
-<p class="first" id="keyFirst" hidden></p>
-<p class="soft">It stands in for an account: only with it can a story be changed or deleted. One is enough for all your stories.</p>
-<div id="pass" hidden><div class="icon"><button type="button" id="passUse">Use my passkey</button><button type="button" class="plain" id="passNew">Make a passkey</button></div>
-<p class="soft" style="margin-top:12px">Your fingerprint, face or screen lock then opens your key, on every device that shares your passkeys. The library keeps the key locked: nobody there can open it.</p></div>
-<details id="byFile" class="gifts"><summary>Use a key file instead</summary>
-<div class="icon" style="margin-top:0"><button type="button" id="newKey" disabled>Make a key file</button><span><input type="file" id="key" accept=".txt,text/plain"><label for="key">I have a key file</label></span></div></details>
-<div class="said" id="keySaid" role="status"></div>
-<div class="pick" id="keyMore" style="justify-content:start;margin-top:12px" hidden><a class="btn2" id="keySave" style="text-decoration:none">Save a key file</a></div>
-<div id="yours" hidden>
-<div class="icon"><button type="button" class="plain" id="lend">Add another device</button></div>
-<div class="lent" id="lent" hidden><div id="lentCode"></div><div><p>Scan this with your other device, or open the link there. It works once, for 10 minutes.</p>
-<p class="soft">Whoever opens it gets your key. Use it only for devices of your own.</p>
-<p class="link" style="font-size:15px"><a id="lentLink"></a></p><button type="button" id="lentCopy">Copy the link</button></div></div>
-<details id="keys" class="gifts"><summary>Your passkeys</summary><div id="keyList"></div>
-<p class="soft">A passkey that you remove no longer opens your key. The device still can if a key file is saved on it, or if you published from the editor or opened a published story in it there.</p></details></div>
-<fieldset id="which" hidden><legend class="soft">What are you publishing?</legend></fieldset>
-<div class="said" id="hasApp" role="status"></div></li>
 
 <li id="stepOut"><h2 style="font-size:26px" id="last">Publish it</h2>
 <p class="first" id="outFirst" hidden></p>
@@ -139,7 +146,7 @@
 <script>
 "use strict";
 const AT = "LIBRARY";
-const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "", byPass: false, early: false }; // auto: the update that the page chose by itself; who: the name in the key; byPass: a passkey opened it; early: the key is asked for before the info is filled in // edit: only how a story that is out is shown
+const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "", byPass: false }; // auto: the update that the page chose by itself; who: the name in the key; byPass: a passkey opened it // edit: only how a story that is out is shown
 const target = () => (document.querySelector("[name=which]:checked") || { value: "" }).value;
 // a step stays off until the one before it is done, and says what that needs
 function step(id, note, needs) {
@@ -149,14 +156,14 @@ function step(id, note, needs) {
 function ready() {
   library.grown($);
   const l = [["title", $t("the title")], ["author", $t("your name")], ["genre", $t("the main genre")]].filter(([id]) => !$(id).value.trim()).map((x) => x[1]), info = l.length ? $t("First fill in {fields}, under Info.", { fields: new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG).format(l) }) : "";
-  $("before").hidden = !!now.key || now.early; step("stepKey", "keyFirst", now.key || now.early ? "" : info); step("stepOut", "outFirst", info || (now.key ? "" : $t("First open or make your key.")));
-  for (const id of ["newKey", "passNew", "passUse", "lend", "deviceGo"]) $(id).disabled = now.busy; $("yours").hidden = !now.key; $("newKey").hidden = !!now.key; $("passNew").hidden = !!now.key && now.byPass;
+  const who = now.key ? "" : $t("First say who you are."); step("stepStory", "storyFirst", who); step("stepInfo", "infoFirst", who); step("stepOut", "outFirst", who || info); $("skip").hidden = !now.mine.length || $("drop").hidden;
+  for (const id of ["passNew", "passUse", "lend", "deviceGo", "other"]) $(id).disabled = now.busy; $("yours").hidden = !now.key; $("ways").hidden = $("byFile").hidden = !!now.key; $("notMe").hidden = !now.key; $("passNew").hidden = !passkey.can || !!now.key && now.byPass;
   for (const id of ["own", "rules"]) $(id).parentElement.hidden = now.edit;
   $("editing").hidden = !now.edit; $("last").textContent = now.edit ? $t("Save the changes") : $t("Publish it");
   $("publish").disabled = now.busy || !now.key || !$("author").value.trim() || !$("title").value.trim() || !$("genre").value || !now.edit && (!now.story || !$("own").checked || !$("rules").checked);
   $("publish").textContent = now.edit ? $t("Save") : target() ? $t("Publish the update") : $t("Publish");
 }
-const changed = () => { if ($("author").value.trim()) say("nameSaid", ""); $("done").hidden = true; say("made", ""); ready(); };
+const changed = () => { if ($("who").value.trim()) say("nameSaid", ""); $("done").hidden = true; say("made", ""); ready(); };
 
 /* the info: what is known of it fills the fields that nobody has typed in */
 const FIELDS = ["title", "about", "author", "genre", "tags", "unlisted", "gifts"], typed = new Set();
@@ -177,7 +184,7 @@ const fillKnown = () => fillInfo(() => { const k = now.known; library.fill($, { 
 /* the key, and the stories published with it */
 // pick: the story that is updated; without it, one that has this story's title already
 async function mine(pick) {
-  now.mine = (await library.call(AT, "author", now.key, { do: "mine" })).stories;
+  const key = now.key, list = (await library.call(AT, "author", key, { do: "mine" })).stories; if (key !== now.key) return; now.mine = list;
   const found = pick === undefined; if (found) { const same = now.mine.filter((x) => now.story && x.title === $("title").value.trim()); pick = same.length === 1 ? same[0].id : ""; }
   const had = target(), box = $("which"), legend = box.querySelector("legend"); box.replaceChildren(legend); box.hidden = !now.mine.length;
   if (now.mine.length) for (const s of [{ id: "", title: $t("A new story") }, ...now.mine]) {
@@ -210,25 +217,33 @@ async function remove(s) {
 }
 // a key that was opened: what is published with it, and what else can be done with the key. pass: by a passkey
 async function opened(text, words, pass) {
-  const k = apkbuild.readKey(text); now.key = text; now.who = k.name; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
+  const k = apkbuild.readKey(text); if (k.name !== now.who && !typed.has("author") && $("author").value === now.who.slice(0, 40)) $("author").value = (now.known.author || "").slice(0, 40); now.key = text; now.who = k.name; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
   now.byPass = !!pass && passkey.last.here; $("lent").hidden = true; $("keys").open = false; say("keySaid", words || $t("This is the key of {name}.", { name: k.name }));
-  save($("keySave"), text, "text/plain", (fileName(k.name) || "my") + "-campfires-key.txt"); $("keyMore").hidden = !pass; $("byFile")?.removeAttribute("open"); // (it isn't there without passkeys)
+  save($("keySave"), text, "text/plain", (fileName(k.name) || "my") + "-campfires-key.txt"); $("keyMore").hidden = !pass;
 }
 const SAFE = $t("Save a key file too, and keep it somewhere private: it opens your key if you ever lose the passkey.");
 const ADDED = (name) => $t("This device's passkey opens the key of {name} from now on.", { name });
 // a new key has the author's name in it. Without one, the page says so and goes to the field
 function named() {
-  const name = $("author").value.trim(); say("nameSaid", name ? "" : $t("Your key needs a name. Type one here, then press the button again."), [], true); if (!name) { $("author").focus(); }
+  const name = $("who").value.trim(); say("nameSaid", name ? "" : $t("Your key needs a name. Type one here, then press the button again."), [], true); if (!name) $("who").focus();
   return name;
 }
 // what a press of one of the passkey's buttons does
 const press = (id, run) => $(id).addEventListener("click", async () => {
   now.busy = true; ready(); say("keySaid", "");
-  try { await run(); } catch (e) { say("keySaid", e.message || String(e), [], true); $("byFile")?.toggleAttribute("open", !now.key); }
+  try { await run(); } catch (e) { say("keySaid", e.message || String(e), [], true); }
   now.busy = false; changed();
 });
-$("early").addEventListener("click", () => { now.early = true; ready(); $("stepKey").scrollIntoView({ block: "center" }); (passkey.can ? $("passUse") : $("key")).focus({ preventScroll: true }); });
-press("passUse", async () => { const text = await passkey.use(AT); await opened(text, "", true); await mine(); });
+$("who").addEventListener("input", changed);
+// somebody else at this browser, or the author's other key
+$("other").addEventListener("click", () => { forget(); say("keySaid", ""); changed(); (passkey.can ? $("passUse") : $("key")).focus(); });
+function forget() {
+  const had = !!target(); now.key = now.who = ""; now.byPass = now.edit = false; now.mine = []; now.auto = last = ""; $("which").hidden = true; for (const r of document.querySelectorAll("[name=which]")) r.closest(".mine").remove();
+  $("author").value = (now.known.author || "").slice(0, 40); typed.delete("author"); if (had) { typed.clear(); fillKnown(); setIcon(); } $("keyMore").hidden = true; say("hasApp", "");
+}
+// the author's stories. If they don't come, the key is put away: the same button is there for one more go, and no update goes out as a new story
+const listed = () => mine().catch((e) => { forget(); throw e; });
+press("passUse", async () => { const text = await passkey.use(AT); await opened(text, "", true); await listed(); });
 press("passNew", async () => {
   if (now.key) { const k = apkbuild.readKey(now.key); await passkey.make(AT, k.name, now.key); await opened(now.key, $("keyMore").hidden ? $t("Your passkey opens the key of {name} from now on, and the key file still does. Keep that somewhere private.", { name: k.name }) : ADDED(k.name), true); return; }
   const name = named(); if (name) await opened(await passkey.make(AT, name, () => apkbuild.makeKey(name)), `${$t("Your passkey is made, and your key is locked with it.")} ${SAFE}`, true);
@@ -261,8 +276,8 @@ async function listKeys() {
 const linked = () => (/^#device=([\w-]{43})$/.exec(location.hash) || [])[1];
 let brought = ""; // the key that came by the link
 function arrive() {
-  if (!location.hash.startsWith("#device=")) return; brought = ""; $("device").hidden = false; $("deviceGo").parentElement.hidden = !linked(); $("deviceGo").textContent = $t("Get my key"); // (a link can be cut short on its way)
-  say("deviceSaid", linked() ? "" : $t("This link was used already, or it is older than 10 minutes. Make a new one on your other device."), [], !linked()); $("deviceHow").hidden = !passkey.can; $("device").scrollIntoView({ block: "center" });
+  if (!location.hash.startsWith("#device=")) return; brought = ""; $("device").hidden = false; $("deviceGo").parentElement.hidden = !passkey.can || !linked(); $("deviceGo").textContent = $t("Get my key"); // (a link can be cut short on its way)
+  say("deviceSaid", !passkey.can ? $t("This browser can't make passkeys. Open this page in a newer one.") : linked() ? "" : $t("This link was used already, or it is older than 10 minutes. Make a new one on your other device."), [], !passkey.can || !linked()); $("deviceHow").hidden = !passkey.can; $("device").scrollIntoView({ block: "center" });
 }
 // (first whose key it is, then the passkey: right after a press, as Safari asks, and pressed again if it fails)
 $("deviceGo").addEventListener("click", async () => {
@@ -270,31 +285,21 @@ $("deviceGo").addEventListener("click", async () => {
   try {
     if (!brought) {
       brought = await passkey.take(AT, linked()); history.replaceState(null, "", location.pathname);
-      words = $t("This is the key of {name}.", { name: apkbuild.readKey(brought).name }) + (now.key && now.key !== brought ? " " + $t("It takes the place of the key that is open here now.") : ""); $("deviceGo").textContent = passkey.can ? $t("Make a passkey here") : $t("Open my key here");
+      words = $t("This is the key of {name}.", { name: apkbuild.readKey(brought).name }) + (now.key && now.key !== brought ? " " + $t("It takes the place of the key that is open here now.") : ""); $("deviceGo").textContent = $t("Make a passkey here");
     } else {
-      const name = apkbuild.readKey(brought).name, first = now.key !== brought; if (first) { await opened(brought, "", true); now.byPass = false; } words = $("keySaid").textContent;
-      if (passkey.can) try { await passkey.make(AT, name, brought); now.byPass = passkey.last.here; words = ADDED(name); } catch (e) { bad = true; words = `${$t("Your key is open, but this device has no passkey for it yet.")} ${e.message}`; }
-      $("deviceGo").parentElement.hidden = !bad; if (first) mine().catch((e) => say("keySaid", e.message, [], true));
+      const name = apkbuild.readKey(brought).name, first = now.key !== brought; if (first) { await opened(brought, "", true); now.byPass = false; }
+      try { await passkey.make(AT, name, brought); now.byPass = passkey.last.here; words = ADDED(name); } catch (e) { bad = true; words = `${$t("Your key is open, but this device has no passkey for it yet.")} ${e.message}`; }
+      $("deviceGo").parentElement.hidden = !bad; if (first) (bad ? mine() : listed()).catch((e) => say("keySaid", e.message, [], true));
     }
   } catch (e) { bad = true; words = e.message || String(e); }
   say("deviceSaid", words, [], bad); now.busy = false; changed();
 });
 addEventListener("hashchange", arrive); arrive();
-$("pass").hidden = !passkey.can; if (!passkey.can) $("byFile").replaceWith(...[...$("byFile").children].slice(1));
-$("newKey").addEventListener("click", async () => {
-  const name = named(); if (!name) return; now.busy = true; ready();
-  try {
-    now.key = await apkbuild.makeKey(name);
-    const a = document.createElement("a"); save(a, now.key, "text/plain", (fileName(name) || "my") + "-campfires-key.txt"); document.body.append(a); a.click(); a.remove();
-    say("keySaid", $t("Your key file is made and saved with your downloads. Keep it somewhere safe and private: there is no other copy."));
-    const again = document.createElement("a"); again.href = a.href; again.download = a.download; again.textContent = $t("Save the key file once more"); $("keySaid").append(again);
-  } catch (e) { say("keySaid", e.message || String(e), [], true); }
-  now.busy = false; changed();
-});
+$("pass").hidden = !passkey.can; $("noPass").hidden = passkey.can;
 $("key").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
-    const text = await f.text(); apkbuild.readKey(text); await opened(text); await mine();
+    const text = await f.text(); apkbuild.readKey(text); await opened(text); await listed();
   } catch (x) { say("keySaid", x.message, [], true); }
   changed();
 });
@@ -348,6 +353,7 @@ copies($("copy"), $("link"));
 fromEditor(setStory, async (rec) => {
   const own = /^:: StoryAuthor[^\n]*\n+([^\n]+)/m.exec(rec.text), about = rec.about || {}, was = rec.key ? rec : (await shelf.list()).find((r) => r.key); // (one key for all of an author's stories)
   now.known = { ...now.known, ...Object.fromEntries(Object.entries(about).filter(([, v]) => v)), author: (own ? own[1] : rec.by || "").trim() }; fillKnown();
+  if (!was && !$("who").value) $("who").value = now.known.author.slice(0, 40);
   if (was) {
     await opened(was.key, $t("This is the key of {name}, kept in this browser.", { name: apkbuild.readKey(was.key).name }));
     try { await mine(rec.web); if (target()) { chosen(); if (rec.web && rec.title !== rec.webTitle) $("title").value = rec.title.slice(0, 80); } } catch (e) { say("keySaid", e.message, [], true); }

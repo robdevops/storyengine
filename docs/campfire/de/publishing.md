@@ -18,10 +18,15 @@ sich per Doppelklick öffnet.
 ## Auf campfires.ink veröffentlichen
 
 Klick im [Editor](editor.md) auf *Veröffentlichen*, und deine Geschichte kommt mit. Oder
-öffne [campfires.ink/publish](https://campfires.ink/de/publish/) und zieh den Ordner deiner
-Geschichte darauf, eine `.zip` oder `.twee`-Datei, eine exportierte Webseite oder unsere
-[Android-App](#make-it-an-android-app) davon. Unter *Infos* steht schon, was bekannt ist.
-Wähle ein Genre, erstell einen Passkey oder eine Schlüsseldatei und veröffentliche. Sofort
+öffne [campfires.ink/publish](https://campfires.ink/de/publish/). Zuerst sagst du, wer du
+bist: Gib deinen Namen oder ein Pseudonym ein, das alle sehen, und erstell einen Passkey. Ab
+dann reicht *Meinen Passkey verwenden*, und dein Name steht schon da. Das braucht ein aktuelles
+System und einen aktuellen Browser.
+
+Zieh dann den Ordner deiner Geschichte auf die Seite, eine `.zip` oder `.twee`-Datei, eine
+exportierte Webseite oder unsere [Android-App](#make-it-an-android-app) davon; aus dem Editor
+ist sie schon da. Was die Geschichte über sich verrät, ist ausgefüllt. Wähle ein Genre und
+veröffentliche. Sofort
 gibt es einen Link zum Verschicken, benannt nach dem Titel der Geschichte:
 `campfires.ink/stories/the-gate`. Heißt schon eine andere Geschichte so, kommen ein paar
 Buchstaben dazu. Ein Konto gibt es nicht.
@@ -43,7 +48,10 @@ hilft weiterhin, falls du den Passkey je verlierst.
 Dein anderes Gerät teilt deine Passkeys nicht, etwa ein iPad und ein Android-Handy? Öffne
 den Schlüssel auf dem ersten und klick auf *Weiteres Gerät hinzufügen*: Es erscheinen ein
 QR-Code und ein Link, die einmal funktionieren, 10 Minuten lang. Öffne Code oder Link auf
-dem anderen Gerät, und es erstellt seinen eigenen Passkey. Wer den Link öffnet, bekommt
+dem anderen Gerät, und es erstellt seinen eigenen Passkey. Ein
+Computer muss nichts scannen: Klick dort auf *Meinen Passkey verwenden*, und der Browser
+zeigt einen Code für dein Handy, bei beiden mit eingeschaltetem Bluetooth. Klick danach auf
+*Passkey erstellen*. Oder kopier den Link und schick ihn dir selbst. Wer ihn öffnet, bekommt
 deinen Schlüssel: Nutze ihn nur für deine eigenen Geräte. *Deine Passkeys* listet alle auf,
 und dort entfernst du einen, etwa den eines verlorenen Geräts. Das reicht nicht, wenn auf dem
 Gerät eine Schlüsseldatei liegt oder du dort aus dem Editor veröffentlicht oder eine
@@ -56,7 +64,7 @@ findet sie nur, wer den Link hat. Eine Geschichte mit dem Hauptgenre *Ab 18* ist
 gelistet.
 
 Um Titel, Schlagwörter, *Nicht gelistet* oder andere Angaben zur Geschichte zu ändern,
-klick auf derselben Seite auf *Zuerst den Schlüssel öffnen*, öffne deinen Schlüssel und
+öffne auf derselben Seite deinen Schlüssel und
 klick neben der Geschichte auf *Angaben bearbeiten*. Ihre Dateien und ihr Link bleiben, wie
 sie sind.
 

@@ -18,10 +18,15 @@ qui s’ouvre d’un double-clic.
 ## Publier sur campfires.ink
 
 Cliquez sur *Publier* dans [l’éditeur](editor.md), et votre histoire suit. Ou ouvrez
-[campfires.ink/fr/publish](https://campfires.ink/fr/publish/) et déposez-y le dossier de
-votre histoire, ou un `.zip`, un fichier `.twee`, une page web exportée ou son
-[appli Android](#make-it-an-android-app) créée ici. Sous *Infos*, ce qui est déjà connu
-est rempli. Choisissez un genre, créez une clé d’accès ou un fichier de clé, et publiez.
+[campfires.ink/fr/publish](https://campfires.ink/fr/publish/). Indiquez d’abord votre identité :
+écrivez votre nom ou un pseudo, visible par tous, et créez une clé d’accès. Ensuite,
+*Utiliser ma clé d’accès* suffit, et votre nom est déjà rempli. Un système et un
+navigateur récents sont nécessaires.
+
+Déposez alors sur la page le dossier de votre histoire, ou un `.zip`, un fichier `.twee`, une
+page web exportée ou son [appli Android](#make-it-an-android-app) créée ici ; depuis
+l’éditeur, elle y est déjà. Ce que l’histoire dit d’elle-même est rempli. Choisissez un genre
+et publiez.
 Un lien à envoyer est prêt aussitôt, d’après le titre de l’histoire :
 `campfires.ink/stories/the-gate`. Si une autre histoire porte ce nom, quelques lettres
 sont ajoutées. Il n’y a aucun compte.
@@ -43,7 +48,10 @@ utile si vous perdez un jour la clé d’accès.
 Votre autre appareil ne partage pas vos clés d’accès, comme un iPad et un téléphone
 Android ? Sur l’appareil habituel, ouvrez votre clé, puis *Ajouter un autre appareil* : un code QR
 et un lien s’affichent, valables une seule fois, pendant 10 minutes. Ouvrez l’un ou
-l’autre sur le second appareil, qui crée sa propre clé d’accès. Toute personne qui
+l’autre sur le second appareil, qui crée sa propre clé d’accès. Un ordinateur
+n’a rien à scanner : cliquez-y sur *Utiliser ma clé d’accès*, et le navigateur affiche un code
+pour votre téléphone, Bluetooth activé sur les deux. Cliquez ensuite sur *Créer une clé
+d’accès*. Ou copiez le lien et envoyez-le-vous. Toute personne qui
 l’ouvre obtient votre clé : réservez-le à vos appareils. *Vos clés d’accès* les montre
 toutes, et permet d’en supprimer une, celle d’un appareil perdu par exemple. Cela ne
 suffit pas si l’appareil contient un fichier de clé, ou si vous avez publié depuis son
@@ -56,7 +64,7 @@ seules les personnes qui ont le lien peuvent alors la trouver. Une histoire dont
 principal est *Adulte* n’est jamais répertoriée.
 
 Pour changer le titre, les tags, *Non répertoriée* ou tout autre détail de présentation,
-cliquez sur *Ouvrez d’abord votre clé* sur la même page, ouvrez votre clé, puis cliquez
+ouvrez votre clé sur la même page, puis cliquez
 sur *Modifier les infos* à côté de l’histoire. Ses fichiers et son lien ne changent pas.
 
 Sous *Accepter les dons*, vous pouvez mettre un lien (votre page sur un site de dons, par

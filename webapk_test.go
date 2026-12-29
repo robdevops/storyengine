@@ -373,7 +373,7 @@ func TestAddDevice(t *testing.T) {
   library.send = async (url, how) => { sent.push(how.body); const { id } = JSON.parse(how.body), box = url.endsWith("/device") ? lent.get(id) : boxes.get(id)?.box; lent.delete(id); if (!box) throw new Error("gone"); return { box }; };
   navigator.credentials.create = async () => { const first = crypto.getRandomValues(new Uint8Array(32)).buffer; return { rawId: new ArrayBuffer(8), authenticatorAttachment: "platform", getClientExtensionResults: () => ({ prf: { enabled: true, results: { first } } }) }; };
   const idle = async (f = () => !now.busy) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited: " + f); await new Promise((r) => setTimeout(r, 50)); } }, press = async (id) => { $(id).click(); await idle(); };
-  $("author").value = "Alice"; $("early").click(); await press("passNew"); const key = now.key; out.push("one " + boxes.size + " " + $("passNew").hidden);
+  $("who").value = "Alice"; await press("passNew"); const key = now.key; out.push("one " + boxes.size + " " + $("passNew").hidden);
   await press("lend"); const link = $("lentLink").href, secret = link.split("=")[1]; out.push("link " + link.startsWith(HOME + "publish/#device=") + " " + !!document.querySelector("#lentCode svg path") + " " + !$("lent").hidden);
   // the other device
   now.key = ""; now.byPass = false; location.hash = "#device=" + secret; await idle(() => !$("device").hidden); await press("deviceGo"); out.push("asks " + (now.key === "") + " " + boxes.size + " " + $("deviceSaid").textContent); await press("deviceGo");
@@ -537,6 +537,7 @@ func TestDonations(t *testing.T) {
 	}
 	const script = `
   const got = [], more = $("moreGifts"), rows = () => [...document.querySelectorAll("#gifts .gift")], say = () => got.push(rows().length + " " + more.hidden + " " + $("gifts").open + " " + library.gifts($).map((g) => g.label + "=" + g.to).join());
+  if (typeof now === "object" && now.mine) { now.key = "open"; ready(); }
   say(); $("gifts").open = true; more.click(); got.push(typeof fillInfo !== "function" || document.activeElement === rows()[1].querySelector("input")); $("support").value = "https://pay.test/a"; const [to, label] = rows()[1].querySelectorAll("input"); to.value = " abc "; label.value = "Coin"; say();
   got.push(rows()[1].querySelectorAll("label")[1].control === label, new Set([...document.querySelectorAll("#gifts input")].map((e) => e.id)).size);
   more.click(); more.click(); more.click(); say(); rows()[2].querySelector("button").click(); say(); rows()[1].querySelector("button").click(); say();
@@ -627,15 +628,19 @@ func TestPublishFromEditor(t *testing.T) {
   got.push(li.hidden); await come("a", ":: StoryTitle\nThe gate\n\n:: Start\n[chat Bob]\nBob: Hi.\n[ending The end: Done.]\n"); got.push(!!now.story, $("title").value);
   await come("b", ":: StoryTitle\nThe gate\n\n:: Start\n[chat Bob]\n[picture lamp.png]\n[ending The end: Done.]\n");
   await come("c", ":: StoryTitle\nThe gate\n\n:: Start\nNothing opens.\n");
-  const off = () => got.push([$("stepKey"), $("stepOut")].map((s) => s.classList.contains("off") && s.lastElementChild.inert).join() + " " + $("keyFirst").textContent + $("outFirst").textContent);
-  $("author").value = ""; ready(); off(); $("author").value = "Alice"; $("genre").value = "drama"; ready(); off(); $("author").value = $("genre").value = ""; ready(); $("early").click(); off();
-  got.push($("newKey").disabled, $("passNew").disabled); $("newKey").click(); got.push($("nameSaid").textContent.slice(0, 22), document.activeElement.id, now.key);
+  const off = () => got.push(["stepStory", "stepInfo", "stepOut"].map((id) => $(id).classList.contains("off") && $(id).lastElementChild.inert).join() + " " + $("infoFirst").textContent + $("outFirst").textContent + $("skip").hidden);
+  ready(); off(); got.push($("passNew").hidden, $("ways").hidden, $("noPass").hidden, $("notMe").hidden);
+  $("passNew").click(); await new Promise((r) => setTimeout(r)); got.push($("nameSaid").textContent.slice(0, 22), document.activeElement.id, now.key);
+  $("who").value = "Alice"; $("who").dispatchEvent(new Event("input")); const make = passkey.make; passkey.make = async () => { throw new Error("no lock"); }; $("passNew").click(); await new Promise((r) => setTimeout(r)); got.push($("nameSaid").textContent, $("keySaid").textContent); passkey.make = make;
   const box = $("unlisted"), to = (g) => { $("genre").value = g; $("genre").dispatchEvent(new Event("input")); got.push([box.checked, box.disabled, $("grown").hidden, library.said($).unlisted].join()); };
   to("adult"); to("drama"); box.checked = true; to("adult"); to("drama");
   box.checked = false; typed.add("unlisted").add("genre"); to("adult"); fillKnown(); ready(); to("drama"); box.checked = true; to("adult"); library.listed($); to("drama"); box.checked = true;
   const tag = (t) => { $("tags").value = t; $("tags").dispatchEvent(new Event("input")); got.push([...$("tagHints").children].map((b) => b.textContent).join()); };
   tag("snow, FIC"); tag("snow, boys l"); $("tagHints").firstElementChild.click(); got.push($("tags").value, $("tagHints").hidden, library.said($).tags.join("+")); tag("adult"); tag("fan fiction, fi");
-  await opened(await apkbuild.makeKey("Bob")); ready(); got.push($("newKey").hidden, $("passNew").hidden); await opened(now.key, "", true); ready(); got.push($("passNew").hidden); off();
+  $("genre").value = ""; $("author").value = ""; await opened(await apkbuild.makeKey("Bob")); ready(); off(); got.push($("author").value, $("passNew").hidden, $("ways").hidden, $("notMe").hidden); passkey.last.here = true; await opened(now.key, "", true); ready(); got.push($("passNew").hidden);
+  $("genre").value = "drama"; ready(); off(); now.known = {}; $("title").value = "Mine"; $("other").click(); got.push(now.key, $("author").value, $("title").value, $("keySaid").textContent, $("passNew").hidden); off();
+  await opened(await apkbuild.makeKey("Alice")); const first = $("author").value; await opened(await apkbuild.makeKey("Bob")); got.push(first + " " + $("author").value);
+  const held = now.key, asked = library.call; $("other").click(); passkey.use = async () => held; library.call = async () => { throw new Error("no library"); }; $("passUse").click(); while (now.busy) await new Promise((r) => setTimeout(r, 20)); library.call = asked; got.push(now.key, $("ways").hidden, $("keySaid").textContent);
   return { got };
 `
 	var got struct {
@@ -644,12 +649,14 @@ func TestPublishFromEditor(t *testing.T) {
 	}
 	sitePage(t, out, "publish", script, &got)
 	if want := []any{"This story isn't in this browser.", false, true, false, true, true, true, "The gate", false, true, false, false,
-		"true,true First fill in your name and the main genre, under Info.First fill in your name and the main genre, under Info.",
-		"false,true First open or make your key.", "false,true First fill in your name and the main genre, under Info.",
-		false, false, "Your key needs a name.", "author", "",
+		"true,true,true First say who you are.First say who you are.true", false, false, true, true,
+		"Your key needs a name.", "who", "", "", "no lock",
 		"true,true,false,true", "false,false,true,false", "true,true,false,true", "true,false,true,true",
 		"true,true,false,true", "false,false,true,false", "true,true,false,true", "false,false,true,false",
-		"fan fiction,science fiction", "boys' love", "snow, boys' love, ", true, "snow+ boys' love+ ", "", "science fiction", true, false, true, "false,false "}; !reflect.DeepEqual(got.Got, want) {
+		"fan fiction,science fiction", "boys' love", "snow, boys' love, ", true, "snow+ boys' love+ ", "", "science fiction",
+		"false,false,true First fill in the main genre, under Info.true", "Bob", false, true, false, true,
+		"false,false,false true", "", "", "Mine", "", false, "true,true,true First say who you are.First say who you are.true",
+		"Alice Bob", "", false, "no library"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }
