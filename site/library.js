@@ -2,8 +2,10 @@
    public half and signatures are sent. Needs apk.js. */
 "use strict";
 const library = (() => {
-  // what a story can be: it has one of these, and any tags its author likes. "adult" ones are shown only to who asks for them
-  const GENRES = ["action", "adventure", "comedy", "crime", "drama", "education", "family", "fantasy", "historical", "horror", "mystery", "romance", "science fiction", "slice of life", "supernatural", "thriller", "war", "western", "adult"];
+  // what a story can be: it has one of these, and any tags its author likes. "adult" ones are always unlisted
+  const GENRES = ["action", "adventure", "comedy", "crime", "drama", "education", "family", "fan fiction", "fantasy", "historical", "horror", "isekai", "mystery", "romance", "school life", "science fiction", "slice of life", "supernatural", "thriller", "war", "western", "adult"];
+  // tags offered while one is typed: the genres, and these
+  const TAGS = [...GENRES.filter((g) => g !== "adult"), "boys' love", "dystopian", "girls' love", "martial arts", "romance fantasy", "sports"].sort();
   const name = (genre) => genre && genre[0].toUpperCase() + genre.slice(1);
   const enc = new TextEncoder(), base = (b) => { let s = ""; for (let at = 0; at < b.length; at += 8192) s += String.fromCharCode(...b.subarray(at, at + 8192)); return btoa(s); };
   const sha = async (b) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -39,12 +41,30 @@ const library = (() => {
   const gifts = ($) => ({ label: $("supportLabel").value.trim(), to: $("support").value.trim() });
   const setGifts = ($, was) => { const { label = "", to = "" } = was ? JSON.parse(was) : {}; $("support").value = to; $("supportLabel").value = label; $("gifts").open = !!to; };
   // all that a page's fields say of how it is shown, and filling them with what a story has
-  const said = ($) => ({ title: $("title").value.trim(), author: $("author").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: tagsOf($("tags").value), unlisted: $("unlisted").checked, support: gifts($) });
-  const fill = ($, s) => { for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setGifts($, s.support); };
+  const said = ($) => ({ title: $("title").value.trim(), author: $("author").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: tagsOf($("tags").value), unlisted: $("unlisted").checked || $("genre").value === "adult", support: gifts($) });
+  // a story for adults is always unlisted: its box is ticked for it, and as it was before under another genre
+  function grown($) {
+    const box = $("unlisted"), is = $("genre").value === "adult"; if (is && !box.disabled) box.dataset.was = box.checked ? "yes" : ""; else if (!is && box.disabled) box.checked = !!box.dataset.was;
+    if (is) box.checked = true; box.disabled = is; $("grown").hidden = !is;
+  }
+  const listed = ($) => { $("unlisted").disabled = $("unlisted").checked = false; }; // (as for a new story)
+  const fill = ($, s) => { $("unlisted").disabled = false; for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setGifts($, s.support); };
   // where readers find it, once it is out
   const found = (r) => r.hidden ? "It is taken down for now: its link works once the site's owner has looked at it." : r.unlisted ? "It is unlisted: only people with the link can find it." : r.listed ? "It is in the list of stories too." : "It joins the list of stories here once it has been looked at.";
-  const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? "Adult (18+)" : name(g), g)); };
+  // buttons under the tags for those that the last word so far can become
+  function tagHelp($) {
+    const box = $("tags"), hints = $("tagHints"), flat = (t) => t.toLowerCase().replace(/['’#]/g, "").trim();
+    const look = () => {
+      const all = box.value.split(","), now = flat(all.at(-1)), has = all.slice(0, -1).map(flat);
+      const fit = now && has.length < 10 ? TAGS.filter((t) => { const f = flat(t); return f !== now && !has.includes(f) && f.split(" ").some((w, i, l) => l.slice(i).join(" ").startsWith(now)); }).slice(0, 6) : [];
+      hints.hidden = !fit.length; hints.replaceChildren(...fit.map((t) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t;
+        b.addEventListener("pointerdown", (e) => e.preventDefault()); // (the keyboard stays open)
+        b.addEventListener("click", () => { box.value = [...all.slice(0, -1).map((x) => x.trim()), t, ""].join(", "); box.focus(); box.dispatchEvent(new Event("input", { bubbles: true })); }); return b; }));
+    };
+    box.addEventListener("input", look);
+  }
+  const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? "Adult (unlisted)" : name(g), g)); };
   const fingerprint = async (keyFile) => sha((await apkbuild.signer(keyFile)).spki);
-  return { send, call, publish, edit, fingerprint, GENRES, name, langsOf, said, fill, setGifts, found, fillGenres };
+  return { send, call, publish, edit, fingerprint, GENRES, name, langsOf, said, fill, setGifts, found, fillGenres, tagHelp, grown, listed };
 })();
 if (typeof module !== "undefined") module.exports = library; // (for the test)

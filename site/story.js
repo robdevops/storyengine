@@ -44,13 +44,17 @@ function choose(text, buttons) {
   });
 }
 
-/* a story that comes from the editor (write/), whose address ends in #story=ID: it is read from the browser's shelf, and what
+/* a story that comes from the editor (write/), whose address ends in #story=ID: it is read from the browser's shelf, so the step
+   that asks for a story is left out, unless there is something to say about this one, and what
    the page makes of it, like its address and keys, is written back there */
 let shelved = null;
 async function fromEditor(take, then) {
   const id = /^#story=([\w-]+)$/.exec(location.hash), rec = id && await shelf.get(id[1]).catch(() => null); if (!rec) return;
-  const back = document.createElement("p"), a = document.createElement("a"); a.href = "../write/"; a.className = "btn"; back.style.margin = "14px 0"; a.textContent = "Back to the editor"; back.append(a); $("drop").before(back);
-  await take((await shelf.folder(rec)).map((f) => ({ file: new File([f.blob], f.name.split("/").pop()), path: "story/" + f.name, folder: true }))); shelved = rec; await then(rec);
+  const back = document.createElement("p"), a = document.createElement("a"); a.href = "../write/"; a.className = "btn"; back.style.margin = "0 0 30px"; a.textContent = "Back to the editor"; back.append(a);
+  const step = $("drop").closest("li"), ask = [...step.querySelectorAll(":scope > .soft"), $("drop")]; $("fromEditor").append(back); for (const e of ask) e.hidden = true;
+  await take((await shelf.folder(rec)).map((f) => ({ file: new File([f.blob], f.name.split("/").pop()), path: "story/" + f.name, folder: true })));
+  if ($("story").classList.contains("bad")) for (const e of ask) e.hidden = false; else step.hidden = !$("story").querySelector("li");
+  shelved = rec; await then(rec);
 }
 async function shelve(more) {
   const was = shelved, r = was && await shelf.get(was.id).catch(() => null); if (!r) return;

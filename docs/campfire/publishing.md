@@ -13,7 +13,8 @@ double click.
 
 ## Publish it on campfires.ink
 
-Open [campfires.ink/publish](https://campfires.ink/publish/) and drop your
+Press *Publish* in [the editor](editor.md), and your story goes along. Or
+open [campfires.ink/publish](https://campfires.ink/publish/) and drop your
 story's folder on it, or a `.zip`, `.twee` file, exported web page or our [Android app](#make-it-an-android-app)
 of it. Under *Info*, what is known already is filled in. Pick a genre, make a
 passkey or a key file, and publish. A link to
@@ -31,15 +32,16 @@ for it. With a passkey you open it by fingerprint, face or screen lock, on every
 device that shares your passkeys (through iCloud or your Google account, say).
 The library keeps the key locked, and can't open it. A key file is the same key
 as a file: keep it safe and private. Have you a key file already? Choose it, and
-press *Open it with a passkey from now on*. A saved key file still helps if you
+press *Make a passkey*: that opens it from then on. A saved key file still helps if you
 ever lose the passkey. An update keeps the link, even
 under a new title. The story is also listed under
 [Stories](https://campfires.ink/stories/), unless you tick *Unlisted*: then only
-people with the link can find it.
+people with the link can find it. A story whose main genre is *Adult* is always
+unlisted.
 
 To change the title, the tags, *Unlisted* or anything else about how the story is
-shown, give your key on the same page and press *Edit details* beside the
-story. Its files and its link stay as they are.
+shown, press *Open your key first* on the same page, open your key, and press
+*Edit details* beside the story. Its files and its link stay as they are.
 
 Under *Accept donations* there is room for a link (your page on a donation site,
 say) or a wallet's address, and a label that says what it is. The story's page

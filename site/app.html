@@ -31,13 +31,14 @@
 <a href="../write/">Write</a><!-- library --><a href="../publish/">Publish</a><!-- /library --><a href="../#docs">Docs</a>
 </nav>
 <h1>Make your story an Android app</h1>
-<p class="lead"><span>Add your story, give it a name and an icon, and download the app. It is all done here in your browser: your story isn't uploaded<!-- library -->, unless you publish it to the web as well at the end<!-- /library -->.</span></p>
+<p class="lead"><span>Give your story a name and an icon, and download the app. It is all done here in your browser: your story isn't uploaded<!-- library -->, unless you publish it to the web as well at the end<!-- /library -->.</span></p>
 <!-- library --><p class="lead"><span>No app needed? <a href="../publish/" style="color:inherit">Publish your story</a> here instead, and get a link that plays it for anyone.</span></p>
 <!-- /library --></header>
 
 <main>
 <section class="band">
 <noscript><p class="said bad">This page needs JavaScript.</p></noscript>
+<div id="fromEditor"></div>
 <div class="make">
 <ol class="steps">
 <li><h2 style="font-size:26px">Your story</h2>
@@ -86,6 +87,7 @@
 <select id="genre"><option value="">Choose one</option></select>
 <label class="field" for="tags">Tags, with commas between them. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
+<div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
 <details id="gifts" class="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
 <p class="soft">Shown on the story's page under <em>Support the author</em>. Anyone can see it. The money never passes through campfires.</p>
 <label class="field" for="support">A link, or a wallet's address</label>
@@ -94,7 +96,7 @@
 <input type="text" id="supportLabel" maxlength="40" autocomplete="off">
 </details>
 <fieldset><legend hidden>Before you publish</legend>
-<div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it.</span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
+<div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
 <label class="way"><input type="checkbox" id="own"><span>I made this story, or have the right to publish all that is in it: words, pictures and sounds.</span></label>
 <label class="way"><input type="checkbox" id="rules"><span>It keeps to <a href="../publish/#what" target="_blank" rel="noopener">the rules</a>.</span></label></fieldset>
 <p style="margin-top:18px"><button type="button" class="big" id="publish" disabled>Publish</button></p>
@@ -256,6 +258,7 @@ fromEditor(setStory, async (rec) => {
   const AT = "LIBRARY", web = { app: null, told: [], key: "", other: "", mine: [], out: {}, busy: false }; // out: app id → the story it was published as on this page
   const key = () => web.other || web.key;
   const readyWeb = () => {
+    library.grown($);
     $("publish").disabled = web.busy || !["author", "title", "genre"].every((id) => $(id).value.trim()) || !$("own").checked || !$("rules").checked;
     $("publish").textContent = $("which").value ? "Publish the update" : "Publish"; $("otherKey").disabled = $("which").disabled = web.busy;
   };
@@ -263,7 +266,7 @@ fromEditor(setStory, async (rec) => {
   async function mine(by = key()) {
     const had = $("which").value, { stories } = await library.call(AT, "author", by, { do: "mine" }), last = web.out[web.app.app.id], pick = stories.find((s) => s.id === last) || stories.find((s) => s.app === web.app.app.id) || stories.find((s) => s.title === $("title").value.trim());
     web.mine = stories; $("which").replaceChildren(new Option("A new story", ""), ...stories.map((s) => new Option(`An update of ${s.title}`, s.id))); $("whichRow").hidden = !stories.length;
-    $("which").value = pick ? pick.id : ""; if (had && !pick) { $("unlisted").checked = false; library.setGifts($, null); } fill(); // (they were the other story's)
+    $("which").value = pick ? pick.id : ""; if (had && !pick) { library.listed($); library.setGifts($, null); } fill(); // (they were the other story's)
   }
   function fill() {
     const s = web.mine.find((x) => x.id === $("which").value); if (s) library.fill($, s); readyWeb();
@@ -274,7 +277,7 @@ fromEditor(setStory, async (rec) => {
   window.webFor = async (made, title, told) => {
     const same = web.app && web.app.app.id === made.app.id;
     web.app = made; web.told = told; web.key = made.keyFile; $("webDone").hidden = true; $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); say("webSaid", "");
-    if (!same) { web.other = ""; say("webKeySaid", ""); web.mine = []; $("which").replaceChildren(new Option("A new story", "")); if (web.pass) signWith(web.pass); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); $("unlisted").checked = false; library.setGifts($, null); }
+    if (!same) { web.other = ""; say("webKeySaid", ""); web.mine = []; $("which").replaceChildren(new Option("A new story", "")); if (web.pass) signWith(web.pass); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); library.listed($); library.setGifts($, null); }
     if (shelved && !same) { const about = shelved.about || {}; $("about").value = about.about || ""; $("genre").value = about.genre || ""; $("author").value = shelved.by || $("author").value; if (shelved.key) { web.other = shelved.key; say("webKeySaid", `Signed with the key of ${apkbuild.readKey(shelved.key).name}, kept in this browser.`); } if (shelved.web) web.out[made.app.id] = shelved.web; }
     readyWeb();
   };
@@ -295,7 +298,7 @@ fromEditor(setStory, async (rec) => {
   };
   $("otherKey").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) other(() => f.text()); });
   $("otherPass").hidden = !passkey.can; $("otherPass").addEventListener("click", () => other(() => passkey.use(AT)));
-  library.fillGenres($("genre")); $("which").addEventListener("change", () => { fill(); if (!$("which").value) $("unlisted").checked = false; });
+  library.fillGenres($("genre")); library.tagHelp($); $("which").addEventListener("change", () => { if (!$("which").value) library.listed($); fill(); });
   for (const id of ["author", "title", "about", "genre", "tags", "own", "rules"]) $(id).addEventListener("input", readyWeb);
   $("publish").addEventListener("click", async () => {
     const { app, told } = web, id = $("which").value;

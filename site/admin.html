@@ -43,7 +43,7 @@ async function load(before) {
 }
 function item(s) {
   const at = el("article", "", "item"), row = el("div", "", "pick"), button = (text, act) => { const b = el("button", text); b.type = "button"; b.addEventListener("click", act); row.append(b); };
-  at.append(el("h2", s.title), el("p", [library.name(s.genre), s.author, s.langs, `${(s.size / 1e6).toFixed(1)} MB`, new Date(s.changed).toLocaleString(), s.status === "hidden" ? "hidden" : "", s.listed === 2 ? "not looked at yet" : "", s.unlisted ? "unlisted by its author" : "", s.trusted ? "trusted author" : "", s.blocked ? "blocked author" : ""].filter(Boolean).join(" · "), "soft"), el("p", s.about), el("p", s.support ? "Donations: " + Object.values(JSON.parse(s.support)).filter(Boolean).join(", ") : "", "soft"), el("p", s.tags.split(",").join(", "), "soft"));
+  at.append(el("h2", s.title), el("p", [library.name(s.genre), s.author, s.langs, `${(s.size / 1e6).toFixed(1)} MB`, new Date(s.changed).toLocaleString(), s.status === "hidden" ? "hidden" : "", s.listed === 2 ? "not looked at yet" : "", s.unlisted ? "unlisted" : "", s.trusted ? "trusted author" : "", s.blocked ? "blocked author" : ""].filter(Boolean).join(" · "), "soft"), el("p", s.about), el("p", s.support ? "Donations: " + Object.values(JSON.parse(s.support)).filter(Boolean).join(", ") : "", "soft"), el("p", s.tags.split(",").join(", "), "soft"));
   if (s.reports.length) { const ul = el("ul"); for (const r of s.reports) ul.append(el("li", `${new Date(r.at).toLocaleString()}: ${r.reason}${r.words ? ", " + r.words : ""}`)); at.append(ul); }
   const act = (what_, more = {}) => async () => {
     if (SURE[what_] && await choose(SURE[what_], [{ label: "Cancel", value: false }, { label: "Yes", value: true }]) !== true) return;

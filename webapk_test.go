@@ -489,18 +489,17 @@ func TestStoriesPage(t *testing.T) {
     const u = new URL(url), q = u.searchParams.get("q") || "", after = u.searchParams.get("after"); asked.push(u.search);
     if (q === "lam") await new Promise((r) => setTimeout(r, 600)); // (an answer that comes late)
     const some = all.filter((s) => (s.title + s.tags).includes(q)), one = q === "slow burn";
-    return new Response(JSON.stringify({ stories: one ? [some[after ? 1 : 0]] : some, ...(one && !after && { after: "1~lamp" }), genres: ["drama", "adult"] }));
+    return new Response(JSON.stringify({ stories: one ? [some[after ? 1 : 0]] : some, ...(one && !after && { after: "1~lamp" }), genres: ["drama"] }));
   };
   const list = document.getElementById("list"), q = document.getElementById("q"), genre = document.getElementById("genre"), more = document.getElementById("more"), said = document.getElementById("said"), sleep = (n) => new Promise((r) => setTimeout(r, n));
   const names = () => [...list.querySelectorAll("h2")].map((h) => h.textContent).join(), until = async (f) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited for " + f + " " + names() + JSON.stringify(asked)); await sleep(20); } };
   const type = (words) => { q.value = words; q.dispatchEvent(new Event("input")); }, got = [];
-  pick(); await until(() => names() === "The lamp,The door"); got.push(document.querySelector("header").contains(q), more.hidden);
+  show(); await until(() => names() === "The lamp,The door"); got.push(document.querySelector("header").contains(q), more.hidden);
   type("lam"); await sleep(400); type("door"); await until(() => names() === "The door"); await sleep(700); got.push(names(), location.search);
   type("nothing"); await until(() => said.textContent); got.push(said.textContent, names());
   type(""); await until(() => names() === "The lamp,The door"); list.querySelector(".tags button").click(); await until(() => names() === "The lamp" && !more.hidden); got.push(q.value);
   more.click(); await until(() => names() === "The lamp,The door"); got.push(more.hidden, asked.at(-1));
-  genre.append(new Option("Adult", "adult")); genre.value = "adult"; const n = asked.length; genre.dispatchEvent(new Event("change")); await sleep(50); got.push(document.getElementById("ask").open, asked.length === n);
-  document.querySelectorAll("#askButtons button")[1].click(); await until(() => asked.length > n); got.push(asked.at(-1));
+  const n = asked.length; if (genre.options.length < 2) genre.append(new Option("Drama", "drama")); genre.value = "drama"; genre.dispatchEvent(new Event("change")); await until(() => asked.length > n); got.push(asked.at(-1), genre.options.length);
   return { got };
 `
 	var got struct {
@@ -508,8 +507,54 @@ func TestStoriesPage(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "stories", script, &got)
-	if want := []any{true, true, "The door", "?q=door", "No story fits that.", "", "slow burn", true, "?q=slow+burn&after=1%7Elamp", true, true, "?q=slow+burn&genre=adult"}; !reflect.DeepEqual(got.Got, want) {
+	if want := []any{true, true, "The door", "?q=door", "No story fits that.", "", "slow burn", true, "?q=slow+burn&after=1%7Elamp", "?q=slow+burn&genre=drama", 2.0}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
+	}
+}
+
+// TestPublishFromEditor checks the publish page for a story that comes from the
+// editor: it doesn't ask for the story again, unless that has a
+// fault, and a key asked for with no name says what is missing.
+func TestPublishFromEditor(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const got = [], li = $("drop").closest("li"), come = async (id, text) => {
+    li.hidden = false; const t = Date.now(); await shelf.put({ id, title: "The gate", file: "story_en.twee", text, made: t, changed: t }); location.hash = "story=" + id; await fromEditor(setStory, async () => {}); got.push(li.hidden, $("drop").hidden); };
+  got.push(li.hidden); await come("a", ":: StoryTitle\nThe gate\n\n:: Start\n[chat Bob]\nBob: Hi.\n[ending The end: Done.]\n"); got.push(!!now.story, $("title").value);
+  await come("b", ":: StoryTitle\nThe gate\n\n:: Start\n[chat Bob]\n[picture lamp.png]\n[ending The end: Done.]\n");
+  await come("c", ":: StoryTitle\nThe gate\n\n:: Start\nNothing opens.\n");
+  const off = () => got.push([$("stepKey"), $("stepOut")].map((s) => s.classList.contains("off") && s.lastElementChild.inert).join() + " " + $("keyFirst").textContent + $("outFirst").textContent);
+  $("author").value = ""; ready(); off(); $("author").value = "Alice"; $("genre").value = "drama"; ready(); off(); $("author").value = $("genre").value = ""; ready(); $("early").click(); off();
+  got.push($("newKey").disabled, $("passNew").disabled); $("newKey").click(); got.push($("nameSaid").textContent.slice(0, 22), document.activeElement.id, now.key);
+  const box = $("unlisted"), to = (g) => { $("genre").value = g; $("genre").dispatchEvent(new Event("input")); got.push([box.checked, box.disabled, $("grown").hidden, library.said($).unlisted].join()); };
+  to("adult"); to("drama"); box.checked = true; to("adult"); to("drama");
+  box.checked = false; typed.add("unlisted").add("genre"); to("adult"); fillKnown(); ready(); to("drama"); box.checked = true; to("adult"); library.listed($); to("drama"); box.checked = true;
+  const tag = (t) => { $("tags").value = t; $("tags").dispatchEvent(new Event("input")); got.push([...$("tagHints").children].map((b) => b.textContent).join()); };
+  tag("snow, FIC"); tag("snow, boys l"); $("tagHints").firstElementChild.click(); got.push($("tags").value, $("tagHints").hidden, library.said($).tags.join("+")); tag("adult"); tag("fan fiction, fi");
+  await opened(await apkbuild.makeKey("Bob")); ready(); got.push($("newKey").hidden, $("passNew").hidden); await opened(now.key, "", true); ready(); got.push($("passNew").hidden); off();
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "publish", script, &got)
+	if want := []any{false, true, true, true, "The gate", false, true, false, false,
+		"true,true First fill in your name and the main genre, under Info.First fill in your name and the main genre, under Info.",
+		"false,true First open or make your key.", "false,true First fill in your name and the main genre, under Info.",
+		false, false, "Your key needs a name.", "author", "",
+		"true,true,false,true", "false,false,true,false", "true,true,false,true", "true,false,true,true",
+		"true,true,false,true", "false,false,true,false", "true,true,false,true", "false,false,true,false",
+		"fan fiction,science fiction", "boys' love", "snow, boys' love, ", true, "snow+ boys' love+ ", "", "science fiction", true, false, true, "false,false "}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }
 

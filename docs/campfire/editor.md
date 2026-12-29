@@ -59,6 +59,13 @@ its passage, the message and the variables as they were then. *Done* removes it,
 also from the files that reader sends later, and *Bring back the last one done*
 undoes that. Notes are never part of the published story.
 
+## Plain Twee stories
+
+A Twee story with no chat in it, only lines and links, can be imported too. The
+preview plays it as the campfire engine does: its lines on the left, your answers on
+the right. To publish it, add a `[chat Alice]` line first: published stories are
+told in chats.
+
 ## Side by side
 
 On a wide window several passages can be open at once. Drag one sideways by its

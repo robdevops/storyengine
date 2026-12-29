@@ -401,6 +401,43 @@ func TestWriteChats(t *testing.T) {
 	}
 }
 
+// TestWritePlain checks that the editor's preview plays a plain Twee story, one
+// with no chat in it: from a passage, at its place after a change, with what the
+// writer set by hand, and that the story isn't marked as a chat story.
+func TestWritePlain(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 20)); } };
+  await until(() => run.at); const got = [], doc = () => document.querySelector(".phone iframe").contentDocument, seen = (w) => () => doc().querySelector("#app").innerText.includes(w), shown = () => !doc().querySelector("#app").hidden;
+  const press = (w) => [...doc().querySelectorAll("#app button")].find((b) => b.innerText.trim() === w).click(), write = (n, t) => { const p = named(n); step(); p.text = t; draw(); replay(); };
+  await bring(new File([":: StoryTitle\nThe lamp\n\n:: Start\n<<silently>><<set $oil = 3, $wick = \"a, long\"; $day = 5>><<endsilently>>The lamp is lit.\n<<choice [[Lift it|Lift]]>> | <<choice [[Walk on|Leave]]>>\n\n:: Lift\n<<if $oil gte 5>>It is heavy.<<else>>It is light.<<endif>>\nAnd warm.\n<<choice [[Put it down|Leave]]>> | <<choice [[Hang it up|Leave]]>>\n\n:: Leave\nIt burns on.\n"], "lamp_en.twee"));
+  await until(seen("The lamp is lit.")); got.push(shown(), $("sorry").hidden, "format" in D.data, $("facts").innerText.trim().split(/\s+/).join(" "));
+  got.push([...vars().values()].map((v) => v.name + ":" + v.kind + ":" + v.set.length).join());
+  press("Lift it"); await until(seen("It is light.")); got.push(P.find((p) => p.id === run.at).title, run.vars.oil);
+  write("Lift", named("Lift").text.replace("And warm.", "And cold.")); await until(seen("And cold.")); got.push(seen("The lamp is lit.")(), P.find((p) => p.id === run.at).title);
+  force("oil", 7); await until(seen("It is heavy.")); got.push([run.vars.oil, run.vars.wick, run.vars.day].join());
+  begin(named("Leave")); await until(seen("It burns on.")); got.push(seen("The lamp is lit.")());
+  run.from = 0; run.forced = {}; write("Start", "[chat Bob]\nBob: A chat now.\n[[Go|Leave]]"); await until(() => run.who === "Bob"); got.push(shown());
+  write("Start", "Plain again.\n[[Go|Leave]]"); await until(seen("Plain again.")); got.push(shown());
+  try { understood(":: StoryData\n" + JSON.stringify({ format: "Harlowe" }) + "\n\n:: Start\nHi.\n"); got.push("read"); } catch (e) { got.push("refused"); }
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "write", script, &got)
+	if want := []any{true, true, false, "oil wick day", "oil:number:1,wick:words:1,day:number:1", "Lift", 3.0, true, "Lift", "7,a, long,5", false, false, true, "refused"}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+}
+
 // TestWriteKeyboard checks that a passage's window ends above the keyboard of a
 // touch screen, with the buttons under its text in view.
 func TestWriteKeyboard(t *testing.T) {

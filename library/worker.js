@@ -9,7 +9,7 @@
      GET  /.well-known/assetlinks.json  tells Android which app opens the links
      GET  /open.js         the script of a story's page (library/open.js)
      GET  /app/SHA.apk     a ready-made app of the site's, which that script puts a story in
-     GET  /api/stories     the index: the stories in the list, but for those their authors keep out of it (unlisted), and a search in it
+     GET  /api/stories     the index: the stories in the list, but for those kept out of it (unlisted, or for adults), and a search in it
      POST /api/publish     a new story or an update, signed: answers {id}, and then takes
      PUT  /api/upload/ID   its zip, whose SHA-256 was in what was signed
      POST /api/author      an author's own: "mine", "edit" (how it is shown), "delete", and
@@ -150,7 +150,7 @@ async function shown(m, more) {
     cover = unbase(String(more.cover || ""));
     if (cover.length > COVER || await sha(cover) !== m.cover || !(cover[0] === 0xff && cover[1] === 0xd8 && cover[2] === 0xff)) refuse(400, "The picture can't be used.");
   }
-  return { title, author, about, genre: m.genre, tags, unlisted: m.unlisted === true ? 1 : 0, support: supportOf(m.support), cover };
+  return { title, author, about, genre: m.genre, tags, unlisted: m.unlisted === true || m.genre === "adult" ? 1 : 0, support: supportOf(m.support), cover };
 }
 
 async function publish(req, env) {
@@ -208,7 +208,8 @@ async function upload(req, env, id) {
   return placed(now);
 }
 // where readers find it now
-const placed = (s) => ({ id: s.id, listed: s.status === "live" && s.listed > 0 && !s.unlisted, unlisted: !!s.unlisted, ...(s.status !== "live" && { hidden: true }) });
+const out = (s) => !!s.unlisted || s.genre === "adult"; // (one for adults never is in the list)
+const placed = (s) => ({ id: s.id, listed: s.status === "live" && s.listed > 0 && !out(s), unlisted: out(s), ...(s.status !== "live" && { hidden: true }) });
 
 // How a story is shown, changed with no upload: its files, its address and its app stay. New words or a new picture go back to
 // the owner's New as an update does (see upload); ticking Unlisted alone changes nothing they looked at.
@@ -260,7 +261,7 @@ async function admin(req, env) {
       (SELECT json_group_array(json_object('reason', reason, 'words', words, 'at', at)) FROM reports r WHERE r.id = s.id) AS reports
       FROM stories s LEFT JOIN keys k ON k.key = s.key WHERE ${LISTS[m.what]} AND changed < ? ORDER BY changed DESC LIMIT 100`).bind(Number.isSafeInteger(m.before) ? m.before : 9e15).all();
     const { n } = await env.DB.prepare("SELECT COALESCE(SUM(size), 0) AS n FROM stories").first();
-    return { stories: results.map((s) => ({ ...s, reports: JSON.parse(s.reports) })), used: n, most: ALL };
+    return { stories: results.map((s) => ({ ...s, unlisted: +out(s), reports: JSON.parse(s.reports) })), used: n, most: ALL };
   }
   const s = await story(env, String(m.id));
   if (!s || s.status === "deleted") refuse(404, "No such story.");
@@ -286,7 +287,7 @@ async function admin(req, env) {
 }
 
 // The stories in the list, the newest first, PAGE at a time: ?q= words that are all in a title or the tags, ?genre=, and
-// ?after= the last one of the page before. Those for adults are given only when that genre is asked for.
+// ?after= the last one of the page before. Those for adults are never in it.
 async function index(req, env, ctx) {
   const url = new URL(req.url), ask = (k) => url.searchParams.get(k) || "", words = [...new Set(plain(line(ask("q"), 100)).split(/[\s,#]+/).filter(Boolean))].slice(0, 10), genre = GENRES.includes(ask("genre")) ? ask("genre") : "";
   const [, changed, id] = /^(\d{1,15})~([A-Za-z0-9-]{1,80})$/.exec(ask("after")) || [], at = new URL("/api/stories", url);
@@ -294,8 +295,8 @@ async function index(req, env, ctx) {
   const head = { ...SAFE, "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=60" };
   const kept = await caches.default.match(at.href); if (kept) return new Response(kept.body, { headers: head }); // (what Cloudflare kept says four hours to the browser)
   if (at.search) await countAddress(req, env, "search", LIMITS.search);
-  const shown = "listed > 0 AND unlisted = 0 AND status = 'live'", first = !words.length && !genre && !id;
-  const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${shown} AND ${genre ? "genre = ?" : "genre <> 'adult'"}
+  const shown = "listed > 0 AND unlisted = 0 AND genre <> 'adult' AND status = 'live'", first = !words.length && !genre && !id;
+  const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${shown} ${genre ? "AND genre = ?" : ""}
     ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? "AND (changed, id) < (?, ?)" : ""} ORDER BY changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(genre ? [genre] : []), ...words, ...(id ? [+changed, id] : [])).all();
   const out = { stories: results.slice(0, PAGE) }, last = out.stories.at(-1); if (results.length > PAGE) out.after = `${last.changed}~${last.id}`;
   if (first) out.genres = (await env.DB.prepare(`SELECT DISTINCT genre FROM stories WHERE ${shown}`).all()).results.map((x) => x.genre); // (to choose from)

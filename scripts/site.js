@@ -86,14 +86,27 @@ toast = () => {}; tabTakes = () => {}; tabKeeps = () => true; notifyLines = () =
 history.pushState = () => { throw new Error("The editor keeps its own history."); };
 for (const k of Object.keys(prefs)) delete prefs[k]; Object.assign(prefs, { music: false, sound: false, lang: {}, delays: {} });
 const ID = "editor-preview"; G.only = true; G.tw = { id: ID, trial: false, quick: false, async beside() {}, keep() {}, foot: [] };
+// a plain Twee story, with no chat in it, plays in the player's own look. plain: what the last one was at
+let plain = null, origin = {}; loadSave = async () => (plain ? { player: plain } : null);
+const boots = bootTwee; bootTwee = async (d) => { await boots(d); if (plain) E.changeLanguage(d.w.lang, d.w); origin = d.w.origin || {}; };
+const tellPlain = () => {
+  const st = E.getPlayerData(), now = Date.now(), shown = st.seq.filter((n) => n.availableTime <= now), last = shown.length === st.seq.length ? st.cur : (shown.filter((n) => n.src).pop() || {}).src || "";
+  parent.heard({ at: origin[last] || last, vars: { ...st.vars }, chat: "" });
+};
+const draws = refresh; refresh = (o) => { draws(o); if (!CS.on && E && E.twee) tellPlain(); };
 const tell = () => { if (!CS.on) return; let vars = {}, at = ""; try { at = CS.st.at.here; vars = { ...CS.st.at.show().vars }; } catch (e) { /* the play has stopped */ } parent.heard({ at, vars, chat: CHATLOOK.at }); };
 const ran = csRun; csRun = () => { ran(); tell(); };
 window.looks = LOOKS;
 window.playStory = async (list, how) => {
   if (how.again) { chatStop(); mem.clear(); }
+  const was = CS.on, flat = !CHATS.sniff(list[0].name, await list[0].blob.text()); plain = flat && !how.again && !CS.on && E && E.twee ? E.getPlayerData() : null; clearTimeout(G.timer); if (!flat) E = null;
   prefs.sound = prefs.music = how.loud; if (how.loud) G.unlocked = true; prefs.night = how.night ? "on" : "off"; prefs.delays[ID] = !how.skip;
+  if (flat) {
+    await startGame(new Map(list.map((f, i) => { const name = i ? f.name.slice(6).toLowerCase() : authorTwee(f.name); return [name, { name, path: f.name, blob: f.blob }]; })), true); plain = null; // (Reset progress starts afresh)
+    E.setGameSpeed(how.skip ? "instant" : "normal"); E.retime(); refresh({ full: true }); return;
+  }
   try { await startChat(new Map(list.map((f) => ["cst/" + f.name, { name: "cst/" + f.name, path: "cst/" + f.name, blob: f.blob }])), true); } catch (e) { if (how.again) chatStop(); throw e; }
-  if (how.again && CHATLOOK.at == null && CS.chats.length) CHATLOOK.jump(CS.chats[0].id);
+  if ((how.again || !was) && CHATLOOK.at == null && CS.chats.length) CHATLOOK.jump(CS.chats[0].id);
   tell();
 };
 })();

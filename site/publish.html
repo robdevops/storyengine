@@ -25,12 +25,13 @@
 <a href="../write/">Write</a><a href="../stories/">Stories</a><a href="../#docs">Docs</a>
 </nav>
 <h1>Publish your story</h1>
-<p class="lead"><span>Add your story, press one button, and get a link to send. Whoever opens it can play the story right there, or download it for their own player. There is no account to make: a passkey or a key file says that the story is yours.</span></p>
+<p class="lead"><span>One button puts your story on the web, and you get a link to send. Whoever opens it can play the story right there, or download it for their own player. There is no account to make: a passkey or a key file says that the story is yours.</span></p>
 </header>
 
 <main>
 <section class="band">
 <noscript><p class="said bad">This page needs JavaScript.</p></noscript>
+<div id="fromEditor"></div>
 <div class="make">
 <ol class="steps">
 <li><h2 style="font-size:26px">Your story</h2>
@@ -42,16 +43,19 @@
 
 <li><h2 style="font-size:26px">Info</h2>
 <p class="soft">What readers see of your story. What is known already is filled in.</p>
+<p class="soft" id="before">Published here before? <button type="button" class="words" id="early">Open your key first</button> to change or update a story.</p>
 <label class="field" for="title">Title</label>
 <input type="text" id="title" maxlength="80" autocomplete="off">
 <label class="field" for="author">Your name, as readers see it. It can be made up.</label>
 <input type="text" id="author" maxlength="40" autocomplete="off">
+<div class="said bad" id="nameSaid" role="status"></div>
 <label class="field" for="about">What it is about, in a sentence or two</label>
 <textarea id="about" maxlength="300"></textarea>
 <label class="field" for="genre">Main genre</label>
 <select id="genre"><option value="">Choose one</option></select>
 <label class="field" for="tags">Tags, with commas between them: up to 10 words that readers can search for. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
+<div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
 <div class="icon"><img id="coverNow" alt="The picture"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a picture</label></span><span class="soft">Any square picture. It is optional: an update then keeps the one it has.</span></div>
 <details id="gifts" class="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
 <p class="soft">Shown on the story's page under <em>Support the author</em>. Anyone can see it. The money never passes through campfires.</p>
@@ -62,21 +66,23 @@
 </details>
 <div class="said bad" id="coverSaid" role="status"></div></li>
 
-<li><h2 style="font-size:26px">Your key</h2>
+<li id="stepKey"><h2 style="font-size:26px">Your key</h2>
+<p class="first" id="keyFirst" hidden></p>
 <p class="soft">It stands in for an account: only with it can a story be changed or deleted. One is enough for all your stories.</p>
 <div id="pass" hidden><div class="icon"><button type="button" id="passUse">Use my passkey</button><button type="button" class="plain" id="passNew">Make a passkey</button></div>
 <p class="soft" style="margin-top:12px">Your fingerprint, face or screen lock then opens your key, on every device that shares your passkeys. The library keeps the key locked: nobody there can open it.</p></div>
 <details id="byFile" class="gifts"><summary>Use a key file instead</summary>
 <div class="icon" style="margin-top:0"><button type="button" id="newKey" disabled>Make a key file</button><span><input type="file" id="key" accept=".txt,text/plain"><label for="key">I have a key file</label></span></div></details>
 <div class="said" id="keySaid" role="status"></div>
-<div class="pick" id="keyMore" style="justify-content:start;margin-top:12px" hidden><button type="button" class="plain" id="passAdd">Open it with a passkey from now on</button><a class="btn2" id="keySave" style="text-decoration:none">Save a key file</a></div>
+<div class="pick" id="keyMore" style="justify-content:start;margin-top:12px" hidden><a class="btn2" id="keySave" style="text-decoration:none">Save a key file</a></div>
 <fieldset id="which" hidden><legend class="soft">What are you publishing?</legend></fieldset>
 <div class="said" id="hasApp" role="status"></div></li>
 
-<li><h2 style="font-size:26px" id="last">Publish it</h2>
+<li id="stepOut"><h2 style="font-size:26px" id="last">Publish it</h2>
+<p class="first" id="outFirst" hidden></p>
 <p class="soft" id="editing" hidden>The story itself stays as it is, and so does its link.</p>
 <fieldset><legend hidden>Before you publish</legend>
-<div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it.</span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
+<div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
 <label class="way"><input type="checkbox" id="own"><span>I made this story, or have the right to publish all that is in it: words, pictures and sounds.</span></label>
 <label class="way"><input type="checkbox" id="rules"><span>It keeps to <a href="#what">the rules</a>.</span></label></fieldset>
 <p style="margin-top:18px"><button type="button" class="big" id="publish" disabled>Publish</button></p>
@@ -94,8 +100,8 @@
 <section class="band tint" id="what">
 <h2>The rules</h2>
 <div class="more">
-<div><h3>Your own work</h3><p>Publish only what you made or have the right to use. Nothing from a game, film, book or song that belongs to someone else.</p></div>
-<div><h3>Kind to people</h3><p>No hate, no threats, nothing sexual about anyone under 18, and nothing about a real person that they wouldn't want. Say what a dark story holds in what it is about. The main genre of a sexual or very violent one must be <em>Adult</em>: readers are asked their age first.</p></div>
+<div><h3>Your own work</h3><p>Publish only what you made or have the right to use. Nothing from a game, film, book or song that belongs to someone else. Fan fiction can borrow a world and its characters, but its words, pictures and sounds must be your own.</p></div>
+<div><h3>Kind to people</h3><p>No hate, no threats, nothing sexual about anyone under 18, and nothing about a real person that they wouldn't want. Say what a dark story holds in what it is about. The main genre of a sexual or very violent one must be <em>Adult</em>: it is always unlisted, and readers are asked their age first.</p></div>
 <div><h3>Anyone can play it</h3><p>Whoever has the link can play the story and save its files. A photo can hold the place where it was taken: leave out what should stay private.</p></div>
 <div><h3>Reports</h3><p>Every story has a <em>Report</em> button. A story that breaks these rules is taken down.</p></div>
 </div>
@@ -116,24 +122,31 @@
 <script>
 "use strict";
 const AT = "LIBRARY";
-const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "" }; // auto: the update that the page chose by itself; who: the name in the key // edit: only how a story that is out is shown
+const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "", byPass: false, early: false }; // auto: the update that the page chose by itself; who: the name in the key; byPass: a passkey opened it; early: the key is asked for before the info is filled in // edit: only how a story that is out is shown
 const target = () => (document.querySelector("[name=which]:checked") || { value: "" }).value;
+// a step stays off until the one before it is done, and says what that needs
+function step(id, note, needs) {
+  $(id).classList.toggle("off", !!needs); $(note).hidden = !needs; $(note).textContent = needs;
+  for (const e of $(id).children) if (e.tagName !== "H2" && e !== $(note)) e.inert = !!needs;
+}
 function ready() {
-  $("newKey").disabled = $("passNew").disabled = now.busy || !!now.key || !$("author").value.trim(); $("passUse").disabled = $("passAdd").disabled = now.busy;
-  $("newKey").title = $("passNew").title = now.key || $("author").value.trim() ? "" : "Say your name in Info first";
+  library.grown($);
+  const l = [["title", "the title"], ["author", "your name"], ["genre", "the main genre"]].filter(([id]) => !$(id).value.trim()).map((x) => x[1]), info = l.length ? `First fill in ${l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l.at(-1) : l[0]}, under Info.` : "";
+  $("before").hidden = !!now.key || now.early; step("stepKey", "keyFirst", now.key || now.early ? "" : info); step("stepOut", "outFirst", info || (now.key ? "" : "First open or make your key."));
+  for (const id of ["newKey", "passNew", "passUse"]) $(id).disabled = now.busy; $("newKey").hidden = !!now.key; $("passNew").hidden = !!now.key && now.byPass;
   for (const id of ["own", "rules"]) $(id).parentElement.hidden = now.edit;
   $("editing").hidden = !now.edit; $("last").textContent = now.edit ? "Save the changes" : "Publish it";
   $("publish").disabled = now.busy || !now.key || !$("author").value.trim() || !$("title").value.trim() || !$("genre").value || !now.edit && (!now.story || !$("own").checked || !$("rules").checked);
   $("publish").textContent = now.edit ? "Save" : target() ? "Publish the update" : "Publish";
 }
-const changed = () => { $("done").hidden = true; say("made", ""); ready(); };
+const changed = () => { if ($("author").value.trim()) say("nameSaid", ""); $("done").hidden = true; say("made", ""); ready(); };
 
 /* the info: what is known of it fills the fields that nobody has typed in */
 const FIELDS = ["title", "about", "author", "genre", "tags", "unlisted", "support", "supportLabel"], typed = new Set();
 const HOLD = (id) => ($(id).type === "checkbox" ? "checked" : "value");
-// all: over what was typed too
+// all: over what was typed too. (Of Unlisted, its author's own tick is kept, not the one a story for adults has)
 function fillInfo(put, all = false) {
-  const was = FIELDS.filter((id) => !all && typed.has(id)).map((id) => [id, $(id)[HOLD(id)]]); put(); if (all) typed.clear();
+  const was = FIELDS.filter((id) => !all && typed.has(id)).map((id) => [id, id === "unlisted" && $(id).disabled ? !!$(id).dataset.was : $(id)[HOLD(id)]]); put(); if (all) typed.clear();
   for (const [id, v] of was) $(id)[HOLD(id)] = v;
 }
 // from the story's files, and from the editor. now.known: {title, author, about, genre, tags, unlisted, support}
@@ -176,22 +189,30 @@ async function remove(s) {
 // a key that was opened: what is published with it, and what else can be done with the key. pass: by a passkey
 async function opened(text, words, pass) {
   const k = apkbuild.readKey(text); now.key = text; now.who = k.name; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
-  say("keySaid", words || `This is the key of ${k.name}.`); $("passAdd").hidden = pass || !passkey.can;
-  save($("keySave"), text, "text/plain", (fileName(k.name) || "my") + "-campfires-key.txt"); $("keySave").hidden = !pass; $("keyMore").hidden = $("passAdd").hidden && !pass; $("byFile").open = false;
+  now.byPass = !!pass; say("keySaid", words || `This is the key of ${k.name}.`);
+  save($("keySave"), text, "text/plain", (fileName(k.name) || "my") + "-campfires-key.txt"); $("keyMore").hidden = !pass; $("byFile").open = false;
 }
 const SAFE = "Save a key file too, and keep it somewhere private: it opens your key if you ever lose the passkey.";
+// a new key has the author's name in it. Without one, the page says so and goes to the field
+function named() {
+  const name = $("author").value.trim(); say("nameSaid", name ? "" : "Your key needs a name. Type one here, then press the button again.", [], true); if (!name) { $("author").focus(); }
+  return name;
+}
 // what a press of one of the passkey's buttons does
 const press = (id, run) => $(id).addEventListener("click", async () => {
   now.busy = true; ready(); say("keySaid", "");
   try { await run(); } catch (e) { say("keySaid", e.message || String(e), [], true); $("byFile").open = !now.key; }
   now.busy = false; changed();
 });
+$("early").addEventListener("click", () => { now.early = true; ready(); $("stepKey").scrollIntoView({ block: "center" }); (passkey.can ? $("passUse") : $("key")).focus({ preventScroll: true }); });
 press("passUse", async () => { const text = await passkey.use(AT); await opened(text, "", true); await mine(); });
-press("passNew", async () => { const name = $("author").value.trim(); await opened(await passkey.make(AT, name, () => apkbuild.makeKey(name)), "Your passkey is made, and your key is locked with it. " + SAFE, true); });
-press("passAdd", async () => { const k = apkbuild.readKey(now.key); await passkey.make(AT, k.name, now.key); await opened(now.key, `Your passkey opens the key of ${k.name} from now on, and the key file still does. Keep that somewhere private.`, true); $("keyMore").hidden = true; });
+press("passNew", async () => {
+  if (now.key) { const k = apkbuild.readKey(now.key); await passkey.make(AT, k.name, now.key); await opened(now.key, `Your passkey opens the key of ${k.name} from now on, and the key file still does. Keep that somewhere private.`, true); return; }
+  const name = named(); if (name) await opened(await passkey.make(AT, name, () => apkbuild.makeKey(name)), "Your passkey is made, and your key is locked with it. " + SAFE, true);
+});
 $("pass").hidden = !passkey.can; if (!passkey.can) $("byFile").replaceWith(...[...$("byFile").children].slice(1));
 $("newKey").addEventListener("click", async () => {
-  const name = $("author").value.trim(); now.busy = true; ready();
+  const name = named(); if (!name) return; now.busy = true; ready();
   try {
     now.key = await apkbuild.makeKey(name);
     const a = document.createElement("a"); save(a, now.key, "text/plain", (fileName(name) || "my") + "-campfires-key.txt"); document.body.append(a); a.click(); a.remove();
@@ -221,7 +242,7 @@ $("cover").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   say("coverSaid", ""); try { await setCover(f, true); } catch (x) { say("coverSaid", `${f.name} isn't a picture this browser can read.`, [], true); }
 });
-library.fillGenres($("genre"));
+library.fillGenres($("genre")); library.tagHelp($);
 for (const id of ["title", "about", "author", "genre", "tags", "unlisted", "support", "supportLabel", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
 
 const setStory = takeStory(() => { now.story = null; now.edit = false; appNote(); changed(); }, async (s) => {

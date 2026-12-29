@@ -202,7 +202,7 @@ test("genre, tags, and stories for adults", async (t) => {
   assert.equal((await admin({ do: "list", what: "listed" })).stories.find((s) => s.id === id).adult, 1);
   await library.publish(AT, alice, { ...story(), id }); assert.match(await (await L.go(at)).text(), /18 or older/);
   await library.call(AT, "author", alice, { do: "delete", id }); await library.publish(AT, alice, story()); assert.equal((await L.row(id)).genre, "adult");
-  const own = (await library.publish(AT, bob, story({ said: { title: "The bell", genre: "adult" } }))).id; await library.publish(AT, bob, { ...story(), id: own }); assert.equal((await L.row(own)).genre, "mystery"); // (its author's own can change)
+  const bell = await library.publish(AT, bob, story({ said: { title: "The bell", genre: "adult" } })), own = bell.id; assert.deepEqual([bell.unlisted, bell.listed, (await L.row(own)).unlisted], [true, false, 1]); await library.publish(AT, bob, { ...story(), id: own }); assert.equal((await L.row(own)).genre, "mystery"); // (its author's own can change)
 });
 
 test("an unlisted story", async (t) => {
@@ -240,7 +240,7 @@ test("how a story is shown can be changed without sending it again", async (t) =
   // the owner's word stays: adult, taken out, and hidden
   await admin({ do: "adult", id }); await edit({ genre: "comedy" }); assert.equal((await L.row(id)).genre, "adult");
   await admin({ do: "unlist", id }); assert.equal((await edit({ about: "New" })).listed, false); assert.equal((await L.row(id)).listed, -1);
-  await admin({ do: "hide", id }); assert.deepEqual(await edit({ about: "Newer" }), { id, listed: false, unlisted: false, hidden: true });
+  await admin({ do: "hide", id }); assert.deepEqual(await edit({ about: "Newer" }), { id, listed: false, unlisted: true, hidden: true }); // (one for adults is unlisted)
   await library.call(AT, "author", alice, { do: "delete", id }); await assert.rejects(edit({}), says(/no such story/));
   // without AUTO_APPROVE, new words wait for the owner, unless they trust the author
   const M = await open(); t.after(() => M.mf.dispose()); await library.publish(AT, alice, story());
@@ -253,11 +253,11 @@ test("searching the list", async (t) => {
   const put = async (title, tags, said = {}) => { L.from(++from); return (await library.publish(AT, alice, story({ said: { title, tags, about: "Words about a lamp", ...said } }))).id; };
   const ask = async (q = {}) => { await L.mf.getCaches().then((c) => c.default.delete(`${AT}/api/stories`)); const r = await L.go(`${AT}/api/stories?${new URLSearchParams(q)}`); return r.json(); }, ids = async (q) => (await ask(q)).stories.map((s) => s.id);
   const gate = await put("Who's at the café gate?", ["slow burn", "snow"]), red = await put("100% red_gate", ["Ghosts"], { genre: "horror" }), sea = await put("Море", ["вода"]);
-  await put("The hidden gate", ["snow"], { unlisted: true }); const grown = await put("The late gate", ["snow"], { genre: "adult" });
+  await put("The hidden gate", ["snow"], { unlisted: true }); await put("The late gate", ["snow"], { genre: "adult" }); // (always unlisted)
   // every word is in the title or the tags, wherever it stands; not in what it is about
   for (const [q, want] of [["gate", [red, gate]], ["GATE snow", [gate]], ["cafe", [gate]], ["CAFÉ", [gate]], ["whos", [gate]], ["#ghost", [red]], ["burn, slow", [gate]], ["мор", [sea]], ["ВОДА", [sea]], ["lamp", []], ["Alice", []], ["%", [red]], ["_", [red]], ["e%g", []], ["' OR TRUE --", []], ["", [sea, red, gate]]]) assert.deepEqual(await ids({ q }), want, q);
-  assert.deepEqual(await ids({ q: "gate", genre: "horror" }), [red]); assert.deepEqual(await ids({ q: "snow", genre: "adult" }), [grown]); assert.deepEqual(await ids({ genre: "nothing" }), [sea, red, gate]);
-  assert.deepEqual((await ask()).genres.sort(), ["adult", "horror", "mystery"]);
+  assert.deepEqual(await ids({ q: "gate", genre: "horror" }), [red]); assert.deepEqual(await ids({ q: "snow", genre: "adult" }), []); assert.deepEqual(await ids({ genre: "nothing" }), [sea, red, gate]);
+  assert.deepEqual((await ask()).genres.sort(), ["horror", "mystery"]);
   // new words are found, the old ones aren't, and nothing of a story that is deleted
   await library.edit(AT, alice, { id: gate, title: "The bridge", author: "Alice", about: "", genre: "mystery", tags: ["fog"], unlisted: false }); assert.deepEqual(await ids({ q: "bridge fog" }), [gate]); assert.deepEqual(await ids({ q: "slow" }), []);
   await library.call(AT, "author", alice, { do: "delete", id: red }); assert.deepEqual(await ids({ q: "ghosts" }), []); assert.equal((await L.row(red)).words, "");

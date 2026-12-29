@@ -45,20 +45,19 @@
 <p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
 <p>MIT licence. The font is <a href="../figtree-license.txt">Figtree</a>.</p>
 </footer>
-<dialog id="ask"><p id="askText"></p><div class="pick" id="askButtons"></div></dialog>
 <script src="../library.js"></script>
 <script>
 "use strict";
 const AT = "LIBRARY", said = document.getElementById("said"), el = (tag, text, name) => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
 const names = new Intl.DisplayNames(["en"], { type: "language" }), language = (l) => { try { return names.of(l); } catch (e) { return l; } };
-const q = document.getElementById("q"), genre = document.getElementById("genre"), list = document.getElementById("list"), ask = document.getElementById("ask"), more = document.getElementById("more");
-let adult = false, was = "", after = "", turn = 0, wait = 0;
+const q = document.getElementById("q"), genre = document.getElementById("genre"), list = document.getElementById("list"), more = document.getElementById("more");
+let after = "", turn = 0, wait = 0;
 function item(s) {
   const li = el("li"), a = el("a"), words = el("div"); a.href = `${AT}/${s.id}/`; let pic;
   if (s.cover) { pic = el("img"); pic.src = `${AT}/${s.id}/cover?${s.changed}`; pic.alt = ""; pic.loading = "lazy"; } else { pic = el("i"); pic.append(document.querySelector("nav svg").cloneNode(true)); }
   const langs = s.langs ? s.langs.split(" ").map(language).join(", ") : "", tags = s.tags ? s.tags.split(",") : [];
   words.append(el("h2", s.title), el("p", [library.name(s.genre), s.author, langs].filter(Boolean).join(" · "), "soft")); if (s.about) words.append(el("p", s.about, "about")); a.append(pic, words); li.append(a);
-  if (tags.length) { const row = el("div", "", "tags"); for (const t of tags) { const b = el("button", t); b.type = "button"; b.setAttribute("aria-label", `Stories tagged ${t}`); b.addEventListener("click", () => { q.value = t; genre.value = genre.value === "adult" ? "adult" : ""; pick(); scrollTo(0, 0); }); row.append(b); } li.append(row); }
+  if (tags.length) { const row = el("div", "", "tags"); for (const t of tags) { const b = el("button", t); b.type = "button"; b.setAttribute("aria-label", `Stories tagged ${t}`); b.addEventListener("click", () => { q.value = t; genre.value = ""; show(); scrollTo(0, 0); }); row.append(b); } li.append(row); }
   return li;
 }
 // the library does the searching. next: the stories after those that are here
@@ -74,24 +73,16 @@ async function show(next = false) {
     if (next && some.length) some[0].querySelector("a").focus();
   } catch (e) { if (mine === turn) { said.textContent = e instanceof SyntaxError || e instanceof TypeError || !e.message ? "The stories can't be loaded right now. Wait a little and reload the page." : e.message; said.classList.add("bad"); } }
 }
-// Stories for adults are shown only when that genre is chosen
-function pick() {
-  if (genre.value !== "adult" || adult) { was = genre.value; show(); return; }
-  document.getElementById("askText").textContent = "Stories for adults can be sexual or very violent. Are you 18 or older?";
-  const yes = el("button", "I am 18 or older"), no = el("button", "Go back"); ask.returnValue = "";
-  no.addEventListener("click", () => ask.close("")); yes.addEventListener("click", () => ask.close("yes")); document.getElementById("askButtons").replaceChildren(no, yes);
-  ask.onclose = () => { adult = ask.returnValue === "yes"; if (!adult) genre.value = was; pick(); }; ask.showModal();
-}
-q.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(pick, 250); }); genre.addEventListener("change", pick); more.addEventListener("click", () => show(true));
-document.getElementById("find").addEventListener("submit", (e) => { e.preventDefault(); pick(); q.blur(); });
+q.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(show, 250); }); genre.addEventListener("change", () => show()); more.addEventListener("click", () => show(true));
+document.getElementById("find").addEventListener("submit", (e) => { e.preventDefault(); show(); q.blur(); });
 (async () => {
   const asked = new URLSearchParams(location.search); q.value = asked.get("q") || "";
   try {
     const { genres } = await (await fetch(AT + "/api/stories")).json();
-    for (const g of library.GENRES) if (genres.includes(g)) genre.append(new Option(g === "adult" ? "Adult (18+)" : library.name(g), g));
+    for (const g of library.GENRES) if (genres.includes(g)) genre.append(new Option(library.name(g), g));
     genre.hidden = !genres.length; if (genres.includes(asked.get("genre"))) genre.value = asked.get("genre");
   } catch (e) { /* (what comes next says so) */ }
-  pick();
+  show();
 })();
 </script>
 </body>
