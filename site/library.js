@@ -1,4 +1,4 @@
-/* Talks to the stories library (library/worker.js) with an author's key file. The key stays in the browser: only its
+/* Talks to the stories library (library/worker.js) with an author's key, which a passkey opens. The key stays in the browser: only its
    public half and signatures are sent. Needs apk.js. */
 "use strict";
 if (typeof $t === "undefined") require("./apk.js"); // (in Node: it says them in English)
@@ -19,10 +19,11 @@ const library = (() => {
     if (!r.ok) throw Object.assign(new Error(x.error ? $t(x.text || x.error, x.fill) : $t("The stories library had a problem. Wait a little and repeat it.")), { status: r.status });
     return x;
   }
-  // at: the library's address; path: "publish", "author" or "admin"; m: what is signed; more: what goes beside it; next: a second key, which signs it too
+  // at: the library's address; path: "publish", "author" or "admin"; m: what is signed; more: what goes beside it; next: a second key, which signs it too.
+  // The library wants to know the passkey that opened the key as well (by): a copy of the key alone changes nothing
   async function call(at, path, keyFile, m, more = {}, next = "") {
     if (m.do === "delete") forget(m.id);
-    const key = await apkbuild.signer(keyFile), text = JSON.stringify({ ...m, to: new URL(at).host, at: Date.now() });
+    const key = await apkbuild.signer(keyFile), by = typeof passkey === "undefined" ? "" : passkey.by(keyFile), text = JSON.stringify({ ...(by && { by }), ...m, to: new URL(at).host, at: Date.now() });
     if (next) { const k = await apkbuild.signer(next); more = { ...more, next: base(k.spki), nextSign: base(await k.sign(enc.encode(text))) }; }
     return send(`${at}/api/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...more, m: text, key: base(key.spki), sign: base(await key.sign(enc.encode(text))) }) });
   }

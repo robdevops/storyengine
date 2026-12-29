@@ -27,8 +27,7 @@ andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
 - Deine Geschichten werden beim Tippen in deinem Browser gespeichert, und sonst nirgends,
   bis du sie veröffentlichst. *Projekt exportieren (zip)* im Menü speichert eine als
   Datei, mit Bildern und Tönen; *Importieren* öffnet sie auf einem anderen Computer.
-- *Veröffentlichte Geschichte öffnen* holt eine deiner Geschichten mit deinem Passkey oder
-  deiner Schlüsseldatei aus der Bibliothek. So machst du auf einem anderen Computer weiter
+- *Veröffentlichte Geschichte öffnen* holt eine deiner Geschichten mit deinem Passkey aus der Bibliothek. So machst du auf einem anderen Computer weiter
   oder wenn die Daten des Browsers weg sind. Veröffentlichst du sie wieder, behält sie
   ihren Link. Hast du auf einem anderen Computer eine neuere Version veröffentlicht,
   öffnet sich diese. Gibt es in diesem Browser dazu unveröffentlichte Änderungen, wählst

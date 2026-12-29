@@ -36,39 +36,36 @@ App campfire engine auf Android oder einen Chatbot herunterladen. Hast du
 [eine Android-App](#make-it-an-android-app) daraus gemacht und auch veröffentlicht, gibt es
 sie dort ebenfalls.
 
-An deinem Schlüssel erkennt die Seite, dass die Geschichte dir gehört: Zum Aktualisieren
-oder Löschen fragt sie danach. Mit einem Passkey öffnest du ihn per Fingerabdruck, Gesicht
-oder Displaysperre, auf allen Geräten, die deine Passkeys teilen (etwa über iCloud oder dein
-Google-Konto). Die Bibliothek bewahrt den Schlüssel verschlossen auf und kann ihn nicht
-öffnen. Eine Schlüsseldatei ist derselbe Schlüssel als Datei: Bewahre sie an einem sicheren,
-privaten Ort auf. Du hast schon eine Schlüsseldatei? Wähle sie aus und klick auf *Passkey
-erstellen*: Ab dann öffnet er den Schlüssel. Zu einem neuen Schlüssel verlangt die Seite
-auch einen Rückweg, falls du den Passkey verlierst: Speichere seine Datei oder füg ein
-zweites Gerät hinzu. Eins davon genügt, beides ist sicherer.
+An deinem Passkey erkennt die Seite, dass eine Geschichte dir gehört: Zum Aktualisieren
+oder Löschen fragt sie danach. Du nutzt ihn per Fingerabdruck, Gesicht oder
+Displaysperre, auf allen Geräten, die deine Passkeys teilen (etwa über iCloud oder dein
+Google-Konto). Bevor du veröffentlichst, verlangt die Seite zwei Passkeys oder einen,
+der so geteilt wird, damit dich ein verlorenes Gerät nicht aussperrt. Verlierst du alle,
+bleiben deine Geschichten online, lassen sich aber weder ändern noch löschen. Füg also
+jedes Gerät hinzu, das du hast.
 
-Dein anderes Gerät teilt deine Passkeys nicht, etwa ein iPad und ein Android-Handy? Öffne
-den Schlüssel auf dem ersten und klick auf *Weiteres Gerät hinzufügen*: Es erscheinen ein
-QR-Code und ein Link, die einmal funktionieren, 10 Minuten lang. Öffne Code oder Link auf
-dem anderen Gerät, und es erstellt seinen eigenen Passkey. Ein
-Computer muss nichts scannen: Klick dort auf *Meinen Passkey verwenden*, und der Browser
-zeigt einen Code für dein Handy, bei beiden mit eingeschaltetem Bluetooth. Klick danach auf
-*Passkey erstellen*. Oder kopier den Link und schick ihn dir selbst. Wer ihn öffnet, bekommt
-deinen Schlüssel: Nutze ihn nur für deine eigenen Geräte. *Deine Passkeys* listet alle auf,
-und dort entfernst du einen, etwa den eines verlorenen Geräts. Das reicht nicht, wenn auf dem
-Gerät eine Schlüsseldatei liegt oder du dort aus dem Editor veröffentlicht oder eine
-veröffentlichte Geschichte darin geöffnet hast: Der Browser dort behält den Schlüssel.
+Dein anderes Gerät teilt deine Passkeys nicht, etwa ein iPad und ein Android-Handy?
+Klick auf dem ersten auf *Meinen Passkey verwenden* und dann auf *Weiteres Gerät
+hinzufügen*: Es erscheinen ein QR-Code und ein Link, die 10 Minuten lang und nur einmal
+funktionieren. Öffne eins davon auf dem anderen Gerät, und es erstellt seinen eigenen
+Passkey. Ein Computer muss nichts scannen: Klick dort auf *Meinen Passkey verwenden*,
+und der Browser zeigt einen Code für dein Handy, mit Bluetooth an beiden Geräten. Klick
+danach auf *Passkey erstellen*. Oder kopier den Link und schick ihn dir selbst. Wer ihn
+öffnet, kann deine Geschichten ändern: Nutze ihn nur für deine eigenen Geräte. *Deine
+Passkeys* listet alle auf, mit einem Knopf zum Entfernen, etwa für ein verlorenes Gerät:
+Ab dann ändert es nichts mehr. Jeder deiner Passkeys kann die anderen entfernen, also
+halte deine Geräte gesperrt.
 
-Könnte jemand anderes deinen Schlüssel haben? Unter *Meinen Schlüssel ersetzen* bekommst du
-einen neuen, der deine Geschichten samt Links übernimmt. Der alte Schlüssel, seine Dateien
-und alle Passkeys außer dem dabei verwendeten werden damit ungültig: Speichere also die neue
-Datei und füg deine anderen Geräte wieder hinzu. Eine Kopie des Schlüssels reicht nicht, um
-ihn zu ersetzen oder deine Passkeys zu entfernen, also kann dich kein Dieb aussperren: Deine
-älteren Passkeys stehen immer über einem, der nur mit der Schlüsseldatei hinzugefügt wurde,
-egal wie spät du es bemerkst. Die Seite weist dich auf so einen Passkey hin. Wenn du das
-warst, klick auf *Das war ich*. Andernfalls entferne ihn und ersetz dann deinen Schlüssel.
-Verlierst du alle Passkeys, öffne den Schlüssel mit seiner Datei und erstell einen neuen
-Passkey: Veröffentlichen kannst du sofort wieder, aber weder den Schlüssel ersetzen noch die
-verlorenen Passkeys entfernen. Die Schlüssel deiner Android-Apps bleiben gleich.
+Hinter deinen Passkeys steht dein Veröffentlichungsschlüssel. Die Bibliothek bewahrt ihn
+verschlossen auf und kann ihn nicht öffnen. *Meine Schlüssel speichern* gibt ihn dir als
+Datei, dazu die Schlüssel deiner Android-Apps, die du mit deinem Passkey aufbewahrst, um
+sie mit anderen Werkzeugen zu nutzen. Der Veröffentlichungsschlüssel allein ändert in
+der Bibliothek nichts, denn sie verlangt auch einen Passkey. Für das Update einer App
+reicht dagegen ihr Schlüssel, also halte die Dateien privat. Falls jemand anderes deinen
+Veröffentlichungsschlüssel haben könnte, bekommst du unter *Meinen Schlüssel ersetzen*
+einen neuen, der deine Geschichten samt Links übernimmt. Alle Passkeys außer dem dabei
+verwendeten werden ungültig: Füg deine anderen Geräte also wieder hinzu. Die Schlüssel
+deiner Android-Apps bleiben gleich.
 
 Ein Update behält den Link, auch unter
 neuem Titel. Die Geschichte steht außerdem unter
@@ -77,18 +74,17 @@ findet sie nur, wer den Link hat. Eine Geschichte mit dem Hauptgenre *Ab 18* ist
 gelistet.
 
 Um Titel, Schlagwörter, *Nicht gelistet* oder andere Angaben zur Geschichte zu ändern,
-öffne auf derselben Seite deinen Schlüssel und
-klick neben der Geschichte auf *Angaben bearbeiten*. Ihre Dateien und ihr Link bleiben, wie
-sie sind.
+klick auf derselben Seite auf *Meinen Passkey verwenden* und dann neben der Geschichte
+auf *Angaben bearbeiten*. Ihre Dateien und ihr Link bleiben, wie sie sind.
 
-*Ältere Versionen* neben einer Geschichte bringt sie auf einen früheren Stand zurück, etwa
-nach einem Fehler oder wenn jemand sie mit deinem gestohlenen Schlüssel geändert hat. Die
-Bibliothek behält eine Version pro Tag für 7 Tage, eine pro Woche für vier Wochen, eine pro
-Monat für ein Jahr und eine pro Jahr für drei Jahre: immer die, die am längsten online war.
-Mindestens drei bleiben, egal wie alt sie sind. Nur wenn die Bibliothek voll ist, machen
-ältere Versionen neuen Geschichten Platz. Behalte also auch selbst eine Kopie. Eine
-gelöschte Geschichte lässt sich 90 Tage lang zurückholen. Zum Zurückholen und zum
-endgültigen Löschen älterer Versionen brauchst du deinen Passkey.
+*Ältere Versionen* neben einer Geschichte bringt sie auf einen früheren Stand zurück,
+etwa nach einem Fehler oder wenn jemand sie auf einem deiner Geräte geändert hat. Die
+Bibliothek behält eine Version pro Tag für 7 Tage, eine pro Woche für vier Wochen, eine
+pro Monat für ein Jahr und eine pro Jahr für drei Jahre: immer die, die am längsten
+online war. Mindestens drei bleiben, egal wie alt sie sind. Nur wenn die Bibliothek voll
+ist, machen ältere Versionen neuen Geschichten Platz. Behalte also auch selbst eine
+Kopie. Eine gelöschte Geschichte lässt sich 90 Tage lang zurückholen. Zum Zurückholen
+und zum endgültigen Löschen älterer Versionen brauchst du deinen Passkey.
 
 Unter *Spenden annehmen* ist Platz für einen Link (etwa zu deiner Seite auf einer
 Spendenplattform) oder die Adresse einer Wallet, mit einer Beschriftung, die sagt, was es
@@ -126,12 +122,13 @@ daneben.
 darauf. Gib der App einen Namen und ein Symbol und lade sie herunter. Das alles passiert in
 deinem Browser: Die Geschichte wird nicht hochgeladen.
 
-Ist die App fertig, fragt die App-Seite, ob du die Geschichte auch im Web veröffentlichen
-willst. Das ist freiwillig. Du bekommst [einen Link](#publish-it-on-campfiresink), unter dem
-alle die Geschichte spielen oder diese App laden können. Hast du schon Geschichten
-veröffentlicht? Verwende dort ihren Passkey oder ihre Schlüsseldatei, dann kommt die App zum
-bisherigen Link der Geschichte dazu. Erstell danach jedes Update auf der App-Seite: Eins von
-der Seite „Veröffentlichen“ enthält keine App, und unter dem Link fehlt sie danach.
+Ist die App fertig, fragt die App-Seite, ob du die Geschichte auch im Web
+veröffentlichen willst. Das ist freiwillig. Du bekommst [einen
+Link](#publish-it-on-campfiresink), unter dem alle die Geschichte spielen oder diese App
+laden können. Hast du schon Geschichten veröffentlicht? Verwende dort deinen Passkey,
+dann kommt die App zum bisherigen Link der Geschichte dazu. Erstell danach jedes Update
+auf der App-Seite: Eins von der Seite „Veröffentlichen“ enthält keine App, und unter dem
+Link fehlt sie danach.
 
 Zu einer neuen App bekommst du eine Schlüsseldatei. Bewahre sie an einem sicheren, privaten
 Ort auf: Für ein Update fragt die App-Seite danach, und es gibt keine andere Kopie. Oder

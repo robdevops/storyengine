@@ -35,38 +35,36 @@ Quien abra el enlace puede leer la historia ahí mismo, o descargarla como `.zip
 campfire engine de Android o un bot de chat. Si creaste [una app de
 Android](#make-it-an-android-app) de ella y también la publicaste, puede obtener la app ahí.
 
-Con tu clave, la página sabe que la historia es tuya: la pide para actualizarla o quitarla.
-Con una llave de acceso la abres con tu huella, tu rostro o el bloqueo de pantalla, en todos
-los dispositivos que comparten tus llaves de acceso (por iCloud o tu cuenta de Google, por
-ejemplo). La biblioteca guarda la clave cifrada y no puede abrirla. Un archivo de clave es
-la misma clave como archivo: guárdalo bien y en privado. ¿Ya tienes uno? Elígelo y presiona
-*Crear una llave de acceso*: desde entonces la llave abre esa clave. Al crear tu clave, la
-página también te pide una forma de volver por si pierdes esa llave de acceso: guarda su
-archivo o agrega un segundo dispositivo. Con uno basta; con los dos es más seguro.
+Con tu llave de acceso, la página sabe que una historia es tuya: la pide para
+actualizarla o quitarla. La usas con tu huella, tu rostro o el bloqueo de pantalla, en
+todos los dispositivos que comparten tus llaves de acceso (por iCloud o tu cuenta de
+Google). Antes de publicar, la página pide dos llaves de acceso, o una que se comparta
+así, para que perder un dispositivo no te deje fuera. Si las pierdes todas, tus
+historias siguen en línea, pero ya no podrás cambiarlas ni quitarlas. Así que agrega
+todos tus dispositivos.
 
-¿Tu otro dispositivo no comparte tus llaves de acceso, como un iPad y un teléfono Android?
-Abre la clave en el primero y presiona *Agregar otro dispositivo*: aparecen un código QR y
-un enlace que funcionan una sola vez, durante 10 minutos. Abre cualquiera de los dos en el
-otro dispositivo y este crea su propia llave de acceso. Una
-computadora no tiene que escanear nada: presiona ahí *Usar mi llave de acceso* y el navegador
-muestra un código para tu teléfono, con el Bluetooth activado en ambos. Después presiona
-*Crear una llave de acceso*. O copia el enlace y envíatelo. Quien lo abra obtiene tu clave:
-úsalo solo para tus dispositivos. *Tus llaves de acceso* las muestra todas, y ahí puedes
-quitar una, como la de un dispositivo perdido. Eso no basta si el dispositivo tiene
-un archivo de clave, o si publicaste desde su editor o abriste en él una historia publicada:
-su navegador conserva la clave.
+¿Tu otro dispositivo no comparte tus llaves de acceso, como un iPad y un teléfono
+Android? Presiona *Usar mi llave de acceso* en el primero y luego *Agregar otro
+dispositivo*: aparecen un código QR y un enlace, que funcionan una sola vez, durante 10
+minutos. Abre cualquiera de los dos en el otro dispositivo y este crea su propia llave
+de acceso. Una computadora no tiene que escanear nada: presiona ahí *Usar mi llave de
+acceso* y el navegador muestra un código para tu teléfono, con Bluetooth activado en
+ambos. Luego presiona *Crear una llave de acceso*. O copia el enlace y envíatelo. Quien
+lo abra podrá cambiar tus historias: úsalo solo para tus dispositivos. *Tus llaves de
+acceso* las muestra todas, y ahí puedes quitar cualquiera, como la de un dispositivo
+perdido: desde entonces no podrá cambiar nada. Cualquiera de tus llaves de acceso puede
+quitar las demás, así que mantén bloqueados tus dispositivos.
 
-¿Alguien más podría tener tu clave? En *Reemplazar mi clave* obtienes una nueva, que se hace
-cargo de tus historias con sus enlaces. La clave anterior, sus archivos y todas las llaves
-de acceso menos la que uses para esto dejan de funcionar: guarda el archivo nuevo y vuelve a
-agregar tus otros dispositivos. Una copia de la clave no basta para reemplazarla ni para
-quitar tus llaves de acceso, así que ningún ladrón puede dejarte fuera: tus llaves de acceso
-más antiguas siempre están por encima de una que se agregó solo con el archivo de la clave,
-por mucho que tardes en darte cuenta. La página te avisa si hay una así. Si fuiste tú,
-presiona *Fui yo*. Si no, quítala y luego reemplaza tu clave. Si pierdes todas tus llaves de
-acceso, abre tu clave con su archivo y crea una llave de acceso nueva: podrás publicar de
-nuevo enseguida, pero no reemplazar la clave ni quitar las llaves de acceso perdidas. Las
-claves de tus apps de Android no cambian.
+Detrás de tus llaves de acceso está tu clave de publicación. La biblioteca la guarda
+cifrada y no puede abrirla. *Guardar mis claves* te la da como archivo, junto con las
+claves de tus apps de Android que guardas con tu llave de acceso, para usarlas con otras
+herramientas. La clave de publicación sola no cambia nada en la biblioteca, que también
+pide una llave de acceso. En cambio, para actualizar una app basta con su clave, así que
+guarda los archivos en privado. Si alguien más pudiera tener tu clave de publicación, en
+*Reemplazar mi clave* obtienes una nueva, que se hace cargo de tus historias con sus
+enlaces. Todas las llaves de acceso dejan de funcionar, salvo la que uses para eso, así
+que vuelve a agregar tus otros dispositivos. Las claves de tus apps de Android no
+cambian.
 
 Una actualización conserva el enlace,
 incluso con un título nuevo. La historia también aparece en
@@ -75,17 +73,18 @@ solo la encuentra quien tiene el enlace. Una historia cuyo género principal es 
 adultos* nunca aparece en la lista.
 
 Para cambiar el título, las etiquetas, *No listada* o cualquier otro detalle de cómo se
-muestra la historia, abre tu clave en la misma página y
-presiona *Editar detalles* junto a la historia. Sus archivos y su enlace quedan igual.
+muestra la historia, presiona *Usar mi llave de acceso* en la misma página y luego
+*Editar detalles* junto a la historia. Sus archivos y su enlace quedan igual.
 
-*Versiones anteriores*, junto a una historia, la devuelve a como estaba, quizá tras un error
-o si alguien la cambió con tu clave robada. La biblioteca guarda una versión por día durante
-7 días, una por semana durante cuatro semanas, una por mes durante un año y una por año
-durante tres años: siempre la que estuvo más tiempo en línea. Al menos tres se conservan,
-por antiguas que sean. Solo si la biblioteca se llena, las versiones anteriores dejan sitio
-a historias nuevas, así que guarda también tu propia copia. Una historia eliminada se puede
-recuperar durante 90 días. Para recuperar una versión, o para eliminar definitivamente las
-anteriores, necesitas tu llave de acceso.
+*Versiones anteriores*, junto a una historia, la devuelve a como estaba, quizá tras un
+error o si alguien la cambió en uno de tus dispositivos. La biblioteca guarda una
+versión por día durante 7 días, una por semana durante cuatro semanas, una por mes
+durante un año y una por año durante tres años: siempre la que estuvo más tiempo en
+línea. Al menos tres se conservan, por antiguas que sean. Solo si la biblioteca se
+llena, las versiones anteriores dejan sitio a historias nuevas, así que guarda también
+tu propia copia. Una historia eliminada se puede recuperar durante 90 días. Para
+recuperar una versión, o para eliminar definitivamente las anteriores, necesitas tu
+llave de acceso.
 
 En *Aceptar donaciones* hay lugar para un enlace (tu perfil en un sitio de donaciones, por
 ejemplo) o la dirección de tu billetera, y una etiqueta que dice qué es. La página de la
@@ -122,12 +121,12 @@ Abre el [creador de apps](https://campfires.ink/es/app/) y suelta ahí la carpet
 historia. Dale a la app un nombre y un ícono, y descárgala. Todo ocurre en tu navegador: la
 historia no se sube.
 
-Cuando la app está lista, el creador pregunta si también quieres publicar la historia en la
-web. Es opcional. Te da [un enlace](#publish-it-on-campfiresink) donde los lectores pueden
-leer la historia u obtener esta app. ¿Ya publicaste historias? Usa ahí su llave de acceso o
-su archivo de clave, y la app se suma al enlace de la historia. Después, haz cada
-actualización en el creador de apps: las que se hacen desde la página para publicar no
-llevan app, y el enlace deja de ofrecerla.
+Cuando la app está lista, el creador pregunta si también quieres publicar la historia en
+la web. Es opcional. Te da [un enlace](#publish-it-on-campfiresink) donde los lectores
+pueden leer la historia u obtener esta app. ¿Ya publicaste historias? Usa ahí tu llave
+de acceso, y la app se suma al enlace de la historia. Después, haz cada actualización en
+el creador de apps: las que se hacen desde la página para publicar no llevan app, y el
+enlace deja de ofrecerla.
 
 Con una app nueva recibes un archivo de clave. Guárdalo bien y en privado: el creador lo
 pide para hacer una actualización, y no hay otra copia. O presiona *Guardarla con mi llave

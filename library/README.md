@@ -54,41 +54,38 @@ and the times to push at, until the last of them, and pushes nothing but the
 wake-up: which story it is, and what comes, stay on the reader's device. This is switched off in the player for now
 ([`web/README.md`](../web/README.md#install-it)).
 
-There are no accounts. The author's browser makes a key file, and every
-request is signed with it: whoever holds the key that published a story can
-change or delete it. The owner's page is the same with the owner's key.
+There are no accounts. The author's browser makes a publishing key, and every
+request is signed with it. The owner's page is the same with the owner's key.
 Keys are RSA of 3072 bits, made by the browser's own generator; the first ones,
 of 2048 bits, still work.
 
-An author can open their key with a passkey instead of its file
-(`site/passkey.js`). The browser locks the key with a secret that only the
-passkey gives (WebAuthn's `prf`), and the library keeps the locked key
-(`boxes`): it can't open it, and neither can anyone who copies the database. It
-is found by a name made of the same secret, so no account or name is asked for.
-A key can have 10 passkeys, and the key file works beside them. Without either,
-the key is lost.
+An author opens their key with a passkey (`site/passkey.js`). The browser locks
+the key with a secret that only the passkey gives (WebAuthn's `prf`), and the
+library keeps the locked key (`boxes`): it can't open it, and neither can anyone
+who copies the database. It is found by a name made of the same secret, so no
+account or name is asked for. A key can have 10 passkeys.
+
+The key alone changes nothing. Every change, and the list of the author's own
+stories, names the passkey it was made with by its id (`by`), which only the
+passkey itself gives (the list shows a hash of it), and the library refuses one
+that isn't a passkey of that key. So an author can save the key as a file for
+other tools, and a copy of it does no harm here. To publish, a key needs two
+passkeys, or one that its maker keeps in step between devices (`boxes.synced`,
+which the browser says of it: there is no proof of that, but somebody who
+fakes it harms only themselves). The last passkey can't be removed. Any passkey can remove
+the others or replace the key. An author who has lost all of them can't be let
+in again: their stories stay, and the owner can take them down.
 
 A device that doesn't share the author's passkeys gets the key by a link, or its
 QR code, that works once, for ten minutes (`lent`). What unlocks the key is
 behind the link's `#`, which a browser sends to nobody, so the library can't
 open this one either. The new device then makes a passkey of its own. The author
-can list their passkeys and remove any; the names of their devices are locked
-with their key as well.
+can list their passkeys; the names of their devices are locked with their key as
+well.
 
-An author can put a new key in place of theirs, say after it was stolen. In one
-step their stories go over to it, the old key is marked as replaced (`blocked` 2)
-and can do nothing more, and its passkeys go, except the one that was used.
-
-A copy of a key is enough to publish and to add a passkey, but not to take the
-key from its author. Passkeys have a rank (`boxes.rank`): the first has 0, one
-added by a passkey or by a link from it has the same rank as that, and one added
-with nothing but the key comes behind all others, until its author says on the
-page that it is theirs. A passkey can only remove those of its own rank or
-behind it, and only one of the best rank can replace the key. The request names
-the passkey by its id, which only the passkey itself gives (the list shows a
-hash of it). An author who has lost all their passkeys gets a new one that is
-behind the lost ones: to put it first, set its `rank` to 0 by hand once you are
-sure who asks.
+An author can put a new key in place of theirs. In one step their stories go
+over to it, the old key is marked as replaced (`blocked` 2) and can do nothing
+more, and its passkeys go, except the one that was used.
 
 The owner's own key can't be replaced this way: it is the `ADMIN_KEY` secret.
 
@@ -151,7 +148,7 @@ npx wrangler d1 create campfire-stories       # its id goes into wrangler.jsonc
 npx wrangler d1 execute campfire-stories --remote --file schema.sql
 npx wrangler secret put SALT                  # 32 or more random characters
 node -e 'crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign"]).then(async k=>console.log(JSON.stringify(await crypto.subtle.exportKey("jwk",k.privateKey))))' | npx wrangler secret put PUSH_KEY  # signs the pushes; a new one ends every reader's subscription
-npx wrangler secret put ADMIN_KEY             # the mark that admin/ shows for the owner's key file
+npx wrangler secret put ADMIN_KEY             # the mark that admin/ shows for the owner's key
 npm run deploy
 ```
 

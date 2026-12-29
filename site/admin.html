@@ -17,7 +17,7 @@ main{padding-top:10px}.item{border-top:1px solid var(--line);padding:18px 0}.ite
 <main class="band">
 <nav aria-label="Main"><a href="../stories/"><!-- flame -->Stories</a></nav>
 <h1 style="font-size:34px">Look after the stories</h1>
-<div class="icon"><span><input type="file" id="key" accept=".txt,text/plain"><label for="key">Choose your key file</label></span><button type="button" id="pass" hidden>Use my passkey</button><span class="soft">Only the owner's key opens this page. It stays in this tab and is asked for each time.</span></div>
+<div class="icon"><button type="button" id="pass">Use my passkey</button><span class="soft">Only the owner's passkey opens this page. It is asked for each time.</span></div>
 <div class="said" id="said" role="status"></div>
 <div class="pick" id="lists" style="justify-content:start" hidden><button type="button" value="new">New</button><button type="button" value="reported">Reported</button><button type="button" value="hidden">Hidden</button><button type="button" value="listed">In the list</button></div>
 <div id="items"></div>
@@ -62,8 +62,7 @@ function item(s) {
   button(s.blocked ? "Unblock the author" : "Block the author", act(s.blocked ? "unblock" : "block"));
   at.append(row); return at;
 }
-$("key").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) enter(() => f.text()); });
-$("pass").hidden = !passkey.can; $("pass").addEventListener("click", () => enter(() => passkey.use(AT)));
+$("pass").disabled = !passkey.can; $("pass").addEventListener("click", () => enter(() => passkey.use(AT)));
 async function enter(from) { try { const t = await from(); apkbuild.readKey(t); key = t; } catch (x) { return say("said", x.message, [], true); }
   await load(); if ($("lists").hidden) { const p = el("p", "This key's mark, for the library's ADMIN_KEY: "); p.append(el("code", await library.fingerprint(key))); $("said").append(p); } }
 for (const b of $("lists").children) b.addEventListener("click", () => { what = b.value; load(); });

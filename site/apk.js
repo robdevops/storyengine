@@ -238,7 +238,7 @@ const apkbuild = (() => {
   // For the stories library (site/library.js): an author's key file without an app, and what signs with a key file.
   async function makeKey(name) {
     name = line(name); const k = await newKey(name), text = writeKey(k, await idOf(name, (await signer(k)).spki), name);
-    return `${$t("The key of {name} in the stories library of campfires.ink", { name })}\n\n${$t("Keep this file safe, and to yourself. Whoever has it can change or delete the stories published with it,\nand there is no other copy.")}\n` + text.slice(text.indexOf("\n\nApp: ") + 1);
+    return `${$t("The key of {name} in the stories library of campfires.ink", { name })}\n\n${$t("Keep this file safe, and to yourself. The library takes a change only with one of your passkeys as well,\nso this file alone changes nothing there.")}\n` + text.slice(text.indexOf("\n\nApp: ") + 1);
   }
   return { build, readKey, line, makeKey, signer: (text) => signer(readKey(text)), pack, remake };
 })();

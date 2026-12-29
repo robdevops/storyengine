@@ -36,40 +36,36 @@ campfire engine sur Android ou un bot. Si vous en avez créé
 [une appli Android](#make-it-an-android-app) et l’avez publiée aussi, on la trouve
 également là.
 
-Votre clé indique à la page que l’histoire est à vous : elle est demandée pour une mise à
-jour ou une suppression. Avec une clé d’accès, vous l’ouvrez par empreinte, visage ou
-verrouillage de l’écran, sur tous les appareils qui partagent vos clés d’accès (par iCloud
-ou votre compte Google, par exemple). La bibliothèque garde la clé verrouillée et ne peut
-pas l’ouvrir. Un fichier de clé est la même clé, sous forme de fichier : gardez-le en lieu
-sûr. Vous avez déjà un fichier de clé ? Choisissez-le, puis *Créer une clé d’accès* : c’est
-elle qui l’ouvre désormais. À la création de votre clé, la page vous demande aussi un moyen
-de revenir si vous perdez cette clé d’accès : enregistrez son fichier, ou ajoutez un second
-appareil. L’un des deux suffit, les deux sont plus sûrs.
+Votre clé d’accès indique à la page qu’une histoire est à vous : elle est demandée pour
+une mise à jour ou une suppression. Vous l’utilisez par empreinte, visage ou
+verrouillage de l’écran, sur tous les appareils qui partagent vos clés d’accès (par
+iCloud ou votre compte Google, par exemple). Avant de publier, la page demande deux clés
+d’accès, ou une seule si elle est partagée ainsi, pour que la perte d’un appareil ne
+vous bloque pas. Si vous les perdez toutes, vos histoires restent en ligne, mais vous ne
+pouvez plus les modifier ni les supprimer. Ajoutez donc tous vos appareils.
 
 Votre autre appareil ne partage pas vos clés d’accès, comme un iPad et un téléphone
-Android ? Sur l’appareil habituel, ouvrez votre clé, puis *Ajouter un autre appareil* : un code QR
-et un lien s’affichent, valables une seule fois, pendant 10 minutes. Ouvrez l’un ou
-l’autre sur le second appareil, qui crée sa propre clé d’accès. Un ordinateur
-n’a rien à scanner : cliquez-y sur *Utiliser ma clé d’accès*, et le navigateur affiche un code
-pour votre téléphone, Bluetooth activé sur les deux. Cliquez ensuite sur *Créer une clé
-d’accès*. Ou copiez le lien et envoyez-le-vous. Toute personne qui
-l’ouvre obtient votre clé : réservez-le à vos appareils. *Vos clés d’accès* les montre
-toutes, et permet d’en supprimer une, celle d’un appareil perdu par exemple. Cela ne
-suffit pas si l’appareil contient un fichier de clé, ou si vous avez publié depuis son
-éditeur ou y avez ouvert une histoire publiée : son navigateur garde la clé.
+Android ? Sur l’appareil habituel, cliquez sur *Utiliser ma clé d’accès*, puis sur
+*Ajouter un autre appareil* : un code QR et un lien apparaissent, valables une seule
+fois, pendant 10 minutes. Ouvrez le code ou le lien sur le second appareil, qui crée sa
+propre clé d’accès. Un ordinateur n’a rien à scanner : cliquez-y sur *Utiliser ma clé
+d’accès*, et le navigateur affiche un code pour votre téléphone, Bluetooth activé sur
+les deux. Cliquez ensuite sur *Créer une clé d’accès*. Ou copiez le lien et
+envoyez-le-vous. Quiconque l’ouvre peut modifier vos histoires : réservez-le à vos
+appareils. *Vos clés d’accès* les montre toutes, et vous pouvez y retirer chacune, par
+exemple celle d’un appareil perdu : il ne peut alors plus rien modifier. Chacune de vos
+clés d’accès peut retirer les autres, alors gardez vos appareils verrouillés.
 
-Quelqu’un d’autre pourrait-il avoir votre clé ? Sous *Remplacer ma clé*, vous en obtenez une
-nouvelle, qui reprend vos histoires avec leurs liens. L’ancienne clé, ses fichiers et toutes
-les clés d’accès sauf celle utilisée pour cela cessent de fonctionner : enregistrez le
-nouveau fichier et ajoutez de nouveau vos autres appareils. Une copie de la clé ne suffit ni
-pour la remplacer ni pour retirer vos clés d’accès, donc aucun voleur ne peut vous exclure :
-vos clés d’accès plus anciennes passent toujours avant une clé d’accès ajoutée avec le seul
-fichier de clé, quel que soit le moment où vous le remarquez. La page vous signale une telle
-clé d’accès. Si c’était vous, appuyez sur *C’était moi*. Sinon, retirez-la, puis remplacez
-votre clé. Si vous perdez toutes vos clés d’accès, ouvrez votre clé avec son fichier et
-créez une nouvelle clé d’accès : vous pourrez publier de nouveau tout de suite, mais pas
-remplacer la clé ni retirer les clés d’accès perdues. Les clés de vos applis Android ne
-changent pas.
+Derrière vos clés d’accès se trouve votre clé de publication. La bibliothèque la garde
+verrouillée et ne peut pas l’ouvrir. *Enregistrer mes clés* vous la donne sous forme de
+fichier, avec les clés de vos applis Android conservées avec votre clé d’accès, pour les
+utiliser avec d’autres outils. La clé de publication seule ne change rien dans la
+bibliothèque, qui demande aussi une clé d’accès. En revanche, la clé d’une appli suffit
+pour la mettre à jour, alors gardez ces fichiers en lieu sûr. Si quelqu’un d’autre a pu
+obtenir votre clé de publication, *Remplacer ma clé* vous en donne une nouvelle, qui
+reprend vos histoires avec leurs liens. Toutes les clés d’accès sauf celle utilisée pour
+cela cessent de fonctionner : ajoutez de nouveau vos autres appareils. Les clés de vos
+applis Android ne changent pas.
 
 Une mise à jour conserve le lien, même avec un
 nouveau titre. L’histoire est aussi dans la liste des
@@ -78,18 +74,18 @@ seules les personnes qui ont le lien peuvent alors la trouver. Une histoire dont
 principal est *Adulte* n’est jamais répertoriée.
 
 Pour changer le titre, les tags, *Non répertoriée* ou tout autre détail de présentation,
-ouvrez votre clé sur la même page, puis cliquez
-sur *Modifier les infos* à côté de l’histoire. Ses fichiers et son lien ne changent pas.
+cliquez sur *Utiliser ma clé d’accès* sur la même page, puis sur *Modifier les infos* à
+côté de l’histoire. Ses fichiers et son lien ne changent pas.
 
-*Versions précédentes*, à côté d’une histoire, la ramène à un état antérieur, par exemple
-après une fausse manœuvre ou si quelqu’un l’a modifiée avec votre clé volée. La bibliothèque
-garde une version par jour pendant 7 jours, une par semaine pendant quatre semaines, une par
-mois pendant un an et une par an pendant trois ans : toujours celle restée en ligne le plus
-longtemps. Au moins trois sont conservées, quel que soit leur âge. Si la bibliothèque est
-pleine, les versions précédentes laissent la place aux nouvelles histoires : gardez donc
-aussi votre propre copie. Une histoire supprimée reste récupérable pendant 90 jours. Pour
-rétablir une version, ou pour supprimer définitivement les précédentes, votre clé d’accès
-est nécessaire.
+*Versions précédentes*, à côté d’une histoire, la ramène à un état antérieur, par
+exemple après une fausse manœuvre ou si quelqu’un l’a modifiée sur l’un de vos
+appareils. La bibliothèque garde une version par jour pendant 7 jours, une par semaine
+pendant quatre semaines, une par mois pendant un an et une par an pendant trois ans :
+toujours celle restée en ligne le plus longtemps. Au moins trois sont conservées, quel
+que soit leur âge. Si la bibliothèque est pleine, les versions précédentes laissent la
+place aux nouvelles histoires : gardez donc aussi votre propre copie. Une histoire
+supprimée reste récupérable pendant 90 jours. Pour rétablir une version, ou pour
+supprimer définitivement les précédentes, votre clé d’accès est nécessaire.
 
 Sous *Accepter les dons*, vous pouvez mettre un lien (votre page sur un site de dons, par
 exemple) ou l’adresse d’un portefeuille, avec un libellé qui dit ce que c’est. La page de
@@ -128,10 +124,10 @@ dans votre navigateur : l’histoire n’est pas envoyée.
 
 Une fois l’appli créée, la page propose de publier aussi l’histoire sur le web. C’est
 facultatif. Vous recevez [un lien](#publish-it-on-campfiresink) où l’on peut lire
-l’histoire ou obtenir cette appli. Vous avez déjà publié des histoires ? Utilisez là leur
-clé d’accès ou leur fichier de clé, et l’appli rejoint le lien de l’histoire. Ensuite,
-faites chaque mise à jour dans le créateur d’applis : une mise à jour depuis la page
-Publier n’a pas d’appli, et le lien cesse alors de la proposer.
+l’histoire ou obtenir cette appli. Vous avez déjà publié des histoires ? Utilisez-y
+votre clé d’accès, et l’appli rejoint le lien de l’histoire. Ensuite, faites chaque mise
+à jour dans le créateur d’applis : une mise à jour depuis la page Publier n’a pas
+d’appli, et le lien cesse alors de la proposer.
 
 Avec une nouvelle appli, vous recevez un fichier de clé. Gardez-le en lieu sûr : il est
 demandé pour chaque mise à jour, et c’est la seule copie. Ou cliquez sur *La garder avec

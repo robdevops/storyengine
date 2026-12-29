@@ -184,6 +184,7 @@ async function publish(req, env) {
   if (m.do !== "publish") refuse(400, "This request is damaged.");
   const known = still(await keyRow(env, key));
   if (known.blocked) refuse(403, "This key can't publish here any more.");
+  await holds(env, key, m); if (!(await ways(env, key)).safe) refuse(409, "Add a second device first, on the publish page. Your only passkey is on one device, and without it you could never change your stories again.");
   const { title, author, about, genre, tags, unlisted, support, cover } = await shown(m, more);
   const langs = (Array.isArray(m.langs) ? m.langs : []).filter((l) => /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(l)).slice(0, 40).join(" ");
   if (!/^[0-9a-f]{64}$/.test(m.sha) || !Number.isSafeInteger(m.size) || m.size < 22) refuse(400, "This request is damaged.");
@@ -298,13 +299,11 @@ async function room(env, key, id, size) {
   return true;
 }
 // m.do: "versions" lists them, "restore" puts one back in the story's place, as an update would, and "clear" takes them all away.
-// The last two need a passkey as good as the best, like replacing the key: a stolen key file must not bring back what its author deleted
 async function versions(env, m, key, s) {
   const id = s.id;
   if (m.do === "versions") return { versions: (await env.DB.prepare(`SELECT until, since, title, size FROM versions v WHERE id = ? AND ${OLDER} ORDER BY until DESC`).bind(id).all()).results };
   const known = await keyRow(env, key); if (known.blocked) refuse(403, "This key can't publish here any more.");
   // (a deleted story comes back as unlisted or as hidden as it was when it was deleted, whichever version is chosen)
-  const me = await rankOf(env, key, m.by); if (!me && await env.DB.prepare("SELECT 1 FROM boxes WHERE key = ? AND app = 0 LIMIT 1").bind(key).first()) refuse(403, m.by ? OTHER : $n("The key file alone isn't enough for this. Open your key with your passkey.")); if (me && me.rank > me.best) refuse(403, BEHIND); // (whoever has no passkey at all has only the key)
   if (m.do === "clear") { await discard(env, await versionsOf(env, id)); return {}; }
   if (m.at <= s.signed) refuse(409, "A newer request was here already. Load the page again.");
   const it = await env.DB.prepare("SELECT file FROM versions WHERE id = ? AND until = ?").bind(id, Number(m.until)).first(), none = () => refuse(409, "This version isn't there any more. Load the page again.");
@@ -332,13 +331,14 @@ async function erase(env, s, down = false) {
 async function author(req, env) {
   const { m, key, more } = await signed(req, env, 12e5); // (with the locked keys of all their apps)
   await countAddress(req, env, "author", LIMITS.author); still(await keyRow(env, key));
-  // behind: how many passkeys were added with the key alone, which its author should know of; not said to one of those itself
-  if (m.do === "mine") return { passkeys: (await env.DB.prepare("SELECT COUNT(*) AS n FROM boxes WHERE key = ? AND app = 0").bind(key).first()).n, behind: (await env.DB.prepare(`SELECT COUNT(*) AS n FROM boxes WHERE key = ?2 AND app = 0 AND rank > (SELECT MIN(rank) FROM boxes WHERE key = ?2 AND app = 0) AND NOT EXISTS (SELECT 1 FROM (${RANK}) WHERE rank > best)`).bind(String(m.by || ""), key).first()).n, stories: (await env.DB.prepare(`SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app, EXISTS (SELECT 1 FROM versions v WHERE v.id = stories.id AND ${OLDER}) AS older FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200`).bind(key).all()).results,
+  if (m.do === "lock" && m.app !== true) return lock(env, m, key, await vouched(env, key, m));
+  await holds(env, key, m);
+  if (m.do === "mine") return { ...await ways(env, key), stories: (await env.DB.prepare(`SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app, EXISTS (SELECT 1 FROM versions v WHERE v.id = stories.id AND ${OLDER}) AS older FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200`).bind(key).all()).results,
     gone: (await env.DB.prepare("SELECT s.id, s.changed, v.title FROM stories s JOIN versions v ON v.id = s.id AND v.until = (SELECT MAX(until) FROM versions WHERE id = s.id) WHERE s.key = ? AND s.status = 'deleted' ORDER BY s.changed DESC LIMIT 200").bind(key).all()).results };
-  if (m.do === "lock") return lock(env, m, key);
+  if (m.do === "lock") return lock(env, m, key, m.by);
   if (m.do === "apps") return { boxes: (await env.DB.prepare("SELECT box FROM boxes WHERE key = ? AND app = 1 ORDER BY made DESC").bind(key).all()).results.map((x) => x.box) };
-  if (m.do === "passkeys") return { passkeys: await each((await env.DB.prepare("SELECT id, name, made, rank > (SELECT MIN(rank) FROM boxes WHERE key = ?1 AND app = 0) AS behind FROM boxes WHERE key = ?1 AND app = 0 ORDER BY made").bind(key).all()).results, async (p) => ({ ...p, id: await mark(p.id) })) };
-  if (m.do === "drop" || m.do === "own") return manage(env, m, key);
+  if (m.do === "passkeys") return { passkeys: await each((await env.DB.prepare("SELECT id, name, made, synced FROM boxes WHERE key = ? AND app = 0 ORDER BY made").bind(key).all()).results, async (p) => ({ ...p, id: await mark(p.id) })) };
+  if (m.do === "drop") return drop(env, m, key);
   if (m.do === "replace") return replace(env, m, more, key);
   if (m.do === "lend") return lend(req, env, m, key);
   const past = ["versions", "restore", "clear"].includes(m.do); if (!past && !["edit", "delete"].includes(m.do)) refuse(400, "This request is damaged.");
@@ -354,6 +354,7 @@ const LISTS = { "new": "status = 'live' AND listed <> 1", reported: "status <> '
 async function admin(req, env) {
   const { m, key } = await signed(req, env);
   if (!env.ADMIN_KEY || key !== env.ADMIN_KEY) refuse(403, "This isn't the owner's key.");
+  await holds(env, key, m);
   const run = (sql, ...with_) => env.DB.prepare(sql).bind(...with_).run();
   if (m.do === "list") {
     if (!Object.hasOwn(LISTS, m.what)) refuse(400, "No such list.");
@@ -556,59 +557,57 @@ export class Bell {
 // An author's key, locked by their passkey (site/passkey.js). It is kept as it is: only that passkey opens it. An id is
 // never another key's, and whoever knows it has the passkey, or had it. The keys of the author's Android apps (m.app) are
 // kept beside it, locked by the author's own key, which alone can ask for them (author).
-const HAS = $n("This key has {n} passkey already. Use it, or the key file.|This key has {n} passkeys already. Use one of them, or the key file.");
+const HAS = $n("This key has {n} passkey already. Use it, or remove it first.|This key has {n} passkeys already. Use one of them, or remove one first.");
 const boxed = (box, most) => typeof box === "string" && box.length <= most && /^[\w+/=]{16}\.[\w+/=]+$/.test(box);
-async function lock(env, m, key) {
+// by: the passkey that allows it (vouched)
+async function lock(env, m, key, by) {
   if (!/^[0-9a-f]{64}$/.test(m.id) || !boxed(m.box, m.app === true ? 1e4 : 2e4) || m.name && !boxed(m.name, 400)) refuse(400, "This request is damaged.");
   const app = m.app === true ? 1 : 0, most = app ? APPS : PASSKEYS;
   await count(env, "all", "lock", 2 * EVERYONE);
-  const by = app ? "" : await vouched(env, key, m); // (its rank is read as the new one goes in: it can be removed meanwhile)
-  const r = await env.DB.prepare("INSERT INTO boxes (id, key, box, made, app, name, rank) SELECT ?1, ?2, ?3, ?4, ?6, ?7, COALESCE((SELECT rank FROM boxes WHERE id = ?8 AND key = ?2 AND app = 0), (SELECT MAX(rank) + 1 FROM boxes WHERE key = ?2 AND app = 0), 0) WHERE NOT EXISTS (SELECT 1 FROM keys WHERE key = ?2 AND blocked = 2) AND (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = ?6 AND id <> ?1) < ?5 ON CONFLICT (id) DO UPDATE SET box = ?3, made = CASE app WHEN 1 THEN ?4 ELSE made END, name = ?7, rank = MIN(rank, excluded.rank) WHERE key = ?2 AND app = ?6").bind(m.id, key, m.box, Date.now(), most, app, m.name || "", by).run();
+  // (whether it is still allowed is asked as the new one goes in, too: by can be removed meanwhile, or a first one added)
+  const r = await env.DB.prepare("INSERT INTO boxes (id, key, box, made, app, name, synced) SELECT ?1, ?2, ?3, ?4, ?6, ?7, ?9 WHERE (EXISTS (SELECT 1 FROM boxes WHERE id = ?8 AND key = ?2 AND app = 0) OR ?8 = ?1 AND NOT EXISTS (SELECT 1 FROM boxes WHERE key = ?2 AND app = 0)) AND NOT EXISTS (SELECT 1 FROM keys WHERE key = ?2 AND blocked = 2) AND (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = ?6 AND id <> ?1) < ?5 ON CONFLICT (id) DO UPDATE SET box = ?3, made = CASE app WHEN 1 THEN ?4 ELSE made END, name = ?7, synced = ?9 WHERE key = ?2 AND app = ?6").bind(m.id, key, m.box, Date.now(), most, app, m.name || "", by, !app && m.synced === true ? 1 : 0).run();
   if (!r.meta.changes) refuse(409, app ? $n("The key of {n} app is kept already. Keep this one as a file.|The keys of {n} apps are kept already. Keep this one as a file.") : HAS, { n: most });
   return {};
 }
-// A copy of a key can be anyone's, and it is enough to add a passkey and to publish. So that its author can always take the key back, however
-// late they notice, the passkeys have ranks: the first one has 0, one that a passkey brought along (m.by, or a link from
-// it) has the same as that, and one added with nothing but the key comes behind all that are there. A passkey can remove those of
-// its own rank and behind it, and only one of the best rank can put a new key in place. It is named by its id, which only
-// the passkey tells: the list says a mark of it.
+// A copy of a key can be anyone's, so whatever is asked for with it needs one of its passkeys too. That is named by its id (m.by), which only the
+// passkey tells: the list says a mark of it. Whoever has a passkey can remove the others, but never the last one.
 const mark = (id) => sha(enc.encode(id)), each = (l, f) => Promise.all(l.map(f));
-const OTHER = $n("This passkey doesn't open this key. Pick a different one, or make one first."), BEHIND = $n("This passkey was added later, with the key file alone. Only an older one can do this.");
-const RANK = "SELECT rank, (SELECT MIN(rank) FROM boxes WHERE key = ?2 AND app = 0) AS best FROM boxes WHERE id = ?1 AND key = ?2 AND app = 0";
-const rankOf = async (env, key, by) => env.DB.prepare(RANK).bind(String(by), key).first();
+const OTHER = $n("This passkey doesn't open this key. Pick a different one."), OLD = $n("Load the page again: it is an older one."); // (from when the key was enough)
+const holds = async (env, key, m) => { if (typeof m.by !== "string") refuse(400, OLD); if (!await env.DB.prepare("SELECT 1 FROM boxes WHERE id = ? AND key = ? AND app = 0").bind(m.by, key).first()) refuse(403, OTHER); };
+// how many passkeys open a key, and whether its author has a way back when a device is lost: a second one, or one that is synced
+const ways = async (env, key) => { const { n, synced } = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(synced) AS synced FROM boxes WHERE key = ? AND app = 0").bind(key).first(); return { passkeys: n, safe: n > 1 || synced === 1 }; };
 const letter = (env, key, maker, till) => mac(env, `device ${key} ${maker} ${till}`), GONE = $n("This link was used already, or it is older than 10 minutes. Make a new one on your other device.");
-// the passkey whose rank a new one gets: m.by, or the one that made the link which gave m.pass; "" without one
+// the passkey that lets a new one in: m.by, or the one that made the link which gave m.pass. The first one of a new key needs none, also when it is sent once more
 async function vouched(env, key, m) {
-  if (m.pass == null) return typeof m.by === "string" ? m.by : "";
+  if (m.pass == null && m.by == null) return (await ways(env, key)).passkeys && await holds(env, key, { by: m.id }), m.id;
+  if (m.pass == null) return await holds(env, key, m), m.by;
   const [, maker, till, sum] = /^([0-9a-f]{64})\.(\d{13})\.([0-9a-f]{64})$/.exec(m.pass) || [];
   const it = sum && +till > Date.now() && sum === await letter(env, key, maker, till) && await marked(env, key, maker);
   return it ? it.id : refuse(409, GONE); // (nor by a passkey that was removed since)
 }
-const marked = async (env, key, m) => (await each((await env.DB.prepare("SELECT id, rank FROM boxes WHERE key = ? AND app = 0").bind(key).all()).results, async (p) => ({ ...p, mark: await mark(p.id) }))).find((p) => p.mark === m);
-// drop: a passkey goes. own: its author says that one added with the key alone is theirs, so it gets the rank of the one they say it with
-async function manage(env, m, key) {
-  if (typeof m.by !== "string") refuse(400, "Load the page again: it is an older one."); // (from before a passkey was asked for)
-  const me = await rankOf(env, key, m.by) || refuse(403, OTHER), it = await marked(env, key, m.id);
-  if (it && (it.rank < me.rank || m.do === "own" && me.rank > me.best)) refuse(403, BEHIND);
-  if (m.do === "own") { if (it) await env.DB.prepare("UPDATE boxes SET rank = MIN(rank, ?3) WHERE id = ?1 AND key = ?2 AND app = 0").bind(it.id, key, me.rank).run(); return {}; }
-  // (the last one of the best rank can't go while others are behind it: one of those would have the best then, and it can be a thief's)
-  if (it && !(await env.DB.prepare("DELETE FROM boxes WHERE id = ?1 AND key = ?2 AND app = 0 AND (NOT EXISTS (SELECT 1 FROM boxes o WHERE o.key = ?2 AND o.app = 0 AND o.id <> ?1) OR EXISTS (SELECT 1 FROM boxes o WHERE o.key = ?2 AND o.app = 0 AND o.id <> ?1 AND o.rank <= boxes.rank))").bind(it.id, key).run()).meta.changes) refuse(409, "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.");
+const marked = async (env, key, m) => (await each((await env.DB.prepare("SELECT id FROM boxes WHERE key = ? AND app = 0").bind(key).all()).results, async (p) => ({ ...p, mark: await mark(p.id) }))).find((p) => p.mark === m);
+async function drop(env, m, key) {
+  const it = await marked(env, key, m.id);
+  const gone = it && await env.DB.batch([
+    env.DB.prepare("DELETE FROM boxes WHERE id = ?1 AND key = ?2 AND app = 0 AND EXISTS (SELECT 1 FROM boxes o WHERE o.key = ?2 AND o.app = 0 AND o.id <> ?1)").bind(it.id, key),
+    env.DB.prepare("DELETE FROM uploads WHERE id IN (SELECT id FROM stories WHERE key = ?2) AND NOT EXISTS (SELECT 1 FROM boxes WHERE id = ?1)").bind(it.id, key)]); // (one that it signed could still come)
+  if (gone && !gone[0].meta.changes) refuse(409, "This is your only passkey. Add another device first.");
   return {};
 }
 // A new key in place of an author's: all their stories and addresses go over to it, and the old one can do nothing any more
 // (blocked 2). Of the passkeys the one that this was asked with stays, with the new key locked by it. All of it happens or
 // nothing, so that a key which has the stories always has a passkey too.
-const still = (known) => (known.blocked === 2 ? refuse(410, "This key was replaced by a newer one. Open that with your passkey or its key file.") : known);
+const still = (known) => (known.blocked === 2 ? refuse(410, "This key was replaced by a newer one. Open that with your passkey.") : known);
 async function replace(env, m, more, key) {
   const id = String(m.id), apps = Array.isArray(m.apps) ? m.apps : [], next = await proven(more.next, more.nextSign, more.m);
   if (next !== m.next || next === key || !boxed(m.box, 2e4) || !boxed(m.name, 400) || apps.length > APPS || !apps.every((a) => a && /^[0-9a-f]{64}$/.test(a.id) && boxed(a.box, 1e4))) refuse(400, "This request is damaged.");
   if (key === env.ADMIN_KEY) refuse(403, "This key also opens the owner's page, so this page doesn't replace it.");
-  const me = await rankOf(env, key, id) || refuse(403, OTHER); if (me.rank > me.best) refuse(403, BEHIND);
+  if (id !== m.by) refuse(400, "This request is damaged."); // (the one that stays is the one it is asked with)
   if (new Set(apps.map((a) => a.id)).size !== apps.length) refuse(400, "This request is damaged.");
   // The first statement is no JSON, which stops them all, unless the passkey and as many keys of apps are still there, and the new key is one
   const run = (sql, ...with_) => env.DB.prepare(sql).bind(id, key, ...with_), none = (t) => `NOT EXISTS (SELECT 1 FROM ${t} WHERE key = ?3)`;
   await env.DB.batch([
-    run(`SELECT json(CASE WHEN EXISTS (SELECT 1 FROM boxes WHERE id = ?1 AND key = ?2 AND app = 0 AND rank = (SELECT MIN(rank) FROM boxes WHERE key = ?2 AND app = 0)) AND (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = 1) = ?4 AND ${none("stories")} AND ${none("boxes")} AND ${none("keys")} THEN '1' ELSE 'changed' END)`, next, Number(m.had)),
+    run(`SELECT json(CASE WHEN EXISTS (SELECT 1 FROM boxes WHERE id = ?1 AND key = ?2 AND app = 0) AND (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = 1) = ?4 AND ${none("stories")} AND ${none("boxes")} AND ${none("keys")} THEN '1' ELSE 'changed' END)`, next, Number(m.had)),
     run("DELETE FROM uploads WHERE id IN (SELECT id FROM stories WHERE key = ?2) AND ?1 <> ''"), // (one signed with the old key could still come)
     run("UPDATE stories SET key = ?3 WHERE key = ?2 AND ?1 <> ''", next),
     run("DELETE FROM lent WHERE key = ?2 AND ?1 <> ''"),
@@ -616,32 +615,31 @@ async function replace(env, m, more, key) {
     run("INSERT INTO keys (key, trusted, blocked) SELECT ?2, 0, 2 WHERE ?1 <> '' ON CONFLICT (key) DO UPDATE SET blocked = 2, trusted = 0"),
     run("DELETE FROM boxes WHERE key = ?2 AND id <> ?1"),
     run("INSERT INTO boxes (id, key, box, made, app) SELECT value ->> 'id', ?3, value ->> 'box', ?5 - key, 1 FROM json_each(?4) WHERE ?1 <> ?2", next, JSON.stringify(apps), Date.now()),
-    run("UPDATE boxes SET key = ?3, box = ?4, name = ?5, rank = 0 WHERE id = ?1 AND key = ?2", next, m.box, m.name)]).catch((e) => { if (/malformed JSON/i.test(e.message)) refuse(409, "Your passkeys or the keys of your apps changed meanwhile. Press the button once more."); throw e; });
+    run("UPDATE boxes SET key = ?3, box = ?4, name = ?5 WHERE id = ?1 AND key = ?2", next, m.box, m.name)]).catch((e) => { if (/malformed JSON/i.test(e.message)) refuse(409, "Your passkeys or the keys of your apps changed meanwhile. Press the button once more."); throw e; });
   return {};
 }
 // An author's key for another device of theirs: locked by a secret that is only in the link, which never reaches this place.
 // A new one takes the last one's place, and the first to ask for it gets it.
 async function lend(req, env, m, key) {
   if (!/^[0-9a-f]{64}$/.test(m.id) || !boxed(m.box, 2e4)) refuse(400, "This request is damaged.");
-  if (typeof m.by !== "string") refuse(400, "Load the page again: it is an older one."); // (as in manage)
-  await rankOf(env, key, m.by) || refuse(403, OTHER);
   if ((await env.DB.prepare("SELECT COUNT(*) AS n FROM boxes WHERE key = ? AND app = 0").bind(key).first()).n >= PASSKEYS) refuse(409, HAS, { n: PASSKEYS }); // (the other device couldn't add its own)
   await countAddress(req, env, "lend", LIMITS.lend); // (no limit for all together, which anyone could use up: a key has one row, for a day at most)
   await env.DB.prepare("INSERT INTO lent (key, id, box, made, maker) VALUES (?, ?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET (id, box, made, maker) = (excluded.id, excluded.box, excluded.made, excluded.maker)").bind(key, m.id, m.box, Date.now(), await mark(m.by)).run();
   return {};
 }
 async function take(req, env) {
-  const id = await asked(req, env), x = await env.DB.prepare("DELETE FROM lent WHERE id = ? RETURNING key, box, made, maker").bind(id).first(), till = Date.now() + LENT; // (pass: what gives this device's own passkey the rank of the one that made the link)
+  const { id } = await asked(req, env), x = await env.DB.prepare("DELETE FROM lent WHERE id = ? RETURNING key, box, made, maker").bind(id).first(), till = Date.now() + LENT; // (pass: what lets this device's own passkey in)
   return x && x.made > Date.now() - LENT ? { box: x.box, pass: `${x.maker}.${till}.${await letter(env, x.key, x.maker, till)}` } : refuse(404, GONE);
 }
 async function asked(req, env) {
-  let id; try { ({ id } = JSON.parse(await body(req, 1000))); } catch (e) { if (e instanceof Refused) throw e; }
+  let id, synced; try { ({ id, synced } = JSON.parse(await body(req, 1000))); } catch (e) { if (e instanceof Refused) throw e; }
   if (typeof id !== "string" || !/^[0-9a-f]{64}$/.test(id)) refuse(400, "This request is damaged.");
-  await countAddress(req, env, "passkey", LIMITS.passkey); return id;
+  await countAddress(req, env, "passkey", LIMITS.passkey); return { id, synced };
 }
 async function unlock(req, env) {
-  const id = await asked(req, env);
-  return (await env.DB.prepare("SELECT box FROM boxes WHERE id = ? AND app = 0").bind(id).first()) || refuse(404, "This passkey opens no key here. Pick a different one, or use your key file.");
+  const { id, synced } = await asked(req, env), x = (await env.DB.prepare("SELECT box, synced FROM boxes WHERE id = ? AND app = 0").bind(id).first()) || refuse(404, "This passkey opens no key here. Pick a different one.");
+  if (typeof synced === "boolean" && +synced !== x.synced) await env.DB.prepare("UPDATE boxes SET synced = ? WHERE id = ? AND app = 0").bind(+synced, id).run(); // (that can be turned on and off)
+  return { box: x.box };
 }
 
 const API = { "/api/passkey": ["POST", unlock], "/api/device": ["POST", take], "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };

@@ -52,6 +52,13 @@ func testSite(t *testing.T, library string, names ...string) {
 	}
 	page := pages["index.html"]
 	for name, page := range pages {
+		ids := map[string]bool{} // (a script finds only the first of two parts with one id)
+		for _, m := range regexp.MustCompile(`<[a-z][^>]* id="([^"${]*)"`).FindAllStringSubmatch(page, all) {
+			if ids[m[1]] {
+				t.Errorf("%s: two parts with the id %s", name, m[1])
+			}
+			ids[m[1]] = true
+		}
 		for _, m := range regexp.MustCompile(`(?:href|src)="([^"]*)"`).FindAllStringSubmatch(page, all) {
 			link := m[1]
 			file, frag, _ := strings.Cut(link, "#")

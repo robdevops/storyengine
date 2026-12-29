@@ -76,7 +76,8 @@
 <p class="soft" id="webWait">Save the key file first.</p>
 <p><button type="button" class="btn" id="webOpen" aria-expanded="false" aria-controls="webForm">Publish it too</button></p>
 <div id="webForm" hidden>
-<div id="webKey"><p class="soft">It is signed with the app's key file: only with that can the story be changed or deleted. Have you published stories here before? <span class="pick" style="justify-content:start"><span><input type="file" id="otherKey" accept=".txt,text/plain"><label for="otherKey">Use that key file instead</label></span><button type="button" id="otherPass" hidden>Use my passkey</button></span></p>
+<div id="webKey"><p class="soft">Only with your passkey can the story be changed or deleted. No passkey yet? <a href="../publish/" target="_blank" rel="noopener">Make one on the publish page</a>, then press this button.</p>
+<div class="pick" style="justify-content:start"><button type="button" id="otherPass">Use my passkey</button></div>
 <div class="said" id="webKeySaid" role="status"></div></div>
 <label class="field" for="which" id="whichRow" hidden>What are you publishing?<select id="which"></select></label>
 <label class="field" for="author">Your name or alias (publicly visible)</label>
@@ -229,7 +230,7 @@ fromEditor(setStory, async (rec) => {
 {
   const AT = "LIBRARY", mine = { author: "", text: "" }; // author: the key the passkey opened; text: the key file of the app just made
   const busy = (yes) => { for (const id of ["keyPass", "keepUse", "keepNew"]) $(id).disabled = yes; };
-  const press = (id, at, run) => $(id).addEventListener("click", async () => { busy(true); say(at, ""); try { await run(); } catch (e) { if (e.status === 410) mine.author = ""; say(at, e.message || String(e), [], true); } busy(false); }); // (410: the key was replaced, so the passkey is asked again)
+  const press = (id, at, run) => $(id).addEventListener("click", async () => { busy(true); say(at, ""); try { await run(); } catch (e) { if ([400, 403, 410].includes(e.status)) mine.author = ""; say(at, e.message || String(e), [], true); } busy(false); }); // (the key was replaced or the passkey removed, so it is asked again)
   window.keepFor = (text, asks) => {
     const known = !!mine.author; mine.text = text; $("keep").hidden = !asks || !passkey.can; say("keepSaid", ""); $("keepUse").hidden = false; $("keepNew").hidden = known || update();
     $("keepWords").textContent = update() ? $t("Or keep it with your passkey, in place of the one before.") : $t("Or keep it with a passkey: your fingerprint, face or screen lock then opens it for the next update, on every device that shares your passkeys. The library keeps it locked, and can't open it.");
@@ -237,7 +238,7 @@ fromEditor(setStory, async (rec) => {
   async function kept(author) {
     const text = mine.text; mine.author = author; await passkey.keep(AT, author, text); if (text !== mine.text) return;
     $("keepWords").textContent = ""; $("keepUse").hidden = $("keepNew").hidden = true; say("keepSaid", $t("It is kept with your passkey. Save the file too, somewhere private: it helps if you ever lose the passkey."));
-    if (!update() && now.made && now.made.key === text) now.made.saved = true; lockApp(false); if (window.signWith) signWith(author);
+    if (!update() && now.made && now.made.key === text) now.made.saved = true; lockApp(false); signWith(author);
   }
   press("keepUse", "keepSaid", async () => kept(mine.author || await passkey.use(AT)));
   press("keepNew", "keepSaid", async () => { const name = $("author").value.trim() || $("name").value.trim(); await kept(mine.author || await passkey.make(AT, name, () => apkbuild.makeKey(name))); });
@@ -249,7 +250,7 @@ fromEditor(setStory, async (rec) => {
     $("keyWhich").replaceChildren(...read.map((k, n) => new Option(k.name, n)));
     if (at >= 0) { $("keyWhich").value = at; useKey(apps[at]); }
     else { const none = new Option($t("Choose the app"), "", true, true); none.disabled = true; $("keyWhich").prepend(none); $("keyWhichRow").hidden = false; say("keySaid", $t("None of the apps kept with your passkey has this story. Choose which one it is, or its key file."), [], true); }
-    if (window.signWith) signWith(mine.author);
+    signWith(mine.author);
   });
   $("keyWhich").addEventListener("change", (e) => useKey(apps[e.target.value]));
   $("key").addEventListener("change", () => { $("keyWhichRow").hidden = true; });
@@ -258,49 +259,42 @@ fromEditor(setStory, async (rec) => {
 }
 /* publishing the app that was just made, with its story, to the stories library */
 {
-  const AT = "LIBRARY", web = { app: null, told: [], key: "", other: "", mine: [], out: {}, busy: false }; // out: app id → the story it was published as on this page
-  const key = () => web.other || web.key;
+  const AT = "LIBRARY", web = { app: null, told: [], pass: "", listed: "", mine: [], out: {}, busy: false }; // pass: the author's key, which their passkey opened; listed: the one whose stories are in the list, as only then an update is known for one; out: app id → the story it was published as on this page
   const readyWeb = () => {
     library.grown($);
-    $("publish").disabled = web.busy || !["author", "title", "genre"].every((id) => $(id).value.trim()) || !$("own").checked || !$("rules").checked;
-    $("publish").textContent = $("which").value ? $t("Publish the update") : $t("Publish"); $("otherKey").disabled = $("which").disabled = web.busy;
+    $("publish").disabled = web.busy || !web.pass || web.listed !== web.pass || !["author", "title", "genre"].every((id) => $(id).value.trim()) || !$("own").checked || !$("rules").checked;
+    $("publish").textContent = $("which").value ? $t("Publish the update") : $t("Publish"); $("otherPass").disabled = $("which").disabled = web.busy;
   };
   // the stories of this key: the one with this app is what is published again
-  async function mine(by = key()) {
-    const had = $("which").value, { stories } = await library.call(AT, "author", by, { do: "mine" }), last = web.out[web.app.app.id], pick = stories.find((s) => s.id === last) || stories.find((s) => s.app === web.app.app.id) || stories.find((s) => s.title === $("title").value.trim());
-    web.mine = stories; $("which").replaceChildren(new Option($t("A new story"), ""), ...stories.map((s) => new Option($t("An update of {title}", { title: s.title }), s.id))); $("whichRow").hidden = !stories.length;
+  async function mine() {
+    const had = $("which").value, { pass, app } = web, { stories } = await library.call(AT, "author", pass, { do: "mine" }); if (pass !== web.pass || app !== web.app) return;
+    const last = web.out[web.app.app.id], pick = stories.find((s) => s.id === last) || stories.find((s) => s.app === web.app.app.id) || stories.find((s) => s.title === $("title").value.trim());
+    web.listed = pass; web.mine = stories; $("which").replaceChildren(new Option($t("A new story"), ""), ...stories.map((s) => new Option($t("An update of {title}", { title: s.title }), s.id))); $("whichRow").hidden = !stories.length;
     $("which").value = pick ? pick.id : ""; if (had && !pick) { library.listed($); library.setGifts($, null); } fill(); // (they were the other story's)
   }
   function fill() {
     const s = web.mine.find((x) => x.id === $("which").value); if (s) library.fill($, s); readyWeb();
     say("webSaid", s && shelved && shelved.web === s.id && shelf.behind(shelved, s) ? $t("The library has a newer version of this story than the one in this app, and this update would replace it. Open a published story, in the editor, shows you the newer one.") : "", [], true);
   }
-  // the passkey opened the author's key: that signs what is published, unless another key does already
-  window.signWith = (text) => { web.pass = text; if (web.other || $("which").value) return; web.other = text; const k = apkbuild.readKey(text); if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40); say("webKeySaid", $t("Signed with the key of {name}.", { name: k.name })); };
+  // the passkey opened the author's key: that signs what is published
+  const list = async () => { const { pass } = web; try { await mine(); } catch (e) { if (pass === web.pass) { web.pass = ""; readyWeb(); say("webKeySaid", e.message, [], true); } } };
+  window.signWith = (text) => { web.pass = text; const k = apkbuild.readKey(text); if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40); say("webKeySaid", $t("This is the key of {name}.", { name: k.name })); readyWeb(); if (web.app && !$("webForm").hidden && web.listed !== text && !web.busy) list(); };
   window.webFor = async (made, title, told) => {
     const same = web.app && web.app.app.id === made.app.id;
-    web.app = made; web.told = told; web.key = made.keyFile; $("webDone").hidden = true; $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); say("webSaid", "");
-    if (!same) { web.other = ""; say("webKeySaid", ""); web.mine = []; $("which").replaceChildren(new Option($t("A new story"), "")); if (web.pass) signWith(web.pass); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); library.listed($); library.setGifts($, null); }
-    if (shelved && !same) { const about = shelved.about || {}; $("about").value = about.about || ""; $("genre").value = about.genre || ""; $("author").value = shelved.by || $("author").value; if (shelved.key) { web.other = shelved.key; say("webKeySaid", $t("Signed with the key of {name}, kept in this browser.", { name: apkbuild.readKey(shelved.key).name })); } if (shelved.web) web.out[made.app.id] = shelved.web; }
+    web.app = made; web.told = told; web.listed = ""; $("webDone").hidden = true; $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); say("webSaid", "");
+    if (!same) { web.mine = []; $("which").replaceChildren(new Option($t("A new story"), "")); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); library.listed($); library.setGifts($, null); }
+    if (shelved && !same) { const about = shelved.about || {}; $("about").value = about.about || ""; $("genre").value = about.genre || ""; $("author").value = shelved.by || $("author").value; if (shelved.web) web.out[made.app.id] = shelved.web; }
     readyWeb();
   };
   $("webOpen").addEventListener("click", async () => {
     $("webForm").hidden = false; $("webOpen").hidden = true; $("webOpen").setAttribute("aria-expanded", "true"); $("author").focus();
-    if (!(update() || web.other || web.out[web.app.app.id])) return;
-    try {
-      await mine();
-      if (web.pass && web.other === web.pass && !$("which").value) { await mine(web.key); if ($("which").value) { web.other = ""; say("webKeySaid", $t("Signed with the app's key, as before.")); } else await mine(); }
-    } catch (e) { say("webSaid", e.message, [], true); }
+    if (web.pass) await list();
   });
-  const other = async (key) => {
-    try {
-      const text = await key(), k = apkbuild.readKey(text); web.other = text; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
-      say("webKeySaid", $t("Signed with the key of {name}.", { name: k.name })); await mine();
-    } catch (x) { say("webKeySaid", x.message, [], true); }
-    readyWeb();
-  };
-  $("otherKey").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) other(() => f.text()); });
-  $("otherPass").hidden = !passkey.can; $("otherPass").addEventListener("click", () => other(() => passkey.use(AT)));
+  $("otherPass").addEventListener("click", async () => {
+    web.busy = true; readyWeb(); say("webKeySaid", ""); try { signWith(await passkey.use(AT)); await mine(); } catch (x) { web.pass = ""; say("webKeySaid", x.message, [], true); }
+    web.busy = false; readyWeb();
+  });
+  if (!passkey.can) { $("otherPass").hidden = true; say("webKeySaid", $t("This browser can't make passkeys. Open this page in a newer one."), [], true); }
   library.fillGenres($("genre")); library.tagHelp($); library.giftHelp($); $("which").addEventListener("change", () => { if (!$("which").value) library.listed($); fill(); });
   for (const id of ["author", "title", "about", "genre", "tags", "own", "rules"]) $(id).addEventListener("input", readyWeb);
   $("publish").addEventListener("click", async () => {
@@ -309,8 +303,8 @@ fromEditor(setStory, async (rec) => {
     try {
       const said = { ...library.said($), langs: library.langsOf(told.map((t) => t.file)) };
       const pic = await bytes(await cover(new Blob([now.icon], { type: "image/png" })));
-      const r = await library.publish(AT, key(), { ...said, id: id || undefined, zip: app.zip, app: app.app, cover: pic }), link = `${HOME}stories/${r.id}`;
-      web.out[app.app.id] = r.id; await shelve({ web: r.id, key: key(), about: { about: said.about, genre: said.genre }, by: said.author, webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }); say("webSaid", ""); if (app !== web.app) return;
+      const r = await library.publish(AT, web.pass, { ...said, id: id || undefined, zip: app.zip, app: app.app, cover: pic }), link = `${HOME}stories/${r.id}`;
+      web.out[app.app.id] = r.id; await shelve({ web: r.id, about: { about: said.about, genre: said.genre }, by: said.author, webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }); say("webSaid", ""); if (app !== web.app) return;
       $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("copy").textContent = $t("Copy the link");
       $("webMore").textContent = [!r.hidden && $t("Whoever opens it can play the story there, get the app, or download the story as a .zip."), library.found(r)].filter(Boolean).join(" ");
       $("webForm").hidden = true; $("webDone").hidden = false; $("webDone").scrollIntoView({ block: "nearest" });
