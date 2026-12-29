@@ -185,6 +185,11 @@ func TestWriteTranslationKept(t *testing.T) {
   await make({ Start: "[chat Alice]\n[[In|Open]]\n[[Out|Shut]]", Open: "Alice: Come in.", Shut: "Alice: Go away." }); lang(); await show("Open"); type("Open", 0, "Komm rein."); await show("Shut"); type("Shut", 0, "Geh weg."); const both = toldText("de");
   remove([named("Open").id]); step(); rename(named("Shut"), "Open"); draw(); got.gone = [told("Open"), far()]; back(past, next); back(past, next); got.gone.push(toldText("de") === both, far()); back(next, past); back(next, past); got.gone.push(told("Open")); back(past, next); back(past, next); got.gone.push(toldText("de") === both);
 
+  // the choices that led to a deleted passage go with it, and one undo brings all back; words in a sentence stay
+  await make({ Start: "[chat Alice]\nAlice: Now?\n[[In|open]]\n[[Out|Shut]]\n// [[Old|Open]]\n<<if $key>>[[Climb|Open]]<<endif>>\nYou see [[a door|Open]] and [[a wall|Shut]].\n* [[Open]]\n[if key]\n[[picture gate.png|Open]]\n[end if]\n[if not key]\n[[Look|Open]]\n[[Wait|Shut]]\n[end if]", Open: "Alice: Come in.\n[[Again|Start]]", Shut: "[[Open]]" });
+  lang(); await show("Start"); type("Start", 1, "Raus."); rec.tr.fr = await adopted("gate_fr.twee", toldText("de").replace("Alice: Now?", "Alice: Alors ?\nAlice: Oui ?")); const linked = whole(), had = [toldText("de"), toldText("fr")]; openIt(by(start).id); const typed = win(start).text;
+  ask([named("Open").id]); got.links = [$("sureMore").textContent]; $("sureYes").click(); got.links.push(by(start).text, named("Shut").text, typed.value === by(start).text, $("toast").textContent, ["de", "fr"].map((c) => links(toldText(c).split("\n:: Start")[1]).filter((l) => low(l.to) === "open").length).join(), far()); back(past, next); got.links.push(whole() === linked, toldText("de") === had[0], toldText("fr") === had[1]); shutAll();
+
   // names every object has
   await make({ Start: "[chat Constructor]\nConstructor: Hi.\n[[In|constructor]]\n[[Out|__proto__]]", constructor: "Constructor: Come in." }); named("__proto__").text = "Constructor: Go away."; draw(); lang(); got.names = [side.querySelector('[data-person="constructor"]').value, told("Start").split("\n")[1]]; await show("constructor"); type("constructor", 0, "Komm rein."); await show("__proto__"); type("__proto__", 0, "Geh weg."); got.names.push(told("constructor"), told("__proto__"));
   await save(); await load(await shelf.get(rec.id), media); got.names.push(told("constructor"), told("__proto__")); rec.tr = { de: await adopted("gate_de.twee", toldText("de")) }; got.names.push(far()); return { got };
@@ -204,7 +209,9 @@ func TestWriteTranslationKept(t *testing.T) {
 		"marks": []any{"2 of 4 lines, 1 to look at", "2 of 4 lines, 1 to look at", "Das Tor", true, false, true, "Das Tor", "2 of 4 lines", "1 of 4 lines"},
 		"data":  map[string]any{"title": "Gate", "lines": []any{[]any{"Start", 0.0, "Bring two lamps.", "Bring zwei Lampen."}, []any{"Start", 1.0, "Okay.", "Okay."}}},
 		"vars":  []any{"[set lamp],$lamp,[if lamp],[if not lamp]", 0.0, "[set key],$key,[if key],[if not key]"},
-		"gone":  []any{"Alice: Geh weg.", "1 of 3 lines", true, "2 of 4 lines", "Alice: Geh weg.", true},
+		"gone":  []any{"Alice: Geh weg.", "1 of 2 lines", true, "2 of 4 lines", "Alice: Geh weg.", true},
+		"links": []any{"7 choices lead there and will be deleted too.", "[chat Alice]\nAlice: Now?\n[[Out|Shut]]\n// [[Old|Open]]\nYou see a door and [[a wall|Shut]].\n[if not key]\n[[Wait|Shut]]\n[end if]",
+			"", true, "Deleted, with 7 choices that led there. Undo brings it back.", "0,0", "0 of 5 lines", true, true, true},
 		"names": []any{"", "Constructor: Hi.", "Constructor: Komm rein.", "Constructor: Geh weg.", "Constructor: Komm rein.", "Constructor: Geh weg.", "2 of 5 lines"},
 	}
 	for k, w := range want {

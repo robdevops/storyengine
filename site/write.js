@@ -31,6 +31,17 @@ let fresh = true;
 // each passage also has an undo of its own, ten steps back, for its name, words, size and colour. id: { past, next, last }
 const DEEP = 10, own = new Map(), shot = (p) => JSON.stringify([p.title, p.text, p.size, p.colour]);
 const relink = (t, old, now) => t.replace(/\[\[([^\]|]+)(\|([^\]]+))?\]\]/g, (m, a, b, c) => (c || a).trim().toLowerCase() === old.toLowerCase() ? `[[${a}|${now}]]` : m);
+// takes the choices to deleted passages (gone: is this name one?) out of a text, each with its line, and a condition left empty by that.
+// Within a sentence of a plain Twee story the words are kept; macros on the line always are. Notes of the writer are skipped
+function unlink(t, gone) {
+  const LINK = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, WORD = /[\p{L}\p{N}]/u, dead = (a, b) => gone((b || a).trim()), IF = /^\s*(?:\[if\b[^\]]*\]|<<if\b[^]*?>>)\s*$/i, END = /^\s*(?:\[end ?if\]|<<(?:endif|\/if)>>)\s*$/i, out = [], from = t.split("\n");
+  for (let n = 0; n < from.length; n++) {
+    const l = from[n]; if (/^[ \t]*\/\//.test(l) || ![...l.matchAll(LINK)].some((m) => dead(m[1], m[2]))) { out.push(l); continue; }
+    const prose = WORD.test(l.replace(LINK, "").replace(/<<[^]*?>>|\[[^\]]*\]/g, "")), now = l.replace(LINK, (m, a, b) => !dead(a, b) ? m : prose && !/^\s*picture\s/i.test(a) ? a.split("^")[0].trim() : "").replace(/<<if\b[^]*?>>\s*<<(?:endif|\/if)>>/gi, "");
+    if (WORD.test(now)) out.push(now.trimEnd()); else while (out.length && IF.test(out.at(-1)) && n + 1 < from.length && END.test(from[n + 1])) { out.pop(); n++; }
+  }
+  return out.join("\n");
+}
 // a passage has a new name: the steps kept for the others change with it, or an undo there would lead to a name that is gone
 const relinkOwn = (old, now) => rewriteOwn((t) => relink(t, old, now));
 function rewriteOwn(change) { const f = (j) => { const a = JSON.parse(j); a[1] = change(a[1]); return JSON.stringify(a); }; for (const h of own.values()) { h.past = h.past.map(f); h.next = h.next.map(f); h.last = f(h.last); } }
@@ -353,14 +364,14 @@ function dress(e, ids) {
   e.querySelectorAll("[data-s]").forEach((b) => { b.onclick = () => { step(); all((p) => { p.size = b.dataset.s; }); mark(e, b, "[data-s]"); }; });
 }
 const mark = (e, b, q) => { e.querySelectorAll(q).forEach((x) => x.classList.toggle("on", x === b)); };
-// asks first, and says what would be left leading nowhere
+// asks first, and says how many choices go with it
 let doomed = [], surely = null; // (what the question is for, if not for passages)
 function ask(ids) {
   if (!ids.length) return; if (joining) joined(); $("sureYes").textContent = $t("Delete"); if (ids.length >= P.length) { toast($t("A story needs a passage.")); return; } if (ids.every((n) => !by(n).text.trim())) { remove(ids); return; } /* (nothing is written there, and Undo brings it back) */ doomed = ids; surely = null; const one = by(ids[0]), n = P.filter((p) => !ids.includes(p.id)).flatMap((p) => links(p.text)).filter((l) => ids.includes(named(l.to)?.id)).length;
-  $("sureSay").textContent = ids.length === 1 ? $t("Delete \"{title}\"?", { title: one.title }) : $t("Delete {n} passage?|Delete {n} passages?", { n: ids.length }); $("sureMore").textContent = n ? $t("{n} choice leads there and will need another passage.|{n} choices lead there and will need another passage.", { n }) : $t("No choice leads there."); $("sure").showModal(); $("sureNo").focus();
+  $("sureSay").textContent = ids.length === 1 ? $t("Delete \"{title}\"?", { title: one.title }) : $t("Delete {n} passage?|Delete {n} passages?", { n: ids.length }); $("sureMore").textContent = n ? $t("{n} choice leads there and will be deleted too.|{n} choices lead there and will be deleted too.", { n }) : $t("No choice leads there."); $("sure").showModal(); $("sureNo").focus();
 }
 $("sureNo").onclick = () => $("sure").close(); $("sureYes").onclick = () => { $("sure").close(); const f = surely; surely = null; if (f) f(); else remove(doomed); };
-function remove(ids) { if (ids.length >= P.length) { toast($t("A story needs a passage.")); return; } step(); P = P.filter((p) => !ids.includes(p.id)); if (!by(start)) start = P[0].id; sel.clear(); draw(); replay(); toast(ids.length === 1 ? $t("Deleted. Undo brings it back.") : $t("{n} deleted. Undo brings them back.", { n: ids.length })); }
+function remove(ids) { if (ids.length >= P.length) { toast($t("A story needs a passage.")); return; } step(); const gone = (to) => ids.includes(named(to)?.id), left = P.filter((p) => !ids.includes(p.id)), n = left.flatMap((p) => links(p.text)).filter((l) => gone(l.to)).length; for (const p of left) p.text = unlink(p.text, gone); P = left; if (!by(start)) start = P[0].id; sel.clear(); draw(); replay(); toast(ids.length === 1 ? n ? $t("Deleted, with {n} choice that led there. Undo brings it back.|Deleted, with {n} choices that led there. Undo brings it back.", { n }) : $t("Deleted. Undo brings it back.") : $t("{n} deleted. Undo brings them back.", { n: ids.length })); }
 
 /* the live preview: the player itself (play.html), given the story anew at each change, at the place it was at,
    and this page's $t, for what it says of the story.
@@ -697,7 +708,8 @@ $("side").addEventListener("click", (e) => { const b = e.target.closest("[data-s
 const TONGUES = "en de fr es it pt nl pl sv tr ru uk ja ko zh".split(" "), OF = "translation-of", tongueName = (c) => new Intl.DisplayNames([LANG], { type: "language" }).of(c);
 let toldWas = "", onlyLeft = false; const tongue = () => { const l = $("side").hidden ? "" : $("side").dataset.lang || ""; return rec?.tr?.[l] ? l : ""; };
 const restIn = (tr) => [...D.rest.filter((q) => !tr.rest.some((x) => x.title === q.title)), ...tr.rest], stem = (n) => n.replace(/(?:_[a-z]{2,3})?\.\w+$/i, "");
-function toldText(c) { const tr = rec.tr[c], pool = translate.poolOf(tr), s = twee.read(whole()), passages = s.passages.map((p) => ({ ...p, text: translate.text(p, tr, pool) })), data = { ...s.data, [OF]: D.lang, editor: translate.marks(s, passages, tr) }; return twee.write({ ...s, title: tr.title || s.title, data, rest: restIn(tr), passages: [...passages, ...tr.more] }); }
+// (a passage translated as a whole can still have a choice that leads to one deleted since: it goes out without it, and an undo has it back)
+function toldText(c) { const tr = rec.tr[c], more = new Set(tr.more.map((q) => low(q.title))), kept = (p, text) => { if (!tr.whole[p.title]) return text; const own = new Set(links(p.text).map((l) => low(l.to))); return unlink(text, (to) => !named(to) && !more.has(low(to)) && !own.has(low(to))); }, pool = translate.poolOf(tr), s = twee.read(whole()), passages = s.passages.map((p) => ({ ...p, text: kept(p, translate.text(p, tr, pool)) })), data = { ...s.data, [OF]: D.lang, editor: translate.marks(s, passages, tr) }; return twee.write({ ...s, title: tr.title || s.title, data, rest: restIn(tr), passages: [...passages, ...tr.more] }); }
 // the files beside the story's own: what came with it, and its translations, never written over one that came with it
 function othersOf(file) { const o = { ...rec.others }; for (const n of rec.told || []) delete o[n]; rec.told = Object.keys(rec.tr || {}).map((c) => { let n = `${stem(file)}_${c}.twee`; for (let k = 2; Object.hasOwn(o, n); k++) n = `${stem(file)}-${k}_${c}.twee`; o[n] = toldText(c); return n; }); return (rec.others = o); }
 // a fix file's lines in the story: each in its place, counted as the player does, or where the line it was made from (its fingerprint, en) is now
