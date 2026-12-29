@@ -90,9 +90,10 @@ une zone vide de la carte. Un autre clic au même endroit réduit les passages o
 
 ## Sur téléphone ou tablette
 
-Touchez un passage pour le sélectionner ; touchez-le deux fois pour l’ouvrir. Gardez le
-doigt dessus, puis faites-le glisser pour le déplacer ; levez le doigt sans glisser, et
-il est sélectionné avec les autres. Un doigt déplace la carte, deux doigts zooment.
+Touchez un passage pour le sélectionner, puis faites-le glisser pour le déplacer ;
+touchez-le deux fois pour l’ouvrir. Ou gardez le doigt sur n’importe quel passage et
+faites-le glisser aussitôt ; levez le doigt sans glisser, et il est sélectionné avec les
+autres. Un doigt déplace la carte, deux doigts zooment.
 Quand le clavier est ouvert, le passage se réduit à la place au-dessus, pour que les
 boutons sous le texte restent visibles.
 

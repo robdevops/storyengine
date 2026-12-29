@@ -452,13 +452,13 @@ map.addEventListener("pointerdown", (e) => { if (free(e)) return; const c = e.bu
 // the click that a tap sends once the finger is off isn't for a window or button the tap has just brought there; after one that picks a passage, it is for nothing
 let lifted = { at: -1e4 }; addEventListener("pointerdown", () => { lifted = { at: -1e4 }; }, true);
 for (const k of ["mousedown", "mouseup", "click", "dblclick"]) addEventListener(k, (e) => { if (e.timeStamp - lifted.at > 700 || !(lifted.pick || !map.contains(e.target) || free(e))) return; e.preventDefault(); e.stopPropagation(); }, true);
-// touch: a finger moves the map, two zoom it. Held on a passage, it then moves that one, with the others selected if it is one of them;
-// lifted without a move, it adds the passage to those selected or takes it out
+// touch: a finger moves the map, or the passages that are selected; two zoom it. Held on any passage, it then moves that one, with the
+// others selected if it is one of them; lifted without a move, it adds the passage to those selected or takes it out
 const fingers = new Map(); let pinch = null, holding = 0; const spread = () => { const [a, b] = [...fingers.values()], M = map.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2 - M.left, y: (a.y + b.y) / 2 - M.top }; };
 function finger(e, p) {
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); map.setPointerCapture(e.pointerId); clearTimeout(holding); if (fingers.size > 1) { drag = null; pinch = fingers.size === 2 ? { ...spread(), was: { ...view } } : null; draw(); return; }
   const twice = p && !joining && tap.id === p.id && e.timeStamp - tap.at < 450; tap = joining ? {} : { id: p ? p.id : 0, at: e.timeStamp }; if (twice) { openIt(p.id); return; }
-  const d = drag = { x: e.clientX, y: e.clientY, p: null, hit: p, was: { ...view }, moved: false };
+  const on = p && !joining && sel.has(p.id) ? p : null, d = drag = { x: e.clientX, y: e.clientY, p: on, hit: p, was: on ? [...sel].map(by).filter(Boolean).map((q) => ({ q, x: q.x, y: q.y })) : { ...view }, moved: false };
   if (p && !joining) holding = setTimeout(() => { if (drag !== d || d.moved) return; d.held = true; d.p = p; tap = {}; d.had = sel.has(p.id); sel.add(p.id); open = 0; navigator.vibrate?.(12); draw(); }, 450);
 }
 map.addEventListener("pointermove", (e) => { if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && fingers.size === 2) { const n = spread(), z = Math.max(.25, Math.min(2, pinch.was.z * n.d / pinch.d)), k = z / pinch.was.z; view = { z, x: n.x - (pinch.x - pinch.was.x) * k, y: n.y - (pinch.y - pinch.was.y) * k }; place(); return; } } if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < (drag.held ? 8 : 5)) return; if (!drag.moved && drag.held) { if (!drag.had) { sel = new Set([drag.p.id]); draw(); } drag.was = [...sel].map(by).filter(Boolean).map((q) => ({ q, x: q.x, y: q.y })); } if (!drag.moved && drag.p) step(); drag.moved = true; clearTimeout(holding);

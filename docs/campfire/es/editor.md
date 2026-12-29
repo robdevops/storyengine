@@ -82,8 +82,9 @@ espacio vacío del mapa. Otro clic ahí minimiza los pasajes abiertos.
 
 ## En un teléfono o una tablet
 
-Toca un pasaje para seleccionarlo; con doble toque se abre. Mantén presionado uno y
-arrástralo para moverlo; si levantas el dedo sin arrastrar, se suma a la selección. Un dedo
+Toca un pasaje para seleccionarlo y luego arrástralo para moverlo; con doble toque se abre.
+También puedes mantener presionado cualquiera y arrastrarlo de una vez; si levantas el dedo
+sin arrastrar, se suma a la selección. Un dedo
 mueve el mapa y dos lo acercan o alejan. Con el teclado abierto, el pasaje se reduce al
 espacio que queda arriba, así que los botones debajo del texto siguen a la vista.
 

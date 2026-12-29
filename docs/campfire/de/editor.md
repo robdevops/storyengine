@@ -88,9 +88,10 @@ offenen Abschnitte.
 
 ## Auf dem Handy oder Tablet
 
-Tipp auf einen Abschnitt, um ihn auszuwählen; doppelt tippen öffnet ihn. Halt einen
-gedrückt und zieh, um ihn zu verschieben; hebst du den Finger, ohne zu ziehen, wird er
-zusätzlich zu den anderen ausgewählt. Ein Finger bewegt die Karte, zwei zoomen sie.
+Tipp auf einen Abschnitt, um ihn auszuwählen, und zieh ihn dann, um ihn zu verschieben;
+doppelt tippen öffnet ihn. Oder halt einen beliebigen gedrückt und zieh ihn gleich weiter;
+hebst du den Finger, ohne zu ziehen, wird er zusätzlich zu den anderen ausgewählt. Ein
+Finger bewegt die Karte, zwei zoomen sie.
 Ist die Tastatur offen, schrumpft der Abschnitt auf den Platz darüber, damit die Knöpfe
 unter dem Text zu sehen bleiben.
 
