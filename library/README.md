@@ -49,6 +49,14 @@ change or delete it. The owner's page is the same with the owner's key.
 Keys are RSA of 3072 bits, made by the browser's own generator; the first ones,
 of 2048 bits, still work.
 
+An author can open their key with a passkey instead of its file
+(`site/passkey.js`). The browser locks the key with a secret that only the
+passkey gives (WebAuthn's `prf`), and the library keeps the locked key
+(`boxes`): it can't open it, and neither can anyone who copies the database. It
+is found by a name made of the same secret, so no account or name is asked for.
+A key can have 10 passkeys, and the key file works beside them. Without either,
+the key is lost.
+
 - A new story can be played by anyone who has its link. For now it joins the
   list at once, and an update stays there (`AUTO_APPROVE` in `wrangler.jsonc`).
   Without that, a story joins the list only once the owner has approved it, and

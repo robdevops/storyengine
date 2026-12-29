@@ -45,6 +45,6 @@ const library = (() => {
   const found = (r) => r.hidden ? "It is taken down for now: its link works once the site's owner has looked at it." : r.unlisted ? "It is unlisted: only people with the link can find it." : r.listed ? "It is in the list of stories too." : "It joins the list of stories here once it has been looked at.";
   const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? "Adult (18+)" : name(g), g)); };
   const fingerprint = async (keyFile) => sha((await apkbuild.signer(keyFile)).spki);
-  return { call, publish, edit, fingerprint, GENRES, name, langsOf, said, fill, setGifts, found, fillGenres };
+  return { send, call, publish, edit, fingerprint, GENRES, name, langsOf, said, fill, setGifts, found, fillGenres };
 })();
 if (typeof module !== "undefined") module.exports = library; // (for the test)

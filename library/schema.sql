@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS uploads (
   unlisted INTEGER NOT NULL DEFAULT 0, support TEXT
 );
 CREATE TABLE IF NOT EXISTS keys (key TEXT PRIMARY KEY, blocked INTEGER NOT NULL DEFAULT 0, trusted INTEGER NOT NULL DEFAULT 0);
+-- an author's key, locked by a passkey of theirs in their browser (site/passkey.js): id is made of the passkey's secret, and nobody here can open box
+CREATE TABLE IF NOT EXISTS boxes (id TEXT PRIMARY KEY, key TEXT NOT NULL, box TEXT NOT NULL, made INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS boxes_key ON boxes (key);
 CREATE TABLE IF NOT EXISTS reports (id TEXT NOT NULL, who TEXT NOT NULL, reason TEXT NOT NULL, words TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, who));
 -- how often an address did something today (who: a salted hash that changes every day)
 CREATE TABLE IF NOT EXISTS hits (day INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who, what));

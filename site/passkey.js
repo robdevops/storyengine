@@ -1,0 +1,47 @@
+/* An author's key without its file: a passkey (a fingerprint, a face, the screen lock) opens it, on every device that
+   shares the passkey. The passkey gives a secret of its own (WebAuthn's prf), which never leaves the browser. The key is
+   locked with that, and only the locked one is kept in the stories library (library/worker.js): nobody there can open it.
+   Needs apk.js and library.js. */
+"use strict";
+const passkey = (() => {
+  const enc = new TextEncoder(), dec = new TextDecoder(), subtle = crypto.subtle, random = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const base = (b) => { let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s); }, unbase = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const can = !!(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
+  const SALT = enc.encode("campfires: an author's key, v1"), LONG = 3e5;
+  const NOT = "This device's passkeys can't lock a key: it needs a newer system or browser. Use a key file here.";
+  const said = (e) => (e.name === "NotAllowedError" ? new Error("The passkey wasn't used. Press the button once more, or use a key file.") : e.name === "SecurityError" ? new Error("Passkeys don't work at this address. Use a key file.") : e.name === "NotSupportedError" ? new Error(NOT) : e);
+  // from the passkey's secret: the name its locked key is kept under, and what locks it. One doesn't tell the other
+  async function parts(secret) {
+    const k = await subtle.importKey("raw", secret, "HKDF", false, ["deriveBits", "deriveKey"]), of = (info) => ({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: enc.encode(info) });
+    const id = new Uint8Array(await subtle.deriveBits(of("campfires passkey: name"), k, 256));
+    return { id: [...id].map((x) => x.toString(16).padStart(2, "0")).join(""), lock: await subtle.deriveKey(of("campfires passkey: lock"), k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]) };
+  }
+  const secretOf = (c) => { const p = c.getClientExtensionResults().prf; return p && p.results && p.results.first; };
+  // only: the passkey that was just made. Without it the person picks one of theirs
+  async function ask(only) {
+    const c = await navigator.credentials.get({ publicKey: { challenge: random(32), timeout: LONG, userVerification: "required", allowCredentials: only ? [{ type: "public-key", id: only }] : [], extensions: { prf: { eval: { first: SALT } } } } }).catch((e) => { throw said(e); });
+    const s = secretOf(c); if (!s) throw new Error(NOT); return parts(s);
+  }
+  let half = null; // a passkey that was made, whose key didn't reach the library: the next press goes on with it
+  // Locks a key with a new passkey and keeps it at the library. key: the key file's text, or what makes one. Gives the text.
+  // (the passkey comes first, as some browsers show one only right after a press)
+  async function make(at, name, key) {
+    if (!half || half.name !== name) {
+      const c = await navigator.credentials.create({ publicKey: { rp: { name: "campfires" }, user: { id: random(16), name, displayName: name }, challenge: random(32), timeout: LONG, pubKeyCredParams: [-7, -8, -257].map((alg) => ({ type: "public-key", alg })),
+        authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "required" }, extensions: { prf: { eval: { first: SALT } } } } }).catch((e) => { throw said(e); });
+      const p = c.getClientExtensionResults().prf; if (!p || !(p.enabled || p.results)) throw new Error(NOT + " The passkey that was just made is of no use: delete it.");
+      half = { name, raw: c.rawId, secret: secretOf(c) };
+    }
+    const mine = half, { id, lock } = mine.secret ? await parts(mine.secret) : await ask(mine.raw); // (some give the secret only when the passkey is used)
+    const text = mine.text ||= typeof key === "string" ? key : await key(), iv = random(12), box = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv }, lock, enc.encode(text)));
+    await library.call(at, "author", text, { do: "lock", id, box: base(iv) + "." + base(box) });
+    half = null; return text;
+  }
+  // The key that one of the author's passkeys opens.
+  async function use(at) {
+    const { id, lock } = await ask(), { box } = await library.send(`${at}/api/passkey`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+    let text; try { const [iv, b] = box.split(".").map(unbase); text = dec.decode(await subtle.decrypt({ name: "AES-GCM", iv }, lock, b)); } catch (e) { throw new Error("The key that this passkey opens is damaged. Use your key file."); }
+    apkbuild.readKey(text); return text;
+  }
+  return { can, make, use };
+})();

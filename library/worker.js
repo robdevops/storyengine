@@ -12,7 +12,9 @@
      GET  /api/stories     the index: the stories in the list, but for those their authors keep out of it (unlisted), and a search in it
      POST /api/publish     a new story or an update, signed: answers {id}, and then takes
      PUT  /api/upload/ID   its zip, whose SHA-256 was in what was signed
-     POST /api/author      an author's own: "mine", "edit" (how it is shown), "delete"
+     POST /api/author      an author's own: "mine", "edit" (how it is shown), "delete", and
+                           "lock" (their key, locked by a passkey: site/passkey.js)
+     POST /api/passkey     {id}: the locked key that a passkey opens
      POST /api/admin       the owner's page
      POST /api/push        when to wake the player's service worker (web/sw.js), and GET for the key it needs
 
@@ -23,8 +25,9 @@ import REST from "./out/player.bin";
 import OPEN from "./out/open.bin";
 
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
-const LIMITS = { publish: 10, author: 100, report: 10, push: 500, search: 1000 }, EVERYONE = 100; // a day: from one address, and stories published in all
+const LIMITS = { publish: 10, author: 100, report: 10, push: 500, search: 1000, passkey: 100 }, EVERYONE = 100; // a day: from one address, and stories published in all
 const PICTURES = 3e8; // all covers, in the database
+const PASSKEYS = 10; // that one key can have
 const PAGE = 60; // stories that the list gives at a time
 const HIDE = 3; // reports that hide a story the owner hasn't approved
 const REASONS = { copied: "It copies someone else's work", harm: "It is hateful, or harms someone", adult: "It is sexual or very violent, and not marked as adult", person: "It is about a real person", other: "Something else" };
@@ -236,6 +239,7 @@ async function author(req, env) {
   const { m, key, more } = await signed(req, env);
   await countAddress(req, env, "author", LIMITS.author);
   if (m.do === "mine") return { stories: (await env.DB.prepare("SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200").bind(key).all()).results };
+  if (m.do === "lock") return lock(env, m, key);
   if (!["edit", "delete"].includes(m.do)) refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
   if (!s || s.key !== key || s.status === "deleted") refuse(403, "This key has no such story.");
@@ -437,7 +441,23 @@ export class Bell {
   }
 }
 
-const API = { "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };
+// An author's key, locked by their passkey (site/passkey.js). It is kept as it is: only that passkey opens it. An id is
+// never another key's, and whoever knows it has the passkey, or had it.
+async function lock(env, m, key) {
+  if (!/^[0-9a-f]{64}$/.test(m.id) || typeof m.box !== "string" || m.box.length > 2e4 || !/^[\w+/=]{16}\.[\w+/=]+$/.test(m.box)) refuse(400, "This request is damaged.");
+  await count(env, "all", "lock", 2 * EVERYONE);
+  const r = await env.DB.prepare("INSERT INTO boxes SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND id <> ?1) < ?5 ON CONFLICT (id) DO UPDATE SET box = ?3 WHERE key = ?2").bind(m.id, key, m.box, Date.now(), PASSKEYS).run();
+  if (!r.meta.changes) refuse(409, `This key has ${PASSKEYS} passkeys already. Use one of them, or the key file.`);
+  return {};
+}
+async function unlock(req, env) {
+  let id; try { ({ id } = JSON.parse(await body(req, 1000))); } catch (e) { if (e instanceof Refused) throw e; }
+  if (typeof id !== "string" || !/^[0-9a-f]{64}$/.test(id)) refuse(400, "This request is damaged.");
+  await countAddress(req, env, "passkey", LIMITS.passkey);
+  return (await env.DB.prepare("SELECT box FROM boxes WHERE id = ?").bind(id).first()) || refuse(404, "This passkey opens no key here. Pick a different one, or use your key file.");
+}
+
+const API = { "/api/passkey": ["POST", unlock], "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };
 
 export default {
   async fetch(req, env, ctx) {

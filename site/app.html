@@ -72,7 +72,7 @@
 <p class="soft" id="webWait">Save the key file first.</p>
 <p><button type="button" class="btn" id="webOpen" aria-expanded="false" aria-controls="webForm">Publish it too</button></p>
 <div id="webForm" hidden>
-<div id="webKey"><p class="soft">It is signed with the app's key file: only with that can the story be changed or deleted. Have you published stories here before? <span class="pick" style="justify-content:start"><span><input type="file" id="otherKey" accept=".txt,text/plain"><label for="otherKey">Use that key file instead</label></span></span></p>
+<div id="webKey"><p class="soft">It is signed with the app's key file: only with that can the story be changed or deleted. Have you published stories here before? <span class="pick" style="justify-content:start"><span><input type="file" id="otherKey" accept=".txt,text/plain"><label for="otherKey">Use that key file instead</label></span><button type="button" id="otherPass" hidden>Use my passkey</button></span></p>
 <div class="said" id="webKeySaid" role="status"></div></div>
 <label class="field" for="which" id="whichRow" hidden>What are you publishing?<select id="which"></select></label>
 <label class="field" for="author">Your name, as readers see it. It can be made up.</label>
@@ -125,6 +125,7 @@
 <script src="../apk.js"></script>
 <script src="../oneskin.js"></script>
 <!-- library --><script src="../library.js"></script>
+<script src="../passkey.js"></script>
 <!-- /library --><script src="../shelf.js"></script>
 <script src="../story.js"></script>
 <script>
@@ -243,14 +244,15 @@ fromEditor(setStory, async (rec) => {
     $("webForm").hidden = false; $("webOpen").hidden = true; $("webOpen").setAttribute("aria-expanded", "true"); $("author").focus();
     if (update() || web.other || web.out[web.app.app.id]) await mine().catch((e) => say("webSaid", e.message, [], true));
   });
-  $("otherKey").addEventListener("change", async (e) => {
-    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const other = async (key) => {
     try {
-      const text = await f.text(), k = apkbuild.readKey(text); web.other = text; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
+      const text = await key(), k = apkbuild.readKey(text); web.other = text; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
       say("webKeySaid", `Signed with the key of ${k.name}.`); await mine();
     } catch (x) { say("webKeySaid", x.message, [], true); }
     readyWeb();
-  });
+  };
+  $("otherKey").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) other(() => f.text()); });
+  $("otherPass").hidden = !passkey.can; $("otherPass").addEventListener("click", () => other(() => passkey.use(AT)));
   library.fillGenres($("genre")); $("which").addEventListener("change", () => { fill(); if (!$("which").value) $("unlisted").checked = false; });
   for (const id of ["author", "title", "about", "genre", "tags", "own", "rules"]) $(id).addEventListener("input", readyWeb);
   $("publish").addEventListener("click", async () => {

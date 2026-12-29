@@ -14,7 +14,9 @@ double click.
 ## Publish it on campfires.ink
 
 Open [campfires.ink/publish](https://campfires.ink/publish/) and drop your
-story's folder on it. Make a key file, pick a genre and publish. A link to
+story's folder on it, or a `.zip` or our [Android app](#make-it-an-android-app)
+of it. Under *Info*, what is known already is filled in. Pick a genre, make a
+passkey or a key file, and publish. A link to
 send is ready at once, named after the story's title:
 `campfires.ink/stories/the-gate`. If another story has that name, a few letters
 are added. There is no account.
@@ -24,14 +26,19 @@ for the campfire engine app on Android or a chat bot. If you made
 [an Android app](#make-it-an-android-app) of it and published that too, they can
 get the app there as well.
 
-The key file is how the page knows the story is yours, so keep it safe and
-private: an update or a removal asks for it. An update keeps the link, even
+Your key is how the page knows the story is yours: an update or a removal asks
+for it. With a passkey you open it by fingerprint, face or screen lock, on every
+device that shares your passkeys (through iCloud or your Google account, say).
+The library keeps the key locked, and can't open it. A key file is the same key
+as a file: keep it safe and private. Have you a key file already? Choose it, and
+press *Open it with a passkey from now on*. A saved key file still helps if you
+ever lose the passkey. An update keeps the link, even
 under a new title. The story is also listed under
 [Stories](https://campfires.ink/stories/), unless you tick *Unlisted*: then only
 people with the link can find it.
 
 To change the title, the tags, *Unlisted* or anything else about how the story is
-shown, add your key file on the same page and press *Edit details* beside the
+shown, give your key on the same page and press *Edit details* beside the
 story. Its files and its link stay as they are.
 
 Under *Accept donations* there is room for a link (your page on a donation site,
@@ -67,7 +74,7 @@ in your browser: the story isn't uploaded.
 When the app is made, the builder asks whether to publish the story to the web as
 well. That is optional. It gives you [a link](#publish-it-on-campfiresink) where
 readers can play the story or get this app. Published stories of yours already?
-Pick their key file there, and the app joins the story's own link. After that, make
+Use their passkey or key file there, and the app joins the story's own link. After that, make
 each update in the app builder: one from the publish page has no app, and the
 link stops offering it.
 

@@ -50,16 +50,24 @@ window.readStory = async (list, choose) => {
   const slips = [], bullet = "\\n\\n• ";
   toast = (s) => { slips.push(s); };
   ask = async (text, buttons) => { if (buttons.length > 1) return choose(text, buttons); slips.push(...text.split(bullet).slice(1)); return buttons[0].value; };
+  // an app made on the app page (site/apk.js) holds its story as a .zip
+  list = await Promise.all(list.map(async (f) => {
+    if (extOf(f.path || f.file.name) !== "apk") return f;
+    const e = await listZip(f.file).then((l) => l.find((x) => x.name === "assets/public/default.zip"), () => null);
+    if (!e) throw new Error(f.file.name + " isn't a story app: only an app made on this site's app page can be opened here.");
+    return { ...f, path: "story.zip", file: new File([await extractZip(e)], "story.zip") };
+  }));
   const kept = await chatGather(list, () => {});
   if (!kept) throw new Error("There is no chat story in these files. A story needs a line like [chat Alice].");
   const files = [...kept.values()].map((f) => ({ name: f.name.slice(4), blob: f.blob })), text = [];
   for (const f of files) if (!f.name.startsWith("media/")) text.push({ name: f.name, text: await f.blob.text() });
-  const [s] = CHATS.stories(text).stories, missing = new Set(), told = [], any = Object.values(CHAT_MEDIA).flat(), odd = new Set(); let title = "";
+  const [s] = CHATS.stories(text).stories, missing = new Set(), told = [], any = Object.values(CHAT_MEDIA).flat(), odd = new Set(); let title = "", author = "", about = "";
   for (const v of s.langs) {
     let S; try { S = v.make(); } catch (e) { throw new Error(v.name + ": " + (e.message || e)); }
     if (!S.chats.length && !S.cast.length) throw new Error(v.name + ": nobody can speak in this story: it needs a [chat Alice] line.");
     title = title || S.title || s.title; told.push({ file: v.name, title: S.title || s.title });
-    const own = text.find((t) => t.name === v.name).text;
+    const own = text.find((t) => t.name === v.name).text, says = (twee, ink) => ((new RegExp("^:: *" + twee + "\\\\b[^\\\\n]*\\\\n+(?!::)([^\\\\n]+)", "m").exec(own) || new RegExp("^[ \\\\t]*# *" + ink + " *: *(.+)", "mi").exec(own) || [])[1] || "").trim();
+    author = author || says("StoryAuthor", "author"); about = about || says("StorySubtitle", "about");
     for (const n of [...S.tracks, ...S.faces, ...[...own.matchAll(/\\[(?:picture|voice|video|sound)\\s+([^\\[\\]:]+)/g)].map((m) => m[1].trim())]) if (/\\.[a-z][a-z0-9]{1,4}$/i.test(n) && !any.includes(extOf(n)) && !n.includes("$")) odd.add(n + " can't be played: pictures are PNG or JPEG, sounds MP3 and videos MP4.");
     for (const [, n] of own.matchAll(/\\[(?:voice|sound)\\s+([^\\[\\]:]+\\.mp3)/gi)) { const f = files.find((x) => x.name.toLowerCase() === "media/" + n.trim().toLowerCase()); if (f && f.blob.size > 2097152) odd.add(n.trim() + " is too large: a voice message or sound can be up to 2 MB."); }
     for (const n of twineNames(S, own)) if (!files.some((f) => f.name.toLowerCase() === "media/" + n.toLowerCase())) missing.add(n);
@@ -68,7 +76,7 @@ window.readStory = async (list, choose) => {
   let icon = files.find((f) => f.name.toLowerCase() === "media/icon.png"); const mark = (n) => /(^|\\/)icon\\.png$/i.test(n) && !/(^|\\/)(\\.|__MACOSX\\/)/.test(n);
   icon = icon ? icon.blob : (list.find((f) => mark(f.path || f.file.name)) || {}).file;
   if (!icon) for (const f of list) if (extOf(f.path || f.file.name) === "zip") { const e = (await listZip(f.file)).find((x) => mark(x.name)); if (e) { icon = await extractZip(e); break; } }
-  return { title, files, told, skin: chatSkinLock(s.langs), languages: s.langs.length, slips: [...slips, ...odd], missing: [...missing], icon: icon || null };
+  return { title, author, about, files, told, skin: chatSkinLock(s.langs), languages: s.langs.length, slips: [...slips, ...odd], missing: [...missing], icon: icon || null };
 };
 })();
 </script>`);
@@ -130,7 +138,7 @@ function build(out, base, library) {
   put("app/index.html", lock(page(read("site/app.html")), library));
   put("write/index.html", lock(page(read("site/write.html")), library)); put("write/play.html", lock(preview(player), library)); put("write/page.html", inPhone(single(player)));
   if (library) for (const [name, from] of [["publish/index.html", "publish.html"], ["stories/index.html", "stories.html"], ["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
-  for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js"] : [])]) put(f, read("site/" + f));
+  for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js", "passkey.js"] : [])]) put(f, read("site/" + f));
   if (library) put(".well-known/assetlinks.json", read("site/assetlinks.json")); // (with it, Android opens the links in the campfire engine app)
   put("reader.html", lock(reader(player), library));
   if (base) put("app/base.apk", fs.readFileSync(base));

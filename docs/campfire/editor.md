@@ -15,7 +15,7 @@ story's variables by hand, skip its waits, and show on the map the passage that 
   you publish them. *Export the project (zip)* in the menu saves one as a
   file, with its pictures and sounds; *Import* opens it on another computer.
 - *Open a published story* fetches one of yours from the library, with your
-  key file, to go on with on another computer or after the browser's data
+  passkey or key file, to go on with on another computer or after the browser's data
   is gone. Published again, it keeps its link. If you published a newer
   version from another computer, that one opens. If this browser has changes
   that aren't published too, you choose, and nothing is lost: the library's

@@ -405,3 +405,15 @@ test("for the campfire engine app", async (t) => {
   await library.call(AT, "author", alice, { do: "delete", id }); const erased = await L.go(`${AT}/${id}/story.zip`, { headers: { origin: "https://site.test" } }); assert.equal(erased.status, 404); assert.equal(erased.headers.get("access-control-allow-origin"), "https://site.test"); assert.match(erased.headers.get("vary"), /origin/); await erased.text();
   const links = await L.go(`${AT}/.well-known/assetlinks.json`); assert.match(links.headers.get("content-type"), /json/); assert.equal((await links.json())[0].target.package_name, "org.robstevens.campfire");
 });
+
+test("a key locked by a passkey", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const id = "ab".repeat(32), box = "AAAAAAAAAAAAAAAA.BBBB", ask = async (id) => { const r = await L.go(`${AT}/api/passkey`, { method: "POST", body: JSON.stringify({ id }) }); return [r.status, (await r.json()).box]; };
+  assert.equal((await ask(id))[0], 404); assert.equal((await ask("x"))[0], 400);
+  await library.call(AT, "author", alice, { do: "lock", id, box }); assert.deepEqual(await ask(id), [200, box]);
+  await library.call(AT, "author", alice, { do: "lock", id, box: box + "CCCC" }); assert.deepEqual(await ask(id), [200, box + "CCCC"]); // (sent once more, as no answer came)
+  await assert.rejects(library.call(AT, "author", bob, { do: "lock", id, box }), /passkeys already/); assert.deepEqual(await ask(id), [200, box + "CCCC"]);
+  await assert.rejects(library.call(AT, "author", alice, { do: "lock", id: "cd".repeat(32), box: "<b>" }), /damaged/);
+  for (let n = 1; n < 10; n++) await library.call(AT, "author", alice, { do: "lock", id: String(n).repeat(64), box });
+  await assert.rejects(library.call(AT, "author", alice, { do: "lock", id: "cd".repeat(32), box }), /passkeys already/);
+});

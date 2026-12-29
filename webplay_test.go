@@ -84,7 +84,12 @@ func chromePage(t *testing.T, site http.Handler, out any, flags ...string) {
 	if err := cmd.Start(); err != nil {
 		t.Skipf("Chrome doesn't run here: %v", err)
 	}
-	defer func() { cmd.Process.Signal(os.Interrupt); cmd.Wait() }()
+	defer func() {
+		cmd.Process.Signal(os.Interrupt)
+		late := time.AfterFunc(5*time.Second, func() { cmd.Process.Kill() }) // (one now and then never closes)
+		defer late.Stop()
+		cmd.Wait()
+	}()
 	select {
 	case b := <-result:
 		if err := json.Unmarshal(b, out); err != nil {

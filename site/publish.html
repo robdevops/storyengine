@@ -25,7 +25,7 @@
 <a href="../write/">Write</a><a href="../stories/">Stories</a><a href="../#docs">Docs</a>
 </nav>
 <h1>Publish your story</h1>
-<p class="lead"><span>Add your story, press one button, and get a link to send. Whoever opens it can play the story right there, or download it for their own player. There is no account to make: a key file says that the story is yours.</span></p>
+<p class="lead"><span>Add your story, press one button, and get a link to send. Whoever opens it can play the story right there, or download it for their own player. There is no account to make: a passkey or a key file says that the story is yours.</span></p>
 </header>
 
 <main>
@@ -34,24 +34,18 @@
 <div class="make">
 <ol class="steps">
 <li><h2 style="font-size:26px">Your story</h2>
-<p class="soft">Its folder, with the <code>media</code> folder of its pictures and sounds. Up to 25 MB in all.</p>
-<p class="soft">Changing only the title, tags or the like of a story that is out? Skip this: add your key file below, and press <em>Edit details</em>.</p>
-<div class="drop" id="drop"><strong>Drop the folder or a .zip of it here</strong>
-<div class="pick"><span><input type="file" id="folder" webkitdirectory><label for="folder">Choose a folder</label></span><span><input type="file" id="files" multiple><label for="files">Choose files or a .zip</label></span></div></div>
+<p class="soft">Its folder, with the <code>media</code> folder of its pictures and sounds, or the app you made of it on <a href="../app/">the Android app page</a>. Up to 25 MB in all.</p>
+<p class="soft">Changing only the title, tags or the like of a story that is out? Skip this: give your key below, and press <em>Edit details</em>.</p>
+<div class="drop" id="drop"><strong>Drop the folder, a .zip of it or its Android app here</strong>
+<div class="pick"><span><input type="file" id="folder" webkitdirectory><label for="folder">Choose a folder</label></span><span><input type="file" id="files" multiple><label for="files">Choose files, a .zip or an .apk</label></span></div></div>
 <div class="said" id="story" role="status"></div></li>
 
-<li><h2 style="font-size:26px">Your key file</h2>
-<p class="soft">It stands in for a password. Only with it can a story be changed or deleted, so keep it. One is enough for all your stories.</p>
-<label class="field" for="author">Your name, as readers see it. It can be made up.</label>
-<input type="text" id="author" maxlength="40" autocomplete="off">
-<div class="icon"><button type="button" id="newKey" disabled>Make my key file</button><span><input type="file" id="key" accept=".txt,text/plain"><label for="key">I have one</label></span></div>
-<div class="said" id="keySaid" role="status"></div>
-<fieldset id="which" hidden><legend class="soft">What are you publishing?</legend></fieldset>
-<div class="said" id="hasApp" role="status"></div></li>
-
-<li><h2 style="font-size:26px">How it is shown</h2>
+<li><h2 style="font-size:26px">Info</h2>
+<p class="soft">What readers see of your story. What is known already is filled in.</p>
 <label class="field" for="title">Title</label>
 <input type="text" id="title" maxlength="80" autocomplete="off">
+<label class="field" for="author">Your name, as readers see it. It can be made up.</label>
+<input type="text" id="author" maxlength="40" autocomplete="off">
 <label class="field" for="about">What it is about, in a sentence or two</label>
 <textarea id="about" maxlength="300"></textarea>
 <label class="field" for="genre">Main genre</label>
@@ -68,6 +62,17 @@
 </details>
 <div class="said bad" id="coverSaid" role="status"></div></li>
 
+<li><h2 style="font-size:26px">Your key</h2>
+<p class="soft">It stands in for an account: only with it can a story be changed or deleted. One is enough for all your stories.</p>
+<div id="pass" hidden><div class="icon"><button type="button" id="passUse">Use my passkey</button><button type="button" class="plain" id="passNew">Make a passkey</button></div>
+<p class="soft" style="margin-top:12px">Your fingerprint, face or screen lock then opens your key, on every device that shares your passkeys. The library keeps the key locked: nobody there can open it.</p></div>
+<details id="byFile" class="gifts"><summary>Use a key file instead</summary>
+<div class="icon" style="margin-top:0"><button type="button" id="newKey" disabled>Make a key file</button><span><input type="file" id="key" accept=".txt,text/plain"><label for="key">I have a key file</label></span></div></details>
+<div class="said" id="keySaid" role="status"></div>
+<div class="pick" id="keyMore" style="justify-content:start;margin-top:12px" hidden><button type="button" class="plain" id="passAdd">Open it with a passkey from now on</button><a class="btn2" id="keySave" style="text-decoration:none">Save a key file</a></div>
+<fieldset id="which" hidden><legend class="soft">What are you publishing?</legend></fieldset>
+<div class="said" id="hasApp" role="status"></div></li>
+
 <li><h2 style="font-size:26px" id="last">Publish it</h2>
 <p class="soft" id="editing" hidden>The story itself stays as it is, and so does its link.</p>
 <fieldset><legend hidden>Before you publish</legend>
@@ -80,7 +85,7 @@
 <h3 id="doneTitle"></h3><p class="link"><a id="link"></a></p>
 <div class="btns"><button type="button" id="copy">Copy the link</button></div>
 <p class="soft" id="doneSaid"></p>
-<p class="soft" id="doneApp">Want to give readers an Android app of its own as well? <a href="../app/">Make one</a>, and publish it from that page with this key file. The link stays the same.</p>
+<p class="soft" id="doneApp">Want to give readers an Android app of its own as well? <a href="../app/">Make one</a>, and publish it from that page with this key. The link stays the same.</p>
 </div></li>
 </ol>
 </div>
@@ -105,15 +110,17 @@
 <iframe id="reader" src="../reader.html" title="Reads the story" hidden></iframe>
 <script src="../apk.js"></script>
 <script src="../library.js"></script>
+<script src="../passkey.js"></script>
 <script src="../shelf.js"></script>
 <script src="../story.js"></script>
 <script>
 "use strict";
 const AT = "LIBRARY";
-const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false }; // edit: only how a story that is out is shown
+const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "" }; // auto: the update that the page chose by itself; who: the name in the key // edit: only how a story that is out is shown
 const target = () => (document.querySelector("[name=which]:checked") || { value: "" }).value;
 function ready() {
-  $("newKey").disabled = now.busy || !!now.key || !$("author").value.trim();
+  $("newKey").disabled = $("passNew").disabled = now.busy || !!now.key || !$("author").value.trim(); $("passUse").disabled = $("passAdd").disabled = now.busy;
+  $("newKey").title = $("passNew").title = now.key || $("author").value.trim() ? "" : "Say your name in Info first";
   for (const id of ["own", "rules"]) $(id).parentElement.hidden = now.edit;
   $("editing").hidden = !now.edit; $("last").textContent = now.edit ? "Save the changes" : "Publish it";
   $("publish").disabled = now.busy || !now.key || !$("author").value.trim() || !$("title").value.trim() || !$("genre").value || !now.edit && (!now.story || !$("own").checked || !$("rules").checked);
@@ -121,34 +128,68 @@ function ready() {
 }
 const changed = () => { $("done").hidden = true; say("made", ""); ready(); };
 
-/* the key file, and the stories published with it */
-async function mine(pick = "") {
+/* the info: what is known of it fills the fields that nobody has typed in */
+const FIELDS = ["title", "about", "author", "genre", "tags", "unlisted", "support", "supportLabel"], typed = new Set();
+const HOLD = (id) => ($(id).type === "checkbox" ? "checked" : "value");
+// all: over what was typed too
+function fillInfo(put, all = false) {
+  const was = FIELDS.filter((id) => !all && typed.has(id)).map((id) => [id, $(id)[HOLD(id)]]); put(); if (all) typed.clear();
+  for (const [id, v] of was) $(id)[HOLD(id)] = v;
+}
+// from the story's files, and from the editor. now.known: {title, author, about, genre, tags, unlisted, support}
+const fillKnown = () => fillInfo(() => { const k = now.known; library.fill($, { title: (k.title || "").slice(0, 80), author: (k.author || now.who).slice(0, 40), about: (k.about || "").slice(0, 300), genre: k.genre || "", tags: k.tags || "", unlisted: k.unlisted, support: k.support }); });
+
+/* the key, and the stories published with it */
+// pick: the story that is updated; without it, one that has this story's title already
+async function mine(pick) {
   now.mine = (await library.call(AT, "author", now.key, { do: "mine" })).stories;
+  const found = pick === undefined; if (found) { const same = now.mine.filter((x) => now.story && x.title === $("title").value.trim()); pick = same.length === 1 ? same[0].id : ""; }
   const had = target(), box = $("which"), legend = box.querySelector("legend"); box.replaceChildren(legend); box.hidden = !now.mine.length;
   if (now.mine.length) for (const s of [{ id: "", title: "A new story" }, ...now.mine]) {
     const row = document.createElement("div"), label = document.createElement("label"), radio = document.createElement("input"), text = document.createElement("span");
-    row.className = "mine"; label.className = "way"; radio.type = "radio"; radio.name = "which"; radio.value = s.id; radio.checked = s.id === pick; radio.addEventListener("change", () => chosen()); radio.addEventListener("click", () => { if (now.edit) chosen(); }); // (the way back from Edit details)
+    row.className = "mine"; label.className = "way"; radio.type = "radio"; radio.name = "which"; radio.value = s.id; radio.checked = s.id === pick; radio.addEventListener("change", () => { now.auto = ""; chosen(); }); radio.addEventListener("click", () => { if (now.edit) chosen(); }); // (the way back from Edit details)
     text.textContent = s.id ? `An update of ${s.title}${s.status === "hidden" ? " (taken down for now)" : ""}` : s.title; label.append(radio, text); row.append(label);
     const press = (words, what, go) => { const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = words; b.setAttribute("aria-label", `${words}${what}${s.title}`); b.addEventListener("click", go); return b; };
     if (s.id) { const both = document.createElement("span"); both.className = "both"; both.append(press("Edit details", " of ", () => { radio.checked = true; chosen(true); $("title").focus(); }), press("Open in the editor", ": ", () => reopen(s)), press("Delete", " ", () => remove(s))); row.append(both); }
     box.append(row);
   }
   now.edit = now.edit && !!pick;
-  if (had && !pick) { $("unlisted").checked = false; library.setGifts($, null); setIcon(); } // (they were the other story's)
-  appNote(); ready();
+  last = target(); if (had && !last) { typed.clear(); fillKnown(); setIcon(); } // (they were the other story's)
+  now.auto = last; if (found && last) chosen(); else appNote(); ready();
 }
 // what an update would undo: its app (the link would give an app of the version before), or a version newer than the one that is here
 function appNote() {
   const s = !now.edit && now.mine.find((x) => x.id === target()), l = []; if (s && shelved && shelved.web === s.id && shelf.behind(shelved, s)) l.push("The library has a newer version of this story than the one you are about to publish, and this update would replace it. Open in the editor shows you the newer one.");
   if (s && s.app) l.push("Readers can get this story as an Android app now. Published from here, its link stops offering the app. To keep it, make the update on the Android app page and publish it from there."); say("hasApp", l.join(" "), [], true);
 }
-function chosen(edit = false) { const s = now.mine.find((x) => x.id === target()); now.edit = edit; if (s) { library.fill($, s); $("title").dataset.from = ""; } else $("unlisted").checked = false; setIcon(); appNote(); changed(); }
+let last = ""; // the story chosen before: what was typed for that one isn't for another
+function chosen(edit = false) {
+  const s = now.mine.find((x) => x.id === target()), other = last && last !== target(); if (other) typed.clear();
+  last = target(); now.edit = edit; if (s) fillInfo(() => library.fill($, s), edit); else fillKnown(); if (!now.coverOwn || edit || other) setIcon(); appNote(); changed();
+}
 // (the editor fetches it, as it does its own Open a published story)
 function reopen(s) { try { sessionStorage.setItem("campfires-out", JSON.stringify([s, now.key])); location.href = "../write/"; } catch (e) { say("keySaid", e.message, [], true); } }
 async function remove(s) {
   if (await choose(`Delete ${s.title}? Its link stops working for everyone. This can't be undone.`, [{ label: "Keep it", value: false }, { label: "Delete it", value: true }]) !== true) return;
   try { await library.call(AT, "author", now.key, { do: "delete", id: s.id }); await mine(); changed(); say("keySaid", `${s.title} is deleted.`); } catch (e) { say("keySaid", e.message, [], true); }
 }
+// a key that was opened: what is published with it, and what else can be done with the key. pass: by a passkey
+async function opened(text, words, pass) {
+  const k = apkbuild.readKey(text); now.key = text; now.who = k.name; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
+  say("keySaid", words || `This is the key of ${k.name}.`); $("passAdd").hidden = pass || !passkey.can;
+  save($("keySave"), text, "text/plain", (fileName(k.name) || "my") + "-campfires-key.txt"); $("keySave").hidden = !pass; $("keyMore").hidden = $("passAdd").hidden && !pass; $("byFile").open = false;
+}
+const SAFE = "Save a key file too, and keep it somewhere private: it opens your key if you ever lose the passkey.";
+// what a press of one of the passkey's buttons does
+const press = (id, run) => $(id).addEventListener("click", async () => {
+  now.busy = true; ready(); say("keySaid", "");
+  try { await run(); } catch (e) { say("keySaid", e.message || String(e), [], true); $("byFile").open = !now.key; }
+  now.busy = false; changed();
+});
+press("passUse", async () => { const text = await passkey.use(AT); await opened(text, "", true); await mine(); });
+press("passNew", async () => { const name = $("author").value.trim(); await opened(await passkey.make(AT, name, () => apkbuild.makeKey(name)), "Your passkey is made, and your key is locked with it. " + SAFE, true); });
+press("passAdd", async () => { const k = apkbuild.readKey(now.key); await passkey.make(AT, k.name, now.key); await opened(now.key, `Your passkey opens the key of ${k.name} from now on, and the key file still does. Keep that somewhere private.`, true); $("keyMore").hidden = true; });
+$("pass").hidden = !passkey.can; if (!passkey.can) $("byFile").replaceWith(...[...$("byFile").children].slice(1));
 $("newKey").addEventListener("click", async () => {
   const name = $("author").value.trim(); now.busy = true; ready();
   try {
@@ -162,13 +203,12 @@ $("newKey").addEventListener("click", async () => {
 $("key").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
-    const text = await f.text(), k = apkbuild.readKey(text); now.key = text; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
-    say("keySaid", `This is the key of ${k.name}.`); await mine();
+    const text = await f.text(); apkbuild.readKey(text); await opened(text); await mine();
   } catch (x) { say("keySaid", x.message, [], true); }
   changed();
 });
 
-/* how it is shown */
+/* its picture */
 let covers = 0; // (a picture that took longer to read than the next one is dropped)
 async function setCover(blob, own) {
   const mine = ++covers, jpeg = await cover(blob), data = await bytes(jpeg); if (mine !== covers) return;
@@ -181,14 +221,17 @@ $("cover").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   say("coverSaid", ""); try { await setCover(f, true); } catch (x) { say("coverSaid", `${f.name} isn't a picture this browser can read.`, [], true); }
 });
-$("title").addEventListener("input", () => { $("title").dataset.from = ""; });
 library.fillGenres($("genre"));
-for (const id of ["title", "about", "author", "genre", "tags", "unlisted", "support", "supportLabel", "own", "rules"]) $(id).addEventListener("input", changed);
+for (const id of ["title", "about", "author", "genre", "tags", "unlisted", "support", "supportLabel", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
 
 const setStory = takeStory(() => { now.story = null; now.edit = false; appNote(); changed(); }, async (s) => {
   if (s) {
     now.story = s.files; now.told = s.told; now.icon = s.icon;
-    if (!$("title").value.trim() || $("title").dataset.from === "story") { $("title").value = s.title.slice(0, 80); $("title").dataset.from = "story"; }
+    now.known = { title: s.title, author: s.author, about: s.about }; const up = now.mine.filter((x) => x.title === s.title); // (an update of the one with this title, unless another was chosen)
+    if (!target() || target() === now.auto && !up.some((x) => x.id === now.auto)) { // (another story than the one that was updated here)
+      now.auto = up.length === 1 ? up[0].id : ""; const at = document.querySelector(`[name=which][value="${now.auto}"]`); if (at) at.checked = true;
+      if (at) chosen(); else fillKnown();
+    }
     if (!now.coverOwn) await setIcon();
   }
   ready();
@@ -203,8 +246,8 @@ $("publish").addEventListener("click", async () => {
     const link = new URL(`../stories/${r.id}`, location.href).href;
     say("made", ""); $("doneApp").hidden = edit; $("doneTitle").textContent = edit ? "The changes are saved" : id ? "The update is out" : "Your story is out"; $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link;
     $("doneSaid").textContent = (r.hidden || edit ? "" : "Whoever opens the link can play it there or download it as a .zip. ") + library.found(r);
-    if (!edit || shelved && shelved.web === r.id) await shelve({ web: r.id, key: now.key, about: { about: said.about, genre: said.genre }, by: said.author, ...(edit ? {} : { webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }) });
-    noCover(); // (the library has it, and the next story has another)
+    if (!edit || shelved && shelved.web === r.id) await shelve({ web: r.id, key: now.key, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.to ? JSON.stringify(said.support) : null }, by: said.author, ...(edit ? {} : { webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }) });
+    typed.clear(); noCover(); // (the library has it, and the next story has another)
     $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" }); $("copy").textContent = "Copy the link";
     await mine(r.id).catch(() => {}); // (so that the next press updates this story)
   } catch (e) { say("made", e.message || String(e), [], true); }
@@ -213,10 +256,10 @@ $("publish").addEventListener("click", async () => {
 copies($("copy"), $("link"));
 fromEditor(setStory, async (rec) => {
   const own = /^:: StoryAuthor[^\n]*\n+([^\n]+)/m.exec(rec.text), about = rec.about || {}, was = rec.key ? rec : (await shelf.list()).find((r) => r.key); // (one key for all of an author's stories)
-  $("author").value = (own ? own[1] : rec.by || "").trim().slice(0, 40); $("about").value = about.about || ""; $("genre").value = about.genre || "";
+  now.known = { ...now.known, ...Object.fromEntries(Object.entries(about).filter(([, v]) => v)), author: (own ? own[1] : rec.by || "").trim() }; fillKnown();
   if (was) {
-    now.key = was.key; const k = apkbuild.readKey(now.key); if (!$("author").value) $("author").value = k.name.slice(0, 40); say("keySaid", `This is the key of ${k.name}, kept in this browser.`);
-    try { await mine(rec.web); if (target()) { chosen(); if (rec.title !== rec.webTitle) $("title").value = rec.title.slice(0, 80); } } catch (e) { say("keySaid", e.message, [], true); }
+    await opened(was.key, `This is the key of ${apkbuild.readKey(was.key).name}, kept in this browser.`);
+    try { await mine(rec.web); if (target()) { chosen(); if (rec.web && rec.title !== rec.webTitle) $("title").value = rec.title.slice(0, 80); } } catch (e) { say("keySaid", e.message, [], true); }
   }
   ready();
 }).catch((e) => say("story", e.message || String(e), [], true));

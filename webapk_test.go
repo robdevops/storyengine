@@ -375,13 +375,13 @@ func TestPublishPage(t *testing.T) {
   const f = (path, ...data) => ({ file: new File(data, path.split("/").pop()), path, folder: true }), gate = f("gate/gate_en.twee", ":: StoryTitle\nThe gate\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending The end: Done.]\n");
   const pick = (id) => { document.querySelector("[name=which][value='" + id + "']").click(); $("genre").value = "drama"; }, until = async (f) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited for " + f + " " + $("made").textContent + JSON.stringify(sent)); await new Promise((r) => setTimeout(r, 20)); } };
   const send = async () => { const n = sent.length; ready(); if ($("publish").disabled) throw new Error("not ready"); $("publish").click(); await until(() => sent.length > n && !now.busy); return sent[n]; };
-  now.key = "x"; $("author").value = "Alice"; $("own").checked = $("rules").checked = true; await mine();
+  now.key = "x"; now.who = $("author").value = "Alice"; $("own").checked = $("rules").checked = true; await mine();
   const has = () => $("coverNow").hasAttribute("src"), got = [], own = await pic("red"), icon = await pic("blue");
   await setStory([gate]); pick("lamp"); await setCover(own, true); got.push(has(), (await send()).startsWith("lamp "), has());
   await setStory([gate]); pick("door"); got.push(await send());
   await setStory([gate, f("gate/icon.png", icon)]); pick("lamp"); await until(has); got.push((await send()).startsWith("lamp "));
   await setStory([gate, f("gate/icon.png", icon)]); got.push(has()); await setStory([gate]); got.push(has());
-  await setCover(own, true); pick("door"); got.push(has(), await send()); pick(""); got.push(await send());
+  pick("lamp"); await setCover(own, true); pick("door"); got.push(has(), await send()); pick(""); got.push(await send());
   // Edit details: no story, no ticks and not its picture, until a story is added or its circle is pressed
   const edit = (id) => document.querySelector("[name=which][value='" + id + "']").closest(".mine").querySelector("button").click();
   $("own").checked = $("rules").checked = false; await setStory([gate, f("gate/icon.png", icon)]); edit("door"); $("title").value = "The hatch"; $("unlisted").checked = true; got.push($("own").offsetParent === null, await send(), $("doneTitle").textContent, now.edit);
@@ -422,6 +422,49 @@ func TestPublishPage(t *testing.T) {
 `, &got)
 	if want := []any{"lamp", true, false, false, true, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s the app page has %v, want %v", got.Error, got.Got, want)
+	}
+}
+
+// TestPublishInfo fills the publish page's Info from the story and from the
+// library, and leaves what was typed; and it takes a story from an app.
+func TestPublishInfo(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  let mineNow = [["gate", "The gate", "mystery", "gate,night"], ["door", "The door", "drama", ""]].map(([id, title, genre, tags]) => ({ id, title, genre, tags, about: "Of the " + id, author: "Ally", status: "live" }));
+  library.call = async () => ({ stories: mineNow });
+  const enc = new TextEncoder(), got = [], twee = (t) => ":: StoryTitle\n" + t + "\n\n:: StoryAuthor\nAlice\n\n:: StorySubtitle\nIt hums.\n\n:: Start\n[chat Bob]\nBob: Hi.\n[ending The end: Done.]\n";
+  const info = () => got.push(["title", "author", "about", "genre", "tags"].map((id) => $(id).value).join("|") + " " + target()), pick = (id) => document.querySelector("[name=which][value='" + id + "']").click();
+  const app = (files) => ({ file: new File([apkbuild.pack([{ name: "AndroidManifest.xml", data: enc.encode("x") }, ...files])], "lamp.apk"), path: "lamp.apk", folder: false });
+  const inside = (t) => app([{ name: "assets/public/default.zip", data: apkbuild.pack([{ name: "a_en.twee", data: enc.encode(twee(t)) }]) }]);
+  await setStory([app([])]); got.push($("story").textContent); await setStory([inside("The gate")]); info();
+  $("about").value = "Mine."; $("about").dispatchEvent(new Event("input")); await opened(await apkbuild.makeKey("Bob")); await mine(); info();
+  pick(""); info(); pick("gate"); pick("door"); info(); pick(""); info();
+  await setStory([inside("The door")]); info(); await setStory([inside("The lamp")]); info(); pick("door"); await setStory([inside("The gate")]); info(); // (chosen by hand: it stays)
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []string
+	}
+	sitePage(t, out, "publish", script, &got)
+	if want := []string{"lamp.apk isn't a story app: only an app made on this site's app page can be opened here.",
+		"The gate|Alice|It hums.|| ",                   // from the story
+		"The gate|Ally|Mine.|mystery|gate, night gate", // what the library has, but for what was typed
+		"The gate|Alice|It hums.|| ",                   // a new story after all
+		"The door|Ally|Of the door|drama| door",        // another one's
+		"The gate|Alice|It hums.|| ",                   //
+		"The door|Ally|Of the door|drama| door",        // the title is one of theirs: an update
+		"The lamp|Alice|It hums.|| ",                   // and then it isn't
+		"The door|Ally|Of the door|drama| door"}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s got\n%q, want\n%q", got.Error, got.Got, want)
 	}
 }
 
