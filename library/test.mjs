@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
 const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve("wrangler/package.json"))("miniflare");
+const { speak } = await import("./out/page.js"); Object.assign(globalThis, { LANG: "en" }, speak("en", {})); // (the site's own $t and $n, for its scripts)
 globalThis.apkbuild = require("../site/apk.js");
 const library = require("../site/library.js");
 
@@ -16,7 +17,7 @@ const owner = await apkbuild.makeKey("Owner"), alice = await apkbuild.makeKey("A
 const read = (f) => fs.readFileSync(path.join(HERE, f), "utf8");
 async function open(extra = {}) {
   const mf = new Miniflare(convertV4MiniflareOptions({
-    modules: [{ type: "ESModule", path: path.join(HERE, "worker.js"), contents: read("worker.js") }, { type: "ESModule", path: path.join(HERE, "out/page.js"), contents: read("out/page.js") },
+    modules: [{ type: "ESModule", path: path.join(HERE, "worker.js"), contents: read("worker.js") }, { type: "ESModule", path: path.join(HERE, "out/page.js"), contents: read("out/page.js").replace(/^export const (WORDS|OPENS) = .*$/gm, (x, k) => `export const ${k} = ${JSON.stringify((extra[k.toLowerCase()]) || {})};`) },
       { type: "Data", path: path.join(HERE, "out/player.bin"), contents: fs.readFileSync(path.join(HERE, "out/player.bin")) }, { type: "Data", path: path.join(HERE, "out/open.bin"), contents: fs.readFileSync(path.join(HERE, "out/open.bin")) }], modulesRoot: HERE,
     compatibilityDate: "2026-12-01", d1Databases: ["DB"], r2Buckets: ["FILES"],
     durableObjects: { BELLS: { className: "Bell", useSQLite: true } }, outboundService: extra.outside || (() => new Response(null, { status: 500 })),
@@ -421,4 +422,35 @@ test("a key locked by a passkey", async (t) => {
   await library.call(AT, "author", alice, { do: "lock", app: true, id: app, box }); await library.call(AT, "author", alice, { do: "lock", app: true, id: app, box: box + "DDDD" });
   assert.deepEqual(await hers(alice), [box + "DDDD"]); assert.deepEqual(await hers(bob), []); assert.equal((await ask(app))[0], 404);
   await assert.rejects(library.call(AT, "author", bob, { do: "lock", app: true, id: app, box }), /kept already/); await assert.rejects(library.call(AT, "author", alice, { do: "lock", id: app, box }), /passkeys already/);
+});
+
+test("the pages are in the reader's language", async (t) => {
+  // (invented words, so that the real ones can change)
+  const de = { "Play it here": "HIER", "by {author}": "VON {author}", "Mystery": "RÄTSEL", "Sports": "SPORT", "Send": "LOS", "At {place}": "BEI {place}", "Report this story": "MELDEN", "It is about a real person": "ECHT", "There is no story here": "NICHTS", "This story is for adults": "ERWACHSEN", "Choose a reason.": "WARUM?",
+    "The story as a .zip. Open it in the {app}campfire engine app{end} on Android, or put it in the stories folder of your {bot}storyengine bot{end}.": "{bot}BOT{end} ODER {app}APP{end}" };
+  const L = await open({ words: { de, ru: { "Play it here": "ТУТ" } }, opens: { de: { "Copied": "KOPIERT" } } }); t.after(() => L.mf.dispose());
+  const { id } = await library.publish(AT, alice, { ...story(), tags: ["snow", "sports", "send"], support: { to: "https://give.test/a" } }), at = `${AT}/${id}/`;
+  const get = async (url, l, how = {}) => { const r = await L.go(url, { ...how, headers: { ...how.headers, ...(l && { "accept-language": l }) } }); return { r, html: await r.text() }; };
+  const { r, html } = await get(at, "de-AT,de;q=0.9,en;q=0.8"); assert.match(html, /<html lang="de">/); assert.match(html, />HIER</); assert.match(html, /VON Alice/); assert.match(html, /RÄTSEL · snow · SPORT · send</); // (only the tags that the site offers have a name)
+  assert.match(html, /BEI <b>give\.test<\/b>/);
+  assert.match(html, /<a href="https:[^"]+readme">BOT<\/a> ODER <a href="https:[^"]+">APP<\/a>/); assert.match(html, /More stories/); // (what has no translation is English)
+  assert.match(r.headers.get("vary"), /accept-language/); assert.match(r.headers.get("cache-control"), /private/);
+  for (const [l, lang, says] of [["", "en", "Play it here"], ["en-AU,de;q=0.7", "en", "Play it here"], ["de;q=0.3, ru;q=0.8", "ru", "ТУТ"], ["it,de;q=0.5", "de", "HIER"], ["fr", "en", "Play it here"], ["de;q=0", "en", "Play it here"], ["constructor,__proto__,;q=x", "en", "Play it here"]]) { const { html } = await get(at, l); assert.match(html, new RegExp(`<html lang="${lang}">[^]*>${says}<`), l); }
+  assert.match((await get(at + "report", "de")).html, /<h1>MELDEN<\/h1>[^]*value="person" required> ECHT</);
+  assert.match((await get(at + "report", "de", { method: "POST", body: "a=1", headers: { origin: AT } })).html, /<html lang="de">[^]*<h1>WARUM\?<\/h1>/);
+  const gone = await get(`${AT}/nothing/story.json`, "de"); assert.match(gone.html, /<h1>NICHTS<\/h1>/); assert.match(gone.r.headers.get("vary"), /accept-language/); assert.match(gone.r.headers.get("vary"), /origin/);
+  await admin({ do: "adult", id }); const ask = await get(at, "de"); assert.match(ask.html, /<h1>ERWACHSEN<\/h1>/); assert.match(ask.r.headers.get("vary"), /accept-language/); assert.equal(ask.r.headers.get("cache-control"), "no-store");
+  // the script of a page has the words of the language in its address, and any other one is English
+  const script = async (q) => new Function((await get(`${AT}/open.js${q}`, "de")).html.split("\n/*")[0] + "\nreturn [LANG, $t(\"Copied\")];")();
+  assert.deepEqual(await script("?lang=de"), ["de", "KOPIERT"]); assert.deepEqual(await script(""), ["en", "Copied"]); assert.deepEqual(await script("?lang=constructor"), ["en", "Copied"]);
+  const paid = await library.publish(AT, alice, story({ said: { title: "Wallet", support: { label: "Coins", to: "abc" } } })), own = (await get(`${AT}/${paid.id}/`, "de")).html; assert.match(own, /<script src="\/open\.js\?lang=de">/); assert.match((await get(`${AT}/${paid.id}/`)).html, /<script src="\/open\.js">/);
+});
+
+test("a refusal with something filled in", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const body = async (m) => { const key = await apkbuild.signer(alice), text = JSON.stringify({ ...m, to: new URL(AT).host, at: Date.now() }), b64 = (b) => Buffer.from(b).toString("base64"); return (await L.go(`${AT}/api/publish`, { method: "POST", body: JSON.stringify({ m: text, key: b64(key.spki), sign: b64(await key.sign(enc.encode(text))) }) })).json(); };
+  const m = { do: "publish", title: "Big", author: "Alice", genre: "drama", sha: "0".repeat(64), size: 30.1e6 };
+  // whole in English, and the text and what goes in it, for the site to say in its own language
+  assert.deepEqual(await body(m), { error: "The story is 30.1 MB. The library takes up to 25 MB.", text: "The story is {size} MB. The library takes up to {most} MB.", fill: { size: "30.1", most: 25 } });
+  assert.deepEqual(await body({ ...m, title: "" }), { error: "The story needs a title." });
 });

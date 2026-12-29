@@ -16,6 +16,7 @@
    campfire.js    the story format for Twine */
 "use strict";
 const fs = require("fs"), path = require("path"), zlib = require("zlib"), crypto = require("crypto");
+const WORDS = require("./words.js");
 const { cut } = require("./storyonly.js"), { inPhone } = require("./phone.js"), { format } = require("./twineformat.js");
 const ROOT = path.join(__dirname, ".."), HOME = "https://campfires.ink/";
 
@@ -39,33 +40,34 @@ function zipOf(dir) {
   return Buffer.concat([...parts, dirs, Buffer.from("PK\x05\x06"), end]);
 }
 
-// The player as the app builder's reader of stories: it opens nothing by itself, and gives readStory(list, choose), which
+// The player as the app builder's reader of stories: it opens nothing by itself, and gives readStory(list, choose, $t), which
 // takes what was dropped as the player does and gives the files to put in the app, and dropped(dataTransfer), that list.
 function reader(player) {
   const end = "\nboot();\n})();\n</script>";
   if (player.split(end).length !== 2) throw new Error("web/player.html doesn't end as it did");
   return player.replace(end, () => `
 window.dropped = filesFromDataTransfer;
-window.readStory = async (list, choose) => {
+window.readStory = async (list, choose, $t) => { // ($t: the page's own, so that this speaks its language, and what the player itself says of a story too)
+  window.$t = $t;
   const slips = [], bullet = "\\n\\n• ";
   toast = (s) => { slips.push(s); };
-  ask = async (text, buttons) => { if (buttons.length > 1) return choose(text, buttons); slips.push(...text.split(bullet).slice(1)); return buttons[0].value; };
+  ask = async (text, buttons) => { if (buttons.length > 1) return choose($t("Which story?"), buttons); slips.push(...text.split(bullet).slice(1)); return buttons[0].value; };
   const kept = await chatGather(list, () => {});
-  if (!kept) throw new Error("There is no chat story in these files. A story needs a line like [chat Alice].");
+  if (!kept) throw new Error($t("There is no chat story in these files. A story needs a line like [chat Alice]."));
   const files = [...kept.values()].map((f) => ({ name: f.name.slice(4), blob: f.blob })), text = [];
   for (const f of files) if (!f.name.startsWith("media/")) text.push({ name: f.name, text: await f.blob.text() });
   const [s] = CHATS.stories(text).stories, missing = new Set(), told = [], any = Object.values(CHAT_MEDIA).flat(), odd = new Set(); let title = "", author = "", about = "";
   for (const v of s.langs) {
     let S; try { S = v.make(); } catch (e) { throw new Error(v.name + ": " + (e.message || e)); }
-    if (!S.chats.length && !S.cast.length) throw new Error(v.name + ": nobody can speak in this story: it needs a [chat Alice] line.");
+    if (!S.chats.length && !S.cast.length) throw new Error($t("{file}: nobody can speak in this story: it needs a [chat Alice] line.", { file: v.name }));
     title = title || S.title || s.title; told.push({ file: v.name, title: S.title || s.title });
     const own = text.find((t) => t.name === v.name).text, says = (twee, ink) => ((new RegExp("^:: *" + twee + "\\\\b[^\\\\n]*\\\\n+(?!::)([^\\\\n]+)", "m").exec(own) || new RegExp("^[ \\\\t]*# *" + ink + " *: *(.+)", "mi").exec(own) || [])[1] || "").trim();
     author = author || says("StoryAuthor", "author"); about = about || says("StorySubtitle", "about");
-    for (const n of [...S.tracks, ...S.faces, ...[...own.matchAll(/\\[(?:picture|voice|video|sound)\\s+([^\\[\\]:]+)/g)].map((m) => m[1].trim())]) if (/\\.[a-z][a-z0-9]{1,4}$/i.test(n) && !any.includes(extOf(n)) && !n.includes("$")) odd.add(n + " can't be played: pictures are PNG or JPEG, sounds MP3 and videos MP4.");
-    for (const [, n] of own.matchAll(/\\[(?:voice|sound)\\s+([^\\[\\]:]+\\.mp3)/gi)) { const f = files.find((x) => x.name.toLowerCase() === "media/" + n.trim().toLowerCase()); if (f && f.blob.size > 2097152) odd.add(n.trim() + " is too large: a voice message or sound can be up to 2 MB."); }
+    for (const n of [...S.tracks, ...S.faces, ...[...own.matchAll(/\\[(?:picture|voice|video|sound)\\s+([^\\[\\]:]+)/g)].map((m) => m[1].trim())]) if (/\\.[a-z][a-z0-9]{1,4}$/i.test(n) && !any.includes(extOf(n)) && !n.includes("$")) odd.add($t("{file} can't be played: pictures are PNG or JPEG, sounds MP3 and videos MP4.", { file: n }));
+    for (const [, n] of own.matchAll(/\\[(?:voice|sound)\\s+([^\\[\\]:]+\\.mp3)/gi)) { const f = files.find((x) => x.name.toLowerCase() === "media/" + n.trim().toLowerCase()); if (f && f.blob.size > 2097152) odd.add($t("{file} is too large: a voice message or sound can be up to 2 MB.", { file: n.trim() })); }
     for (const n of twineNames(S, own)) if (!files.some((f) => f.name.toLowerCase() === "media/" + n.toLowerCase())) missing.add(n);
   }
-  for (const f of files) if (f.name.startsWith("media/") && !await chatMediaKind(f.blob, f.name)) odd.add(f.name.slice(6) + " can't be used: it is too large (pictures and fonts can be up to 2 MB, sounds 20 MB, skin.css 256 KB), or isn't what its name says.");
+  for (const f of files) if (f.name.startsWith("media/") && !await chatMediaKind(f.blob, f.name)) odd.add($t("{file} can't be used: it is too large (pictures and fonts can be up to 2 MB, sounds 20 MB, skin.css 256 KB), or isn't what its name says.", { file: f.name.slice(6) }));
   let icon = files.find((f) => f.name.toLowerCase() === "media/icon.png"); const mark = (n) => /(^|\\/)icon\\.png$/i.test(n) && !/(^|\\/)(\\.|__MACOSX\\/)/.test(n);
   icon = icon ? icon.blob : (list.find((f) => mark(f.path || f.file.name)) || {}).file;
   if (!icon) for (const f of list) if (extOf(f.path || f.file.name) === "zip") { const e = (await listZip(f.file)).find((x) => mark(x.name)); if (e) { icon = await extractZip(e); break; } }
@@ -140,10 +142,16 @@ function build(out, base, library) {
   const home = read("site/index.html"), flame = /<svg viewBox="24 [^]*?<\/svg>/.exec(home)[0];
   // what is only for the library stands between <!-- library --> and <!-- /library -->, and what is only for a site without it between <!-- alone --> and <!-- /alone -->
   const page = (html) => html.replace(/<!-- library -->([^]*?)<!-- \/library -->/g, library ? "$1" : "").replace(/<!-- alone -->([^]*?)<!-- \/alone -->/g, library ? "" : "$1").replaceAll("LIBRARY", () => library || "").replace("<!-- icon -->", () => icon[0]).replace("<!-- flame -->", () => flame);
-  put("index.html", page(home));
-  put("app/index.html", lock(page(read("site/app.html")), library));
-  put("write/index.html", lock(page(read("site/write.html")), library)); put("write/play.html", lock(preview(player), library)); put("write/page.html", inPhone(single(player)));
-  if (library) for (const [name, from] of [["publish/index.html", "publish.html"], ["stories/index.html", "stories.html"], ["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
+  // the pages people see, in every language: English at the top, the others each in a folder (scripts/words.js)
+  for (const lang of ["en", ...Object.keys(WORDS.LANGS)]) {
+    const dir = lang === "en" ? "" : lang + "/"; put(dir + "words.js", WORDS.script(read("site/words.js"), lang));
+    for (const [name, at] of Object.entries(WORDS.PAGES)) {
+      if (!library && (name === "publish" || name === "stories")) continue;
+      const html = page(WORDS.pageIn(read(`site/${name}.html`), name, lang)); put(dir + at + "index.html", name === "index" ? html : lock(html, library));
+    }
+  }
+  put("write/play.html", lock(preview(player), library)); put("write/page.html", inPhone(single(player)));
+  if (library) for (const [name, from] of [["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
   for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js", "passkey.js"] : [])]) put(f, read("site/" + f));
   if (library) put("play/keep.html", lock(page(read("site/keep.html")), library)); // (in a hidden frame of a published story: web/player.html, libLink)
   if (library) put(".well-known/assetlinks.json", read("site/assetlinks.json")); // (with it, Android opens the links in the campfire engine app)

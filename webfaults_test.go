@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -76,6 +78,79 @@ return out;`
 	for i, c := range cases[:min(len(cases), len(got))] {
 		if c.want == "" && got[i] != "" || !strings.Contains(got[i], c.want) || strings.Count(got[i], "•") > 1 && c.name != "format.twee" {
 			t.Errorf("%s: says %q, want %q", c.name, got[i], c.want)
+		}
+	}
+}
+
+// TestSiteFaults reads the same faulty files on the site's page in German and
+// on the English one, in a browser set to German: what the player says of
+// them is in the page's language, there and in the editor's preview.
+func TestSiteFaults(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	// a few words for the test, as the page of a language has them; and English was chosen on the English page
+	words := map[string]string{
+		"{line}  Did you mean [{word} …]?":    "{line}  Meinst du [{word} …]?",
+		"{line}  isn't written like {forms}.": "{line}  schreibt man so: {forms}.",
+		"[ask pet Name the hedgehog]":         "[ask tier Nenne den Igel]",
+		"… and {n} more":                      "… und {n} mehr",
+		"{file}: left out, as it isn't JSON":  "{file}: fehlt, denn es ist kein JSON",
+		"{file} is Inky's own file, which only Inky reads. In Inky, use File → Export to JSON, and drop the .json file here.": "{file} liest nur Inky.",
+		"The story file has no passages": "Die Datei hat keine Abschnitte",
+	}
+	b, _ := json.Marshal(words)
+	for name, more := range map[string]string{"de/words.js": "Object.assign(WORDS, " + string(b) + ");", "words.js": ""} {
+		file := filepath.Join(out, name)
+		had, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before, after, ok := strings.Cut(string(had), "// the top of the site")
+		if !ok {
+			t.Fatal("words.js isn't as it was")
+		}
+		if name == "words.js" {
+			before += "localStorage.setItem(\"campfires-language\", \"en\");\n"
+		}
+		if err := os.WriteFile(file, []byte(before+more+"\n// the top of the site"+after), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const read = `
+  const f = (name, text) => ({ file: new File([text], name), path: "gate/" + name, folder: true }), top = ":: Start\n[chat Alice]\nAlice: Hi.\n", end = "[ending Dusk]\n", got = [];
+  const told = () => got.push(...($("story").querySelector("li") ? [...$("story").querySelectorAll("li")].map((l) => l.textContent) : [$("story").textContent]));
+  await setStory([f("a_en.twee", top + "[pictrue gate.png]\n[ask]\n" + end), f("a_en.twee.fix.fr.json", "{")]); told();
+  await setStory([f("a_en.twee", top + "abcdefgh".split("").map((c) => "[pictrue " + c + "]\n").join("") + end)]); got.push([...$("story").querySelectorAll("li")].pop().textContent.split("\n\n").pop());
+  await setStory([f("gate.ink", "[chat Alice]")]); told();
+  return { got };
+`
+	const write = `
+  const w = await player; try { await w.playStory([{ name: "story_en.twee", blob: new Blob([":: StoryTitle\nGate\n"]) }], { again: true }); } catch (e) { return { got: [e.message] }; }
+`
+	for _, c := range []struct {
+		page, script string
+		want         []string
+	}{
+		{"de/publish", read, []string{"a_en.twee.fix.fr.json: fehlt, denn es ist kein JSON", "[pictrue gate.png]  Meinst du [picture …]?", "[ask]  schreibt man so: [ask tier Nenne den Igel].", "… und 2 mehr", "gate.ink liest nur Inky."}},
+		{"publish", read, []string{"a_en.twee.fix.fr.json: left out, as it isn't JSON", "[pictrue gate.png]  Did you mean [picture …]?", "[ask]  isn't written like [ask pet Name the hedgehog].", "… and 2 more",
+			"gate.ink is Inky's own file, which only Inky reads. In Inky, use File → Export to JSON, and drop the .json file here."}},
+		{"de/write", write, []string{"Die Datei hat keine Abschnitte"}},
+		{"write", write, []string{"The story file has no passages"}},
+	} {
+		var got struct {
+			Error string
+			Got   []string
+		}
+		sitePage(t, out, c.page, c.script, &got, "--lang=de", "--accept-lang=de")
+		if !reflect.DeepEqual(got.Got, c.want) {
+			t.Errorf("%s: %s got %q, want %q", c.page, got.Error, got.Got, c.want)
 		}
 	}
 }

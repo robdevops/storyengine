@@ -1,5 +1,7 @@
 # The editor
 
+**English** · [中文](zh/editor.md) · [Français](fr/editor.md) · [Deutsch](de/editor.md) · [Español](es/editor.md) · [日本語](ja/editor.md) · [한국어](ko/editor.md) · [Русский](ru/editor.md)
+
 [campfires.ink/write](https://campfires.ink/write/) is where to write a chat story in
 the browser: a map of the story, a phone beside it that plays what you write as you
 type, and buttons for every kind of line. It opens with the starter story, ready to

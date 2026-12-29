@@ -10,8 +10,8 @@ const passkey = (() => {
   const base = (b) => { let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s); }, unbase = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const can = !!(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
   const SALT = enc.encode("campfires: an author's key, v1"), LONG = 3e5;
-  const NOT = "This device's passkeys can't lock a key: it needs a newer system or browser. Use a key file here.";
-  const said = (e) => (e.name === "NotAllowedError" ? new Error("The passkey wasn't used. Press the button once more, or use a key file.") : e.name === "SecurityError" ? new Error("Passkeys don't work at this address. Use a key file.") : e.name === "NotSupportedError" ? new Error(NOT) : e);
+  const NOT = $t("This device's passkeys can't lock a key: it needs a newer system or browser. Use a key file here.");
+  const said = (e) => (e.name === "NotAllowedError" ? new Error($t("The passkey wasn't used. Press the button once more, or use a key file.")) : e.name === "SecurityError" ? new Error($t("Passkeys don't work at this address. Use a key file.")) : e.name === "NotSupportedError" ? new Error(NOT) : e);
   // from a secret: the name a locked key is kept under, and what locks it. One doesn't tell the other
   async function parts(secret, what = "passkey", which = "") {
     const k = await subtle.importKey("raw", secret, "HKDF", false, ["deriveBits", "deriveKey"]), of = (info) => ({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: enc.encode(info) });
@@ -33,7 +33,7 @@ const passkey = (() => {
     if (!half || half.name !== name) {
       const c = await navigator.credentials.create({ publicKey: { rp: { name: "campfires" }, user: { id: random(16), name, displayName: name }, challenge: random(32), timeout: LONG, pubKeyCredParams: [-7, -8, -257].map((alg) => ({ type: "public-key", alg })),
         authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "required" }, extensions: { prf: { eval: { first: SALT } } } } }).catch((e) => { throw said(e); });
-      const p = c.getClientExtensionResults().prf; if (!p || !(p.enabled || p.results)) throw new Error(NOT + " The passkey that was just made is of no use: delete it.");
+      const p = c.getClientExtensionResults().prf; if (!p || !(p.enabled || p.results)) throw new Error(`${NOT} ${$t("The passkey that was just made is of no use: delete it.")}`);
       half = { name, raw: c.rawId, secret: secretOf(c) };
     }
     const mine = half, { id, lock } = mine.secret ? await parts(mine.secret) : await ask(mine.raw); // (some give the secret only when the passkey is used)
@@ -44,7 +44,7 @@ const passkey = (() => {
   // The key that one of the author's passkeys opens.
   async function use(at) {
     const { id, lock } = await ask(), { box } = await library.send(`${at}/api/passkey`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
-    try { return await unshut(lock, box); } catch (e) { throw new Error("The key that this passkey opens is damaged. Use your key file."); }
+    try { return await unshut(lock, box); } catch (e) { throw new Error($t("The key that this passkey opens is damaged. Use your key file.")); }
   }
   // Keeps the key file of an app beside the author's key, in place of the one kept for that app before.
   async function keep(at, author, text) {

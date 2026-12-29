@@ -7,7 +7,7 @@
 <!-- icon -->
 <script>
 // campfires.ink/stories/ID is a story of the library
-const m = /^\/stories\/([A-Za-z0-9-]{1,80})\/?$/.exec(location.pathname); if (m) location.replace(`LIBRARY/${m[1]}/`);
+const m = /^\/(?:[a-z]{2}\/)?stories\/([A-Za-z0-9-]{1,80})\/?$/.exec(location.pathname); if (m) location.replace(`LIBRARY/${m[1]}/`);
 </script>
 <link rel="stylesheet" href="/site.css">
 </head>
@@ -17,5 +17,22 @@ const m = /^\/stories\/([A-Za-z0-9-]{1,80})\/?$/.exec(location.pathname); if (m)
 <h1>There is no page here</h1>
 <p class="lead">Check the link. <a href="/stories/">See the stories</a> or <a href="/">go to the start</a>.</p>
 </main>
+<script>
+"use strict";
+// in the language of the address, the one that was chosen, or the browser's: the first of them that the site has, by its words.js
+{
+  let kept = null; try { kept = localStorage.getItem("campfires-language"); } catch (e) { /* (none kept) */ }
+  const at = /^\/([a-z]{2})\//.exec(location.pathname), all = [...new Set([at && at[1], ...(kept ? [kept] : navigator.languages.map((l) => l.toLowerCase().split("-")[0]))].filter((l) => l && /^[a-z]{2}$/.test(l)))];
+  const next = () => {
+    const l = all.shift(); if (!l || l === "en") return;
+    const s = document.createElement("script"); s.src = `/${l}/words.js`; s.onerror = next; s.onload = said; document.head.append(s);
+  };
+  const said = () => {
+    const link = (to, text) => { const a = document.createElement("a"); a.href = `/${LANG}/${to}`; a.textContent = text; return a.outerHTML; }; document.documentElement.lang = LANG; document.title = $t("Not found: campfires"); document.querySelector("h1").textContent = $t("There is no page here"); document.querySelector("nav a").href = `/${LANG}/`; document.querySelector("nav").setAttribute("aria-label", $t("Main"));
+    document.querySelector(".lead").innerHTML = $t("Check the link. {stories} or {start}.", { stories: link("stories/", $t("See the stories")), start: link("", $t("go to the start")) });
+  };
+  next();
+}
+</script>
 </body>
 </html>

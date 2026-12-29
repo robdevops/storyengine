@@ -7,6 +7,8 @@
    earlier build gave, for an update of that app; without it the app is a new one, with a key and an id of its own.
    page, if given, takes the text of the player's page in the app and gives what to put in its place. */
 "use strict";
+// without the page's words (site/words.js), as in Node, on the owner's page and on a published story's, the texts are said in English
+if (typeof $t === "undefined") { globalThis.$n = (text) => text; globalThis.$t = (text, fill = {}) => ("n" in fill && text.split("|")[+(fill.n !== 1)] || text).replace(/\{(\w+)\}/g, (x, k) => (k in fill ? fill[k] : x)); }
 const apkbuild = (() => {
   const WAS = { id: "ink.campfires.story", name: "campfire story name", icon: "res/drawable-nodpi-v4/icon.png" }; // as mobile/base.sh makes it
   const enc = new TextEncoder(), dec = new TextDecoder(), subtle = crypto.subtle;
@@ -53,7 +55,7 @@ const apkbuild = (() => {
       dir.push(u32(0x02014b50), u16(20), head, u16(0), u16(0), u16(0), u16(0), u32(0), u32(at), name);
       at += 30 + name.length + pad + e.data.length;
     }
-    if (at > 2e9 || entries.length > 65000) throw new Error("The story is too large for an app.");
+    if (at > 2e9 || entries.length > 65000) throw new Error($t("The story is too large for an app."));
     const d = cat(dir), n = u16(entries.length);
     return { body: cat(body), dir: d, end: cat([u32(0x06054b50), u16(0), u16(0), n, n, u32(d.length), u32(at), u16(0)]) };
   }
@@ -139,7 +141,8 @@ const apkbuild = (() => {
     return { secret: pkcs8, cert: der(0x30, tbs, alg, der(3, [0], sig)) };
   }
   const line = (s) => s.replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+/gu, " ").replace(/ +/g, " ").trim(); // (as the library wants a name: library/worker.js)
-  const writeKey = (k, id, name, story) => `The key of the app "${name}"\n\nKeep this file safe, and to yourself. Every update of the app needs it, and there is no other copy.\n\nApp: ${name}\nId: ${id}\n${story ? `Story: ${story.file}\nTitle: ${line(story.title)}\n` : ""}\n`
+  // (the lines that begin with App, Id, Story and Title are read again: they are the same in every language)
+  const writeKey = (k, id, name, story) => `${$t("The key of the app \"{name}\"", { name })}\n\n${$t("Keep this file safe, and to yourself. Every update of the app needs it, and there is no other copy.")}\n\nApp: ${name}\nId: ${id}\n${story ? `Story: ${story.file}\nTitle: ${line(story.title)}\n` : ""}\n`
     + pem("PRIVATE KEY", k.secret) + pem("CERTIFICATE", k.cert);
   // the key file of an update: the same, with the story's file and title as they are now
   const rewriteKey = (text, was, story) => !was || !story || (was.file === story.file && line(was.title) === line(story.title)) ? text
@@ -149,7 +152,7 @@ const apkbuild = (() => {
     const part = label => { const m = new RegExp(`-----BEGIN ${label}-----([^-]+)-----END`).exec(text); return m && Uint8Array.from(atob(m[1].replace(/\s/g, "")), (c) => c.charCodeAt(0)); };
     let k = null;
     try { k = { id: said("Id"), name: said("App"), story: said("Story") ? { file: said("Story"), title: said("Title") || "" } : null, secret: part("PRIVATE KEY"), cert: part("CERTIFICATE") }; } catch (e) { /* not base64 */ }
-    if (!k || !k.secret || !k.cert || !k.name || !/^[a-z]\w*(\.[a-z]\w*)+$/.test(k.id)) throw new Error("This isn't a key file that this page made.");
+    if (!k || !k.secret || !k.cert || !k.name || !/^[a-z]\w*(\.[a-z]\w*)+$/.test(k.id)) throw new Error($t("This isn't a key file that this page made."));
     return k;
   }
   async function signer({ secret, cert }) {
@@ -216,7 +219,7 @@ const apkbuild = (() => {
   // Gives the app, and for publishing it: zip, the story's files with the icon beside them, and app, what remake needs.
   async function build({ base, files, name, icon, keyFile, story, page, skin }) {
     name = line(name);
-    if (!name) throw new Error("The app needs a name.");
+    if (!name) throw new Error($t("The app needs a name."));
     const old = keyFile ? readKey(keyFile) : null, made = old || await newKey(name), key = await signer(made);
     if (old && old.story) files = [...files.filter((f) => f.name === old.story.file), ...files.filter((f) => f.name !== old.story.file)];
     // the id: the name for people to know it by, and the key's mark so that no two authors' apps share one
@@ -227,15 +230,15 @@ const apkbuild = (() => {
   // The app that build made, from what is published of it: the ready-made app, the story's zip, and app. page: as for build
   async function remake({ base, story, app, page }) {
     const pic = unzip(story).find((e) => e.name === "icon.png"), block = Uint8Array.from(atob(app.block), (c) => c.charCodeAt(0));
-    if (!pic || hex(await sha(base)) !== app.base) throw new Error("The app's parts don't belong together.");
+    if (!pic || hex(await sha(base)) !== app.base) throw new Error($t("The app's parts don't belong together."));
     const parts = await assemble({ ...app, base, story, icon: await contents(pic), page });
-    if (!await fits(parts, block)) throw new Error("The author's signature doesn't fit the app.");
+    if (!await fits(parts, block)) throw new Error($t("The author's signature doesn't fit the app."));
     return join(parts, block);
   }
   // For the stories library (site/library.js): an author's key file without an app, and what signs with a key file.
   async function makeKey(name) {
     name = line(name); const k = await newKey(name), text = writeKey(k, await idOf(name, (await signer(k)).spki), name);
-    return `The key of ${name} in the stories library of campfires.ink\n\nKeep this file safe, and to yourself. Whoever has it can change or delete the stories published with it,\nand there is no other copy.\n` + text.slice(text.indexOf("\n\nApp: ") + 1);
+    return `${$t("The key of {name} in the stories library of campfires.ink", { name })}\n\n${$t("Keep this file safe, and to yourself. Whoever has it can change or delete the stories published with it,\nand there is no other copy.")}\n` + text.slice(text.indexOf("\n\nApp: ") + 1);
   }
   return { build, readKey, line, makeKey, signer: (text) => signer(readKey(text)), pack, remake };
 })();

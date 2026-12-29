@@ -1,5 +1,7 @@
 # The player
 
+**English** · [中文](zh/player.md) · [Français](fr/player.md) · [Deutsch](de/player.md) · [Español](es/player.md) · [日本語](ja/player.md) · [한국어](ko/player.md) · [Русский](ru/player.md)
+
 [campfires.ink/play](https://campfires.ink/play/) plays a chat story in the browser, and
 nothing you drop on it is uploaded. The Android app is the same player. This page is
 what a reader can do in it. All the pages are in the [index](README.md).

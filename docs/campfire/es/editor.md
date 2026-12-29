@@ -1,0 +1,93 @@
+# El editor
+
+[English](../editor.md) · [中文](../zh/editor.md) · [Français](../fr/editor.md) · [Deutsch](../de/editor.md) · **Español** · [日本語](../ja/editor.md) · [한국어](../ko/editor.md) · [Русский](../ru/editor.md)
+
+En [campfires.ink/es/write](https://campfires.ink/es/write/) escribes una historia de chat
+en el navegador: un mapa de la historia, un teléfono al lado que muestra lo que escribes al
+momento y botones para cada tipo de línea. Se abre con la historia inicial, lista para
+cambiarla. Las líneas se explican en [Tu primera historia en diez minutos](first-story.md).
+Todas las páginas están en el [índice](README.md).
+
+*Depurar*, una sección plegable debajo del teléfono, sirve para hacer pruebas: cambiar a
+mano las variables de la historia, saltar las esperas y mostrar en el mapa el pasaje que
+está en marcha.
+
+En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes de
+voz, ubicaciones, sonidos, música y esperas, las variables que define (un marcador) o usa
+(una bifurcación) y qué personajes hablan. Deja el puntero sobre uno para leer qué es. Un
+clic en un espacio vacío del mapa manda todos los pasajes abiertos a la barra de abajo.
+
+Cada pasaje nuevo toma el siguiente color de la paleta. *Color* le da otro. Los finales
+siempre son negros, y el negro es solo para ellos.
+
+## Guardar una historia y llevarla a otro lugar
+
+- Tus historias se guardan en tu navegador mientras escribes, y en ningún otro lugar hasta
+  que las publicas. *Exportar proyecto (zip)*, en el menú, guarda una como archivo, con sus
+  imágenes y sonidos; *Importar* la abre en otra computadora.
+- *Abrir una historia publicada* trae una de las tuyas desde la biblioteca, con tu llave de
+  acceso o tu archivo de clave, para seguir en otra computadora o si se borraron los datos
+  del navegador. Si la publicas otra vez, conserva su enlace. Si publicaste una versión
+  más nueva desde otra computadora, se abre esa. Si además este navegador tiene cambios sin publicar,
+  tú eliges, y no se pierde nada: la versión de la biblioteca se abre junto a la tuya, que
+  queda en *Mis historias*.
+- *Importar* abre todo lo que el editor produce: el zip del proyecto, un archivo `.twee`
+  (también de Twine o de un editor de texto), una página web exportada (`.html`) y la app de
+  Android (`.apk`) de una historia. *Exportar Twee* crea un archivo para Twine, que muestra
+  los pasajes donde los dejaste.
+- *Exportar página web* crea un solo archivo `.html` con el reproductor, la historia y sus
+  imágenes y sonidos. Se abre con doble clic, sin conexión, y funciona en cualquier hosting
+  o sitio de juegos. El menú muestra su tamaño. Si hay mucho video, mejor publica la
+  historia: una página tiene que cargarse completa antes de que la historia empiece.
+
+<a id="translate"></a>
+
+## Traducir
+
+*Traducciones*, en el menú, pasa la historia a otros idiomas: el original arriba y, debajo,
+un campo para el título y cada mensaje, opción y nombre, con la vista previa en ese idioma.
+Si después cambias la historia, solo hay que revisar las líneas que cambiaron; una línea aún
+sin traducir aparece como está en la historia. Se puede importar un archivo `.twee`
+traducido o [un archivo de traducción](translations.md#a-translation-file), y *Exportar
+Twee* crea uno para enviárselo a un traductor. Todos los idiomas van en el zip, en la
+historia publicada y en la app.
+
+## Notas de los lectores de prueba
+
+*Notas de prueba*, en el menú, muestra lo que escribieron tus lectores de prueba. Publica la
+historia, como *No listada* si quieres, y mándales el enlace. En los ajustes del
+reproductor, ellos activan *Modo de prueba*, tocan un mensaje para escribirle una nota y
+usan *Exportar notas* para guardar un archivo, que te envían. Importa aquí ese archivo: cada
+nota aparece con su pasaje, el mensaje y las variables tal como estaban en ese momento.
+*Listo* la quita, también de los archivos que ese lector mande después, y *Recuperar la
+última marcada como lista* la trae de vuelta. Las notas nunca forman parte de la historia publicada.
+
+## Historias Twee simples
+
+También se puede importar una historia Twee sin chats, solo con líneas y enlaces. La vista
+previa la muestra como lo hace campfire engine: sus líneas a la izquierda y tus respuestas a
+la derecha. Para publicarla, agrega primero una línea `[chat Alice]`: las historias
+publicadas se cuentan en chats.
+
+## Uno al lado del otro
+
+En una ventana ancha puedes tener varios pasajes abiertos a la vez. Arrastra uno hacia los
+lados por su nombre o su barra de herramientas, a donde quieras: al soltarlo, se acomoda en
+el lugar más cercano junto a los demás. Si ahí hay otro pasaje, los dos cambian de lugar.
+
+## Paneles
+
+Un panel de la derecha, como *Tema* o *Buscar*, se cierra con su × o con un clic en un
+espacio vacío del mapa. Otro clic ahí minimiza los pasajes abiertos.
+
+## En un teléfono o una tablet
+
+Toca un pasaje para seleccionarlo; con doble toque se abre. Mantén presionado uno y
+arrástralo para moverlo; si levantas el dedo sin arrastrar, se suma a la selección. Un dedo
+mueve el mapa y dos lo acercan o alejan. Con el teclado abierto, el pasaje se reduce al
+espacio que queda arriba, así que los botones debajo del texto siguen a la vista.
+
+## Tema
+
+*Tema* define los colores, las fuentes y los sonidos, que [un archivo de
+tema](looks.md#a-theme-file) lleva a otra historia.

@@ -7,6 +7,7 @@
 <meta name="description" content="Stories told in chat messages, written by their readers. Play one in your browser.">
 <link rel="canonical" href="https://campfires.ink/stories/">
 <!-- icon -->
+<script src="../words.js"></script>
 <meta property="og:title" content="Stories on campfires">
 <meta property="og:description" content="Stories told in chat messages. Play one in your browser">
 <meta property="og:image" content="https://campfires.ink/og.png">
@@ -27,6 +28,7 @@
 <nav aria-label="Main">
 <a href="../"><!-- flame -->campfires</a>
 <a href="../write/">Write</a><a href="../publish/">Publish</a><a href="../#docs">Docs</a>
+<span id="languages"></span>
 </nav>
 <h1>Stories</h1>
 <p class="lead"><span>Told in chat messages. Pick one and it plays right here in your browser.</span></p>
@@ -49,7 +51,7 @@
 <script>
 "use strict";
 const AT = "LIBRARY", said = document.getElementById("said"), el = (tag, text, name) => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
-const names = new Intl.DisplayNames(["en"], { type: "language" }), language = (l) => { try { return names.of(l); } catch (e) { return l; } };
+const names = new Intl.DisplayNames([LANG], { type: "language" }), language = (l) => { try { return names.of(l); } catch (e) { return l; } };
 const q = document.getElementById("q"), genre = document.getElementById("genre"), list = document.getElementById("list"), more = document.getElementById("more");
 let after = "", turn = 0, wait = 0;
 function item(s) {
@@ -57,21 +59,21 @@ function item(s) {
   if (s.cover) { pic = el("img"); pic.src = `${AT}/${s.id}/cover?${s.changed}`; pic.alt = ""; pic.loading = "lazy"; } else { pic = el("i"); pic.append(document.querySelector("nav svg").cloneNode(true)); }
   const langs = s.langs ? s.langs.split(" ").map(language).join(", ") : "", tags = s.tags ? s.tags.split(",") : [];
   words.append(el("h2", s.title), el("p", [library.name(s.genre), s.author, langs].filter(Boolean).join(" · "), "soft")); if (s.about) words.append(el("p", s.about, "about")); a.append(pic, words); li.append(a);
-  if (tags.length) { const row = el("div", "", "tags"); for (const t of tags) { const b = el("button", t); b.type = "button"; b.setAttribute("aria-label", `Stories tagged ${t}`); b.addEventListener("click", () => { q.value = t; genre.value = ""; show(); scrollTo(0, 0); }); row.append(b); } li.append(row); }
+  if (tags.length) { const row = el("div", "", "tags"); for (const t of tags) { const b = el("button", library.tag(t)); b.type = "button"; b.setAttribute("aria-label", $t("Stories tagged {tag}", { tag: library.tag(t) })); b.addEventListener("click", () => { q.value = t; genre.value = ""; show(); scrollTo(0, 0); }); row.append(b); } li.append(row); }
   return li;
 }
 // the library does the searching. next: the stories after those that are here
 async function show(next = false) {
   clearTimeout(wait); const mine = ++turn, ask = new URLSearchParams(); if (q.value.trim()) ask.set("q", q.value.trim()); if (genre.value) ask.set("genre", genre.value);
   history.replaceState(null, "", ask.size ? "?" + ask : location.pathname); const all = !ask.size; if (next) ask.set("after", after);
-  said.classList.remove("bad"); if (!list.children.length) said.textContent = "Loading the stories …";
+  said.classList.remove("bad"); if (!list.children.length) said.textContent = $t("Loading the stories …");
   try {
     const r = await fetch(AT + "/api/stories" + (ask.size ? "?" + ask : "")), x = await r.json().catch(() => ({})); if (mine !== turn) return;
-    if (!r.ok) throw new Error(r.status === 429 ? x.error : "");
+    if (!r.ok) throw new Error(r.status === 429 ? $t(x.error) : "");
     const some = x.stories.map(item); if (next) list.append(...some); else list.replaceChildren(...some);
-    after = x.after || ""; more.hidden = !after; said.textContent = list.children.length ? "" : all ? "No stories here yet. Yours could be the first." : "No story fits that.";
+    after = x.after || ""; more.hidden = !after; said.textContent = list.children.length ? "" : all ? $t("No stories here yet. Yours could be the first.") : $t("No story fits that.");
     if (next && some.length) some[0].querySelector("a").focus();
-  } catch (e) { if (mine === turn) { said.textContent = e instanceof SyntaxError || e instanceof TypeError || !e.message ? "The stories can't be loaded right now. Wait a little and reload the page." : e.message; said.classList.add("bad"); } }
+  } catch (e) { if (mine === turn) { said.textContent = e instanceof SyntaxError || e instanceof TypeError || !e.message ? $t("The stories can't be loaded right now. Wait a little and reload the page.") : e.message; said.classList.add("bad"); } }
 }
 q.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(show, 250); }); genre.addEventListener("change", () => show()); more.addEventListener("click", () => show(true));
 document.getElementById("find").addEventListener("submit", (e) => { e.preventDefault(); show(); q.blur(); });

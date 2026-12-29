@@ -1,5 +1,7 @@
 # Twine
 
+**English** · [中文](zh/twine.md) · [Français](fr/twine.md) · [Deutsch](de/twine.md) · [Español](es/twine.md) · [日本語](ja/twine.md) · [한국어](ko/twine.md) · [Русский](ru/twine.md)
+
 [Twine](https://twinery.org) shows a story as a map of boxes. Our story format makes it
 play a chat story and colour its lines. How to write one is in
 [Your first story in ten minutes](first-story.md). All the pages are in the

@@ -1,5 +1,7 @@
 # Your first story in ten minutes
 
+**English** · [中文](zh/first-story.md) · [Français](fr/first-story.md) · [Deutsch](de/first-story.md) · [Español](es/first-story.md) · [日本語](ja/first-story.md) · [한국어](ko/first-story.md) · [Русский](ru/first-story.md)
+
 A chat story is a list of messages, written like a script: `Alice: Are you
 home?`. You need a web browser, and nothing to install. All the pages are in the
 [index](README.md).

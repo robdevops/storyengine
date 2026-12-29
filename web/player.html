@@ -3320,6 +3320,9 @@ async function loadLangData(lang) {
 const TWEE_SPECIAL = new Set(['StoryTitle', 'StoryAuthor', 'StorySubtitle', 'StoryIncludes', 'StoryInit', 'StoryMenu', 'StorySettings',
   'StoryData', 'StoryBusy', 'StoryWaiting', 'StoryCheckpoints', 'StoryEndings', 'StorySpeakers', 'StoryEndMarker', 'StoryBusyLong',
   'StoryExtras', 'StoryStatus', 'StoryAfterEnd']);
+// What is said to a story's author on the site, in the language of the page there: the page that shows the player in a frame gives its own
+// $t (site/words.js); with none it is English. scripts/words.js finds the texts here, so each is a whole sentence with {name}s in it
+const $t = (text, fill = {}) => (globalThis.$t ? globalThis.$t(text, fill) : text.replace(/\{(\w+)\}/g, (x, k) => (k in fill ? fill[k] : x)));
 
 function tweeFormat(x) {
   if (typeof x === 'string') return x;
@@ -4039,7 +4042,7 @@ function parseTwee(text) {
   let from = ""; // the first passage, as Twine names it in StoryData
   if (s.passages.has("StoryData")) try { from = JSON.parse(s.passages.get("StoryData").body).start; } catch (e) { /* none */ }
   s.start = s.passages.has(from) && !TWEE_SPECIAL.has(from) ? from : s.passages.has('Start') ? 'Start' : s.order.find((nm) => !TWEE_SPECIAL.has(nm));
-  if (!s.start) throw new Error('The story file has no passages');
+  if (!s.start) throw new Error($t("The story file has no passages"));
   s.checkpoints = [{ text: '', target: s.start }];
   const cp = s.passages.get('StoryCheckpoints');
   // A link written with its text apart ([[Start|Start]]) keeps that text even where it is the name.
@@ -4197,7 +4200,7 @@ function tweeRender(story, p, e) {
           break;
         }
         case 'elseif': {
-          if (stack.length === 1) throw bad('<<elseif>> with no <<if>>');
+          if (stack.length === 1) throw new Error($t("Passage \"{passage}\": <<elseif>> with no <<if>>", { passage: p.name.slice(0, 60) }) + ": ");
           const f = stack[stack.length - 1];
           let c;
           try { c = tweeCond(rest); } catch (err) { tweeNote(bad('a bad <<elseif>>, taken as false', err)); c = { t: 'lit', v: 0 }; }
@@ -4206,13 +4209,13 @@ function tweeRender(story, p, e) {
           break;
         }
         case 'else': {
-          if (stack.length === 1) throw bad('<<else>> with no <<if>>');
+          if (stack.length === 1) throw new Error($t("Passage \"{passage}\": <<else>> with no <<if>>", { passage: p.name.slice(0, 60) }) + ": ");
           const f = stack[stack.length - 1];
           f.on = f.outer && !f.taken; f.taken = true;
           break;
         }
         case 'endif':
-          if (stack.length === 1) throw bad('<<endif>> with no <<if>>');
+          if (stack.length === 1) throw new Error($t("Passage \"{passage}\": <<endif>> with no <<if>>", { passage: p.name.slice(0, 60) }) + ": ");
           stack.pop();
           break;
         case '\x05slow': case '\x05endslow': if (active()) slow = name === '\x05slow'; break;
@@ -4482,7 +4485,7 @@ function newTweeEngine(story, opts) {
         if (times) t = Math.max(t, g.at || t);
       }
     }
-    throw new Error(`The story loops without stopping (from passage "${name.slice(0, 60)}")`);
+    throw new Error($t("The story loops without stopping (from passage \"{passage}\")", { passage: name.slice(0, 60) }));
     // one passage played: true when the sequence stops (a choice, an answer to type, an ending)
     function play() {
       hop++; segOff = 0;
@@ -20398,10 +20401,10 @@ const INKPLAY = (() => {
 
   // The program: a tree of objects {k: kind, p: parent, i: place in it, -1 for a part only named, …}.
   function load(doc) {
-    if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw new Error("the file is not an ink story");
+    if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw new Error($t("the file is not an ink story"));
     const v = doc.inkVersion;
     if (!Number.isInteger(v)) throw new Error("ink: no inkVersion");
-    if (v < 16 || v > 21) throw new Error("ink: inkVersion " + v + " is not supported (only 16 to 21)");
+    if (v < 16 || v > 21) throw new Error($t("ink: inkVersion {version} is not supported (only 16 to 21)", { version: v }));
     if (!Array.isArray(doc.root)) throw new Error("ink: no root");
     const refused = {}, choices = [];
     const no = (k) => { refused[k] = (refused[k] || 0) + 1; };
@@ -20457,7 +20460,7 @@ const INKPLAY = (() => {
     };
     const root = container(doc.root);
     const what = Object.keys(refused).sort().map((k) => k + " (" + refused[k] + ")");
-    if (what.length) throw new Error("ink: the player cannot play " + what.join(", "));
+    if (what.length) throw new Error($t("ink: the player cannot play {parts}", { parts: what.join(", ") }));
     const link = (o) => {
       o.path = !o.p ? "" : (o.p.p ? o.p.path + "." : "") + (o.name || o.i);
       if (o.k === "box") { o.c.forEach(link); o.only.forEach(link); }
@@ -21799,23 +21802,23 @@ const CHATS = (() => {
       const own = s.langs.slice(), made = [];
       for (const v of own) for (const x of fixes) {
         if (x.of !== v.name.toLowerCase()) continue;
-        const code = langCode(x.code), note = (t) => notes.push(x.f.name + ": left out, as " + t);
+        const code = langCode(x.code), file = x.f.name;
         x.used = true;
         let d;
-        try { d = JSON.parse(stripBom(x.f.text)); } catch (e) { note("it isn't JSON"); continue; }
-        if (!d || typeof d !== "object" || d.kind !== "translation") { note("it isn't a translation: correct the story file itself"); continue; }
-        if (typeof d.lang === "string" && d.lang.toLowerCase() !== x.code.toLowerCase()) { note("its \"lang\" isn't the language in its name"); continue; }
-        if (!code) { note("the player doesn't know the language code " + x.code); continue; }
-        if (!v.code) { note(v.name + " doesn't say its own language: name it, say, " + v.name.replace(/(\.[^.]*)$/, "_en$1")); continue; }
-        if (own.some((o) => o.code === code) || made.some((o) => o.code === code)) { note("there is the story in that language"); continue; }
+        try { d = JSON.parse(stripBom(x.f.text)); } catch (e) { notes.push($t("{file}: left out, as it isn't JSON", { file })); continue; }
+        if (!d || typeof d !== "object" || d.kind !== "translation") { notes.push($t("{file}: left out, as it isn't a translation: correct the story file itself", { file })); continue; }
+        if (typeof d.lang === "string" && d.lang.toLowerCase() !== x.code.toLowerCase()) { notes.push($t("{file}: left out, as its \"lang\" isn't the language in its name", { file })); continue; }
+        if (!code) { notes.push($t("{file}: left out, as the player doesn't know the language code {code}", { file, code: x.code })); continue; }
+        if (!v.code) { notes.push($t("{file}: left out, as {story} doesn't say its own language: name it, say, {name}", { file, story: v.name, name: v.name.replace(/(\.[^.]*)$/, "_en$1") })); continue; }
+        if (own.some((o) => o.code === code) || made.some((o) => o.code === code)) { notes.push($t("{file}: left out, as there is the story in that language", { file })); continue; }
         const base = typeof d.base === "string" && d.base ? langCode(d.base) : v.code, t = base === v.code ? v : own.find((o) => o.code === base && o.kind === v.kind);
-        if (!t) { note("the story has no file in its base language, " + d.base); continue; }
+        if (!t) { notes.push($t("{file}: left out, as the story has no file in its base language, {base}", { file, base: d.base })); continue; }
         made.push({ code, raw: x.code.toLowerCase(), name: x.f.name, kind: v.kind, text: t.text, of: v.text, fixes: d.fixes });
       }
       s.langs = own.concat(made);
       for (const v of s.langs) v.make = () => make(v, s.title);
     }
-    for (const x of fixes) if (!x.used) notes.push(x.f.name + ": left out, as there is no story file " + x.of);
+    for (const x of fixes) if (!x.used) notes.push($t("{file}: left out, as there is no story file {story}", { file: x.f.name, story: x.of }));
     return { stories: Array.from(by.values()), notes };
   }
   function make(v, title) {
@@ -21825,15 +21828,16 @@ const CHATS = (() => {
       if (v.fixes) translateInk(doc, v.of === v.text ? doc : INKPLAY.parseJson(v.of), v.fixes);
       src = ink(doc, title);
     } else src = twee(v.fixes ? translateTwee(v.text, v.of, v.fixes) : v.text);
-    if (!src) throw new Error("not a chat story");
+    if (!src) throw new Error($t("not a chat story"));
     if (!src.title) src.title = title;
     return new Story(src, v.code);
   }
   // What a story was perhaps meant to be, a line each, for whoever wrote it: a small part of what "storyengine check" says.
-  const KEYS = { picture: "[picture gate.png]", voice: "[voice steps.mp3]", video: "[video fox.mp4]", location: "[location North gate]", chat: "[chat Alice]", group: "[group Garden keepers: Alice, Bob]", wait: "[wait 8s]",
-    day: "[day Day 2, evening]", time: "[time 21:14]", skip: "[skip 3h]", ask: "[ask pet Name the hedgehog]", checkpoint: "[checkpoint Day 2]", ending: "[ending Still on: Nobody found out.]",
-    music: "[music rain.mp3], [music rain.mp3 once] or [music off]", sound: "[sound door.mp3], with no name before it; a sound that someone sends is a [voice …]", profile: "[profile Alice alice.png: Keeps the garden.]" };
-  const DECIDE = { if: "[if key] or [if trust > 2] (in ink, {key: …})", set: "[set key], [set trust to 3] or [set trust + 1] (in ink, ~ key = true)", else: "[else]", end: "[end if]" };
+  // (functions, as the page gives its $t after this is read)
+  const KEYS = () => ({ picture: "[picture gate.png]", voice: "[voice steps.mp3]", video: "[video fox.mp4]", location: $t("[location North gate]"), chat: "[chat Alice]", group: $t("[group Garden keepers: Alice, Bob]"), wait: "[wait 8s]",
+    day: $t("[day Day 2, evening]"), time: "[time 21:14]", skip: "[skip 3h]", ask: $t("[ask pet Name the hedgehog]"), checkpoint: "[checkpoint Day 2]", ending: $t("[ending Still on: Nobody found out.]"),
+    music: $t("[music rain.mp3], [music rain.mp3 once] or [music off]"), sound: $t("[sound door.mp3], with no name before it; a sound that someone sends is a [voice …]"), profile: $t("[profile Alice alice.png: Keeps the garden.]") });
+  const DECIDE = () => ({ if: $t("[if key] or [if trust > 2] (in ink, {key: …})"), set: $t("[set key], [set trust to 3] or [set trust + 1] (in ink, ~ key = true)"), else: "[else]", end: "[end if]" });
   const OTHER = { delay: "wait", pause: "wait", later: "skip", image: "picture", img: "picture", photo: "picture", pic: "picture", audio: "voice", sfx: "sound", effect: "sound", end: "ending" };
   const HARLOWE = /\((if|else-if|elseif|else|unless|set|put|link|link-goto|link-reveal|goto|go-to|print|display|live|after):/;
   // whether a is b with a slip of the keys (near in story/chatcheck.go)
@@ -21854,18 +21858,18 @@ const CHATS = (() => {
   const meantAs = (w, keys) => { const o = w.toLowerCase(), k = has(OTHER, o) && OTHER[o]; return keys.includes(k) ? k : keys.find((n) => near(w, n) && !(n === "sound" && o.endsWith("ound"))) || ""; };
   // text is a Twee file's, or null; story, one opened from it, or null
   function faults(text, story) {
-    const out = [], say = (l, why) => { const s = (l.length > 60 ? l.slice(0, 60) + "…" : l) + "  " + why; if (!out.includes(s)) out.push(s); };
+    const keys = KEYS(), decide = DECIDE(), out = [], add = (s) => { if (!out.includes(s)) out.push(s); }, short = (l) => (l.length > 60 ? l.slice(0, 60) + "…" : l);
     if (text !== null) {
       const { format, ours, opens } = chatForm(text), chat = ours || opens, vars = known(text);
       let at = "", said = 0, open = 0, foreign = opens, up = [], picks = [], ended = false, told = false; // (up … told: unreached in story/chattwee.go)
-      const end = () => { if (chat && open > 0) out.push("An [if …] in the passage “" + at + "” has no [end if]."); if (chat && open < 0) out.push("An [end if] in the passage “" + at + "” has no [if …]."); open = 0; up = []; picks = []; ended = told = false; };
+      const end = () => { if (chat && open > 0) out.push($t("An [if …] in the passage “{passage}” has no [end if].", { passage: at })); if (chat && open < 0) out.push($t("An [end if] in the passage “{passage}” has no [if …].", { passage: at })); open = 0; up = []; picks = []; ended = told = false; };
       for (const raw of stripBom(text).split("\n")) {
         if (raw.startsWith("::")) { end(); at = passageName(raw); continue; }
         if (!at || (TWEE_SPECIAL.has(at) && at !== "StoryInit")) continue;
         const l = raw.trim(), h = HARLOWE.exec(l);
         if (l.startsWith("//")) continue; // a comment
-        if (h) { foreign = true; say(l, "has (" + h[1] + ":), of Twine's story format Harlowe. Write [if key], [else], [end if] and [set key], each on a line of its own."); }
-        if (!opens && /^\[\s*(?:chat|group)\b[^\[\]]*\]$/i.test(l)) { say(l, "isn't written like [chat Alice] or [group Neighbours: Alice, Bob], so it opens no chat."); said = -1e9; }
+        if (h) { foreign = true; add($t("{line}  has ({macro}:), of Twine's story format Harlowe. Write [if key], [else], [end if] and [set key], each on a line of its own.", { line: short(l), macro: h[1] })); }
+        if (!opens && /^\[\s*(?:chat|group)\b[^\[\]]*\]$/i.test(l)) { add($t("{line}  isn't written like [chat Alice] or [group Neighbours: Alice, Bob], so it opens no chat.", { line: short(l) })); said = -1e9; }
         if (/^[^:\[\]<>]{1,40}:\s+.+$/u.test(l)) said++;
         const x = logic(l, vars);
         for (const m of x.matchAll(/<<\s*(if|endif|\/if)\b/g)) { if (m[1] === "if") open++; else open--; }
@@ -21877,30 +21881,30 @@ const CHATS = (() => {
           told = told && ended;
         }
         if (chat && l && !parts.length) {
-          if (ended) { if (!told) say(l, "is after an [ending …], where the story stops, so nobody gets to it."); told = true; }
-          else if (tweeBracketed(l) && readLine(l, () => false).k === "ending") { ended = true; for (const p of picks) say(p, "is just before an [ending …], where the story stops, so it is never offered."); }
+          if (ended) { if (!told) add($t("{line}  is after an [ending …], where the story stops, so nobody gets to it.", { line: short(l) })); told = true; }
+          else if (tweeBracketed(l) && readLine(l, () => false).k === "ending") { ended = true; for (const p of picks) add($t("{line}  is just before an [ending …], where the story stops, so it is never offered.", { line: short(p) })); }
           else if (l.includes("[[")) picks.push(l);
         }
         const [name, rest] = chat && x !== l ? tweeMacroName(inner(inner(x))) : [""], set = name === "set";
-        if (set || name === "if" || name === "elseif") try { if (set) tweeSets(rest); else tweeCond(rest); } catch (e) { say(l, "isn't readable: the player " + (set ? "skips it" : "takes it as false") + ". Put words in double quotes, as in [if mood is \"very happy\"]."); }
+        if (set || name === "if" || name === "elseif") try { if (set) tweeSets(rest); else tweeCond(rest); } catch (e) { add(set ? $t("{line}  isn't readable: the player skips it. Put words in double quotes, as in [if mood is \"very happy\"].", { line: short(l) }) : $t("{line}  isn't readable: the player takes it as false. Put words in double quotes, as in [if mood is \"very happy\"].", { line: short(l) })); }
       }
       end();
-      if (!opens && said > 1) out.push("No line opens a chat. If this is to be a chat story, start it with a line like [chat Alice] or [group Neighbours: Alice, Bob].");
-      if (out.length && foreign && format && !ours) out.push("The story was written for the story format " + format.slice(0, 60) + ". In Twine, pick " + FORMAT + ".");
+      if (!opens && said > 1) out.push($t("No line opens a chat. If this is to be a chat story, start it with a line like [chat Alice] or [group Neighbours: Alice, Bob]."));
+      if (out.length && foreign && format && !ours) out.push($t("The story was written for the story format {format}. In Twine, pick {ours}.", { format: format.slice(0, 60), ours: FORMAT }));
     }
     if (story) for (const raw of story.src.lines) {
-      if (/^\s*Me:/.test(raw) && !story.speaks("Me")) { say(raw.trim(), "is shown as text: what the reader says is a choice they tap. Write [[Found it.|Torch]], one button (in ink, * [Found it.] -> torch)."); continue; }
+      if (/^\s*Me:/.test(raw) && !story.speaks("Me")) { add($t("{line}  is shown as text: what the reader says is a choice they tap. Write [[Found it.|Torch]], one button (in ink, * [Found it.] -> torch).", { line: short(raw.trim()) })); continue; }
       const l = raw.trim(), m = TWEE_NAMED.exec(l), at = m && story.speaks(m[1].trim()) ? m[2].trim() : l;
       if (!tweeBracketed(at) || at.startsWith("[[")) continue;
       const e = readLine(l, (n) => story.speaks(n), story.chats), [w, rest] = cut(inner(at).trim(), " ");
       if ((e.k !== "status" && e.k !== "say") || story.cast.some((n) => n.split(" ")[0] === w)) continue;
-      if (e.waits) { const k = meantAs(w, ["wait", "skip"]); if (k) say(at, "Did you mean [" + k + " …]?"); continue; }
-      const own = has(KEYS, w) ? KEYS[w] : has(DECIDE, w) ? DECIDE[w] : "";
-      if (own) { if (e.k === "status" || w === "sound") say(at, "isn't written like " + own + "."); continue; }
-      const k = rest.trim() ? meantAs(w, Object.keys(KEYS)) : meantAs(w, ["else"]);
-      if (k) say(at, "Did you mean [" + k + (k === "else" ? "]?" : " …]?"));
+      if (e.waits) { const k = meantAs(w, ["wait", "skip"]); if (k) add($t("{line}  Did you mean [{word} …]?", { line: short(at), word: k })); continue; }
+      const own = has(keys, w) ? keys[w] : has(decide, w) ? decide[w] : "";
+      if (own) { if (e.k === "status" || w === "sound") add($t("{line}  isn't written like {forms}.", { line: short(at), forms: own })); continue; }
+      const k = rest.trim() ? meantAs(w, Object.keys(keys)) : meantAs(w, ["else"]);
+      if (k) add(k === "else" ? $t("{line}  Did you mean [else]?", { line: short(at) }) : $t("{line}  Did you mean [{word} …]?", { line: short(at), word: k }));
     }
-    if (story) for (const [l, chat] of story.strays()) say("[" + l + "]", "is " + (chat ? "in the private chat with " + chat : "before any chat is open") + ", where nobody joins or leaves, so it is left out: that is for groups.");
+    if (story) for (const [l, chat] of story.strays()) add(chat ? $t("{line}  is in the private chat with {name}, where nobody joins or leaves, so it is left out: that is for groups.", { line: short("[" + l + "]"), name: chat }) : $t("{line}  is before any chat is open, where nobody joins or leaves, so it is left out: that is for groups.", { line: short("[" + l + "]") }));
     return out;
   }
   return { stories, sniff, faults, Story, twee, ink, readLine, styled, bare, span, chatCode, cutLang, langCode, MAX_SKIP };
@@ -22664,14 +22668,14 @@ async function chatGather(list, progress) {
     for (const s of r.stories) found.push({ dir, fs, s });
   }
   // what its author perhaps meant, told as the story is dropped, but not to a reader of a page or app with its own story
-  const doubt = async (l) => { if (l.length && (!G.only || (G.tw && G.tw.trial)) && !(APP && APP.only)) await ask("A slip or two, perhaps:\n\n" + l.slice(0, 6).map((x) => "• " + x).join("\n\n") + (l.length > 6 ? "\n\n… and " + (l.length - 6) + " more" : ""), [{ label: "Play", value: 1 }]); };
+  const doubt = async (l) => { if (l.length && (!G.only || (G.tw && G.tw.trial)) && !(APP && APP.only)) await ask("A slip or two, perhaps:\n\n" + l.slice(0, 6).map((x) => "• " + x).join("\n\n") + (l.length > 6 ? "\n\n" + $t("… and {n} more", { n: l.length - 6 }) : ""), [{ label: "Play", value: 1 }]); };
   if (!found.length) {
     const twee = all.filter((f) => TWEE.includes(extOf(f.path)) && f.text);
     if (!twee.length) for (const f of all) { // a story in a form only its editor reads
       const e = extOf(f.path), n = baseName(f.path);
-      if (e === "ink") throw new Error(n + " is Inky's own file, which only Inky reads. In Inky, use File → Export to JSON, and drop the .json file here.");
-      if ((e === "html" || e === "htm") && f.size < 3e7 && (await (await f.get()).text()).includes("<tw-storydata")) throw new Error(n + " is a web page from Twine. In Twine, use Build → Export As Twee, and drop the .twee file here.");
-      if (e === "json" && f.text && /^\ufeff?\s*\{\s*"inkVersion"/.test(f.text)) throw new Error(n + " is an ink story with no line that opens a chat, like [chat Alice]. Add one in Inky, before the first message, and export it again.");
+      if (e === "ink") throw new Error($t("{file} is Inky's own file, which only Inky reads. In Inky, use File → Export to JSON, and drop the .json file here.", { file: n }));
+      if ((e === "html" || e === "htm") && f.size < 3e7 && (await (await f.get()).text()).includes("<tw-storydata")) throw new Error($t("{file} is a web page from Twine. In Twine, use Build → Export As Twee, and drop the .twee file here.", { file: n }));
+      if (e === "json" && f.text && /^\ufeff?\s*\{\s*"inkVersion"/.test(f.text)) throw new Error($t("{file} is an ink story with no line that opens a chat, like [chat Alice]. Add one in Inky, before the first message, and export it again.", { file: n }));
     }
     if (all.length === 1 && twee.length) await doubt(CHATS.faults(twee[0].text, null));
     // a translation or media for the story that is open
@@ -22733,7 +22737,7 @@ async function startChat(files, stored) {
   }
   v = v || s.langs[0];
   let S; try { S = v.make(); } catch (e) { throw new Error(v.name + ": " + (e && e.message ? e.message : e)); }
-  if (!S.chats.length && !S.cast.length) throw new Error(v.name + ": nobody can speak in this story: it needs a [chat Alice] line.");
+  if (!S.chats.length && !S.cast.length) throw new Error($t("{file}: nobody can speak in this story: it needs a [chat Alice] line.", { file: v.name }));
   const here = CS.on && CS.id === id, names = here ? CS.chats.map((c) => c.id) : [], ends = here ? CS.S.ends : []; // (by their names in the language played so far)
   CHATWORDS.use(v.code); chatStop();
   netStop(); uniStop(); if (SC.on) scnReset(); // GAMES

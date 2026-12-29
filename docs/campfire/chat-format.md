@@ -1,5 +1,7 @@
 # The chat format
 
+**English** · [中文](zh/chat-format.md) · [Français](fr/chat-format.md) · [Deutsch](de/chat-format.md) · [Español](es/chat-format.md) · [日本語](ja/chat-format.md) · [한국어](ko/chat-format.md) · [Русский](ru/chat-format.md)
+
 A story told as a chat: each line is a message, `Alice: text`, or a
 line in square brackets for the rest, a picture, a wait, an ending. The
 lines are the same in Twee, so in Twine, and in

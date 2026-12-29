@@ -1,5 +1,7 @@
 # More of Twee
 
+**English** · [中文](zh/twee.md) · [Français](fr/twee.md) · [Deutsch](de/twee.md) · [Español](es/twee.md) · [日本語](ja/twee.md) · [한국어](ko/twee.md) · [Русский](ru/twee.md)
+
 A chat story is mostly messages and [bracket lines](chat-format.md). Under them is Twee,
 the text form of a [Twine](https://twinery.org) story, and most of it works in a chat
 story too. A first story needs none of this. All the pages are in the

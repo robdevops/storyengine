@@ -28,11 +28,11 @@ async function cover(blob) {
   let jpeg; for (const q of [0.85, 0.7, 0.5]) { jpeg = await square(blob, 400, "image/jpeg", q); if (jpeg.size < 78e3) break; }
   return jpeg;
 }
-const copies = (button, link) => button.addEventListener("click", async () => { try { await navigator.clipboard.writeText(link.href); button.textContent = "Copied"; } catch (e) { getSelection().selectAllChildren(link); } });
+const copies = (button, link) => button.addEventListener("click", async () => { try { await navigator.clipboard.writeText(link.href); button.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(link); } });
 
 /* the story: read by the player itself (reader.html), so that what it can't open or finds odd is told here */
 const reader = new Promise((done, no) => {
-  const f = $("reader"), look = () => { const w = f.contentWindow; if (w && w.readStory) done(w.readStory); else if (w && w.document.readyState === "complete" && w.location.href !== "about:blank") no(new Error("The page didn't load whole. Load it again.")); };
+  const f = $("reader"), look = () => { const w = f.contentWindow; if (w && w.readStory) done(w.readStory); else if (w && w.document.readyState === "complete" && w.location.href !== "about:blank") no(new Error($t("The page didn't load whole. Load it again."))); };
   f.addEventListener("load", look); look();
 });
 reader.catch(() => {});
@@ -50,7 +50,7 @@ function choose(text, buttons) {
 let shelved = null;
 async function fromEditor(take, then) {
   const id = /^#story=([\w-]+)$/.exec(location.hash), rec = id && await shelf.get(id[1]).catch(() => null); if (!rec) return;
-  const back = document.createElement("p"), a = document.createElement("a"); a.href = "../write/"; a.className = "btn"; back.style.margin = "0 0 30px"; a.textContent = "Back to the editor"; back.append(a);
+  const back = document.createElement("p"), a = document.createElement("a"); a.href = "../write/"; a.className = "btn"; back.style.margin = "0 0 30px"; a.textContent = $t("Back to the editor"); back.append(a);
   const step = $("drop").closest("li"), ask = [...step.querySelectorAll(":scope > .soft"), $("drop")]; $("fromEditor").append(back); for (const e of ask) e.hidden = true;
   await take((await shelf.folder(rec)).map((f) => ({ file: new File([f.blob], f.name.split("/").pop()), path: "story/" + f.name, folder: true })));
   if ($("story").classList.contains("bad")) for (const e of ask) e.hidden = false; else step.hidden = !$("story").querySelector("li");
@@ -68,14 +68,15 @@ function takeStory(start, done) {
   let turn = 0;
   async function take(list) {
     if (!list.length) return;
-    const mine = ++turn; shelved = null; start(); say("story", "Reading the story …");
+    const mine = ++turn; shelved = null; start(); say("story", $t("Reading the story …"));
     let s = null;
     try {
       // (an app or a web page made here holds its story's zip. Beside other files, a web page is just one of them)
       list = await Promise.all(list.map(async (f) => { const n = f.file.name; if (!/\.apk$/i.test(n) && !(list.length === 1 && /\.html?$/i.test(n))) return f; return { file: await shelf.inside(f.file), path: "story.zip", folder: false }; }));
-      s = await (await reader)(list, choose); if (mine !== turn) return;
-      const media = s.files.filter((f) => f.name.startsWith("media/")).length, odd = [...s.slips, ...s.missing.map((n) => `${n} isn't in the media folder.`)];
-      say("story", `${s.title}: ${plural(s.languages, "language")}, ${media ? plural(media, "file") + " in media" : "no pictures or sounds"}.` + (odd.length ? " Worth a look first:" : ""), odd.length > 8 ? [...odd.slice(0, 8), `… and ${odd.length - 8} more`] : odd);
+      s = await (await reader)(list, choose, $t); if (mine !== turn) return;
+      const media = s.files.filter((f) => f.name.startsWith("media/")).length, odd = [...s.slips, ...s.missing.map((n) => $t("{file} isn't in the media folder.", { file: n }))];
+      const told = $t("{title}: {languages}, {media}.", { title: s.title, languages: $t("{n} language|{n} languages", { n: s.languages }), media: media ? $t("{n} file in media|{n} files in media", { n: media }) : $t("no pictures or sounds") });
+      say("story", odd.length ? $t("{told} Worth a look first:", { told }) : told, odd.length > 8 ? [...odd.slice(0, 8), $t("… and {n} more", { n: odd.length - 8 })] : odd);
     } catch (e) { if (mine !== turn) return; say("story", e.message || String(e), [], true); }
     await done(s);
   }
@@ -87,7 +88,7 @@ function takeStory(start, done) {
   for (const ev of ["dragleave", "drop"]) $("drop").addEventListener(ev, () => $("drop").classList.remove("over"));
   $("drop").addEventListener("drop", async (e) => {
     const got = $("reader").contentWindow.dropped; // (what is dropped can be read only in this very moment)
-    if (got) take(await got(e.dataTransfer)); else say("story", "The page is still loading. Drop it again in a moment.", [], true);
+    if (got) take(await got(e.dataTransfer)); else say("story", $t("The page is still loading. Drop it again in a moment."), [], true);
   });
   return take;
 }

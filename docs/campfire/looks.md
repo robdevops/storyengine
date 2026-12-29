@@ -1,5 +1,7 @@
 # Looks
 
+**English** · [中文](zh/looks.md) · [Français](fr/looks.md) · [Deutsch](de/looks.md) · [Español](es/looks.md) · [日本語](ja/looks.md) · [한국어](ko/looks.md) · [Русский](ru/looks.md)
+
 How a story can look in the [player](player.md), on the web and in the Android app:
 [a skin](#a-skin) to start from, colours and sounds of its own, and for more than that
 [a style sheet](#a-style-sheet). All the pages are in the [index](README.md).

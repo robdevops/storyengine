@@ -1,5 +1,7 @@
 # Translations
 
+**English** · [中文](zh/translations.md) · [Français](fr/translations.md) · [Deutsch](de/translations.md) · [Español](es/translations.md) · [日本語](ja/translations.md) · [한국어](ko/translations.md) · [Русский](ru/translations.md)
+
 A story can be in several languages. Readers get it in their own where it has it, and
 can change it under *Language* in the settings without losing their place. All the
 pages are in the [index](README.md).

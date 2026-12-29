@@ -327,8 +327,8 @@ const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0,
 }
 
 // sitePage opens a page of the site built in out, runs script in it and
-// decodes what that returns into got.
-func sitePage(t *testing.T, out, page, script string, got any) {
+// decodes what that returns into got. flags are for the browser.
+func sitePage(t *testing.T, out, page, script string, got any, flags ...string) {
 	t.Helper()
 	name := filepath.Join(out, page, "index.html")
 	b, err := os.ReadFile(name)
@@ -352,7 +352,7 @@ func sitePage(t *testing.T, out, page, script string, got any) {
 			return
 		}
 		files.ServeHTTP(w, r)
-	}), got)
+	}), got, flags...)
 }
 
 // TestPublishPage publishes stories one after another on the library's page,

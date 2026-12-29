@@ -20,10 +20,10 @@ const twee = (() => {
     for (const q of all) {
       q.text = q.text.join("\n").replace(/\s+$/, "");
       if (q.title === "StoryTitle") out.title = q.text.trim();
-      else if (q.title === "StoryData") { try { out.data = JSON.parse(q.text) || {}; } catch (e) { throw new Error("Its StoryData can't be read: " + e.message); } }
+      else if (q.title === "StoryData") { try { out.data = JSON.parse(q.text) || {}; } catch (e) { throw new Error($t("Its StoryData can't be read: {reason}", { reason: e.message })); } }
       else if (OTHER.test(q.title) || q.tags.some((t) => /^(?:script|stylesheet|Twine\.)/.test(t))) out.rest.push(q); else out.passages.push(q);
     }
-    if (!out.passages.length) throw new Error("There is no passage in it.");
+    if (!out.passages.length) throw new Error($t("There is no passage in it."));
     const named = (n) => out.passages.find((q) => q.title === n);
     out.start = (named(out.data.start) || named("Start") || out.passages[0]).title; return out;
   }

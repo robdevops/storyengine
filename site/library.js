@@ -1,18 +1,22 @@
 /* Talks to the stories library (library/worker.js) with an author's key file. The key stays in the browser: only its
    public half and signatures are sent. Needs apk.js. */
 "use strict";
+if (typeof $t === "undefined") require("./apk.js"); // (in Node: it says them in English)
 const library = (() => {
-  // what a story can be: it has one of these, and any tags its author likes. "adult" ones are always unlisted
-  const GENRES = ["action", "adventure", "comedy", "crime", "drama", "education", "family", "fan fiction", "fantasy", "historical", "horror", "isekai", "mystery", "romance", "school life", "science fiction", "slice of life", "supernatural", "thriller", "war", "western", "adult"];
+  // what a story can be: it has one of these, and any tags its author likes. "adult" ones are always unlisted. They are kept
+  // and sent in English in small letters, and name() has them in the page's language
+  const GENRES = [$n("Action"), $n("Adventure"), $n("Comedy"), $n("Crime"), $n("Drama"), $n("Education"), $n("Family"), $n("Fan fiction"), $n("Fantasy"), $n("Horror"), $n("Isekai"), $n("Mystery"), $n("Romance"), $n("School life"), $n("Science fiction"), $n("Slice of life"), $n("Supernatural"), $n("Thriller"), $n("War"), $n("Adult")].map((g) => g.toLowerCase());
   // tags offered while one is typed: the genres, and these
-  const TAGS = [...GENRES.filter((g) => g !== "adult"), "boys' love", "dystopian", "girls' love", "martial arts", "romance fantasy", "sports"].sort();
-  const name = (genre) => genre && genre[0].toUpperCase() + genre.slice(1);
+  const TAGS = [...GENRES.filter((g) => g !== "adult"), ...[$n("Boys' love"), $n("Dystopian"), $n("Girls' love"), $n("Historical"), $n("Martial arts"), $n("Romance fantasy"), $n("Sports"), $n("Western")].map((t) => t.toLowerCase())].sort();
+  const name = (genre) => genre && $t(genre[0].toUpperCase() + genre.slice(1));
+  const tag = (t) => (LANG !== "en" && TAGS.includes(t) ? name(t) : t); // (one of the author's own is shown as it is)
   const enc = new TextEncoder(), base = (b) => { let s = ""; for (let at = 0; at < b.length; at += 8192) s += String.fromCharCode(...b.subarray(at, at + 8192)); return btoa(s); };
   const sha = async (b) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  // (what the library refuses with comes as text and fill, and in English as error)
   async function send(url, how) {
     let r, x;
-    try { r = await fetch(url, how); x = await r.json(); } catch (e) { throw new Error("The stories library can't be reached. Check your connection, then press the button once more."); }
-    if (!r.ok) throw Object.assign(new Error(x.error || "The stories library had a problem. Wait a little and repeat it."), { status: r.status });
+    try { r = await fetch(url, how); x = await r.json(); } catch (e) { throw new Error($t("The stories library can't be reached. Check your connection, then press the button once more.")); }
+    if (!r.ok) throw Object.assign(new Error(x.error ? $t(x.text || x.error, x.fill) : $t("The stories library had a problem. Wait a little and repeat it.")), { status: r.status });
     return x;
   }
   // at: the library's address; path: "publish", "author" or "admin"; m: what is signed; more: what goes beside it
@@ -36,7 +40,7 @@ const library = (() => {
   // how a story that is out is shown, changed without sending the story again: {id, title, author, about, genre, tags, unlisted, support, cover}
   const edit = async (at, keyFile, { cover, ...said }) => call(at, "author", keyFile, { do: "edit", ...said, ...(cover && { cover: await sha(cover) }) }, cover ? { cover: base(cover) } : {});
   // what a page's fields say, and the languages of the story's files (a story_LANG.twee says its own)
-  const LANG = /_([a-z]{2,3}(?:-[a-z0-9]+)?)\.\w+$/i, tagsOf = (text) => text.split(","), langsOf = (files) => files.map((f) => (LANG.exec(f) || [])[1]).filter(Boolean);
+  const FILE = /_([a-z]{2,3}(?:-[a-z0-9]+)?)\.\w+$/i, tagsOf = (text) => text.split(/[,、，]/), langsOf = (files) => files.map((f) => (FILE.exec(f) || [])[1]).filter(Boolean);
   // where the author takes donations: the two fields of a page, and filling them again for an update
   const gifts = ($) => ({ label: $("supportLabel").value.trim(), to: $("support").value.trim() });
   const setGifts = ($, was) => { const { label = "", to = "" } = was ? JSON.parse(was) : {}; $("support").value = to; $("supportLabel").value = label; $("gifts").open = !!to; };
@@ -50,21 +54,21 @@ const library = (() => {
   const listed = ($) => { $("unlisted").disabled = $("unlisted").checked = false; }; // (as for a new story)
   const fill = ($, s) => { $("unlisted").disabled = false; for (const k of ["title", "about", "author", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setGifts($, s.support); };
   // where readers find it, once it is out
-  const found = (r) => r.hidden ? "It is taken down for now: its link works once the site's owner has looked at it." : r.unlisted ? "It is unlisted: only people with the link can find it." : r.listed ? "It is in the list of stories too." : "It joins the list of stories here once it has been looked at.";
-  // buttons under the tags for those that the last word so far can become
+  const found = (r) => r.hidden ? $t("It is taken down for now: its link works once the site's owner has looked at it.") : r.unlisted ? $t("It is unlisted: only people with the link can find it.") : r.listed ? $t("It is in the list of stories too.") : $t("It joins the list of stories here once it has been looked at.");
+  // buttons under the tags for those that the last word so far can become, in English or in the page's language. The English one is put in
   function tagHelp($) {
     const box = $("tags"), hints = $("tagHints"), flat = (t) => t.toLowerCase().replace(/['’#]/g, "").trim();
     const look = () => {
-      const all = box.value.split(","), now = flat(all.at(-1)), has = all.slice(0, -1).map(flat);
-      const fit = now && has.length < 10 ? TAGS.filter((t) => { const f = flat(t); return f !== now && !has.includes(f) && f.split(" ").some((w, i, l) => l.slice(i).join(" ").startsWith(now)); }).slice(0, 6) : [];
-      hints.hidden = !fit.length; hints.replaceChildren(...fit.map((t) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t;
+      const all = box.value.split(/[,、，]/), now = flat(all.at(-1)), has = all.slice(0, -1).map(flat);
+      const fit = now && has.length < 10 ? TAGS.filter((t) => { const f = flat(t); return f !== now && !has.includes(f) && [f, flat(tag(t))].some((f) => f.split(" ").some((w, i, l) => l.slice(i).join(" ").startsWith(now))); }).slice(0, 6) : [];
+      hints.hidden = !fit.length; hints.replaceChildren(...fit.map((t) => { const b = document.createElement("button"); b.type = "button"; b.textContent = tag(t);
         b.addEventListener("pointerdown", (e) => e.preventDefault()); // (the keyboard stays open)
         b.addEventListener("click", () => { box.value = [...all.slice(0, -1).map((x) => x.trim()), t, ""].join(", "); box.focus(); box.dispatchEvent(new Event("input", { bubbles: true })); }); return b; }));
     };
     box.addEventListener("input", look);
   }
-  const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? "Adult (unlisted)" : name(g), g)); };
+  const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? $t("Adult (unlisted)") : name(g), g)); };
   const fingerprint = async (keyFile) => sha((await apkbuild.signer(keyFile)).spki);
-  return { send, call, publish, edit, fingerprint, GENRES, name, langsOf, said, fill, setGifts, found, fillGenres, tagHelp, grown, listed };
+  return { send, call, publish, edit, fingerprint, GENRES, name, tag, langsOf, said, fill, setGifts, found, fillGenres, tagHelp, grown, listed };
 })();
 if (typeof module !== "undefined") module.exports = library; // (for the test)

@@ -1,5 +1,7 @@
 # Publish, put it online, or make an app
 
+**English** · [中文](zh/publishing.md) · [Français](fr/publishing.md) · [Deutsch](de/publishing.md) · [Español](es/publishing.md) · [日本語](ja/publishing.md) · [한국어](ko/publishing.md) · [Русский](ru/publishing.md)
+
 Three ways to give a finished story to readers. All the pages are in the
 [index](README.md).
 

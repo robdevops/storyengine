@@ -1,0 +1,97 @@
+# Publicar, poner en línea o crear una app
+
+[English](../publishing.md) · [中文](../zh/publishing.md) · [Français](../fr/publishing.md) · [Deutsch](../de/publishing.md) · **Español** · [日本語](../ja/publishing.md) · [한국어](../ko/publishing.md) · [Русский](../ru/publishing.md)
+
+Tres formas de llevar una historia terminada a los lectores. Todas las páginas están en el
+[índice](README.md).
+
+- [En campfires.ink](#publish-it-on-campfiresink): un enlace para compartir, sin sitio web
+  ni cuenta
+- [En tu propio sitio web](#put-it-online)
+- [Como app de Android](#make-it-an-android-app)
+
+[El editor](editor.md) también puede guardar una historia como un solo archivo `.html` que
+se abre con doble clic.
+
+<a id="publish-it-on-campfiresink"></a>
+
+## Publícala en campfires.ink
+
+Presiona *Publicar* en [el editor](editor.md) y tu historia va incluida. O abre
+[campfires.ink/es/publish](https://campfires.ink/es/publish/) y suelta ahí la carpeta de tu
+historia, o un `.zip`, un archivo `.twee`, una página web exportada o nuestra [app de
+Android](#make-it-an-android-app) de ella. En *Información*, lo que ya se sabe aparece
+completado. Elige un género, crea una llave de acceso o un archivo de clave, y publica. El
+enlace para compartir está listo enseguida, con el título de la historia:
+`campfires.ink/stories/the-gate`. Si otra historia ya tiene ese nombre, se agregan unas
+letras. No hay cuentas.
+
+Quien abra el enlace puede leer la historia ahí mismo, o descargarla como `.zip` para la app
+campfire engine de Android o un bot de chat. Si creaste [una app de
+Android](#make-it-an-android-app) de ella y también la publicaste, puede obtener la app ahí.
+
+Con tu clave, la página sabe que la historia es tuya: la pide para actualizarla o quitarla.
+Con una llave de acceso la abres con tu huella, tu rostro o el bloqueo de pantalla, en todos
+los dispositivos que comparten tus llaves de acceso (por iCloud o tu cuenta de Google, por
+ejemplo). La biblioteca guarda la clave cifrada y no puede abrirla. Un archivo de clave es
+la misma clave como archivo: guárdalo bien y en privado. ¿Ya tienes uno? Elígelo y presiona
+*Crear una llave de acceso*: desde entonces la llave abre esa clave. El archivo guardado
+sigue siendo útil si pierdes la llave de acceso. Una actualización conserva el enlace,
+incluso con un título nuevo. La historia también aparece en
+[Historias](https://campfires.ink/es/stories/), a menos que marques *No listada*: entonces
+solo la encuentra quien tiene el enlace. Una historia cuyo género principal es *Para
+adultos* nunca aparece en la lista.
+
+Para cambiar el título, las etiquetas, *No listada* o cualquier otro detalle de cómo se
+muestra la historia, presiona *Abre primero tu clave* en la misma página, abre tu clave y
+presiona *Editar detalles* junto a la historia. Sus archivos y su enlace quedan igual.
+
+En *Aceptar donaciones* hay lugar para un enlace (tu perfil en un sitio de donaciones, por
+ejemplo) o la dirección de tu billetera, y una etiqueta que dice qué es. La página de la
+historia lo muestra en *Apoyar al autor*. Revisa la dirección dos veces: el dinero enviado a
+una equivocada no se puede recuperar.
+
+<a id="put-it-online"></a>
+
+## Ponla en línea
+
+Descarga el reproductor, `index.html`, desde *Compártela* en
+[campfires.ink](https://campfires.ink/es/#share). Muestra tus propias historias y no
+contiene nada para juegos comerciales. O créalo desde una copia de este repositorio, con
+[Node](https://nodejs.org):
+
+```sh
+node scripts/storyonly.js web/player.html CARPETA_DE_LA_HISTORIA > index.html
+```
+
+Comprime la carpeta de tu historia como `story.zip` y pon los dos archivos en una misma
+carpeta de cualquier hosting. La página se abre con tu historia y no ofrece ninguna otra.
+Sin un `story.zip`, pide una historia, como el reproductor completo.
+
+Desde Twine, con [nuestro formato de historia](twine.md), *Build → Publish to File* crea esa
+única página. Pon la carpeta `media` de la historia al lado.
+
+<a id="make-it-an-android-app"></a>
+
+## Conviértela en una app de Android
+
+Abre el [creador de apps](https://campfires.ink/es/app/) y suelta ahí la carpeta de tu
+historia. Dale a la app un nombre y un ícono, y descárgala. Todo ocurre en tu navegador: la
+historia no se sube.
+
+Cuando la app está lista, el creador pregunta si también quieres publicar la historia en la
+web. Es opcional. Te da [un enlace](#publish-it-on-campfiresink) donde los lectores pueden
+leer la historia u obtener esta app. ¿Ya publicaste historias? Usa ahí su llave de acceso o
+su archivo de clave, y la app se suma al enlace de la historia. Después, haz cada
+actualización en el creador de apps: las que se hacen desde la página para publicar no
+llevan app, y el enlace deja de ofrecerla.
+
+Con una app nueva recibes un archivo de clave. Guárdalo bien y en privado: el creador lo
+pide para hacer una actualización, y no hay otra copia. O presiona *Guardarla con mi llave
+de acceso*: la llave de acceso que abre tu clave para publicar abre entonces también las
+claves de tus apps, hasta 100. Guarda también el archivo, por si pierdes la llave de acceso.
+Conserva además el ícono, y no cambies el título de la historia ni el nombre del archivo, o
+los lectores empezarán de nuevo después de una actualización.
+
+Para compilar la app desde el código, consulta [campfire engine para
+Android](../../../mobile/README.md).

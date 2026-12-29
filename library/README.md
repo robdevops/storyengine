@@ -85,6 +85,14 @@ is locked with the author's own key, so one passkey opens them all.
 - Stories run in the story-only player under a Content-Security-Policy that
   lets it run only its own code and load nothing from elsewhere.
 
+The pages made here (a story's own page, the form to report it, the question for
+adults, and what is said when something is missing or refused) are in the
+language the reader's browser asks for. `build.js` takes their words from
+`site/words/LANG.json`, and a language without that file is English.
+`scripts/words.js` says how a text is marked and checked. Answers to the site
+have an `error` in English; one with something filled in also has `text` and
+`fill`, for the site to say in its own language.
+
 ## Testing
 
 ```bash
@@ -114,7 +122,7 @@ npm run deploy
 ```
 
 `.github/workflows/nightly.yml` builds the site with
-`LIBRARY=https://stories.campfires.ink`. Without `LIBRARY` the site has no trace of the library. After a change to the player or the Worker,
+`LIBRARY=https://stories.campfires.ink`. Without `LIBRARY` the site has no trace of the library. After a change to the player, the Worker or the translations,
 `npm run deploy` again. An older database needs the `ALTER TABLE` lines at the top
 of `schema.sql` that it hasn't had yet, before the Worker is deployed, and the
 Worker comes before a site that sends it anything new: an older Worker ignores
