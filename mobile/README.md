@@ -98,6 +98,13 @@ has neither our app's id nor our key. The `nightly` workflow puts it on the site
 - **Full screen**, a switch in the settings panel or the player's menu, hides
   the phone's status bar. It is off at first; with it on, a swipe down from
   the top shows the bar for a moment.
+- **Update app** comes last in the settings panel or the player's menu when
+  the nightly release has a newer build than the phone. It opens the
+  phone's browser, which downloads the app to install over the old one; your
+  saves stay. To know, the app asks GitHub for that release's build number when
+  it opens, comes back to the screen or shows its settings, at most every ten
+  minutes, and sends nothing else. An app with an id of its own never asks. Over
+  a test build you made yourself, the download can't install: it has another key.
 - **Links to published stories**, `campfires.ink/stories/ID` and
   `stories.campfires.ink/ID/`, open in the app: it downloads the story and
   starts it. The app with our id and key does this by itself, as the two sites

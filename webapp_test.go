@@ -106,6 +106,51 @@ func TestMobileSaves(t *testing.T) {
 	}
 }
 
+// TestMobileUpdate checks when the mobile app knows of a newer build of its
+// own: by the number in the nightly release's text, which the workflow writes,
+// for its own id only, and the same of the two apps there; and that it asks
+// again soon only after an answer that failed.
+func TestMobileUpdate(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node")
+	}
+	app, err := os.ReadFile(filepath.Join("mobile", "app.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	flow, err := os.ReadFile(filepath.Join(".github", "workflows", "nightly.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(flow), `--notes "Build $(git rev-list --count HEAD). `) {
+		t.Error("the release doesn't say its build number")
+	}
+	const run = `
+(async () => {
+  const native = Capacitor.nativePromise, out = [], seen = []; let id = "org.robstevens.campfire", body = "Build 41. An app.", status = 200, story = false;
+  Capacitor.nativePromise = async (p, m, o) => (m === "getInfo" ? { id, build: "40" } : native(p, m, o));
+  globalThis.fetch = async (url) => { if (url === "default.zip") return { ok: story }; seen.push(url); return { ok: status === 200, status, json: async () => ({ body }) }; };
+  let now = Date.now(); Date.now = () => now; const ask = async () => { now += 700000; out.push(await STORY_APP.update()); };
+  await ask(); story = true; await ask(); body = "Build 40. An app."; await ask(); body = "An app."; await ask(); status = 404; await ask(); status = 200; body = "Build 50."; out.push(await STORY_APP.update()); const n = seen.length; await STORY_APP.update(); out.push(seen.length - n);
+  id = "com.example.gate"; await ask(); out.push(seen.length - n, new Set(seen).size, seen[0]); console.log(JSON.stringify(out));
+})();
+`
+	file := filepath.Join(t.TempDir(), "run.js")
+	if err := os.WriteFile(file, []byte(mobilePage+string(app)+run), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b, err := exec.Command(node, file, "{}", "{}").CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, b)
+	}
+	const at = "https://github.com/robdevops/storyengine/releases/download/nightly-android/campfire-engine"
+	want := `["` + at + `.apk","` + at + `-example.apk","","","","` + at + `-example.apk",0,"",0,1,"https://api.github.com/repos/robdevops/storyengine/releases/tags/nightly-android"]`
+	if got := strings.TrimSpace(string(b)); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
 // TestMobileLinks checks that a link that starts the mobile app opens once,
 // though Android tells of it again when the player listens, and that a later
 // tap on it opens it again.

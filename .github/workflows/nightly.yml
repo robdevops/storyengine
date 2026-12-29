@@ -203,7 +203,7 @@ jobs:
           gh release delete nightly-android --cleanup-tag --yes || true
           gh release create nightly-android dist/*.apk --prerelease --target "$GITHUB_SHA" \
             --title "campfire engine, the Android app: nightly $(date -u +%F) ($(git rev-parse --short HEAD))" \
-            --notes "\`campfire-engine.apk\` opens on the file picker, and \`campfire-engine-example.apk\` on the example story. Each installs over the other. Untested build of main at $GITHUB_SHA, replaced every night. The signalbot addon is [its own release](https://github.com/$GITHUB_REPOSITORY/releases/tag/nightly)."
+            --notes "Build $(git rev-list --count HEAD). \`campfire-engine.apk\` opens on the file picker, and \`campfire-engine-example.apk\` on the example story. Each installs over the other. Untested build of main at $GITHUB_SHA, replaced every night. The signalbot addon is [its own release](https://github.com/$GITHUB_REPOSITORY/releases/tag/nightly)."
   # Marks the commit as done, once all of the above is out: until then the next night builds it again.
   done:
     needs: [nightly, appbase, twine, android]

@@ -57,6 +57,17 @@
     return r;
   };
 
+  // Whether a newer build of this app is out: the address of its .apk, or "". GitHub's release of the nightly app says its
+  // number, "Build 1018" (.github/workflows/nightly.yml), and ours is the app's version. An app with an id of its own has no builds there.
+  const BUILDS = "robdevops/storyengine/releases";
+  const newer = async () => {
+    const mine = await call("App", "getInfo"); if (!mine || mine.id !== "org.robstevens.campfire") return "";
+    const r = await fetch(`https://api.github.com/repos/${BUILDS}/tags/nightly-android`); if (!r.ok) throw new Error("GitHub: " + r.status);
+    const build = +(/\bBuild (\d+)\b/.exec((await r.json()).body || "") || [])[1]; if (!(build > +mine.build)) return "";
+    return `https://github.com/${BUILDS}/download/nightly-android/campfire-engine${(await fetch("default.zip")).ok ? "-example" : ""}.apk`; // (the one with the example story stays so)
+  };
+  let asked = 0, told = null; // (GitHub answers 60 times an hour)
+
   let first = ""; // the link that link() gave: Android tells of it once more, as soon as linked() listens
   window.STORY_APP = {
     // the link the app was started with: once, as the page can be loaded again
@@ -64,6 +75,7 @@
     linked: (f) => C.addListener("App", "appUrlOpen", ({ url }) => { if (first && url === first) { first = ""; return; } const id = idOf(url); if (id) f(id); }),
     published: async (id) => ({ ...await (await from(id, "story.json")).json(), file: async () => new File([await (await from(id, "story.zip")).blob()], id + ".zip") }),
     full: (on) => call("SystemBars", on ? "hide" : "show", { bar: "StatusBar" }), // the phone's status bar
+    update: () => { if (!told || Date.now() - asked > 600000) { asked = Date.now(); told = newer().catch(() => { told = null; return ""; }); } return told; },
     save: (name, text) => call("Notes", "save", { name, text }), // a file, where the reader picks
     ready, leave, ahead: show, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)
     story: async () => { const r = await fetch("default.zip"); return r.ok ? new File([await r.blob()], "default.zip") : null; },

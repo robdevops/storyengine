@@ -16580,7 +16580,7 @@ function netMenu() {
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); NET.O.$mute(!prefs.sound); netMenu(); }, prefs.sound ? "on" : ""]]);
   uniNotify(row, netMenu);
   row("Game files", "list", [["My library", () => showStart()],
-    ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; netStop(true); NET.fs.clear(); NET.dirty = true; netKeep(true); try { netStart(); } catch (e) { showStart(e.message, true); } }, "danger"]]);
+    ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; netStop(true); NET.fs.clear(); NET.dirty = true; netKeep(true); try { netStart(); } catch (e) { showStart(e.message, true); } }, "danger"], ...updateKey()]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c);
   $("#menu").hidden = false;
 }
@@ -19162,11 +19162,16 @@ const chimeRow = () => ({ label: chatSay("chime", "Message sounds"), get on() { 
 // In the mobile app: whether the phone's status bar is hidden. A web page can't.
 const fullRow = () => (APP ? [{ label: chatSay("full", "Full screen"), get on() { return !!prefs.full; }, set(v) { prefs.full = v; savePrefs(); APP.full(v); } }] : []);
 if (APP && prefs.full) APP.full(true);
+// In the mobile app: a link to its newer build, while there is one. It is looked for as the app opens or comes back, and with the settings.
+let appNew = "";
+const updateRow = () => (appNew ? [{ label: chatSay("updateApp", "Update app"), act() { location.href = appNew; } }] : []); // (the phone's browser downloads it; this page stays)
+async function updateLook(then) { if (!APP || !APP.update) return; const at = await APP.update(); if (at !== appNew) { appNew = at; if (then) then(); } }
+updateLook(); document.addEventListener("visibilitychange", () => { if (!document.hidden) updateLook(); });
 /* [GAMES */
 const chatOn = (on) => (on ? chatSay("on", "on") : chatSay("off", "off"));
 const uniNotify = (row, again) => { const r = notifyRow(); row(r.label + ": " + r.note[0].toLowerCase() + r.note.slice(1), "seg", [[r.label + ": " + chatOn(r.on), () => { r.set(!r.on); again(); }, r.on ? "on" : ""], chimeKey(again), ...fullKey(again)]); };
 const rowKey = (r, again) => [r.label + ": " + chatOn(r.on), () => { r.set(!r.on); again(); }, r.on ? "on" : ""];
-const chimeKey = (again) => rowKey(chimeRow(), again), fullKey = (again) => fullRow().map((r) => rowKey(r, again));
+const chimeKey = (again) => rowKey(chimeRow(), again), fullKey = (again) => fullRow().map((r) => rowKey(r, again)), updateKey = () => updateRow().map((r) => [r.label, r.act]);
 // (what was waited for can have come while the menu was open)
 function uniSkip() { const q = UC.P.next(); if (q) UC.from -= Math.max(0, q.due - uniNow()); }
 // The game's code for its studio's next one, once the story is over: to read, and to copy.
@@ -19190,7 +19195,7 @@ function uniMenu() {
   uniCodeRow(sh, row); uniThemeRow(row); uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row(chatSay("map", "Map"), "list", [[chatSay("openMap", "Open the map"), () => { closeMenu(); uniMap(); }]]);
   sideRows(row);
   row(chatSay("files", "Game files"), "list", [[chatSay("other", "My library"), () => showStart()],
-    [chatSay("restart", "Reset progress"), async () => { closeMenu(); if (!(await confirmBox(chatSay("eraseAsk", "Erase all progress in this story and start again?"), chatSay("restartYes", "Reset"), chatSay("cancel", ""), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
+    [chatSay("restart", "Reset progress"), async () => { closeMenu(); if (!(await confirmBox(chatSay("eraseAsk", "Erase all progress in this story and start again?"), chatSay("restartYes", "Reset"), chatSay("cancel", ""), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"], ...updateKey()]);
   const c = el("button", "btn close", chatSay("close", "Close")); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
 }
 window.addEventListener("resize", uniSize);
@@ -20361,7 +20366,7 @@ function dayMenu() {
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => flip("sound"), prefs.sound ? "on" : ""]].concat(D.w && D.w.music ? [["Music: " + (prefs.music ? "on" : "off"), () => flip("music"), prefs.music ? "on" : ""]] : []));
   row("Notifications", "seg", [["Notifications: " + (on ? "on" : "off"), () => { setNotifyMode(on ? "off" : "grouped", true); dayMenu(); }, on ? "on" : ""], chimeKey(dayMenu), ...fullKey(dayMenu)]);
   const days = Object.keys(P.s.days).map(Number).filter((d) => d <= P.s.d).sort((a, b) => a - b); if (S.done && days.length) row("Go back to", "seg", days.map((d) => [dayWord() + " " + (d + 1), () => dayBack(d)]));
-  row("Game files", "list", [["My library", () => showStart()], ["Reset progress", dayReset, "danger"]]);
+  row("Game files", "list", [["My library", () => showStart()], ["Reset progress", dayReset, "danger"], ...updateKey()]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
 }
 // Once the story has been to an end: the start of a day, or any of its questions so far.
@@ -20910,6 +20915,7 @@ const CHATWORDS = (() => {
     music: ["Music", "Musik", "Musique", "Música", "Musica", "Música", "Muziek", "Muzyka", "Musik", "Müzik", "Музыка", "Музика", "音楽", "음악", "音乐"],
     notify: ["Notifications", "Mitteilungen", "Notifications", "Notificaciones", "Notifiche", "Notificações", "Meldingen", "Powiadomienia", "Notiser", "Bildirimler", "Уведомления", "Сповіщення", "通知", "알림", "通知"],
     chime: ["Message sounds", "Nachrichtentöne", "Sons des messages", "Sonidos de mensajes", "Suoni dei messaggi", "Sons das mensagens", "Berichtgeluiden", "Dźwięki wiadomości", "Meddelandeljud", "Mesaj sesleri", "Звуки сообщений", "Звуки повідомлень", "メッセージ音", "메시지 소리", "消息提示音"],
+    updateApp: ["Update app", "App aktualisieren", "Mettre à jour l’appli", "Actualizar la app", "Aggiorna l’app", "Atualizar o app", "App bijwerken", "Zaktualizuj aplikację", "Uppdatera appen", "Uygulamayı güncelle", "Обновить приложение", "Оновити застосунок", "アプリをアップデート", "앱 업데이트", "更新应用"],
     full: ["Full screen", "Vollbild", "Plein écran", "Pantalla completa", "Schermo intero", "Tela cheia", "Volledig scherm", "Pełny ekran", "Helskärm", "Tam ekran", "Полный экран", "Повний екран", "全画面表示", "전체 화면", "全屏"],
     notifyWhen: ["When a message comes while this page is hidden", "Bei neuen Nachrichten, wenn die Seite nicht zu sehen ist", "Pour les nouveaux messages, quand la page est masquée", "Cuando llega un mensaje y la página está oculta", "Quando arriva un messaggio e la pagina è nascosta", "Quando chega uma mensagem e a página está oculta", "Bij nieuwe berichten als de pagina niet zichtbaar is", "Gdy przyjdzie wiadomość, a strona jest ukryta", "När ett meddelande kommer och sidan är dold", "Sayfa gizliyken mesaj geldiğinde", "О новых сообщениях, когда страница скрыта", "Про нові повідомлення, коли сторінка прихована", "ページが隠れているときに届いたメッセージ", "페이지가 가려져 있을 때 메시지가 오면", "页面隐藏时有新消息就通知"],
 // notes on a story (test mode)
@@ -23060,7 +23066,9 @@ function chatSettings(o) {
     [...(CS.on && CSM.modeLock ? [] : [{ label: word("night"), value: said(night()), page: { title: word("night"), groups: () => [nights()] } }]), ...(CS.on && CS.skin.lock ? [] : [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [ours.map(theme), Object.keys(LOOKS).slice(ours.length).map(theme), [...(o.own ? [{ label: o.own.name, icon: swatch(CS.on && CS.skin.id, o.own), note: word("ownTheme"), picked: is("own"), pick: () => pick("own") }] : [])]] } }])],
     ...(o.more || []),
     G.place ? [{ label: word("report"), act: reportStory }] : [], // (here too, where a story's own style can't hide it)
+    updateRow(), // (last, so that nothing moves under a finger when it comes)
   ] });
+  updateLook(() => PANEL.draw());
 }
 function reportStory() { window.open("report", "_blank", "noopener"); }
 /* [GAMES */
@@ -23468,6 +23476,7 @@ function openMenu() {
   });
   if (!G.only) fl.appendChild(ld);
   fl.appendChild(rs);
+  for (const r of updateRow()) { const b = el('button', 'btn', r.label); b.addEventListener('click', r.act); fl.appendChild(b); }
   sh.appendChild(fl);
 
   const close = el('button', 'btn close', oneLine(S('dialog_close') || 'Close'));

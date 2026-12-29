@@ -381,6 +381,21 @@ const out = [String(row.length), String(fullRow()[0].on)]; fullRow()[0].set(true
 	}
 }
 
+// TestWebAppUpdate checks the link to a newer build of the mobile app, last in
+// the settings: once it is found, also with them open, and gone with the build.
+func TestWebAppUpdate(t *testing.T) {
+	const script = `
+await boot(); await story(":: Start\n[chat Bob]\nBob: Hello.\n"); CSM.settings();
+const last = () => [...document.querySelectorAll("#panel section:last-of-type button")].pop().textContent, wait = () => new Promise((r) => setTimeout(r, 30)), out = [last() === "Update app"];
+window.at = "#new-build"; CSM.settings(); await wait(); out.push(last() === "Update app"); [...document.querySelectorAll("#panel section:last-of-type button")].pop().click(); out.push(location.hash, updateKey()[0][0]);
+window.at = ""; CSM.settings(); await wait(); out.push(last() === "Update app", updateKey().length); return out;`
+	var got []any
+	webPage(t, `window.at = ""; window.STORY_APP = { ready: null, link: async () => "", linked() {}, story: async () => null, ahead() {}, opened() {}, full() {}, update: async () => window.at };`, script, &got)
+	if want := []any{false, true, "#new-build", "Update app", false, 0.0}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 // TestWebPickStory checks that the button for story files offers every kind
 // of file the player reads beside a chat story.
 func TestWebPickStory(t *testing.T) {
