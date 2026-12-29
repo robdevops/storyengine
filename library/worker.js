@@ -2,7 +2,7 @@
 
      GET  /ID/             the story's page: play it here, or get it as an Android app or a zip
      GET  /ID/play/        the story, played in the story-only player
-     GET  /ID/story.zip    its files, for those pages and the Android app (mobile/app.js)
+     GET  /ID/story.zip    its files, for those pages, the site's editor and the Android app (mobile/app.js)
      GET  /ID/story.json   what it is, for the Android app
      GET  /ID/cover        its picture
      GET  /ID/report       a form to report it, and POST to send that
@@ -371,13 +371,14 @@ async function read(req, env, ctx, url) {
     return c.cover ? new Response(new Uint8Array(c.cover), { headers: { ...SAFE, "content-type": "image/jpeg", "content-security-policy": PLAIN, "cross-origin-resource-policy": "cross-origin", "cache-control": "public, max-age=300" } }) : gone(env);
   }
   // (the campfire engine app's page is at this address on the phone)
-  const inApp = req.headers.get("origin") === APP, cors = { vary: "origin, sec-fetch-site", ...(inApp && { "access-control-allow-origin": APP }) };
+  // (and the site's editor opens a published story again)
+  const from = req.headers.get("origin"), known = from === APP || from === env.SITE, cors = { vary: "origin, sec-fetch-site", ...(known && { "access-control-allow-origin": from }) };
   if (what === "story.json") return new Response(JSON.stringify({ id, title: s.title, author: s.author, adult: s.genre === "adult" }), { headers: { ...SAFE, ...cors, "content-type": "application/json", "cache-control": "no-store" } });
   if (what === "story.zip") {
-    // for this address's own pages and the app, so that the library is no place to host files for others
+    // for this address's own pages, the site and the app, so that the library is no place to host files for others
     const site = req.headers.get("sec-fetch-site");
-    if (site && site !== "same-origin" && !inApp) return Response.redirect(`${url.origin}/${id}/`, 302);
-    const head = { ...SAFE, etag: `"${s.sha}"`, "content-type": "application/zip", ...cors, "content-disposition": `attachment; filename="${nameOf(s.title) || "story"}.zip"`, "cross-origin-resource-policy": inApp ? "cross-origin" : "same-origin", "cache-control": "private, no-cache" };
+    if (site && site !== "same-origin" && !known) return Response.redirect(`${url.origin}/${id}/`, 302);
+    const head = { ...SAFE, etag: `"${s.sha}"`, "content-type": "application/zip", ...cors, "content-disposition": `attachment; filename="${nameOf(s.title) || "story"}.zip"`, "cross-origin-resource-policy": known ? "cross-origin" : "same-origin", "cache-control": "private, no-cache" };
     if (req.headers.get("if-none-match") === head.etag) return new Response(null, { status: 304, headers: head });
     const f = await env.FILES.get(`${id}/${s.file}`);
     return f ? new Response(f.body, { headers: { ...head, "content-length": String(f.size) } }) : gone(env);

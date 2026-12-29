@@ -17,6 +17,9 @@ yours is done, or read on to write it with another program.
 - Your stories are kept in your browser as you type, and nowhere else until
   you publish them. *Export the project (zip)* in the menu saves one as a
   file, with its pictures and sounds; *Import* opens it on another computer.
+- *Open a published story* fetches one of yours from the library, with your
+  key file, to go on with on another computer or after the browser's data
+  is gone. Published again, it keeps its link.
 - *Import* also takes a `.twee` file, from Twine or a text editor, and
   *Export Twee* gives one back. Twine shows the passages where you left them.
 - *Theme* sets the colours, fonts and sounds, which [a theme file](FORMAT.md#a-theme-file)

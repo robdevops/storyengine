@@ -130,7 +130,7 @@ async function mine(pick = "") {
     row.className = "mine"; label.className = "way"; radio.type = "radio"; radio.name = "which"; radio.value = s.id; radio.checked = s.id === pick; radio.addEventListener("change", () => chosen()); radio.addEventListener("click", () => { if (now.edit) chosen(); }); // (the way back from Edit details)
     text.textContent = s.id ? `An update of ${s.title}${s.status === "hidden" ? " (taken down for now)" : ""}` : s.title; label.append(radio, text); row.append(label);
     const press = (words, what, go) => { const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = words; b.setAttribute("aria-label", `${words}${what}${s.title}`); b.addEventListener("click", go); return b; };
-    if (s.id) { const both = document.createElement("span"); both.className = "both"; both.append(press("Edit details", " of ", () => { radio.checked = true; chosen(true); $("title").focus(); }), press("Delete", " ", () => remove(s))); row.append(both); }
+    if (s.id) { const both = document.createElement("span"); both.className = "both"; both.append(press("Edit details", " of ", () => { radio.checked = true; chosen(true); $("title").focus(); }), press("Open in the editor", ": ", () => reopen(s)), press("Delete", " ", () => remove(s))); row.append(both); }
     box.append(row);
   }
   now.edit = now.edit && !!pick;
@@ -140,6 +140,9 @@ async function mine(pick = "") {
 // an update without its app: the link would give an app of the version before
 const appNote = () => say("hasApp", !now.edit && (now.mine.find((x) => x.id === target()) || {}).app ? "Readers can get this story as an Android app now. Published from here, its link stops offering the app. To keep it, make the update on the Android app page and publish it from there." : "", [], true);
 function chosen(edit = false) { const s = now.mine.find((x) => x.id === target()); now.edit = edit; if (s) { library.fill($, s); $("title").dataset.from = ""; } else $("unlisted").checked = false; setIcon(); appNote(); changed(); }
+async function reopen(s) {
+  say("keySaid", "Opening …"); try { localStorage.setItem("campfires-editor", (await shelf.reopen(AT, s, now.key)).id); location.href = "../write/"; } catch (e) { say("keySaid", e.message, [], true); }
+}
 async function remove(s) {
   if (await choose(`Delete ${s.title}? Its link stops working for everyone. This can't be undone.`, [{ label: "Keep it", value: false }, { label: "Delete it", value: true }]) !== true) return;
   try { await library.call(AT, "author", now.key, { do: "delete", id: s.id }); await mine(); changed(); say("keySaid", `${s.title} is deleted.`); } catch (e) { say("keySaid", e.message, [], true); }

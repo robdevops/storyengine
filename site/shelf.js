@@ -33,5 +33,22 @@ const shelf = (() => {
     }
     return out;
   }
-  return { get, list, put, putFile, dropFile, drop, files, folder, unzip };
+  const record = (text, file) => ({ id: crypto.randomUUID(), changed: Date.now(), title: "", text, file, others: {} }), base = (n) => n.split("/").pop();
+  // a story's zip as a record and its files: [record, files by name]
+  async function take(file) {
+    const all = await unzip(file), twees = all.filter((e) => /\.(?:twee|tw)$/i.test(e.name)), m = new Map(); if (!twees.length) throw new Error(all.some((e) => /\.(?:ink|json)$/i.test(e.name)) ? "This story is in ink. The editor takes stories in Twee." : "There is no .twee file in this zip.");
+    const main = twees.find((e) => /_en\.\w+$/i.test(e.name)) || twees[0], r = record(await (await main.blob()).text(), base(main.name)); for (const e of twees) if (e !== main) r.others[base(e.name)] = await (await e.blob()).text();
+    for (const e of all) if (/(^|\/)media\/[^/]+$/i.test(e.name) || (base(e.name) === "skin.css" && !m.has("skin.css"))) m.set(base(e.name), await e.blob()); return [r, m];
+  }
+  async function keep(r, m) { await put(r); for (const [n, b] of m) await putFile(r.id, n, b); return r.id; }
+  // A story that is out, put on the shelf again: its id here, and whether it was here already, with what is newer in it.
+  // at: the library's address; s: the story as the library lists it; key: its author's key file, or without it a copy that is a story of its own
+  async function reopen(at, s, key) {
+    const was = key && (await list()).find((r) => r.web === s.id); if (was) return { id: was.id, was: true };
+    const f = await fetch(`${at}/${s.id}/story.zip`).catch(() => null); if (!f) throw new Error("The stories library can't be reached. Check your connection, then press the button once more."); if (!f.ok) throw new Error(s.status === "hidden" ? "This story is taken down for now, so there is nothing to fetch." : "There is no such story in the library.");
+    const [r, m] = await take(await f.blob()), now = Date.now(); r.title = s.title;
+    if (key) Object.assign(r, { web: s.id, webTitle: s.title, key, by: s.author, about: { about: s.about, genre: s.genre }, out: now, dirty: 0 });
+    return { id: await keep(r, m), was: false };
+  }
+  return { get, list, put, putFile, dropFile, drop, files, folder, unzip, record, take, reopen };
 })();

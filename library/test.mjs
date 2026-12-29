@@ -396,6 +396,7 @@ test("for the campfire engine app", async (t) => {
   const { id } = await library.publish(AT, alice, story()), from = { headers: { origin: "https://localhost", "sec-fetch-site": "cross-site" } };
   const said = await L.go(`${AT}/${id}/story.json`, from); assert.deepEqual(await said.json(), { id, title: "The gate", author: "Alice", adult: false }); assert.equal(said.headers.get("access-control-allow-origin"), "https://localhost");
   const zip = await L.go(`${AT}/${id}/story.zip`, from); assert.equal(zip.status, 200); assert.equal(zip.headers.get("access-control-allow-origin"), "https://localhost"); await zip.arrayBuffer();
+  const ours = await L.go(`${AT}/${id}/story.zip`, { headers: { origin: "https://site.test", "sec-fetch-site": "same-site" } }); assert.equal(ours.status, 200); assert.equal(ours.headers.get("access-control-allow-origin"), "https://site.test"); assert.equal(ours.headers.get("cross-origin-resource-policy"), "cross-origin"); await ours.arrayBuffer(); // (the editor)
   const other = await L.go(`${AT}/${id}/story.zip`, { headers: { origin: "https://elsewhere.test", "sec-fetch-site": "cross-site" } }); assert.equal(other.status, 302); assert.equal(other.headers.get("access-control-allow-origin"), null);
   const links = await L.go(`${AT}/.well-known/assetlinks.json`); assert.match(links.headers.get("content-type"), /json/); assert.equal((await links.json())[0].target.package_name, "org.robstevens.campfire");
 });
