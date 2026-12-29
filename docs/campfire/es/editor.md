@@ -17,6 +17,11 @@ voz, ubicaciones, sonidos, música y esperas, las variables que define (un marca
 (una bifurcación) y qué personajes hablan. Deja el puntero sobre uno para leer qué es. Un
 clic en un espacio vacío del mapa manda todos los pasajes abiertos a la barra de abajo.
 
+En una historia larga, las dos flechas con círculo de la barra superior recorren su
+línea principal: llevan al pasaje siguiente o anterior por el que pasan todos los
+caminos hacia el punto más lejano y donde se unen dos o más. Parten del pasaje
+seleccionado o, si no hay ninguno, del centro del mapa.
+
 Cada pasaje nuevo toma el siguiente color de la paleta. *Color* le da otro. Los finales
 siempre son negros, y el negro es solo para ellos.
 

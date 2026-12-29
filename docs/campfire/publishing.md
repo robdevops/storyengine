@@ -47,9 +47,9 @@ are unlisted, and the buttons to edit, update or delete each one.
 An account can only be opened with its passkeys. A passkey works on every device that
 shares it (through iCloud or your Google account, say). Before you publish for the first
 time, the page wants two passkeys, or one that is shared like that, so that one lost
-device doesn't shut you out. Going on without it is your choice. If you lose them all, your
-stories stay online, but you can't change or remove them any more. So add each device
-you have.
+device doesn't shut you out. Going on without it is your choice, but the site asks again
+each time you log in or publish. If you lose them all, your stories stay online, but you
+can't change or remove them any more. So add each device you have.
 
 Your other device doesn't share your passkeys, as with an iPad and an Android phone?
 Press *Add another device* in the settings of the first: a QR code and a link appear,
@@ -125,12 +125,13 @@ play the story or get this app. Published the story already? Choose it
 there, and the app joins its link. After that, make each update in the app
 builder: one from the publish page has no app, and the link stops offering it.
 
-With a new app you get a key file. Keep it safe and private: the builder asks
-for it to make an update, and there is no other copy. Or press *Keep it in my
-account*: it is there for the next update, on all your devices, with room for the keys of
-up to 100 apps. Save the file as well, in case you ever lose your passkeys. Keep the icon too, and
-don't change the story's title or file name, or readers start again after an
-update.
+With a new app you get a key file. Keep it safe and private: every update needs the key.
+While you are logged in, the key also goes into your account, ready for the next update
+on all your devices, with room for the keys of up to 100 apps. The builder then offers
+the file only once, when the app is new, so keep that file in case you ever lose your passkeys.
+Later, *Save my keys* in the settings gives it to you. Not logged in? Then the file is
+the only copy, until you press *Keep it in my account*. Keep the icon too, and don't
+change the story's title or file name, or readers start again after an update.
 
 To build the app from the code instead, see
 [campfire engine for Android](../../mobile/README.md).

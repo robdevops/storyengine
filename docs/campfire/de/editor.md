@@ -19,6 +19,11 @@ setzt (ein Lesezeichen) oder nutzt (eine Gabelung), und wer spricht. Halt den Ma
 auf eines, um zu lesen, was es ist. Ein Klick auf eine leere Stelle der Karte legt alle
 offenen Abschnitte in die Leiste darunter.
 
+In einer langen Geschichte gehst du mit den beiden Pfeilen mit Kreis in der oberen
+Leiste an ihrer Hauptlinie entlang: zum nächsten oder vorigen Abschnitt, durch den jeder
+Weg zum entferntesten Punkt führt und in dem mehrere Wege zusammenlaufen. Los geht es
+beim ausgewählten Abschnitt, sonst in der Mitte der Karte.
+
 Jeder neue Abschnitt bekommt die nächste Farbe der Palette. Mit *Farbe* gibst du ihm eine
 andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
 

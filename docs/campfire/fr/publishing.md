@@ -53,9 +53,9 @@ Un compte ne s’ouvre qu’avec ses clés d’accès. Une clé d’accès fonct
 appareils qui la partagent (par iCloud ou votre compte Google, par exemple). Avant votre
 première publication, la page demande deux clés d’accès, ou une seule si elle est
 partagée ainsi, pour que la perte d’un appareil ne vous bloque pas. Vous pouvez aussi
-continuer sans, à vos risques. Si vous les perdez toutes, vos histoires restent en
-ligne, mais vous ne pouvez plus les modifier ni les supprimer. Ajoutez donc tous vos
-appareils.
+continuer sans, à vos risques, mais le site vous le redemande à chaque connexion et à
+chaque publication. Si vous les perdez toutes, vos histoires restent en ligne, mais vous
+ne pouvez plus les modifier ni les supprimer. Ajoutez donc tous vos appareils.
 
 Votre autre appareil ne partage pas vos clés d’accès, comme un iPad et un téléphone
 Android ? Sur l’appareil habituel, cliquez sur *Ajouter un autre appareil* dans les
@@ -142,12 +142,15 @@ cet endroit, et l’appli rejoint son lien. Ensuite, faites chaque mise à jour 
 créateur d’applis : une mise à jour depuis la page Publier n’a pas d’appli, et le lien
 cesse alors de la proposer.
 
-Avec une nouvelle appli, vous recevez un fichier de clé. Gardez-le en lieu sûr : il est
-demandé pour chaque mise à jour, et c’est la seule copie. Ou cliquez sur *La garder dans
-mon compte* : elle y sera pour la prochaine mise à jour, sur tous vos appareils, avec de
-la place pour les clés de 100 applis. Enregistrez aussi le fichier, au cas où vous
-perdriez un jour vos clés d’accès. Gardez aussi l’icône, et ne changez ni le titre ni le
-nom de fichier de l’histoire, sinon la lecture reprend du début après une mise à jour.
+Avec une nouvelle appli, vous recevez un fichier de clé. Gardez-le en lieu sûr : chaque
+mise à jour a besoin de la clé. Si vous êtes connecté, elle va aussi d’elle-même dans
+votre compte, prête pour la prochaine mise à jour sur tous vos appareils, avec de la
+place pour les clés de 100 applis. Le fichier n’est alors proposé qu’une fois, quand
+l’appli est nouvelle : enregistrez-le, au cas où vous perdriez vos clés d’accès.
+Ensuite, il se trouve dans les réglages, sous *Enregistrer mes clés*. Sans connexion, le
+fichier est la seule copie, jusqu’à ce que vous cliquiez sur *La garder dans mon
+compte*. Gardez aussi l’icône, et ne changez ni le titre ni le nom de fichier de
+l’histoire, sinon la lecture reprend du début après une mise à jour.
 
 Pour compiler l’appli à partir du code, voyez
 [campfire engine pour Android](../../../mobile/README.md).

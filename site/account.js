@@ -28,8 +28,9 @@ const account = (() => {
   // who has just used their passkey: they are logged in, or get the window that asks for the name they don't have yet
   let waiting = null; // (one without a name, until they choose it)
   const nameless = (who) => { try { localStorage.setItem("campfires-author", "1"); } catch (e) { /* (then sign up is offered first) */ } waiting = who; return () => naming(who); };
-  const settle = async (who, x) => { nameless(who); waiting = null; why = ""; await keep({ ...who, name: x.name, at: x.at }); return me; };
-  const come = async ({ who }) => { const x = await library.call(AT, "author", who, { do: "me" }); return x.name ? settle(who, x) : nameless(who); };
+  const settle = async (who, x) => { nameless(who); waiting = null; why = ""; await keep({ ...who, name: x.name, at: x.at }); if (lone && !asking) ask(async () => {}); return me; }; // (they closed the window before the library had answered: the question still comes)
+  const come = async ({ who }) => { const x = await library.call(AT, "author", who, { do: "me" }); lone = !!x.lone; return x.name ? settle(who, x) : nameless(who); };
+  let lone = false, risked = ""; // lone: the passkey they have just logged in with is their only one, and on one device; risked: who went on without a second one, until they have published
   const enter = async (it) => { const next = await come(it); return typeof next === "function" ? ask(next) : next; };
   let why = ""; // the reason they were logged out, if they didn't do it themselves
   const out = () => { why = ""; return keep(null); }, lost = (who, words) => { if (me && who && who.by === me.by) { why = words; keep(null); } }; // (the library doesn't know this passkey any more)
@@ -72,10 +73,22 @@ const account = (() => {
       el("p", "", $t("Is your passkey on a different device? Log in there, and press {add} in its settings.", { add: `“${$t("Add another device")}”` })), el("p", "", $t("New here?") + " ", press($t("Sign up"), () => close(signUp), "words")));
   });
   let asking = null; // (a second press while a window is open)
-  const ask = (first) => (asking ||= (async () => { for (let next = first; typeof next === "function";) next = await next(); return me; })().finally(() => { asking = null; }));
-  heard.push((x) => { if (x) waiting = null; if (x && asking) for (const d of document.querySelectorAll("dialog.acc")) d.close(); }); // (logged in, here or in another tab)
+  const ask = (first) => (asking ||= (async () => { for (let next = first; typeof next === "function";) next = await next(); if (me && lone) { lone = false; await second(); } return me; })().finally(() => { asking = null; }));
+  heard.push((x) => { if (x) waiting = null; if (x && asking) for (const d of document.querySelectorAll("dialog.acc:not(.second)")) d.close(); }); // (logged in, here or in another tab)
   // the author, once they are logged in; nothing if they close the window
   const need = async () => { await ready; let had = false; try { had = !!localStorage.getItem("campfires-author"); } catch (e) { /* (not known) */ } return me || ask(had && !waiting ? logIn : signUp); };
+
+  // They go on with one device. They are asked again at the next log in, and at each publish (go)
+  const risk = async () => { const { by } = me; await library.call(AT, "author", me, { do: "alone" }); risked = by; tell(); };
+  // Asks for a second device. Gives true when there is one, or they go on without it
+  const second = async () => {
+    const next = await dialog($t("Add a second device"), (d, close) => {
+      const said = speaker(); d.classList.add("second"); d.append(el("p", "", $t("Your passkey is on one device alone, and without it you could never change your stories again. A passkey that iCloud or your Google account keeps for you is enough by itself.")),
+        press($t("Add another device"), () => close(device), "main"), el("p", "", press($t("I accept the risks, proceed without it"), doing(d, said, async () => { await risk(); close(true); }), "words")), said);
+    }); return next === device ? !!await device() : !!next;
+  };
+  // before each publish: whether it goes on. published: the next one asks again
+  const go = async () => risked === me.by || !(await library.call(AT, "author", me, { do: "me" })).lone || second(), published = () => { risked = ""; };
 
   // Brings the key to another device, by a link that works once. Gives true when that one is seen to be added
   const device = () => dialog($t("Add another device"), (d, close) => {
@@ -135,5 +148,5 @@ dialog.acc{border:0;border-radius:18px;padding:24px;width:min(440px,calc(100vw -
 dialog.acc button{min-height:46px;padding:0 18px;border:0;border-radius:10px;background:light-dark(#17203a,#e7ecf8);color:light-dark(#fff,#17203a);cursor:pointer}dialog.acc button.main{margin-top:16px;background:#f08a3c;color:#26120a}dialog.acc .both button.main{margin:0}dialog.acc button:disabled{opacity:.5}dialog.acc button.words{min-height:0;padding:0;background:none;color:inherit;text-decoration:underline}
 dialog.acc button.x{position:absolute;top:14px;right:14px;width:44px;min-height:44px;padding:0;background:none;color:inherit;font-size:26px}.acc .both{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.acc .link{font-size:15px;overflow-wrap:anywhere}.acc .link a{color:inherit}.acc .qr{display:block;width:min(236px,100%);background:#fff;fill:#000;border-radius:10px;margin-top:14px}`; document.head.append(css);
   const place = document.getElementById("account"); if (place) place.replaceWith(button); document.body.append(menu); draw();
-  return { AT, ROOT, get me() { return me; }, get why() { return why; }, ready, need, again, out, lost, know, device, enter, pageOf, on: (f) => { heard.push(f); return ready.then(() => f(me)); } };
+  return { AT, ROOT, get me() { return me; }, get why() { return why; }, ready, need, again, out, lost, know, device, risk, go, published, enter, pageOf, on: (f) => { heard.push(f); return ready.then(() => f(me)); } };
 })();

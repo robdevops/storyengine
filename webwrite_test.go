@@ -389,6 +389,46 @@ func TestWriteOpenTarget(t *testing.T) {
 	}
 }
 
+// TestWriteHops steps through a story by the points where all its routes meet:
+// from the start, past the branches, a dead end and a way back, to the furthest
+// passage and back again.
+func TestWriteHops(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  while (!run.at) await new Promise((r) => setTimeout(r, 20));
+  const at = { Gate: ["Left", "Right"], Left: ["Hall"], Right: ["Hall", "Pit"], Pit: [], Hall: ["Stairs"], Stairs: ["Attic", "Cellar", "Hall"], Attic: ["Roof"], Cellar: ["Coal"], Coal: ["Roof"], Roof: ["Sky"], Sky: [], Lost: ["Sky"] };
+  const text = Object.entries(at).map(([n, to], i) => ":: " + n + " {\"position\":\"" + i * 300 + ",0\"}\n" + (i ? "" : "[chat Alice]\n") + "Alice: Here.\n// [[Sky]]\n" + to.map((x) => "[[" + x + "]]\n").join("")).join("\n");
+  await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n" + text], "gate_en.twee"));
+  const now = () => [...sel].map((n) => by(n).title).join(), go = (id, n) => { const l = []; for (let i = 0; i < n; i++) { $(id).click(); l.push(now()); } return l.join(); }, from = (n) => { sel = new Set([named(n).id]); draw(); }, got = [meets().stops.map((n) => by(n).title).join()], had = whole();
+  from("Gate"); got.push(go("bNext", 3), $("toast").hidden); $("bNext").click(); got.push(now(), $("toast").textContent, go("bPrev", 4), $("toast").textContent);
+  for (const n of ["Pit", "Stairs", "Coal"]) { from(n); const a = go("bNext", 1); from(n); got.push(n + " " + a + " " + go("bPrev", 1)); }
+  from("Lost"); got.push(go("bPrev", 1));
+  // with nothing selected it goes on from what is in the middle, and puts the next one there
+  shutAll(); const mid = () => { const M = map.getBoundingClientRect(), b = box(named(now())); return at_(view.x + b.cx * view.z, gap()) && at_(view.y + b.cy * view.z, M.height / 2); }, at_ = (x, y) => Math.abs(x - y) < 1.5;
+  { const M = map.getBoundingClientRect(), b = box(named("Attic")); view = { z: 1, x: M.width / 2 - b.cx, y: M.height / 2 - b.cy }; sel = new Set(); draw(); } got.push(go("bNext", 1), mid(), whole() === had);
+  // on a phone: from the Play tab, while a choice is aimed, and with a window open, whose map is there once it is closed
+  Object.defineProperty(map, "getBoundingClientRect", { value: () => (document.body.classList.contains("play") ? new DOMRect() : new DOMRect(0, 0, 390, 700)) });
+  const there = () => { const b = box(named(now())); return at_(view.x + b.cx * view.z, 195) && at_(view.y + b.cy * view.z, 350); };
+  tab(true); from("Gate"); got.push(go("bNext", 1), there(), document.body.classList.contains("play")); openIt(named("Hall").id); got.push(go("bNext", 1), there(), wins.at(-1).id === named("Roof").id);
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "write", script, &got)
+	if want := []any{"Gate,Hall,Roof,Sky", "Hall,Roof,Sky", true, "Sky", "The story goes no further.", "Roof,Hall,Gate,Gate", "This is where the story starts.",
+		"Pit Hall Gate", "Stairs Roof Hall", "Coal Roof Hall", "Sky", "Roof", true, true, "Hall", true, false, "Roof", true, true}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+}
+
 // TestLockedPageExport exports a story that locks its skin: the page holds no
 // other skin and only the fonts it uses, with their licence, and plays. The
 // same story without the lock keeps them all.
