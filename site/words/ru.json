@@ -504,7 +504,7 @@
  "It has to load as a whole before the story starts, and a phone can run out of memory. A published story fetches each video when it is needed.": "Она должна загрузиться целиком, прежде чем история начнётся, и телефону может не хватить памяти. В опубликованной истории каждое видео загружается, только когда нужно.",
  "Export": "Экспортировать",
  "The editor opens projects (.zip), Twee files, and the apps (.apk) and web pages (.html) made with it.": "Редактор открывает проекты (.zip), файлы Twee, а также приложения (.apk) и веб-страницы (.html), созданные в нём.",
- "Title, writer and language …": "Название, автор и язык…",
+ "Title, writer and language": "Название, автор и язык",
  "Translations …": "Переводы…",
  "Test notes ({n}) …": "Заметки читателей ({n})…",
  "Test notes …": "Заметки читателей…",
@@ -1052,5 +1052,6 @@
  "Developers": "Разработчикам",
  "Loading your published stories …": "Загружаются опубликованные истории…",
  "Published": "Опубликованные",
- "A newer version is in the library": "В библиотеке есть версия новее"
+ "A newer version is in the library": "В библиотеке есть версия новее",
+ "This story can't be shown here. Open the page in an up-to-date browser, or get the file again.": "Эту историю нельзя показать здесь. Откройте страницу в современном браузере или получите файл заново."
 }

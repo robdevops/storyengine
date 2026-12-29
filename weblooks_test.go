@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -165,7 +166,12 @@ func TestWebNamesOnce(t *testing.T) {
 	// (what stands in for a cut part has the names of that part: scripts/storyonly.js)
 	b = regexp.MustCompile(`(?s)/\* \[STORY-ONLY\n.*?\nSTORY-ONLY\] \*/`).ReplaceAll(b, nil)
 	webNamesOnce(t, b, 500)
-	webNamesOnce(t, ownPlayer(t), 200)
+	// (before its indentation goes, which tells the page's own names from those inside its functions)
+	b, err = exec.Command("node", "-e", `process.stdout.write(require("./scripts/storyonly.js").only(require("fs").readFileSync("web/player.html", "utf8")))`).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	webNamesOnce(t, b, 200)
 }
 
 func webNamesOnce(t *testing.T, b []byte, least int) {

@@ -115,13 +115,46 @@ window.playStory = async (list, how) => {
 </script>`);
 }
 
-// The page the editor puts a story in, for one file that plays by itself: site/write.js (asPage) fills in its title and its story.
+// The page the editor puts a story in, for one file that plays by itself: site/write.js (asPage) fills in its title, its story and
+// OLD, what it says in a browser too old for it. The player in it is packed, so that the page is half as large; the story's zip is packed
+// already, and stands in the open, where the editor and the publish page find it again (site/shelf.js, inside).
 function single(player) {
-  let s = player.replace(/\n<meta (?:property="og:image|name="twitter:card|name="robots)[^\n]*/g, "");
-  const swap = (from, to) => { if (s.split(from).length !== 2) throw new Error("the player has not one " + from); s = s.replace(from, () => to); }, og = (t) => `<meta property="og:title" content="${t}">`;
-  swap("<title>campfire engine</title>", "<title>{{TITLE}}</title>"); swap(og("campfire engine"), og("{{TITLE}}"));
-  swap("\n<body>\n", '\n<body>\n<script type="text/plain" id="ownStory" data-id="{{ID}}">{{STORY}}</script>\n');
-  return s;
+  const s = player.replace(/\n<meta (?:property="og:|name="twitter:card|name="robots)[^\n]*/g, ""), body = "\n<body>\n", icon = /<link rel="icon"[^>]*>/.exec(s);
+  if (s.split(body).length !== 2 || !icon) throw new Error("the player has not one body, or no icon");
+  const about = /<meta name="description" content="([^"]*)">/.exec(player)[1], at = s.indexOf(body) + body.length;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+${icon[0]}
+<title>{{TITLE}}</title>
+<meta name="description" content="${about}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:description" content="${about}">
+<style>html{background:#121B35;color:#fff;font:18px/1.5 system-ui,sans-serif}p{margin:20vh auto;padding:0 24px;max-width:30em}</style>
+</head>
+<body>
+<script type="text/plain" id="ownStory" data-id="{{ID}}">{{STORY}}</script>
+<p id="old" hidden>{{OLD}}</p>
+<script type="text/plain" id="packed">${zlib.deflateRawSync(s, { level: 9 }).toString("base64")}</script>
+<script>
+(${unpack})(${Buffer.byteLength(s.slice(0, at))});
+</script>
+</body>
+</html>
+`;
+}
+// Runs in that page: the player takes the page's place, and the story stays where it was. top: how many bytes of the player come before it.
+async function unpack(top) {
+  try {
+    if (document.readyState !== "complete") await new Promise((done) => { addEventListener("load", done, { once: true }); });
+    const own = document.getElementById("ownStory"), title = document.title, zip = Uint8Array.from(atob(document.getElementById("packed").textContent), (c) => c.charCodeAt(0));
+    const all = await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer(), text = (a, b) => new TextDecoder().decode(new Uint8Array(all.slice(a, b)));
+    document.open(); document.write(text(0, top)); document.title = title; document.body.append(own); document.write(text(top)); document.close();
+  } catch (e) { console.error(e); const old = document.getElementById("old"); if (old) old.hidden = false; }
 }
 
 // A page that can run its own code only, and send to nowhere but this site and the library: for the pages where an author
@@ -151,7 +184,7 @@ function build(out, base, library) {
       const html = page(WORDS.pageIn(read(`site/${name}.html`), name, lang)); put(dir + at + "index.html", name === "index" ? html : lock(html, library));
     }
   }
-  put("write/play.html", lock(preview(player), library)); put("write/page.html", inPhone(single(player)));
+  put("write/play.html", lock(preview(player), library)); put("write/page.html", single(inPhone(player)));
   if (library) for (const [name, from] of [["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
   for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "hint.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js", "passkey.js", "account.js", "cards.js", "qr.js"] : [])]) put(f, read("site/" + f));
   if (library) put("play/keep.html", lock(page(read("site/keep.html")), library)); // (in a hidden frame of a published story: web/player.html, libLink)

@@ -504,7 +504,7 @@
  "It has to load as a whole before the story starts, and a phone can run out of memory. A published story fetches each video when it is needed.": "Tiene que cargarse completa antes de que empiece la historia, y un teléfono puede quedarse sin memoria. Una historia publicada carga cada video cuando hace falta.",
  "Export": "Exportar",
  "The editor opens projects (.zip), Twee files, and the apps (.apk) and web pages (.html) made with it.": "El editor abre proyectos (.zip), archivos Twee, y las apps (.apk) y páginas web (.html) hechas con él.",
- "Title, writer and language …": "Título, autor e idioma…",
+ "Title, writer and language": "Título, autor e idioma",
  "Translations …": "Traducciones…",
  "Test notes ({n}) …": "Notas de prueba ({n})…",
  "Test notes …": "Notas de prueba…",
@@ -1052,5 +1052,6 @@
  "Developers": "Desarrolladores",
  "Loading your published stories …": "Cargando tus historias publicadas…",
  "Published": "Publicadas",
- "A newer version is in the library": "Versión más reciente en la biblioteca"
+ "A newer version is in the library": "Versión más reciente en la biblioteca",
+ "This story can't be shown here. Open the page in an up-to-date browser, or get the file again.": "Esta historia no se puede mostrar aquí. Abre la página en un navegador actualizado o consigue el archivo de nuevo."
 }

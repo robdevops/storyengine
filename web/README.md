@@ -100,7 +100,12 @@ address and keys back there.
 (`single` in `site.js`, `asPage` in `write.js`): a zip of the story as base64,
 in the script element `ownStory`. On a wide screen the phone around the player
 gives its frame the page's own text, as the browser keeps a page opened from a file
-out of a frame that shows another file.
+out of a frame that shows another file. The player itself is packed (deflate,
+as base64), and `unpack` in `site.js` writes it into the page when it is
+opened, which halves the file.
+
+In the editor, a story of more than 150 passages has only those in and around
+view on the page (`fill` in `write.js`), and plain blocks when they are far off.
 
 *Test mode*, in the player's settings for a chat story, is how its test
 readers tell the author what they think: `csNote` in `player.html` keeps
@@ -121,6 +126,9 @@ in a comment on a line of its own, and any line ending `// GAMES`. A comment
 from `[STORY-ONLY` to `STORY-ONLY]` holds what the cut copy has in their
 place. When you add code only a game's package needs, put it between such
 marks. The script stops when what is left uses something that was cut.
+
+Every built copy goes through `scripts/strip.js`, which takes out comments and
+indentation and changes nothing else. So comment as much as the code needs.
 
 ## A story format for Twine
 

@@ -504,7 +504,7 @@
  "It has to load as a whole before the story starts, and a phone can run out of memory. A published story fetches each video when it is needed.": "网页要全部加载完，故事才会开始，手机可能内存不足。发布的故事会在需要时才加载视频。",
  "Export": "导出",
  "The editor opens projects (.zip), Twee files, and the apps (.apk) and web pages (.html) made with it.": "编辑器可以打开项目（.zip）、Twee 文件，以及用它做成的应用（.apk）和网页（.html）。",
- "Title, writer and language …": "标题、作者和语言…",
+ "Title, writer and language": "标题、作者和语言",
  "Translations …": "翻译…",
  "Test notes ({n}) …": "测试备注（{n}）…",
  "Test notes …": "测试备注…",
@@ -1052,5 +1052,6 @@
  "Developers": "开发者",
  "Loading your published stories …": "正在加载你发布的故事…",
  "Published": "已发布",
- "A newer version is in the library": "故事库里有更新的版本"
+ "A newer version is in the library": "故事库里有更新的版本",
+ "This story can't be shown here. Open the page in an up-to-date browser, or get the file again.": "这里无法显示这个故事。请用最新版浏览器打开，或重新获取文件。"
 }

@@ -1,6 +1,9 @@
 package main
 
 import (
+	"encoding/base64"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -303,6 +306,87 @@ func TestWritePageExport(t *testing.T) {
 	if want := []any{false, false, "A <b> & {{ID}}", true, true, "alice.png", "true,true,alice.png", "true,true,alice.png", "true,true,", "gate.apk isn't a story app: only an app made on this site's app page can be opened here.", "gate.html has no story in it: only a web page exported from the editor can be opened here.",
 		2.0, 0.0, 2.0, "Image,Wait,Uses seen", true, "false,false,true", true, false, true, "4 then a2 then a1 then 2 then 2 then 1 then true then true then 0 then b0 a3", "gate.html is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", true, "Export", false, true, nil}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+}
+
+// TestExportedPageOpens opens a page as the editor exports it: the player in
+// it is unpacked and plays the story, which stays where the editor finds it
+// again. A browser that can't unpack it says so.
+func TestExportedPageOpens(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	b, err := os.ReadFile(filepath.Join(out, "write/page.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	zip, err := os.ReadFile(filepath.Join(out, "starter/story.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b) > 480000 {
+		t.Errorf("the page is %d bytes without a story: put its size in pageSize in site/write.js too", len(b))
+	}
+	story := base64.StdEncoding.EncodeToString(zip)
+	page := strings.NewReplacer("{{TITLE}}", "A &lt;b&gt;", "{{ID}}", "LAMP", "{{OLD}}", "Too old.", "{{STORY}}", story).Replace(string(b))
+	for _, before := range []string{"", "delete window.DecompressionStream;"} {
+		// (its timer outlives the page that starts it)
+		watch := `<script>{ ` + before + ` let n = 0; const t = setInterval(() => {
+  const f = document.querySelector("iframe"), q = (s) => document.querySelector(s), old = q("#old"), said = (f && f.contentDocument || document).querySelector("#csRows > *"); // (on a wide screen the player is in a frame)
+  if (!said && !(old && !old.hidden) && n++ < 400) return; clearInterval(t);
+  const own = document.querySelectorAll("#ownStory");
+  fetch("/result", { method: "POST", body: JSON.stringify([document.title, document.compatMode, document.characterSet, own.length, own[0].dataset.id, own[0].textContent.length, !!q("#packed"), !!said, old ? old.innerText : ""]) });
+}, 50); }</script>`
+		var got []any
+		chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			io.WriteString(w, strings.Replace(page, "<title>", watch+"<title>", 1))
+		}), &got)
+		want := []any{"Base camp", "CSS1Compat", "UTF-8", 1.0, "LAMP", float64(len(story)), false, true, ""}
+		if before != "" {
+			want[0], want[6], want[7], want[8] = "A <b>", true, false, "Too old."
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%q\n got %v\nwant %v", before, got, want)
+		}
+	}
+}
+
+// TestWriteLongStory opens a story of 400 passages in the editor: only the
+// passages and lines around view are on the page, plain blocks when far off,
+// and moving, dragging, finding and naming work as in a short one.
+func TestWriteLongStory(t *testing.T) {
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	script := `
+  const text = [":: StoryTitle", "Long", "", ":: StoryData", '{"format":"campfire","start":"Room 0"}', ""];
+  for (let n = 0; n < 400; n++) text.push(":: Room " + n + " {\"position\":\"" + (n % 20) * 230 + "," + Math.floor(n / 20) * 190 + "\",\"size\":\"100,100\"}", "Alice: Here is room " + n + ".", n < 399 ? "[[On|Room " + (n + 1) + "]]" : "[ending Out: The last room.]", "");
+  while (!run.at) await new Promise((done) => setTimeout(done, 50)); // (the example has opened)
+  await bring(new File([text.join("\n")], "long_en.twee"));
+  const got = [], cards = () => $("cards").children.length, paths = () => $("lines").children.length, has = (n) => !!$("cards").querySelector("[data-id='" + named("Room " + n).id + "']"), inView = () => P.every((p) => { const b = box(p), x = view.x + b.x * view.z, y = view.y + b.y * view.z; return x + b.w * view.z < 0 || y + b.h * view.z < 0 || x > map.clientWidth || y > map.clientHeight || !!$("cards").querySelector("[data-id='" + p.id + "']"); });
+  view = { x: 0, y: 0, z: 1 }; draw(); got.push(P.length, has(0), has(399), cards() < 60, paths() < 120, inView());
+  let ok = true; for (let i = 0; i < 60; i++) { map.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 70, deltaY: 60 })); ok &&= inView() && cards() < 60; } got.push(ok, has(0));
+  view = { x: 0, y: 0, z: .1 }; place(); got.push(inView(), $("world").classList.contains("far"), $("cards").querySelectorAll("h3").length); zoom(20, 0, 0); got.push(view.z, $("world").classList.contains("far"), has(0) && $("cards").querySelectorAll("h3").length === cards(), inView());
+  const wide = map.style.width, tick = () => new Promise((done) => setTimeout(done, 200)); map.style.width = "200px"; await tick(); openIt(P[0].id); view = { x: 0, y: 0, z: 1 }; draw(); map.style.width = wide; await tick(); got.push(inView()); shut(P[0].id);
+  // a passage that is dragged takes its lines along, and nothing else moves
+  view = { x: 0, y: 0, z: 1 }; sel.clear(); draw(); const p = named("Room 1"), d = (i) => $("lines").children[i].getAttribute("d"), was = [d(0), d(1), d(2)], c = $("cards").querySelector("[data-id='" + p.id + "']"), e = (el, k, x) => el.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, isPrimary: true, pointerId: 1, pointerType: "mouse", buttons: 1, clientX: x, clientY: 90 }));
+  map.setPointerCapture = () => {}; const x = p.x; e(c, "down", 300); e(map, "move", 360); got.push(Math.round(p.x - x), $("cards").querySelector("[data-id='" + p.id + "']").style.left === p.x + "px", d(0) !== was[0], d(1) !== was[1], d(2) === was[2]); e(map, "up", 360);
+  // a new name leads on, and is found
+  step(); rename(p, "Hall"); draw(); got.push(named("Room 1") === undefined, named("hall") === p, P[0].text.includes("Hall"), faults().size); $("bUndo").click(); got.push(!!named("Room 1"), named("Hall") === undefined);
+  // the details of the story have a button of their own
+  $("bAbout").click(); got.push(!!$("aTitle") && !!$("aBy") && !!$("aLang")); $("bStory").click(); got.push(!$("menu").querySelector("[data-t=about]"));
+  return got;`
+	var got []any
+	sitePage(t, out, "write/", script, &got)
+	want := []any{400.0, true, false, true, true, true, true, false, true, true, 0.0, 2.0, false, true, true, true, 60.0, true, true, true, true, true, true, true, 0.0, true, true, true, true}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("\n got %v\nwant %v", got, want)
 	}
 }
 

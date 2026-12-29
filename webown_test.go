@@ -87,6 +87,36 @@ func TestStoryOnlyMarks(t *testing.T) {
 	}
 }
 
+// TestStrip checks that scripts/strip.js takes out comments and indentation,
+// and nothing that only looks like one.
+func TestStrip(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no Node")
+	}
+	for _, x := range [][2]string{
+		{"<script>\n  // a\n  let a = 1; // b\n\n  /* c\n  d */ a++;\n</script>", "<script>\nlet a = 1;\na++;\n</script>"},
+		{"<script>let a = 'x // y', b = \"/* z */\"; // c</script>", "<script>let a = 'x // y', b = \"/* z */\"; </script>"},
+		{"<script>let a = `\n  <!-- b -->\n  // ${ [1] /* c */ .map((x) => `\n    ${x}`) } /* d */\n`;</script>", "<script>let a = `\n  <!-- b -->\n  // ${ [1]  .map((x) => `\n    ${x}`) } /* d */\n`;</script>"},
+		{"<script>let a = 4, g = 2, b = a / 2 / g; // c\nif (a) /[/*]\\/'/.test(b); // d\n</script>", "<script>let a = 4, g = 2, b = a / 2 / g;\nif (a) /[/*]\\/'/.test(b);\n</script>"},
+		{"<script>let a = [4], b = (a[0]) / 2, c = a[0] / 1. / 2, d = b++ / 2; // e\n</script>", "<script>let a = [4], b = (a[0]) / 2, c = a[0] / 1. / 2, d = b++ / 2;\n</script>"},
+		{"<script>let a = 1, b = a+/* c */+a, c = () => { return/* d\n */1; };</script>", "<script>let a = 1, b = a+ +a, c = () => { return\n1; };</script>"},
+		{"<style>\n  /* a */\n  b {content:\"/* c */\"} /* d */\n  e/* f */g {margin:0/* h */}\n  /* CS-BEGIN */\n</style>", "<style>\nb {content:\"/* c */\"}\ne g {margin:0}\n/* CS-BEGIN */\n</style>"},
+		{"<p>\n  <!-- a -->\n  b // c</p>\n<script type=\"text/plain\" id=\"d\">\n  // e\n\n</script>", "<p>\nb // c</p>\n<script type=\"text/plain\" id=\"d\">\n  // e\n\n</script>"},
+		{"<script>let a = 1; /* b</script>", "a comment that does not end"},
+		{"<script>let a = (1;</script>", "that does not end"},
+	} {
+		f := filepath.Join(t.TempDir(), "p.html")
+		if err := os.WriteFile(f, []byte(x[0]), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command(node, "scripts/strip.js", f).CombinedOutput()
+		if good := strings.HasPrefix(x[1], "<"); good != (err == nil) || good && string(out) != x[1] || !strings.Contains(string(out), x[1]) {
+			t.Errorf("%q: %v\n got %q\nwant %q", x[0], err, out, x[1])
+		}
+	}
+}
+
 // storyFolder is the files of a folder for the pages' script, by path, in base64.
 func storyFolder(t *testing.T, dir string) string {
 	t.Helper()
@@ -197,10 +227,10 @@ func TestStoryOnlyOneSkin(t *testing.T) {
 	}
 	cmd := exec.Command("node", "-e", `
 const { oneSkin } = require("./site/oneskin.js"), page = require("fs").readFileSync(0, "utf8"), of = (s, a) => { const at = s.indexOf(a); return s.slice(at, s.indexOf("\n};", at)); };
-const names = (s) => [...of(s, "\nconst LOOKS = {").matchAll(/\n  (\w+): \{/g)].map((m) => m[1]), all = names(page), out = [];
+const names = (s) => [...of(s, "\nconst LOOKS = {").matchAll(/\n(\w+): \{ name/g)].map((m) => m[1]), all = names(page), out = [];
 for (const id of all) {
   const p = oneSkin(page, id), left = new Set([...p.matchAll(/#cs\.(\w+)/g)].map((m) => m[1]).filter((n) => all.includes(n)));
-  if (names(p).join() !== (id === "default" ? id : "default," + id) || [...left].some((n) => n !== id) || (of(p, "\nconst DOODLES = {").match(/\n  \w+:/g) || []).join().trim() !== (id === "default" ? "" : id + ":") || p.length > page.length * 0.85) out.push([id, names(p), [...left], p.length]);
+  if (names(p).join() !== (id === "default" ? id : "default," + id) || [...left].some((n) => n !== id) || (of(p, "\nconst DOODLES = {").match(/\n\w+:/g) || []).join().trim() !== (id === "default" ? "" : id + ":") || p.length > page.length * 0.85) out.push([id, names(p), [...left], p.length]);
 }
 try { oneSkin(page, "lamp"); out.push("a skin there is not"); } catch (e) { /* as it should */ }
 console.log(JSON.stringify([all.length, out]));`)

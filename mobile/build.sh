@@ -28,10 +28,11 @@ licences=build/licences.html
   cat node_modules/xcode/LICENSE # (a tool of Capacitor's under the same licence, whole)
   echo '</script><script src="app.js"></script>'
 } > $licences
-page=../web/player.html
+page=build/player.html
 if [ "$story" != - ] && [ -z "${ALL_GAMES:-}" ]; then
-  page=build/player.html
   node ../scripts/storyonly.js ../web/player.html "$story" > $page
+else
+  node ../scripts/strip.js ../web/player.html > $page
 fi
 sed "/^<script>\$/e cat $licences" $page > build/www/index.html
 [ "$story" = - ] || jar -c -M -f build/www/default.zip -C "$story" .

@@ -12,12 +12,12 @@ function oneSkin(page, id) {
     return [text.slice(0, a + from.length), text.slice(a + from.length, b), text.slice(b)];
   };
   const mine = (n) => n === id, looks = cutAt(page, "\nconst LOOKS = {\n", "\n};\n"), all = new Set();
-  // each skin is "  name: { name: …", and lines after it that are further in; the default one is what the page starts from
-  const kept = looks[1].split(/\n(?=  \w)/).filter((l) => { const n = /^ *(\w+): \{ name: /.exec(l)[1]; all.add(n); return mine(n) || n === "default"; });
+  // each skin is a line "name: { name: …", and the lines after it; the default one is what the page starts from
+  const kept = looks[1].split(/\n(?= *\w+: \{ name: )/).filter((l) => { const n = /^ *(\w+): /.exec(l)[1]; all.add(n); return mine(n) || n === "default"; });
   if (!all.has(id)) throw new Error("the player has no skin " + id);
   page = looks[0] + kept.join("\n") + looks[2];
   const doodles = cutAt(page, "\nconst DOODLES = {\n", "\n};\n");
-  doodles[1] = doodles[1].split(/\n(?=  \w)/).filter((l) => mine(/^ *(\w+):/.exec(l)[1])).join("\n");
+  doodles[1] = doodles[1].split("\n").filter((l) => mine(/^ *(\w+):/.exec(l)[1])).join("\n");
   page = doodles.join("");
 
   const css = cutAt(page, "/* CS-BEGIN */", "/* CS-END */");

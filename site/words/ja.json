@@ -504,7 +504,7 @@
  "It has to load as a whole before the story starts, and a phone can run out of memory. A published story fetches each video when it is needed.": "物語が始まる前に全体を読み込むため、スマホではメモリが足りなくなることがあります。公開した物語なら、動画は必要になったときに読み込まれます。",
  "Export": "書き出す",
  "The editor opens projects (.zip), Twee files, and the apps (.apk) and web pages (.html) made with it.": "エディターで開けるのは、プロジェクト（.zip）、Tweeファイル、ここで作ったアプリ（.apk）とウェブページ（.html）です。",
- "Title, writer and language …": "タイトル、作者、言語…",
+ "Title, writer and language": "タイトル、作者、言語",
  "Translations …": "翻訳…",
  "Test notes ({n}) …": "テストメモ（{n}）…",
  "Test notes …": "テストメモ…",
@@ -1052,5 +1052,6 @@
  "Developers": "開発者向け",
  "Loading your published stories …": "公開した物語を読み込んでいます…",
  "Published": "公開済み",
- "A newer version is in the library": "ライブラリに新しいバージョンがあります"
+ "A newer version is in the library": "ライブラリに新しいバージョンがあります",
+ "This story can't be shown here. Open the page in an up-to-date browser, or get the file again.": "この物語はここでは表示できません。最新のブラウザで開くか、ファイルをもう一度入手してください。"
 }

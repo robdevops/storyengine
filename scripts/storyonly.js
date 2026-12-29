@@ -5,6 +5,7 @@
 
      node scripts/storyonly.js web/player.html [STORY_FOLDER] > index.html
 
+   The comments and the indentation are taken out too (scripts/strip.js).
    With the folder of a story that locks its skin, the page has no other skin.
 
    The marks in the page, each on a line of its own, but for the last:
@@ -14,12 +15,14 @@
    It fails on a mark without its pair, and when what is left still uses a name
    that only a cut part declares. */
 "use strict";
+const { strip } = require("./strip.js");
 
 const OPEN = /^\s*(?:\/\*|<!--) \[GAMES (?:\*\/|-->)$/, CLOSE = /^\s*(?:\/\*|<!--) GAMES\] (?:\*\/|-->)$/;
 const OWN = /^\s*(?:\/\*|<!--) \[STORY-ONLY$/, OWN_END = /^\s*STORY-ONLY\] (?:\*\/|-->)$/;
 const LINE = /\/\/ GAMES$/;
 
-function cut(page) {
+const cut = (page) => strip(only(page));
+function only(page) {
   const kept = [], gone = [];
   let at = null, from = 0;
   page.split("\n").forEach((l, i) => {
@@ -87,4 +90,4 @@ if (require.main === module) {
   }
   catch (e) { console.error("storyonly: " + e.message); process.exit(1); }
 }
-module.exports = { cut };
+module.exports = { cut, only };
