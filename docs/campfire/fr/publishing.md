@@ -61,13 +61,15 @@ suffit pas si l’appareil contient un fichier de clé, ou si vous avez publié 
 Quelqu’un d’autre pourrait-il avoir votre clé ? Sous *Remplacer ma clé*, vous en obtenez une
 nouvelle, qui reprend vos histoires avec leurs liens. L’ancienne clé, ses fichiers et toutes
 les clés d’accès sauf celle utilisée pour cela cessent de fonctionner : enregistrez le
-nouveau fichier et ajoutez de nouveau vos autres appareils. Pour cela, comme pour retirer
-une clé d’accès plus ancienne, une copie de la clé ne suffit pas, afin que personne ne
-puisse vous exclure : une clé d’accès est aussi nécessaire, et si elle date de moins d’une
-semaine, elle ne compte que s’il s’agit de la première. Si vous avez perdu toutes vos clés
-d’accès, ouvrez votre clé avec son fichier et créez une nouvelle clé d’accès : vous pouvez
-publier aussitôt, et faire ces deux choses une semaine plus tard. Les clés de vos applis
-Android ne changent pas.
+nouveau fichier et ajoutez de nouveau vos autres appareils. Une copie de la clé ne suffit ni
+pour la remplacer ni pour retirer vos clés d’accès, donc aucun voleur ne peut vous exclure :
+vos clés d’accès plus anciennes passent toujours avant une clé d’accès ajoutée avec le seul
+fichier de clé, quel que soit le moment où vous le remarquez. La page vous signale une telle
+clé d’accès. Si c’était vous, appuyez sur *C’était moi*. Sinon, retirez-la, puis remplacez
+votre clé. Si vous perdez toutes vos clés d’accès, ouvrez votre clé avec son fichier et
+créez une nouvelle clé d’accès : vous pourrez publier de nouveau tout de suite, mais pas
+remplacer la clé ni retirer les clés d’accès perdues. Les clés de vos applis Android ne
+changent pas.
 
 Une mise à jour conserve le lien, même avec un
 nouveau titre. L’histoire est aussi dans la liste des

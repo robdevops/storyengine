@@ -67,14 +67,20 @@ with their key as well.
 
 An author can put a new key in place of theirs, say after it was stolen. In one
 step their stories go over to it, the old key is marked as replaced (`blocked` 2)
-and can do nothing more, and its passkeys go, except the one that was used. A
-copy of the key isn't enough for that, or to remove a passkey older than one's
-own: whoever stole it could lock the author out. The request names the passkey by
-its id, which only the passkey itself gives (the list shows a hash of it), and
-that passkey must be the key's first or a week old. The oldest one can't be
-removed while all the others are newer than that, as the next would then be the
-first. The owner's own key can't be
-replaced this way: it is the `ADMIN_KEY` secret.
+and can do nothing more, and its passkeys go, except the one that was used.
+
+A copy of a key is enough to publish and to add a passkey, but not to take the
+key from its author. Passkeys have a rank (`boxes.rank`): the first has 0, one
+added by a passkey or by a link from it has the same rank as that, and one added
+with nothing but the key comes behind all others, until its author says on the
+page that it is theirs. A passkey can only remove those of its own rank or
+behind it, and only one of the best rank can replace the key. The request names
+the passkey by its id, which only the passkey itself gives (the list shows a
+hash of it). An author who has lost all their passkeys gets a new one that is
+behind the lost ones: to put it first, set its `rank` to 0 by hand once you are
+sure who asks.
+
+The owner's own key can't be replaced this way: it is the `ADMIN_KEY` secret.
 
 The keys of the author's Android apps can be kept the same way, up to 100: each
 is locked with the author's own key, so one passkey opens them all.

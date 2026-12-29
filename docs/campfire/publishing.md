@@ -52,12 +52,13 @@ you published from or opened a published story in: its browser keeps the key.
 
 Could anyone else have your key? Under *Replace my key* you get a new one, which takes over
 your stories with their links. The old key, its files and all passkeys but the one you use
-for it stop working, so save the new file and add your other devices again. As a copy of the
-key isn't enough for this, or to remove an older passkey, no thief can lock you out with it:
-a passkey is needed too, and one added in the last week doesn't count unless it was the
-first. If you lost all your passkeys, open your key with its file and make a new passkey:
-publishing works at once, and these two things a week later. The keys of your Android apps
-stay the same.
+for it stop working, so save the new file and add your other devices again. A copy of the
+key isn't enough to replace it or to remove your passkeys, so no thief can lock you out:
+your older passkeys always rank above one that was added with nothing but the key file,
+however late you notice. The page tells you about such a passkey. If it was you, press *That
+was me*. If not, remove it, then replace your key. If you lose all your passkeys, open your
+key with its file and make a new passkey: publishing works again at once, but replacing the
+key or removing the lost passkeys doesn't. The keys of your Android apps stay the same.
 
 An update keeps the link, even
 under a new title. The story is also listed under

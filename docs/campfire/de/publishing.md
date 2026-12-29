@@ -61,12 +61,14 @@ veröffentlichte Geschichte darin geöffnet hast: Der Browser dort behält den S
 Könnte jemand anderes deinen Schlüssel haben? Unter *Meinen Schlüssel ersetzen* bekommst du
 einen neuen, der deine Geschichten samt Links übernimmt. Der alte Schlüssel, seine Dateien
 und alle Passkeys außer dem dabei verwendeten werden damit ungültig: Speichere also die neue
-Datei und füg deine anderen Geräte wieder hinzu. Dafür, und um einen älteren Passkey zu
-entfernen, reicht eine Kopie des Schlüssels nicht, damit dich niemand damit aussperrt: Es
-braucht auch einen Passkey, und einer aus der letzten Woche zählt nur, wenn er der erste
-war. Hast du alle Passkeys verloren, öffne den Schlüssel mit seiner Datei und erstell einen
-neuen Passkey: Veröffentlichen kannst du sofort, diese beiden Dinge eine Woche später. Die
-Schlüssel deiner Android-Apps bleiben gleich.
+Datei und füg deine anderen Geräte wieder hinzu. Eine Kopie des Schlüssels reicht nicht, um
+ihn zu ersetzen oder deine Passkeys zu entfernen, also kann dich kein Dieb aussperren: Deine
+älteren Passkeys stehen immer über einem, der nur mit der Schlüsseldatei hinzugefügt wurde,
+egal wie spät du es bemerkst. Die Seite weist dich auf so einen Passkey hin. Wenn du das
+warst, klick auf *Das war ich*. Andernfalls entferne ihn und ersetz dann deinen Schlüssel.
+Verlierst du alle Passkeys, öffne den Schlüssel mit seiner Datei und erstell einen neuen
+Passkey: Veröffentlichen kannst du sofort wieder, aber weder den Schlüssel ersetzen noch die
+verlorenen Passkeys entfernen. Die Schlüssel deiner Android-Apps bleiben gleich.
 
 Ein Update behält den Link, auch unter
 neuem Titel. Die Geschichte steht außerdem unter

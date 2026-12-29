@@ -994,10 +994,13 @@
  "Replace it": "교체",
  "Your new key has taken over all your stories, and their links stay the same. Delete the old key file: it opens nothing any more.": "새 키가 모든 이야기를 넘겨받았고, 링크는 그대로예요. 이전 키 파일로는 이제 아무것도 열 수 없으니 삭제하세요.",
  "This passkey doesn't open this key. Pick a different one, or make one first.": "이 패스키로는 이 키를 열 수 없어요. 다른 패스키를 고르거나 먼저 하나 만드세요.",
- "This passkey is under a week old, too new for that. Use an older one, or wait.": "추가한 지 일주일이 안 된 패스키라서 아직 이 작업을 할 수 없어요. 더 오래된 패스키를 쓰거나 기다려 주세요.",
  "This key was replaced by a newer one. Open that with your passkey or its key file.": "이 키는 새 키로 교체되었어요. 패스키나 새 키 파일로 새 키를 여세요.",
  "This key also opens the owner's page, so this page doesn't replace it.": "이 키는 운영자 페이지에도 쓰이기 때문에 여기서 교체할 수 없어요.",
- "This is your oldest passkey, and the others are less than a week old. Remove those first, or wait until one is a week old.": "가장 오래된 패스키이고, 다른 패스키는 추가한 지 일주일이 안 됐어요. 그 패스키들을 먼저 삭제하거나, 하나가 일주일이 될 때까지 기다리세요.",
  "Load the page again: it is an older one.": "이전 버전의 페이지예요. 새로 고치세요.",
- "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "그사이 패스키나 앱의 키가 바뀌었어요. 버튼을 한 번 더 누르세요."
+ "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "그사이 패스키나 앱의 키가 바뀌었어요. 버튼을 한 번 더 누르세요.",
+ "A passkey was added with your key file alone. If that was you, press <x1>That was me</x1> under <x2>Your passkeys</x2>. If not, remove it there, then press <x3>Replace my key</x3>.": "키 파일만으로 패스키가 추가됐어요. 직접 추가했다면 <x2>내 패스키</x2>에서 <x1>내가 추가했어요</x1>를 누르세요. 아니라면 거기서 삭제한 다음 <x3>내 키 교체</x3>를 누르세요.",
+ "That was me": "내가 추가했어요",
+ "Added with the key file alone.": "키 파일만으로 추가됨",
+ "This passkey was added later, with the key file alone. Only an older one can do this.": "이 패스키는 나중에 키 파일만으로 추가된 거예요. 이 작업은 더 오래된 패스키로만 할 수 있어요.",
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "이 패스키를 삭제하면 나중에 키 파일만으로 추가된 패스키가 가장 앞서게 돼요. 그 패스키를 먼저 삭제하세요."
 }

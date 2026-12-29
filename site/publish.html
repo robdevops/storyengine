@@ -55,6 +55,7 @@
 <div class="icon"><button type="button" id="passNew" hidden>Make a passkey</button></div>
 <div id="byFile" class="icon"><span><input type="file" id="key" accept=".txt,text/plain"><label for="key" class="plain">I have a key file</label></span></div>
 <div class="said" id="keySaid" role="status"></div>
+<p id="behind" hidden>A passkey was added with your key file alone. If that was you, press <em>That was me</em> under <em>Your passkeys</em>. If not, remove it there, then press <em>Replace my key</em>.</p>
 <div class="pick" id="keyMore" style="justify-content:start;margin-top:12px" hidden><a class="btn2" id="keySave" style="text-decoration:none">Save a key file</a></div>
 <p id="notMe" hidden><button type="button" class="words" id="other">Use a different key</button></p>
 <div id="yours" hidden>
@@ -153,7 +154,7 @@
 <script>
 "use strict";
 const AT = "LIBRARY";
-const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "", byPass: false, fresh: false }; // fresh: a key made just now, with no way back yet but its one passkey: its file, or a second device's; auto: the update that the page chose by itself; who: the name in the key; byPass: a passkey opened it // edit: only how a story that is out is shown
+const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "", byPass: false, fresh: false, behind: 0, passkeys: null }; // behind: how many passkeys were added with a copy of the key alone; passkeys: how many there are, null: not known; // fresh: a key made just now, with no way back yet but its one passkey: its file, or a second device's; auto: the update that the page chose by itself; who: the name in the key; byPass: a passkey opened it // edit: only how a story that is out is shown
 const target = () => (document.querySelector("[name=which]:checked") || { value: "" }).value;
 // a step stays off until the one before it is done, and says what that needs
 function step(id, note, needs) {
@@ -164,7 +165,7 @@ function ready() {
   library.grown($);
   const l = [["title", $t("the title")], ["author", $t("your name")], ["genre", $t("the main genre")]].filter(([id]) => !$(id).value.trim()).map((x) => x[1]), info = l.length ? $t("First fill in {fields}, under Info.", { fields: new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG).format(l) }) : "";
   const who = !now.key ? $t("First say who you are.") : now.fresh ? $t("First save your key file, or add a second device.") : ""; step("stepStory", "storyFirst", who); step("stepInfo", "infoFirst", who); step("stepOut", "outFirst", who || info); $("skip").hidden = !now.mine.length || $("drop").hidden;
-  for (const id of ["passNew", "passUse", "lend", "deviceGo", "other", "swapGo", "lentDone"]) $(id).disabled = now.busy; $("yours").hidden = !now.key; $("second").hidden = $("lentDone").hidden = !now.fresh; $("keys").hidden = now.fresh; $("swap").hidden = now.fresh || !passkey.can; $("ways").hidden = $("byFile").hidden = !!now.key; $("notMe").hidden = !now.key || now.fresh; $("passNew").hidden = !passkey.can || now.fresh || !!now.key && now.byPass;
+  for (const id of ["passNew", "passUse", "lend", "deviceGo", "other", "swapGo", "lentDone"]) $(id).disabled = now.busy; $("yours").hidden = !now.key; $("behind").hidden = !now.behind; $("lend").hidden = !passkey.can || now.passkeys === 0; $("second").hidden = $("lentDone").hidden = !now.fresh; $("keys").hidden = now.fresh; $("swap").hidden = now.fresh || !passkey.can; $("ways").hidden = $("byFile").hidden = !!now.key; $("notMe").hidden = !now.key || now.fresh; $("passNew").hidden = !passkey.can || now.fresh || !!now.key && now.byPass;
   for (const id of ["own", "rules"]) $(id).parentElement.hidden = now.edit;
   $("editing").hidden = !now.edit; $("last").textContent = now.edit ? $t("Save the changes") : $t("Publish it");
   $("publish").disabled = now.busy || !now.key || !$("author").value.trim() || !$("title").value.trim() || !$("genre").value || !now.edit && (!now.story || !$("own").checked || !$("rules").checked);
@@ -193,7 +194,7 @@ const fillKnown = () => fillInfo(() => { const k = now.known; library.fill($, { 
 // a story from the editor keeps the title it has there
 const renamed = () => { if (!typed.has("title") && shelved && target() === shelved.web && shelved.title !== shelved.webTitle) $("title").value = shelved.title.slice(0, 80); };
 async function mine(pick) {
-  const key = now.key, list = (await library.call(AT, "author", key, { do: "mine" })).stories; if (key !== now.key) return; now.mine = list;
+  const key = now.key, got = await library.call(AT, "author", key, { do: "mine", by: passkey.by(key) }), list = got.stories; if (key !== now.key) return; now.mine = list; ranks(got);
   const found = pick === undefined; if (found) { const same = now.mine.filter((x) => now.story && x.title === $("title").value.trim()); pick = same.length === 1 ? same[0].id : ""; if (shelved && now.mine.some((x) => x.id === shelved.web)) pick = shelved.web; }
   const had = target(), box = $("which"), legend = box.querySelector("legend"); box.replaceChildren(legend); box.hidden = !now.mine.length;
   if (now.mine.length) for (const s of [{ id: "", title: $t("A new story") }, ...now.mine]) {
@@ -226,7 +227,7 @@ async function remove(s) {
 }
 // a key that was opened: what is published with it, and what else can be done with the key. pass: by a passkey
 async function opened(text, words, pass) {
-  const k = apkbuild.readKey(text); if (k.name !== now.who && !typed.has("author") && $("author").value === now.who.slice(0, 40)) $("author").value = (now.known.author || "").slice(0, 40); now.key = text; now.who = k.name; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
+  const k = apkbuild.readKey(text); if (k.name !== now.who && !typed.has("author") && $("author").value === now.who.slice(0, 40)) $("author").value = (now.known.author || "").slice(0, 40); if (text !== now.key) ranks(); now.key = text; now.who = k.name; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
   now.byPass = !!pass && passkey.last.here; $("lent").hidden = true; $("keys").open = $("swap").open = false; now.fresh = passkey.unsaved(text); if (now.fresh) words = `${words || $t("This is the key of {name}.", { name: k.name })} ${SAFE}`; say("keySaid", words || $t("This is the key of {name}.", { name: k.name }));
   save($("keySave"), text, "text/plain", (fileName(k.name) || "my") + "-campfires-key.txt"); $("keyMore").hidden = !pass && !now.fresh;
 }
@@ -256,14 +257,14 @@ press("lentDone", async () => { if (now.fresh && !await second()) say("keySaid",
 // somebody else at this browser, or the author's other key
 $("other").addEventListener("click", () => { forget(); say("keySaid", ""); changed(); (passkey.can ? $("passUse") : $("key")).focus(); });
 function forget() {
-  const had = !!target(); now.key = now.who = ""; now.fresh = false; now.byPass = now.edit = false; now.mine = []; now.auto = last = ""; $("which").hidden = true; for (const r of document.querySelectorAll("[name=which]")) r.closest(".mine").remove();
+  const had = !!target(); now.key = now.who = ""; ranks(); now.fresh = false; now.byPass = now.edit = false; now.mine = []; now.auto = last = ""; $("which").hidden = true; for (const r of document.querySelectorAll("[name=which]")) r.closest(".mine").remove();
   $("author").value = (now.known.author || "").slice(0, 40); typed.delete("author"); if (had) { typed.clear(); fillKnown(); setIcon(); } $("keyMore").hidden = true; say("hasApp", "");
 }
 // the author's stories. If they don't come, the key is put away: the same button is there for one more go, and no update goes out as a new story
 const listed = (pick) => mine(pick).catch((e) => { forget(); throw e; });
 press("passUse", async () => { const text = await passkey.use(AT); await opened(text, "", true); await listed(); if (now.fresh) await second().catch(() => {}); });
 press("passNew", async () => {
-  if (now.key) { const k = apkbuild.readKey(now.key); await passkey.make(AT, k.name, now.key); await opened(now.key, $("keyMore").hidden ? $t("Your passkey opens the key of {name} from now on, and the key file still does. Keep that somewhere private.", { name: k.name }) : ADDED(k.name), true); return; }
+  if (now.key) { const k = apkbuild.readKey(now.key); await passkey.make(AT, k.name, now.key); now.passkeys = (now.passkeys || 0) + 1; await opened(now.key, $("keyMore").hidden ? $t("Your passkey opens the key of {name} from now on, and the key file still does. Keep that somewhere private.", { name: k.name }) : ADDED(k.name), true); return; }
   const name = named(); if (name) await opened(await passkey.make(AT, name, () => apkbuild.makeKey(name)), $t("Your passkey is made, and your key is locked with it."), true);
 });
 // (the question comes before the passkey: Safari shows that only right after a press, which the answer is)
@@ -283,6 +284,8 @@ press("lend", async () => {
 });
 copies($("lentCopy"), $("lentLink"));
 $("keys").addEventListener("toggle", async () => { if (!$("keys").open) return; say("keyList", "…"); try { await listKeys(); } catch (e) { say("keyList", e.message, [], true); } });
+function ranks(got = {}) { now.behind = got.behind || 0; now.passkeys = got.passkeys ?? null; }
+async function told(key) { const got = await library.call(AT, "author", key, { do: "mine", by: passkey.by(key) }); if (key === now.key) { ranks(got); ready(); } }
 async function listKeys() {
   const key = now.key, all = await passkey.list(AT, key); if (key !== now.key) return; say("keyList", all.length ? "" : $t("There are none yet."));
   for (const k of all) {
@@ -292,9 +295,13 @@ async function listKeys() {
     off.addEventListener("click", async () => {
       const sure = $t("Remove this passkey? It won't open your key any more."), alone = $t("It is your only one: without a key file, nobody can open your key again.");
       if (await choose(all.length > 1 ? sure : `${sure} ${alone}`, [{ label: $t("Keep it"), value: false }, { label: $t("Remove it"), value: true }]) !== true) return;
-      try { await passkey.drop(AT, key, k.id); if (k.last) { now.byPass = false; ready(); } await listKeys(); } catch (e) { say("keySaid", e.message, [], true); }
+      try { await passkey.drop(AT, key, k.id); if (k.last) now.byPass = false; await told(key); await listKeys(); } catch (e) { say("keySaid", e.message, [], true); }
     });
-    row.append(text, off); $("keyList").append(row);
+    if (k.behind) text.append(document.createElement("br"), $t("Added with the key file alone.")); row.append(text, off);
+    if (k.behind && !k.last) {
+      const own = document.createElement("button"); own.type = "button"; own.className = "plain"; own.textContent = $t("That was me"); row.append(own);
+      own.onclick = async () => { own.disabled = true; try { await passkey.drop(AT, key, k.id, "own"); await told(key); await listKeys(); } catch (e) { own.disabled = false; say("keySaid", e.message, [], true); } };
+    } $("keyList").append(row);
   }
 }
 // opened from such a link. The key is fetched by a press only, as an app that shows what a link holds would use it up
@@ -313,7 +320,7 @@ $("deviceGo").addEventListener("click", async () => {
       words = $t("This is the key of {name}.", { name: apkbuild.readKey(brought).name }) + (now.key && now.key !== brought ? " " + $t("It takes the place of the key that is open here now.") : ""); $("deviceGo").textContent = $t("Make a passkey here");
     } else {
       const name = apkbuild.readKey(brought).name, first = now.key !== brought; if (first) { await opened(brought, "", true); now.byPass = false; }
-      try { await passkey.make(AT, name, brought); now.byPass = passkey.last.here; words = ADDED(name); } catch (e) { bad = true; words = `${$t("Your key is open, but this device has no passkey for it yet.")} ${e.message}`; }
+      try { await passkey.make(AT, name, brought); now.passkeys = null; now.byPass = passkey.last.here; words = ADDED(name); } catch (e) { bad = true; words = `${$t("Your key is open, but this device has no passkey for it yet.")} ${e.message}`; }
       $("deviceGo").parentElement.hidden = !bad; if (first) (bad ? mine() : listed()).catch((e) => say("keySaid", e.message, [], true));
     }
   } catch (e) { bad = true; words = e.message || String(e); }

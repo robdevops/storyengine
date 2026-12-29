@@ -994,10 +994,13 @@
  "Replace it": "更换",
  "Your new key has taken over all your stories, and their links stay the same. Delete the old key file: it opens nothing any more.": "新密钥已接管你的所有故事，链接保持不变。请删除旧的密钥文件：它已经打不开任何东西了。",
  "This passkey doesn't open this key. Pick a different one, or make one first.": "这个通行密钥打不开这个密钥。请换一个，或先创建一个。",
- "This passkey is under a week old, too new for that. Use an older one, or wait.": "这个通行密钥添加还不到一周，暂时不能这样做。请用更早添加的，或再等一等。",
  "This key was replaced by a newer one. Open that with your passkey or its key file.": "这个密钥已换成新的。请用通行密钥或新的密钥文件打开新密钥。",
  "This key also opens the owner's page, so this page doesn't replace it.": "这个密钥也用于所有者页面，不能在这里更换。",
- "This is your oldest passkey, and the others are less than a week old. Remove those first, or wait until one is a week old.": "这是你最早的通行密钥，其他的添加都不到一周。请先移除那些，或等其中一个满一周。",
  "Load the page again: it is an older one.": "请重新加载页面：这是旧版本。",
- "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "你的通行密钥或应用密钥刚刚有变化。请再按一次按钮。"
+ "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "你的通行密钥或应用密钥刚刚有变化。请再按一次按钮。",
+ "A passkey was added with your key file alone. If that was you, press <x1>That was me</x1> under <x2>Your passkeys</x2>. If not, remove it there, then press <x3>Replace my key</x3>.": "有人只凭你的密钥文件添加了一个通行密钥。如果是你本人，请在<x2>你的通行密钥</x2>里点<x1>是我添加的</x1>。如果不是，请在那里移除它，再点<x3>更换我的密钥</x3>。",
+ "That was me": "是我添加的",
+ "Added with the key file alone.": "只凭密钥文件添加。",
+ "This passkey was added later, with the key file alone. Only an older one can do this.": "这个通行密钥是后来只凭密钥文件添加的。只有更早的通行密钥才能进行此操作。",
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "移除这个通行密钥后，后来只凭密钥文件添加的那个就会排到最前。请先移除那一个。"
 }

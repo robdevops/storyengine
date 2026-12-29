@@ -994,10 +994,13 @@
  "Replace it": "Ersetzen",
  "Your new key has taken over all your stories, and their links stay the same. Delete the old key file: it opens nothing any more.": "Dein neuer Schlüssel hat alle deine Geschichten übernommen, und ihre Links bleiben gleich. Lösch die alte Schlüsseldatei: Sie öffnet nichts mehr.",
  "This passkey doesn't open this key. Pick a different one, or make one first.": "Dieser Passkey öffnet diesen Schlüssel nicht. Nimm einen anderen oder erstell zuerst einen.",
- "This passkey is under a week old, too new for that. Use an older one, or wait.": "Dieser Passkey ist weniger als eine Woche alt und dafür zu neu. Nimm einen älteren oder warte.",
  "This key was replaced by a newer one. Open that with your passkey or its key file.": "Dieser Schlüssel wurde durch einen neueren ersetzt. Öffne den neuen mit deinem Passkey oder seiner Schlüsseldatei.",
  "This key also opens the owner's page, so this page doesn't replace it.": "Dieser Schlüssel öffnet auch die Seite des Betreibers und lässt sich hier nicht ersetzen.",
- "This is your oldest passkey, and the others are less than a week old. Remove those first, or wait until one is a week old.": "Das ist dein ältester Passkey, und die anderen sind weniger als eine Woche alt. Entferne zuerst diese oder warte, bis einer eine Woche alt ist.",
  "Load the page again: it is an older one.": "Lade die Seite neu: Sie ist eine ältere Fassung.",
- "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "Deine Passkeys oder die Schlüssel deiner Apps haben sich inzwischen geändert. Drück noch einmal auf den Knopf."
+ "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "Deine Passkeys oder die Schlüssel deiner Apps haben sich inzwischen geändert. Drück noch einmal auf den Knopf.",
+ "A passkey was added with your key file alone. If that was you, press <x1>That was me</x1> under <x2>Your passkeys</x2>. If not, remove it there, then press <x3>Replace my key</x3>.": "Ein Passkey wurde nur mit deiner Schlüsseldatei hinzugefügt. Wenn du das warst, klick unter <x2>Deine Passkeys</x2> auf <x1>Das war ich</x1>. Andernfalls entferne ihn dort und klick dann auf <x3>Meinen Schlüssel ersetzen</x3>.",
+ "That was me": "Das war ich",
+ "Added with the key file alone.": "Nur mit der Schlüsseldatei hinzugefügt.",
+ "This passkey was added later, with the key file alone. Only an older one can do this.": "Dieser Passkey wurde später nur mit der Schlüsseldatei hinzugefügt. Das geht nur mit einem älteren.",
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "Ohne diesen Passkey stünde einer an erster Stelle, der später nur mit der Schlüsseldatei hinzugefügt wurde. Entferne zuerst den."
 }

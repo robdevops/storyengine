@@ -432,7 +432,9 @@ test("a key locked by a passkey", async (t) => {
 test("a key for another device, and a list of the passkeys", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const id = "ab".repeat(32), other = "cd".repeat(32), box = "AAAAAAAAAAAAAAAA.BBBB", take = async (id) => { const r = await L.go(`${AT}/api/device`, { method: "POST", body: JSON.stringify({ id }) }); return [r.status, (await r.json()).box]; };
-  const call = (who, m) => library.call(AT, "author", who, m), list = async (who) => (await call(who, { do: "passkeys" })).passkeys.map((p) => [p.id, p.name]), drop = (who, id, by) => call(who, { do: "drop", id: mark(id), by });
+  const call = (who, m) => library.call(AT, "author", who, { ...(m.do === "lend" && { by: who === bob ? hisOwn : id }), ...m }), hisOwn = "78".repeat(32), list = async (who) => (await call(who, { do: "passkeys" })).passkeys.map((p) => [p.id, p.name]), drop = (who, id, by) => call(who, { do: "drop", id: mark(id), by });
+  // the link wants a passkey, as whoever takes it gets its rank
+  await call(alice, { do: "lock", id, box }); await call(bob, { do: "lock", id: hisOwn, box }); await assert.rejects(call(alice, { do: "lend", id, box, by: "" }), /doesn't open this key/); await assert.rejects(call(alice, { do: "lend", id, box, by: hisOwn }), /doesn't open this key/);
   // it can be fetched once, and a new one takes the place of the one before
   assert.equal((await take(id))[0], 404); assert.equal((await take("x"))[0], 400); await assert.rejects(call(alice, { do: "lend", id, box: "<b>" }), /damaged/);
   await call(alice, { do: "lend", id, box }); assert.deepEqual(await take(id), [200, box]); assert.equal((await take(id))[0], 404);
@@ -443,17 +445,28 @@ test("a key for another device, and a list of the passkeys", async (t) => {
   const db = await L.mf.getD1Database("DB"); await call(alice, { do: "lend", id, box }); await db.prepare("UPDATE lent SET made = made - 600001").run(); assert.equal((await take(id))[0], 404);
   // the passkeys: only the key they open lists or removes them, and an app's key isn't one
   await call(alice, { do: "lock", id, box, name: "CCCCCCCCCCCCCCCC.DDDD" }); await call(alice, { do: "lock", id: other, box }); await call(alice, { do: "lock", app: true, id: "12".repeat(32), box });
-  assert.deepEqual((await list(alice)).sort(), [[mark(id), "CCCCCCCCCCCCCCCC.DDDD"], [mark(other), ""]].sort()); assert.deepEqual(await list(bob), []); await assert.rejects(call(alice, { do: "lock", id, box, name: "Alice's phone" }), /damaged/);
+  assert.deepEqual((await list(alice)).sort(), [[mark(id), "CCCCCCCCCCCCCCCC.DDDD"], [mark(other), ""]].sort()); assert.deepEqual(await list(bob), [[mark(hisOwn), ""]]); await assert.rejects(call(alice, { do: "lock", id, box, name: "Alice's phone" }), /damaged/);
   await assert.rejects(drop(bob, id, id), /doesn't open this key/); await assert.rejects(drop(alice, id), /Load the page again/); await assert.rejects(drop(alice, id, mark(id)), /doesn't open this key/); await assert.rejects(drop(alice, id, "12".repeat(32)), /doesn't open this key/); await drop(alice, "12".repeat(32), id); assert.equal((await list(alice)).length, 2); assert.equal((await call(alice, { do: "apps" })).boxes.length, 1);
-  // a new passkey can't remove an older one, till it is a week old; it can remove itself, and the first one any
-  await db.prepare("UPDATE boxes SET made = made - 5000 WHERE id = ?").bind(id).run(); await assert.rejects(drop(alice, id, other), /under a week/); await call(alice, { do: "lock", id, box, name: "CCCCCCCCCCCCCCCC.DDDD" }); await assert.rejects(drop(alice, id, other), /under a week/); // (nor does locking once more make a passkey a newer one)
-  await call(alice, { do: "lock", id: "34".repeat(32), box }); await drop(alice, "34".repeat(32), "34".repeat(32)); await call(alice, { do: "lock", id: "34".repeat(32), box }); await drop(alice, "34".repeat(32), id);
-  await assert.rejects(drop(alice, id, id), /your oldest passkey/); // (the next one, which can be a thief's, would be the first then)
-  await db.prepare("UPDATE boxes SET made = made - 604800000").run(); await drop(alice, id, other); assert.deepEqual(await list(alice), [[mark(other), ""]]); assert.equal((await L.go(`${AT}/api/passkey`, { method: "POST", body: JSON.stringify({ id }) })).status, 404);
+  // one that was added with the key alone can remove itself, but none before it, however long ago that was; the first one any
+  const third = "34".repeat(32), behind = async (by) => (await call(alice, { do: "mine", by })).behind; await db.prepare("UPDATE boxes SET made = 1").run(); await assert.rejects(drop(alice, id, other), /Only an older one/); await call(alice, { do: "lock", id: other, box, by: other }); await assert.rejects(drop(alice, id, other), /Only an older one/); // (nor does locking it once more help)
+  await call(alice, { do: "lock", id: third, box, by: other }); await assert.rejects(drop(alice, id, third), /Only an older one/); await drop(alice, third, third); await call(alice, { do: "lock", id: third, box }); await assert.rejects(drop(alice, other, third), /Only an older one/); // (one it brought along ranks like it)
+  for (const [by, n] of [[id, 2], [undefined, 2], [other, 0], [third, 0]]) assert.equal(await behind(by), n); assert.deepEqual((await call(alice, { do: "passkeys" })).passkeys.map((p) => [p.id, !!p.behind]).sort(), [[mark(id), false], [mark(other), true], [mark(third), true]].sort());
+  await assert.rejects(drop(alice, id, id), /would come first/); // (the next one, which can be a thief's, would be the best then)
+  // its author can say that one is theirs, and it can't say so itself; then it ranks as high
+  await call(alice, { do: "lock", id: "9b".repeat(32), box }); for (const [x, by] of [[other, other], [other, third], ["9b".repeat(32), other]]) await assert.rejects(call(alice, { do: "own", id: mark(x), by }), /Only an older one/); await drop(alice, "9b".repeat(32), id); assert.equal(await behind(id), 2);
+  await call(alice, { do: "own", id: mark(other), by: id }); assert.equal(await behind(id), 1); await drop(alice, third, other); await drop(alice, id, other); assert.deepEqual(await list(alice), [[mark(other), ""]]); assert.equal((await L.go(`${AT}/api/passkey`, { method: "POST", body: JSON.stringify({ id }) })).status, 404);
+  // one that a passkey or its link brought along ranks like it. The pass of the link is for that key and rank, and for ten minutes
+  const go = async (n) => (await L.go(`${AT}/api/device`, { method: "POST", body: JSON.stringify({ id: n }) })).json(), rank = async (id) => (await db.prepare("SELECT rank FROM boxes WHERE id = ?").bind(id).first()).rank, top = await rank(other);
+  await call(alice, { do: "lock", id, box, by: other }); assert.equal(await rank(id), top); await call(alice, { do: "lend", id: "56".repeat(32), box }); const { pass } = await go("56".repeat(32)); await call(alice, { do: "lock", id: third, box, pass }); assert.equal(await rank(third), top);
+  const past = Date.now() - 1, n = "9a".repeat(32); for (const [who, p] of [[bob, pass], [alice, pass.replace(/^../, "00")], [alice, pass.replace(/\.\d+\./, `.${past}.`)], [alice, "x"], [alice, { a: 1 }]]) await assert.rejects(call(who, { do: "lock", id: n, box, pass: p }), /used already/); assert.equal((await list(bob)).length, 1);
+  // a passkey that was removed brings none along: not by its pass, a link that is still out, or its name
+  await call(alice, { do: "lend", id: "57".repeat(32), box, by: id }); const early = (await go("57".repeat(32))).pass; await call(alice, { do: "lend", id: "58".repeat(32), box, by: id }); await drop(alice, id, other); const since = (await go("58".repeat(32))).pass;
+  for (const p of [early, since]) await assert.rejects(call(alice, { do: "lock", id: n, box, pass: p }), /used already/); await call(alice, { do: "lock", id: n, box, by: id }); assert.ok(await rank(n) > top); await drop(alice, n, other); await call(alice, { do: "lock", id, box, by: other });
+  for (const n of [id, third]) await drop(alice, n, other);
   // how many links one address can make in a day
-  for (let n = 5; n < 30; n++) await call(bob, { do: "lend", id, box }); await assert.rejects(call(bob, { do: "lend", id, box }), /enough for one day/); L.from(2); await call(bob, { do: "lend", id: other, box });
+  for (let n = 8; n < 30; n++) await call(bob, { do: "lend", id, box }); await assert.rejects(call(bob, { do: "lend", id, box }), /enough for one day/); L.from(2); await call(bob, { do: "lend", id: other, box });
   // with no room for one more passkey there is no link either
-  for (let n = 1; n < 10; n++) await call(alice, { do: "lock", id: String(n).repeat(64), box }); await assert.rejects(call(alice, { do: "lend", id, box }), /passkeys already/);
+  for (let n = 1; n < 10; n++) await call(alice, { do: "lock", id: String(n).repeat(64), box }); await assert.rejects(call(alice, { do: "lend", id, box, by: other }), /passkeys already/);
 });
 
 test("a new key in place of a stolen one", async (t) => {
@@ -461,10 +474,10 @@ test("a new key in place of a stolen one", async (t) => {
   const call = (who, m, ...more) => library.call(at, "author", who, m, ...more), fp = library.fingerprint, open_ = async (id) => { const r = await L.go(`${at}/api/passkey`, { method: "POST", body: JSON.stringify({ id }) }); return (await r.json()).box; };
   const swap = async (m = {}, who = alice, by = next) => call(who, { do: "replace", id: first, box: box + "EEEE", name, apps: [app(7), app(8)], had: 2, next: await fp(next), ...m }, {}, by), rows = async (sql) => (await L.db.prepare(sql).all()).results;
   const one = await library.publish(at, alice, story()), two = await library.publish(at, alice, { ...story(), title: "Snowed in" }), bobs = await library.publish(at, bob, { ...story(), title: "Bob\x27s own" }); await call(alice, { do: "delete", id: two.id });
-  await call(alice, { do: "lock", id: first, box, name }); await L.db.prepare("UPDATE boxes SET made = made - 5000").run(); await call(alice, { do: "lock", id: thief, box, name }); for (const n of [1, 2]) await call(alice, { do: "lock", app: true, ...app(n) }); await call(alice, { do: "lend", id: "ef".repeat(32), box });
+  await call(alice, { do: "lock", id: first, box, name }); await call(alice, { do: "lock", id: thief, box, name }); for (const n of [1, 2]) await call(alice, { do: "lock", app: true, ...app(n) }); await call(alice, { do: "lend", id: "ef".repeat(32), box, by: first });
   // not with the key alone, a passkey that is new or another author's, another key's signature, a key in use, or the owner's
   await call(bob, { do: "lock", id: "12".repeat(32), box }); const was = JSON.stringify([await rows("SELECT * FROM stories ORDER BY id"), await rows("SELECT * FROM boxes ORDER BY id"), await rows("SELECT * FROM keys")]);
-  for (const [m, says, who, by] of [[{ id: "99".repeat(32) }, /doesn't open/], [{ id: createHash("sha256").update(first).digest("hex") }, /doesn't open/], [{ id: "12".repeat(32) }, /doesn't open/], [{ id: thief }, /under a week/], [{}, /damaged/, alice, bob], [{ next: await fp(bob) }, /changed meanwhile/, alice, bob], [{ next: await fp(alice) }, /damaged/, alice, alice], [{ had: 1 }, /changed meanwhile/], [{ box: "<b>" }, /damaged/], [{ apps: [{ id: "x", box }] }, /damaged/], [{ apps: [app(7), app(7)] }, /damaged/], [{}, /owner's page/, owner]]) await assert.rejects(swap(m, who, by), says);
+  for (const [m, says, who, by] of [[{ id: "99".repeat(32) }, /doesn't open/], [{ id: createHash("sha256").update(first).digest("hex") }, /doesn't open/], [{ id: "12".repeat(32) }, /doesn't open/], [{ id: thief }, /Only an older one/], [{}, /damaged/, alice, bob], [{ next: await fp(bob) }, /changed meanwhile/, alice, bob], [{ next: await fp(alice) }, /damaged/, alice, alice], [{ had: 1 }, /changed meanwhile/], [{ box: "<b>" }, /damaged/], [{ apps: [{ id: "x", box }] }, /damaged/], [{ apps: [app(7), app(7)] }, /damaged/], [{}, /owner's page/, owner]]) await assert.rejects(swap(m, who, by), says);
   await assert.rejects(call(alice, { do: "replace", id: first, box, name, apps: [], had: 2, next: await fp(next) }), /damaged/);
   assert.equal(JSON.stringify([await rows("SELECT * FROM stories ORDER BY id"), await rows("SELECT * FROM boxes ORDER BY id"), await rows("SELECT * FROM keys")]), was);
   // two at the same moment: one gets it. What was signed with the old key before and not sent yet doesn't count after
@@ -479,7 +492,7 @@ test("a new key in place of a stolen one", async (t) => {
   for (const m of [{ do: "mine" }, { do: "lock", id: thief, box }, { do: "delete", id: one.id }, { do: "lend", id: thief, box }]) await assert.rejects(call(alice, m), (e) => e.status === 410 && /replaced by a newer/.test(e.message));
   await assert.rejects(library.publish(at, alice, { ...story(), id: one.id }), /replaced by a newer/); await assert.rejects(library.publish(at, alice, story()), /replaced by a newer/); await assert.rejects(swap(), /replaced by a newer/);
   assert.equal((await library.publish(at, mine, { ...story(), id: one.id })).id, one.id); assert.equal((await call(mine, { do: "mine" })).stories.some((s) => s.id === one.id), true);
-  // the first passkey stays the first, so that she can do it again; and one with no apps
+  // the passkey is the best one of the new key, so that she can do it again; and one with no apps
   const third = await apkbuild.makeKey("Alice"); await swap({ next: await fp(third) }, mine, third); assert.equal((await L.row(one.id)).key, await fp(third));
 });
 

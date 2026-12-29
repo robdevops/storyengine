@@ -994,10 +994,13 @@
  "Replace it": "Reemplazarla",
  "Your new key has taken over all your stories, and their links stay the same. Delete the old key file: it opens nothing any more.": "Tu clave nueva se hizo cargo de todas tus historias, y sus enlaces no cambian. Borra el archivo de la clave anterior: ya no abre nada.",
  "This passkey doesn't open this key. Pick a different one, or make one first.": "Esta llave de acceso no abre esta clave. Elige otra o crea una primero.",
- "This passkey is under a week old, too new for that. Use an older one, or wait.": "Esta llave de acceso tiene menos de una semana y aún no sirve para eso. Usa una más antigua o espera.",
  "This key was replaced by a newer one. Open that with your passkey or its key file.": "Esta clave fue reemplazada por una más nueva. Abre la nueva con tu llave de acceso o su archivo de clave.",
  "This key also opens the owner's page, so this page doesn't replace it.": "Esta clave también abre la página del dueño, así que no se puede reemplazar aquí.",
- "This is your oldest passkey, and the others are less than a week old. Remove those first, or wait until one is a week old.": "Esta es tu llave de acceso más antigua, y las demás tienen menos de una semana. Quita primero esas o espera a que una cumpla una semana.",
  "Load the page again: it is an older one.": "Vuelve a cargar la página: es una versión anterior.",
- "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "Tus llaves de acceso o las claves de tus apps cambiaron mientras tanto. Presiona el botón otra vez."
+ "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "Tus llaves de acceso o las claves de tus apps cambiaron mientras tanto. Presiona el botón otra vez.",
+ "A passkey was added with your key file alone. If that was you, press <x1>That was me</x1> under <x2>Your passkeys</x2>. If not, remove it there, then press <x3>Replace my key</x3>.": "Se agregó una llave de acceso solo con el archivo de tu clave. Si fuiste tú, presiona <x1>Fui yo</x1> en <x2>Tus llaves de acceso</x2>. Si no, quítala ahí y luego presiona <x3>Reemplazar mi clave</x3>.",
+ "That was me": "Fui yo",
+ "Added with the key file alone.": "Se agregó solo con el archivo de la clave.",
+ "This passkey was added later, with the key file alone. Only an older one can do this.": "Esta llave de acceso se agregó después, solo con el archivo de la clave. Para esto hace falta una más antigua.",
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "Sin esta llave de acceso, quedaría en primer lugar una que se agregó después solo con el archivo de la clave. Quita esa primero."
 }

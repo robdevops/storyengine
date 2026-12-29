@@ -59,12 +59,14 @@ su navegador conserva la clave.
 ¿Alguien más podría tener tu clave? En *Reemplazar mi clave* obtienes una nueva, que se hace
 cargo de tus historias con sus enlaces. La clave anterior, sus archivos y todas las llaves
 de acceso menos la que uses para esto dejan de funcionar: guarda el archivo nuevo y vuelve a
-agregar tus otros dispositivos. Para esto, y para quitar una llave de acceso más antigua, no
-basta una copia de la clave, así nadie puede dejarte fuera con ella: también hace falta una
-llave de acceso, y una agregada en la última semana solo cuenta si fue la primera. Si
-perdiste todas tus llaves de acceso, abre tu clave con su archivo y crea una llave de acceso
-nueva: puedes publicar enseguida, y hacer estas dos cosas una semana después. Las claves de
-tus apps de Android no cambian.
+agregar tus otros dispositivos. Una copia de la clave no basta para reemplazarla ni para
+quitar tus llaves de acceso, así que ningún ladrón puede dejarte fuera: tus llaves de acceso
+más antiguas siempre están por encima de una que se agregó solo con el archivo de la clave,
+por mucho que tardes en darte cuenta. La página te avisa si hay una así. Si fuiste tú,
+presiona *Fui yo*. Si no, quítala y luego reemplaza tu clave. Si pierdes todas tus llaves de
+acceso, abre tu clave con su archivo y crea una llave de acceso nueva: podrás publicar de
+nuevo enseguida, pero no reemplazar la clave ni quitar las llaves de acceso perdidas. Las
+claves de tus apps de Android no cambian.
 
 Una actualización conserva el enlace,
 incluso con un título nuevo. La historia también aparece en

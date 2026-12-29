@@ -994,10 +994,13 @@
  "Replace it": "Заменить",
  "Your new key has taken over all your stories, and their links stay the same. Delete the old key file: it opens nothing any more.": "Все ваши истории перешли к новому ключу, ссылки на них не изменились. Удалите старый файл ключа: он больше ничего не открывает.",
  "This passkey doesn't open this key. Pick a different one, or make one first.": "Этот ключ доступа не открывает этот ключ. Выберите другой или сначала создайте новый.",
- "This passkey is under a week old, too new for that. Use an older one, or wait.": "Этот ключ доступа добавлен меньше недели назад, поэтому пока не может этого сделать. Используйте более старый или подождите.",
  "This key was replaced by a newer one. Open that with your passkey or its key file.": "Этот ключ заменён новым. Откройте новый своим ключом доступа или его файлом ключа.",
  "This key also opens the owner's page, so this page doesn't replace it.": "Этот ключ открывает и страницу владельца, поэтому здесь его заменить нельзя.",
- "This is your oldest passkey, and the others are less than a week old. Remove those first, or wait until one is a week old.": "Это ваш самый старый ключ доступа, а остальным меньше недели. Сначала удалите их или подождите, пока одному из них исполнится неделя.",
  "Load the page again: it is an older one.": "Обновите страницу: это старая версия.",
- "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "Ваши ключи доступа или ключи приложений тем временем изменились. Нажмите кнопку ещё раз."
+ "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "Ваши ключи доступа или ключи приложений тем временем изменились. Нажмите кнопку ещё раз.",
+ "A passkey was added with your key file alone. If that was you, press <x1>That was me</x1> under <x2>Your passkeys</x2>. If not, remove it there, then press <x3>Replace my key</x3>.": "Ключ доступа был добавлен с помощью одного лишь файла вашего ключа. Если это были вы, нажмите <x1>Это я</x1> в списке <x2>Ваши ключи доступа</x2>. Если нет, удалите его там, а затем нажмите <x3>Заменить мой ключ</x3>.",
+ "That was me": "Это я",
+ "Added with the key file alone.": "Добавлен с помощью одного лишь файла ключа.",
+ "This passkey was added later, with the key file alone. Only an older one can do this.": "Этот ключ доступа добавлен позже, с помощью одного лишь файла ключа. Это можно сделать только с более старым.",
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "Без этого ключа доступа главным станет тот, что добавлен позже с помощью одного лишь файла ключа. Сначала удалите его."
 }

@@ -994,10 +994,13 @@
  "Replace it": "La remplacer",
  "Your new key has taken over all your stories, and their links stay the same. Delete the old key file: it opens nothing any more.": "Votre nouvelle clé a repris toutes vos histoires, et leurs liens ne changent pas. Supprimez l’ancien fichier de clé : il n’ouvre plus rien.",
  "This passkey doesn't open this key. Pick a different one, or make one first.": "Cette clé d’accès n’ouvre pas cette clé. Choisissez-en une autre, ou créez-en d’abord une.",
- "This passkey is under a week old, too new for that. Use an older one, or wait.": "Cette clé d’accès a moins d’une semaine : elle est trop récente pour cela. Utilisez-en une plus ancienne, ou attendez.",
  "This key was replaced by a newer one. Open that with your passkey or its key file.": "Cette clé a été remplacée par une plus récente. Ouvrez la nouvelle avec votre clé d’accès ou son fichier de clé.",
  "This key also opens the owner's page, so this page doesn't replace it.": "Cette clé ouvre aussi la page du responsable et ne peut donc pas être remplacée ici.",
- "This is your oldest passkey, and the others are less than a week old. Remove those first, or wait until one is a week old.": "C’est votre plus ancienne clé d’accès, et les autres ont moins d’une semaine. Retirez d’abord celles-ci, ou attendez que l’une d’elles ait une semaine.",
  "Load the page again: it is an older one.": "Rechargez la page : c’est une ancienne version.",
- "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "Vos clés d’accès ou les clés de vos applis ont changé entre-temps. Appuyez encore une fois sur le bouton."
+ "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "Vos clés d’accès ou les clés de vos applis ont changé entre-temps. Appuyez encore une fois sur le bouton.",
+ "A passkey was added with your key file alone. If that was you, press <x1>That was me</x1> under <x2>Your passkeys</x2>. If not, remove it there, then press <x3>Replace my key</x3>.": "Une clé d’accès a été ajoutée avec votre seul fichier de clé. Si c’était vous, appuyez sur <x1>C’était moi</x1> sous <x2>Vos clés d’accès</x2>. Sinon, retirez-la à cet endroit, puis appuyez sur <x3>Remplacer ma clé</x3>.",
+ "That was me": "C’était moi",
+ "Added with the key file alone.": "Ajoutée avec le seul fichier de clé.",
+ "This passkey was added later, with the key file alone. Only an older one can do this.": "Cette clé d’accès a été ajoutée plus tard, avec le seul fichier de clé. Seule une plus ancienne permet de faire cela.",
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "Sans cette clé d’accès, une autre, ajoutée plus tard avec le seul fichier de clé, passerait en premier. Retirez d’abord celle-là."
 }

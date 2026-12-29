@@ -994,10 +994,13 @@
  "Replace it": "交換する",
  "Your new key has taken over all your stories, and their links stay the same. Delete the old key file: it opens nothing any more.": "新しいキーがすべての物語を引き継ぎました。リンクは変わりません。古いキーファイルではもう何も開けないので、削除してください。",
  "This passkey doesn't open this key. Pick a different one, or make one first.": "このパスキーではこのキーを開けません。別のパスキーを選ぶか、先に作成してください。",
- "This passkey is under a week old, too new for that. Use an older one, or wait.": "このパスキーは追加から1週間たっていないため、まだこの操作はできません。もっと古いパスキーを使うか、しばらくお待ちください。",
  "This key was replaced by a newer one. Open that with your passkey or its key file.": "このキーは新しいものに交換されました。新しいキーを、パスキーかそのキーファイルで開いてください。",
  "This key also opens the owner's page, so this page doesn't replace it.": "このキーは運営者のページにも使われているため、ここでは交換できません。",
- "This is your oldest passkey, and the others are less than a week old. Remove those first, or wait until one is a week old.": "これは最も古いパスキーで、ほかはどれも追加から1週間たっていません。先にほかのパスキーを削除するか、どれかが7日たつまでお待ちください。",
  "Load the page again: it is an older one.": "ページが古いバージョンです。読み込み直してください。",
- "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "その間にパスキーかアプリのキーが変わりました。もう一度ボタンを押してください。"
+ "Your passkeys or the keys of your apps changed meanwhile. Press the button once more.": "その間にパスキーかアプリのキーが変わりました。もう一度ボタンを押してください。",
+ "A passkey was added with your key file alone. If that was you, press <x1>That was me</x1> under <x2>Your passkeys</x2>. If not, remove it there, then press <x3>Replace my key</x3>.": "キーファイルだけでパスキーが追加されました。自分で追加した場合は、<x2>あなたのパスキー</x2>で<x1>自分で追加した</x1>を押してください。心当たりがなければ、そこで削除してから<x3>キーを交換</x3>を押してください。",
+ "That was me": "自分で追加した",
+ "Added with the key file alone.": "キーファイルだけで追加",
+ "This passkey was added later, with the key file alone. Only an older one can do this.": "このパスキーは、あとからキーファイルだけで追加されたものです。この操作には、もっと古いパスキーが必要です。",
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "このパスキーを削除すると、あとからキーファイルだけで追加されたパスキーが最上位になります。先にそちらを削除してください。"
 }
