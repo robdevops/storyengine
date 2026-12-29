@@ -19,6 +19,11 @@ const shelf = (() => {
     let keys, blobs; await run(["files"], "readonly", (t) => { const s = t.objectStore("files"); keys = s.getAllKeys(under(id)); blobs = s.getAll(under(id)); });
     return new Map(keys.result.map((k, i) => [k[1], blobs.result[i]]));
   }
+  // a record and its files as they are at one moment
+  async function whole(id) {
+    let rec, keys, blobs; await run(["stories", "files"], "readonly", (t) => { const s = t.objectStore("files"); rec = t.objectStore("stories").get(id); keys = s.getAllKeys(under(id)); blobs = s.getAll(under(id)); });
+    return [rec.result, new Map(keys.result.map((k, i) => [k[1], blobs.result[i]]))];
+  }
   // the story as a folder's files, [{name, blob}]: what is exported, published and made an app of
   const folder = async (rec, media) => [{ name: rec.file, blob: new Blob([rec.text], { type: "text/plain" }) }, ...Object.entries(rec.others || {}).map(([name, text]) => ({ name, blob: new Blob([text]) })), ...[...(media || await files(rec.id))].map(([n, blob]) => ({ name: "media/" + n, blob }))];
 
@@ -60,5 +65,5 @@ const shelf = (() => {
   }
   // whether the library (s) has another version than the one that r came from or was published as
   const behind = (r, s) => (s.sha && r.webSha ? s.sha !== r.webSha : s.changed > (r.out || 0) + 60000); // (kept before versions were: by the time)
-  return { get, list, put, putFile, dropFile, drop, files, folder, unzip, inside, record, take, keep, fetched, behind };
+  return { get, list, put, putFile, dropFile, drop, files, whole, folder, unzip, inside, record, take, keep, fetched, behind };
 })();

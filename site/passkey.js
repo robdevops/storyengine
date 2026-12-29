@@ -83,6 +83,13 @@ const passkey = (() => {
   async function lend(at, { text, who }) {
     const secret = random(32), { id, lock } = await parts(await seedOf(secret), "device link"); await library.call(at, "author", who, { do: "lend", id, box: await shut(lock, text) }); return web(secret);
   }
+  // What locks the stories in the author's editor, for their account (drafts.js). The same file always gives the same locked one, so that
+  // it is sent once: what starts it is made of the file and a second key, which nobody else has. A text is locked anew each time
+  async function vault(who) {
+    const { lock } = await parts(who.seed, "draft"), sum = await subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: enc.encode("campfires draft: file") }, who.seed, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+    return { shutText: (t) => shut(lock, t), openText: (b) => open(lock, b), open: async (b) => new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: b.subarray(0, 12) }, lock, b.subarray(12))),
+      shut: async (b) => { const iv = new Uint8Array(await subtle.sign("HMAC", sum, b)).slice(0, 12), x = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv }, lock, b)), out = new Uint8Array(12 + x.length); out.set(iv); out.set(x, 12); return out; } };
+  }
   const post = (url, x) => library.send(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) });
   // The key that such a link brings, and the pass that lets a new passkey in, for make: {text, pass, name}. It works once.
   async function take(at, secret) {
@@ -103,5 +110,5 @@ const passkey = (() => {
   async function apps(at, who) {
     const { boxes } = await library.call(at, "author", who, { do: "apps" }), { lock } = await parts(who.seed, "app key"); return (await Promise.all(boxes.map((b) => unshut(lock, b).catch(() => null)))).filter(Boolean);
   }
-  return { can, author, make, call, use, keep, apps, list, drop, lend, take };
+  return { can, author, make, call, use, keep, apps, list, drop, lend, take, vault, device };
 })();

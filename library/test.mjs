@@ -629,3 +629,51 @@ test("a refusal with something filled in", async (t) => {
   assert.deepEqual(await body(m), { error: "The story is 30.1 MB. The library takes up to 25 MB.", text: "The story is {size} MB. The library takes up to {most} MB.", fill: { size: "30.1", most: 25 } });
   assert.deepEqual(await body({ ...m, title: "" }), { error: "The story needs a title." });
 });
+
+test("drafts: locked stories, one author's alone, on several devices", async (t) => {
+  const L = await open({ vars: { SWEEP_ALL: "1" } }); t.after(() => L.mf.dispose()); const do_ = (who, m) => library.call(AT, "draft", who, m), id = "0a".repeat(18), head = BOX, D = 864e5;
+  const sha = (b) => createHash("sha256").update(b).digest("hex"), file = (words) => { const data = enc.encode(words); return { name: sha(data), size: data.length, data }; }, said = (l) => l.map(({ name, size }) => ({ name, size }));
+  const put = async (who, m, l) => { const r = await do_(who, { do: "draft", head, files: said(l), ...m }); if (!r.missing) return r; for (const f of l) if (r.missing.includes(f.name)) await library.putBit(AT, r.at, f.name, f.data); return do_(who, { do: "draft", head, files: said(l), ...m }); };
+  const list = async (who = alice) => (await do_(who, { do: "drafts" })).drafts, stored = async () => (await L.keys()).filter((k) => k.startsWith("drafts/")).length, words = async (who, f) => Buffer.from(await library.getBit(AT, who, f.name)).toString();
+  const one = file("one"), two = file("two"), pic = file("a picture"), a = await put(alice, { id, rev: 0 }, [one, pic]); assert.equal(a.rev, 1); assert.equal(await stored(), 2);
+  let [d, ...none] = await list(); assert.deepEqual(none, []); assert.deepEqual([d.id, d.rev, d.head, d.size, d.gone], [id, 1, head, 12, 0]); assert.equal(await words(alice, pic), "a picture");
+  // nobody else's: not listed, not read, not changed
+  assert.deepEqual(await list(bob), []); await assert.rejects(words(bob, pic), says(/Another of your devices/)); await assert.rejects(do_(bob, { do: "bin", id, rev: 1 }), says(/Another of your devices/)); await assert.rejects(do_(alice, { do: "drafts", by: "ef".repeat(32) }), says(/logged out/));
+  await assert.rejects(library.call(AT, "draft", { ...bob, by: PASS.get(alice), sign: bob.sign, spki: bob.spki }, { do: "drafts" }), says(/logged out/));
+  // a change sends only what is new, and what no draft needs goes
+  const r = await do_(alice, { do: "draft", id, rev: 1, head, files: said([two, pic]) }); assert.deepEqual(r.missing, [two.name]);
+  await assert.rejects(library.putBit(AT, r.at, two.name, enc.encode("too")), says(/damaged/)); await assert.rejects(library.putBit(AT, r.at, two.name, enc.encode("four")), says(/cut off/)); await assert.rejects(library.putBit(AT, r.at, "ab".repeat(32), two.data), says(/Nothing waits/));
+  assert.deepEqual((await do_(alice, { do: "draft", id, rev: 1, head, files: said([two, pic]) })).missing, [two.name]); assert.equal((await list())[0].rev, 1); // (it isn't changed before all is here)
+  assert.equal((await put(alice, { id, rev: 1 }, [two, pic])).rev, 2); assert.equal(await stored(), 2); await assert.rejects(words(alice, one), says(/Another/)); assert.deepEqual(await library.putBit(AT, r.at, two.name, two.data), {});
+  // a device that didn't know of it replaces nothing
+  for (const rev of [0, 1, 3]) await assert.rejects(put(alice, { id, rev }, [one]), (e) => e.status === 409); assert.equal((await list())[0].rev, 2);
+  const race = await Promise.allSettled([put(alice, { id, rev: 2 }, [one, pic]), put(alice, { id, rev: 2 }, [file("three"), pic])]); assert.equal(race.filter((x) => x.status === "fulfilled").length, 1); assert.equal((await list())[0].rev, 3);
+  // two stories with the same picture: it is kept once, and stays while one of them has it
+  const other = "0b".repeat(18); await put(alice, { id: other, rev: 0 }, [two, pic]); await put(alice, { id, rev: 3 }, [one]); assert.equal(await words(alice, pic), "a picture"); assert.equal((await do_(alice, { do: "drafts" })).used, 15);
+  // deleted, brought back, and gone for good. Its row stays, so that no device sends it again as a new one
+  await do_(alice, { do: "bin", id: other, rev: 1 }); d = (await list()).find((x) => x.id === other); assert.ok(d.gone && d.head); assert.equal(await words(alice, pic), "a picture"); await assert.rejects(do_(alice, { do: "burn", id, rev: 4 }), (e) => e.status === 409);
+  await do_(alice, { do: "unbin", id: other, rev: 2 }); await do_(alice, { do: "bin", id: other, rev: 3 }); await do_(alice, { do: "burn", id: other, rev: 4 }); d = (await list()).find((x) => x.id === other); assert.deepEqual([d.head, d.rev, d.size], ["", 5, 0]); await assert.rejects(do_(alice, { do: "unbin", id: other, rev: 5 }), (e) => e.status === 409);
+  // the daily cleaning: 90 days for a deleted one, and it takes no file of a draft
+  const day = async () => { const w = await L.mf.getWorker(); await w.scheduled({ cron: "17 16 * * *" }); }; await day(); assert.equal(await words(alice, one), "one"); await do_(alice, { do: "bin", id, rev: 4 });
+  await L.db.prepare("UPDATE drafts SET gone = ? WHERE id = ?").bind(Date.now() - 89 * D, id).run(); await day(); assert.equal(await stored(), 1); await L.db.prepare("UPDATE drafts SET gone = ? WHERE id = ?").bind(Date.now() - 91 * D, id).run(); await day(); assert.equal(await stored(), 1); await L.db.prepare("UPDATE bits SET made = made - ?").bind(2 * D).run(); await day(); assert.equal(await stored(), 0); assert.equal((await list()).find((x) => x.id === id).head, "");
+  assert.equal((await put(alice, { id, rev: 6 }, [one])).rev, 7); assert.equal((await list()).find((x) => x.id === id).gone, 0); // (changed on a device that didn't know: it is back)
+});
+
+test("how much an author's drafts can take", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose()); const key = await library.fingerprint(alice), name = (n) => n.toString(16).padStart(64, "0"), do_ = (m) => library.call(AT, "draft", alice, { head: BOX, rev: 0, do: "draft", ...m }), id = "0a".repeat(18), told = (st) => (e) => { assert.equal(e.status, st, e.message); return true; };
+  await assert.rejects(do_({ id, files: [{ name: name(1), size: 26e6 }] }), told(413)); await assert.rejects(do_({ id, files: [] }), told(400)); await assert.rejects(do_({ id: "x", files: [{ name: name(1), size: 5 }] }), told(400)); await assert.rejects(do_({ id, head: "open", files: [{ name: name(1), size: 5 }] }), told(400));
+  for (let n = 1; n < 5; n++) { await L.db.prepare("INSERT INTO bits (key, name, size, made, ready) VALUES (?, ?, 24000000, ?, 1)").bind(key, name(n), Date.now()).run(); await do_({ id: String(n).repeat(36), files: [{ name: name(n), size: 24e6 }] }); }
+  await assert.rejects(do_({ id, files: [{ name: name(9), size: 5e6 }] }), told(507)); assert.deepEqual((await do_({ id, files: [{ name: name(9), size: 1e6 }, { name: name(1), size: 1 }] })).missing, [name(9)]); // (one it has already counts once)
+  await L.db.prepare("INSERT INTO bits (key, name, size, made, ready) VALUES ('other', ?, 5950000000, ?, 1)").bind(name(8), Date.now()).run(); await L.db.prepare("INSERT INTO drafts VALUES ('other', 'x', 1, 5, 0, 'h', ?)").bind(JSON.stringify([name(8)])).run();
+  await assert.rejects(do_({ id, files: [{ name: name(7), size: 4e6 }] }), told(507)); assert.ok((await library.publish(AT, alice, story())).id); // (stories still have room)
+  // files that are named and never sent: two stories' worth an author, gone from the count after an hour, and nothing published makes way for them
+  await L.db.prepare("DELETE FROM bits WHERE key = 'other'").run(); const own = (n, m) => library.call(AT, "draft", bob, { head: BOX, rev: 0, do: "draft", id: String(n).repeat(36), files: [{ name: name(100 + n), size: 25e6 }], ...m });
+  const many = await Promise.allSettled(Array.from("abcdef", (c, n) => n + 1).map((n) => own(n))); assert.equal(many.filter((x) => x.status === "fulfilled").length, 2); await assert.rejects(own(7), told(507));
+  await L.db.prepare("UPDATE bits SET made = made - 4000000 WHERE ready = 0").run(); await assert.rejects(library.putBit(AT, await library.fingerprint(bob), name(101), enc.encode("late")), says(/Nothing waits/)); assert.equal((await own(7)).missing.length, 1); assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM bits WHERE ready = 0 AND key = ?").bind(await library.fingerprint(bob)).first()).n, 1);
+  // several requests at once don't pass an author's own limit either, and neither do many small files
+  await L.db.prepare("DELETE FROM drafts").run(); await L.db.prepare("DELETE FROM bits").run(); for (let n = 1; n < 9; n++) await L.db.prepare("INSERT INTO bits (key, name, size, made, ready) VALUES (?, ?, 24000000, ?, 1)").bind(key, name(n), Date.now()).run();
+  const all = await Promise.allSettled(Array.from("abcdefgh", (c, n) => n + 1).map((n) => do_({ id: String(n).repeat(36), files: [{ name: name(n), size: 24e6 }] }))); assert.equal(all.filter((x) => x.status === "fulfilled").length, 4);
+  await L.db.prepare("DELETE FROM bits").run(); const lots = (from) => Array.from({ length: 1000 }, (_, n) => ({ name: name(1e6 + from + n), size: 1 })); let took = 0; for (let n = 0; n < 12; n++) took += await do_({ id, files: lots(n * 1000) }).then(() => 1, () => 0); assert.equal(took, 10);
+  // stories that are gone for good don't count
+  await L.db.prepare("DELETE FROM drafts").run(); await L.db.prepare("DELETE FROM bits").run(); await L.db.prepare("INSERT INTO drafts SELECT ?, 'x' || value, 1, 5, 5, char(), json_array() FROM generate_series(1, 1000)").bind(key).run().catch(async () => { await L.db.prepare("WITH RECURSIVE c (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 1000) INSERT INTO drafts SELECT ?, 'x' || n, 1, 5, 5, char(), json_array() FROM c").bind(key).run(); }); assert.equal((await do_({ id, files: [{ name: name(9), size: 5 }] })).missing.length, 1);
+});

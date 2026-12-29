@@ -557,3 +557,69 @@ func TestWriteKeyboard(t *testing.T) {
 		t.Errorf("%s got %q, want %q", got.Error, got.Out, want)
 	}
 }
+
+// TestWriteDrafts keeps the editor's stories in an author's account: another
+// device's changes come in, a change on both asks which stays, and a story
+// deleted comes back. A small stand-in plays the library.
+func TestWriteDrafts(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	got := map[string]any{}
+	sitePage(t, out, "write", `
+  const until = async (f) => { for (let n = 0; n < 400; n++) { const x = await f(); if (x) return x; await new Promise((r) => setTimeout(r, 25)); } throw new Error("never: " + f); };
+  await until(() => run.at); const got = {}, rows = new Map(), bits = new Map(), real = library.call, no = (status) => Object.assign(new Error("no " + status), { status });
+  library.call = async (at, path, who, m, ...more) => {
+    if (path !== "draft") return m.do === "me" ? { name: "Alice", at: "alice" } : m.do === "mine" ? { stories: [], gone: [], passkeys: [] } : real(at, path, who, m, ...more);
+    if (m.do === "drafts") return { drafts: [...rows].map(([id, r]) => ({ id, ...r, main: r.files[0] })), used: 0, most: 1e8 };
+    const r = rows.get(m.id); if ((r ? r.rev : 0) !== m.rev) throw no(409);
+    if (m.do === "bin") r.gone = Date.now(); if (m.do === "unbin") r.gone = 0;
+    if (m.do !== "draft") return { rev: ++r.rev };
+    const missing = m.files.map((f) => f.name).filter((n) => !bits.has(n)); if (missing.length) return { at: "k", missing };
+    rows.set(m.id, { rev: m.rev + 1, changed: Date.now(), gone: 0, head: m.head, files: m.files.map((f) => f.name) }); return { rev: m.rev + 1 };
+  };
+  library.putBit = async (at, key, name, data) => { bits.set(name, data); }; library.getBit = async (at, who, name) => bits.get(name) || Promise.reject(no(404));
+  let rowId; const add = async (line) => { P[0].text += "\n" + line; await flush(); }, at = (k) => [...document.querySelectorAll("#mine button")].find((b) => b.dataset[k] === rowId), clouds = () => [...document.querySelectorAll("[data-cloud]")].map((b) => b.className).join();
+  await load(shelf.record(":: StoryTitle\nThe gate\n\n:: Start\n[chat Bob]\nBob: Hello?\n", "gate_en.twee"), new Map([["a.png", new Blob([new Uint8Array([1, 2, 3])])]]), true);
+  await add("Bob: One"); await stories(); got.out = clouds();
+  const seed = await crypto.subtle.importKey("raw", new Uint8Array(32), "HKDF", false, ["deriveKey", "deriveBits"]), who = { by: "Alice", spki: new Uint8Array(1), seed };
+  await account.enter({ who }); await drafts.sync(); await stories(); got.first = clouds(); const id = rowId = rec.id; got.files = bits.size;
+  got.locked = ![...bits.values()].some((b) => new TextDecoder().decode(b).includes("Hello")) && !rows.get(id).head.includes("gate");
+
+  // another device: the same story, changed there
+  const vault = await passkey.vault(who), pack = async (s) => new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+  const there = async (line) => { const r = rows.get(id), old = new Uint8Array(await new Response(new Blob([await vault.open(bits.get(r.files[0]))]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()), x = JSON.parse(new TextDecoder().decode(old)); x.text = x.text.replace("Bob: One", "Bob: One\n" + line); x.changed = Date.now(); const b = await vault.shut(await pack(JSON.stringify(x))), name = "n" + r.rev; bits.set(name, b); rows.set(id, { ...r, rev: r.rev + 1, files: [name, ...r.files.slice(1)] }); };
+  await there("Bob: Two"); await drafts.sync(); got.pulled = rec.text.includes("Bob: Two") && !readOnly; got.media = media.size;
+  await add("Bob: Here"); await there("Bob: There"); await drafts.sync(); got.asked = drafts.of(id); (await until(() => document.querySelector('[data-which="both"]'))).click(); await until(() => drafts.of(id) === "ok" && $("side").hidden); await drafts.sync();
+  got.both = (await shelf.list()).map((r) => (r.id === id ? "same" : "new") + /Here/.test(r.text) + /There/.test(r.text)).sort().join(); got.kept = rows.size;
+  await stories(); at("drop").click(); (await until(() => [...document.querySelectorAll("button")].find((b) => b.textContent === $t("Delete") && b.offsetParent))).click(); await until(() => rows.get(id).gone); (await until(() => document.querySelector("[data-back]"))).click(); await until(() => !rows.get(id).gone && at("open")); got.back = !(await shelf.get(id));
+  at("open").click(); await until(() => rec && rec.id === id && rec.text.includes("There")); got.again = media.size;
+  // written on while it is sent, then deleted while it is sent, and deleted there while it is written on here
+  const put = library.putBit; let mid = null; library.putBit = async (...x) => { const f = mid; mid = null; if (f) await f(); return put(...x); };
+  mid = async () => { P[0].text += "\nBob: Late"; await flush(); }; await add("Bob: Soon"); await drafts.sync(); got.late = drafts.of(id); await drafts.sync(); got.late += drafts.of(id);
+  rows.get(id).gone = 1; rows.get(id).rev++; const rowsWere = library.call; library.call = async (at, path, who, m, ...more) => { const r = await rowsWere(at, path, who, m, ...more); if (m.do === "drafts" && mid) { const f = mid; mid = null; await f(); } return r; };
+  mid = async () => { P[0].text += "\nBob: Wait"; await flush(); }; await drafts.sync(); await drafts.sync(); got.stays = !!(await shelf.get(id)) && !rows.get(id).gone;
+  // asked about one version, answered when there is another
+  await add("Bob: Mine"); await there("Bob: A"); await drafts.sync(); const shown = drafts.asked(id).row.rev; await there("Bob: B"); await drafts.choose(id, "here", shown); got.newer = drafts.of(id) + (rows.get(id).rev - shown); await drafts.choose(id, "here", shown + 1); got.newer += drafts.of(id);
+  const other = (await shelf.list()).find((r) => r.id !== id).id, had = rows.get(id).files.length; await add("Bob: Last"); library.call = rowsWere; mid = async () => { drafts.dropped(id, () => shelf.drop(id)); await until(async () => !(await shelf.get(id))); }; await drafts.sync(); await until(() => rows.get(id).gone); got.whole = rows.get(id).files.length === had;
+  // written on after another tab deleted it: it is kept with its files. And one that is deleted while it is opened doesn't open
+  await load(shelf.record(":: Start\nTwo tabs\n", "tabs_en.twee"), new Map([["b.png", new Blob([new Uint8Array(4)])]]), true); await add("One"); const tabs = rec.id; await shelf.drop(tabs); await add("Two"); got.tabs = (await shelf.files(tabs)).size;
+  const old = await shelf.get(tabs); rec = null; await shelf.drop(tabs); await load(old, new Map()); got.tabs += rec.id !== tabs && !(await shelf.get(tabs)) ? " closed" : " open";
+  // opened as it was a moment before another device's version came
+  const newer = await shelf.get(other); await shelf.keep({ ...newer, text: newer.text + "Bob: Newest\n", changed: Date.now() }, new Map()); rec = null; await load(newer, new Map()); got.newest = rec.text.includes("Newest");
+  // what one author kept here at the log out isn't the next one's
+  rec = null; await load(await shelf.get(other), await shelf.files(other)); await drafts.claim(); await shelf.keep(shelf.record(":: Start\nHi\n", "own_en.twee"), new Map()); rows.clear();
+  await account.enter({ who: { by: "Bob", spki: new Uint8Array(2), seed } }); await drafts.sync(); got.next = drafts.of(other) + rows.has(other) + rows.size; await account.enter({ who }); rows.clear(); await drafts.sync(); got.next += drafts.of(other);
+  got.mine = (await drafts.mine()).length; await drafts.clear(); got.cleared = (await shelf.list()).length; got.rows = rows.size;
+  return got;`, &got)
+	want := map[string]any{"out": "out", "first": "ok", "files": 2.0, "locked": true, "pulled": true, "media": 1.0, "asked": "ask", "both": "newtruefalse,samefalsetrue", "kept": 2.0, "back": true, "again": 1.0, "late": "waitok", "stays": true, "newer": "ask1ok", "whole": true, "newest": true, "tabs": "1 closed", "next": "offfalse1ok", "mine": 1.0, "cleared": 1.0, "rows": 1.0}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}

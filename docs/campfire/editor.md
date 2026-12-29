@@ -21,15 +21,25 @@ Endings are always black, and black is only for them.
 
 ## Save a story, and take it elsewhere
 
-- Your stories are kept in your browser as you type, and nowhere else until
-  you publish them. *Export the project (zip)* in the menu saves one as a
-  file, with its pictures and sounds; *Import* opens it on another computer.
+- Your stories are kept in your browser as you type, and, while you are logged in, in
+  your account too. *Export the project (zip)* in the menu saves one as a file, with its
+  pictures and sounds; *Import* opens it on another computer.
 - *My stories* lists the stories in this browser and, once you are logged in, those you
   have published from elsewhere: go on with them on another computer, or after the
   browser's data is gone. Published again, a story keeps its link. If you published a
   newer version from another computer, that one opens. If this browser has changes that
   aren't published too, you choose, and nothing is lost: the library's version opens
   beside yours, which stays in *My stories*.
+- While you are logged in, every story in *My stories* is kept in your account as well,
+  a little after each change. Your browser locks it first, with a key that only your
+  passkeys open, so nobody else can read it. The cloud beside a story shows whether your
+  account has it as it is here; press it to stop syncing that story, or to start again.
+  On your other devices the story is in *My stories* too. If you changed it on two
+  devices before they could sync, the editor asks which version to keep, or both.
+- A story deleted on one device goes from all of them, and can be brought back for 90
+  days, under *Deleted* in *My stories*. An account holds up to 100 MB, one story up to
+  25 MB. When you log out, the editor asks whether your stories should leave that
+  browser, and names those that aren't in your account yet.
 - *Import* opens everything the editor gives out: the project zip, a `.twee`
   file (also one from Twine or a text editor), an exported web page (`.html`) and
   the Android app (`.apk`) made of a story. *Export Twee* gives a file for

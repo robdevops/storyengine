@@ -16,6 +16,9 @@
                            one is shown), "delete", "profile" (their name, on all their stories, and their links), and
                            "lock" (their key, locked by a passkey: site/passkey.js), "passkeys" (a list of
                            them), "drop" (one of them), "lend" (their key, for another device of theirs)
+     POST /api/draft       the stories in an author's editor, locked by their key: "drafts" (a list), "draft" (keeps one), "bit" (a
+                           file of one), "bin", "unbin" and "burn"
+     PUT  /api/draft/KEY/NAME  such a file, whose name was in what was signed
      POST /api/name        {name}: whether a new author can have it
      POST /api/passkey     {id}: the locked key that a passkey opens
      POST /api/device      {id}: the locked key that such a link opens, once
@@ -38,8 +41,9 @@ function language(req) {
 }
 
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
-const LIMITS = { publish: 10, author: 100, look: 1000, report: 10, push: 500, search: 1000, passkey: 100, lend: 30, name: 1000 }, EVERYONE = 100; // a day: from one address, and stories published in all
+const LIMITS = { publish: 10, author: 100, look: 1000, report: 10, push: 500, search: 1000, passkey: 100, lend: 30, name: 1000, draft: 5000 }, EVERYONE = 100; // a day: from one address, and stories published in all
 const WEEK = 7 * 864e5, YEAR = 365 * 864e5, YEARS = 3 * YEAR, LEAST = 3, GONE_FOR = 90 * 864e5; // which older versions of a story are kept (sift), and for how long those of a deleted one
+const DRAFTS = 1e8, DRAFTS_ALL = 6e9, STORY = MAX + 2e5, MOST = 1000, BITS = 5000, SENT = 1e9; // what one author's drafts can take, all drafts together, one of them, how many an author has, how many files they have, and the bytes an address can send in a day
 const PICTURES = 3e8; // all covers, in the database
 const PASSKEYS = 10, APPS = 100, NAMES = 10; // that one key can have (names: with those it had before)
 const LENT = 10 * 60e3; // how long a link for another device works
@@ -124,13 +128,13 @@ async function who(req, env, parts, what = "day " + Math.floor(Date.now() / DAY)
   if (ip.includes(":")) { const [a, b] = ip.split("::"), l = a.split(":").filter(Boolean), r = (b || "").split(":").filter(Boolean); ip = (b === undefined ? l : [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill("0"), ...r]).slice(0, parts).join(":"); }
   return (await mac(env, what + " " + ip)).slice(0, 32);
 }
-async function count(env, from, what, most) {
-  const r = await env.DB.prepare("INSERT INTO hits VALUES (?1, ?2, ?3, 1) ON CONFLICT DO UPDATE SET n = n + 1 WHERE n < ?4 RETURNING n").bind(Math.floor(Date.now() / DAY), from, what, most).first();
+async function count(env, from, what, most, by = 1) {
+  const r = await env.DB.prepare("INSERT INTO hits VALUES (?1, ?2, ?3, ?5) ON CONFLICT DO UPDATE SET n = n + ?5 WHERE n < ?4 RETURNING n").bind(Math.floor(Date.now() / DAY), from, what, most, by).first();
   if (!r) refuse(429, from === "all" ? $n("The library has taken all it can today. It takes stories again tomorrow.") : $n("That is enough for one day. Go on tomorrow."));
 }
-async function countAddress(req, env, what, most) {
+async function countAddress(req, env, what, most, by = 1) {
   const near = await who(req, env, 3), at = await who(req, env, 4);
-  await count(env, at, what, most); if (near !== at) await count(env, near, what + " near", 3 * most);
+  await count(env, at, what, most, by); if (near !== at) await count(env, near, what + " near", 3 * most, by);
 }
 const keyRow = (env, key) => env.DB.prepare("SELECT COALESCE(k.blocked, 0) AS blocked, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.name, '') AS name, k.links, k.support FROM (SELECT ? AS key) a LEFT JOIN keys k ON k.key = a.key").bind(key).first();
 const CALLED = "(SELECT NULLIF(name, '') FROM keys WHERE key = stories.key)"; // its name at that very moment: the author can change it on another device meanwhile
@@ -300,7 +304,7 @@ const me = async (env, key) => { const { name, links, support } = await keyRow(e
 
 // The older versions of a story. The database puts one aside whenever a story changes or is deleted (schema.sql).
 const FILES_OF = "SELECT DISTINCT id, file, size FROM versions v WHERE NOT EXISTS (SELECT 1 FROM stories s WHERE s.id = v.id AND s.file = v.file)"; // (those no story has now)
-const USED = `(SELECT COALESCE(SUM(size), 0) FROM stories) + (SELECT COALESCE(SUM(size), 0) FROM (${FILES_OF}))`;
+const USED = `(SELECT COALESCE(SUM(size), 0) FROM stories) + (SELECT COALESCE(SUM(size), 0) FROM (${FILES_OF})) + (SELECT COALESCE(SUM(size), 0) FROM bits WHERE ready = 1)`;
 // what readers see now is no older version, also when it was one
 const OLDER = "NOT EXISTS (SELECT 1 FROM stories s WHERE s.id = v.id AND s.file = v.file AND (s.title, s.author, s.about, s.tags) = (v.title, v.author, v.about, v.tags) AND (s.genre = v.genre OR s.adult = 1) AND s.support IS v.support AND s.cover IS v.cover)";
 // takes these away for good, with the files nothing else has. until: when each was replaced
@@ -670,7 +674,73 @@ async function unlock(req, env) {
   return { box: x.box };
 }
 
-const API = { "/api/name": ["POST", free], "/api/passkey": ["POST", unlock], "/api/device": ["POST", take], "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };
+// The stories in an author's editor. What is in them was locked there, and stays so here. A device says which rev of a story it last had: when
+// that isn't the last one, another device changed it meanwhile, and nothing is replaced. The files come one by one, those that aren't here yet
+const IN = "(SELECT j.value FROM drafts d, json_each(d.files) j WHERE d.key = ?1)", ELSEWHERE = $n("Another of your devices has just changed this story.");
+// what the author's other stories take, but for the files of this one
+const BESIDE = "(SELECT COALESCE(SUM(size), 0) FROM bits WHERE key = ?1 AND name IN (SELECT j.value FROM drafts d, json_each(d.files) j WHERE d.key = ?1 AND d.id <> ?2) AND name NOT IN (SELECT value FROM json_each(?3)))";
+const bitAt = (key, b) => `drafts/${key}/${b.name}.${b.made}`;
+async function draft(req, env) {
+  const { m, key } = await signed(req, env); await countAddress(req, env, "draft", LIMITS.draft); await holds(env, key, m);
+  const all = (sql, ...with_) => env.DB.prepare(sql).bind(key, ...with_).all().then((r) => r.results), id = String(m.id), rev = Number.isSafeInteger(m.rev) ? m.rev : -1;
+  if (m.do === "drafts") return { drafts: await all("SELECT id, rev, changed, gone, head, (SELECT COALESCE(SUM(size), 0) FROM bits b WHERE b.key = ?1 AND b.name IN (SELECT value FROM json_each(files))) AS size, json_extract(files, '$[0]') AS main FROM drafts WHERE key = ?1 ORDER BY changed DESC"), used: (await all(`SELECT COALESCE(SUM(size), 0) AS n FROM bits WHERE key = ?1 AND name IN ${IN}`))[0].n, most: DRAFTS };
+  if (m.do === "bit") {
+    const [b] = await all("SELECT name, made FROM bits WHERE key = ?1 AND name = ?2 AND ready = 1", String(m.name)), f = b && await env.FILES.get(bitAt(key, b));
+    return f ? new Response(f.body, { headers: { "content-type": "application/octet-stream", "content-length": String(f.size) } }) : refuse(404, ELSEWHERE);
+  }
+  if (!/^[0-9a-f-]{36}$/.test(id)) refuse(400, "This request is damaged.");
+  const one = async (sql, ...with_) => { const [r] = await all(sql + " RETURNING rev, changed", id, rev, ...with_); return r || refuse(409, ELSEWHERE); };
+  if (m.do === "bin") return one("UPDATE drafts SET gone = ?4, changed = ?4, rev = rev + 1 WHERE key = ?1 AND id = ?2 AND rev = ?3 AND gone = 0", Date.now());
+  if (m.do === "unbin") return one("UPDATE drafts SET gone = 0, changed = ?4, rev = rev + 1 WHERE key = ?1 AND id = ?2 AND rev = ?3 AND gone > 0 AND head <> ''", Date.now());
+  if (m.do === "burn") { const r = await one("UPDATE drafts SET head = char(), files = json_array(), rev = rev + 1 WHERE key = ?1 AND id = ?2 AND rev = ?3 AND gone > 0"); await loose(env, "key = ?1 AND ready = 1", key); return r; }
+  if (m.do !== "draft" || !boxed(m.head, 4000) || !Array.isArray(m.files) || !m.files.length || m.files.length > 1000 || !m.files.every((f) => f && /^[0-9a-f]{64}$/.test(f.name) && Number.isSafeInteger(f.size) && f.size > 0)) refuse(400, "This request is damaged.");
+  if ((await keyRow(env, key)).blocked) refuse(403, "This key can't publish here any more.");
+  const files = [...new Map(m.files.map((f) => [f.name, f])).values()], names = JSON.stringify(files.map((f) => f.name)), [was] = await all("SELECT rev, files FROM drafts WHERE key = ?1 AND id = ?2", id);
+  if ((was ? was.rev : 0) !== rev) refuse(409, ELSEWHERE);
+  const have = new Map((await all("SELECT name, size, ready FROM bits WHERE key = ?1 AND name IN (SELECT value FROM json_each(?2))", names)).map((b) => [b.name, b])), sizeOf = (l) => l.reduce((n, f) => n + (have.get(f.name)?.ready ? have.get(f.name).size : f.size), 0);
+  if (sizeOf(files) > STORY) refuse(413, "The story is {size} MB. The library takes up to {most} MB.", { size: (sizeOf(files) / 1e6).toFixed(1), most: MAX / 1e6 });
+  const [{ n, many, bits }] = await all(`SELECT ${BESIDE} AS n, (SELECT COUNT(*) FROM drafts WHERE key = ?1 AND id <> ?2 AND head <> char()) AS many, (SELECT COALESCE(SUM(json_array_length(files)), 0) FROM drafts WHERE key = ?1 AND id <> ?2) AS bits`, id, names);
+  const fulled = () => refuse(507, "Your account is full. Delete stories you no longer need, those under \"Deleted\" too."); if (n + sizeOf(files) > DRAFTS || many >= MOST || bits + files.length > BITS) fulled();
+  const missing = files.filter((f) => !have.get(f.name)?.ready);
+  if (missing.length) {
+    // (what an author sent for no story, or never sent, makes way after an hour, but for what this one needs)
+    const more = sizeOf(missing), now = Date.now(), hour = now - 36e5; await loose(env, "key = ?1 AND made < ?2 AND name NOT IN (SELECT value FROM json_each(?3))", key, hour, names);
+    // all in one statement, so that several requests at once can't pass a limit together. What is on its way counts for an hour: two stories an author, no more
+    const r = await env.DB.prepare(`INSERT INTO bits (key, name, size, made) SELECT ?1, value ->> 'name', value ->> 'size', ?3 FROM json_each(?2) WHERE ${USED} + (SELECT COALESCE(SUM(size), 0) FROM uploads) + (SELECT COALESCE(SUM(size), 0) FROM bits WHERE ready = 0 AND made >= ?4) + ?5 <= ${ALL}
+      AND (SELECT COALESCE(SUM(size), 0) FROM bits WHERE ready = 1 OR made >= ?4) + ?5 <= ${DRAFTS_ALL} AND (SELECT COALESCE(SUM(size), 0) FROM bits WHERE key = ?1 AND ready = 0 AND name NOT IN (SELECT value FROM json_each(?6))) + ?5 <= ${2 * STORY}
+      AND (SELECT COALESCE(SUM(size), 0) FROM bits WHERE key = ?1 AND name NOT IN (SELECT value FROM json_each(?6))) + ?5 <= ${DRAFTS + 3 * STORY} AND (SELECT COUNT(*) FROM bits WHERE key = ?1) + ?7 <= ${2 * BITS}
+      ON CONFLICT (key, name) DO UPDATE SET size = excluded.size, made = excluded.made, tries = 0 WHERE ready = 0`).bind(key, JSON.stringify(missing), now, hour, more, names, missing.length).run();
+    // (nothing written: there is no room, or another device has just sent them)
+    if (!r.meta.changes && (await all("SELECT COUNT(*) AS n FROM bits WHERE key = ?1 AND name IN (SELECT value FROM json_each(?2)) AND (ready = 1 OR made >= ?3)", names, hour))[0].n < files.length) refuse(507, "The library is full, so this story can't be synced now.");
+    // (what was asked for before and never arrived isn't counted again)
+    const fresh = missing.reduce((n, f) => n + Math.max(0, f.size - (have.get(f.name)?.size || 0)), 0); if (fresh) try { await countAddress(req, env, "sent", SENT, fresh); } catch (e) { await loose(env, "key = ?1 AND ready = 0 AND name IN (SELECT value FROM json_each(?2))", key, names); throw e; }
+    return { at: key, missing: missing.map((f) => f.name) };
+  }
+  const [r] = await all(`INSERT INTO drafts (key, id, rev, changed, head, files) SELECT ?1, ?2, ?3 + 1, ?4, ?5, ?6 WHERE (SELECT COUNT(*) FROM bits WHERE key = ?1 AND ready = 1 AND name IN (SELECT value FROM json_each(?6))) = ?7 AND (?3 = 0 OR EXISTS (SELECT 1 FROM drafts WHERE key = ?1 AND id = ?2)) AND ${BESIDE.replace("?3", "?6")} + (SELECT COALESCE(SUM(size), 0) FROM bits WHERE key = ?1 AND name IN (SELECT value FROM json_each(?6))) <= ${DRAFTS}
+    ON CONFLICT (key, id) DO UPDATE SET (rev, changed, gone, head, files) = (?3 + 1, ?4, 0, ?5, ?6) WHERE rev = ?3 RETURNING rev, changed`, id, rev, Date.now(), m.head, names, files.length);
+  if (!r) refuse(409, ELSEWHERE);
+  if (was) await loose(env, "key = ?1 AND ready = 1 AND name IN (SELECT value FROM json_each(?2))", key, was.files);
+  return r;
+}
+// takes away those of these files that no draft has, 5,000 at most. (The names that drafts have are put together once: looked for file by file it takes minutes)
+async function loose(env, which, ...with_) {
+  const mine = which.startsWith("key = ?1"), has = mine ? `name NOT IN ${IN}` : "(key, name) NOT IN (SELECT d.key, j.value FROM drafts d, json_each(d.files) j)";
+  const { results } = await env.DB.prepare(`DELETE FROM bits WHERE rowid IN (SELECT rowid FROM bits WHERE ${which} AND ${has} LIMIT 5000) AND ${has} RETURNING key, name, made`).bind(...with_).all();
+  for (let at = 0; at < results.length; at += 1000) await env.FILES.delete(results.slice(at, at + 1000).map((b) => bitAt(b.key, b)));
+  return results.length;
+}
+async function bit(req, env, key, name) {
+  // no signature here, as for a story: only the file that a signed request named fits, and it has five tries
+  const b = await env.DB.prepare("UPDATE bits SET tries = tries + 1 WHERE key = ? AND name = ? AND ready = 0 AND tries < 5 AND made >= ? RETURNING name, size, made").bind(key, name, Date.now() - 36e5).first();
+  if (!b) { if (await env.DB.prepare("SELECT 1 FROM bits WHERE key = ? AND name = ? AND ready = 1").bind(key, name).first()) return {}; refuse(404, "Nothing waits for this upload."); } // (here already, from another device)
+  if (+req.headers.get("content-length") !== b.size || !req.body) refuse(400, "The upload was cut off.");
+  try { await env.FILES.put(bitAt(key, b), req.body, { sha256: name }); } catch (e) { console.log("draft: " + e.message); refuse(400, "The upload was damaged on its way."); }
+  const r = await env.DB.prepare("UPDATE bits SET ready = 1 WHERE key = ? AND name = ? AND made = ?").bind(key, name, b.made).run();
+  if (!r.meta.changes) await env.FILES.delete(bitAt(key, b)); // (asked for once more meanwhile)
+  return {};
+}
+
+const API = { "/api/draft": ["POST", draft], "/api/name": ["POST", free], "/api/passkey": ["POST", unlock], "/api/device": ["POST", take], "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };
 
 export default {
   async fetch(req, env, ctx) {
@@ -699,9 +769,11 @@ export default {
       if (url.pathname === "/api/push" && ["GET", "POST"].includes(req.method)) return json(200, await push(req, env));
       const up = /^\/api\/upload\/([A-Za-z0-9-]{1,80})$/.exec(url.pathname);
       if (up && req.method === "PUT") { const done = upload(req, env, up[1]); ctx.waitUntil(done.catch(() => {})); return json(200, await done); } // (finished even if the author leaves)
+      const bitOf = /^\/api\/draft\/([0-9a-f]{64})\/([0-9a-f]{64})$/.exec(url.pathname); if (bitOf && req.method === "PUT") return json(200, await bit(req, env, bitOf[1], bitOf[2]));
       const [how, run] = (Object.hasOwn(API, url.pathname) && API[url.pathname]) || [];
       if (!run || req.method !== how) refuse(404, "There is nothing here.");
-      return json(200, await run(req, env));
+      const x = await run(req, env); if (!(x instanceof Response)) return json(200, x);
+      for (const [k, v] of Object.entries({ ...cors, "cache-control": "no-store" })) x.headers.set(k, v); return x;
     } catch (e) {
       if (!(e instanceof Refused)) console.error(e.stack || e);
       const { status, text, fill } = e instanceof Refused ? e : { status: 500, text: $n("Something went wrong here. Wait a little and repeat it.") };
@@ -721,11 +793,17 @@ export default {
     const past = await env.DB.prepare("SELECT v.id, json_group_array(json_object('until', until, 'since', since)) AS all_, s.status = 'deleted' AND s.changed < ? AS over FROM versions v JOIN stories s ON s.id = v.id GROUP BY v.id").bind(Date.now() - GONE_FOR).all();
     await discard(env, past.results.flatMap((v) => { const all = JSON.parse(v.all_).map((x) => ({ ...x, id: v.id })); return v.over ? all : spare(all, Date.now()); }));
     await env.DB.prepare("DELETE FROM reports WHERE id IN (SELECT id FROM stories WHERE status = 'deleted') AND id NOT IN (SELECT id FROM versions)").run();
+    // drafts that were deleted long ago, and files that belong to none
+    await env.DB.prepare("UPDATE drafts SET head = char(), files = json_array(), rev = rev + 1 WHERE gone > 0 AND gone < ? AND head <> ''").bind(Date.now() - GONE_FOR).run(); 
+    await env.DB.prepare("DELETE FROM drafts WHERE head = char() AND changed < ? AND gone < ?").bind(Date.now() - 730 * DAY, Date.now() - 730 * DAY).run(); // (no device still has it)
+    await (async () => { for (let n = 0; n < 200 && await loose(env, "made < ?1", old) === 5000;) n++; })().catch((e) => console.error("drafts: " + e.message)); // (the rest of the cleaning goes on)
     const { results } = await env.DB.prepare("SELECT id, file FROM stories WHERE file > 0 UNION SELECT id, file FROM versions UNION SELECT id, signed FROM uploads").all(), has = new Set(results.map((r) => `${r.id}/${r.file}`));
     const apps = await env.DB.prepare("SELECT json_extract(app, '$.base') AS base FROM stories WHERE app IS NOT NULL UNION SELECT json_extract(app, '$.base') FROM versions WHERE app IS NOT NULL UNION SELECT json_extract(app, '$.base') FROM uploads WHERE app IS NOT NULL").all();
     for (const { base } of apps.results) has.add(`base/${base}.apk`);
     for (let cursor, more = true; more;) {
-      const r = await env.FILES.list({ cursor }), lost = r.objects.filter((o) => o.uploaded.getTime() < (env.SWEEP_ALL ? Infinity : old) && !has.has(o.key)).map((o) => o.key);
+      const r = await env.FILES.list({ cursor }), bits = r.objects.map((o) => /^drafts\/(\w+)\/(\w+)\./.exec(o.key)?.slice(1)).filter(Boolean);
+      if (bits.length) for (const b of (await env.DB.prepare("SELECT b.key, b.name, b.made FROM json_each(?) j JOIN bits b ON b.key = j.value ->> 0 AND b.name = j.value ->> 1").bind(JSON.stringify(bits)).all()).results) has.add(bitAt(b.key, b));
+      const lost = r.objects.filter((o) => o.uploaded.getTime() < (env.SWEEP_ALL ? Infinity : old) && !has.has(o.key)).map((o) => o.key);
       if (lost.length) await env.FILES.delete(lost);
       more = r.truncated; cursor = r.cursor;
     }

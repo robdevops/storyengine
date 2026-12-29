@@ -130,6 +130,13 @@ is locked with the author's own key, so one passkey opens them all.
 - One story is up to 25 MB, and the library stops taking stories at 9 GB,
   below the 10 GB that R2 keeps for nothing. An address can publish 10 times
   a day, and everyone but trusted authors together 100 times.
+- The stories in an author's editor are kept here too while they are logged in
+  (`POST /api/draft`, `site/drafts.js`), each file locked in the browser with a
+  key made from the author's own, so the library sees only sizes and times. A
+  file is named after what is in it once locked, and sent once. Each change of a
+  story names the version it builds on, and is refused when another device was
+  first. An author has 100 MB for them, all authors together 6 GB, so that
+  publishing always has room. A deleted one can be brought back for 90 days.
 - Addresses are kept only as salted hashes: for the limits, one that changes
   every day, and for a report, one that fits only that story.
 - Stories run in the story-only player under a Content-Security-Policy that

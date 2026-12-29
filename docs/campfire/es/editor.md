@@ -22,15 +22,27 @@ siempre son negros, y el negro es solo para ellos.
 
 ## Guardar una historia y llevarla a otro lugar
 
-- Tus historias se guardan en tu navegador mientras escribes, y en ningún otro lugar hasta
-  que las publicas. *Exportar proyecto (zip)*, en el menú, guarda una como archivo, con sus
-  imágenes y sonidos; *Importar* la abre en otra computadora.
+- Tus historias se guardan en tu navegador mientras escribes, y, si iniciaste sesión,
+  también en tu cuenta. *Exportar proyecto (zip)*, en el menú, guarda una como archivo,
+  con sus imágenes y sonidos; *Importar* la abre en otra computadora.
 - *Mis historias* muestra las historias de este navegador y, si iniciaste sesión, las
   demás que publicaste, para seguir en otra computadora o si se borraron los datos del
   navegador. Si publicas otra vez una historia, conserva su enlace. Si publicaste una
   versión más nueva desde otra computadora, se abre esa. Si además este navegador tiene
   cambios sin publicar, tú eliges, y no se pierde nada: la versión de la biblioteca se
   abre junto a la tuya, que queda en *Mis historias*.
+- Mientras tengas la sesión iniciada, cada historia de *Mis historias* se guarda también
+  en tu cuenta, poco después de cada cambio. Antes, tu navegador la cifra con una clave
+  que solo abren tus llaves de acceso: solo tú la lees. La nube junto a una historia
+  muestra si tu cuenta la tiene igual que aquí; presiónala para dejar de sincronizar esa
+  historia o para volver a hacerlo. En tus otros dispositivos la historia también
+  aparece en *Mis historias*. Si la cambiaste en dos dispositivos antes de que se
+  sincronizaran, el editor pregunta qué versión conservar, o si las dos.
+- Una historia eliminada en un dispositivo se borra de todos, y se puede recuperar
+  durante 90 días, en *Eliminadas*, dentro de *Mis historias*. Una cuenta guarda hasta
+  100 MB, y cada historia puede tener hasta 25 MB. Al cerrar sesión, el editor pregunta
+  si quieres quitar tus historias de ese navegador, y nombra las que faltan en tu
+  cuenta.
 - *Importar* abre todo lo que el editor produce: el zip del proyecto, un archivo `.twee`
   (también de Twine o de un editor de texto), una página web exportada (`.html`) y la app de
   Android (`.apk`) de una historia. *Exportar Twee* crea un archivo para Twine, que muestra

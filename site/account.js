@@ -89,6 +89,26 @@ const account = (() => {
     }), "main"), box = el("div", "stack", el("p", "", $t("Your passkey is asked for first. Then you get a code to scan with the other device, which makes a passkey of its own.")), start); d.append(box, said);
   });
 
+  // logs out. When their stories are in this browser too (shelf.js), it asks first whether to take them out of it, and says which
+  // of them aren't in their account
+  const fetch_ = (file) => new Promise((done, no) => { const s = el("script"); s.src = HOME + file; s.onload = done; s.onerror = () => no(new Error(file)); document.head.append(s); });
+  let busy = false;
+  async function goodbye() {
+    if (busy) return; busy = true; let mine = [];
+    try { if (typeof shelf === "undefined") await fetch_("shelf.js"); if (typeof drafts === "undefined") await fetch_("drafts.js"); mine = await drafts.mine(); } catch (e) { /* (nothing can be said of them, and they stay) */ }
+    if (!mine.length) { busy = false; return out(); }
+    await dialog($t("Log out"), (d, close) => {
+      const said = speaker(), told = el("p", "", $t("Checking which of them are in your account …")), go = async (gone) => { await (gone ? drafts.clear() : drafts.claim().catch(() => {})); await out(); close(true); };
+      const both = el("div", "both", press($t("Keep them"), doing(d, said, () => go(false)), "main"), press($t("Remove them"), doing(d, said, () => go(true)))); told.setAttribute("role", "status"); both.lastChild.disabled = true;
+      d.append(el("p", "", $t("Also remove your stories from this browser? Kept, they can be opened by anyone who uses it.")), told, both, said);
+      Promise.race([drafts.sync(), new Promise((r) => setTimeout(r, 20000))]).catch(() => {}).then(async () => {
+        const l = (await drafts.mine().catch(() => mine)).filter((r) => drafts.of(r.id) !== "ok").map((r) => r.title || "?"); if (!d.isConnected) return;
+        told.className = l.length ? "bad" : ""; told.textContent = l.length ? $t("Not in your account as they are here: {titles}. Removed, they are gone for good.", { titles: new Intl.ListFormat(LANG, { style: "narrow", type: "conjunction" }).format(l) }) : $t("They are all in your account, and there when you log in again."); both.lastChild.disabled = false;
+      });
+    });
+    busy = false;
+  }
+
   /* the button at the top, and its menu */
   const PERSON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg>';
   const button = press("", () => (menu.hidden ? show() : shut())), menu = el("div", "acc accMenu"), pageOf = (at) => `${ROOT}by/?${at}`; button.id = "account"; button.setAttribute("aria-expanded", "false"); menu.hidden = true; menu.id = "accountMenu"; button.setAttribute("aria-controls", menu.id);
@@ -96,7 +116,7 @@ const account = (() => {
   const shut = () => { menu.hidden = true; button.setAttribute("aria-expanded", "false"); };
   function show() {
     const link = (words, to) => { const a = el("a", "", words); a.href = to; return a; }, then = (go) => () => { shut(); button.focus(); go(); };
-    menu.replaceChildren(...(me ? [el("b", "", me.name), link($t("Profile"), pageOf(me.at)), link($t("Settings"), ROOT + "settings/"), press($t("Log out"), then(out))] : [press($t("Sign up"), then(() => ask(signUp))), press($t("Log in"), then(() => ask(logIn)))]));
+    menu.replaceChildren(...(me ? [el("b", "", me.name), link($t("Profile"), pageOf(me.at)), link($t("Settings"), ROOT + "settings/"), press($t("Log out"), then(goodbye))] : [press($t("Sign up"), then(() => ask(signUp))), press($t("Log in"), then(() => ask(logIn)))]));
     menu.hidden = false; button.setAttribute("aria-expanded", "true"); const r = button.getBoundingClientRect(); menu.style.top = `${r.bottom + scrollY + 6}px`; menu.style.left = `${Math.max(8, Math.min(r.right - menu.offsetWidth, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`; menu.querySelector("a,button").focus({ focusVisible: false });
   }
   addEventListener("pointerdown", (e) => { if (!menu.hidden && !menu.contains(e.target) && !button.contains(e.target)) shut(); }); addEventListener("resize", shut);

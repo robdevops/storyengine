@@ -24,9 +24,10 @@ andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
 
 ## Eine Geschichte speichern und mitnehmen
 
-- Deine Geschichten werden beim Tippen in deinem Browser gespeichert, und sonst nirgends,
-  bis du sie veröffentlichst. *Projekt exportieren (zip)* im Menü speichert eine als
-  Datei, mit Bildern und Tönen; *Importieren* öffnet sie auf einem anderen Computer.
+- Deine Geschichten werden beim Tippen in deinem Browser gespeichert, und wenn du
+  angemeldet bist, auch in deinem Konto. *Projekt exportieren (zip)* im Menü speichert
+  eine als Datei, mit Bildern und Tönen; *Importieren* öffnet sie auf einem anderen
+  Computer.
 - *Meine Geschichten* zeigt die Geschichten in diesem Browser und, sobald du angemeldet
   bist, auch deine anderen veröffentlichten. So machst du auf einem anderen Computer
   weiter oder wenn die Daten des Browsers weg sind. Veröffentlichst du eine Geschichte
@@ -34,6 +35,19 @@ andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
   veröffentlicht, öffnet sich diese. Gibt es in diesem Browser dazu unveröffentlichte
   Änderungen, wählst du, und nichts geht verloren: Die Version aus der Bibliothek öffnet
   sich neben deiner, und die bleibt unter *Meine Geschichten*.
+- Solange du angemeldet bist, liegt jede Geschichte aus *Meine Geschichten* auch in
+  deinem Konto, kurz nach jeder Änderung. Dein Browser verschlüsselt sie vorher mit
+  einem Schlüssel, den nur deine Passkeys öffnen: Außer dir kann sie niemand lesen. Die Wolke
+  neben einer Geschichte zeigt, ob dein Konto denselben Stand hat; tippe darauf, um die
+  Synchronisierung dieser Geschichte aus- oder wieder einzuschalten. Auf deinen anderen
+  Geräten steht die Geschichte auch unter *Meine Geschichten*. Hast du sie auf zwei
+  Geräten geändert, bevor sie sich abgleichen konnten, fragt der Editor, welche Fassung
+  bleibt, oder ob beide bleiben.
+- Löschst du eine Geschichte auf einem Gerät, verschwindet sie von allen. 90 Tage lang
+  kannst du sie unter *Gelöscht* in *Meine Geschichten* zurückholen. Ein Konto fasst bis
+  zu 100 MB, eine Geschichte bis zu 25 MB. Beim Abmelden fragt der Editor, ob deine
+  Geschichten aus diesem Browser verschwinden sollen, und nennt die, deren Stand in
+  deinem Konto fehlt.
 - *Importieren* öffnet alles, was der Editor ausgibt: die zip eines Projekts, eine
   `.twee`-Datei (auch aus Twine oder einem Texteditor), eine exportierte Webseite
   (`.html`) und die Android-App (`.apk`) einer Geschichte. *Twee exportieren* ergibt eine

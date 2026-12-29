@@ -24,10 +24,10 @@ une autre. Les fins sont toujours noires, et le noir leur est réservé.
 
 ## Enregistrer une histoire et l’emporter ailleurs
 
-- Vos histoires sont gardées dans votre navigateur pendant que vous écrivez, et nulle
-  part ailleurs tant que vous ne les publiez pas. *Exporter le projet (zip)*, dans le
-  menu, en enregistre une dans un fichier, avec ses images et ses sons ; *Importer*
-  l’ouvre sur un autre ordinateur.
+- Vos histoires sont gardées dans votre navigateur pendant que vous écrivez, et, quand
+  vous êtes connecté, aussi dans votre compte. *Exporter le projet (zip)*, dans le menu,
+  en enregistre une dans un fichier, avec ses images et ses sons ; *Importer* l’ouvre
+  sur un autre ordinateur.
 - *Mes histoires* montre les histoires de ce navigateur et, quand vous êtes connecté,
   les autres que vous avez publiées, pour les continuer sur un autre ordinateur ou après
   la perte des données du navigateur. Publiée à nouveau, une histoire garde son lien. Si
@@ -35,6 +35,19 @@ une autre. Les fins sont toujours noires, et le noir leur est réservé.
   s’ouvre. Si ce navigateur a aussi des modifications non publiées, vous choisissez, et
   rien n’est perdu : la version de la bibliothèque s’ouvre à côté de la vôtre, qui reste
   dans *Mes histoires*.
+- Tant que vous êtes connecté, chaque histoire de *Mes histoires* est aussi gardée dans
+  votre compte, peu après chaque modification. Votre navigateur la chiffre d’abord avec
+  une clé que seules vos clés d’accès ouvrent : personne d’autre ne peut la lire. Le
+  nuage à côté d’une histoire montre si votre compte l’a telle qu’ici ; appuyez dessus
+  pour ne plus synchroniser cette histoire, ou pour recommencer. Sur vos autres
+  appareils, l’histoire est aussi dans *Mes histoires*. Si vous l’avez modifiée sur deux
+  appareils avant qu’ils se synchronisent, l’éditeur demande quelle version garder, ou
+  les deux.
+- Une histoire supprimée sur un appareil disparaît de tous, et vous pouvez la rétablir
+  pendant 90 jours, sous *Supprimées* dans *Mes histoires*. Un compte contient jusqu’à
+  100 Mo, une histoire jusqu’à 25 Mo. À la déconnexion, l’éditeur demande si vos
+  histoires doivent quitter ce navigateur, et nomme celles qui manquent dans votre
+  compte.
 - *Importer* ouvre tout ce que produit l’éditeur : le zip du projet, un fichier `.twee`
   (même s’il vient de Twine ou d’un éditeur de texte), une page web exportée (`.html`)
   et l’appli Android (`.apk`) d’une histoire. *Exporter en Twee* donne un fichier pour
