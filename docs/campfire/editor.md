@@ -67,8 +67,9 @@ beside the others. If a passage is there, the two change places.
 
 ## On a phone or tablet
 
-Tap a passage to select it, then drag to move it; double tap opens it; press and
-hold selects more than one; two fingers zoom.
+Tap a passage to select it; double tap opens it. Press and hold one, then drag to
+move it; lift your finger without dragging, and it is selected along with the
+others. One finger moves the map, two zoom it.
 While the keyboard is open, the passage shrinks to the room above it, so the
 buttons under the text stay in view.
 

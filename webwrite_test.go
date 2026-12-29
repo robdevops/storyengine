@@ -46,10 +46,12 @@ func TestWritePage(t *testing.T) {
   library.call = async () => ({ stories: [{ id: "gate-x", title: "The gate", author: "Alice", about: "It shuts.", genre: "drama", status: "live" }] });
   await out(); const first = rec.id; got.push(whole() === text, rec.web, rec.about.genre, !!rec.dirty, media.size); await load(...blank(), true); await out(); got.push(rec.id === first);
   $("bStory").click(); $("menu").querySelector("[data-t=out]").click(); await until(() => $("outCopy")); $("outLink").value = "https://campfires.ink/stories/gate-x/"; library.call = async () => ({ stories: [] }); await published(); $("outLink").value = "https://campfires.ink/stories/gate-x/"; $("outCopy").click(); await until(() => rec.id !== first); got.push(!!rec.web, D.title);
-  // touch: a finger on a passage moves the map, and once it is selected the passage; held, it selects more; two zoom
+  // touch: a finger on a passage moves the map, also once it is selected; held, it moves the passage, or selects more; two zoom
   map.setPointerCapture = () => {}; $("side").hidden = true; fit(); const touch = (type, id, x, y, at = map) => at.dispatchEvent(new PointerEvent("pointer" + type, { bubbles: true, pointerId: id, pointerType: "touch", clientX: x, clientY: y, isPrimary: id === 7 })), card = (t) => [...$("cards").querySelectorAll("[data-id]")].find((c) => +c.dataset.id === named(t).id), look = view.x, had = named("Open").x;
   touch("down", 7, 300, 300, card("Open")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(view.x - look, sel.size); await new Promise((r) => setTimeout(r, 460)); touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); got.push(sel.size); await new Promise((r) => setTimeout(r, 460));
-  touch("down", 7, 300, 300, card("Open")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(Math.round((named("Open").x - had) * view.z)); touch("down", 7, 300, 300, card("Shut")); await new Promise((r) => setTimeout(r, 500)); touch("up", 7, 300, 300); got.push(sel.size);
+  touch("down", 7, 300, 300, card("Open")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(Math.round((named("Open").x - had) * view.z), view.x - look);
+  const hold = async (t, dx) => { touch("down", 7, 300, 300, card(t)); await new Promise((r) => setTimeout(r, 500)); if (dx) touch("move", 7, 300 + dx, 300); touch("up", 7, 300 + dx, 300); }, shutAt = named("Shut").x;
+  await hold("Shut", 40); got.push(sel.size, Math.round((named("Shut").x - shutAt) * view.z), named("Open").x - had); await hold("Open", 0); await hold("Shut", -40); got.push(sel.size, Math.round((named("Open").x - had) * view.z)); await hold("Open", 40); await hold("Shut", 0); got.push(sel.size); touch("down", 7, 300, 300, card("Shut")); await new Promise((r) => setTimeout(r, 500)); touch("up", 7, 300, 300); got.push(sel.size);
   const z = view.z; touch("down", 7, 300, 300); touch("down", 8, 400, 300); touch("move", 8, 350, 300); touch("up", 8, 350, 300); touch("up", 7, 300, 300); got.push(Math.round(100 * view.z / z), sel.size);
   // the click after a double tap isn't for the window it opened; a later one is. A tap on a button there keeps the cursor in the text
   const press = (at, kind = "touch") => { const e = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: kind }); at.dispatchEvent(e); return e.defaultPrevented; }, click = (at) => at.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
@@ -71,7 +73,7 @@ func TestWritePage(t *testing.T) {
 		"the-gate_en.twee", "The gate", "Start", "300,200", "200,100", true, true, true,
 		"Alice", false, true, "alice.png", "skin: paper\nlight mine: ff0000", true, 3.0,
 		true, "gate-x", "drama", false, 1.0, true, false, "The gate",
-		40.0, 0.0, 1.0, 40.0, 2.0, 50.0, 2.0,
+		40.0, 0.0, 1.0, 0.0, 80.0, 1.0, 40.0, 0.0, 2.0, -40.0, 1.0, 2.0, 50.0, 2.0,
 		false, true, true, false, "Alice: One.\nAlice: \nAlice: Two.", "none", 0.0, true, 0.0, 1.0, false, false, -300.0, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Fatalf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
