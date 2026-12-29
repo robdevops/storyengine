@@ -374,6 +374,11 @@ func TestAddDevice(t *testing.T) {
   navigator.credentials.create = async () => { const first = crypto.getRandomValues(new Uint8Array(32)).buffer; return { rawId: new ArrayBuffer(8), authenticatorAttachment: "platform", getClientExtensionResults: () => ({ prf: { enabled: true, results: { first } } }) }; };
   const idle = async (f = () => !now.busy) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited: " + f); await new Promise((r) => setTimeout(r, 50)); } }, press = async (id) => { $(id).click(); await idle(); };
   $("who").value = "Alice"; await press("passNew"); const key = now.key; out.push("one " + boxes.size + " " + $("passNew").hidden);
+  // its file is saved first, also when the page was left before that; then a second device, or not
+  const step = () => out.push($("storyFirst").textContent + " " + [$("yours"), $("second"), $("notMe"), $("keyMore")].map((e) => e.hidden).join()), keep = (e) => e.preventDefault();
+  step(); $("other").click(); await opened(key, "", true); ready(); step(); $("keySave").addEventListener("click", keep); $("keySave").click(); step(); $("skipSecond").click(); step(); await opened(key, "", true); ready(); step();
+  // one the app page made is asked for too, however it is opened, and another key doesn't end that
+  const made = await apkbuild.makeKey("Bob"); passkey.unsaved(made, true); await opened(made); ready(); step(); await opened(key, "", true); $("keySave").click(); await opened(made); ready(); step(); passkey.unsaved(made, false); await opened(key, "", true); ready();
   await press("lend"); const link = $("lentLink").href, secret = link.split("=")[1]; out.push("link " + link.startsWith(HOME + "publish/#device=") + " " + !!document.querySelector("#lentCode svg path") + " " + !$("lent").hidden);
   // the other device
   now.key = ""; now.byPass = false; location.hash = "#device=" + secret; await idle(() => !$("device").hidden); await press("deviceGo"); out.push("asks " + (now.key === "") + " " + boxes.size + " " + $("deviceSaid").textContent); await press("deviceGo");
@@ -390,7 +395,9 @@ func TestAddDevice(t *testing.T) {
 		Out   []string
 	}
 	sitePage(t, out, "publish", script, &got)
-	want := []string{"one 1 true", "link true true true", "asks true 1 This is the key of Alice.", "two 2 true This device's passkey opens the key of Alice from now on.", "hash ", "told false",
+	want := []string{"one 1 true", "First save your key file. true,true,true,false", "First save your key file. true,true,true,false",
+		"First add a second device, or leave that for later. false,false,true,false", " false,true,false,false", " false,true,false,false",
+		"First save your key file. true,true,true,false", "First save your key file. true,true,true,false", "link true true true", "asks true 1 This is the key of Alice.", "two 2 true This device's passkey opens the key of Alice from now on.", "hash ", "told false",
 		"NAME, added 1 Jan 2026 | NAME, added 2 Jan 2026. Used just now.", "NAME, added 2 Jan 2026. Used just now.", "gone", "short true This link was used already, or it is older than 10 minutes. Make a new one on your other device.", "left over true"}
 	if got.Error != "" || !reflect.DeepEqual(got.Out, want) {
 		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Out, want)

@@ -30,6 +30,13 @@ const passkey = (() => {
   const shut = async (lock, text) => { const iv = random(12); return base(iv) + "." + base(new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv }, lock, enc.encode(text)))); };
   const open = async (lock, box) => { const [iv, b] = box.split(".").map(unbase); return dec.decode(await subtle.decrypt({ name: "AES-GCM", iv }, lock, b)); };
   const unshut = async (lock, box) => { const text = await open(lock, box); apkbuild.readKey(text); return text; };
+  // is this the key made last in this browser, whose file nobody has saved yet? yes: notes that it is, or no longer
+  let noted = null; const NOTE = "campfires-unsaved";
+  function unsaved(text, yes) {
+    const { id } = apkbuild.readKey(text); let was = noted; try { was ??= localStorage.getItem(NOTE); } catch (e) { /* (then this page alone knows) */ }
+    if (yes === undefined || !yes && was !== id) return was === id;
+    noted = yes ? id : ""; try { localStorage.setItem(NOTE, noted); } catch (e) { /* as above */ } return yes;
+  }
   let half = null; // a passkey that was made, whose key didn't reach the library: the next press goes on with it
   // Locks a key with a new passkey and keeps it at the library. key: the key file's text, or what makes one. Gives the text.
   // (the passkey comes first, as some browsers show one only right after a press)
@@ -43,7 +50,7 @@ const passkey = (() => {
     const mine = half, { id, lock } = mine.secret ? await parts(mine.secret) : await ask(mine.raw); // (some give the secret only when the passkey is used)
     const text = typeof key === "string" ? key : mine.text ||= await key(); // (one that was made is the same at the next press)
     await library.call(at, "author", text, { do: "lock", id, box: await shut(lock, text), name: await shut(await names(text), device().padEnd(16)) });
-    half = null; last = { id, here: mine.here }; return text;
+    half = null; last = { id, here: mine.here }; if (typeof key !== "string") unsaved(text, true); return text;
   }
   // what a passkey is called in the list: the device it was made on, which the library can't read either. (All are
   // made equally long, as a locked text shows its length)
@@ -84,5 +91,5 @@ const passkey = (() => {
     const { boxes } = await library.call(at, "author", author, { do: "apps" }), { lock } = await parts(apkbuild.readKey(author).secret, "app key");
     return (await Promise.all(boxes.map((b) => unshut(lock, b).catch(() => null)))).filter(Boolean);
   }
-  return { can, make, use, keep, apps, list, drop, lend, take, get last() { return last; } };
+  return { can, unsaved, make, use, keep, apps, list, drop, lend, take, get last() { return last; } };
 })();

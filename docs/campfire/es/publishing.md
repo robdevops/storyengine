@@ -40,8 +40,10 @@ Con una llave de acceso la abres con tu huella, tu rostro o el bloqueo de pantal
 los dispositivos que comparten tus llaves de acceso (por iCloud o tu cuenta de Google, por
 ejemplo). La biblioteca guarda la clave cifrada y no puede abrirla. Un archivo de clave es
 la misma clave como archivo: guárdalo bien y en privado. ¿Ya tienes uno? Elígelo y presiona
-*Crear una llave de acceso*: desde entonces la llave abre esa clave. El archivo guardado
-sigue siendo útil si pierdes la llave de acceso.
+*Crear una llave de acceso*: desde entonces la llave abre esa clave. Al crear tu
+clave, la página te pide guardar su archivo: si pierdes tus llaves de acceso, solo con él
+puedes volver a tus historias. Luego te ofrece agregar un segundo dispositivo, un paso
+opcional.
 
 ¿Tu otro dispositivo no comparte tus llaves de acceso, como un iPad y un teléfono Android?
 Abre la clave en el primero y presiona *Agregar otro dispositivo*: aparecen un código QR y

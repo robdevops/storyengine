@@ -42,8 +42,10 @@ verrouillage de l’écran, sur tous les appareils qui partagent vos clés d’a
 iCloud ou votre compte Google, par exemple). La bibliothèque garde la clé verrouillée et
 ne peut pas l’ouvrir. Un fichier de clé est la même clé, sous forme de fichier :
 gardez-le en lieu sûr. Vous avez déjà un fichier de clé ? Choisissez-le, puis *Créer une
-clé d’accès* : c’est elle qui l’ouvre désormais. Un fichier de clé enregistré reste
-utile si vous perdez un jour la clé d’accès.
+clé d’accès* : c’est elle qui l’ouvre désormais. À la création de votre clé,
+la page vous fait enregistrer son fichier : si vous perdez vos clés d’accès, lui seul permet
+de retrouver vos histoires. Elle propose ensuite d’ajouter un second appareil, étape que
+vous pouvez passer.
 
 Votre autre appareil ne partage pas vos clés d’accès, comme un iPad et un téléphone
 Android ? Sur l’appareil habituel, ouvrez votre clé, puis *Ajouter un autre appareil* : un code QR

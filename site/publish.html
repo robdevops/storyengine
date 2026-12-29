@@ -47,6 +47,7 @@
 <div id="ways">
 <div id="pass" hidden><div class="icon"><button type="button" id="passUse">Use my passkey</button></div>
 <p class="soft" style="margin-top:12px">Your fingerprint, face or screen lock opens your key, on every device that shares your passkeys. The library keeps the key locked: nobody there can open it.</p>
+<p class="soft">Is your passkey on a different device? Open this page there, and press <em>Add another device</em>.</p>
 <label class="field" for="who">First time here? Type your name or alias (publicly visible)</label>
 <input type="text" id="who" maxlength="40" autocomplete="off">
 <div class="said bad" id="nameSaid" role="status"></div></div>
@@ -57,7 +58,8 @@
 <div class="pick" id="keyMore" style="justify-content:start;margin-top:12px" hidden><a class="btn2" id="keySave" style="text-decoration:none">Save a key file</a></div>
 <p id="notMe" hidden><button type="button" class="words" id="other">Use a different key</button></p>
 <div id="yours" hidden>
-<div class="icon"><button type="button" class="plain" id="lend">Add another device</button></div>
+<p id="second" style="margin-top:22px" hidden>Add a second device now? If you lose this one, your key still opens there. Devices that share your passkeys, through iCloud or a Google account, count as one.</p>
+<div class="icon"><button type="button" class="plain" id="lend">Add another device</button><button type="button" class="plain" id="skipSecond" hidden>Skip this</button></div>
 <div class="lent" id="lent" hidden><div id="lentCode"></div><div><p>Scan this with your other device, or open the link there. It works once, for 10 minutes.</p>
 <p class="soft">Whoever opens it gets your key. Use it only for devices of your own.</p>
 <p class="soft">Adding a computer? Press <em>Use my passkey</em> there: its browser shows a code to scan with this device, with Bluetooth on for both. Or copy the link and send it to yourself.</p>
@@ -146,7 +148,7 @@
 <script>
 "use strict";
 const AT = "LIBRARY";
-const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "", byPass: false }; // auto: the update that the page chose by itself; who: the name in the key; byPass: a passkey opened it // edit: only how a story that is out is shown
+const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "", byPass: false, fresh: "" }; // fresh: a key made just now goes through "save" its file, then a "second" device; auto: the update that the page chose by itself; who: the name in the key; byPass: a passkey opened it // edit: only how a story that is out is shown
 const target = () => (document.querySelector("[name=which]:checked") || { value: "" }).value;
 // a step stays off until the one before it is done, and says what that needs
 function step(id, note, needs) {
@@ -156,8 +158,8 @@ function step(id, note, needs) {
 function ready() {
   library.grown($);
   const l = [["title", $t("the title")], ["author", $t("your name")], ["genre", $t("the main genre")]].filter(([id]) => !$(id).value.trim()).map((x) => x[1]), info = l.length ? $t("First fill in {fields}, under Info.", { fields: new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG).format(l) }) : "";
-  const who = now.key ? "" : $t("First say who you are."); step("stepStory", "storyFirst", who); step("stepInfo", "infoFirst", who); step("stepOut", "outFirst", who || info); $("skip").hidden = !now.mine.length || $("drop").hidden;
-  for (const id of ["passNew", "passUse", "lend", "deviceGo", "other"]) $(id).disabled = now.busy; $("yours").hidden = !now.key; $("ways").hidden = $("byFile").hidden = !!now.key; $("notMe").hidden = !now.key; $("passNew").hidden = !passkey.can || !!now.key && now.byPass;
+  const who = !now.key ? $t("First say who you are.") : now.fresh === "save" ? $t("First save your key file.") : now.fresh ? $t("First add a second device, or leave that for later.") : ""; step("stepStory", "storyFirst", who); step("stepInfo", "infoFirst", who); step("stepOut", "outFirst", who || info); $("skip").hidden = !now.mine.length || $("drop").hidden;
+  for (const id of ["passNew", "passUse", "lend", "deviceGo", "other"]) $(id).disabled = now.busy; $("yours").hidden = !now.key || now.fresh === "save"; $("second").hidden = $("skipSecond").hidden = now.fresh !== "second"; $("keys").hidden = !!now.fresh; $("ways").hidden = $("byFile").hidden = !!now.key; $("notMe").hidden = !now.key || !!now.fresh; $("passNew").hidden = !passkey.can || !!now.fresh || !!now.key && now.byPass;
   for (const id of ["own", "rules"]) $(id).parentElement.hidden = now.edit;
   $("editing").hidden = !now.edit; $("last").textContent = now.edit ? $t("Save the changes") : $t("Publish it");
   $("publish").disabled = now.busy || !now.key || !$("author").value.trim() || !$("title").value.trim() || !$("genre").value || !now.edit && (!now.story || !$("own").checked || !$("rules").checked);
@@ -218,10 +220,12 @@ async function remove(s) {
 // a key that was opened: what is published with it, and what else can be done with the key. pass: by a passkey
 async function opened(text, words, pass) {
   const k = apkbuild.readKey(text); if (k.name !== now.who && !typed.has("author") && $("author").value === now.who.slice(0, 40)) $("author").value = (now.known.author || "").slice(0, 40); now.key = text; now.who = k.name; if (!$("author").value.trim()) $("author").value = k.name.slice(0, 40);
-  now.byPass = !!pass && passkey.last.here; $("lent").hidden = true; $("keys").open = false; say("keySaid", words || $t("This is the key of {name}.", { name: k.name }));
-  save($("keySave"), text, "text/plain", (fileName(k.name) || "my") + "-campfires-key.txt"); $("keyMore").hidden = !pass;
+  now.byPass = !!pass && passkey.last.here; $("lent").hidden = true; $("keys").open = false; now.fresh = passkey.unsaved(text) ? "save" : ""; if (now.fresh) words = `${words || $t("This is the key of {name}.", { name: k.name })} ${SAFE}`; say("keySaid", words || $t("This is the key of {name}.", { name: k.name }));
+  save($("keySave"), text, "text/plain", (fileName(k.name) || "my") + "-campfires-key.txt"); $("keyMore").hidden = !pass && !now.fresh;
 }
-const SAFE = $t("Save a key file too, and keep it somewhere private: it opens your key if you ever lose the passkey.");
+const SAFE = $t("Now save your key file, and keep it somewhere private: if you lose your passkeys, it is your only way back to your stories.");
+$("keySave").addEventListener("click", () => { if (now.fresh !== "save") return; passkey.unsaved(now.key, false); now.fresh = "second"; $("skipSecond").textContent = $t("Skip this"); say("keySaid", $t("This is the key of {name}.", { name: now.who })); ready(); });
+$("skipSecond").addEventListener("click", () => { now.fresh = ""; $("lent").hidden = true; ready(); $($("stepStory").hidden ? "stepInfo" : "stepStory").scrollIntoView({ block: "center" }); });
 const ADDED = (name) => $t("This device's passkey opens the key of {name} from now on.", { name });
 // a new key has the author's name in it. Without one, the page says so and goes to the field
 function named() {
@@ -238,7 +242,7 @@ $("who").addEventListener("input", changed);
 // somebody else at this browser, or the author's other key
 $("other").addEventListener("click", () => { forget(); say("keySaid", ""); changed(); (passkey.can ? $("passUse") : $("key")).focus(); });
 function forget() {
-  const had = !!target(); now.key = now.who = ""; now.byPass = now.edit = false; now.mine = []; now.auto = last = ""; $("which").hidden = true; for (const r of document.querySelectorAll("[name=which]")) r.closest(".mine").remove();
+  const had = !!target(); now.key = now.who = now.fresh = ""; now.byPass = now.edit = false; now.mine = []; now.auto = last = ""; $("which").hidden = true; for (const r of document.querySelectorAll("[name=which]")) r.closest(".mine").remove();
   $("author").value = (now.known.author || "").slice(0, 40); typed.delete("author"); if (had) { typed.clear(); fillKnown(); setIcon(); } $("keyMore").hidden = true; say("hasApp", "");
 }
 // the author's stories. If they don't come, the key is put away: the same button is there for one more go, and no update goes out as a new story
@@ -246,14 +250,14 @@ const listed = () => mine().catch((e) => { forget(); throw e; });
 press("passUse", async () => { const text = await passkey.use(AT); await opened(text, "", true); await listed(); });
 press("passNew", async () => {
   if (now.key) { const k = apkbuild.readKey(now.key); await passkey.make(AT, k.name, now.key); await opened(now.key, $("keyMore").hidden ? $t("Your passkey opens the key of {name} from now on, and the key file still does. Keep that somewhere private.", { name: k.name }) : ADDED(k.name), true); return; }
-  const name = named(); if (name) await opened(await passkey.make(AT, name, () => apkbuild.makeKey(name)), `${$t("Your passkey is made, and your key is locked with it.")} ${SAFE}`, true);
+  const name = named(); if (name) await opened(await passkey.make(AT, name, () => apkbuild.makeKey(name)), $t("Your passkey is made, and your key is locked with it."), true);
 });
 /* the author's other devices */
 let lentUntil = 0;
 press("lend", async () => {
   $("lent").hidden = true; // (a new link ends the one before)
   const link = `${HOME}publish/#device=${await passkey.lend(AT, now.key)}`, code = qr.draw(link, $t("QR code of the link"));
-  $("lentLink").textContent = link.replace(/^https?:\/\//, ""); $("lentLink").href = link; $("lentCode").replaceChildren(...(code ? [code] : [])); $("lentCopy").textContent = $t("Copy the link"); $("lent").hidden = false; $("lent").scrollIntoView({ block: "nearest" });
+  $("lentLink").textContent = link.replace(/^https?:\/\//, ""); $("lentLink").href = link; $("lentCode").replaceChildren(...(code ? [code] : [])); $("lentCopy").textContent = $t("Copy the link"); $("lent").hidden = false; $("skipSecond").textContent = $t("Go on"); $("lent").scrollIntoView({ block: "nearest" });
   clearTimeout(lentUntil); lentUntil = setTimeout(() => { $("lent").hidden = true; }, 6e5);
 });
 copies($("lentCopy"), $("lentLink"));
@@ -299,7 +303,7 @@ $("pass").hidden = !passkey.can; $("noPass").hidden = passkey.can;
 $("key").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
-    const text = await f.text(); apkbuild.readKey(text); await opened(text); await listed();
+    const text = await f.text(); apkbuild.readKey(text); passkey.unsaved(text, false); await opened(text); await listed();
   } catch (x) { say("keySaid", x.message, [], true); }
   changed();
 });

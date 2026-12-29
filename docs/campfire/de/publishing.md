@@ -42,8 +42,10 @@ oder Displaysperre, auf allen Geräten, die deine Passkeys teilen (etwa über iC
 dein Google-Konto). Die Bibliothek bewahrt den Schlüssel verschlossen auf und kann ihn
 nicht öffnen. Eine Schlüsseldatei ist derselbe Schlüssel als Datei: Bewahre sie an einem
 sicheren, privaten Ort auf. Du hast schon eine Schlüsseldatei? Wähle sie aus und klick auf
-*Passkey erstellen*: Ab dann öffnet er den Schlüssel. Eine gespeicherte Schlüsseldatei
-hilft weiterhin, falls du den Passkey je verlierst.
+*Passkey erstellen*: Ab dann öffnet er den Schlüssel. Zu einem neuen Schlüssel speicherst
+du gleich die Datei: Wenn du deine Passkeys verlierst, kommst du nur damit wieder an deine
+Geschichten. Danach bietet die Seite an, ein zweites Gerät hinzuzufügen; das lässt sich
+überspringen.
 
 Dein anderes Gerät teilt deine Passkeys nicht, etwa ein iPad und ein Android-Handy? Öffne
 den Schlüssel auf dem ersten und klick auf *Weiteres Gerät hinzufügen*: Es erscheinen ein

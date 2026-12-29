@@ -37,8 +37,9 @@ for it. With a passkey you open it by fingerprint, face or screen lock, on every
 device that shares your passkeys (through iCloud or your Google account, say).
 The library keeps the key locked, and can't open it. A key file is the same key
 as a file: keep it safe and private. Have you a key file already? Choose it, and
-press *Make a passkey*: that opens it from then on. A saved key file still helps if you
-ever lose the passkey.
+press *Make a passkey*: that opens it from then on. When your key is made, the page has
+you save its file: if you lose your passkeys, only that brings you back to your stories.
+It then offers to add a second device. That part is optional.
 
 Your other device doesn't share your passkeys, as with an iPad and an Android phone?
 Open your key on the first and press *Add another device*: a QR code and a link appear,
