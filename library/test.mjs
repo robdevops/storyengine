@@ -76,7 +76,7 @@ test("a key of 2048 bits, as the first ones were, still works", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const old = (bits) => alice.text.replace(/-----BEGIN PRIVATE KEY-----[^]*?-----END PRIVATE KEY-----\n/, () => generateKeyPairSync("rsa", { modulusLength: bits }).privateKey.export({ type: "pkcs8", format: "pem" }));
   assert.equal(alice.spki.length, 422);
-  const k = await someone(old(2048)), id = "1a".repeat(32); await library.call(AT, "author", k, { do: "lock", id, box: BOX, synced: true, author: "Carol" }); PASS.set(k, id); t.after(() => PASS.delete(k));
+  const k = await someone(old(2048)), id = "1a".repeat(32); await library.call(AT, "author", k, { do: "lock", id, box: BOX, synced: true }); PASS.set(k, id); await library.call(AT, "author", k, { do: "profile", name: "Carol" }); t.after(() => PASS.delete(k));
   assert.match((await library.publish(AT, k, story())).id, /^the-gate$/);
   await assert.rejects(library.publish(AT, await someone(old(1024)), story()), says(/a key made here/));
 });
@@ -458,6 +458,8 @@ test("a key locked by passkeys, and nothing changes without one", async (t) => {
   // one on a single device isn't enough to publish; one that is synced is, while that lasts
   await assert.rejects(publish(id), says(/Add a second device first/)); await ask(id, { synced: "yes" }); assert.deepEqual(await mine(id), [1, false]); await ask(id, { synced: true }); assert.deepEqual(await mine(id), [1, true]); await ask(id); assert.deepEqual(await mine(id), [1, true]);
   const { id: at } = await publish(id); assert.equal(at, "the-gate"); await ask(id, { synced: false }); assert.deepEqual(await mine(id), [1, false]); await assert.rejects(publish(id), says(/Add a second device first/)); assert.equal((await call(alice, { do: "mine", by: id })).stories.length, 1);
+  // so is one alone, for who says that they go on with it
+  await lock(bob, his); await assert.rejects(library.publish(AT, bob, story()), says(/logged out/)); await call(bob, { do: "alone", by: his }); const { lone, safe } = await call(bob, { do: "me", by: his }); assert.deepEqual([lone, safe], [true, true]); assert.deepEqual(await mine(id), [1, false]);
   // and two are
   await lock(alice, second, { by: id }); assert.deepEqual(await mine(second), [2, true]); assert.equal((await library.publish(AT, alice, { ...story({ words: "Two." }), id: at })).id, at);
   // the last one stays, also when two go at the same moment
@@ -505,7 +507,7 @@ test("a key has one name, on all its stories, and no other key has it", async (t
   const one = await put(alice, "The gate"), gone = await put(alice, "Snowed in"), other = await put(alice, "The door"), his = await put(bob, "The hatch"), by = async (x) => (await L.row(x.id)).author; await put(alice, "The gate", one.id); await call(alice, { do: "delete", id: gone.id });
   assert.deepEqual([await by(one), await by(other)], ["Alice", "Alice"]); // (what a page says doesn't count)
   await L.db.prepare("UPDATE stories SET listed = 1 WHERE id = ?").bind(one.id).run(); const was = await L.row(one.id), older = async (x) => (await call(alice, { do: "versions", id: x.id })).versions, n = (await older(one)).length; assert.ok(n);
-  assert.deepEqual(await be(alice, " Carol  K. "), { passkeys: 1, safe: true, name: "Carol K.", at: "carol-k", links: null, support: null });
+  assert.deepEqual(await be(alice, " Carol  K. "), { passkeys: 1, lone: false, safe: true, name: "Carol K.", at: "carol-k", links: null, support: null });
   assert.deepEqual([await by(one), await by(other), await by(his), await by(gone)], ["Carol K.", "Carol K.", "Bob", ""]); const now_ = await L.row(one.id); assert.deepEqual([now_.changed, now_.listed], [was.changed, 2]); // (the owner looks at it once more)
   assert.equal((await older(one)).length, n); assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM versions WHERE author = 'Alice'").first()).n, 0);
   await call(alice, { do: "restore", id: gone.id, until: (await older(gone))[0].until }); assert.equal(await by(gone), "Carol K.");
@@ -529,12 +531,15 @@ test("a key has one name, on all its stories, and no other key has it", async (t
 
 test("a new author's name, and how their page and stories show them", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose()); const carol = await someone(await apkbuild.makeKey("Carol")), id = "0d".repeat(32); PASS.set(carol, id); t.after(() => PASS.delete(carol));
-  const call = (m, who = carol) => library.call(AT, "author", who, m), join = (author, more) => call({ do: "lock", id, box: BOX, synced: true, by: undefined, author, ...more });
-  await assert.rejects(join("alice"), says(/has this name already/)); for (const x of ["\u0410lice", "Bob Al\u0456ce", "Alic\u03b5"]) await assert.rejects(join(x), says(/mix alphabets/), x); await assert.rejects(join(" "), says(/a letter or a number/)); assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM boxes").first()).n, 2);
-  await join(undefined); await assert.rejects(library.publish(AT, carol, story()), says(/Choose your name first/)); await join("Carol"); await join("Eve"); assert.deepEqual(await call({ do: "me" }), { passkeys: 1, safe: true, name: "Carol", at: "carol", links: null, support: null }); // (sent once more it isn't a way to change it)
+  const call = (m, who = carol) => library.call(AT, "author", who, m);
+  // first a passkey, then the name
+  const be = (name) => call({ do: "profile", name }), me_ = { passkeys: 1, lone: false, safe: true, name: "Carol", at: "carol", links: null, support: null }; await assert.rejects(be("Carol"), says(/logged out/));
+  await call({ do: "lock", id, box: BOX, synced: true, by: undefined }); assert.deepEqual(await call({ do: "me" }), { ...me_, name: "", at: "" }); await assert.rejects(library.publish(AT, carol, story()), says(/Choose your name first/));
+  await assert.rejects(be("alice"), says(/has this name already/)); for (const x of ["\u0410lice", "Bob Al\u0456ce", "Alic\u03b5"]) await assert.rejects(be(x), says(/mix alphabets/), x); await assert.rejects(be(" "), says(/a letter or a number/)); assert.deepEqual(await be("Carol"), me_);
   const site = { label: " My <b>site", to: "carol.example" }, coin = { label: "Coin", to: "abc" }, all = { do: "profile", name: "Carol", links: [site, { label: "", to: "" }], support: [coin] };
   const me = await call(all); assert.deepEqual([JSON.parse(me.links), JSON.parse(me.support)], [[{ label: "My <b>site", to: "https://carol.example/" }], coin]);
   for (const [links, re] of [[[{ to: "http://a.example/" }], /https/], [[{ to: "javascript:alert(1)" }], /https/], [[{ label: "a" }], /https/], [[{ to: "https://a@b.example/" }], /https/], [Array(11).fill(site), /damaged/]]) await assert.rejects(call({ ...all, links }), says(re));
+  assert.deepEqual(await be("Carol"), me); // (a name alone leaves them)
   const { id: at } = await library.publish(AT, carol, story()), page = async () => (await L.go(`${AT}/${at}/`)).text(), by = async () => (await (await L.go(`${AT}/api/stories?by=carol`)).json()).author;
   assert.deepEqual(await by(), { name: "Carol", at: "carol", links: me.links, support: me.support });
   // her donations are on every story that has none of its own

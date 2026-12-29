@@ -31,34 +31,35 @@ get the app there as well.
 ### Your account
 
 If you aren't logged in, a small window asks you to sign up first, and your story stays
-where it is. Type your name or an alias, which everyone sees, and make a passkey: that
-is your fingerprint, face or screen lock. There is no email and no password. This needs
-a recent system and browser. You stay logged in until you press *Log out* in the menu at
-the top right of every page, where *Log in* brings you back.
+where it is. Make a passkey, that is your fingerprint, face or screen lock, then type
+your name or an alias, which everyone sees. There is no email and no password. This
+needs a recent system and browser. You stay logged in until you press *Log out* in the
+menu at the top right of every page, where *Log in* brings you back.
 
 No two authors share a name. To change yours, open *Settings* in that menu: the new name
 goes on all your stories, and links to your page under the old one still work. *Settings*
 also has room for links, to your website say, and for donations.
 
-*Profile* in the menu opens your page, `campfires.ink/by/your-name`,
-a link to send to anyone. Others see your name, your links and your stories. Only you see the stories that
+*Profile* in the menu opens your page, `campfires.ink/by/your-name`, a link to send to
+anyone. Others see your name, your links and your stories. Only you see the stories that
 are unlisted, and the buttons to edit, update or delete each one.
 
 An account can only be opened with its passkeys. A passkey works on every device that
 shares it (through iCloud or your Google account, say). Before you publish for the first
 time, the page wants two passkeys, or one that is shared like that, so that one lost
-device doesn't shut you out. If you lose them all, your stories stay online, but you
-can't change or remove them any more. So add each device you have.
+device doesn't shut you out. Going on without it is your choice. If you lose them all, your
+stories stay online, but you can't change or remove them any more. So add each device
+you have.
 
 Your other device doesn't share your passkeys, as with an iPad and an Android phone?
-Press *Add another device* in the settings of the first: a QR code and a link
-appear, which work once, for 10 minutes. Open either on the other device, and it makes a
-passkey of its own. A computer has no need to scan: press *Log in* and *Use my passkey*
-on it, and its browser shows a code for your phone to scan, with Bluetooth on for both.
-Or copy the link and send it to yourself. Whoever opens it can change
-your stories, so keep it to devices of yours. The settings list all your passkeys, with a
-button to remove each, say of a device that you lost: from then on that one changes
-nothing. Any passkey of yours can remove the others, so keep your devices locked.
+Press *Add another device* in the settings of the first: a QR code and a link appear,
+which work once, for 10 minutes. Open either on the other device, and it makes a passkey
+of its own. A computer has no need to scan: press *Log in* and *Use my passkey* on it,
+and its browser shows a code for your phone to scan, with Bluetooth on for both. Or copy
+the link and send it to yourself. Whoever opens it can change your stories, so keep it
+to devices of yours. The settings list all your passkeys, with a button to remove each,
+say of a device that you lost: from then on that one changes nothing. Any passkey of
+yours can remove the others, so keep your devices locked.
 
 Behind your passkeys is your publishing key. The library keeps it locked, and can't open
 it. *Save my keys* in the settings gives it to you as a file, along with the keys of your

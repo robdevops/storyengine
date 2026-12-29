@@ -34,11 +34,11 @@ sie dort ebenfalls.
 ### Dein Konto
 
 Bist du nicht angemeldet, öffnet sich zuerst ein kleines Fenster zum Registrieren, und
-deine Geschichte bleibt, wo sie ist. Gib deinen Namen oder ein Pseudonym ein, das alle
-sehen, und erstell einen Passkey: Das ist dein Fingerabdruck, dein Gesicht oder deine
-Displaysperre. E-Mail und Passwort gibt es nicht. Dafür brauchst du ein aktuelles System
-und einen aktuellen Browser. Du bleibst angemeldet, bis du im Menü oben rechts auf jeder
-Seite auf *Abmelden* klickst. Mit *Anmelden* kommst du dort wieder hinein.
+deine Geschichte bleibt, wo sie ist. Erstell einen Passkey, also deinen Fingerabdruck,
+dein Gesicht oder deine Displaysperre, und gib dann deinen Namen oder ein Pseudonym ein,
+das alle sehen. E-Mail und Passwort gibt es nicht. Dafür brauchst du ein aktuelles
+System und einen aktuellen Browser. Du bleibst angemeldet, bis du im Menü oben rechts
+auf jeder Seite auf *Abmelden* klickst. Mit *Anmelden* kommst du dort wieder hinein.
 
 Jeden Namen gibt es nur einmal. Deinen änderst du in diesem Menü unter *Einstellungen*:
 Der neue steht dann bei allen deinen Geschichten, und Links zu deiner Seite unter dem
@@ -52,9 +52,9 @@ nicht gelisteten Geschichten und die Knöpfe zum Bearbeiten, Aktualisieren und L
 Dein Konto lässt sich nur mit seinen Passkeys öffnen. Ein Passkey funktioniert auf allen
 Geräten, die ihn teilen (etwa über iCloud oder dein Google-Konto). Bevor du zum ersten
 Mal veröffentlichst, verlangt die Seite zwei Passkeys oder einen, der so geteilt wird,
-damit dich ein verlorenes Gerät nicht aussperrt. Verlierst du alle, bleiben deine
-Geschichten online, lassen sich aber weder ändern noch löschen. Füg also jedes Gerät
-hinzu, das du hast.
+damit dich ein verlorenes Gerät nicht aussperrt. Auf eigenes Risiko geht es auch ohne.
+Verlierst du alle, bleiben deine Geschichten online, lassen sich aber weder ändern noch
+löschen. Füg also jedes Gerät hinzu, das du hast.
 
 Dein anderes Gerät teilt deine Passkeys nicht, etwa ein iPad und ein Android-Handy?
 Klick auf dem ersten in den Einstellungen auf *Weiteres Gerät hinzufügen*: Es erscheinen

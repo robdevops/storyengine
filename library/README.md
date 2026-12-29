@@ -55,7 +55,8 @@ wake-up: which story it is, and what comes, stay on the reader's device. This is
 ([`web/README.md`](../web/README.md#install-it)).
 
 An author's account is their publishing key: there is no email and no password. Their
-browser makes the key at the sign up, and every request is signed with it.
+browser makes the key at the sign up, with a passkey for it, and only then asks for their
+name. Every request is signed with the key.
 Keys are RSA of 3072 bits, made by the browser's own generator; the first ones,
 of 2048 bits, still work. The browser keeps the open key until the author logs out
 (`site/account.js`), in a form that a page can sign with. It asks for the passkey once
@@ -74,7 +75,8 @@ that isn't a passkey of that key. So an author can save the key as a file for
 other tools, and a copy of it does no harm here. To publish, a key needs two
 passkeys, or one that its maker keeps in step between devices (`boxes.synced`,
 which the browser says of it: there is no proof of that, but somebody who
-fakes it harms only themselves). The last passkey can't be removed. Any passkey can remove
+fakes it harms only themselves), or its author's word that they go on without
+(`keys.alone`). The last passkey can't be removed. Any passkey can remove
 the others or replace the key. An author who has lost all of them can't be let
 in again: their stories stay, and the owner can take them down.
 

@@ -8,11 +8,8 @@
  "Publish": "Publier",
  "Stories": "Histoires",
  "Get started": "Débuter",
- "Syntax": "Syntaxe",
  "Share": "Partager",
  "Docs": "Guides",
- "Build": "Compiler",
- "GitHub": "GitHub",
  "Write stories told in chat messages": "Écrivez des histoires racontées par messages",
  "You write plain text. campfire engine plays it as a chat, with choices, pictures, sounds and waits that take real time.": "Vous écrivez du texte simple. campfire engine en fait une discussion, avec des choix, des images, des sons et des attentes en temps réel.",
  "Publish it here and send the link: anyone can play it, on any phone or computer.": "Publiez votre histoire ici et envoyez le lien : tout le monde peut la lire, sur n’importe quel téléphone ou ordinateur.",
@@ -1001,7 +998,6 @@
  "Shown on your page, and with every story that has none of its own. The money never passes through campfires.": "Affichés sur votre page et avec chaque histoire qui n’a pas les siens. L’argent ne passe jamais par campfires.",
  "Your devices": "Vos appareils",
  "Each passkey here opens your account. Remove the one of a device that you lost.": "Chaque clé d’accès de cette liste ouvre votre compte. Supprimez celle d’un appareil que vous avez perdu.",
- "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device before you publish.": "Votre clé d’accès n’est que sur un seul appareil, et sans elle vous ne pourriez plus jamais modifier vos histoires. Ajoutez un second appareil avant de publier.",
  "Get the files": "Obtenir les fichiers",
  "Type a name first.": "Saisissez d’abord un nom.",
  "Saved.": "Enregistré.",
@@ -1050,5 +1046,8 @@
  "Add a second device first, in your settings. Your only passkey is on one device, and without it you could never change your stories again.": "Ajoutez d’abord un second appareil, dans vos réglages. Votre seule clé d’accès n’est que sur un appareil, et sans elle vous ne pourriez plus jamais modifier vos histoires.",
  "A name needs a letter or a number. It can be made up.": "Un nom doit contenir une lettre ou un chiffre. Un nom inventé convient.",
  "A word of a name can't mix alphabets: some of their letters look the same.": "Un mot du nom ne peut pas mélanger des alphabets : certaines de leurs lettres se ressemblent.",
- "You have changed your name {n} times. Take one of those you had before.": "Vous avez déjà changé de nom {n} fois. Reprenez l’un de ceux que vous aviez."
+ "You have changed your name {n} times. Take one of those you had before.": "Vous avez déjà changé de nom {n} fois. Reprenez l’un de ceux que vous aviez.",
+ "I accept the risks, proceed without it": "J’accepte les risques, continuer sans",
+ "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device.": "Votre clé d’accès n’est que sur un seul appareil, et sans elle vous ne pourriez plus jamais modifier vos histoires. Ajoutez un second appareil.",
+ "Choose your name": "Choisissez votre nom"
 }

@@ -8,11 +8,8 @@
  "Publish": "게시",
  "Stories": "이야기",
  "Get started": "시작하기",
- "Syntax": "문법",
  "Share": "공유",
  "Docs": "문서",
- "Build": "빌드",
- "GitHub": "GitHub",
  "Write stories told in chat messages": "채팅으로 쓰는 이야기",
  "You write plain text. campfire engine plays it as a chat, with choices, pictures, sounds and waits that take real time.": "텍스트로 쓰면 campfire engine이 채팅으로 보여 줘요. 선택지, 사진, 소리도 넣고 실제 시간만큼 기다리게 할 수도 있어요.",
  "Publish it here and send the link: anyone can play it, on any phone or computer.": "여기에 게시하고 링크를 보내세요. 휴대폰이든 컴퓨터든 누구나 읽을 수 있어요.",
@@ -1001,7 +998,6 @@
  "Shown on your page, and with every story that has none of its own. The money never passes through campfires.": "내 페이지와, 따로 정한 것이 없는 이야기에 나와요. 돈은 campfires를 거치지 않아요.",
  "Your devices": "내 기기",
  "Each passkey here opens your account. Remove the one of a device that you lost.": "여기 있는 패스키는 모두 내 계정을 열 수 있어요. 잃어버린 기기의 패스키는 삭제하세요.",
- "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device before you publish.": "패스키가 기기 한 대에만 있어서, 잃어버리면 이야기를 다시는 바꿀 수 없어요. 게시하기 전에 두 번째 기기를 추가하세요.",
  "Get the files": "파일 받기",
  "Type a name first.": "먼저 이름을 입력하세요.",
  "Saved.": "저장했어요.",
@@ -1050,5 +1046,8 @@
  "Add a second device first, in your settings. Your only passkey is on one device, and without it you could never change your stories again.": "먼저 설정에서 두 번째 기기를 추가하세요. 하나뿐인 패스키가 기기 한 대에만 있어서, 잃어버리면 이야기를 다시는 바꿀 수 없어요.",
  "A name needs a letter or a number. It can be made up.": "이름에는 글자나 숫자가 있어야 해요. 지어낸 이름도 괜찮아요.",
  "A word of a name can't mix alphabets: some of their letters look the same.": "이름의 한 단어에 서로 다른 알파벳을 섞을 수 없어요. 똑같아 보이는 글자가 있기 때문이에요.",
- "You have changed your name {n} times. Take one of those you had before.": "이름을 이미 {n}번 바꿨어요. 예전에 쓰던 이름 중에서 고르세요."
+ "You have changed your name {n} times. Take one of those you had before.": "이름을 이미 {n}번 바꿨어요. 예전에 쓰던 이름 중에서 고르세요.",
+ "I accept the risks, proceed without it": "위험을 이해했어요. 추가하지 않고 계속하기",
+ "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device.": "패스키가 기기 한 대에만 있어서, 잃어버리면 이야기를 다시는 바꿀 수 없어요. 두 번째 기기를 추가하세요.",
+ "Choose your name": "이름 정하기"
 }

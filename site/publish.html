@@ -34,7 +34,8 @@
 <div class="btns"><button type="button" id="enter">Sign up or log in</button></div></div>
 <div class="done" id="alone" style="margin:0 0 36px" hidden><div><h2 style="font-size:26px">First, add a second device</h2>
 <p class="soft">Your passkey is on one device alone, and without it you could never change your stories again. A passkey that iCloud or your Google account keeps for you is enough by itself.</p></div>
-<div class="btns"><button type="button" id="lend">Add another device</button></div></div>
+<div class="btns"><button type="button" id="lend">Add another device</button></div>
+<p><button type="button" class="words" id="risk">I accept the risks, proceed without it</button></p></div>
 <div class="said" id="accountSaid" role="status"></div>
 <p id="retry" style="margin:10px 0 30px" hidden><button type="button" class="plain">Load my stories</button></p>
 <p id="anew" style="margin:0 0 30px" hidden><button type="button" class="words">Publish a new story instead</button></p>
@@ -129,7 +130,7 @@ function ready() {
   library.grown($); const { me } = account, up = now.update, alone = !!me && now.safe === false, twin = up || !now.story ? [] : now.mine.filter((x) => x.title === $("title").value.trim());
   const l = [["title", $t("the title")], ["genre", $t("the main genre")]].filter(([id]) => !$(id).value.trim()).map((x) => x[1]), info = l.length ? $t("First fill in {fields}, under Info.", { fields: new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG).format(l) }) : "";
   const who = !me ? $t("First sign up or log in.") : alone ? $t("First add a second device.") : ""; step("stepStory", "storyFirst", who); step("stepInfo", "infoFirst", who); step("stepOut", "outFirst", who || info);
-  $("outside").hidden = !!me; $("alone").hidden = !alone; $("lend").disabled = now.busy; $("same").hidden = twin.length !== 1; if (twin.length === 1) $("sameSaid").textContent = $t("You have published a story called {title} already.", { title: twin[0].title });
+  $("outside").hidden = !!me; $("alone").hidden = !alone; $("lend").disabled = $("risk").disabled = now.busy; $("same").hidden = twin.length !== 1; if (twin.length === 1) $("sameSaid").textContent = $t("You have published a story called {title} already.", { title: twin[0].title });
   $("anew").hidden = !now.auto; $("top").textContent = up ? $t("Update {title}", { title: up.title }) : $t("Publish your story"); $("last").textContent = $("publish").textContent = up ? $t("Publish the update") : $t("Publish");
   $("publish").disabled = now.busy || !me || now.safe !== true || !$("title").value.trim() || !$("genre").value || !now.story || !$("own").checked || !$("rules").checked;
 }
@@ -174,6 +175,7 @@ function appNote() {
 }
 $("enter").addEventListener("click", () => account.need()); $("sameGo").addEventListener("click", () => { const s = now.mine.find((x) => x.title === $("title").value.trim()); if (s) { now.auto = now.known.title; become(s); } $("top").scrollIntoView({ block: "nearest" }); });
 $("lend").addEventListener("click", async () => { await account.device(); await listed(); });
+$("risk").addEventListener("click", async () => { try { await library.call(AT, "author", account.me, { do: "alone" }); await listed(); } catch (e) { say("accountSaid", e.message, [], true); } });
 addEventListener("focus", () => { if (account.me && now.safe !== true && !now.busy && !document.querySelector("dialog[open]")) listed(); }); // (it was perhaps added in the settings)
 
 library.fillGenres($("genre")); library.tagHelp($); library.giftHelp($);

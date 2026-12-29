@@ -76,6 +76,10 @@
 <p class="soft" id="webWait">Save the key file first.</p>
 <p><button type="button" class="btn" id="webOpen" aria-expanded="false" aria-controls="webForm">Publish it too</button></p>
 <div id="webForm" hidden>
+<div class="done" id="alone" style="margin:0 0 30px" hidden><div><h2 style="font-size:26px">First, add a second device</h2>
+<p class="soft">Your passkey is on one device alone, and without it you could never change your stories again. A passkey that iCloud or your Google account keeps for you is enough by itself.</p></div>
+<div class="btns"><button type="button" id="lend">Add another device</button></div>
+<p><button type="button" class="words" id="risk">I accept the risks, proceed without it</button></p></div>
 <label class="field" for="which" id="whichRow" hidden>What are you publishing?<select id="which"></select></label>
 <label class="field" for="title">Title</label>
 <input type="text" id="title" maxlength="80" autocomplete="off">
@@ -129,6 +133,7 @@
 <script src="../oneskin.js"></script>
 <!-- library --><script src="../library.js"></script>
 <script src="../passkey.js"></script>
+<script src="../qr.js"></script>
 <script src="../account.js" data-at="LIBRARY"></script>
 <!-- /library --><script src="../shelf.js"></script>
 <script src="../story.js"></script>
@@ -255,14 +260,15 @@ fromEditor(setStory, async (rec) => {
   const { AT } = account, web = { app: null, told: [], listed: "", mine: [], out: {}, busy: false }; // listed: the passkey of the author whose stories are in the list, as only then an update is known for one; out: app id → the story it was published as on this page
   const readyWeb = () => {
     library.grown($);
-    $("publish").disabled = web.busy || !account.me || web.listed !== account.me.by || !["title", "genre"].every((id) => $(id).value.trim()) || !$("own").checked || !$("rules").checked;
+    $("alone").hidden = !account.me || web.listed !== account.me.by || web.safe; $("lend").disabled = $("risk").disabled = web.busy;
+    $("publish").disabled = web.busy || !account.me || !web.safe || web.listed !== account.me.by || !["title", "genre"].every((id) => $(id).value.trim()) || !$("own").checked || !$("rules").checked;
     $("publish").textContent = $("which").value ? $t("Publish the update") : $t("Publish"); $("which").disabled = web.busy;
   };
   // the stories of this key: the one with this app is what is published again
   async function mine() {
     const had = $("which").value, { me } = account, { app } = web, x = await library.call(AT, "author", me, { do: "mine" }), { stories } = x; if (me.by !== account.me?.by || app !== web.app) return; await account.know(me, x);
     const last = web.out[web.app.app.id], pick = stories.find((s) => s.id === last) || stories.find((s) => s.app === web.app.app.id) || stories.find((s) => s.title === $("title").value.trim());
-    web.listed = me.by; web.mine = stories; $("which").replaceChildren(new Option($t("A new story"), ""), ...stories.map((s) => new Option($t("An update of {title}", { title: s.title }), s.id))); $("whichRow").hidden = !stories.length;
+    web.listed = me.by; web.safe = x.safe; web.mine = stories; $("which").replaceChildren(new Option($t("A new story"), ""), ...stories.map((s) => new Option($t("An update of {title}", { title: s.title }), s.id))); $("whichRow").hidden = !stories.length;
     $("which").value = pick ? pick.id : ""; if (had && !pick) { library.listed($); library.setGifts($, null); } fill(); // (they were the other story's)
   }
   function fill() {
@@ -270,6 +276,8 @@ fromEditor(setStory, async (rec) => {
     say("webSaid", s && shelved && shelved.web === s.id && shelf.behind(shelved, s) ? $t("The library has a newer version of this story than the one in this app, and this update would replace it. Open it in the editor from your page to get the newer one.") : "", [], true);
   }
   const list = async () => { say("webSaid", ""); $("retry").hidden = true; try { await mine(); } catch (e) { say("webSaid", e.message, [], true); $("retry").hidden = !account.me; } readyWeb(); };
+  $("lend").addEventListener("click", async () => { await account.device(); await list(); });
+  $("risk").addEventListener("click", async () => { try { await library.call(AT, "author", account.me, { do: "alone" }); await list(); } catch (e) { say("webSaid", e.message, [], true); } });
   account.on((me) => { if (!me) { web.listed = ""; web.mine = []; if (!$("webForm").hidden) { $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); } } readyWeb(); });
   window.webFor = async (made, title, told) => {
     const same = web.app && web.app.app.id === made.app.id;

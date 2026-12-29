@@ -270,7 +270,7 @@ async function edit(env, m, more, key, s) {
 
 // A key has one name, shown on all its stories, and no other key can have it, nor one that this one had before: links to the page
 // of that name lead to the new one. A change goes to the older versions and an update on its way too. It makes no new version,
-// so "changed" stays; the owner looks at it as at an edit. (own: as statements for a key that has a passkey, see lock)
+// so "changed" stays; the owner looks at it as at an edit. (own: only for a key that has a passkey)
 const own = (env, key, mark) => env.DB.prepare("INSERT INTO names (name, key, made) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM names WHERE key = ?2) < ?4 AND EXISTS (SELECT 1 FROM boxes WHERE key = ?2 AND app = 0) ON CONFLICT DO NOTHING").bind(mark, key, Date.now(), NAMES);
 const HAVE = "EXISTS (SELECT 1 FROM names n WHERE n.name = ?3 AND n.key = ?1)", OTHERS = $n("Someone else has this name already. Choose a different one.");
 function named(x) {
@@ -279,7 +279,7 @@ function named(x) {
   return TAKEN.includes(mark) ? refuse(409, OTHERS) : { name, mark };
 }
 async function profile(env, m, key) {
-  const known = await keyRow(env, key), { name, mark } = known.name && m.name === known.name ? { name: known.name, mark: markOf(known.name) } : named(m.name), links = linksOf(m.links), support = supportOf(m.support); if (known.blocked) refuse(403, "This key can't publish here any more.");
+  const known = await keyRow(env, key), { name, mark } = known.name && m.name === known.name ? { name: known.name, mark: markOf(known.name) } : named(m.name), links = m.links === undefined ? known.links ?? null : linksOf(m.links), support = m.support === undefined ? known.support ?? null : supportOf(m.support); if (known.blocked) refuse(403, "This key can't publish here any more.");
   const run = (sql, ...with_) => env.DB.prepare(sql).bind(key, name, mark, ...with_), all = `id IN (SELECT id FROM stories WHERE key = ?1) AND author <> ?2 AND ${HAVE}`;
   const r = await env.DB.batch([own(env, key, mark),
     run(`INSERT INTO keys (key, name, links, support) SELECT ?1, ?2, ?4, ?5 WHERE ${HAVE} ON CONFLICT (key) DO UPDATE SET (name, links, support) = (?2, ?4, ?5) WHERE blocked = 0`, links, support),
@@ -386,6 +386,7 @@ async function author(req, env) {
   if (m.do === "passkeys") return { passkeys: await each((await env.DB.prepare("SELECT id, name, made, synced FROM boxes WHERE key = ? AND app = 0 ORDER BY made").bind(key).all()).results, async (p) => ({ ...p, id: await mark(p.id) })) };
   if (m.do === "drop") return drop(env, m, key);
   if (m.do === "profile") return profile(env, m, key);
+  if (m.do === "alone") { await env.DB.prepare("INSERT INTO keys (key, alone) VALUES (?, 1) ON CONFLICT (key) DO UPDATE SET alone = 1").bind(key).run(); return {}; }
   if (m.do === "lend") return lend(req, env, m, key);
   const past = ["versions", "restore", "clear"].includes(m.do); if (!past && !["edit", "delete"].includes(m.do)) refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
@@ -605,15 +606,13 @@ export class Bell {
 // kept beside it, locked by the author's own key, which alone can ask for them (author).
 const HAS = $n("This key has {n} passkey already. Use it, or remove it first.|This key has {n} passkeys already. Use one of them, or remove one first.");
 const boxed = (box, most) => typeof box === "string" && box.length <= most && /^[\w+/=]{16}\.[\w+/=]+$/.test(box);
-// by: the passkey that allows it (vouched). With the first one of a new key comes the name its author chose (m.author)
+// by: the passkey that allows it (vouched)
 async function lock(env, m, key, by) {
   if (!/^[0-9a-f]{64}$/.test(m.id) || !boxed(m.box, m.app === true ? 1e4 : 2e4) || m.name && !boxed(m.name, 400)) refuse(400, "This request is damaged.");
   const app = m.app === true ? 1 : 0, most = app ? APPS : PASSKEYS;
-  const them = m.author == null || app ? null : named(m.author); if (them && await owned(env, them.mark, key)) refuse(409, OTHERS);
   await count(env, "all", "lock", 2 * EVERYONE);
   // (whether it is still allowed is asked as the new one goes in, too: by can be removed meanwhile, or a first one added)
-  const [r] = await env.DB.batch([env.DB.prepare("INSERT INTO boxes (id, key, box, made, app, name, synced) SELECT ?1, ?2, ?3, ?4, ?6, ?7, ?9 WHERE (EXISTS (SELECT 1 FROM boxes WHERE id = ?8 AND key = ?2 AND app = 0) OR ?8 = ?1 AND NOT EXISTS (SELECT 1 FROM boxes WHERE key = ?2 AND app = 0)) AND (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = ?6 AND id <> ?1) < ?5 ON CONFLICT (id) DO UPDATE SET box = ?3, made = CASE app WHEN 1 THEN ?4 ELSE made END, name = ?7, synced = ?9 WHERE key = ?2 AND app = ?6").bind(m.id, key, m.box, Date.now(), most, app, m.name || "", by, !app && m.synced === true ? 1 : 0),
-    ...(them ? [own(env, key, them.mark), env.DB.prepare(`INSERT INTO keys (key, name) SELECT ?1, ?2 WHERE ${HAVE} ON CONFLICT (key) DO UPDATE SET name = ?2 WHERE name = ''`).bind(key, them.name, them.mark)] : [])]); // (taken at this very moment: they choose a different one in their settings)
+  const r = await env.DB.prepare("INSERT INTO boxes (id, key, box, made, app, name, synced) SELECT ?1, ?2, ?3, ?4, ?6, ?7, ?9 WHERE (EXISTS (SELECT 1 FROM boxes WHERE id = ?8 AND key = ?2 AND app = 0) OR ?8 = ?1 AND NOT EXISTS (SELECT 1 FROM boxes WHERE key = ?2 AND app = 0)) AND (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = ?6 AND id <> ?1) < ?5 ON CONFLICT (id) DO UPDATE SET box = ?3, made = CASE app WHEN 1 THEN ?4 ELSE made END, name = ?7, synced = ?9 WHERE key = ?2 AND app = ?6").bind(m.id, key, m.box, Date.now(), most, app, m.name || "", by, !app && m.synced === true ? 1 : 0).run();
   if (!r.meta.changes) refuse(409, app ? $n("The key of {n} app is kept already. Keep this one as a file.|The keys of {n} apps are kept already. Keep this one as a file.") : HAS, { n: most });
   return {};
 }
@@ -623,8 +622,9 @@ const mark = (id) => sha(enc.encode(id)), each = (l, f) => Promise.all(l.map(f))
 const OTHER = $n("You are logged out: this device was removed from your account."), OLD = $n("Load the page again: it is an older one."); // (from when the key was enough)
 const others = (env, key) => { if (key === env.ADMIN_KEY) refuse(403, "This is the owner's key, which only opens the owner's page. Use a different key."); };
 const holds = async (env, key, m) => { others(env, key); if (typeof m.by !== "string") refuse(400, OLD); if (!await env.DB.prepare("SELECT 1 FROM boxes WHERE id = ? AND key = ? AND app = 0").bind(m.by, key).first()) refuse(401, OTHER); }; // (401: the page logs out)
-// how many passkeys open a key, and whether its author has a way back when a device is lost: a second one, or one that is synced
-const ways = async (env, key) => { const { n, synced } = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(synced) AS synced FROM boxes WHERE key = ? AND app = 0").bind(key).first(); return { passkeys: n, safe: n > 1 || synced === 1 }; };
+// how many passkeys open a key, and whether its author has a way back when a device is lost: a second one, or one that is synced (lone: neither).
+// safe: they can publish, as they have one or said that they go on without it (alone)
+const ways = async (env, key) => { const { n, synced, alone } = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(synced) AS synced, (SELECT alone FROM keys WHERE key = ?1) AS alone FROM boxes WHERE key = ?1 AND app = 0").bind(key).first(), lone = n < 2 && synced !== 1; return { passkeys: n, lone, safe: !lone || alone === 1 }; };
 const letter = (env, key, maker, till) => mac(env, `device ${key} ${maker} ${till}`), GONE = $n("This link was used already, or it is older than 10 minutes. Make a new one on your other device.");
 // the passkey that lets a new one in: m.by, or the one that made the link which gave m.pass. The first one of a new key needs none, also when it is sent once more
 async function vouched(env, key, m) {

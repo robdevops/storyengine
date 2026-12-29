@@ -32,11 +32,11 @@ Android](#make-it-an-android-app) de ella y también la publicaste, puede obtene
 ### Tu cuenta
 
 Si no iniciaste sesión, primero se abre una ventana pequeña para registrarte, y tu
-historia se queda donde está. Escribe tu nombre o un alias, que todos ven, y crea una
-llave de acceso: es tu huella, tu rostro o el bloqueo de pantalla. No hay correo ni
-contraseña. Necesitas un sistema y un navegador recientes. La sesión sigue abierta hasta
-que presiones *Cerrar sesión* en el menú de arriba a la derecha, que está en todas las
-páginas. Con *Iniciar sesión* vuelves a entrar.
+historia se queda donde está. Crea una llave de acceso, que es tu huella, tu rostro o el
+bloqueo de pantalla, y luego escribe tu nombre o un alias, que todos ven. No hay correo
+ni contraseña. Necesitas un sistema y un navegador recientes. La sesión sigue abierta
+hasta que presiones *Cerrar sesión* en el menú de arriba a la derecha, que está en todas
+las páginas. Con *Iniciar sesión* vuelves a entrar.
 
 No hay dos autores con el mismo nombre. Para cambiar el tuyo, abre *Configuración* en
 ese menú: el nuevo aparece en todas tus historias, y los enlaces a tu página con el
@@ -50,9 +50,9 @@ historias no listadas y los botones para editar, actualizar o eliminar cada una.
 Una cuenta solo se abre con sus llaves de acceso. Una llave de acceso funciona en todos
 los dispositivos que la comparten (por iCloud o tu cuenta de Google). Antes de publicar
 por primera vez, la página pide dos llaves de acceso, o una que se comparta así, para
-que perder un dispositivo no te deje fuera. Si las pierdes todas, tus historias siguen
-en línea, pero ya no podrás cambiarlas ni quitarlas. Así que agrega todos tus
-dispositivos.
+que perder un dispositivo no te deje fuera. Si aceptas el riesgo, puedes seguir sin eso.
+Si las pierdes todas, tus historias siguen en línea, pero ya no podrás cambiarlas ni
+quitarlas. Así que agrega todos tus dispositivos.
 
 ¿Tu otro dispositivo no comparte tus llaves de acceso, como un iPad y un teléfono
 Android? Presiona *Agregar otro dispositivo* en la configuración del primero: aparecen

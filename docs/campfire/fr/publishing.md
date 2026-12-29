@@ -32,10 +32,10 @@ campfire engine sur Android ou un bot. Si vous en avez créé
 
 ### Votre compte
 
-Sans connexion, une petite fenêtre vous propose d’abord de vous inscrire,
-et votre histoire reste où elle est. Saisissez votre nom ou un pseudonyme, visible par
-tous, et créez une clé d’accès : c’est votre empreinte, votre visage ou le verrouillage
-de l’écran. Il n’y a ni e-mail ni mot de passe. Un système et un navigateur récents sont
+Sans connexion, une petite fenêtre vous propose d’abord de vous inscrire, et votre
+histoire reste où elle est. Créez une clé d’accès (votre empreinte, votre visage ou le
+verrouillage de l’écran), puis saisissez votre nom ou un pseudonyme, visible par tous.
+Il n’y a ni e-mail ni mot de passe. Un système et un navigateur récents sont
 nécessaires. Vous restez connecté jusqu’à ce que vous cliquiez sur *Se déconnecter* dans
 le menu en haut à droite de chaque page, où *Se connecter* vous ramène.
 
@@ -52,9 +52,10 @@ supprimer chacune.
 Un compte ne s’ouvre qu’avec ses clés d’accès. Une clé d’accès fonctionne sur tous les
 appareils qui la partagent (par iCloud ou votre compte Google, par exemple). Avant votre
 première publication, la page demande deux clés d’accès, ou une seule si elle est
-partagée ainsi, pour que la perte d’un appareil ne vous bloque pas. Si vous les perdez
-toutes, vos histoires restent en ligne, mais vous ne pouvez plus les modifier ni les
-supprimer. Ajoutez donc tous vos appareils.
+partagée ainsi, pour que la perte d’un appareil ne vous bloque pas. Vous pouvez aussi
+continuer sans, à vos risques. Si vous les perdez toutes, vos histoires restent en
+ligne, mais vous ne pouvez plus les modifier ni les supprimer. Ajoutez donc tous vos
+appareils.
 
 Votre autre appareil ne partage pas vos clés d’accès, comme un iPad et un téléphone
 Android ? Sur l’appareil habituel, cliquez sur *Ajouter un autre appareil* dans les

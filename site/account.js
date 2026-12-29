@@ -24,9 +24,13 @@ const account = (() => {
     if (!x && !done && stored) dialog($t("Log out"), (d) => d.append(el("p", "bad", $t("This browser still keeps your account. Close its other tabs and log out once more, or clear this site's data in its settings.")))); if (others) others.postMessage(""); tell();
   }
   // what the library says of an author (name, at), who has perhaps logged out since: it can have been changed on another device
-  const know = async (who, x) => { if (me && me.by === who.by && x.name && (x.name !== me.name || x.at !== me.at)) await keep({ ...me, name: x.name, at: x.at }); };
-  // name: of a new author, whose passkey is made: they are in, even if the library doesn't answer this time
-  async function enter({ who }, name = "") { const x = await library.call(AT, "author", who, { do: "me" }).catch((e) => { if (!name) throw e; return { name, at: name }; }); try { localStorage.setItem("campfires-author", "1"); } catch (e) { /* (then sign up is offered first) */ } why = ""; await keep({ ...who, name: x.name, at: x.at }); return me; }
+  const know = async (who, x) => { if (me && me.by === who.by && x.name && (x.name !== me.name || x.at !== me.at)) { passkey.call(who, x.name); await keep({ ...me, name: x.name, at: x.at }); } };
+  // who has just used their passkey: they are logged in, or get the window that asks for the name they don't have yet
+  let waiting = null; // (one without a name, until they choose it)
+  const nameless = (who) => { try { localStorage.setItem("campfires-author", "1"); } catch (e) { /* (then sign up is offered first) */ } waiting = who; return () => naming(who); };
+  const settle = async (who, x) => { nameless(who); waiting = null; why = ""; await keep({ ...who, name: x.name, at: x.at }); return me; };
+  const come = async ({ who }) => { const x = await library.call(AT, "author", who, { do: "me" }); return x.name ? settle(who, x) : nameless(who); };
+  const enter = async (it) => { const next = await come(it); return typeof next === "function" ? ask(next) : next; };
   let why = ""; // the reason they were logged out, if they didn't do it themselves
   const out = () => { why = ""; return keep(null); }, lost = (who, words) => { if (me && who && who.by === me.by) { why = words; keep(null); } }; // (the library doesn't know this passkey any more)
   // the passkey once more, right after a press: {text, who}, the key itself
@@ -45,33 +49,33 @@ const account = (() => {
   // an error is said in the window it belongs to
   const speaker = () => { const p = el("p", "bad"); p.setAttribute("role", "status"); return p; };
   const doing = (d, said, go) => async () => { const all = [...d.querySelectorAll("button:not(.x)")]; for (const b of all) b.disabled = true; said.textContent = ""; try { await go(); } catch (e) { said.textContent = e.message || String(e); } for (const b of all) b.disabled = false; };
-  // the name field of a new author, which says while they type when a name is taken. Gives what gets the name once the library has
-  // said that it is free: no passkey is made for one that isn't. (Mostly that is known by then, so the passkey comes right after the press)
-  function nameField(input, said) {
-    let turn = 0, wait = 0, free = "";
-    const check = async (name) => { await library.send(AT + "/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) }); free = name; };
+  const signUp = () => (waiting ? naming(waiting) : dialog($t("Sign up"), (d, close) => {
+    const said = speaker(); d.append(el("p", "", $t("No email and no password: a passkey stands in for them. That is your fingerprint, face or screen lock.")),
+      ...(passkey.can ? [press($t("Make a passkey"), doing(d, said, async () => close(nameless((await passkey.make(AT)).who))), "main"), said] : [el("p", "bad", $t("This browser can't make passkeys. Open this page in a newer one."))]),
+      el("p", "", $t("Signed up already?") + " ", press($t("Log in"), () => close(logIn), "words")));
+  }));
+  // the name of a new author, once their passkey is made. While they type, it says when a name is taken
+  const naming = (who) => dialog($t("Choose your name"), (d, close) => {
+    const said = speaker(), input = el("input"); let turn = 0, wait = 0; input.type = "text"; input.maxLength = 40; input.autocomplete = "off";
     input.addEventListener("input", () => {
       const mine = ++turn, name = input.value.trim(); clearTimeout(wait); said.textContent = ""; if (!name) return;
-      wait = setTimeout(() => check(name).catch((e) => { if (mine === turn && [400, 409].includes(e.status)) said.textContent = e.message; }), 400);
+      wait = setTimeout(() => library.send(AT + "/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) }).catch((e) => { if (mine === turn && [400, 409].includes(e.status)) said.textContent = e.message; }), 400);
     });
-    return async () => { clearTimeout(wait); turn++; const name = input.value.trim(); if (!name) throw new Error($t("Type a name first.")); if (name !== free) await check(name); return name; };
-  }
-  const signUp = () => dialog($t("Sign up"), (d, close) => {
-    const said = speaker(), input = el("input"), label = el("label", "", $t("Your name or alias (publicly visible)"), input), ok = nameField(input, said); input.type = "text"; input.maxLength = 40; input.autocomplete = "off";
-    const go = press($t("Make a passkey"), async () => { let named = false; await doing(d, said, async () => { const name = await ok(); named = true; close(await enter(await passkey.make(AT, name), name)); })(); if (!named) input.focus(); }, "main"); input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) go.click(); });
-    d.append(el("p", "", $t("No email and no password: a passkey stands in for them. That is your fingerprint, face or screen lock.")), ...(passkey.can ? [label, said, go] : [el("p", "bad", $t("This browser can't make passkeys. Open this page in a newer one."))]),
-      el("p", "", $t("Signed up already?") + " ", press($t("Log in"), () => close(logIn), "words")));
+    const go = press($t("Save"), async () => {
+      clearTimeout(wait); turn++; await doing(d, said, async () => { const name = input.value.trim(); if (!name) throw new Error($t("Type a name first.")); let x = await library.call(AT, "author", who, { do: "me" }); if (!x.name) x = await library.call(AT, "author", who, { do: "profile", name }); passkey.call(who, x.name); close(await settle(who, x)); /* (chosen on another device meanwhile: that one stays) */ })(); if (d.isConnected) input.focus();
+    }, "main"); input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) go.click(); });
+    d.append(el("label", "", $t("Your name or alias (publicly visible)"), input), said, go);
   });
   const logIn = () => dialog($t("Log in"), (d, close) => {
     const said = speaker(); d.append(el("p", "", $t("Your fingerprint, face or screen lock opens your account, on every device that shares your passkeys.")));
-    d.append(...(passkey.can ? [press($t("Use my passkey"), doing(d, said, async () => close(await enter(await passkey.use(AT)))), "main"), said] : [el("p", "bad", $t("This browser can't make passkeys. Open this page in a newer one."))]),
+    d.append(...(passkey.can ? [press($t("Use my passkey"), doing(d, said, async () => close(await come(await passkey.use(AT)))), "main"), said] : [el("p", "bad", $t("This browser can't make passkeys. Open this page in a newer one."))]),
       el("p", "", $t("Is your passkey on a different device? Log in there, and press {add} in its settings.", { add: `“${$t("Add another device")}”` })), el("p", "", $t("New here?") + " ", press($t("Sign up"), () => close(signUp), "words")));
   });
   let asking = null; // (a second press while a window is open)
   const ask = (first) => (asking ||= (async () => { for (let next = first; typeof next === "function";) next = await next(); return me; })().finally(() => { asking = null; }));
-  heard.push((x) => { if (x && asking) for (const d of document.querySelectorAll("dialog.acc")) d.close(); }); // (logged in, here or in another tab)
+  heard.push((x) => { if (x) waiting = null; if (x && asking) for (const d of document.querySelectorAll("dialog.acc")) d.close(); }); // (logged in, here or in another tab)
   // the author, once they are logged in; nothing if they close the window
-  const need = async () => { await ready; let had = false; try { had = !!localStorage.getItem("campfires-author"); } catch (e) { /* (not known) */ } return me || ask(had ? logIn : signUp); };
+  const need = async () => { await ready; let had = false; try { had = !!localStorage.getItem("campfires-author"); } catch (e) { /* (not known) */ } return me || ask(had && !waiting ? logIn : signUp); };
 
   // Brings the key to another device, by a link that works once. Gives true when that one is seen to be added
   const device = () => dialog($t("Add another device"), (d, close) => {

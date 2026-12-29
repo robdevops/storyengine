@@ -13,7 +13,7 @@
 <style>
 .links{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:18px;overflow-wrap:anywhere}.links a{color:inherit;min-height:44px;align-content:center}
 .give{display:grid;gap:12px;margin:0 0 40px;max-width:640px}.give[hidden]{display:none}.give>div{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
-.own{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.list li .older,.noted{margin-top:12px}
+.own{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}[data-tip]{width:44px;padding:0;display:inline-grid;place-content:center}[data-tip] svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.list li .older,.noted{margin-top:12px}
 .older>button{margin-right:auto}.older{display:grid;gap:10px;padding:4px 0 10px 16px;border-left:2px solid var(--soft)}.noted{padding-left:16px;border-left:4px solid var(--fire,#ff8f3f)}#gone{display:grid;gap:10px;margin-top:44px}#gone[hidden]{display:none}
 .state{font-weight:700}
 </style>
@@ -50,6 +50,7 @@
 <script src="../library.js"></script>
 <script src="../passkey.js"></script>
 <script src="../account.js" data-at="LIBRARY"></script>
+<script src="../hint.js"></script>
 <script src="../cards.js"></script>
 <script src="../story.js"></script>
 <script>
@@ -77,12 +78,15 @@ async function mine() {
   const me = account.me, x = await library.call(AT, "author", me, { do: "mine" }); if (me.by !== account.me?.by) return; await account.know(me, x); head(x); $("yours").hidden = false; $("more").hidden = true;
   $("list").replaceChildren(...x.stories.map(own)); $("first").hidden = !!x.stories.length; say("said", x.stories.length ? "" : $t("You haven't published a story yet.")); goneRows(x.gone || []);
 }
-const press = (words, whole, go) => { const b = el("button", words, "plain"); b.type = "button"; b.setAttribute("aria-label", whole); b.addEventListener("click", go); return b; };
+const ICONS = { pen: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3", map: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14", up: "M12 16V4M7 9l5-5 5 5M4 15v5h16v-5", clock: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 2", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" };
+// an icon: words are its tooltip, and whole says which story it is for
+const iconOn = (e, icon, words, whole) => { e.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[icon]}"/></svg>`; e.dataset.tip = words; e.setAttribute("aria-label", whole); return e; };
+const press = (icon, words, whole, go) => { const b = el("button", "", "plain"); b.type = "button"; b.addEventListener("click", go); return iconOn(b, icon, words, whole); };
 function own(s) {
-  const li = card(s), both = el("div", "", "own"), to = (words, whole, href) => { const a = linkTo(words, href, "btn2 plain"); a.setAttribute("aria-label", whole); return a; }; li.dataset.story = s.id;
+  const li = card(s), both = el("div", "", "own"), to = (icon, words, whole, href) => iconOn(linkTo("", href, "btn2 plain"), icon, words, whole); li.dataset.story = s.id;
   const state = s.status === "hidden" ? $t("Taken down for now") : s.unlisted ? $t("Unlisted: only people with the link can find it") : s.listed > 0 ? "" : $t("Not in the list yet"); if (state) li.querySelector(".row>div").append(el("p", state, "soft state"));
-  both.append(to($t("Edit details"), $t("Edit details of {title}", { title: s.title }), `${account.ROOT}edit/#${s.id}`), press($t("Open in the editor"), $t("Open in the editor: {title}", { title: s.title }), () => reopen(s, li)), to($t("Update files"), $t("Update the files of {title}", { title: s.title }), `${account.ROOT}publish/#update=${s.id}`));
-  if (s.older) both.append(olderButton(s, li)); both.append(press($t("Delete"), $t("Delete {title}", { title: s.title }), () => remove(s, li))); li.append(both); return li;
+  both.append(to("pen", $t("Edit details"), $t("Edit details of {title}", { title: s.title }), `${account.ROOT}edit/#${s.id}`), press("map", $t("Open in the editor"), $t("Open in the editor: {title}", { title: s.title }), () => reopen(s, li)), to("up", $t("Update files"), $t("Update the files of {title}", { title: s.title }), `${account.ROOT}publish/#update=${s.id}`));
+  if (s.older) both.append(olderButton(s, li)); both.append(press("trash", $t("Delete"), $t("Delete {title}", { title: s.title }), () => remove(s, li))); li.append(both); return li;
 }
 // (the editor fetches it, as it does its own Open a published story)
 function reopen(s, li) { try { sessionStorage.setItem("campfires-out", JSON.stringify([s, true])); location.href = account.ROOT + "write/"; } catch (e) { note(li, e.message); } }
@@ -91,7 +95,7 @@ async function remove(s, li) {
   try { note(li, ""); await account.again(); await library.call(AT, "author", account.me, { do: "delete", id: s.id }); await mine(); say("said", $t("{title} is deleted.", { title: s.title })); $("said").scrollIntoView({ block: "nearest" }); } catch (e) { note(li, e.message); }
 }
 function olderButton(s, row) {
-  const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = $t("Older versions"); b.setAttribute("aria-label", $t("Older versions of {title}", { title: s.title })); b.setAttribute("aria-expanded", "false");
+  const b = document.createElement("button"); b.type = "button"; b.className = "plain"; iconOn(b, "clock", $t("Older versions"), $t("Older versions of {title}", { title: s.title })); b.setAttribute("aria-expanded", "false");
   b.addEventListener("click", async () => {
     const had = row.querySelector(".older"); if (had) { had.remove(); b.setAttribute("aria-expanded", "false"); return; }
     b.disabled = true; note(row, ""); try { await olderList(s, row); b.setAttribute("aria-expanded", "true"); } catch (e) { note(row, e.message); } b.disabled = false;

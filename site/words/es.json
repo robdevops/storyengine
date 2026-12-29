@@ -8,11 +8,8 @@
  "Publish": "Publicar",
  "Stories": "Historias",
  "Get started": "Empezar",
- "Syntax": "Sintaxis",
  "Share": "Compartir",
  "Docs": "Guías",
- "Build": "Compilar",
- "GitHub": "GitHub",
  "Write stories told in chat messages": "Escribe historias contadas en mensajes de chat",
  "You write plain text. campfire engine plays it as a chat, with choices, pictures, sounds and waits that take real time.": "Tú escribes texto simple. campfire engine lo muestra como un chat, con opciones, imágenes, sonidos y esperas en tiempo real.",
  "Publish it here and send the link: anyone can play it, on any phone or computer.": "Publícala aquí y manda el enlace: cualquiera puede leerla, en cualquier teléfono o computadora.",
@@ -1001,7 +998,6 @@
  "Shown on your page, and with every story that has none of its own. The money never passes through campfires.": "Se muestran en tu página y en cada historia que no tenga los suyos. El dinero nunca pasa por campfires.",
  "Your devices": "Tus dispositivos",
  "Each passkey here opens your account. Remove the one of a device that you lost.": "Cada llave de acceso de esta lista abre tu cuenta. Quita la de un dispositivo que hayas perdido.",
- "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device before you publish.": "Tu llave de acceso está en un solo dispositivo y, sin ella, nunca podrías volver a cambiar tus historias. Agrega un segundo dispositivo antes de publicar.",
  "Get the files": "Obtener los archivos",
  "Type a name first.": "Primero escribe un nombre.",
  "Saved.": "Guardado.",
@@ -1050,5 +1046,8 @@
  "Add a second device first, in your settings. Your only passkey is on one device, and without it you could never change your stories again.": "Primero agrega un segundo dispositivo en la configuración. Tu única llave de acceso está en un solo dispositivo y, sin ella, nunca podrías volver a cambiar tus historias.",
  "A name needs a letter or a number. It can be made up.": "Un nombre necesita una letra o un número. Puede ser inventado.",
  "A word of a name can't mix alphabets: some of their letters look the same.": "Una palabra del nombre no puede mezclar alfabetos: algunas de sus letras se ven iguales.",
- "You have changed your name {n} times. Take one of those you had before.": "Ya cambiaste tu nombre {n} veces. Usa uno de los que tenías antes."
+ "You have changed your name {n} times. Take one of those you had before.": "Ya cambiaste tu nombre {n} veces. Usa uno de los que tenías antes.",
+ "I accept the risks, proceed without it": "Entiendo el riesgo, continuar sin él",
+ "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device.": "Tu llave de acceso está en un solo dispositivo y, sin ella, nunca podrías volver a cambiar tus historias. Agrega un segundo dispositivo.",
+ "Choose your name": "Elige tu nombre"
 }

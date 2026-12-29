@@ -8,11 +8,8 @@
  "Publish": "公開",
  "Stories": "物語",
  "Get started": "はじめる",
- "Syntax": "書き方",
  "Share": "共有",
  "Docs": "ガイド",
- "Build": "ビルド",
- "GitHub": "GitHub",
  "Write stories told in chat messages": "チャットで進む物語を書こう",
  "You write plain text. campfire engine plays it as a chat, with choices, pictures, sounds and waits that take real time.": "テキストで書くと、campfire engineがチャットとして再生します。選択肢や画像、音、実際に時間がたつ待ち時間も入れられます。",
  "Publish it here and send the link: anyone can play it, on any phone or computer.": "ここで公開してリンクを送れば、スマホでもパソコンでも、誰でも読めます。",
@@ -1001,7 +998,6 @@
  "Shown on your page, and with every story that has none of its own. The money never passes through campfires.": "あなたのページと、独自の設定がない物語に表示されます。お金がcampfiresを通ることはありません。",
  "Your devices": "あなたの端末",
  "Each passkey here opens your account. Remove the one of a device that you lost.": "ここにあるパスキーは、どれでもアカウントを開けます。なくした端末のパスキーは削除してください。",
- "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device before you publish.": "パスキーは1台の端末にしかなく、それをなくすと物語を二度と変更できなくなります。公開する前に、2台目の端末を追加してください。",
  "Get the files": "ファイルを受け取る",
  "Type a name first.": "先に名前を入力してください。",
  "Saved.": "保存しました。",
@@ -1050,5 +1046,8 @@
  "Add a second device first, in your settings. Your only passkey is on one device, and without it you could never change your stories again.": "先に設定で2台目の端末を追加してください。パスキーは1台の端末にしかなく、それをなくすと物語を二度と変更できなくなります。",
  "A name needs a letter or a number. It can be made up.": "名前には文字か数字が必要です。本名でなくてもかまいません。",
  "A word of a name can't mix alphabets: some of their letters look the same.": "1つの単語に違う種類のアルファベットは混ぜられません。見た目が同じ文字があるためです。",
- "You have changed your name {n} times. Take one of those you had before.": "名前をすでに{n}回変更しています。以前の名前から選んでください。"
+ "You have changed your name {n} times. Take one of those you had before.": "名前をすでに{n}回変更しています。以前の名前から選んでください。",
+ "I accept the risks, proceed without it": "リスクを理解したうえで、追加せずに進む",
+ "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device.": "パスキーは1台の端末にしかなく、それをなくすと物語を二度と変更できなくなります。2台目の端末を追加してください。",
+ "Choose your name": "名前を決める"
 }

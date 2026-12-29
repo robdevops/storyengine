@@ -8,11 +8,8 @@
  "Publish": "发布",
  "Stories": "故事",
  "Get started": "入门",
- "Syntax": "语法",
  "Share": "分享",
  "Docs": "文档",
- "Build": "构建",
- "GitHub": "GitHub",
  "Write stories told in chat messages": "用聊天消息讲故事",
  "You write plain text. campfire engine plays it as a chat, with choices, pictures, sounds and waits that take real time.": "你只管写纯文本，campfire engine 把它播放成一段聊天：有选项、图片、声音，等待也按真实时间走。",
  "Publish it here and send the link: anyone can play it, on any phone or computer.": "在这里发布，把链接发出去：谁都能读，手机、电脑都行。",
@@ -1001,7 +998,6 @@
  "Shown on your page, and with every story that has none of its own. The money never passes through campfires.": "显示在你的页面上，以及没有单独填写的故事旁。钱不会经过 campfires。",
  "Your devices": "你的设备",
  "Each passkey here opens your account. Remove the one of a device that you lost.": "这里的每个通行密钥都能打开你的账号。设备丢了，就移除它的通行密钥。",
- "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device before you publish.": "你的通行密钥只在一台设备上，丢了它就再也无法修改你的故事。发布前请先添加第二台设备。",
  "Get the files": "获取文件",
  "Type a name first.": "请先输入名字。",
  "Saved.": "已保存。",
@@ -1050,5 +1046,8 @@
  "Add a second device first, in your settings. Your only passkey is on one device, and without it you could never change your stories again.": "请先在设置里添加第二台设备。你唯一的通行密钥只在一台设备上，丢了它就再也无法修改你的故事。",
  "A name needs a letter or a number. It can be made up.": "名字里要有字母、文字或数字。可以是化名。",
  "A word of a name can't mix alphabets: some of their letters look the same.": "名字里的一个词不能混用不同的字母表：有些字母看起来一样。",
- "You have changed your name {n} times. Take one of those you had before.": "你已经改过 {n} 次名字。请从以前用过的名字里选一个。"
+ "You have changed your name {n} times. Take one of those you had before.": "你已经改过 {n} 次名字。请从以前用过的名字里选一个。",
+ "I accept the risks, proceed without it": "我了解风险，不添加，继续",
+ "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device.": "你的通行密钥只在一台设备上，丢了它就再也无法修改你的故事。请添加第二台设备。",
+ "Choose your name": "选择你的名字"
 }

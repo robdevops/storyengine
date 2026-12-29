@@ -9,6 +9,7 @@
 -- One whose "boxes" and "lent" were made before they had "synced" and "maker": ALTER TABLE boxes ADD COLUMN synced INTEGER NOT NULL DEFAULT 0; ALTER TABLE lent ADD COLUMN maker TEXT NOT NULL DEFAULT '';
 -- One whose "keys" were made before they had "name": ALTER TABLE keys ADD COLUMN name TEXT NOT NULL DEFAULT '';
 -- One whose "keys" were made before they had "links": ALTER TABLE keys ADD COLUMN links TEXT; ALTER TABLE keys ADD COLUMN support TEXT; and each key needs its name in "names" (library/README.md).
+-- One whose "keys" were made before they had "alone": ALTER TABLE keys ADD COLUMN alone INTEGER NOT NULL DEFAULT 0;
 -- One made before there was "versions": first that table, then the new worker.js, then the trigger, as an older worker.js deletes the files it would name.
 CREATE TABLE IF NOT EXISTS stories (
   id TEXT PRIMARY KEY,
@@ -47,7 +48,7 @@ CREATE TABLE IF NOT EXISTS uploads (
   unlisted INTEGER NOT NULL DEFAULT 0, support TEXT
 );
 -- blocked: by the owner. name: what its author is called, on all their stories. links and support, as JSON lists of {label, to}: their page's links, and where they take donations for any story without its own
-CREATE TABLE IF NOT EXISTS keys (key TEXT PRIMARY KEY, blocked INTEGER NOT NULL DEFAULT 0, trusted INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL DEFAULT '', links TEXT, support TEXT);
+CREATE TABLE IF NOT EXISTS keys (key TEXT PRIMARY KEY, blocked INTEGER NOT NULL DEFAULT 0, trusted INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL DEFAULT '', links TEXT, support TEXT, alone INTEGER NOT NULL DEFAULT 0);
 -- the names authors have and had, each by its mark (markOf, in worker.js), so that no two have the same one, and links to an old one still work
 CREATE TABLE IF NOT EXISTS names (name TEXT PRIMARY KEY, key TEXT NOT NULL, made INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS names_key ON names (key);

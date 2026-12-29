@@ -27,9 +27,9 @@ const passkey = (() => {
   }
   // The author. kept: {by (the passkey that let them in, which the library asks for), raw (what the browser calls that), spki, key, seed}, and what else a page keeps there
   const author = (kept) => ({ ...kept, sign: async (b) => new Uint8Array(await subtle.sign(RSA, kept.key, b)) });
-  async function opened(text, by, raw) {
+  async function opened(text, by, raw, user) {
     const { secret } = apkbuild.readKey(text);
-    return { text, who: author({ by, raw, spki: (await apkbuild.signer(text)).spki, key: await subtle.importKey("pkcs8", secret, RSA, false, ["sign"]), seed: await seedOf(secret) }) };
+    return { text, who: author({ by, raw, user, spki: (await apkbuild.signer(text)).spki, key: await subtle.importKey("pkcs8", secret, RSA, false, ["sign"]), seed: await seedOf(secret) }) };
   }
   const secretOf = (c) => { const p = c.getClientExtensionResults().prf; return p && p.results && p.results.first; };
   // whether its maker keeps a passkey in the person's account, beyond this device (the backup state, in the authenticator's data)
@@ -37,26 +37,27 @@ const passkey = (() => {
   // only: that passkey. Without it the person picks one of theirs
   async function ask(only) {
     const c = await navigator.credentials.get({ publicKey: { challenge: random(32), timeout: LONG, userVerification: "required", allowCredentials: only ? [{ type: "public-key", id: only }] : [], extensions: { prf: { eval: { first: SALT } } } } }).catch((e) => { throw said(e); });
-    const s = secretOf(c); if (!s) throw new Error(NOT); return { ...await parts(await seedOf(s)), raw: c.rawId, synced: synced(c.response?.authenticatorData) };
+    const s = secretOf(c); if (!s) throw new Error(NOT); return { ...await parts(await seedOf(s)), raw: c.rawId, user: c.response?.userHandle, synced: synced(c.response?.authenticatorData) };
   }
   const shut = async (lock, text) => { const iv = random(12); return base(iv) + "." + base(new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv }, lock, enc.encode(text)))); };
   const open = async (lock, box) => { const [iv, b] = box.split(".").map(unbase); return dec.decode(await subtle.decrypt({ name: "AES-GCM", iv }, lock, b)); };
   const unshut = async (lock, box) => { const text = await open(lock, box); apkbuild.readKey(text); return text; };
   let half = null; // a passkey that was made, whose key didn't reach the library: the next press goes on with it
-  // Locks a key with a new passkey and keeps it at the library. name: the author's. brought: the key, as take gave it. Without it a new
-  // one is made, for a new author. (The passkey comes first, as some browsers show one only right after a press)
-  async function make(at, name, brought = null) {
+  // Locks a key with a new passkey and keeps it at the library. brought: the key, as take gave it. Without it a new
+  // one is made, for a new author, who has no name yet. (The passkey comes first, as some browsers show one only right after a press)
+  async function make(at, brought = null) {
+    const name = brought ? brought.name : "campfires"; // (what the device lists the passkey under, until call)
     const text = brought && brought.text; if (half && half.text && half.text !== text && (text || half.brought)) half = null; // (a key that a link brought is never a new author's)
     if (!half) {
-      const c = await navigator.credentials.create({ publicKey: { rp: { name: "campfires" }, user: { id: random(16), name, displayName: name }, challenge: random(32), timeout: LONG, pubKeyCredParams: [-7, -8, -257].map((alg) => ({ type: "public-key", alg })),
+      const user = random(16), c = await navigator.credentials.create({ publicKey: { rp: { name: "campfires" }, user: { id: user, name, displayName: name }, challenge: random(32), timeout: LONG, pubKeyCredParams: [-7, -8, -257].map((alg) => ({ type: "public-key", alg })),
         authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "required" }, extensions: { prf: { eval: { first: SALT } } } } }).catch((e) => { throw said(e); });
       const p = c.getClientExtensionResults().prf; if (!p || !(p.enabled || p.results)) throw new Error(`${NOT} ${$t("The passkey that was just made is of no use: delete it.")}`);
-      half = { raw: c.rawId, secret: secretOf(c), synced: synced(c.response?.getAuthenticatorData?.()) };
+      half = { user, raw: c.rawId, secret: secretOf(c), synced: synced(c.response?.getAuthenticatorData?.()) };
     }
     const mine = half, { id, lock, synced: kept = mine.synced } = mine.secret ? await parts(await seedOf(mine.secret)) : await ask(mine.raw); // (some give the secret only when the passkey is used)
-    mine.brought = !!text; mine.text = text || mine.text || await apkbuild.makeKey(name); // (one that was made is the same at the next press)
-    const it = await opened(mine.text, id, mine.raw);
-    await library.call(at, "author", { ...it.who, by: "" }, { do: "lock", id, box: await shut(lock, it.text), name: await shut((await parts(it.who.seed, "passkey name")).lock, device().padEnd(16)), synced: kept, ...(brought ? { pass: brought.pass } : { author: name }) });
+    mine.brought = !!text; mine.text = text || mine.text || await apkbuild.makeKey("author"); // (one that was made is the same at the next press)
+    const it = await opened(mine.text, id, mine.raw, mine.user);
+    await library.call(at, "author", { ...it.who, by: "" }, { do: "lock", id, box: await shut(lock, it.text), name: await shut((await parts(it.who.seed, "passkey name")).lock, device().padEnd(16)), synced: kept, ...(brought && { pass: brought.pass }) });
     half = null; return it;
   }
   // what a passkey is called in the list: the device it was made on, which the library can't read either. (All are
@@ -73,6 +74,8 @@ const passkey = (() => {
     const { passkeys } = await library.call(at, "author", who, { do: "passkeys" }), { lock } = await parts(who.seed, "passkey name"), used = await mark(who.by);
     return Promise.all(passkeys.map(async (p) => ({ ...p, name: p.name && (await open(lock, p.name).catch(() => "")).trim(), here: p.id === used })));
   }
+  // Tells the device the author's name, which it then lists the passkey under. (Not every browser can)
+  const call = (who, name) => { if (who.user && window.PublicKeyCredential?.signalCurrentUserDetails) PublicKeyCredential.signalCurrentUserDetails({ rpId: location.hostname, userId: web(new Uint8Array(who.user)), name, displayName: name }).catch(() => {}); };
   // id: as in the list
   const drop = (at, who, id) => library.call(at, "author", who, { do: "drop", id });
   const web = (b) => base(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -88,8 +91,8 @@ const passkey = (() => {
   }
   // The key that one of the author's passkeys opens. only: the one that let this author in
   async function use(at, only = null) {
-    const { id, lock, raw, synced } = await ask(only && only.raw), { box } = await post(`${at}/api/passkey`, { id, synced });
-    try { return await opened(await unshut(lock, box), id, raw); } catch (e) { throw new Error($t("The key that this passkey opens is damaged.")); }
+    const { id, lock, raw, user, synced } = await ask(only && only.raw), { box } = await post(`${at}/api/passkey`, { id, synced });
+    try { return await opened(await unshut(lock, box), id, raw, user); } catch (e) { throw new Error($t("The key that this passkey opens is damaged.")); }
   }
   // Keeps the key of an app beside the author's key, in place of the one kept for that app before.
   async function keep(at, who, text) {
@@ -100,5 +103,5 @@ const passkey = (() => {
   async function apps(at, who) {
     const { boxes } = await library.call(at, "author", who, { do: "apps" }), { lock } = await parts(who.seed, "app key"); return (await Promise.all(boxes.map((b) => unshut(lock, b).catch(() => null)))).filter(Boolean);
   }
-  return { can, author, make, use, keep, apps, list, drop, lend, take };
+  return { can, author, make, call, use, keep, apps, list, drop, lend, take };
 })();

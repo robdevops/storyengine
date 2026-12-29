@@ -281,7 +281,7 @@ func TestWritePageExport(t *testing.T) {
   // the empty map puts every open passage in the bar; the labels are icons
   map.setPointerCapture = () => {}; step(); by(start).text += "\n[wait 5s]\n[if seen]\nAlice: Hi.\n[end if]"; remake(by(start)); map.style.width = "1600px"; await new Promise((r) => setTimeout(r, 150)); for (const q of P.slice(0, 2)) openIt(q.id); const had = wins.length; for (const k of ["down", "up"]) map.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, pointerId: 7, isPrimary: true, clientX: 5, clientY: 5 }));
   got.push(had, wins.length, tray.length, [...$("cards").querySelector("[data-id=\"" + start + "\"] footer").children].map((x) => x.title || x.textContent).join());
-  $("bStory").click(); got.push([...$("menu").querySelectorAll("button")].every((x) => x.querySelector(x.dataset.t.endsWith("2") ? "u" : "svg path"))); $("menu").hidden = true;
+  $("bStory").click(); got.push([...$("menu").querySelectorAll("button[data-t]")].every((x) => x.querySelector(x.dataset.t.endsWith("2") ? "u" : "svg path"))); $("menu").hidden = true;
   // a press that only closes the menu, or a right click, leaves the passages up; a stray page beside a project is skipped
   { const go = (o, button) => { for (const q of P.slice(0, 2)) openIt(q.id); $("menu").hidden = !o; for (const k of ["down", "up"]) map.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, button, pointerId: 7, isPrimary: true, clientX: 5, clientY: 5 })); $("menu").hidden = true; return wins.length; }; got.push([go(true, 0), go(false, 2), go(false, 0)].map((x) => !x).join()); }
   // new passages go round the palette from the newest one's colour; black is for endings

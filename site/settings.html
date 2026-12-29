@@ -59,9 +59,10 @@
 <div class="said" id="profileSaid" role="status"></div></form>
 <div class="set" id="devices"><h2>Your devices</h2>
 <p class="soft">Each passkey here opens your account. Remove the one of a device that you lost.</p>
-<p id="alone" class="said bad" hidden>Your passkey is on one device alone, and without it you could never change your stories again. Add a second device before you publish.</p>
+<p id="alone" class="said bad" hidden>Your passkey is on one device alone, and without it you could never change your stories again. Add a second device.</p>
 <div id="keyList"></div>
 <div class="icon"><button type="button" id="lend">Add another device</button></div>
+<p><button type="button" class="words" id="risk">I accept the risks, proceed without it</button></p>
 <div class="said" id="deviceDone" role="status"></div></div>
 <div class="set" id="keyFiles"><h2>Save my keys</h2>
 <p class="soft">Your keys as files, to use with other tools and in other places. Keep them to yourself.</p>
@@ -91,9 +92,11 @@ let was, asked = false; // was: whose settings are shown
 const busy = (on) => { for (const b of document.querySelectorAll("main button")) b.disabled = on; };
 // what a press does, and where it says why it failed
 const press = (id, said, run) => $(id).addEventListener("click", async () => { busy(true); say(said, ""); try { await run(); } catch (e) { say(said, e.message || String(e), [], true); } busy(false); });
-function fill(x) { $("newName").value = x.name; library.setGifts($, x.links, "links"); library.setGifts($, x.support); $("page").href = account.pageOf(x.at); $("alone").hidden = !!x.safe; }
+function fill(x) { $("newName").value = x.name; library.setGifts($, x.links, "links"); library.setGifts($, x.support); $("page").href = account.pageOf(x.at); atRisk(x); }
+const atRisk = (x) => { $("alone").hidden = !!x.safe && !x.lone; $("risk").parentElement.hidden = !!x.safe; }; // (lone: they went on with one device)
 // the devices alone: what is typed in the form stays
-const devices = async () => { const me = account.me, x = await library.call(AT, "author", me, { do: "me" }); if (me.by !== account.me?.by) return; $("alone").hidden = !!x.safe; await listKeys(); };
+const devices = async () => { const me = account.me, x = await library.call(AT, "author", me, { do: "me" }); if (me.by !== account.me?.by) return; atRisk(x); await listKeys(); };
+press("risk", "deviceDone", async () => { await library.call(AT, "author", account.me, { do: "alone" }); await devices(); });
 async function look() {
   const me = account.me; $("inside").hidden = true; $("outside").hidden = !!me; for (const a of $("fileList").querySelectorAll("a")) URL.revokeObjectURL(a.href); $("fileList").replaceChildren(); $("showKeys").hidden = false; if (!me) { say("said", account.why, [], true); return; }
   say("said", "…"); try { const x = await library.call(AT, "author", me, { do: "me" }); if (me.by !== account.me?.by) return; fill(x); await account.know(me, x); await listKeys(); say("said", ""); $("inside").hidden = false; } catch (e) { say("said", e.message, [], true); }
@@ -144,9 +147,9 @@ press("deviceGo", "deviceSaid", async () => {
     brought = await passkey.take(AT, linked()); history.replaceState(null, "", location.pathname); $("deviceGo").textContent = $t("Make a passkey here");
     say("deviceSaid", $t("This is the account of {name}.", { name: brought.name }) + (account.me && account.me.name !== brought.name ? " " + $t("It takes the place of the one that is logged in here now.") : ""));
   } else {
-    // (the pass that came with it lasts as long as the link did: no passkey is made for one that is over)
+    // (the pass that came with it lasts as long as the link did: no passkey is made for one that is over. it: the one made, kept if the log in fails)
     const { name, pass } = brought, over = () => { brought = null; $("deviceGo").parentElement.hidden = true; throw new Error($t("This link was used already, or it is older than 10 minutes. Make a new one on your other device.")); };
-    if (Number(pass.split(".")[1]) < Date.now()) over(); const it = await passkey.make(AT, name, brought).catch((e) => { if (e.status === 409 && Number(pass.split(".")[1]) < Date.now()) over(); throw e; }); await account.enter(it, name); brought = null; $("deviceGo").parentElement.hidden = true; say("deviceSaid", $t("This device opens the account of {name} from now on.", { name }));
+    if (!brought.it && Number(pass.split(".")[1]) < Date.now()) over(); brought.it ||= await passkey.make(AT, brought).catch((e) => { if (e.status === 409 && Number(pass.split(".")[1]) < Date.now()) over(); throw e; }); await account.enter(brought.it); brought = null; $("deviceGo").parentElement.hidden = true; say("deviceSaid", $t("This device opens the account of {name} from now on.", { name }));
   }
 });
 addEventListener("hashchange", arrive); const coming = arrive();

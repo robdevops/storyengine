@@ -18,11 +18,30 @@ const $n = (text) => text; // one that is given to $t later, in a table for exam
 // The same page in another language. What was chosen is kept; until then it is the browser's, for one that comes to the English page
 const inLanguage = (lang) => { const at = location.href.slice(new URL(LANG === "en" ? "./" : `${LANG}/`, HOME).href.length); return `${HOME}${lang === "en" ? "" : lang + "/"}${at}`; };
 const chooseLanguage = (lang) => { try { localStorage.setItem("campfires-language", lang); } catch (e) { /* (then for this page only) */ } if (lang !== LANG) location.href = inLanguage(lang); };
-// a select with every language, for a menu or the top of a page
+// (Spanish is Latin America's here, so its flag is Mexico's, where most of its readers are)
+const FLAGS = {
+  en: '<path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="M0 0L30 20M30 0L0 20"/><path stroke="#c8102e" stroke-width="1.4" d="M0 0L30 20M30 0L0 20"/><path stroke="#fff" stroke-width="6.6" d="M15 0v20M0 10h30"/><path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/>',
+  de: '<path fill="#000" d="M0 0h30v20H0z"/><path fill="#d00" d="M0 6.67h30v13.33H0z"/><path fill="#ffce00" d="M0 13.33h30V20H0z"/>',
+  es: '<path fill="#fff" d="M0 0h30v20H0z"/><path fill="#006847" d="M0 0h10v20H0z"/><path fill="#ce1126" d="M20 0h10v20H20z"/><path fill="none" stroke="#4f7a3a" d="M12.400 9.500a2.700 2.700 0 0 0 5.200 0"/><path fill="#8c5a2b" d="M13.400 8.200l1.400-1.200 1.700.5-.4 1.500.6 1.200-1.500.9-1.500-.6z"/>',
+  fr: '<path fill="#fff" d="M0 0h30v20H0z"/><path fill="#002654" d="M0 0h10v20H0z"/><path fill="#ce1126" d="M20 0h10v20H20z"/>',
+  ja: '<path fill="#fff" d="M0 0h30v20H0z"/><circle cx="15" cy="10" r="6" fill="#bc002d"/>',
+  ko: '<path fill="#fff" d="M0 0h30v20H0z"/><g transform="rotate(33.7 15 10)"><circle cx="15" cy="10" r="5" fill="#cd2e3a"/><path fill="#0047a0" d="M10 10a5 5 0 0 0 10 0a2.500 2.500 0 0 0-5 0a2.500 2.500 0 0 1-5 0z"/><path stroke="#000" stroke-width="0.9" d="M4.800 7.500v5M6.200 7.500v5M7.600 7.500v5M22.400 7.500v2.200M22.400 10.300v2.200M23.800 7.500v2.200M23.800 10.300v2.200M25.200 7.500v2.200M25.200 10.300v2.200"/></g><g transform="rotate(-33.7 15 10)"><path stroke="#000" stroke-width="0.9" d="M4.800 7.500v5M6.200 7.500v2.200M6.200 10.300v2.200M7.600 7.500v5M22.400 7.500v2.200M22.400 10.300v2.200M23.800 7.500v5M25.200 7.500v2.200M25.200 10.300v2.200"/></g>',
+  ru: '<path fill="#fff" d="M0 0h30v20H0z"/><path fill="#0039a6" d="M0 6.67h30v13.33H0z"/><path fill="#d52b1e" d="M0 13.33h30V20H0z"/>',
+  zh: '<path fill="#ee1c25" d="M0 0h30v20H0z"/><path fill="#ff0" d="M5 2L6.760 7.430L2.150 4.070L7.850 4.070L3.240 7.430zM9.140 2.510L10.390 1.080L10.220 2.970L9.250 1.340L11 2.090zM11.010 4.140L12.720 3.300L11.830 4.990L11.560 3.100L12.880 4.470zM11.040 6.730L12.940 6.660L11.440 7.830L11.960 6L12.620 7.790zM9.220 8.380L11 9.050L9.160 9.550L10.350 8.060L10.260 9.960z"/>',
+};
+const flagOf = (lang) => `<svg class="flag" viewBox="0 0 30 20" aria-hidden="true">${FLAGS[lang]}</svg>`;
+// a button for each language, with its flag and its own name for itself. pick(lang): what a press does
+const languageButtons = (pick) => Object.entries(LANGS).map(([k, v]) => {
+  const b = document.createElement("button"), name = document.createElement("span"); b.type = "button"; b.lang = k; b.innerHTML = flagOf(k); name.textContent = v; b.append(name); if (k === LANG) b.setAttribute("aria-current", "true"); b.addEventListener("click", () => pick(k)); return b;
+});
+// the flag of this page's language, for the top of a page: it opens a menu with the others
 function languagePicker() {
-  const s = document.createElement("select"); s.id = "language"; s.setAttribute("aria-label", $t("Language")); s.lang = "";
-  for (const [k, v] of Object.entries(LANGS)) { const o = new Option(v, k, k === LANG, k === LANG); o.lang = k; s.append(o); }
-  s.addEventListener("change", () => chooseLanguage(s.value)); return s;
+  const at = document.createElement("div"), b = document.createElement("button"), menu = document.createElement("div"), open = (on) => { menu.hidden = !on; b.setAttribute("aria-expanded", on); };
+  at.id = "language"; menu.id = "languageMenu"; b.type = "button"; b.innerHTML = flagOf(LANG); b.title = $t("Language"); b.setAttribute("aria-label", `${$t("Language")}: ${LANGS[LANG]}`); b.setAttribute("aria-controls", menu.id); open(false);
+  const all = languageButtons((lang) => { open(false); b.focus(); chooseLanguage(lang); }); menu.append(...all); at.append(b, menu);
+  b.addEventListener("click", () => { open(menu.hidden); if (!menu.hidden) (all.find((x) => x.lang === LANG) || all[0]).focus({ focusVisible: false }); });
+  menu.addEventListener("keydown", (e) => { const to = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === "Escape") { open(false); b.focus(); } else if (to) { e.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } });
+  addEventListener("pointerdown", (e) => { if (!at.contains(e.target)) open(false); }); return at;
 }
 if (LANG === "en" && window === top) {
   let to = null; try { to = localStorage.getItem("campfires-language"); } catch (e) { /* (none kept) */ }

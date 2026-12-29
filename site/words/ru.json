@@ -8,11 +8,8 @@
  "Publish": "Опубликовать",
  "Stories": "Истории",
  "Get started": "С чего начать",
- "Syntax": "Синтаксис",
  "Share": "Поделиться",
  "Docs": "Документация",
- "Build": "Сборка",
- "GitHub": "GitHub",
  "Write stories told in chat messages": "Пишите истории в виде переписки",
  "You write plain text. campfire engine plays it as a chat, with choices, pictures, sounds and waits that take real time.": "Вы пишете простой текст. campfire engine показывает его как чат: с выбором, картинками, звуками и ожиданием в реальном времени.",
  "Publish it here and send the link: anyone can play it, on any phone or computer.": "Опубликуйте историю здесь и отправьте ссылку: она откроется у каждого, на любом телефоне и компьютере.",
@@ -1001,7 +998,6 @@
  "Shown on your page, and with every story that has none of its own. The money never passes through campfires.": "Показываются на вашей странице и в каждой истории, где не указаны свои. Деньги никогда не проходят через campfires.",
  "Your devices": "Ваши устройства",
  "Each passkey here opens your account. Remove the one of a device that you lost.": "Каждый ключ доступа из этого списка открывает ваш аккаунт. Удалите ключ потерянного устройства.",
- "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device before you publish.": "Ваш ключ доступа есть только на одном устройстве, и без него вы больше никогда не сможете изменить свои истории. Добавьте второе устройство, прежде чем публиковать.",
  "Get the files": "Получить файлы",
  "Type a name first.": "Сначала введите имя.",
  "Saved.": "Сохранено.",
@@ -1050,5 +1046,8 @@
  "Add a second device first, in your settings. Your only passkey is on one device, and without it you could never change your stories again.": "Сначала добавьте второе устройство в настройках. Ваш единственный ключ доступа есть только на одном устройстве, и без него вы больше никогда не сможете изменить свои истории.",
  "A name needs a letter or a number. It can be made up.": "В имени должна быть буква или цифра. Имя может быть вымышленным.",
  "A word of a name can't mix alphabets: some of their letters look the same.": "В одном слове имени нельзя смешивать алфавиты: некоторые их буквы выглядят одинаково.",
- "You have changed your name {n} times. Take one of those you had before.": "Число смен имени: {n}. Больше нельзя, возьмите одно из прежних."
+ "You have changed your name {n} times. Take one of those you had before.": "Число смен имени: {n}. Больше нельзя, возьмите одно из прежних.",
+ "I accept the risks, proceed without it": "Осознаю риск, продолжить без него",
+ "Your passkey is on one device alone, and without it you could never change your stories again. Add a second device.": "Ваш ключ доступа есть только на одном устройстве, и без него вы больше никогда не сможете изменить свои истории. Добавьте второе устройство.",
+ "Choose your name": "Выберите имя"
 }
