@@ -97,9 +97,9 @@ func TestWriteTranslation(t *testing.T) {
   const slip = document.createElement("div"); slip.innerHTML = worth(); got.push(slip.querySelector("[data-tongue] span").textContent); await save(); got.push(Object.keys(rec.others).join());
   langPanel("de"); await show("Start"); got.push(box("Start").querySelector(".old .note").textContent); box("Start").querySelector(".old [data-same]").click(); got.push(howFar(tally(rec.tr.de)));
   // as a zip, and back: the same words, line by line
-  const was = toldText("de"), zip = await packed((await shelf.folder(rec, media)).map((f) => ({ ...f, name: "gate/" + f.name }))); await bring(new File([zip], "gate.zip")); got.push(rec.file, Object.keys(rec.tr).join(), howFar(tally(rec.tr.de)), toldText("de") === was);
+  await save(); const was = toldText("de"), zip = await packed((await shelf.folder(rec, media)).map((f) => ({ ...f, name: "gate/" + f.name }))); await bring(new File([zip], "gate.zip")); got.push(rec.file, Object.keys(rec.tr).join(), howFar(tally(rec.tr.de)), toldText("de") === was);
   // one whose lines are not the story's is kept as it is; one of another story is refused
-  const other = adopted("a_fr.twee", toldText("de").replace("[wait 10s]\n", "")); got.push(Object.keys(other.whole).join(), adopted("a_fr.twee", ":: X\n[chat Bob]\nBob: Hi.") === null);
+  const other = await adopted("a_fr.twee", toldText("de").replace("[wait 10s]\n", "")); got.push(Object.keys(other.whole).join(), await adopted("a_fr.twee", ":: X\n[chat Bob]\nBob: Hi.") === null);
   return { got, text };
 `
 	var got struct {
@@ -115,6 +115,77 @@ func TestWriteTranslation(t *testing.T) {
 	for _, l := range []string{"[chat Alina]\n", "Alina: Ist das Tor offen?\n", "Alina: [picture gate.png: Unser Tor]\n", "[[Ja (klar)|Open]]\n[[Zu|Shut]]\n", "[ending Drin – ja: You are home.]", "[Alice schläft 8h]", `"translation-of": "en"`} {
 		if !strings.Contains(got.Text, l) {
 			t.Errorf("no %q in\n%s", l, got.Text)
+		}
+	}
+}
+
+// What a translation keeps: its lines while the story changes beside the open panel, the marks and the title through a file,
+// the words of a deleted passage, a file that came with the project, and names that every object has.
+func TestWriteTranslationKept(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f + " " + $("toast").textContent); await new Promise((r) => setTimeout(r, 20)); } };
+  await until(() => run.at); const got = {}, side = $("side"), change = (e, v) => { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
+  const box = (t) => [...side.querySelectorAll("[data-of]")].find((d) => +d.dataset.of === named(t).id), show = async (t) => { box(t).open = true; await until(() => box(t).querySelector("textarea")); }, area = (t, n) => box(t).querySelector('[data-n="' + n + '"] textarea'), type = (t, n, v) => { for (let k = 1; k <= v.length; k++) change(area(t, n), v.slice(0, k)); };
+  const make = async (texts, title = "Gate") => { await load(...blank(), true); D.title = title; const p = by(start); p.text = texts.Start; remake(p); for (const [t, x] of Object.entries(texts)) { if (!named(t)) add(t, p); named(t).text = x; } draw(); await save(); }, lang = (c = "de") => { langsPanel(); $("lNew").value = c; $("lNew").onchange({ target: $("lNew") }); }, told = (t, c = "de") => twee.read(toldText(c)).passages.find((p) => p.title === t).text, zipped = async (l) => packed(Object.entries(l).map(([n, x]) => ({ name: "gate/" + n, blob: new Blob([x]) }))), far = () => howFar(tally(rec.tr.de));
+
+  // a line that is there twice: what is typed for one goes for the other as a whole, and stays the first one's own
+  await make({ Start: "[chat Alice]\nAlice: Hello?\nAlice: Are you there?\nAlice: Hello?" }); lang(); await show("Start"); type("Start", 0, "Hallo?"); got.twice = [told("Start"), area("Start", 2).value, rec.tr.de.passages.Start.at(-1).at(-1), far()]; type("Start", 2, "Hey?"); got.twice.push(told("Start"));
+
+  // a line written above in the passage's window, and undone, with the panel open
+  await make({ Start: "[chat Alice]\nAlice: One lamp.\nAlice: Two doors." }); lang(); await show("Start"); type("Start", 0, "Eine Lampe."); openIt(start); const w = win(start); side.hidden = false; side.scrollTop = 7;
+  change(w.text, by(start).text.replace("Alice: One", "Alice: Good evening.\nAlice: One")); got.beside = [box("Start").open, [...side.querySelectorAll("[data-n] > p")].map((e) => e.textContent).join()]; type("Start", 2, "Zwei Türen."); got.beside.push(told("Start")); back(past, next); got.beside.push([...side.querySelectorAll("textarea")].map((e) => e.value).join());
+
+  // a fix file: a note is no line, and a line that moved is found by its fingerprint; one the story doesn't have now is left out
+  await make({ Start: "[chat Alice]\n// my own note\nAlice: One lamp.\nAlice: Two doors." }); const fix = (fixes) => adopted("gate_en.twee.fix.de.json", JSON.stringify({ lang: "de", kind: "translation", fixes })), F = [{ id: "T:StoryTitle#0", en: "", text: "Das Tor" }, { id: "T:Start#1", en: await print("Alice: One lamp."), text: "Alice: Eine Lampe." }, { id: "T:Start#2", en: "", text: "Alice: Zwei Türen." }], words = (tr) => Object.values(tr.passages).flat().map((l) => l[1] + "=" + l[2]).join();
+  const a = await fix(F); got.fix = [a.title, Object.keys(a.whole).length, words(a)]; by(start).text = by(start).text.replace("// my", "Alice: Good evening.\n// my"); F[2].en = await print("Alice: Two gates."); $("toast").textContent = ""; got.fix.push(words(await fix(F)), $("toast").textContent, await fix(F.slice(2)).then(() => "", (e) => e.message));
+
+  // a German file with passage names of its own is there until the writer says so
+  const en = twee.write({ title: "Gate", data: { ifid: crypto.randomUUID() }, start: "Start", rest: [], passages: [{ title: "Start", tags: [], meta: {}, text: "[chat Alice]\nAlice: Hello.\n[[Two]]" }, { title: "Two", tags: [], meta: {}, text: "Alice: Bye." }] }), de = en.replace("Hello.", "Hallo.").replace(":: Start", ":: Anfang").replace(":: Two", ":: Zwei").replace("[[Two]]", "[[Zwei]]").replace(/"Start"/, JSON.stringify("Anfang"));
+  await bring(new File([await zipped({ "gate_en.twee": en, "gate_de.twee": de })], "gate.zip")); lang(); got.own = [$("sure").open, !!rec.tr?.de, $("lNew").value]; $("sure").close(); await save(); got.own.push(rec.others["gate_de.twee"] === de); rec.tr = { de: translate.fresh() }; got.own.push(Object.keys(othersOf("gate_en.twee")).join(), rec.others["gate_de.twee"] === de); delete rec.tr; othersOf("gate_en.twee"); lang(); $("sureYes").click(); await until(() => rec.tr?.de); got.own.push(Object.keys(othersOf("gate_en.twee")).join(), rec.others["gate_de.twee"] === de);
+
+  // the title, a line changed since and one left as it is, out and in again; a translator's new words for a changed line are no longer to look at
+  await make({ Start: "[chat Alice]\nAlice: Bring two lamps.\nAlice: Okay.\n[[Go on|Two]]", Two: "Alice: Bye." }); lang(); await show("Start"); type("Start", 0, "Bring zwei Lampen."); box("Start").querySelector('[data-n="1"] [data-same]').click(); change(side.querySelector("[data-title]"), "Das Tor");
+  step(); by(start).text = by(start).text.replace("two", "nine"); draw(); const text = toldText("de"); got.marks = [far()]; await save(); await bring(new File([await packed((await shelf.folder(rec, media)).map((f) => ({ ...f, name: "gate/" + f.name })))], "gate.zip")); got.marks.push(far(), rec.tr.de.title, toldText("de") === text, preview().includes("Das Tor")); langPanel("de"); got.marks.push(preview().includes("Das Tor"), side.querySelector("[data-title]").value);
+  rec.tr.de = await adopted("gate_de.twee", text.replace("Alice: Bring zwei", "Alice: Bring neun")); got.marks.push(far()); rec.tr.de = await adopted("gate_de.twee", text.replace(/,\s*"editor": \{[^]*?\n {2}\}/, "")); got.marks.push(far()); got.data = twee.read(text).data.editor;
+
+  // a variable's new name, in a passage kept as a whole too, and undone
+  await make({ Start: "[chat Alice]\n[set key]\nAlice: Take it.\n[[Go on|Two]]", Two: "[if key]\nAlice: It opens.\n[end if]" }); rec.tr = { de: await adopted("gate_de.twee", whole().replace("Alice: Take it.", "Alice: Nimm ihn.\nAlice: Ja, $key.") + "\n:: More\n[if not key]\nAlice: Nein.\n[end if]\n") }; step("", ["key", "lamp"]); rename2("key", "lamp"); draw(); got.vars = [toldText("de").match(/\[(?:set|if)[^\]]*\]|\$\w+/g).join(), tally(rec.tr.de).old]; back(past, next); got.vars.push(toldText("de").match(/\[(?:set|if)[^\]]*\]|\$\w+/g).join());
+
+  // a passage deleted, another given its name, and both undone, and done and undone once more
+  await make({ Start: "[chat Alice]\n[[In|Open]]\n[[Out|Shut]]", Open: "Alice: Come in.", Shut: "Alice: Go away." }); lang(); await show("Open"); type("Open", 0, "Komm rein."); await show("Shut"); type("Shut", 0, "Geh weg."); const both = toldText("de");
+  remove([named("Open").id]); step(); rename(named("Shut"), "Open"); draw(); got.gone = [told("Open"), far()]; back(past, next); back(past, next); got.gone.push(toldText("de") === both, far()); back(next, past); back(next, past); got.gone.push(told("Open")); back(past, next); back(past, next); got.gone.push(toldText("de") === both);
+
+  // names every object has
+  await make({ Start: "[chat Constructor]\nConstructor: Hi.\n[[In|constructor]]\n[[Out|__proto__]]", constructor: "Constructor: Come in." }); named("__proto__").text = "Constructor: Go away."; draw(); lang(); got.names = [side.querySelector('[data-person="constructor"]').value, told("Start").split("\n")[1]]; await show("constructor"); type("constructor", 0, "Komm rein."); await show("__proto__"); type("__proto__", 0, "Geh weg."); got.names.push(told("constructor"), told("__proto__"));
+  await save(); await load(await shelf.get(rec.id), media); got.names.push(told("constructor"), told("__proto__")); rec.tr = { de: await adopted("gate_de.twee", toldText("de")) }; got.names.push(far()); return { got };
+`
+	var got struct {
+		Error string
+		Got   map[string]any
+	}
+	sitePage(t, out, "write", script, &got)
+	want := map[string]any{
+		"twice":  []any{"[chat Alice]\nAlice: Hallo?\nAlice: Are you there?\nAlice: Hallo?", "Hallo?", "", "2 of 3 lines", "[chat Alice]\nAlice: Hallo?\nAlice: Are you there?\nAlice: Hey?"},
+		"beside": []any{true, "Good evening.,One lamp.,Two doors.", "[chat Alice]\nAlice: Good evening.\nAlice: Eine Lampe.\nAlice: Zwei Türen.", "Eine Lampe.,Zwei Türen."},
+		"fix": []any{"Das Tor", 0.0, "One lamp.=Eine Lampe.,Two doors.=Zwei Türen.", "Good evening.=,One lamp.=Eine Lampe.,Two doors.=",
+			"1 line of the translation left out: the story's own changed since.", "None of its lines is made from a line this story has now."},
+		"own":   []any{true, false, "", true, "gate_de.twee,gate-2_de.twee", true, "gate_de.twee", false},
+		"marks": []any{"2 of 4 lines, 1 to look at", "2 of 4 lines, 1 to look at", "Das Tor", true, false, true, "Das Tor", "2 of 4 lines", "1 of 4 lines"},
+		"data":  map[string]any{"title": "Gate", "lines": []any{[]any{"Start", 0.0, "Bring two lamps.", "Bring zwei Lampen."}, []any{"Start", 1.0, "Okay.", "Okay."}}},
+		"vars":  []any{"[set lamp],$lamp,[if lamp],[if not lamp]", 0.0, "[set key],$key,[if key],[if not key]"},
+		"gone":  []any{"Alice: Geh weg.", "1 of 3 lines", true, "2 of 4 lines", "Alice: Geh weg.", true},
+		"names": []any{"", "Constructor: Hi.", "Constructor: Komm rein.", "Constructor: Geh weg.", "Constructor: Komm rein.", "Constructor: Geh weg.", "2 of 5 lines"},
+	}
+	for k, w := range want {
+		if !reflect.DeepEqual(got.Got[k], w) {
+			t.Errorf("%s: %s\n got %q\nwant %q", k, got.Error, got.Got[k], w)
 		}
 	}
 }
