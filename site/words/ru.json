@@ -1002,5 +1002,7 @@
  "That was me": "Это я",
  "Added with the key file alone.": "Добавлен с помощью одного лишь файла ключа.",
  "This passkey was added later, with the key file alone. Only an older one can do this.": "Этот ключ доступа добавлен позже, с помощью одного лишь файла ключа. Это можно сделать только с более старым.",
- "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "Без этого ключа доступа главным станет тот, что добавлен позже с помощью одного лишь файла ключа. Сначала удалите его."
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "Без этого ключа доступа главным станет тот, что добавлен позже с помощью одного лишь файла ключа. Сначала удалите его.",
+ "Stories by {author}": "Истории автора {author}",
+ "All stories": "Все истории"
 }

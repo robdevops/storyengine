@@ -1002,5 +1002,7 @@
  "That was me": "是我添加的",
  "Added with the key file alone.": "只凭密钥文件添加。",
  "This passkey was added later, with the key file alone. Only an older one can do this.": "这个通行密钥是后来只凭密钥文件添加的。只有更早的通行密钥才能进行此操作。",
- "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "移除这个通行密钥后，后来只凭密钥文件添加的那个就会排到最前。请先移除那一个。"
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "移除这个通行密钥后，后来只凭密钥文件添加的那个就会排到最前。请先移除那一个。",
+ "Stories by {author}": "{author} 的故事",
+ "All stories": "所有故事"
 }

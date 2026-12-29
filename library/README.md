@@ -29,11 +29,12 @@ as long as a story needs it.
 
 A story has one main genre, from the list in `site/library.js`, and up to ten
 tags of its author's own (the page offers the genres and a few more while one is
-typed). The search bar above the list looks through titles
-and tags in the database (`words` in `schema.sql`), whole or part of a word,
-without regard to capitals or accents, and leaves unlisted stories out. Adult
-stories are always unlisted, and their page asks for the reader's age first,
-once in each browser.
+typed). A press on an author's name lists all of theirs that are in the list:
+the stories with the same key and the same name. The search bar above the list
+looks through titles and tags in the database (`words` in `schema.sql`), whole
+or part of a word, without regard to capitals or accents, and leaves unlisted
+stories out. Adult stories are always unlisted, and their page asks for the
+reader's age first, once in each browser.
 
 On a computer or tablet a story is shown in a phone (`web/phone.html`), on a
 phone it fills the screen.

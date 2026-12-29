@@ -316,20 +316,23 @@ async function admin(req, env) {
   return {};
 }
 
+const SHOWN = "listed > 0 AND unlisted = 0 AND genre <> 'adult' AND status = 'live'", SAME = "(key, author) = (SELECT key, author FROM stories WHERE id = ? AND status = 'live')";
 // The stories in the list, the newest first, PAGE at a time: ?q= words that are all in a title or the tags, ?genre=, and
-// ?after= the last one of the page before. Those for adults are never in it.
+// ?after= the last one of the page before. ?by= a story's id: only those of its author, which are the ones with the same key and
+// the same name, as nobody should learn that two names are one person's. Those for adults are never in it.
 async function index(req, env, ctx) {
-  const url = new URL(req.url), ask = (k) => url.searchParams.get(k) || "", words = [...new Set(plain(line(ask("q"), 100)).split(/[\s,#]+/).filter(Boolean))].slice(0, 10), genre = GENRES.includes(ask("genre")) ? ask("genre") : "";
+  const url = new URL(req.url), ask = (k) => url.searchParams.get(k) || "", words = [...new Set(plain(line(ask("q"), 100)).split(/[\s,#]+/).filter(Boolean))].slice(0, 10), genre = GENRES.includes(ask("genre")) ? ask("genre") : "", by = /^[A-Za-z0-9-]{1,80}$/.test(ask("by")) ? ask("by") : "";
   const [, changed, id] = /^(\d{1,15})~([A-Za-z0-9-]{1,80})$/.exec(ask("after")) || [], at = new URL("/api/stories", url);
-  for (const [k, v] of [["q", words.join(" ")], ["genre", genre], ["after", id ? `${changed}~${id}` : ""]]) if (v) at.searchParams.set(k, v);
+  for (const [k, v] of [["q", words.join(" ")], ["genre", genre], ["by", by], ["after", id ? `${changed}~${id}` : ""]]) if (v) at.searchParams.set(k, v);
   const head = { ...SAFE, "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=60" };
   const kept = await caches.default.match(at.href); if (kept) return new Response(kept.body, { headers: head }); // (what Cloudflare kept says four hours to the browser)
   if (at.search) await countAddress(req, env, "search", LIMITS.search);
-  const shown = "listed > 0 AND unlisted = 0 AND genre <> 'adult' AND status = 'live'", first = !words.length && !genre && !id;
-  const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${shown} ${genre ? "AND genre = ?" : ""}
-    ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? "AND (changed, id) < (?, ?)" : ""} ORDER BY changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(genre ? [genre] : []), ...words, ...(id ? [+changed, id] : [])).all();
+  const first = !words.length && !genre && !id && !by;
+  const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${SHOWN} ${by ? `AND ${SAME}` : ""} ${genre ? "AND genre = ?" : ""}
+    ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? "AND (changed, id) < (?, ?)" : ""} ORDER BY changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(by ? [by] : []), ...(genre ? [genre] : []), ...words, ...(id ? [+changed, id] : [])).all();
   const out = { stories: results.slice(0, PAGE) }, last = out.stories.at(-1); if (results.length > PAGE) out.after = `${last.changed}~${last.id}`;
-  if (first) out.genres = (await env.DB.prepare(`SELECT DISTINCT genre FROM stories WHERE ${shown}`).all()).results.map((x) => x.genre); // (to choose from)
+  if (by) out.author = ((await story(env, by)) || {}).author || "";
+  if (first) out.genres = (await env.DB.prepare(`SELECT DISTINCT genre FROM stories WHERE ${SHOWN}`).all()).results.map((x) => x.genre); // (to choose from)
   const r = new Response(JSON.stringify(out), { headers: head });
   ctx.waitUntil(caches.default.put(at.href, r.clone()));
   return r;
@@ -337,7 +340,8 @@ async function index(req, env, ctx) {
 
 // A story's own page, where its link leads: what it is, and the ways to play it.
 const APP = "https://localhost";
-function landing(req, env, url, s, id, lang) {
+async function landing(req, env, url, s, id, lang) {
+  const others = await env.DB.prepare(`SELECT 1 FROM stories WHERE ${SHOWN} AND ${SAME} AND id <> ? LIMIT 1`).bind(id, id).first(); // (else their name leads nowhere)
   const $t = TALK[lang], site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || $t("A chat story by {author}", { author: s.author })), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null, gifts = s.support ? [].concat(JSON.parse(s.support)) : [], isLink = (g) => g.to.startsWith("https://");
   // on Android the campfire engine app can open the story itself; without it, this page comes back with ?app=none
   const engine = "https://github.com/robdevops/storyengine/releases/tag/nightly-android", none = url.searchParams.get("app") === "none";
@@ -366,7 +370,7 @@ main{max-width:46rem;margin:0 auto;padding:28px 20px 60px}h2{font-size:20px;line
 code{font:15px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;color:var(--ink)}.said{grid-area:auto/1/auto/-1}.said:empty{display:none}#support{row-gap:14px}.foot{margin-top:26px;color:var(--soft);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 22px}[hidden]{display:none!important}
 @media(max-width:560px){.story img{width:104px;height:104px;border-radius:20px}.story{gap:16px}.play{width:100%}.ways li{grid-template-columns:minmax(0,1fr);justify-items:start}.ways .btn{margin-top:8px}}</style></head>
 <body><header><p class="site"><a href="${site}/">${FLAME}campfires</a></p>
-<div class="story${s.pic ? "" : " bare"}">${s.pic ? '<img src="cover" alt="" width="148" height="148">' : ""}<div><h1>${t}</h1><p class="by">${$t("by {author}", { author: esc(s.author) })}</p></div></div>
+<div class="story${s.pic ? "" : " bare"}">${s.pic ? '<img src="cover" alt="" width="148" height="148">' : ""}<div><h1>${t}</h1><p class="by">${$t("by {author}", { author: others ? `<a href="${esc(env.SITE)}/stories/?by=${id}">${esc(s.author)}</a>` : esc(s.author) })}</p></div></div>
 ${s.about ? `<p class="about">${esc(s.about)}</p>` : ""}<p class="tags">${[name(s.genre), ...s.tags.split(",").filter(Boolean).map(said)].map(esc).join(" · ")}</p>
 <p><a class="btn play" href="play/">${$t("Play it here")}</a></p></header>
 <main><ul class="ways">

@@ -1002,5 +1002,7 @@
  "That was me": "自分で追加した",
  "Added with the key file alone.": "キーファイルだけで追加",
  "This passkey was added later, with the key file alone. Only an older one can do this.": "このパスキーは、あとからキーファイルだけで追加されたものです。この操作には、もっと古いパスキーが必要です。",
- "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "このパスキーを削除すると、あとからキーファイルだけで追加されたパスキーが最上位になります。先にそちらを削除してください。"
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "このパスキーを削除すると、あとからキーファイルだけで追加されたパスキーが最上位になります。先にそちらを削除してください。",
+ "Stories by {author}": "{author}の物語",
+ "All stories": "すべての物語"
 }

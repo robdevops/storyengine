@@ -1002,5 +1002,7 @@
  "That was me": "Fui yo",
  "Added with the key file alone.": "Se agregó solo con el archivo de la clave.",
  "This passkey was added later, with the key file alone. Only an older one can do this.": "Esta llave de acceso se agregó después, solo con el archivo de la clave. Para esto hace falta una más antigua.",
- "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "Sin esta llave de acceso, quedaría en primer lugar una que se agregó después solo con el archivo de la clave. Quita esa primero."
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "Sin esta llave de acceso, quedaría en primer lugar una que se agregó después solo con el archivo de la clave. Quita esa primero.",
+ "Stories by {author}": "Historias de {author}",
+ "All stories": "Todas las historias"
 }

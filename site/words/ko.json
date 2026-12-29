@@ -1002,5 +1002,7 @@
  "That was me": "내가 추가했어요",
  "Added with the key file alone.": "키 파일만으로 추가됨",
  "This passkey was added later, with the key file alone. Only an older one can do this.": "이 패스키는 나중에 키 파일만으로 추가된 거예요. 이 작업은 더 오래된 패스키로만 할 수 있어요.",
- "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "이 패스키를 삭제하면 나중에 키 파일만으로 추가된 패스키가 가장 앞서게 돼요. 그 패스키를 먼저 삭제하세요."
+ "Without this passkey, one that was added later with the key file alone would come first. Remove that one first.": "이 패스키를 삭제하면 나중에 키 파일만으로 추가된 패스키가 가장 앞서게 돼요. 그 패스키를 먼저 삭제하세요.",
+ "Stories by {author}": "{author}의 이야기",
+ "All stories": "모든 이야기"
 }
