@@ -1,0 +1,115 @@
+/* The author who is logged in, on every page that has <span id="account"></span> in its top bar: a button with a menu, and the
+   small windows to sign up, to log in and to add a device. A passkey logs them in, and they stay so until they log out.
+   What is kept in the browser for that (IndexedDB) can sign for them, but the key itself can't be read out of it: for a file of it,
+   or to bring it to another device, the passkey is asked for once more (again). The library's address stands in this script's
+   data-at. Needs apk.js, library.js and passkey.js; qr.js for the window that adds a device. */
+"use strict";
+const account = (() => {
+  const AT = document.currentScript.dataset.at, ROOT = new URL(LANG === "en" ? "./" : LANG + "/", HOME).href; // (the pages in this language)
+  const heard = [], tell = () => { draw(); for (const f of heard) f(me); };
+  let me = null; // as passkey.js gives an author, with their {name, at (its place in the address of their page)}
+
+  /* kept in the browser. Without IndexedDB it lasts as long as the page */
+  let opened = null, stored = false; // stored: there is something to take away at the log out
+  const db = () => (opened ||= new Promise((done, no) => { const r = indexedDB.open("campfires-account", 1); r.onupgradeneeded = () => r.result.createObjectStore("me"); r.onsuccess = () => { r.result.onversionchange = () => { opened = null; r.result.close(); }; r.result.onclose = () => { opened = null; }; done(r.result); }; r.onerror = () => { opened = null; no(r.error); }; }));
+  const once = async (mode, f) => { const t = (await db()).transaction("me", mode), r = f(t.objectStore("me")); return new Promise((done, no) => { t.oncomplete = () => done(r.result); t.onerror = t.onabort = () => no(t.error); }); };
+  const run = (mode, f) => once(mode, f).catch(() => { opened = null; return once(mode, f); }); // (a browser closes what a page has open here when the page sleeps)
+  const others = window.BroadcastChannel ? new BroadcastChannel("campfires-account") : null;
+  const read = async () => { const x = await run("readonly", (s) => s.get("me")).catch(() => null); me = x ? passkey.author(x) : null; if (x) stored = true; };
+  const ready = read().then(tell);
+  if (others) others.onmessage = () => read().then(tell);
+  async function keep(x) {
+    me = x; const { sign, ...kept } = x || {};
+    const done = await run("readwrite", (s) => (x ? s.put(kept, "me") : s.delete("me"))).then(() => true, () => false); if (x && done) stored = true;
+    if (!x && !done && stored) dialog($t("Log out"), (d) => d.append(el("p", "bad", $t("This browser still keeps your account. Close its other tabs and log out once more, or clear this site's data in its settings.")))); if (others) others.postMessage(""); tell();
+  }
+  // what the library says of an author (name, at), who has perhaps logged out since: it can have been changed on another device
+  const know = async (who, x) => { if (me && me.by === who.by && x.name && (x.name !== me.name || x.at !== me.at)) await keep({ ...me, name: x.name, at: x.at }); };
+  // name: of a new author, whose passkey is made: they are in, even if the library doesn't answer this time
+  async function enter({ who }, name = "") { const x = await library.call(AT, "author", who, { do: "me" }).catch((e) => { if (!name) throw e; return { name, at: name }; }); try { localStorage.setItem("campfires-author", "1"); } catch (e) { /* (then sign up is offered first) */ } why = ""; await keep({ ...who, name: x.name, at: x.at }); return me; }
+  let why = ""; // the reason they were logged out, if they didn't do it themselves
+  const out = () => { why = ""; return keep(null); }, lost = (who, words) => { if (me && who && who.by === me.by) { why = words; keep(null); } }; // (the library doesn't know this passkey any more)
+  // the passkey once more, right after a press: {text, who}, the key itself
+  const again = async () => { const was = me, x = await passkey.use(AT, was); if (x.who.spki.join() !== was.spki.join()) throw new Error($t("This passkey is another author's.")); return x; };
+
+  /* the windows */
+  const el = (tag, name, ...kids) => { const e = document.createElement(tag); if (name) e.className = name; e.append(...kids.filter(Boolean)); return e; };
+  const press = (words, go, name = "") => { const b = el("button", name, words); b.type = "button"; b.addEventListener("click", go); return b; };
+  // fill(box, close) puts in what the window shows. Gives what it was closed with
+  function dialog(title, fill) {
+    return new Promise((done) => {
+      const d = el("dialog", "acc"), h = el("h2", "", title); let got = null; h.id = "accTitle"; d.setAttribute("aria-labelledby", h.id); const x = press("×", () => d.close(), "x"); x.setAttribute("aria-label", $t("Close"));
+      d.append(h); fill(d, (v) => { got = v; d.close(); }); d.append(x); d.addEventListener("close", () => { d.remove(); done(got); }); document.body.append(d); d.showModal();
+    });
+  }
+  // an error is said in the window it belongs to
+  const speaker = () => { const p = el("p", "bad"); p.setAttribute("role", "status"); return p; };
+  const doing = (d, said, go) => async () => { const all = [...d.querySelectorAll("button:not(.x)")]; for (const b of all) b.disabled = true; said.textContent = ""; try { await go(); } catch (e) { said.textContent = e.message || String(e); } for (const b of all) b.disabled = false; };
+  // the name field of a new author, which says while they type when a name is taken. Gives what gets the name once the library has
+  // said that it is free: no passkey is made for one that isn't. (Mostly that is known by then, so the passkey comes right after the press)
+  function nameField(input, said) {
+    let turn = 0, wait = 0, free = "";
+    const check = async (name) => { await library.send(AT + "/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) }); free = name; };
+    input.addEventListener("input", () => {
+      const mine = ++turn, name = input.value.trim(); clearTimeout(wait); said.textContent = ""; if (!name) return;
+      wait = setTimeout(() => check(name).catch((e) => { if (mine === turn && [400, 409].includes(e.status)) said.textContent = e.message; }), 400);
+    });
+    return async () => { clearTimeout(wait); turn++; const name = input.value.trim(); if (!name) throw new Error($t("Type a name first.")); if (name !== free) await check(name); return name; };
+  }
+  const signUp = () => dialog($t("Sign up"), (d, close) => {
+    const said = speaker(), input = el("input"), label = el("label", "", $t("Your name or alias (publicly visible)"), input), ok = nameField(input, said); input.type = "text"; input.maxLength = 40; input.autocomplete = "off";
+    const go = press($t("Make a passkey"), async () => { let named = false; await doing(d, said, async () => { const name = await ok(); named = true; close(await enter(await passkey.make(AT, name), name)); })(); if (!named) input.focus(); }, "main"); input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) go.click(); });
+    d.append(el("p", "", $t("No email and no password: a passkey stands in for them. That is your fingerprint, face or screen lock.")), ...(passkey.can ? [label, said, go] : [el("p", "bad", $t("This browser can't make passkeys. Open this page in a newer one."))]),
+      el("p", "", $t("Signed up already?") + " ", press($t("Log in"), () => close(logIn), "words")));
+  });
+  const logIn = () => dialog($t("Log in"), (d, close) => {
+    const said = speaker(); d.append(el("p", "", $t("Your fingerprint, face or screen lock opens your account, on every device that shares your passkeys.")));
+    d.append(...(passkey.can ? [press($t("Use my passkey"), doing(d, said, async () => close(await enter(await passkey.use(AT)))), "main"), said] : [el("p", "bad", $t("This browser can't make passkeys. Open this page in a newer one."))]),
+      el("p", "", $t("Is your passkey on a different device? Log in there, and press {add} in its settings.", { add: `“${$t("Add another device")}”` })), el("p", "", $t("New here?") + " ", press($t("Sign up"), () => close(signUp), "words")));
+  });
+  let asking = null; // (a second press while a window is open)
+  const ask = (first) => (asking ||= (async () => { for (let next = first; typeof next === "function";) next = await next(); return me; })().finally(() => { asking = null; }));
+  heard.push((x) => { if (x && asking) for (const d of document.querySelectorAll("dialog.acc")) d.close(); }); // (logged in, here or in another tab)
+  // the author, once they are logged in; nothing if they close the window
+  const need = async () => { await ready; let had = false; try { had = !!localStorage.getItem("campfires-author"); } catch (e) { /* (not known) */ } return me || ask(had ? logIn : signUp); };
+
+  // Brings the key to another device, by a link that works once. Gives true when that one is seen to be added
+  const device = () => dialog($t("Add another device"), (d, close) => {
+    const said = speaker(), start = press($t("Show the code"), doing(d, said, async () => {
+      const key = await again(), before = (await library.call(AT, "author", me, { do: "me" })).passkeys, link = `${HOME}settings/#device=${await passkey.lend(AT, key)}`, code = qr.draw(link, $t("QR code of the link")), a = el("a", "", link.replace(/^https?:\/\//, "")); a.href = link;
+      const copy = press($t("Copy the link"), async () => { try { await navigator.clipboard.writeText(link); copy.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(a); } });
+      const look = async (told) => { const { passkeys } = await library.call(AT, "author", me, { do: "me" }); if (passkeys > before) close(true); else if (told) said.textContent = $t("Your other device isn't added yet. Make its passkey there first, then press this again."); };
+      box.replaceChildren(...(code ? [code] : []), el("p", "", $t("Scan this with your other device, or open the link there. It works once, for 10 minutes.")), el("p", "", $t("Whoever opens it gets your key. Use it only for devices of your own.")),
+        el("p", "", $t("Adding a computer? Press {use} there: its browser shows a code to scan with this device, with Bluetooth on for both. Or copy the link and send it to yourself.", { use: `“${$t("Use my passkey")}”` })), el("p", "link", a), el("div", "both", copy, press($t("I've added it"), doing(d, said, () => look(true)), "main")));
+      for (const s of [15, 30, 45, 60, 90, 120, 180, 300, 420, 600]) setTimeout(() => { if (d.isConnected) look().catch(() => {}); }, s * 1000);
+    }), "main"), box = el("div", "stack", el("p", "", $t("Your passkey is asked for first. Then you get a code to scan with the other device, which makes a passkey of its own.")), start); d.append(box, said);
+  });
+
+  /* the button at the top, and its menu */
+  const PERSON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg>';
+  const button = press("", () => (menu.hidden ? show() : shut())), menu = el("div", "acc accMenu"), pageOf = (at) => `${ROOT}by/?${at}`; button.id = "account"; button.setAttribute("aria-expanded", "false"); menu.hidden = true; menu.id = "accountMenu"; button.setAttribute("aria-controls", menu.id);
+  function draw() { button.classList.toggle("in", !!me); if (me) button.textContent = [...(me.name || "?")][0].toLocaleUpperCase(LANG); else button.innerHTML = PERSON; button.setAttribute("aria-label", me ? $t("Your account: {name}", { name: me.name }) : $t("Your account")); shut(); }
+  const shut = () => { menu.hidden = true; button.setAttribute("aria-expanded", "false"); };
+  function show() {
+    const link = (words, to) => { const a = el("a", "", words); a.href = to; return a; }, then = (go) => () => { shut(); button.focus(); go(); };
+    menu.replaceChildren(...(me ? [el("b", "", me.name), link($t("Profile"), pageOf(me.at)), link($t("Settings"), ROOT + "settings/"), press($t("Log out"), then(out))] : [press($t("Sign up"), then(() => ask(signUp))), press($t("Log in"), then(() => ask(logIn)))]));
+    menu.hidden = false; button.setAttribute("aria-expanded", "true"); const r = button.getBoundingClientRect(); menu.style.top = `${r.bottom + scrollY + 6}px`; menu.style.left = `${Math.max(8, Math.min(r.right - menu.offsetWidth, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`; menu.querySelector("a,button").focus({ focusVisible: false });
+  }
+  addEventListener("pointerdown", (e) => { if (!menu.hidden && !menu.contains(e.target) && !button.contains(e.target)) shut(); }); addEventListener("resize", shut);
+  menu.addEventListener("keydown", (e) => { const all = [...menu.querySelectorAll("a,button")], to = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === "Escape") { shut(); button.focus(); } else if (to) { e.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } });
+  // the pages that need an author ask for them first
+  document.addEventListener("click", async (e) => {
+    const a = e.target.closest && e.target.closest("a[href]"); if (!a || me || a.target || a.href !== ROOT + "publish/" || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); if (await need()) location.href = a.href;
+  });
+  const css = el("style"); css.textContent = `
+#account{flex:none;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:none;color:inherit;border:0;box-shadow:inset 0 0 0 2px currentColor;font:800 18px/1 Fig,system-ui,sans-serif;cursor:pointer}#account.in{background:#f08a3c;color:#26120a;box-shadow:none}#account svg{width:24px;height:24px;margin:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.acc{color:light-dark(#17203a,#e7ecf8);background:light-dark(#fffaf2,#17213b);font:500 16px/1.5 Fig,system-ui,sans-serif;text-align:left}.acc :is(button,input){font:600 16px/1.3 Fig,system-ui,sans-serif}.acc :focus-visible{outline:3px solid #f08a3c;outline-offset:2px}
+.accMenu{position:absolute;z-index:50;min-width:190px;max-width:min(300px,90vw);padding:8px;border-radius:14px;box-shadow:0 0 0 1px light-dark(#e6d3b8,#2f3d62),0 10px 30px #0006;display:grid}.accMenu[hidden]{display:none}.accMenu b{padding:8px 12px;overflow-wrap:anywhere}.accMenu :is(a,button){display:flex;align-items:center;min-height:44px;padding:0 12px;border:0;border-radius:9px;background:none;color:inherit;text-decoration:none;font-weight:600;cursor:pointer;text-align:left;width:100%}.accMenu :is(a,button):hover{background:light-dark(#f8ecda,#24315a)}
+dialog.acc{border:0;border-radius:18px;padding:24px;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto}dialog.acc::backdrop{background:#0a1022b3}.acc h2{margin:0 40px 0 0;font-size:26px;line-height:1.2}.acc p{margin:12px 0 0}.acc .bad:not(:empty){border-left:4px solid light-dark(#c02c2c,#ff8080);padding-left:12px}.acc .bad:empty{display:none}
+.acc label{display:block;margin-top:14px;font-weight:700}.acc input{display:block;width:100%;max-width:none;margin-top:6px;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid light-dark(#505a76,#a7b4d1);background:light-dark(#fff,#0b1122);color:inherit;font-size:17px}
+dialog.acc button{min-height:46px;padding:0 18px;border:0;border-radius:10px;background:light-dark(#17203a,#e7ecf8);color:light-dark(#fff,#17203a);cursor:pointer}dialog.acc button.main{margin-top:16px;background:#f08a3c;color:#26120a}dialog.acc .both button.main{margin:0}dialog.acc button:disabled{opacity:.5}dialog.acc button.words{min-height:0;padding:0;background:none;color:inherit;text-decoration:underline}
+dialog.acc button.x{position:absolute;top:14px;right:14px;width:44px;min-height:44px;padding:0;background:none;color:inherit;font-size:26px}.acc .both{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.acc .link{font-size:15px;overflow-wrap:anywhere}.acc .link a{color:inherit}.acc .qr{display:block;width:min(236px,100%);background:#fff;fill:#000;border-radius:10px;margin-top:14px}`; document.head.append(css);
+  const place = document.getElementById("account"); if (place) place.replaceWith(button); document.body.append(menu); draw();
+  return { AT, ROOT, get me() { return me; }, get why() { return why; }, ready, need, again, out, lost, know, device, enter, pageOf, on: (f) => { heard.push(f); return ready.then(() => f(me)); } };
+})();

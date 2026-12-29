@@ -5,8 +5,8 @@
 Drei Wege, eine fertige Geschichte zu verbreiten. Alle Seiten stehen in der
 [Übersicht](README.md).
 
-- [Auf campfires.ink](#publish-it-on-campfiresink): ein Link zum Verschicken, ohne
-  Website oder Konto
+- [Auf campfires.ink](#publish-it-on-campfiresink): ein Link zum Verschicken, ohne eigene
+  Website, E-Mail oder Passwort
 - [Auf deiner eigenen Website](#put-it-online)
 - [Als Android-App](#make-it-an-android-app)
 
@@ -17,67 +17,77 @@ sich per Doppelklick öffnet.
 
 ## Auf campfires.ink veröffentlichen
 
-Klick im [Editor](editor.md) auf *Veröffentlichen*, und deine Geschichte kommt mit. Oder
-öffne [campfires.ink/publish](https://campfires.ink/de/publish/). Zuerst sagst du, wer
-du bist: Gib deinen Namen oder ein Pseudonym ein, das alle sehen, und erstell einen
-Passkey. Ab dann reicht *Meinen Passkey verwenden*, und dein Name steht bei deinen
-Geschichten. Das braucht ein aktuelles System und einen aktuellen Browser.
-
-Zieh dann den Ordner deiner Geschichte auf die Seite, eine `.zip` oder `.twee`-Datei, eine
-exportierte Webseite oder unsere [Android-App](#make-it-an-android-app) davon; aus dem Editor
-ist sie schon da. Was die Geschichte über sich verrät, ist ausgefüllt. Wähle ein Genre und
-veröffentliche. Sofort
-gibt es einen Link zum Verschicken, benannt nach dem Titel der Geschichte:
+Klick in [dem Editor](editor.md) auf *Veröffentlichen*, und deine Geschichte kommt mit.
+Oder öffne [campfires.ink/publish](https://campfires.ink/de/publish/) und zieh den
+Ordner deiner Geschichte auf die Seite, eine `.zip` oder `.twee`-Datei, eine exportierte
+Webseite oder unsere [Android-App](#make-it-an-android-app) davon. Was die Geschichte
+über sich verrät, ist ausgefüllt. Wähle ein Genre und veröffentliche. Sofort gibt es
+einen Link zum Verschicken, benannt nach dem Titel der Geschichte:
 `campfires.ink/stories/the-gate`. Heißt schon eine andere Geschichte so, kommen ein paar
-Buchstaben dazu. Ein Konto gibt es nicht.
+Buchstaben dazu.
 
 Wer den Link öffnet, kann die Geschichte gleich dort spielen oder sie als `.zip` für die
 App campfire engine auf Android oder einen Chatbot herunterladen. Hast du
 [eine Android-App](#make-it-an-android-app) daraus gemacht und auch veröffentlicht, gibt es
 sie dort ebenfalls.
 
-An deinem Passkey erkennt die Seite, dass eine Geschichte dir gehört: Zum Aktualisieren
-oder Löschen fragt sie danach. Du nutzt ihn per Fingerabdruck, Gesicht oder
-Displaysperre, auf allen Geräten, die deine Passkeys teilen (etwa über iCloud oder dein
-Google-Konto). Bevor du veröffentlichst, verlangt die Seite zwei Passkeys oder einen,
-der so geteilt wird, damit dich ein verlorenes Gerät nicht aussperrt. Verlierst du alle,
-bleiben deine Geschichten online, lassen sich aber weder ändern noch löschen. Füg also
-jedes Gerät hinzu, das du hast.
+### Dein Konto
+
+Bist du nicht angemeldet, öffnet sich zuerst ein kleines Fenster zum Registrieren, und
+deine Geschichte bleibt, wo sie ist. Gib deinen Namen oder ein Pseudonym ein, das alle
+sehen, und erstell einen Passkey: Das ist dein Fingerabdruck, dein Gesicht oder deine
+Displaysperre. E-Mail und Passwort gibt es nicht. Dafür brauchst du ein aktuelles System
+und einen aktuellen Browser. Du bleibst angemeldet, bis du im Menü oben rechts auf jeder
+Seite auf *Abmelden* klickst. Mit *Anmelden* kommst du dort wieder hinein.
+
+Jeden Namen gibt es nur einmal. Deinen änderst du in diesem Menü unter *Einstellungen*:
+Der neue steht dann bei allen deinen Geschichten, und Links zu deiner Seite unter dem
+alten funktionieren weiter. Dort ist auch Platz für Links, etwa zu deiner Website, und
+für Spenden.
+
+*Profil* im Menü öffnet deine Seite, `campfires.ink/by/dein-name`, die du allen schicken
+kannst. Andere sehen deinen Namen, deine Links und deine Geschichten. Nur du siehst die
+nicht gelisteten Geschichten und die Knöpfe zum Bearbeiten, Aktualisieren und Löschen.
+
+Dein Konto lässt sich nur mit seinen Passkeys öffnen. Ein Passkey funktioniert auf allen
+Geräten, die ihn teilen (etwa über iCloud oder dein Google-Konto). Bevor du zum ersten
+Mal veröffentlichst, verlangt die Seite zwei Passkeys oder einen, der so geteilt wird,
+damit dich ein verlorenes Gerät nicht aussperrt. Verlierst du alle, bleiben deine
+Geschichten online, lassen sich aber weder ändern noch löschen. Füg also jedes Gerät
+hinzu, das du hast.
 
 Dein anderes Gerät teilt deine Passkeys nicht, etwa ein iPad und ein Android-Handy?
-Klick auf dem ersten auf *Meinen Passkey verwenden* und dann auf *Weiteres Gerät
-hinzufügen*: Es erscheinen ein QR-Code und ein Link, die 10 Minuten lang und nur einmal
-funktionieren. Öffne eins davon auf dem anderen Gerät, und es erstellt seinen eigenen
-Passkey. Ein Computer muss nichts scannen: Klick dort auf *Meinen Passkey verwenden*,
-und der Browser zeigt einen Code für dein Handy, mit Bluetooth an beiden Geräten. Klick
-danach auf *Passkey erstellen*. Oder kopier den Link und schick ihn dir selbst. Wer ihn
-öffnet, kann deine Geschichten ändern: Nutze ihn nur für deine eigenen Geräte. *Deine
-Passkeys* listet alle auf, mit einem Knopf zum Entfernen, etwa für ein verlorenes Gerät:
-Ab dann ändert es nichts mehr. Jeder deiner Passkeys kann die anderen entfernen, also
-halte deine Geräte gesperrt.
+Klick auf dem ersten in den Einstellungen auf *Weiteres Gerät hinzufügen*: Es erscheinen
+ein QR-Code und ein Link, die 10 Minuten lang und nur einmal funktionieren. Öffne eins
+davon auf dem anderen Gerät, und es erstellt seinen eigenen Passkey. Ein Computer muss
+nichts scannen: Klick dort auf *Anmelden* und dann auf *Meinen Passkey verwenden*, und
+der Browser zeigt einen Code für dein Handy, mit Bluetooth an beiden Geräten. Oder
+kopier den Link und schick ihn dir selbst. Wer ihn öffnet, kann deine Geschichten
+ändern: Nutze ihn nur für deine eigenen Geräte. Die Einstellungen listen alle Passkeys
+auf, mit einem Knopf zum Entfernen, etwa für ein verlorenes Gerät: Ab dann ändert es
+nichts mehr. Jeder deiner Passkeys kann die anderen entfernen, also halte deine Geräte
+gesperrt.
 
 Hinter deinen Passkeys steht dein Veröffentlichungsschlüssel. Die Bibliothek bewahrt ihn
-verschlossen auf und kann ihn nicht öffnen. *Meine Schlüssel speichern* gibt ihn dir als
-Datei, dazu die Schlüssel deiner Android-Apps, die du mit deinem Passkey aufbewahrst, um
-sie mit anderen Werkzeugen zu nutzen. Der Veröffentlichungsschlüssel allein ändert in
-der Bibliothek nichts, denn sie verlangt auch einen Passkey. Für das Update einer App
-reicht dagegen ihr Schlüssel, also halte die Dateien privat. Falls jemand anderes deinen
-Veröffentlichungsschlüssel haben könnte, bekommst du unter *Meinen Schlüssel ersetzen*
-einen neuen, der deine Geschichten samt Links übernimmt. Alle Passkeys außer dem dabei
-verwendeten werden ungültig: Füg deine anderen Geräte also wieder hinzu. Die Schlüssel
-deiner Android-Apps bleiben gleich.
+verschlossen auf und kann ihn nicht öffnen. *Meine Schlüssel speichern* in den
+Einstellungen gibt ihn dir als Datei, dazu die Schlüssel deiner Android-Apps, die in
+deinem Konto liegen, um sie mit anderen Werkzeugen zu nutzen. Der
+Veröffentlichungsschlüssel allein ändert in der Bibliothek nichts, denn sie verlangt
+auch einen Passkey. Für das Update einer App reicht dagegen ihr Schlüssel, also halte
+die Dateien privat.
 
-Ein Update behält den Link, auch unter
-neuem Titel. Die Geschichte steht außerdem unter
-[Geschichten](https://campfires.ink/de/stories/), außer du kreuzt *Nicht gelistet* an: Dann
-findet sie nur, wer den Link hat. Eine Geschichte mit dem Hauptgenre *Ab 18* ist nie
-gelistet.
+### Eine Geschichte ändern
+
+Für eine neue Version öffne die Geschichte im Editor und klick dort auf
+*Veröffentlichen*, oder klick auf deiner Seite daneben auf *Dateien aktualisieren*. Ein
+Update behält den Link, auch unter neuem Titel. Die Geschichte steht außerdem unter
+[Geschichten](https://campfires.ink/de/stories/), außer du kreuzt *Nicht gelistet* an:
+Dann findet sie nur, wer den Link hat. Eine Geschichte mit dem Hauptgenre *Ab 18* ist
+nie gelistet.
 
 Um Titel, Schlagwörter, *Nicht gelistet* oder andere Angaben zur Geschichte zu ändern,
-klick auf derselben Seite auf *Meinen Passkey verwenden* und dann neben der Geschichte
-auf *Angaben bearbeiten*. Ihre Dateien und ihr Link bleiben, wie sie sind. Dein Name ist
-bei allen deinen Geschichten gleich: *Meinen Namen ändern*, auf derselben Seite, ändert
-ihn bei allen auf einmal. Ein zweiter Name braucht einen eigenen Passkey.
+klick auf deiner Seite neben der Geschichte auf *Angaben bearbeiten*. Ihre Dateien und
+ihr Link bleiben, wie sie sind.
 
 *Ältere Versionen* neben einer Geschichte bringt sie auf einen früheren Stand zurück,
 etwa nach einem Fehler oder wenn jemand sie auf einem deiner Geräte geändert hat. Die
@@ -89,11 +99,11 @@ Kopie. Eine gelöschte Geschichte lässt sich 90 Tage lang zurückholen. Zum Zur
 und zum endgültigen Löschen älterer Versionen brauchst du deinen Passkey.
 
 Unter *Spenden annehmen* ist Platz für einen Link (etwa zu deiner Seite auf einer
-Spendenplattform) oder die Adresse einer Wallet, mit einer Beschriftung, die sagt, was es
-ist. Die Seite der Geschichte zeigt es dann unter *Geschichte unterstützen*. Prüf die
-Adresse zweimal: Geld an eine falsche lässt sich nicht zurückholen.
-Mit *Weitere hinzufügen*
-passen bis zu fünf hinein.
+Spendenplattform) oder die Adresse einer Wallet, mit einer Beschriftung, die sagt, was
+es ist. Die Seite der Geschichte zeigt es dann unter *Geschichte unterstützen*. Prüf die
+Adresse zweimal: Geld an eine falsche lässt sich nicht zurückholen. Mit *Weitere
+hinzufügen* passen bis zu fünf hinein. Was du dort in den *Einstellungen* einträgst,
+steht bei jeder Geschichte ohne eigene Angaben.
 
 <a id="put-it-online"></a>
 
@@ -127,18 +137,16 @@ deinem Browser: Die Geschichte wird nicht hochgeladen.
 Ist die App fertig, fragt die App-Seite, ob du die Geschichte auch im Web
 veröffentlichen willst. Das ist freiwillig. Du bekommst [einen
 Link](#publish-it-on-campfiresink), unter dem alle die Geschichte spielen oder diese App
-laden können. Hast du schon Geschichten veröffentlicht? Verwende dort deinen Passkey,
-dann kommt die App zum bisherigen Link der Geschichte dazu. Erstell danach jedes Update
-auf der App-Seite: Eins von der Seite „Veröffentlichen“ enthält keine App, und unter dem
-Link fehlt sie danach.
+laden können. Hast du die Geschichte schon veröffentlicht? Wähle sie dort aus, dann
+kommt die App zu ihrem Link dazu. Erstell danach jedes Update auf der App-Seite: Eins
+von der Seite „Veröffentlichen“ enthält keine App, und unter dem Link fehlt sie danach.
 
-Zu einer neuen App bekommst du eine Schlüsseldatei. Bewahre sie an einem sicheren, privaten
-Ort auf: Für ein Update fragt die App-Seite danach, und es gibt keine andere Kopie. Oder
-klick auf *Beim Passkey hinterlegen*: Der Passkey, der deinen Schlüssel zum Veröffentlichen
-öffnet, öffnet dann auch die Schlüssel deiner Apps, bis zu 100 davon. Speichere die Datei
-trotzdem, falls du den Passkey je verlierst. Behalte auch das Symbol, und ändere weder den
-Titel noch den Dateinamen der Geschichte, sonst beginnen nach einem Update alle wieder von
-vorn.
+Zu einer neuen App bekommst du eine Schlüsseldatei. Bewahre sie an einem sicheren,
+privaten Ort auf: Für ein Update fragt die App-Seite danach, und es gibt keine andere
+Kopie. Oder klick auf *In meinem Konto aufbewahren*: Dann ist er beim nächsten Update
+da, auf allen deinen Geräten, für bis zu 100 Apps. Speichere die Datei trotzdem, falls
+du deine Passkeys je verlierst. Behalte auch das Symbol, und ändere weder den Titel noch
+den Dateinamen der Geschichte, sonst beginnen nach einem Update alle wieder von vorn.
 
 Wie du die App stattdessen aus dem Code baust, steht unter
 [campfire engine für Android](../../../mobile/README.md).

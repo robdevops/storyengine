@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings: campfires</title>
+<meta name="description" content="Your name, your links, your devices and your keys on campfires.ink.">
+<meta name="robots" content="noindex">
+<!-- icon -->
+<script src="../words.js"></script>
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../make.css">
+<style>
+.set{max-width:640px;margin:0 0 56px}.set[hidden]{display:none}.set h2{font-size:28px}.set>button,.set>.icon{margin-top:18px}
+</style>
+</head>
+<body>
+<header class="head band">
+<nav aria-label="Main">
+<a href="../"><!-- flame -->campfires</a>
+<a href="../write/">Write</a><a href="../publish/">Publish</a><a href="../stories/">Stories</a><a href="../#docs">Docs</a>
+<span id="languages"></span><span id="account"></span>
+</nav>
+<h1 id="top">Settings</h1>
+</header>
+
+<main>
+<section class="band">
+<noscript><p class="said bad">This page needs JavaScript.</p></noscript>
+<div class="done" id="device" style="margin:0 0 36px" hidden>
+<div><h2 style="font-size:26px">Add this device</h2>
+<p class="soft">Your key comes here from your other device. <span id="deviceHow">A passkey made on this one then opens it, with your fingerprint, face or screen lock.</span></p>
+<p>Go on only if you made this link yourself, just now. Anyone else's link would bring you their key, and they could change or delete what you publish with it.</p></div>
+<div class="btns"><button type="button" id="deviceGo">Get my key</button></div>
+<div class="said" id="deviceSaid" role="status"></div></div>
+<p id="outside" hidden><button type="button" id="enter">Sign up or log in</button></p>
+<div class="said" id="said" role="status"></div>
+<div id="inside" hidden>
+<form class="set" id="profile"><h2>Your page</h2>
+<p class="soft">Everyone can see this, on <a id="page">your page</a> and with your stories.</p>
+<label class="field" for="newName">Your name or alias (publicly visible)</label>
+<input type="text" id="newName" maxlength="40" autocomplete="off">
+<p class="soft">A new name changes on all your stories. Links to your page under the old one still lead to it.</p>
+<details class="gifts" id="links"><summary>Links <span class="soft">(optional)</span></summary>
+<p class="soft">Your website, or where else to find you.</p>
+<div class="gift"><label class="field" for="linkTo">A link</label>
+<input type="text" id="linkTo" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
+<label class="field" for="linkLabel">What it is called</label>
+<input type="text" id="linkLabel" maxlength="40" autocomplete="off"></div>
+<button type="button" class="words">Add another</button></details>
+<details class="gifts" id="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
+<p class="soft">Shown on your page, and with every story that has none of its own. The money never passes through campfires.</p>
+<div class="gift"><label class="field" for="support">A link, or a wallet's address</label>
+<input type="text" id="support" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
+<label class="field" for="supportLabel">Label: the site's name, or the kind of wallet and its network</label>
+<input type="text" id="supportLabel" maxlength="40" autocomplete="off"></div>
+<button type="button" class="words">Add another</button></details>
+<div class="icon"><button id="save">Save</button></div>
+<div class="said" id="profileSaid" role="status"></div></form>
+<div class="set" id="devices"><h2>Your devices</h2>
+<p class="soft">Each passkey here opens your account. Remove the one of a device that you lost.</p>
+<p id="alone" class="said bad" hidden>Your passkey is on one device alone, and without it you could never change your stories again. Add a second device before you publish.</p>
+<div id="keyList"></div>
+<div class="icon"><button type="button" id="lend">Add another device</button></div>
+<div class="said" id="deviceDone" role="status"></div></div>
+<div class="set" id="keyFiles"><h2>Save my keys</h2>
+<p class="soft">Your keys as files, to use with other tools and in other places. Keep them to yourself.</p>
+<p class="soft">Your publishing key alone changes nothing here: the library asks for your passkey too. An app's key is all it takes to update that app.</p>
+<div id="fileList"></div>
+<div class="icon"><button type="button" class="plain" id="showKeys">Get the files</button></div>
+<div class="said" id="keySaid" role="status"></div></div>
+</div>
+</section>
+</main>
+<footer class="band">
+<p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
+<p>MIT licence. The font is <a href="../figtree-license.txt">Figtree</a>.</p>
+</footer>
+<dialog id="ask"><p id="askText"></p><div class="pick" id="askButtons"></div></dialog>
+<script src="../apk.js"></script>
+<script src="../library.js"></script>
+<script src="../passkey.js"></script>
+<script src="../qr.js"></script>
+<script src="../account.js" data-at="LIBRARY"></script>
+<script src="../story.js"></script>
+<script>
+"use strict";
+const { AT } = account;
+library.giftHelp($); library.giftHelp($, "links");
+let was, asked = false; // was: whose settings are shown
+const busy = (on) => { for (const b of document.querySelectorAll("main button")) b.disabled = on; };
+// what a press does, and where it says why it failed
+const press = (id, said, run) => $(id).addEventListener("click", async () => { busy(true); say(said, ""); try { await run(); } catch (e) { say(said, e.message || String(e), [], true); } busy(false); });
+function fill(x) { $("newName").value = x.name; library.setGifts($, x.links, "links"); library.setGifts($, x.support); $("page").href = account.pageOf(x.at); $("alone").hidden = !!x.safe; }
+// the devices alone: what is typed in the form stays
+const devices = async () => { const me = account.me, x = await library.call(AT, "author", me, { do: "me" }); if (me.by !== account.me?.by) return; $("alone").hidden = !!x.safe; await listKeys(); };
+async function look() {
+  const me = account.me; $("inside").hidden = true; $("outside").hidden = !!me; for (const a of $("fileList").querySelectorAll("a")) URL.revokeObjectURL(a.href); $("fileList").replaceChildren(); $("showKeys").hidden = false; if (!me) { say("said", account.why, [], true); return; }
+  say("said", "…"); try { const x = await library.call(AT, "author", me, { do: "me" }); if (me.by !== account.me?.by) return; fill(x); await account.know(me, x); await listKeys(); say("said", ""); $("inside").hidden = false; } catch (e) { say("said", e.message, [], true); }
+}
+$("enter").addEventListener("click", () => account.need());
+$("profile").addEventListener("submit", async (e) => {
+  e.preventDefault(); const name = $("newName").value.trim(); if (!name) { say("profileSaid", $t("Type a name first."), [], true); $("newName").focus(); return; }
+  busy(true); say("profileSaid", $t("Saving …")); try { const me = account.me, x = await library.call(AT, "author", me, { do: "profile", name, links: library.gifts($, "links"), support: library.gifts($) }); if (me.by === account.me?.by) { fill(x); await account.know(me, x); } say("profileSaid", $t("Saved.")); } catch (x) { say("profileSaid", x.message, [], true); } busy(false);
+});
+$("profile").addEventListener("input", () => say("profileSaid", ""));
+
+/* the devices */
+async function listKeys() {
+  const me = account.me, all = await passkey.list(AT, me); if (me.by !== account.me?.by) return; $("keyList").replaceChildren();
+  for (const k of all) {
+    const row = document.createElement("div"), text = document.createElement("span"), off = document.createElement("button"), fill = { name: k.name || $t("A passkey"), date: new Intl.DateTimeFormat(LANG === "en" ? "en-GB" : LANG, { dateStyle: "medium" }).format(k.made) };
+    row.className = "mine"; text.textContent = k.here ? $t("{name}, added {date}. You are logged in with it.", fill) : $t("{name}, added {date}", fill);
+    off.type = "button"; off.className = "plain"; off.textContent = $t("Remove"); off.setAttribute("aria-label", $t("Remove {name}", { name: text.textContent })); off.hidden = all.length < 2; // (the last one stays: nothing else opens the key)
+    off.addEventListener("click", async () => {
+      if (await choose(k.here ? $t("Remove this passkey? It won't open your account any more, and you are logged out here.") : $t("Remove this passkey? It won't open your account any more, and its device is logged out."), [{ label: $t("Keep it"), value: false }, { label: $t("Remove it"), value: true }]) !== true) return;
+      busy(true); say("deviceDone", ""); try { await account.again(); await passkey.drop(AT, account.me, k.id); if (k.here) await account.out(); else await devices(); } catch (e) { say("deviceDone", e.message, [], true); } busy(false);
+    });
+    if (k.synced) text.append(document.createElement("br"), $t("Synced to your other devices")); row.append(text, off); $("keyList").append(row);
+  }
+}
+press("lend", "deviceDone", async () => { const added = await account.device(); await devices(); if (added) say("deviceDone", $t("Your other device is added.")); });
+
+/* the key itself, and those of the author's Android apps, to take elsewhere */
+press("showKeys", "keySaid", async () => {
+  const { text: key } = await account.again(), me = account.me, apps = (await passkey.apps(AT, me)).map((text) => { const k = apkbuild.readKey(text), title = k.story && k.story.title || k.name; return [text, $t("The key of the app {title}", { title }), k.name]; });
+  $("fileList").replaceChildren(); $("showKeys").hidden = true;
+  for (const [text, name, file] of [[key, $t("Your publishing key"), `${me.name}-campfires`], ...apps]) {
+    const row = document.createElement("div"), what = document.createElement("span"), a = document.createElement("a"); row.className = "mine"; what.textContent = name;
+    a.className = "btn2"; a.textContent = $t("Save the file"); a.setAttribute("aria-label", `${a.textContent}: ${name}`); save(a, text, "text/plain", `${fileName(file) || "my"}-key.txt`); row.append(what, a); $("fileList").append(row);
+  }
+});
+
+/* opened from another device's link. The key is fetched by a press only, as an app that shows what a link holds would use it up */
+const linked = () => (/^#device=([\w-]{43})$/.exec(location.hash) || [])[1];
+let brought = null; // what came by the link
+function arrive() {
+  if (!location.hash.startsWith("#device=")) return false; brought = null; $("device").hidden = false; $("deviceGo").parentElement.hidden = !passkey.can || !linked(); $("deviceGo").textContent = $t("Get my key"); // (a link can be cut short on its way)
+  say("deviceSaid", !passkey.can ? $t("This browser can't make passkeys. Open this page in a newer one.") : linked() ? "" : $t("This link was used already, or it is older than 10 minutes. Make a new one on your other device."), [], !passkey.can || !linked()); $("deviceHow").hidden = !passkey.can; $("device").scrollIntoView({ block: "center" }); return true;
+}
+// (first whose key it is, then the passkey: right after a press, as Safari asks, and pressed again if it fails)
+press("deviceGo", "deviceSaid", async () => {
+  if (!brought) {
+    brought = await passkey.take(AT, linked()); history.replaceState(null, "", location.pathname); $("deviceGo").textContent = $t("Make a passkey here");
+    say("deviceSaid", $t("This is the account of {name}.", { name: brought.name }) + (account.me && account.me.name !== brought.name ? " " + $t("It takes the place of the one that is logged in here now.") : ""));
+  } else {
+    // (the pass that came with it lasts as long as the link did: no passkey is made for one that is over)
+    const { name, pass } = brought, over = () => { brought = null; $("deviceGo").parentElement.hidden = true; throw new Error($t("This link was used already, or it is older than 10 minutes. Make a new one on your other device.")); };
+    if (Number(pass.split(".")[1]) < Date.now()) over(); const it = await passkey.make(AT, name, brought).catch((e) => { if (e.status === 409 && Number(pass.split(".")[1]) < Date.now()) over(); throw e; }); await account.enter(it, name); brought = null; $("deviceGo").parentElement.hidden = true; say("deviceSaid", $t("This device opens the account of {name} from now on.", { name }));
+  }
+});
+addEventListener("hashchange", arrive); const coming = arrive();
+account.on((me) => { const now = me ? me.by : ""; if (now !== was) { was = now; look(); if (!me && !coming && !asked) account.need(); asked = true; } }); // (logging out here asks nothing)
+</script>
+</body>
+</html>

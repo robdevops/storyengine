@@ -29,7 +29,7 @@ une autre. Les fins sont toujours noires, et le noir leur est réservé.
   menu, en enregistre une dans un fichier, avec ses images et ses sons ; *Importer*
   l’ouvre sur un autre ordinateur.
 - *Ouvrir une histoire publiée* va chercher une de vos histoires dans la bibliothèque,
-  avec votre clé d’accès, pour la continuer sur un autre
+  quand vous êtes connecté, pour la continuer sur un autre
   ordinateur ou après la perte des données du navigateur. Publiée à nouveau, elle garde
   son lien. Si vous avez publié une version plus récente depuis un autre ordinateur,
   c’est elle qui s’ouvre. Si ce navigateur a aussi des modifications non publiées, vous

@@ -13,9 +13,9 @@ globalThis.apkbuild = require("../site/apk.js");
 const library = require("../site/library.js");
 
 const AT = "https://stories.test", keys = {};
-const owner = await apkbuild.makeKey("Owner"), alice = await apkbuild.makeKey("Alice"), bob = await apkbuild.makeKey("Bob");
-const PASS = new Map([[alice, "0b".repeat(32)], [bob, "0c".repeat(32)]]), BOX = "AAAAAAAAAAAAAAAA.BBBB"; // the passkey that opened each key
-globalThis.passkey = { by: (key) => PASS.get(key) }; // (what library.js asks)
+const PASS = new Map(), BOX = "AAAAAAAAAAAAAAAA.BBBB"; // the passkey that let each author in
+const someone = async (text) => ({ text, ...await apkbuild.signer(text), get by() { return PASS.get(this); } }); // (as site/passkey.js gives one)
+const owner = await apkbuild.makeKey("Owner"), alice = await someone(await apkbuild.makeKey("Alice")), bob = await someone(await apkbuild.makeKey("Bob")); PASS.set(alice, "0b".repeat(32)).set(bob, "0c".repeat(32));
 const mark = (id) => createHash("sha256").update(id).digest("hex"); // (a passkey in the list)
 const read = (f) => fs.readFileSync(path.join(HERE, f), "utf8");
 async function open(extra = {}) {
@@ -32,6 +32,7 @@ async function open(extra = {}) {
   const go = (url, how = {}) => mf.dispatchFetch(url, { redirect: "manual", ...how, headers: { "cf-connecting-ip": ip, ...(how.body && how.body.length !== undefined && { "content-length": String(Buffer.byteLength(how.body)) }), ...how.headers } });
   globalThis.fetch = go; // (what library.js calls)
   if (!extra.bare) for (const [key, id] of PASS) await db.prepare("INSERT INTO boxes (id, key, box, made, synced) VALUES (?, ?, ?, 5, 1)").bind(id, await library.fingerprint(key), BOX).run(); // (each author with a synced passkey)
+  for (const [key, name] of [[alice, "Alice"], [bob, "Bob"]]) for (const q of ["INSERT INTO keys (name, key) VALUES (?, ?)", "INSERT INTO names (name, key, made) VALUES (LOWER(?), ?, 5)"]) await db.prepare(q).bind(name, await library.fingerprint(key)).run();
   return { mf, db, files, go, from: (n, at = `10.0.0.${n}`) => { ip = at; }, keys: async () => (await files.list()).objects.map((o) => o.key), row: (id) => db.prepare("SELECT * FROM stories WHERE id = ?").bind(id).first() };
 }
 const enc = new TextEncoder(), JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -73,16 +74,16 @@ test("publish, read, update, delete", async (t) => {
 
 test("a key of 2048 bits, as the first ones were, still works", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
-  const old = (bits) => alice.replace(/-----BEGIN PRIVATE KEY-----[^]*?-----END PRIVATE KEY-----\n/, () => generateKeyPairSync("rsa", { modulusLength: bits }).privateKey.export({ type: "pkcs8", format: "pem" }));
-  assert.equal((await apkbuild.signer(alice)).spki.length, 422);
-  const k = old(2048), id = "1a".repeat(32); await library.call(AT, "author", k, { do: "lock", id, box: BOX, synced: true }); PASS.set(k, id); t.after(() => PASS.delete(k));
+  const old = (bits) => alice.text.replace(/-----BEGIN PRIVATE KEY-----[^]*?-----END PRIVATE KEY-----\n/, () => generateKeyPairSync("rsa", { modulusLength: bits }).privateKey.export({ type: "pkcs8", format: "pem" }));
+  assert.equal(alice.spki.length, 422);
+  const k = await someone(old(2048)), id = "1a".repeat(32); await library.call(AT, "author", k, { do: "lock", id, box: BOX, synced: true, author: "Carol" }); PASS.set(k, id); t.after(() => PASS.delete(k));
   assert.match((await library.publish(AT, k, story())).id, /^the-gate$/);
-  await assert.rejects(library.publish(AT, old(1024), story()), says(/a key made here/));
+  await assert.rejects(library.publish(AT, await someone(old(1024)), story()), says(/a key made here/));
 });
 
 test("what isn't signed right is refused", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
-  const key = await apkbuild.signer(alice), b64 = (b) => Buffer.from(b).toString("base64");
+  const key = alice, b64 = (b) => Buffer.from(b).toString("base64");
   const raw = async (m, sign, k = key.spki) => { const text = JSON.stringify(m), r = await L.go(`${AT}/api/author`, { method: "POST", body: JSON.stringify({ m: text, key: b64(k), sign: b64(sign || await key.sign(enc.encode(text))) }) }); return r.status; };
   const m = { do: "mine", by: PASS.get(alice), to: "stories.test", at: Date.now() };
   assert.equal(await raw(m), 200);
@@ -154,7 +155,7 @@ test("an upload must be the file that was signed", async (t) => {
 test("limits", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const ask = (o) => library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", genre: "drama", sha: "a".repeat(64), size: 100, ...o });
-  await assert.rejects(ask({ size: 26e6 }), says(/up to 25 MB/)); await assert.rejects(ask({ title: " \n" }), says(/title/)); await assert.rejects(ask({ author: "" }), says(/author/)); for (const genre of [undefined, "", "Drama", "other"]) await assert.rejects(ask({ genre }), says(/main genre/));
+  await assert.rejects(ask({ size: 26e6 }), says(/up to 25 MB/)); await assert.rejects(ask({ title: " \n" }), says(/title/)); for (const genre of [undefined, "", "Drama", "other"]) await assert.rejects(ask({ genre }), says(/main genre/));
   await assert.rejects(library.publish(AT, alice, { ...story(), cover: enc.encode("<svg>") }), says(/picture/));
   for (let i = 0; i < 10; i++) await ask();
   await assert.rejects(ask(), says(/one day/)); L.from(2); await ask();
@@ -282,11 +283,11 @@ test("searching the list", async (t) => {
   for (const [q, want] of [["gate", [red, gate]], ["GATE snow", [gate]], ["cafe", [gate]], ["CAFÉ", [gate]], ["whos", [gate]], ["#ghost", [red]], ["burn, slow", [gate]], ["мор", [sea]], ["ВОДА", [sea]], ["lamp", []], ["Alice", []], ["%", [red]], ["_", [red]], ["e%g", []], ["' OR TRUE --", []], ["", [sea, red, gate]]]) assert.deepEqual(await ids({ q }), want, q);
   assert.deepEqual(await ids({ q: "gate", genre: "horror" }), [red]); assert.deepEqual(await ids({ q: "snow", genre: "adult" }), []); assert.deepEqual(await ids({ genre: "nothing" }), [sea, red, gate]);
   assert.deepEqual((await ask()).genres.sort(), ["horror", "mystery"]);
-  // those of one author: the same key, whatever name a page gives, by any of their stories, also one that isn't in the list
-  const page = async (id) => (await L.go(`${AT}/${id}/`)).text(), kin = await put("The well", [], { author: "Robin" }), quiet = await put("The cellar", [], { unlisted: true }); L.from(++from); const { id: his } = await library.publish(AT, bob, story({ said: { title: "The mill", author: "Alice", tags: ["snow"] } }));
-  assert.deepEqual(await ids({ by: gate }), [kin, sea, red, gate]); assert.deepEqual(await ids({ by: quiet }), [kin, sea, red, gate]); assert.deepEqual(await ids({ by: kin }), [kin, sea, red, gate]); assert.deepEqual(await ids({ by: his }), [his]); assert.deepEqual(await ids({ by: gate, q: "gate", genre: "horror" }), [red]); assert.deepEqual(await ids({ by: "nothing" }), []);
-  assert.deepEqual([(await ask({ by: gate })).author, (await ask({ by: "nothing" })).author, (await ask()).author], ["Alice", "", undefined]); await L.db.prepare("UPDATE stories SET status = 'hidden' WHERE id = ?").bind(his).run(); assert.equal((await ask({ by: his, q: "x" })).author, ""); await L.db.prepare("UPDATE stories SET status = 'live' WHERE id = ?").bind(his).run(); assert.match(await page(gate), new RegExp(`by <a href="https://[^"]+/stories/\\?by=${gate}">Alice</a>`)); assert.match(await page(quiet), /\/stories\/\?by=/); assert.match(await page(kin), /\?by=/); assert.doesNotMatch(await page(his), /\?by=/);
-  for (const [who, id] of [[alice, kin], [alice, quiet], [bob, his]]) await library.call(AT, "author", who, { do: "delete", id }); assert.deepEqual(await ids({ by: his, genre: "mystery" }), []); // (the list without the genre is kept a minute)
+  // those of one author, by their name
+  const page = async (id) => (await L.go(`${AT}/${id}/`)).text(), kin = await put("The well", []), quiet = await put("The cellar", [], { unlisted: true }); L.from(++from); const { id: his } = await library.publish(AT, bob, story({ said: { title: "The mill", tags: ["snow"] } }));
+  assert.deepEqual(await ids({ by: "alice" }), [kin, sea, red, gate]); assert.deepEqual(await ids({ by: "Bob" }), [his]); assert.deepEqual(await ids({ by: "alice", q: "gate", genre: "horror" }), [red]); assert.deepEqual(await ids({ by: "nobody" }), []);
+  assert.equal((await ask()).author, undefined); assert.match(await page(quiet), /by <a href="https:\/\/site\.test\/by\/alice">Alice<\/a>/);
+  for (const [who, id] of [[alice, kin], [alice, quiet], [bob, his]]) await library.call(AT, "author", who, { do: "delete", id }); assert.deepEqual(await ids({ by: "bob", genre: "mystery" }), []); // (the list without the genre is kept a minute)
   // new words are found, the old ones aren't, and nothing of a story that is deleted
   await library.edit(AT, alice, { id: gate, title: "The bridge", author: "Alice", about: "", genre: "mystery", tags: ["fog"], unlisted: false }); assert.deepEqual(await ids({ q: "bridge fog" }), [gate]); assert.deepEqual(await ids({ q: "slow" }), []);
   await library.call(AT, "author", alice, { do: "delete", id: red }); assert.deepEqual(await ids({ q: "ghosts" }), []); assert.equal((await L.row(red)).words, "");
@@ -445,15 +446,15 @@ test("a key locked by passkeys, and nothing changes without one", async (t) => {
   const [id, second, his] = ["ab", "cd", "78"].map((x) => x.repeat(32)), ask = async (id, more) => { const r = await L.go(`${AT}/api/passkey`, { method: "POST", body: JSON.stringify({ id, ...more }) }); return [r.status, (await r.json()).box]; };
   const call = (who, m) => library.call(AT, "author", who, { by: undefined, ...m }), lock = (who, id, more) => call(who, { do: "lock", id, box, ...more }), mine = async (by) => { const { passkeys, safe } = await call(alice, { do: "mine", by }); return [passkeys, safe]; };
   const publish = (by) => { PASS.set(alice, by); return library.publish(AT, alice, story()); }, was = PASS.get(alice); t.after(() => PASS.set(alice, was));
-  assert.equal((await ask(id))[0], 404); assert.equal((await ask("x"))[0], 400); await assert.rejects(lock(alice, id, { box: "<b>" }), says(/damaged/)); await assert.rejects(lock(alice, id, { by: second }), says(/doesn't open this key/)); await assert.rejects(publish(id), says(/doesn't open this key/));
+  assert.equal((await ask(id))[0], 404); assert.equal((await ask("x"))[0], 400); await assert.rejects(lock(alice, id, { box: "<b>" }), says(/damaged/)); await assert.rejects(lock(alice, id, { by: second }), says(/logged out/)); await assert.rejects(publish(id), says(/logged out/));
   // the first one needs nothing but the key; sent once more, as no answer came, it stays the same one
   await lock(alice, id); assert.deepEqual(await ask(id), [200, box]); await lock(alice, id, { box: box + "CCCC" }); assert.deepEqual(await ask(id), [200, box + "CCCC"]); assert.deepEqual(await mine(id), [1, false]);
   // from then on the key alone does nothing: not even see what there is, or let a passkey in
-  await lock(bob, his); await assert.rejects(lock(alice, second), says(/doesn't open this key/)); await assert.rejects(lock(alice, second, { by: his }), says(/doesn't open this key/)); await assert.rejects(lock(bob, id, { by: his }), says(/used already|passkeys? already/));
-  for (const m of [{ do: "mine" }, { do: "passkeys" }, { do: "apps" }, { do: "delete", id: "x" }, { do: "edit", id: "x" }, { do: "restore", id: "x" }, { do: "drop", id: mark(id) }, { do: "lend", id: second, box }, { do: "replace" }, { do: "lock", app: true, id: second, box }]) {
-    await assert.rejects(call(alice, m), says(/Load the page again/)); for (const by of [his, mark(id), ""]) await assert.rejects(call(alice, { ...m, by }), says(/doesn't open this key/)); await assert.rejects(call(alice, { ...m, by: { a: 1 } }), says(/Load the page again/));
+  await lock(bob, his); await assert.rejects(lock(alice, second), says(/logged out/)); await assert.rejects(lock(alice, second, { by: his }), says(/logged out/)); await assert.rejects(lock(bob, id, { by: his }), says(/used already|passkeys? already/));
+  for (const m of [{ do: "mine" }, { do: "passkeys" }, { do: "apps" }, { do: "delete", id: "x" }, { do: "edit", id: "x" }, { do: "restore", id: "x" }, { do: "drop", id: mark(id) }, { do: "lend", id: second, box }, { do: "lock", app: true, id: second, box }]) {
+    await assert.rejects(call(alice, m), says(/Load the page again/)); for (const by of [his, mark(id), ""]) await assert.rejects(call(alice, { ...m, by }), says(/logged out/)); await assert.rejects(call(alice, { ...m, by: { a: 1 } }), says(/Load the page again/));
   }
-  await assert.rejects(publish(undefined), says(/Load the page again/)); await assert.rejects(publish(his), says(/doesn't open this key/)); assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM stories").first()).n, 0);
+  await assert.rejects(publish(undefined), says(/Load the page again/)); await assert.rejects(publish(his), says(/logged out/)); assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM stories").first()).n, 0);
   // one on a single device isn't enough to publish; one that is synced is, while that lasts
   await assert.rejects(publish(id), says(/Add a second device first/)); await ask(id, { synced: "yes" }); assert.deepEqual(await mine(id), [1, false]); await ask(id, { synced: true }); assert.deepEqual(await mine(id), [1, true]); await ask(id); assert.deepEqual(await mine(id), [1, true]);
   const { id: at } = await publish(id); assert.equal(at, "the-gate"); await ask(id, { synced: false }); assert.deepEqual(await mine(id), [1, false]); await assert.rejects(publish(id), says(/Add a second device first/)); assert.equal((await call(alice, { do: "mine", by: id })).stories.length, 1);
@@ -461,13 +462,13 @@ test("a key locked by passkeys, and nothing changes without one", async (t) => {
   await lock(alice, second, { by: id }); assert.deepEqual(await mine(second), [2, true]); assert.equal((await library.publish(AT, alice, { ...story({ words: "Two." }), id: at })).id, at);
   // the last one stays, also when two go at the same moment
   const drop = (id, by) => call(alice, { do: "drop", id: mark(id), by }); const both = await Promise.allSettled([drop(id, second), drop(second, id)]); assert.equal(both.filter((r) => r.status === "fulfilled").length, 1);
-  const left = both[0].status === "fulfilled" ? second : id, gone = left === id ? second : id; assert.deepEqual(await mine(left), [1, false]); await assert.rejects(drop(left, left), says(/only passkey/)); await assert.rejects(mine(gone), says(/doesn't open this key/)); assert.equal((await ask(gone))[0], 404); await assert.rejects(lock(alice, gone), says(/doesn't open this key/));
+  const left = both[0].status === "fulfilled" ? second : id, gone = left === id ? second : id; assert.deepEqual(await mine(left), [1, false]); await assert.rejects(drop(left, left), says(/only passkey/)); await assert.rejects(mine(gone), says(/logged out/)); assert.equal((await ask(gone))[0], 404); await assert.rejects(lock(alice, gone), says(/logged out/));
   // no more than ten
   for (let n = 1; n < 10; n++) await lock(alice, String(n).repeat(64), { by: left }); await assert.rejects(lock(alice, gone, { by: left }), says(/passkeys already/));
   // the keys of her apps have a place of their own, which only her key opens, and count as no passkey
   const app = "ef".repeat(32), hers = async (who, by) => (await call(who, { do: "apps", by })).boxes; assert.deepEqual(await hers(alice, left), []);
   await lock(alice, app, { app: true, by: left }); await lock(alice, app, { app: true, by: left, box: box + "DDDD" }); assert.deepEqual(await hers(alice, left), [box + "DDDD"]); assert.deepEqual(await hers(bob, his), []); assert.equal((await ask(app))[0], 404);
-  await assert.rejects(lock(bob, app, { app: true, by: his }), says(/kept already/)); await assert.rejects(lock(alice, app, { by: left }), says(/passkeys already/)); await assert.rejects(call(alice, { do: "mine", by: app }), says(/doesn't open this key/)); await drop(app, left); assert.equal((await hers(alice, left)).length, 1);
+  await assert.rejects(lock(bob, app, { app: true, by: his }), says(/kept already/)); await assert.rejects(lock(alice, app, { by: left }), says(/passkeys already/)); await assert.rejects(call(alice, { do: "mine", by: app }), says(/logged out/)); await drop(app, left); assert.equal((await hers(alice, left)).length, 1);
 });
 
 test("a key for another device, and a list of the passkeys", async (t) => {
@@ -498,52 +499,47 @@ test("a key for another device, and a list of the passkeys", async (t) => {
   for (let n = 1; n < 9; n++) await call(alice, { do: "lock", id: String(n).repeat(64), box }); await assert.rejects(call(alice, { do: "lend", id, box }), says(/passkeys already/));
 });
 
-test("a new key in place of a stolen one", async (t) => {
-  const L = await open({ bare: true }), had = [...PASS]; t.after(() => { PASS.clear(); for (const [k, id] of had) PASS.set(k, id); return L.mf.dispose(); }); const at = AT, next = await apkbuild.makeKey("Alice"), box = "AAAAAAAAAAAAAAAA.BBBB", name = "CCCCCCCCCCCCCCCC.DDDD", first = "ab".repeat(32), thief = "cd".repeat(32), app = (n) => ({ id: String(n).repeat(64), box: box + n });
-  const his = "12".repeat(32), first_ = (who, id) => library.call(at, "author", who, { do: "lock", id, box, by: undefined, synced: true }); PASS.set(alice, first); PASS.set(next, first); PASS.set(bob, his); await first_(alice, first); await first_(bob, his);
-  const call = (who, m, ...more) => library.call(at, "author", who, m, ...more), fp = library.fingerprint, open_ = async (id) => { const r = await L.go(`${at}/api/passkey`, { method: "POST", body: JSON.stringify({ id }) }); return (await r.json()).box; };
-  const swap = async (m = {}, who = alice, by = next) => call(who, { do: "replace", id: first, by: first, box: box + "EEEE", name, apps: [app(7), app(8)], had: 2, next: await fp(next), ...m }, {}, by), rows = async (sql) => (await L.db.prepare(sql).all()).results;
-  const one = await library.publish(at, alice, story()), two = await library.publish(at, alice, { ...story(), title: "Snowed in" }), bobs = await library.publish(at, bob, { ...story(), title: "Bob\x27s own" }); await call(alice, { do: "delete", id: two.id });
-  await call(alice, { do: "lock", id: first, box, name, synced: true }); await call(alice, { do: "lock", id: thief, box, name }); for (const n of [1, 2]) await call(alice, { do: "lock", app: true, ...app(n) }); await call(alice, { do: "lend", id: "ef".repeat(32), box, by: first });
-  // not with a passkey that isn't its own or isn't the one that asks, another key's signature or a key in use, or any of it for the owner's key
-  const was = JSON.stringify([await rows("SELECT * FROM stories ORDER BY id"), await rows("SELECT * FROM boxes ORDER BY id"), await rows("SELECT * FROM keys")]);
-  for (const [m, says, who, by] of [[{ id: thief }, /damaged/], ...["99".repeat(32), mark(first), his].map((id) => [{ id, by: id }, /doesn't open/]), [{}, /damaged/, alice, bob], [{ next: await fp(bob) }, /changed meanwhile/, alice, bob], [{ next: await fp(alice) }, /damaged/, alice, alice], [{ had: 1 }, /changed meanwhile/], [{ box: "<b>" }, /damaged/], [{ apps: [{ id: "x", box }] }, /damaged/], [{ apps: [app(7), app(7)] }, /damaged/], [{}, /the owner's key/, owner], [{ next: await fp(owner) }, /damaged/, alice, owner]]) await assert.rejects(swap(m, who, by), says);
-  await assert.rejects(call(alice, { do: "replace", id: first, box, name, apps: [], had: 2, next: await fp(next) }), /damaged/);
-  assert.equal(JSON.stringify([await rows("SELECT * FROM stories ORDER BY id"), await rows("SELECT * FROM boxes ORDER BY id"), await rows("SELECT * FROM keys")]), was);
-  // two at the same moment: one gets it. What was signed with the old key before and not sent yet doesn't count after
-  await L.db.prepare("INSERT INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags) VALUES (?, ?, 1, ?, 'x', 'x', '', '', 'war', '')").bind(one.id, "a".repeat(64), Date.now()).run();
-  const rival = await apkbuild.makeKey("Mallory"); PASS.set(rival, first); const both = await Promise.allSettled([swap(), swap({ next: await fp(rival) }, alice, rival)]); assert.deepEqual(both.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
-  const mine = both[0].status === "fulfilled" ? next : rival, now_ = await fp(mine), old = await fp(alice);
-  assert.equal((await rows("SELECT * FROM uploads")).length, 0); assert.equal((await rows("SELECT * FROM lent")).length, 0); assert.deepEqual(await rows(`SELECT key, blocked FROM keys WHERE key = '${old}'`), [{ key: old, blocked: 2 }]);
-  assert.deepEqual((await rows("SELECT id, key FROM stories")).filter((r) => r.key === now_).map((r) => r.id).sort(), [one.id, two.id].sort()); assert.equal((await L.row(bobs.id)).key, await fp(bob)); assert.equal((await rows(`SELECT * FROM boxes WHERE key = '${old}'`)).length, 0);
-  assert.equal(await open_(first), box + "EEEE"); assert.equal(await open_(thief), undefined); assert.deepEqual((await call(mine, { do: "apps" })).boxes, [app(7).box, app(8).box]); assert.equal((await call(mine, { do: "passkeys" })).passkeys.length, 1);
-  await library.call(at, "admin", owner, { do: "block", id: one.id }); assert.deepEqual((await rows("SELECT key, blocked FROM keys WHERE blocked > 0")).sort((a, b) => a.blocked - b.blocked), [{ key: now_, blocked: 1 }, { key: old, blocked: 2 }]); await library.call(at, "admin", owner, { do: "unblock", id: one.id });
-  // the old key can do nothing any more, and the page can tell why
-  for (const m of [{ do: "mine" }, { do: "lock", id: thief, box }, { do: "delete", id: one.id }, { do: "lend", id: thief, box }]) await assert.rejects(call(alice, m), (e) => e.status === 410 && /replaced by a newer/.test(e.message));
-  await assert.rejects(library.publish(at, alice, { ...story(), id: one.id }), /replaced by a newer/); await assert.rejects(library.publish(at, alice, story()), /replaced by a newer/); await assert.rejects(swap(), /replaced by a newer/);
-  assert.equal((await library.publish(at, mine, { ...story(), id: one.id })).id, one.id); assert.equal((await call(mine, { do: "mine" })).stories.some((s) => s.id === one.id), true);
-  // the passkey is the best one of the new key, so that she can do it again; and one with no apps
-  const third = await apkbuild.makeKey("Alice"); PASS.set(third, first); await swap({ next: await fp(third) }, mine, third); assert.equal((await L.row(one.id)).key, await fp(third));
+test("a key has one name, on all its stories, and no other key has it", async (t) => {
+  const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose()); const call = (who, m) => library.call(AT, "author", who, m), put = (who, title, id) => library.publish(AT, who, { ...story({ words: title }), title, author: "Mallory", id });
+  const be = (who, name, more) => call(who, { do: "profile", name, ...more }), free = async (name) => { const r = await L.go(`${AT}/api/name`, { method: "POST", body: JSON.stringify({ name }) }); return r.status; }, list = async (by) => (await (await L.go(`${AT}/api/stories?by=${encodeURIComponent(by)}`)).json());
+  const one = await put(alice, "The gate"), gone = await put(alice, "Snowed in"), other = await put(alice, "The door"), his = await put(bob, "The hatch"), by = async (x) => (await L.row(x.id)).author; await put(alice, "The gate", one.id); await call(alice, { do: "delete", id: gone.id });
+  assert.deepEqual([await by(one), await by(other)], ["Alice", "Alice"]); // (what a page says doesn't count)
+  await L.db.prepare("UPDATE stories SET listed = 1 WHERE id = ?").bind(one.id).run(); const was = await L.row(one.id), older = async (x) => (await call(alice, { do: "versions", id: x.id })).versions, n = (await older(one)).length; assert.ok(n);
+  assert.deepEqual(await be(alice, " Carol  K. "), { passkeys: 1, safe: true, name: "Carol K.", at: "carol-k", links: null, support: null });
+  assert.deepEqual([await by(one), await by(other), await by(his), await by(gone)], ["Carol K.", "Carol K.", "Bob", ""]); const now_ = await L.row(one.id); assert.deepEqual([now_.changed, now_.listed], [was.changed, 2]); // (the owner looks at it once more)
+  assert.equal((await older(one)).length, n); assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM versions WHERE author = 'Alice'").first()).n, 0);
+  await call(alice, { do: "restore", id: gone.id, until: (await older(gone))[0].until }); assert.equal(await by(gone), "Carol K.");
+  await library.edit(AT, alice, { id: one.id, title: "The bridge", author: "Mallory", about: "", genre: "drama", tags: [], unlisted: false }); assert.equal(await by(one), "Carol K."); await put(alice, "The gate", one.id); assert.equal(await by(one), "Carol K.");
+  // both names lead to her, and are nobody else's: not in other letters either, or with what nobody sees
+  for (const x of ["carol-k", "Carol K.", "alice", "ALICE"]) { const r = await list(x); assert.deepEqual([r.author.name, r.author.at, r.stories.length, r.stories[0].by], ["Carol K.", "carol-k", 3, "carol-k"], x); }
+  assert.deepEqual(await list("nobody"), { stories: [], author: null });
+  for (const x of ["Alice", "alice!", "Àlíce", "A\u200blice", "ALICE\u3164", "carol k", "Carol-K", "ｃａｒｏｌ k", "Admin", "Campfire Engine", "campfires", "Campfires.ink"]) { await assert.rejects(be(bob, x), says(/has this name already/), x); assert.equal(await free(x), 409, x); }
+  assert.equal((await call(bob, { do: "me" })).name, "Bob"); assert.equal(await by(his), "Bob"); assert.equal(await free("Dora"), 200); for (const x of [" ", "...", "\u200b", 5]) { await assert.rejects(be(bob, x), says(/a letter or a number/)); assert.equal(await free(x), 400); }
+  for (const x of ["ガラ", "カラ", "Ёлка", "दीदी", "दादा", "Straße"]) assert.equal((await be(bob, x)).name, x); assert.equal(await free("strasse"), 409); assert.equal(decodeURIComponent((await call(bob, { do: "me" })).at), "strasse"); assert.equal((await be(bob, "Bob")).name, "Bob");
+  assert.equal((await be(alice, "Alice")).name, "Alice"); // (back to one she had)
+  for (let i = 0; i < 3; i++) await be(bob, "Bob " + i).catch((e) => { assert.ok(i); throw e; }).catch(says(/changed your name 9 times/)); assert.equal((await be(bob, "Bob")).name, "Bob");
+  await assert.rejects(be(owner, "Eve"), says(/owner's key/));
+  // two at the same moment: one gets it
+  L.from(3); await L.db.prepare("DELETE FROM names WHERE name LIKE 'bob-%'").run(); const both = await Promise.allSettled([be(alice, "Eve"), be(bob, "Eve")]); assert.equal(both.filter((r) => r.status === "fulfilled").length, 1); await be(alice, "Alice");
+  // approving is for the name the owner saw; a name changed while an update or an edit is on its way stays changed
+  const seen = await admin({ do: "peek", id: one.id }); await be(alice, "Dora"); await assert.rejects(admin({ do: "approve", id: one.id, changed: seen.changed, author: seen.author }), says(/just changed/));
+  await L.db.prepare("CREATE TRIGGER late AFTER INSERT ON uploads BEGIN UPDATE keys SET name = 'Carol' WHERE name = 'Dora'; END").run(); await put(alice, "The gate", one.id); assert.equal(await by(one), "Carol"); await L.db.prepare("DROP TRIGGER late").run();
+  await admin({ do: "block", id: one.id }); await assert.rejects(be(alice, "Eve"), says(/can't publish here/)); assert.equal(await by(one), "Carol"); assert.equal((await list("dora")).author, null); // (their page is gone too)
 });
 
-test("a key has one name, on all its stories", async (t) => {
-  const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose()); const call = (who, m) => library.call(AT, "author", who, m), put = (who, title, author, id) => library.publish(AT, who, { ...story({ words: title + author }), title, author, id });
-  const one = await put(alice, "The gate", "Alice"), gone = await put(alice, "Snowed in", "Alice"), other = await put(alice, "The door", "Mallory"), his = await put(bob, "The hatch", "Alice"), by = async (x) => (await L.row(x.id)).author; await put(alice, "The gate", "Alice", one.id); await call(alice, { do: "delete", id: gone.id });
-  assert.deepEqual([await by(one), await by(other)], ["Alice", "Alice"]); // (what a page says later doesn't count)
-  await L.db.prepare("UPDATE stories SET listed = 1 WHERE id = ?").bind(one.id).run(); const was = await L.row(one.id), older = async (x) => (await call(alice, { do: "versions", id: x.id })).versions, n = (await older(one)).length; assert.ok(n);
-  assert.deepEqual(await call(alice, { do: "rename", name: " Carol " }), { name: "Carol" });
-  assert.deepEqual([await by(one), await by(other), await by(his), await by(gone)], ["Carol", "Carol", "Alice", ""]); const now_ = await L.row(one.id); assert.deepEqual([now_.changed, now_.listed], [was.changed, 2]); // (the owner looks at it once more)
-  assert.equal((await older(one)).length, n); assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM versions WHERE author = 'Alice'").first()).n, 0);
-  await call(alice, { do: "restore", id: gone.id, until: (await older(gone))[0].until }); assert.equal(await by(gone), "Carol");
-  await library.edit(AT, alice, { id: one.id, title: "The bridge", author: "Alice", about: "", genre: "drama", tags: [], unlisted: false }); assert.equal(await by(one), "Carol"); await put(alice, "The gate", "Alice", one.id); assert.equal(await by(one), "Carol");
-  const told = async (who) => (await (await L.go(`${AT}/api/passkey`, { method: "POST", body: JSON.stringify({ id: PASS.get(who) }) })).json()).name; assert.deepEqual([await told(alice), await told(bob)], ["Carol", "Alice"]);
-  await assert.rejects(call(alice, { do: "rename", name: " " }), says(/needs an author/)); await assert.rejects(call(owner, { do: "rename", name: "Eve" }), says(/owner's key/));
-  // approving is for the name the owner saw; a name changed while an update or an edit is on its way stays changed
-  const admin = (m) => library.call(AT, "admin", owner, m), seen = await admin({ do: "peek", id: one.id }); await call(alice, { do: "rename", name: "Dora" }); await assert.rejects(admin({ do: "approve", id: one.id, changed: seen.changed, author: seen.author }), says(/just changed/));
-  assert.deepEqual([(await call(alice, { do: "mine" })).name, (await call(alice, { do: "passkeys" })).name], ["Dora", "Dora"]); const m = { ...story({ words: "Late." }), title: "The gate", author: "Alice", id: one.id }; await L.db.prepare("CREATE TRIGGER late AFTER INSERT ON uploads BEGIN UPDATE keys SET name = 'Carol' WHERE name = 'Dora'; END").run(); await library.publish(AT, alice, m); assert.equal(await by(one), "Carol"); await L.db.prepare("DROP TRIGGER late").run();
-  // a key from before names were kept goes by its newest story's
-  await L.db.prepare("UPDATE keys SET name = ''").run(); assert.equal(await told(alice), "Carol"); await library.edit(AT, alice, { id: one.id, title: "The arch", author: "Test", about: "", genre: "drama", tags: [], unlisted: false }); assert.equal(await by(one), "Carol");
-  await library.call(AT, "admin", owner, { do: "block", id: one.id }); await assert.rejects(call(alice, { do: "rename", name: "Eve" }), says(/can't publish here/)); assert.equal(await by(one), "Carol");
+test("a new author's name, and how their page and stories show them", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose()); const carol = await someone(await apkbuild.makeKey("Carol")), id = "0d".repeat(32); PASS.set(carol, id); t.after(() => PASS.delete(carol));
+  const call = (m, who = carol) => library.call(AT, "author", who, m), join = (author, more) => call({ do: "lock", id, box: BOX, synced: true, by: undefined, author, ...more });
+  await assert.rejects(join("alice"), says(/has this name already/)); for (const x of ["\u0410lice", "Bob Al\u0456ce", "Alic\u03b5"]) await assert.rejects(join(x), says(/mix alphabets/), x); await assert.rejects(join(" "), says(/a letter or a number/)); assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM boxes").first()).n, 2);
+  await join(undefined); await assert.rejects(library.publish(AT, carol, story()), says(/Choose your name first/)); await join("Carol"); await join("Eve"); assert.deepEqual(await call({ do: "me" }), { passkeys: 1, safe: true, name: "Carol", at: "carol", links: null, support: null }); // (sent once more it isn't a way to change it)
+  const site = { label: " My <b>site", to: "carol.example" }, coin = { label: "Coin", to: "abc" }, all = { do: "profile", name: "Carol", links: [site, { label: "", to: "" }], support: [coin] };
+  const me = await call(all); assert.deepEqual([JSON.parse(me.links), JSON.parse(me.support)], [[{ label: "My <b>site", to: "https://carol.example/" }], coin]);
+  for (const [links, re] of [[[{ to: "http://a.example/" }], /https/], [[{ to: "javascript:alert(1)" }], /https/], [[{ label: "a" }], /https/], [[{ to: "https://a@b.example/" }], /https/], [Array(11).fill(site), /damaged/]]) await assert.rejects(call({ ...all, links }), says(re));
+  const { id: at } = await library.publish(AT, carol, story()), page = async () => (await L.go(`${AT}/${at}/`)).text(), by = async () => (await (await L.go(`${AT}/api/stories?by=carol`)).json()).author;
+  assert.deepEqual(await by(), { name: "Carol", at: "carol", links: me.links, support: me.support });
+  // her donations are on every story that has none of its own
+  assert.match(await page(), /by <a href="https:\/\/site\.test\/by\/carol">Carol<\/a>/); assert.match(await page(), /Coin:<br><code>abc/); await library.publish(AT, carol, { ...story({ said: { support: { label: "Chip", to: "def" } } }), id: at }); assert.match(await page(), /Chip:<br><code>def/); assert.doesNotMatch(await page(), /Coin/);
+  await call({ ...all, links: [], support: [], name: "Кэрол" }); assert.match(await page(), new RegExp(`/by/${encodeURIComponent("кэрол")}">Кэрол</a>`));
 });
 
 test("which older versions are kept", () => {
@@ -570,7 +566,7 @@ test("older versions of a story", async (t) => {
   // deleted: its link is dead, its files stay, and it comes back as it was, by the author's passkey
   await do_(alice, { do: "delete", id }); assert.equal((await L.go(`${AT}/${id}/`)).status, 404); let m = await do_(alice, { do: "mine" }); assert.deepEqual([m.stories.length, m.gone.map((x) => [x.id, x.title])], [0, [[id, "The gate"]]]); assert.deepEqual((await do_(bob, { do: "mine" })).gone, []);
   await do_(alice, { do: "lock", id: first, box, name: box }); [v] = await older(id); assert.equal(v.title, "The gate");
-  for (const doing of ["restore", "clear"]) { await assert.rejects(do_(alice, { do: doing, id, until: v.until, by: undefined }), says(/Load the page again/)); await assert.rejects(do_(alice, { do: doing, id, until: v.until, by: "ef".repeat(32) }), says(/doesn't open this key/)); }
+  for (const doing of ["restore", "clear"]) { await assert.rejects(do_(alice, { do: doing, id, until: v.until, by: undefined }), says(/Load the page again/)); await assert.rejects(do_(alice, { do: doing, id, until: v.until, by: "ef".repeat(32) }), says(/logged out/)); }
   assert.equal((await do_(alice, { do: "restore", id, until: v.until, by: first })).unlisted, true); assert.equal((await L.row(id)).status, "live"); assert.equal((await L.go(`${AT}/${id}/`)).status, 200); assert.deepEqual((await do_(alice, { do: "mine" })).gone, []);
   // the owner's word stays: one marked as adult comes back so, one taken down stays down
   await admin({ do: "adult", id }); [v] = await older(id); await admin({ do: "hide", id }); await do_(alice, { do: "restore", id, until: v.until, by: first }); s = await L.row(id); assert.deepEqual([s.genre, s.status, s.listed], ["adult", "hidden", -1]);
@@ -599,7 +595,7 @@ test("the pages are in the reader's language", async (t) => {
   const L = await open({ words: { de, ru: { "Play it here": "ТУТ" } }, opens: { de: { "Copied": "KOPIERT" } } }); t.after(() => L.mf.dispose());
   const { id } = await library.publish(AT, alice, { ...story(), tags: ["snow", "sports", "send"], support: { to: "https://give.test/a" } }), at = `${AT}/${id}/`;
   const get = async (url, l, how = {}) => { const r = await L.go(url, { ...how, headers: { ...how.headers, ...(l && { "accept-language": l }) } }); return { r, html: await r.text() }; };
-  const { r, html } = await get(at, "de-AT,de;q=0.9,en;q=0.8"); assert.match(html, /<html lang="de">/); assert.match(html, />HIER</); assert.match(html, /VON Alice/); assert.match(html, /RÄTSEL · snow · SPORT · send</); // (only the tags that the site offers have a name)
+  const { r, html } = await get(at, "de-AT,de;q=0.9,en;q=0.8"); assert.match(html, /<html lang="de">/); assert.match(html, />HIER</); assert.match(html, /VON <a [^>]+>Alice</); assert.match(html, /RÄTSEL · snow · SPORT · send</); // (only the tags that the site offers have a name)
   assert.match(html, /BEI <b>give\.test<\/b>/);
   assert.match(html, /<a href="https:[^"]+readme">BOT<\/a> ODER <a href="https:[^"]+">APP<\/a>/); assert.match(html, /More stories/); // (what has no translation is English)
   assert.match(r.headers.get("vary"), /accept-language/); assert.match(r.headers.get("cache-control"), /private/);
@@ -616,7 +612,7 @@ test("the pages are in the reader's language", async (t) => {
 
 test("a refusal with something filled in", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
-  const body = async (m) => { const key = await apkbuild.signer(alice), text = JSON.stringify({ ...m, by: PASS.get(alice), to: new URL(AT).host, at: Date.now() }), b64 = (b) => Buffer.from(b).toString("base64"); return (await L.go(`${AT}/api/publish`, { method: "POST", body: JSON.stringify({ m: text, key: b64(key.spki), sign: b64(await key.sign(enc.encode(text))) }) })).json(); };
+  const body = async (m) => { const key = alice, text = JSON.stringify({ ...m, by: PASS.get(alice), to: new URL(AT).host, at: Date.now() }), b64 = (b) => Buffer.from(b).toString("base64"); return (await L.go(`${AT}/api/publish`, { method: "POST", body: JSON.stringify({ m: text, key: b64(key.spki), sign: b64(await key.sign(enc.encode(text))) }) })).json(); };
   const m = { do: "publish", title: "Big", author: "Alice", genre: "drama", sha: "0".repeat(64), size: 30.1e6 };
   // whole in English, and the text and what goes in it, for the site to say in its own language
   assert.deepEqual(await body(m), { error: "The story is 30.1 MB. The library takes up to 25 MB.", text: "The story is {size} MB. The library takes up to {most} MB.", fill: { size: "30.1", most: 25 } });

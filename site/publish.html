@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Publish your story: campfires</title>
-<meta name="description" content="Put your chat story on campfires.ink with one button, and get a link to send. No account.">
+<meta name="description" content="Put your chat story on campfires.ink with one button, and get a link to send. No email, no password.">
 <link rel="canonical" href="https://campfires.ink/publish/">
 <!-- icon -->
 <script src="../words.js"></script>
@@ -13,81 +13,36 @@
 <meta property="og:image" content="https://campfires.ink/og.png">
 <link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="../make.css">
-<style>
-.icon img{display:block;border-radius:14px;width:84px;height:84px;object-fit:cover}.icon img:not([src]){display:none}
-#fileList .mine{margin:8px 0}.mine{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;justify-content:space-between;max-width:560px}.mine .way{flex-grow:1;flex-basis:240px}.mine .way span{overflow-wrap:anywhere}
-.older>button{margin-right:auto}.older{flex-basis:100%;display:grid;gap:10px;padding:4px 0 10px 16px;border-left:2px solid var(--soft);margin-bottom:8px}.older .mine{overflow-wrap:anywhere}.noted{flex-basis:100%;margin:0;padding-left:16px;border-left:4px solid var(--fire,#ff8f3f)}#gone{display:grid;gap:10px;margin-top:18px}#gone[hidden]{display:none}
-.both{display:flex;flex-wrap:wrap;gap:8px}.plain{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--soft)}
-</style>
 </head>
 <body>
 <header class="head band">
 <nav aria-label="Main">
 <a href="../"><!-- flame -->campfires</a>
-<a href="../write/">Write</a><a href="../stories/">Stories</a><a href="../#docs">Docs</a>
-<span id="languages"></span>
+<a href="../write/">Write</a><a href="../publish/" aria-current="page">Publish</a><a href="../stories/">Stories</a><a href="../#docs">Docs</a>
+<span id="languages"></span><span id="account"></span>
 </nav>
-<h1>Publish your story</h1>
-<p class="lead"><span>One button puts your story on the web, and you get a link to send. Whoever opens it can play the story right there, or download it for their own player. There is no account to make: a passkey says that the story is yours.</span></p>
+<h1 id="top">Publish your story</h1>
+<p class="lead"><span>One button puts your story on the web, and you get a link to send. Whoever opens it can play the story right there, or download it for their own player.</span></p>
 </header>
 
 <main>
 <section class="band">
 <noscript><p class="said bad">This page needs JavaScript.</p></noscript>
 <div id="fromEditor"></div>
-<div class="done" id="device" style="margin:0 0 36px" hidden>
-<div><h2 style="font-size:26px">Add this device</h2>
-<p class="soft">Your key comes here from your other device. <span id="deviceHow">A passkey made on this one then opens it, with your fingerprint, face or screen lock.</span></p>
-<p>Go on only if you made this link yourself, just now. Anyone else's link would bring you their key, and they could change or delete what you publish with it.</p></div>
-<div class="btns"><button type="button" id="deviceGo">Get my key</button></div>
-<div class="said" id="deviceSaid" role="status"></div></div>
+<div class="done" id="outside" style="margin:0 0 36px" hidden><div><h2 style="font-size:26px">First, sign up or log in</h2>
+<p class="soft">So that nobody else can change or delete your story. It takes a fingerprint, a face or a screen lock: no email, and no password.</p></div>
+<div class="btns"><button type="button" id="enter">Sign up or log in</button></div></div>
+<div class="done" id="alone" style="margin:0 0 36px" hidden><div><h2 style="font-size:26px">First, add a second device</h2>
+<p class="soft">Your passkey is on one device alone, and without it you could never change your stories again. A passkey that iCloud or your Google account keeps for you is enough by itself.</p></div>
+<div class="btns"><button type="button" id="lend">Add another device</button></div></div>
+<div class="said" id="accountSaid" role="status"></div>
+<p id="retry" style="margin:10px 0 30px" hidden><button type="button" class="plain">Load my stories</button></p>
+<p id="anew" style="margin:0 0 30px" hidden><button type="button" class="words">Publish a new story instead</button></p>
 <div class="make">
 <ol class="steps">
-<li id="stepKey"><h2 style="font-size:26px">Who you are</h2>
-<p class="soft">Your passkey stands in for an account: only with it can your stories be changed or deleted.</p>
-<div id="ways">
-<div id="pass" hidden><div class="icon"><button type="button" id="passUse">Use my passkey</button></div>
-<p class="soft" style="margin-top:12px">Your fingerprint, face or screen lock opens your key, on every device that shares your passkeys. The library keeps the key locked: nobody there can open it.</p>
-<p class="soft">Is your passkey on a different device? Open this page there, and press <em>Add another device</em>.</p>
-<label class="field" for="who">First time here? Type your name or alias (publicly visible)</label>
-<input type="text" id="who" maxlength="40" autocomplete="off">
-<div class="said bad" id="nameSaid" role="status"></div></div>
-<p id="noPass" hidden>This browser can't make passkeys. Open this page in a newer one.</p></div>
-<div class="icon"><button type="button" id="passNew" hidden>Make a passkey</button></div>
-<div class="said" id="keySaid" role="status"></div>
-<p id="alone" hidden>Now add a second device. Your passkey is on one device alone, and without it you could never change your stories again.</p>
-<p id="notMe" hidden><button type="button" class="words" id="other">Use a different key</button></p>
-<div id="yours" hidden>
-<div class="icon"><button type="button" class="plain" id="lend">Add another device</button></div>
-<p class="soft" id="second" hidden>A passkey that iCloud or your Google account keeps for you is enough by itself.</p>
-<div class="lent" id="lent" hidden><div id="lentCode"></div><div><p>Scan this with your other device, or open the link there. It works once, for 10 minutes.</p>
-<p class="soft">Whoever opens it gets your key. Use it only for devices of your own.</p>
-<p class="soft">Adding a computer? Press <em>Use my passkey</em> there: its browser shows a code to scan with this device, with Bluetooth on for both. Or copy the link and send it to yourself.</p>
-<p class="link" style="font-size:15px"><a id="lentLink"></a></p><div class="both"><button type="button" id="lentCopy">Copy the link</button><button type="button" class="plain" id="lentDone" hidden>I've added it</button></div></div></div>
-<details id="keys" class="gifts"><summary>Your passkeys</summary><div id="keyList"></div>
-<p class="soft">A passkey that you remove opens nothing any more. Remove the one of a device that you lost.</p></details>
-<details id="rename" class="gifts"><summary>Change my name</summary>
-<p class="soft">It changes on all your stories, and on their older versions. To publish under a second name as well, press <em>Use a different key</em> and make a passkey for that one.</p>
-<label class="field" for="newName">Your name or alias (publicly visible)</label>
-<input type="text" id="newName" maxlength="40" autocomplete="off">
-<div class="icon"><button type="button" class="plain" id="nameGo">Change my name</button></div></details>
-<details id="keyFiles" class="gifts"><summary>Save my keys</summary>
-<p class="soft">Your keys as files, to use with other tools and in other places. Keep them to yourself.</p>
-<div id="fileList"></div>
-<p class="soft">Your publishing key alone changes nothing here: the library asks for your passkey too. An app's key is all it takes to update that app.</p></details>
-<details id="swap" class="gifts"><summary>Replace my key</summary>
-<p class="soft">Could anyone else have your key, from a link or a lost device? Get a new one in its place. Your stories and their links stay as they are.</p>
-<p class="soft">The old key and your other passkeys stop working. Add your other devices again right after.</p>
-<p class="soft">Your Android apps keep their own keys, as Android needs those for updates. Whoever had your key could have copied them too.</p>
-<div class="icon"><button type="button" class="plain" id="swapGo">Get a new key</button></div></details></div>
-<fieldset id="which" hidden><legend class="soft">What are you publishing?</legend></fieldset>
-<div id="gone" hidden></div>
-<div class="said" id="hasApp" role="status"></div></li>
-
 <li id="stepStory"><h2 style="font-size:26px">Your story</h2>
 <p class="first" id="storyFirst" hidden></p>
 <p class="soft">Its folder, with the <code>media</code> folder of its pictures and sounds, or what you made of it: a <code>.twee</code> file, a web page from the editor, or <a href="../app/">an Android app</a>. Up to 25 MB in all.</p>
-<p class="soft" id="skip" hidden>Changing only the title, tags or the like of a story that is out? Skip this, and press <em>Edit details</em> beside it, above.</p>
 <div class="drop" id="drop"><strong>Drop the folder, a .zip of it, its app or its web page here</strong>
 <div class="pick"><span><input type="file" id="folder" webkitdirectory><label for="folder">Choose a folder</label></span><span><input type="file" id="files" multiple><label for="files">Choose files, a .zip, .apk or web page</label></span></div></div>
 <div class="said" id="story" role="status"></div></li>
@@ -95,6 +50,8 @@
 <li id="stepInfo"><h2 style="font-size:26px">Info</h2>
 <p class="first" id="infoFirst" hidden></p>
 <p class="soft">What readers see of your story. What is known already is filled in.</p>
+<div class="said" id="hasApp" role="status"></div>
+<p id="same" hidden><span id="sameSaid"></span> <button type="button" class="words" id="sameGo">Make this an update of it</button></p>
 <label class="field" for="title">Title</label>
 <input type="text" id="title" maxlength="80" autocomplete="off">
 <label class="field" for="about">What it is about, in a sentence or two</label>
@@ -107,6 +64,7 @@
 <div class="icon"><img id="coverNow" alt="The picture"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a picture</label></span><span class="soft">Any square picture. It is optional: an update then keeps the one it has.</span></div>
 <details id="gifts" class="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
 <p class="soft">Shown on the story's page under <em>Support the author</em>. Anyone can see it. The money never passes through campfires.</p>
+<p class="soft">When this is empty, the ones of your profile are shown.</p>
 <div class="gift"><label class="field" for="support">A link, or a wallet's address</label>
 <input type="text" id="support" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
 <label class="field" for="supportLabel">Label: the site's name, or the kind of wallet and its network</label>
@@ -117,7 +75,6 @@
 
 <li id="stepOut"><h2 style="font-size:26px" id="last">Publish it</h2>
 <p class="first" id="outFirst" hidden></p>
-<p class="soft" id="editing" hidden>The story itself stays as it is, and so does its link.</p>
 <fieldset><legend hidden>Before you publish</legend>
 <div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
 <label class="way"><input type="checkbox" id="own"><span>I made this story, or have the right to publish all that is in it: words, pictures and sounds.</span></label>
@@ -128,7 +85,8 @@
 <h3 id="doneTitle"></h3><p class="link"><a id="link"></a></p>
 <div class="btns"><button type="button" id="copy">Copy the link</button></div>
 <p class="soft" id="doneSaid"></p>
-<p class="soft" id="doneApp">Want to give readers an Android app of its own as well? <a href="../app/">Make one</a>, and publish it from that page with this key. The link stays the same.</p>
+<p class="soft" id="doneApp">Want to give readers an Android app of its own as well? <a href="../app/">Make one</a>, and publish it from that page. The link stays the same.</p>
+<p class="soft"><a id="doneMine">See it on your page</a>, to change it, update it or delete it.</p>
 </div></li>
 </ol>
 </div>
@@ -155,29 +113,27 @@
 <script src="../library.js"></script>
 <script src="../passkey.js"></script>
 <script src="../qr.js"></script>
+<script src="../account.js" data-at="LIBRARY"></script>
 <script src="../shelf.js"></script>
 <script src="../story.js"></script>
 <script>
 "use strict";
-const AT = "LIBRARY";
-const now = { story: null, told: [], icon: null, cover: null, coverOwn: false, key: "", busy: false, mine: [], edit: false, known: {}, who: "", auto: "", byPass: false, safe: null }; // safe: whether a second passkey or a synced one opens the key, without which the library takes no story. null: not known yet; auto: the update that the page chose by itself; who: the author's name; byPass: a passkey opened it // edit: only how a story that is out is shown
-const target = () => (document.querySelector("[name=which]:checked") || { value: "" }).value;
+const { AT } = account;
+const now = { story: null, told: [], icon: null, busy: false, mine: [], update: null, known: {}, safe: null, auto: "" }; // auto: the title of the files here, when it was this page that made them an update (they went out just now, or Make this an update of it). update: the story that is out and gets these files; without it, this is a new one. safe: whether a second passkey or a synced one opens the account, without which the library takes no story. null: not known yet
 // a step stays off until the one before it is done, and says what that needs
 function step(id, note, needs) {
   $(id).classList.toggle("off", !!needs); $(note).hidden = !needs; $(note).textContent = needs;
   for (const e of $(id).children) if (e.tagName !== "H2" && e !== $(note)) e.inert = !!needs;
 }
 function ready() {
-  library.grown($); const alone = !!now.key && !now.safe;
+  library.grown($); const { me } = account, up = now.update, alone = !!me && now.safe === false, twin = up || !now.story ? [] : now.mine.filter((x) => x.title === $("title").value.trim());
   const l = [["title", $t("the title")], ["genre", $t("the main genre")]].filter(([id]) => !$(id).value.trim()).map((x) => x[1]), info = l.length ? $t("First fill in {fields}, under Info.", { fields: new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG).format(l) }) : "";
-  const who = !now.key ? $t("First say who you are.") : alone && !now.edit ? $t("First add a second device.") : ""; step("stepStory", "storyFirst", who); step("stepInfo", "infoFirst", who); step("stepOut", "outFirst", who || info); $("skip").hidden = !now.mine.length || $("drop").hidden;
-  for (const id of ["passNew", "passUse", "lend", "deviceGo", "other", "swapGo", "nameGo", "lentDone"]) $(id).disabled = now.busy; $("yours").hidden = !now.key; $("alone").hidden = $("second").hidden = $("lentDone").hidden = !alone || now.safe === null; $("swap").hidden = alone; $("ways").hidden = !!now.key; $("notMe").hidden = !now.key; $("passNew").hidden = !passkey.can || !!now.key && now.byPass;
-  for (const id of ["own", "rules"]) $(id).parentElement.hidden = now.edit;
-  $("editing").hidden = !now.edit; $("last").textContent = now.edit ? $t("Save the changes") : $t("Publish it");
-  $("publish").disabled = now.busy || !now.key || alone && !now.edit || !$("title").value.trim() || !$("genre").value || !now.edit && (!now.story || !$("own").checked || !$("rules").checked);
-  $("publish").textContent = now.edit ? $t("Save") : target() ? $t("Publish the update") : $t("Publish");
+  const who = !me ? $t("First sign up or log in.") : alone ? $t("First add a second device.") : ""; step("stepStory", "storyFirst", who); step("stepInfo", "infoFirst", who); step("stepOut", "outFirst", who || info);
+  $("outside").hidden = !!me; $("alone").hidden = !alone; $("lend").disabled = now.busy; $("same").hidden = twin.length !== 1; if (twin.length === 1) $("sameSaid").textContent = $t("You have published a story called {title} already.", { title: twin[0].title });
+  $("anew").hidden = !now.auto; $("top").textContent = up ? $t("Update {title}", { title: up.title }) : $t("Publish your story"); $("last").textContent = $("publish").textContent = up ? $t("Publish the update") : $t("Publish");
+  $("publish").disabled = now.busy || !me || now.safe !== true || !$("title").value.trim() || !$("genre").value || !now.story || !$("own").checked || !$("rules").checked;
 }
-const changed = () => { if ($("who").value.trim()) say("nameSaid", ""); $("done").hidden = true; say("made", ""); ready(); };
+const changed = () => { $("done").hidden = true; say("made", ""); ready(); }, picture = pictureField(changed);
 
 /* the info: what is known of it fills the fields that nobody has typed in */
 const FIELDS = ["title", "about", "genre", "tags", "unlisted", "gifts"], typed = new Set();
@@ -192,251 +148,65 @@ function fillInfo(put, all = false) {
   if (mine) library.setGifts($, JSON.stringify(JSON.stringify(own) === JSON.stringify(giftsWere) ? mine : [...own.filter((x) => has(mine, x) || !has(giftsWere, x)), ...mine.filter((x) => !has(giftsWere, x) && !has(own, x))]));
   giftsWere = own;
 }
-// from the story's files, and from the editor. now.known: {title, author, about, genre, tags, unlisted, support}
-const fillKnown = () => fillInfo(() => { const k = now.known; library.fill($, { title: (k.title || "").slice(0, 80), about: (k.about || "").slice(0, 300), genre: k.genre || "", tags: k.tags || "", unlisted: k.unlisted, support: k.support }); });
-
-/* the key, and the stories published with it */
-// pick: the story that is updated; without it, one that has this story's title already
-// a story from the editor keeps the title it has there
-const renamed = () => { if (!typed.has("title") && shelved && target() === shelved.web && shelved.title !== shelved.webTitle) $("title").value = shelved.title.slice(0, 80); };
-async function mine(pick) {
-  const key = now.key, got = await library.call(AT, "author", key, { do: "mine" }), list = got.stories; if (key !== now.key) return; now.mine = list; now.safe = !!got.safe; goneRows(got.gone || []);
-  const known = $t("This is the key of {name}.", { name: now.who }); if (got.name) now.who = passkey.name(key, got.name); if ($("keySaid").textContent === known) say("keySaid", $t("This is the key of {name}.", { name: now.who })); // (it can be changed on another device)
-  const found = pick === undefined; if (found) { const same = now.mine.filter((x) => now.story && x.title === $("title").value.trim()); pick = same.length === 1 ? same[0].id : ""; if (shelved && now.mine.some((x) => x.id === shelved.web)) pick = shelved.web; }
-  const had = target(), box = $("which"), legend = box.querySelector("legend"); box.replaceChildren(legend); box.hidden = !now.mine.length;
-  if (now.mine.length) for (const s of [{ id: "", title: $t("A new story") }, ...now.mine]) {
-    const row = document.createElement("div"), label = document.createElement("label"), radio = document.createElement("input"), text = document.createElement("span");
-    row.className = "mine"; label.className = "way"; radio.type = "radio"; radio.name = "which"; radio.value = s.id; radio.checked = s.id === pick; radio.addEventListener("change", () => { now.auto = ""; chosen(); }); radio.addEventListener("click", () => { if (now.edit) chosen(); }); // (the way back from Edit details)
-    text.textContent = s.id ? s.status === "hidden" ? $t("An update of {title} (taken down for now)", { title: s.title }) : $t("An update of {title}", { title: s.title }) : s.title; label.append(radio, text); row.append(label);
-    const press = (words, whole, go) => { const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = words; b.setAttribute("aria-label", whole); b.addEventListener("click", go); return b; };
-    if (s.id) { const both = document.createElement("span"); both.className = "both"; both.append(press($t("Edit details"), $t("Edit details of {title}", { title: s.title }), () => { radio.checked = true; chosen(true); $("title").focus(); }), press($t("Open in the editor"), $t("Open in the editor: {title}", { title: s.title }), () => reopen(s)), press($t("Delete"), $t("Delete {title}", { title: s.title }), () => remove(s))); if (s.older) both.append(olderButton(s, row)); row.append(both); }
-    box.append(row);
-  }
-  now.edit = now.edit && !!pick;
-  last = target(); if (had && !last) { typed.clear(); fillKnown(); setIcon(); } // (they were the other story's)
-  now.auto = last; if (found && last) { chosen(); renamed(); } else appNote(); ready();
+// from the story's files, and from the editor. now.known: {title, about, genre, tags, unlisted, support}. Of an update, from the library
+function fillKnown(all = false) {
+  const k = now.known, s = now.update; fillInfo(() => library.fill($, s || { title: (k.title || "").slice(0, 80), about: (k.about || "").slice(0, 300), genre: k.genre || "", tags: k.tags || "", unlisted: k.unlisted, support: k.support }), all);
+  if (s && shelved && shelved.web === s.id && !typed.has("title") && shelved.title !== shelved.webTitle) $("title").value = shelved.title.slice(0, 80); // (a story from the editor keeps the title it has there)
 }
+// the picture of the story's own files, or the one it is out with
+const setIcon = () => { if (picture.own) return null; if (now.icon) return picture.set(now.icon, false).catch(() => {}); const s = now.update; return s && s.cover ? picture.show(`${AT}/${s.id}/cover?${s.changed}`) : picture.clear(); };
+$("coverNow").addEventListener("error", () => picture.clear());
+
+/* the author, and what they have out */
+// from: an update that was asked for, by the button on the author's page (#update=ID) or the editor
+const asked = () => (shelved ? shelved.web : (/^#update=([A-Za-z0-9-]{1,80})$/.exec(location.hash) || [])[1]) || "";
+function become(s, all = false) { now.update = s || null; fillKnown(all); setIcon(); appNote(); ready(); }
+async function mine(id = now.update ? now.update.id : asked()) {
+  const me = account.me; if (!me) return; const x = await library.call(AT, "author", me, { do: "mine" }); if (account.me?.by !== me.by) return;
+  now.mine = x.stories; now.safe = !!x.safe; await account.know(me, x); const s = id && x.stories.find((x) => x.id === id); if (id && !s && !shelved) say("accountSaid", $t("This story isn't one of yours, or it was deleted."), [], true); become(s);
+}
+const listed = async () => { say("accountSaid", ""); $("retry").hidden = true; try { await mine(); } catch (e) { say("accountSaid", e.message, [], true); $("retry").hidden = !account.me; } ready(); };
+$("retry").firstElementChild.addEventListener("click", listed); $("anew").firstElementChild.addEventListener("click", () => { now.auto = ""; $("done").hidden = true; become(null); });
 // what an update would undo: its app (the link would give an app of the version before), or a version newer than the one that is here
 function appNote() {
-  const s = !now.edit && now.mine.find((x) => x.id === target()), l = []; if (s && shelved && shelved.web === s.id && shelf.behind(shelved, s)) l.push($t("The library has a newer version of this story than the one you are about to publish, and this update would replace it. Open in the editor shows you the newer one."));
+  const s = now.update, l = []; if (s && shelved && shelved.web === s.id && shelf.behind(shelved, s)) l.push($t("The library has a newer version of this story than the one you are about to publish, and this update would replace it. Open it in the editor from your page to get the newer one."));
   if (s && s.app) l.push($t("Readers can get this story as an Android app now. Published from here, its link stops offering the app. To keep it, make the update on the Android app page and publish it from there.")); say("hasApp", l.join(" "), [], true);
 }
-let last = ""; // the story chosen before: what was typed for that one isn't for another
-function chosen(edit = false) {
-  const s = now.mine.find((x) => x.id === target()), other = last && last !== target(); if (other) typed.clear();
-  last = target(); now.edit = edit; if (s) fillInfo(() => library.fill($, s), edit); else fillKnown(); if (!now.coverOwn || edit || other) setIcon(); appNote(); changed();
-}
-// (the editor fetches it, as it does its own Open a published story)
-function reopen(s) { try { sessionStorage.setItem("campfires-out", JSON.stringify([s, true])); location.href = "../write/"; } catch (e) { say("keySaid", e.message, [], true); } }
-async function remove(s) {
-  if (await choose($t("Delete {title}? Its link stops working for everyone. For 90 days it can be brought back, under Deleted stories.", { title: s.title }), [{ label: $t("Keep it"), value: false }, { label: $t("Delete it"), value: true }]) !== true) return;
-  try { await library.call(AT, "author", now.key, { do: "delete", id: s.id }); await mine(target() === s.id ? undefined : target()); changed(); say("keySaid", $t("{title} is deleted.", { title: s.title })); } catch (e) { say("keySaid", e.message, [], true); }
-}
-// the versions the library kept, of a story that is out or one that was deleted
-const span = new Intl.DateTimeFormat(LANG === "en" ? "en-GB" : LANG, { dateStyle: "medium", timeStyle: "short" });
-function olderButton(s, row) {
-  const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = $t("Older versions"); b.setAttribute("aria-label", $t("Older versions of {title}", { title: s.title })); b.setAttribute("aria-expanded", "false");
-  b.addEventListener("click", async () => {
-    const had = row.querySelector(".older"); if (had) { had.remove(); b.setAttribute("aria-expanded", "false"); return; }
-    b.disabled = true; note(row, ""); try { await olderList(s, row); b.setAttribute("aria-expanded", "true"); } catch (e) { note(row, e.message); } b.disabled = false;
-  });
-  return b;
-}
-// what came of a press, said where it was, as the page's own line is far above on a phone
-function note(row, words) {
-  let p = row.querySelector(":scope > .noted"); if (!words) { if (p) p.remove(); return; }
-  if (!p) { p = document.createElement("p"); p.className = "noted"; p.setAttribute("role", "status"); row.append(p); } p.textContent = words;
-}
-// the story has changed: what was typed stays, and the story from the editor or with this title is chosen as it is on arrival
-async function wentBack(s) {
-  const gone = s.gone && !(shelved && shelved.web === s.id); await mine(gone ? target() || undefined : s.gone ? s.id : target()); if (target() !== s.id) return;
-  if (now.edit) { fillInfo(() => library.fill($, now.mine.find((x) => x.id === s.id))); if (!now.coverOwn) setIcon(); } else { chosen(); renamed(); }
-}
-async function olderList(s, row) {
-  const key = now.key, all = (await library.call(AT, "author", key, { do: "versions", id: s.id })).versions, box = document.createElement("div"); if (key !== now.key) return; box.className = "older";
-  const act = (words, whole, sure, yes, go) => {
-    const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = words; b.setAttribute("aria-label", whole);
-    b.addEventListener("click", async () => {
-      if (sure && await choose(sure, [{ label: $t("Cancel"), value: false }, { label: yes, value: true }]) !== true) return;
-      b.disabled = true; note(row, "");
-      try {
-        const words = await go(); changed(); say("keySaid", words);
-        const radio = [...document.getElementsByName("which")].find((x) => x.value === s.id), here = radio && radio.closest(".mine"); if (here) { note(here, words); here.querySelector("button").focus(); here.scrollIntoView({ block: "nearest" }); } else $("keySaid").scrollIntoView({ block: "center" });
-      } catch (e) { b.disabled = false; note(row, e.message); b.focus(); }
-    });
-    return b;
-  };
-  for (const v of all) {
-    const line = document.createElement("div"), text = document.createElement("span"), when = span.formatRange(v.since, v.until); line.className = "mine"; text.textContent = v.title === s.title ? when : `${when}: ${v.title}`;
-    line.append(text, act($t("Bring it back"), $t("Bring back the version of {date}", { date: when }), s.gone ? "" : $t("Bring this version back? The one readers have now is kept under Older versions."), $t("Bring it back"), async () => { await library.call(AT, "author", key, { do: "restore", id: s.id, until: v.until }); await wentBack(s); return $t("{title} is back.", { title: v.title }); })); box.append(line);
-  }
-  if (all.length) box.append(act($t("Delete them for good"), $t("Delete the older versions of {title} for good", { title: s.title }), $t("Delete the older versions of {title} for good? This can't be undone.", { title: s.title }), $t("Delete them for good"), async () => { await library.call(AT, "author", key, { do: "clear", id: s.id }); await mine(target()); return $t("The older versions of {title} are gone for good.", { title: s.title }); }));
-  else box.textContent = $t("There are no older versions."); row.append(box);
-}
-function goneRows(list) {
-  const box = $("gone"), head = document.createElement("p"); head.className = "soft"; head.textContent = $t("Deleted stories"); box.hidden = !list.length; box.replaceChildren(head);
-  for (const s of list) { const row = document.createElement("div"), text = document.createElement("span"); row.className = "mine"; text.textContent = $t("{title}, deleted {date}", { title: s.title, date: span.format(s.changed) }); row.append(text, olderButton({ ...s, gone: true }, row)); box.append(row); }
-}
-// a key that was opened: what is published with it, and what else can be done with the key
-async function opened(text, words) {
-  const name = passkey.name(text); if (text !== now.key) now.safe = null; now.key = text; now.who = name;
-  now.byPass = passkey.last.here; $("lent").hidden = true; $("keys").open = $("keyFiles").open = $("swap").open = $("rename").open = false; say("keySaid", words || $t("This is the key of {name}.", { name })); $("newName").value = "";
-}
-// whether a second passkey opens the key by now
-async function second() {
-  const key = now.key, was = now.safe, { safe } = await library.call(AT, "author", key, { do: "mine" }); if (key !== now.key) return true;
-  now.safe = !!safe; if (safe && !was) { $("lent").hidden = true; say("keySaid", $t("Your second device opens your key too.")); } ready(); return now.safe;
-}
-const ADDED = (name) => $t("This device's passkey opens the key of {name} from now on.", { name });
-// a new key has the author's name in it. Without one, the page says so and goes to the field
-function named() {
-  const name = $("who").value.trim(); say("nameSaid", name ? "" : $t("Your key needs a name. Type one here, then press the button again."), [], true); if (!name) $("who").focus();
-  return name;
-}
-// what a press of one of the passkey's buttons does
-const press = (id, run) => $(id).addEventListener("click", async () => {
-  now.busy = true; ready(); say("keySaid", "");
-  try { await run(); } catch (e) { if (e.status === 410) forget(); say("keySaid", e.message || String(e), [], true); } // (410: the key was replaced, on another device or here with the answer lost)
-  now.busy = false; changed();
-});
-$("who").addEventListener("input", changed);
-press("lentDone", async () => { if (!await second()) say("keySaid", $t("There is no second passkey yet. Make one on your other device first, then press this again."), [], true); });
-// somebody else at this browser, or the author's other key
-$("other").addEventListener("click", () => { forget(); say("keySaid", ""); changed(); $("passUse").focus(); });
-function forget() {
-  const had = !!target(); now.key = now.who = ""; now.safe = null; now.byPass = now.edit = false; now.mine = []; now.auto = last = ""; $("keyFiles").open = false; $("which").hidden = true; goneRows([]); for (const r of document.querySelectorAll("[name=which]")) r.closest(".mine").remove();
-  if (had) { typed.clear(); fillKnown(); setIcon(); } say("hasApp", "");
-}
-// the author's stories. If they don't come, the key is put away: the same button is there for one more go, and no update goes out as a new story
-const listed = (pick) => mine(pick).catch((e) => { forget(); throw e; });
-press("passUse", async () => { const text = await passkey.use(AT); await opened(text); await listed(); });
-press("passNew", async () => {
-  if (now.key) { await passkey.make(AT, now.who, now.key); await opened(now.key, ADDED(now.who)); await listed(target()); return; }
-  const name = named(); if (!name) return; await opened(await passkey.make(AT, name, () => apkbuild.makeKey(name)), $t("Your passkey is made.")); await listed();
-});
-// (the question comes before the passkey: Safari shows that only right after a press, which the answer is)
-press("swapGo", async () => {
-  const was = now.key; if (await choose($t("Replace your key? The old one and your other passkeys stop working. This can't be undone."), [{ label: $t("Keep it"), value: false }, { label: $t("Replace it"), value: true }]) !== true) { say("keySaid", $t("This is the key of {name}.", { name: now.who })); return; }
-  const text = await passkey.replace(AT, was); await opened(text, $t("Your new key has taken over all your stories, and their links stay the same.")); $("stepKey").scrollIntoView({ block: "nearest" });
-  await listed(target());
-});
-press("nameGo", async () => {
-  const to = $("newName").value.trim(); if (!to) { $("newName").focus(); return; }
-  now.who = await passkey.rename(AT, now.key, to); $("newName").value = ""; $("rename").open = false; say("keySaid", $t("Your name is {name} now, on all your stories.", { name: now.who })); await listed(target());
-});
-/* the author's other devices */
-let lentUntil = 0;
-press("lend", async () => {
-  $("lent").hidden = true; // (a new link ends the one before)
-  const link = `${HOME}publish/#device=${await passkey.lend(AT, now.key)}`, code = qr.draw(link, $t("QR code of the link"));
-  $("lentLink").textContent = link.replace(/^https?:\/\//, ""); $("lentLink").href = link; $("lentCode").replaceChildren(...(code ? [code] : [])); $("lentCopy").textContent = $t("Copy the link"); $("lent").hidden = false; $("lent").scrollIntoView({ block: "nearest" });
-  if (!now.safe) for (const s of [15, 30, 45, 60, 90, 120, 180, 300]) setTimeout(() => { if ($("lentLink").href === link && !$("lent").hidden) second().catch(() => {}); }, s * 1000); // (it sees by itself that the other device is done)
-  clearTimeout(lentUntil); lentUntil = setTimeout(() => { $("lent").hidden = true; }, 6e5);
-});
-copies($("lentCopy"), $("lentLink"));
-$("keys").addEventListener("toggle", async () => { if (!$("keys").open) return; say("keyList", "…"); try { await listKeys(); } catch (e) { say("keyList", e.message, [], true); } });
-// the key itself, and those of the author's Android apps, to take elsewhere
-$("keyFiles").addEventListener("toggle", async () => {
-  const key = now.key; for (const a of $("fileList").querySelectorAll("a")) URL.revokeObjectURL(a.href); if (!$("keyFiles").open || !key) { say("fileList", ""); return; } say("fileList", "…");
-  try {
-    const apps = (await passkey.apps(AT, key)).map((text) => { const k = apkbuild.readKey(text), title = k.story && k.story.title || k.name; return [text, $t("The key of the app {title}", { title }), k.name]; }); if (key !== now.key || !$("keyFiles").open) return; say("fileList", "");
-    for (const [text, name, file] of [[key, $t("Your publishing key"), `${now.who}-campfires`], ...apps]) {
-      const row = document.createElement("div"), what = document.createElement("span"), a = document.createElement("a"); row.className = "mine"; what.textContent = name;
-      a.className = "btn2"; a.style.textDecoration = "none"; a.textContent = $t("Save the file"); a.setAttribute("aria-label", `${a.textContent}: ${name}`); save(a, text, "text/plain", `${fileName(file) || "my"}-key.txt`); row.append(what, a); $("fileList").append(row);
-    }
-  } catch (e) { say("fileList", e.message, [], true); }
-});
-async function listKeys() {
-  const key = now.key, all = await passkey.list(AT, key); if (key !== now.key) return; say("keyList", all.length ? "" : $t("There are none yet."));
-  for (const k of all) {
-    const row = document.createElement("div"), text = document.createElement("span"), off = document.createElement("button"), fill = { name: k.name || $t("A passkey"), date: new Intl.DateTimeFormat(LANG === "en" ? "en-GB" : LANG, { dateStyle: "medium" }).format(k.made) };
-    row.className = "mine"; text.textContent = k.last ? $t("{name}, added {date}. Used just now.", fill) : $t("{name}, added {date}", fill);
-    off.type = "button"; off.className = "plain"; off.textContent = $t("Remove"); off.setAttribute("aria-label", $t("Remove {name}", { name: text.textContent }));
-    off.hidden = all.length < 2; // (the last one stays: nothing else opens the key)
-    off.addEventListener("click", async () => {
-      if (await choose($t("Remove this passkey? It won't open your key any more."), [{ label: $t("Keep it"), value: false }, { label: $t("Remove it"), value: true }]) !== true) return;
-      try { await passkey.drop(AT, key, k.id); if (k.last) { forget(); changed(); say("keySaid", $t("This passkey is removed. Use a different one of yours to go on.")); return; } await second(); await listKeys(); } catch (e) { say("keySaid", e.message, [], true); }
-    });
-    if (k.synced) text.append(document.createElement("br"), $t("Synced to your other devices")); row.append(text, off); $("keyList").append(row);
-  }
-}
-// opened from such a link. The key is fetched by a press only, as an app that shows what a link holds would use it up
-const linked = () => (/^#device=([\w-]{43})$/.exec(location.hash) || [])[1];
-let brought = ""; // the key that came by the link
-function arrive() {
-  if (!location.hash.startsWith("#device=")) return; brought = ""; $("device").hidden = false; $("deviceGo").parentElement.hidden = !passkey.can || !linked(); $("deviceGo").textContent = $t("Get my key"); // (a link can be cut short on its way)
-  say("deviceSaid", !passkey.can ? $t("This browser can't make passkeys. Open this page in a newer one.") : linked() ? "" : $t("This link was used already, or it is older than 10 minutes. Make a new one on your other device."), [], !passkey.can || !linked()); $("deviceHow").hidden = !passkey.can; $("device").scrollIntoView({ block: "center" });
-}
-// (first whose key it is, then the passkey: right after a press, as Safari asks, and pressed again if it fails)
-$("deviceGo").addEventListener("click", async () => {
-  now.busy = true; ready(); let words, bad = false;
-  try {
-    if (!brought) {
-      brought = await passkey.take(AT, linked()); history.replaceState(null, "", location.pathname);
-      words = $t("This is the key of {name}.", { name: passkey.name(brought) }) + (now.key && now.key !== brought ? " " + $t("It takes the place of the key that is open here now.") : ""); $("deviceGo").textContent = $t("Make a passkey here");
-    } else {
-      const name = passkey.name(brought); await passkey.make(AT, name, brought); await opened(brought); words = ADDED(name);
-      $("deviceGo").parentElement.hidden = true; listed().catch((e) => say("keySaid", e.message, [], true));
-    }
-  } catch (e) { bad = true; words = e.message || String(e); }
-  say("deviceSaid", words, [], bad); now.busy = false; changed();
-});
-addEventListener("hashchange", arrive); arrive();
-$("pass").hidden = !passkey.can; $("noPass").hidden = passkey.can;
+$("enter").addEventListener("click", () => account.need()); $("sameGo").addEventListener("click", () => { const s = now.mine.find((x) => x.title === $("title").value.trim()); if (s) { now.auto = now.known.title; become(s); } $("top").scrollIntoView({ block: "nearest" }); });
+$("lend").addEventListener("click", async () => { await account.device(); await listed(); });
+addEventListener("focus", () => { if (account.me && now.safe !== true && !now.busy && !document.querySelector("dialog[open]")) listed(); }); // (it was perhaps added in the settings)
 
-/* its picture */
-let covers = 0; // (a picture that took longer to read than the next one is dropped)
-async function setCover(blob, own) {
-  const mine = ++covers, jpeg = await cover(blob), data = await bytes(jpeg); if (mine !== covers) return;
-  now.cover = data; now.coverOwn = own; URL.revokeObjectURL($("coverNow").src); $("coverNow").src = URL.createObjectURL(jpeg); changed();
-}
-function noCover() { covers++; now.cover = null; now.coverOwn = false; URL.revokeObjectURL($("coverNow").src); $("coverNow").removeAttribute("src"); }
-// the picture of the story's own files, or none
-function setIcon() { noCover(); return now.icon && !now.edit ? setCover(now.icon, false).catch(() => {}) : null; }
-$("cover").addEventListener("change", async (e) => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  say("coverSaid", ""); try { await setCover(f, true); } catch (x) { say("coverSaid", $t("{file} isn't a picture this browser can read.", { file: f.name }), [], true); }
-});
 library.fillGenres($("genre")); library.tagHelp($); library.giftHelp($);
 for (const id of ["title", "about", "genre", "tags", "unlisted", "gifts", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
 
-const setStory = takeStory(() => { now.story = null; now.edit = false; appNote(); changed(); }, async (s) => {
-  if (s) {
-    now.story = s.files; now.told = s.told; now.icon = s.icon;
-    now.known = { title: s.title, author: s.author, about: s.about }; const up = now.mine.filter((x) => x.title === s.title); // (an update of the one with this title, unless another was chosen)
-    if (!target() || target() === now.auto && !up.some((x) => x.id === now.auto)) { // (another story than the one that was updated here)
-      now.auto = up.length === 1 ? up[0].id : ""; const at = document.querySelector(`[name=which][value="${now.auto}"]`); if (at) at.checked = true;
-      if (at) chosen(); else fillKnown();
-    }
-    if (!now.coverOwn) await setIcon();
-  }
-  ready();
+const setStory = takeStory(() => { now.story = null; changed(); }, async (s) => {
+  if (s && now.auto && s.title !== now.auto) { now.auto = ""; now.update = null; picture.own = false; typed.clear(); } // (another story than the one that went out here)
+  if (s) { now.story = s.files; now.told = s.told; now.icon = s.icon; now.known = { title: s.title, about: s.about }; fillKnown(); await setIcon(); }
+  appNote(); ready();
 });
 
 $("publish").addEventListener("click", async () => {
-  const id = target(), said = { ...library.said($), author: now.who }, edit = now.edit;
-  now.busy = true; changed(); say("made", edit ? $t("Saving …") : $t("Publishing …"));
+  const id = now.update ? now.update.id : "", { me } = account, said = { ...library.said($), author: me.name };
+  now.busy = true; changed(); say("made", $t("Publishing …"));
   try {
-    const files = []; if (!edit) for (const f of now.story) files.push({ name: f.name, data: await bytes(f.blob) });
-    const r = edit ? await library.edit(AT, now.key, { ...said, id, cover: now.cover }) : await library.publish(AT, now.key, { ...said, langs: library.langsOf(now.told.map((t) => t.file)), files, id: id || undefined, cover: now.cover });
-    const link = `${HOME}stories/${r.id}`;
-    say("made", ""); $("doneApp").hidden = edit; $("doneTitle").textContent = edit ? $t("The changes are saved") : id ? $t("The update is out") : $t("Your story is out"); $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link;
-    $("doneSaid").textContent = [!r.hidden && !edit && $t("Whoever opens the link can play it there or download it as a .zip."), library.found(r)].filter(Boolean).join(" ");
-    if (!edit || shelved && shelved.web === r.id) await shelve({ web: r.id, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.length ? JSON.stringify(said.support) : null }, by: said.author, ...(edit ? {} : { webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }) });
-    typed.clear(); noCover(); // (the library has it, and the next story has another)
+    const files = []; for (const f of now.story) files.push({ name: f.name, data: await bytes(f.blob) });
+    const r = await library.publish(AT, me, { ...said, langs: library.langsOf(now.told.map((t) => t.file)), files, id: id || undefined, cover: picture.data }), link = `${HOME}stories/${r.id}`;
+    say("made", ""); $("doneTitle").textContent = id ? $t("The update is out") : $t("Your story is out"); $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("doneMine").href = account.pageOf(me.at);
+    $("doneSaid").textContent = [!r.hidden && $t("Whoever opens the link can play it there or download it as a .zip."), library.found(r)].filter(Boolean).join(" ");
+    await shelve({ web: r.id, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.length ? JSON.stringify(said.support) : null }, by: said.author, webTitle: shelved && shelved.title, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() });
+    typed.clear(); if (!asked()) now.auto = now.known.title; await mine(r.id).catch(() => {}); // (so that the next press updates this story)
     $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" }); $("copy").textContent = $t("Copy the link");
-    await mine(r.id).catch(() => {}); // (so that the next press updates this story)
   } catch (e) { say("made", e.message || String(e), [], true); }
   now.busy = false; ready();
 });
 copies($("copy"), $("link"));
-fromEditor(setStory, async (rec) => {
-  const own = /^:: StoryAuthor[^\n]*\n+([^\n]+)/m.exec(rec.text), about = rec.about || {};
-  now.known = { ...now.known, ...Object.fromEntries(Object.entries(about).filter(([, v]) => v)), author: (own ? own[1] : rec.by || "").trim() }; fillKnown();
-  if (!rec.web && !$("who").value) $("who").value = now.known.author.slice(0, 40); // (whoever published it has a passkey)
-  ready();
-}).catch((e) => say("story", e.message || String(e), [], true));
-ready();
+let was, first = true;
+const start = fromEditor(setStory, async (rec) => { now.known = { ...now.known, ...Object.fromEntries(Object.entries(rec.about || {}).filter(([, v]) => v)) }; if (account.me && now.mine.length) become(now.mine.find((x) => x.id === rec.web)); else fillKnown(); ready(); }).catch((e) => say("story", e.message || String(e), [], true));
+account.on((me) => {
+  const by = me ? me.by : ""; if (by === was) return; was = by; now.mine = []; now.update = null; now.safe = null; now.auto = ""; say("accountSaid", me ? "" : account.why, [], true); $("retry").hidden = true; ready(); if (me) start.then(listed); else if (first) account.need(); first = false;
+});
+addEventListener("hashchange", () => { if (/^#(story|update)=/.test(location.hash)) location.reload(); });
+$("rules").closest("label").querySelector("a").addEventListener("click", (e) => { e.preventDefault(); $("what").scrollIntoView({ behavior: "smooth" }); }); ready(); // (the address keeps the story it is for)
 </script>
 </body>
 </html>

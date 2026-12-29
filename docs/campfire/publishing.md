@@ -5,8 +5,8 @@
 Three ways to give a finished story to readers. All the pages are in the
 [index](README.md).
 
-- [On campfires.ink](#publish-it-on-campfiresink): a link to send, with no website or
-  account
+- [On campfires.ink](#publish-it-on-campfiresink): a link to send, with no website, email
+  or password
 - [On a website of your own](#put-it-online)
 - [As an Android app](#make-it-an-android-app)
 
@@ -16,60 +16,67 @@ double click.
 ## Publish it on campfires.ink
 
 Press *Publish* in [the editor](editor.md), and your story goes along. Or open
-[campfires.ink/publish](https://campfires.ink/publish/). First it asks who you are: type
-your name or an alias, which everyone sees, and make a passkey. From then on, *Use my
-passkey* is enough, and your stories carry your name. This needs a recent system and
-browser.
-
-Then drop your story's folder on the page, or a `.zip`, `.twee` file, exported web page or
-our [Android app](#make-it-an-android-app) of it; from the editor it is there already.
-What the story says of itself is filled in. Pick a genre and publish. A link to
-send is ready at once, named after the story's title:
-`campfires.ink/stories/the-gate`. If another story has that name, a few letters
-are added. There is no account.
+[campfires.ink/publish](https://campfires.ink/publish/) and drop your story's folder on
+it, or a `.zip`, `.twee` file, exported web page or our
+[Android app](#make-it-an-android-app) of it. What the story says of itself is filled
+in. Pick a genre and publish. A link to send is ready at once, named after the story's
+title: `campfires.ink/stories/the-gate`. If another story has that name, a few letters
+are added.
 
 Whoever opens the link can play the story right there, or download it as a `.zip`
 for the campfire engine app on Android or a chat bot. If you made
 [an Android app](#make-it-an-android-app) of it and published that too, they can
 get the app there as well.
 
-Your passkey is how the page knows that a story is yours: an update or a removal asks
-for it. You use it by fingerprint, face or screen lock, on every device that shares your
-passkeys (through iCloud or your Google account, say). Before you publish, the page
-wants two passkeys, or one that is shared like that, so that one lost device doesn't
-shut you out. If you lose them all, your stories stay online, but you can't change or
-remove them any more. So add each device you have.
+### Your account
+
+If you aren't logged in, a small window asks you to sign up first, and your story stays
+where it is. Type your name or an alias, which everyone sees, and make a passkey: that
+is your fingerprint, face or screen lock. There is no email and no password. This needs
+a recent system and browser. You stay logged in until you press *Log out* in the menu at
+the top right of every page, where *Log in* brings you back.
+
+No two authors share a name. To change yours, open *Settings* in that menu: the new name
+goes on all your stories, and links to your page under the old one still work. *Settings*
+also has room for links, to your website say, and for donations.
+
+*Profile* in the menu opens your page, `campfires.ink/by/your-name`,
+a link to send to anyone. Others see your name, your links and your stories. Only you see the stories that
+are unlisted, and the buttons to edit, update or delete each one.
+
+An account can only be opened with its passkeys. A passkey works on every device that
+shares it (through iCloud or your Google account, say). Before you publish for the first
+time, the page wants two passkeys, or one that is shared like that, so that one lost
+device doesn't shut you out. If you lose them all, your stories stay online, but you
+can't change or remove them any more. So add each device you have.
 
 Your other device doesn't share your passkeys, as with an iPad and an Android phone?
-Press *Use my passkey* on the first, then *Add another device*: a QR code and a link
+Press *Add another device* in the settings of the first: a QR code and a link
 appear, which work once, for 10 minutes. Open either on the other device, and it makes a
-passkey of its own. A computer has no need to scan: press *Use my passkey* on it, and
-its browser shows a code for your phone to scan, with Bluetooth on for both. Then press
-*Make a passkey*. Or copy the link and send it to yourself. Whoever opens it can change
-your stories, so keep it to devices of yours. *Your passkeys* lists them all, with a
+passkey of its own. A computer has no need to scan: press *Log in* and *Use my passkey*
+on it, and its browser shows a code for your phone to scan, with Bluetooth on for both.
+Or copy the link and send it to yourself. Whoever opens it can change
+your stories, so keep it to devices of yours. The settings list all your passkeys, with a
 button to remove each, say of a device that you lost: from then on that one changes
 nothing. Any passkey of yours can remove the others, so keep your devices locked.
 
 Behind your passkeys is your publishing key. The library keeps it locked, and can't open
-it. *Save my keys* gives it to you as a file, along with the keys of your Android apps
-that you keep with your passkey, to use them with other tools. The publishing key alone
-changes nothing in the library, which asks for a passkey too. An app's key is all it
-takes to update that app, so keep the files private. If somebody else could have your
-publishing key, *Replace my key* gives you a new one, which takes over your stories with
-their links. All passkeys but the one you use for it stop working, so add your other
-devices again. The keys of your Android apps stay the same.
+it. *Save my keys* in the settings gives it to you as a file, along with the keys of your
+Android apps that are in your account, to use them with other tools. The publishing key
+alone changes nothing in the library, which asks for a passkey too. An app's key is all
+it takes to update that app, so keep the files private.
 
-An update keeps the link, even
+### Change a story
+
+To publish a new version, open the story in the editor and press *Publish* there, or
+press *Update files* beside it on your page. An update keeps the link, even
 under a new title. The story is also listed under
 [Stories](https://campfires.ink/stories/), unless you tick *Unlisted*: then only
 people with the link can find it. A story whose main genre is *Adult* is always
 unlisted.
 
 To change the title, the tags, *Unlisted* or anything else about how the story is shown,
-press *Use my passkey* on the same page, then *Edit details* beside the story. Its files
-and its link stay as they are. Your name is the same on all your stories: *Change my
-name*, on that page too, changes it on every one of them. A second name needs a passkey
-of its own.
+press *Edit details* beside it on your page. Its files and its link stay as they are.
 
 *Older versions* beside a story goes back to how it was, say after a mistake or when
 somebody changed it on a device of yours. The library keeps one version a day for 7
@@ -83,7 +90,8 @@ Under *Accept donations* there is room for a link (your page on a donation site,
 say) or a wallet's address, and a label that says what it is. The story's page
 then shows it under *Support the author*. Check the address twice: money sent to
 a wrong one can't be brought back. *Add another* makes room for
-more, up to five in all.
+more, up to five in all. What you fill in there under *Settings* is shown with every
+story that has none of its own.
 
 ## Put it online
 
@@ -112,15 +120,14 @@ in your browser: the story isn't uploaded.
 
 When the app is made, the builder asks whether to publish the story to the web as well.
 That is optional. It gives you [a link](#publish-it-on-campfiresink) where readers can
-play the story or get this app. Published stories of yours already? Use your passkey
-there, and the app joins the story's own link. After that, make each update in the app
+play the story or get this app. Published the story already? Choose it
+there, and the app joins its link. After that, make each update in the app
 builder: one from the publish page has no app, and the link stops offering it.
 
 With a new app you get a key file. Keep it safe and private: the builder asks
-for it to make an update, and there is no other copy. Or press *Keep it with my
-passkey*: the passkey that opens your publishing key then opens the keys of your
-apps too, up to 100 of them. Save the file as well, in case you ever lose the
-passkey. Keep the icon too, and
+for it to make an update, and there is no other copy. Or press *Keep it in my
+account*: it is there for the next update, on all your devices, with room for the keys of
+up to 100 apps. Save the file as well, in case you ever lose your passkeys. Keep the icon too, and
 don't change the story's title or file name, or readers start again after an
 update.
 

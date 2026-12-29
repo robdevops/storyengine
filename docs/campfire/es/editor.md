@@ -25,7 +25,7 @@ siempre son negros, y el negro es solo para ellos.
 - Tus historias se guardan en tu navegador mientras escribes, y en ningún otro lugar hasta
   que las publicas. *Exportar proyecto (zip)*, en el menú, guarda una como archivo, con sus
   imágenes y sonidos; *Importar* la abre en otra computadora.
-- *Abrir una historia publicada* trae una de las tuyas desde la biblioteca, con tu llave de acceso, para seguir en otra computadora o si se borraron los datos
+- *Abrir una historia publicada* trae una de las tuyas desde la biblioteca, si iniciaste sesión, para seguir en otra computadora o si se borraron los datos
   del navegador. Si la publicas otra vez, conserva su enlace. Si publicaste una versión
   más nueva desde otra computadora, se abre esa. Si además este navegador tiene cambios sin publicar,
   tú eliges, y no se pierde nada: la versión de la biblioteca se abre junto a la tuya, que

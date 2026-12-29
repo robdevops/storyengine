@@ -1,5 +1,5 @@
-/* What the pages that take a story share (app.html, publish.html): choosing or dropping it, reading it with the player
-   itself (reader.html), and saying what is odd in it. */
+/* What the pages of stories share: small things first, and after them what those that take a story do (app.html, publish.html): choosing or
+   dropping it, reading it with the player itself (reader.html), and saying what is odd in it. */
 "use strict";
 const $ = (id) => document.getElementById(id), bytes = async (b) => new Uint8Array(await b.arrayBuffer());
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
@@ -28,11 +28,28 @@ async function cover(blob) {
   let jpeg; for (const q of [0.85, 0.7, 0.5]) { jpeg = await square(blob, 400, "image/jpeg", q); if (jpeg.size < 78e3) break; }
   return jpeg;
 }
+// The field for a story's picture (#cover, #coverNow, #coverSaid): {data, own (whether it was chosen here), set(blob, own), clear(), show(address)}
+function pictureField(changed) {
+  const at = $("coverNow"); let turn = 0, x = null; // (a picture that took longer to read than the next one is dropped)
+  const put = (url) => { URL.revokeObjectURL(at.src); if (url) at.src = url; else at.removeAttribute("src"); };
+  x = {
+    data: null, own: false,
+    async set(blob, own) { const mine = ++turn, jpeg = await cover(blob), data = await bytes(jpeg); if (mine !== turn) return; x.data = data; x.own = own; put(URL.createObjectURL(jpeg)); if (own) changed(); },
+    show(url) { turn++; x.data = null; x.own = false; put(url); }, clear() { x.show(""); },
+  };
+  $("cover").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    say("coverSaid", ""); try { await x.set(f, true); } catch (y) { say("coverSaid", $t("{file} isn't a picture this browser can read.", { file: f.name }), [], true); }
+  });
+  return x;
+}
+const when = new Intl.DateTimeFormat(LANG === "en" ? "en-GB" : LANG, { dateStyle: "medium", timeStyle: "short" });
 const copies = (button, link) => button.addEventListener("click", async () => { try { await navigator.clipboard.writeText(link.href); button.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(link); } });
 
 /* the story: read by the player itself (reader.html), so that what it can't open or finds odd is told here */
 const reader = new Promise((done, no) => {
-  const f = $("reader"), look = () => { const w = f.contentWindow; if (w && w.readStory) done(w.readStory); else if (w && w.document.readyState === "complete" && w.location.href !== "about:blank") no(new Error($t("The page didn't load whole. Load it again."))); };
+  const f = $("reader"); if (!f) return; // (a page that takes none)
+  const look = () => { const w = f.contentWindow; if (w && w.readStory) done(w.readStory); else if (w && w.document.readyState === "complete" && w.location.href !== "about:blank") no(new Error($t("The page didn't load whole. Load it again."))); };
   f.addEventListener("load", look); look();
 });
 reader.catch(() => {});

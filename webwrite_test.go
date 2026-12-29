@@ -42,10 +42,10 @@ func TestWritePage(t *testing.T) {
   setTo("skin", "neon"); setTo("light mine", "ff0000"); setTo("skin", "paper"); got.push(passageOf("StorySettings").text); await clearTheme(); got.push(!passageOf("StorySettings"));
   got.push(Object.values(slips(p, "[pictur a.png]\n[picture none.png]\n[wait soon]\nAlice: Hello.\n[Alice waves]")).length);
   // a published story, opened again with its author's key, and once more: the one that is here already
-  const real = window.fetch, out = async () => { const was = rec.id; await published("k"); document.querySelector("[data-out]").click(); await until(() => rec && rec.id !== was); }; window.fetch = (u, o) => (String(u) === "https://stories.test/gate-x/story.zip" ? Promise.resolve(new Response(zip)) : real(u, o));
-  library.call = async () => ({ stories: [{ id: "gate-x", title: "The gate", author: "Alice", about: "It shuts.", genre: "drama", status: "live" }] });
+  const real = window.fetch, out = async () => { const was = rec.id; await login("Alice"); await published(); document.querySelector("[data-out]").click(); await until(() => rec && rec.id !== was); }; window.fetch = (u, o) => (String(u) === "https://stories.test/gate-x/story.zip" ? Promise.resolve(new Response(zip)) : real(u, o));
+  library.call = async () => ({ name: "Alice", at: "alice", stories: [{ id: "gate-x", title: "The gate", author: "Alice", about: "It shuts.", genre: "drama", status: "live" }] });
   await out(); const first = rec.id; got.push(whole() === text, rec.web, rec.about.genre, !!rec.dirty, media.size); await load(...blank(), true); await out(); got.push(rec.id === first);
-  $("bStory").click(); library.call = async () => ({ stories: [] }); $("side").replaceChildren(); $("menu").querySelector("[data-t=out]").click(); await until(() => $("outCopy")); $("outLink").value = "https://campfires.ink/stories/gate-x/"; $("outCopy").click(); await until(() => rec.id !== first); got.push(!!rec.web, D.title);
+  $("bStory").click(); library.call = async () => ({ name: "Alice", at: "alice", stories: [] }); $("side").replaceChildren(); $("menu").querySelector("[data-t=out]").click(); await until(() => $("outCopy")); $("outLink").value = "https://campfires.ink/stories/gate-x/"; $("outCopy").click(); await until(() => rec.id !== first); got.push(!!rec.web, D.title);
   // touch: a finger on a passage moves the map, and once it is selected the passage; held, it moves any passage, or selects more; two zoom
   map.setPointerCapture = () => {}; $("side").hidden = true; fit(); const touch = (type, id, x, y, at = map) => at.dispatchEvent(new PointerEvent("pointer" + type, { bubbles: true, pointerId: id, pointerType: "touch", clientX: x, clientY: y, isPrimary: id === 7 })), card = (t) => [...$("cards").querySelectorAll("[data-id]")].find((c) => +c.dataset.id === named(t).id), look = view.x, had = named("Open").x;
   touch("down", 7, 300, 300, card("Open")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(view.x - look, sel.size); await new Promise((r) => setTimeout(r, 460)); touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); got.push(sel.size); await new Promise((r) => setTimeout(r, 460));
@@ -72,7 +72,7 @@ func TestWritePage(t *testing.T) {
 		Error, Text string
 		Got         []any
 	}
-	sitePage(t, out, "write", script, &got)
+	sitePage(t, out, "write", siteLogin+script, &got)
 	if want := []any{"Base camp", false, 1.0, 1.0, false, 1.0, "[profile Alice alice.png]", 0.0,
 		"the-gate_en.twee", "The gate", "Start", "300,200", "200,100", true, true, true,
 		"Alice", false, true, "alice.png", "skin: paper\nlight mine: ff0000", true, 3.0,
@@ -325,8 +325,8 @@ func TestWriteReopen(t *testing.T) {
   const text = (title, words, data = {}, meta = "") => ":: StoryTitle\n" + title + "\n\n:: StoryData\n" + JSON.stringify({ format: "campfire", ...data }) + "\n\n:: Start" + meta + "\n[chat Alice]\nAlice: " + words + "\n";
   const out = async (id, sha, t, changed = 5) => { had[id] = await packed([{ name: id + "_en.twee", blob: new Blob([t]) }]); listed[id] = { id, sha, changed, title: "The " + id, author: "Alice", about: "", genre: "drama", status: "live" }; };
   window.fetch = async (u, o) => { const m = /^https:\/\/stories\.test\/(.+)\/story\.zip$/.exec(String(u)); if (!m) return real(u, o); asked++; if (slow) await new Promise((r) => setTimeout(r, slow)); return had[m[1]] ? new Response(had[m[1]]) : new Response("", { status: 404 }); };
-  library.call = async () => ({ stories: Object.values(listed) });
-  const press = async (id) => { await published("k"); [...document.querySelectorAll("[data-out]")].find((b) => b.textContent.includes("The " + id)).click(); }, quiet = () => until(() => !opening), opened = async (id) => { await press(id); await quiet(); return $("toast").hidden ? "" : $("toast").textContent; };
+  library.call = async () => ({ name: "Alice", at: "alice", stories: Object.values(listed) });
+  const press = async (id) => { await login("Alice"); await published(); [...document.querySelectorAll("[data-out]")].find((b) => b.textContent.includes("The " + id)).click(); }, quiet = () => until(() => !opening), opened = async (id) => { await press(id); await quiet(); return $("toast").hidden ? "" : $("toast").textContent; };
   const write = async (words) => { step(); by(start).text += "\nBob: " + words; draw(); await save(); }, all = async () => (await shelf.list()).map((r) => r.web + "|" + r.title + "|" + ["One.", "Two.", "Mine."].filter((w) => r.text.includes(w)).join("")).sort().join();
   // the story that is open is as it was after one that can't be read, and what is wrong in a story's data is passed over
   await load(...blank(), true); await write("Hers."); const hers = rec.id, before = (await shelf.get(hers)).text; await out("odd", "1", ":: StoryData\n{\"format\":\"campfire\"}\n"); got.bad = [await opened("odd"), rec.id === hers, whole() === before, (await shelf.list()).length]; delete listed.odd;
@@ -353,7 +353,7 @@ func TestWriteReopen(t *testing.T) {
 		Error string
 		Got   map[string]any
 	}
-	sitePage(t, out, "write", script, &got)
+	sitePage(t, out, "write", siteLogin+script, &got)
 	if got.Error != "" {
 		t.Fatal(got.Error)
 	}

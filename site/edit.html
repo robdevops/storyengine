@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit details: campfires</title>
+<meta name="description" content="How your story is shown on campfires.ink.">
+<meta name="robots" content="noindex">
+<!-- icon -->
+<script src="../words.js"></script>
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../make.css">
+</head>
+<body>
+<header class="head band">
+<nav aria-label="Main">
+<a href="../"><!-- flame -->campfires</a>
+<a href="../write/">Write</a><a href="../publish/">Publish</a><a href="../stories/">Stories</a><a href="../#docs">Docs</a>
+<span id="languages"></span><span id="account"></span>
+</nav>
+<h1 id="top">Edit details</h1>
+<p class="lead"><span>What readers see of your story. The story itself stays as it is, and so does its link.</span></p>
+</header>
+
+<main>
+<section class="band">
+<noscript><p class="said bad">This page needs JavaScript.</p></noscript>
+<p id="outside" hidden><button type="button" id="enter">Sign up or log in</button></p>
+<div class="said" id="said" role="status"></div>
+<div><form id="form" style="max-width:640px" hidden>
+<label class="field" for="title">Title</label>
+<input type="text" id="title" maxlength="80" autocomplete="off">
+<label class="field" for="about">What it is about, in a sentence or two</label>
+<textarea id="about" maxlength="300"></textarea>
+<label class="field" for="genre">Main genre</label>
+<select id="genre"><option value="">Choose one</option></select>
+<label class="field" for="tags">Tags, with commas between them: up to 10 words that readers can search for. They are optional.</label>
+<input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
+<div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
+<div class="icon"><img id="coverNow" alt="The picture"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a picture</label></span><span class="soft">Any square picture. It is optional: an update then keeps the one it has.</span></div>
+<details id="gifts" class="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
+<p class="soft">Shown on the story's page under <em>Support the author</em>. Anyone can see it. The money never passes through campfires.</p>
+<p class="soft">When this is empty, the ones of your profile are shown.</p>
+<div class="gift"><label class="field" for="support">A link, or a wallet's address</label>
+<input type="text" id="support" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
+<label class="field" for="supportLabel">Label: the site's name, or the kind of wallet and its network</label>
+<input type="text" id="supportLabel" maxlength="40" autocomplete="off"></div>
+<button type="button" class="words" id="moreGifts">Add another</button>
+</details>
+<div class="said bad" id="coverSaid" role="status"></div>
+<div style="margin-top:22px"><div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div></div>
+<div class="both" style="margin-top:24px"><button class="big" id="save">Save</button></div>
+<div class="said" id="made" role="status"></div>
+</form></div>
+<p style="margin-top:30px"><a id="back" href="../by/">Back to your page</a></p>
+</section>
+</main>
+<footer class="band">
+<p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
+<p>MIT licence. The font is <a href="../figtree-license.txt">Figtree</a>.</p>
+</footer>
+<script src="../apk.js"></script>
+<script src="../library.js"></script>
+<script src="../passkey.js"></script>
+<script src="../account.js" data-at="LIBRARY"></script>
+<script src="../shelf.js"></script>
+<script src="../story.js"></script>
+<script>
+"use strict";
+const { AT } = account, id = location.hash.slice(1);
+let story = null, busy = false, touched = false; // touched: something is typed that isn't saved
+const ready = () => { library.grown($); $("save").disabled = busy || !$("title").value.trim() || !$("genre").value; }, picture = pictureField(() => { touched = true; say("made", ""); ready(); });
+library.fillGenres($("genre")); library.tagHelp($); library.giftHelp($); $("form").addEventListener("input", () => { touched = true; say("made", ""); ready(); }); $("enter").addEventListener("click", () => account.need()); $("coverNow").addEventListener("error", () => picture.clear());
+function fill(s) { story = s; library.fill($, s); if (s.cover) picture.show(`${AT}/${s.id}/cover?${s.changed}`); else picture.clear(); ready(); }
+async function look(me) {
+  $("outside").hidden = !!me; $("form").hidden = true; if (!me) { say("said", account.why, [], true); return; } $("back").href = account.pageOf(me.at); say("said", "…");
+  try { const x = await library.call(AT, "author", me, { do: "mine" }), s = x.stories.find((x) => x.id === id); if (!s) { say("said", $t("This story isn't one of yours, or it was deleted."), [], true); return; } if (!story || !touched) fill(s); say("said", ""); $("form").hidden = false; } catch (e) { say("said", e.message, [], true); }
+}
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault(); if ($("save").disabled) return; const said = library.said($); busy = true; ready(); say("made", $t("Saving …"));
+  try {
+    const r = await library.edit(AT, account.me, { ...said, id, cover: picture.data }); say("made", [$t("The changes are saved"), library.found(r)].filter(Boolean).join(". ")); picture.data = null; touched = false;
+    // what the editor has of this story, so that it goes out the same the next time
+    for (const rec of (await shelf.list().catch(() => [])).filter((x) => x.web === id)) await shelf.put({ ...rec, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.length ? JSON.stringify(said.support) : null } }).catch(() => {});
+  } catch (x) { say("made", x.message || String(x), [], true); }
+  busy = false; ready();
+});
+addEventListener("hashchange", () => location.reload());
+let was, asked = false; account.on((me) => { const now = me ? me.by : ""; if (now !== was) { was = now; look(me); if (!me && !asked) account.need(); asked = true; } });
+</script>
+</body>
+</html>

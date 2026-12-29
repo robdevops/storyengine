@@ -38,8 +38,8 @@ older versions.
 
 A story has one main genre, from the list in `site/library.js`, and up to ten
 tags of its author's own (the page offers the genres and a few more while one is
-typed). A press on an author's name lists all of theirs that are in the list:
-the stories with the same key and the same name. The search bar above the list
+typed). A press on an author's name opens their page, `campfires.ink/by/NAME`:
+their name, their links and all of theirs that are in the list. The search bar above the list
 looks through titles and tags in the database (`words` in `schema.sql`), whole
 or part of a word, without regard to capitals or accents, and leaves unlisted
 stories out. Adult stories are always unlisted, and their page asks for the
@@ -54,10 +54,12 @@ and the times to push at, until the last of them, and pushes nothing but the
 wake-up: which story it is, and what comes, stay on the reader's device. This is switched off in the player for now
 ([`web/README.md`](../web/README.md#install-it)).
 
-There are no accounts. The author's browser makes a publishing key, and every
-request is signed with it.
+An author's account is their publishing key: there is no email and no password. Their
+browser makes the key at the sign up, and every request is signed with it.
 Keys are RSA of 3072 bits, made by the browser's own generator; the first ones,
-of 2048 bits, still work.
+of 2048 bits, still work. The browser keeps the open key until the author logs out
+(`site/account.js`), in a form that a page can sign with. It asks for the passkey once
+more before it deletes a story, saves the keys or changes the devices.
 
 An author opens their key with a passkey (`site/passkey.js`). The browser locks
 the key with a secret that only the passkey gives (WebAuthn's `prf`), and the
@@ -83,14 +85,19 @@ open this one either. The new device then makes a passkey of its own. The author
 can list their passkeys; the names of their devices are locked with their key as
 well.
 
-A key has one name (`keys.name`), shown on all its stories. It is the one the
-author gave when they made the key, until they change it: that changes it on
-every story of theirs, and on the older versions. A second name needs a second
-key.
+A key has one name (`keys.name`), shown on all its stories, and no two keys have the same
+one: `names` has each under its mark: the name in small letters, with hyphens for
+what isn't a letter or a number. The mark is also the address of the author's page. A name
+is whose it was first. An author can change theirs, on every story and on the older
+versions; the old name stays theirs, and its address leads to the new one. A few names
+that could pass for the site's own can't be had (`TAKEN` in `worker.js`), nor can a word
+that mixes alphabets. The owner can still give one by hand, with a row in `names` and
+the name in `keys`. Beside the name a key has the links of the author's page
+(`keys.links`) and their donation links (`keys.support`), shown with every story that has
+none of its own.
 
-An author can put a new key in place of theirs. In one step their stories go
-over to it, the old key is marked as replaced (`blocked` 2) and can do nothing
-more, and its passkeys go, except the one that was used.
+A library from before there were names needs a row in `keys` and in `names` for each
+key that has stories: the Worker doesn't look at the author of a story for it.
 
 The owner's own key is for the owner's page only, which opens with its file. The
 library has just its mark (the `ADMIN_KEY` secret) and never the key, not even

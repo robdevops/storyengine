@@ -14,15 +14,8 @@
 <link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="../make.css">
 <style>
-.list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:30px 34px}
-.list .row{position:relative;display:grid;grid-template-columns:96px 1fr;gap:16px}.list a{color:inherit;text-decoration:none}.list a::after{content:"";position:absolute;inset:0}.list a:hover{text-decoration:underline;text-decoration-thickness:2px}
-.list img,.list i{width:96px;height:96px;border-radius:14px;object-fit:cover;background:var(--night2)}.list i{display:grid;place-items:center}.list i svg{width:58px;height:58px}
-.list h2{font-size:21px;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}.list p{overflow-wrap:anywhere}.list .soft{font-size:15px}.list .about{margin-top:4px;font-size:16px;line-height:1.4}
 .head form{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.head .btns{margin-top:18px}.find input,.find select{font:500 17px Fig,system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--soft);background:var(--code);color:var(--ink)}.find input{flex:1 280px;max-width:600px;min-width:0;margin:0}.find select{margin:0}
-.list .by{position:relative;z-index:1;font:inherit;min-height:0;padding:8px 0;margin:-8px 0;border:0;background:none;color:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer;overflow-wrap:anywhere}
-.whose{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:26px}.whose[hidden]{display:none}.whose h2{overflow-wrap:anywhere}
 .more{display:block;margin:34px auto 0}
-.tags{display:flex;flex-wrap:wrap;gap:0 14px;margin-left:112px}.tags button{font:500 15px Fig,system-ui,sans-serif;min-height:32px;padding:0;border:0;background:none;color:var(--soft);text-decoration:underline;text-underline-offset:3px;cursor:pointer;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -30,7 +23,7 @@
 <nav aria-label="Main">
 <a href="../"><!-- flame -->campfires</a>
 <a href="../write/">Write</a><a href="../publish/">Publish</a><a href="../#docs">Docs</a>
-<span id="languages"></span>
+<span id="languages"></span><span id="account"></span>
 </nav>
 <h1>Stories</h1>
 <p class="lead"><span>Told in chat messages. Pick one and it plays right here in your browser.</span></p>
@@ -41,7 +34,6 @@
 <section class="band">
 <noscript><p class="said bad">This page needs JavaScript.</p></noscript>
 <div class="said" id="said" role="status"></div>
-<div class="whose" id="whose" hidden><h2 id="whoseName"></h2><button type="button" class="plain" id="whoseOff">All stories</button></div>
 <ul class="list" id="list"></ul>
 <button type="button" class="more" id="more" hidden>More stories</button>
 </section>
@@ -50,43 +42,33 @@
 <p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
 <p>MIT licence. The font is <a href="../figtree-license.txt">Figtree</a>.</p>
 </footer>
+<script src="../apk.js"></script>
 <script src="../library.js"></script>
+<script src="../passkey.js"></script>
+<script src="../account.js" data-at="LIBRARY"></script>
+<script src="../cards.js"></script>
 <script>
 "use strict";
-const AT = "LIBRARY", said = document.getElementById("said"), el = (tag, text, name) => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
-const names = new Intl.DisplayNames([LANG], { type: "language" }), language = (l) => { try { return names.of(l); } catch (e) { return l; } };
-const q = document.getElementById("q"), genre = document.getElementById("genre"), list = document.getElementById("list"), more = document.getElementById("more"), $w = (id) => document.getElementById(id);
-let by = "", after = "", turn = 0, wait = 0;
-function item(s) {
-  const li = el("li"), row = el("div", "", "row"), a = el("a", s.title), title = el("h2"), words = el("div"); title.append(a); a.href = `${AT}/${s.id}/`; let pic;
-  if (s.cover) { pic = el("img"); pic.src = `${AT}/${s.id}/cover?${s.changed}`; pic.alt = ""; pic.loading = "lazy"; } else { pic = el("i"); pic.append(document.querySelector("nav svg").cloneNode(true)); }
-  const langs = s.langs ? s.langs.split(" ").map(language).join(", ") : "", tags = s.tags ? s.tags.split(",") : [];
-  const line = el("p", "", "soft"), who = el("button", s.author, "by"); who.type = "button"; who.setAttribute("aria-label", $t("Stories by {author}", { author: s.author })); who.addEventListener("click", () => { q.value = genre.value = ""; whose(s.id, s.author); show(); scrollTo(0, 0); });
-  line.append(library.name(s.genre) + " · ", who, langs && " · " + langs); words.append(title, line); if (s.about) words.append(el("p", s.about, "about")); row.append(pic, words); li.append(row);
-  if (tags.length) { const tagRow = el("div", "", "tags"); for (const t of tags) { const b = el("button", library.tag(t)); b.type = "button"; b.setAttribute("aria-label", $t("Stories tagged {tag}", { tag: library.tag(t) })); b.addEventListener("click", () => { q.value = t; genre.value = ""; whose(""); show(); scrollTo(0, 0); }); tagRow.append(b); } li.append(tagRow); }
-  return li;
-}
-// the other stories of one's author. The library knows them by that story, as a name can be anybody's
-function whose(id, name = "") { by = id; $w("whose").hidden = !name; $w("whoseName").textContent = name && $t("Stories by {author}", { author: name }); }
+const { AT } = account, said = document.getElementById("said");
+const q = document.getElementById("q"), genre = document.getElementById("genre"), list = document.getElementById("list"), more = document.getElementById("more");
+let after = "", turn = 0, wait = 0;
 // the library does the searching. next: the stories after those that are here
 async function show(next = false) {
-  clearTimeout(wait); const mine = ++turn, ask = new URLSearchParams(); if (q.value.trim()) ask.set("q", q.value.trim()); if (genre.value) ask.set("genre", genre.value); if (by) ask.set("by", by);
+  clearTimeout(wait); const mine = ++turn, ask = new URLSearchParams(); if (q.value.trim()) ask.set("q", q.value.trim()); if (genre.value) ask.set("genre", genre.value);
   history.replaceState(null, "", ask.size ? "?" + ask : location.pathname); const all = !ask.size; if (next) ask.set("after", after);
   said.classList.remove("bad"); if (!list.children.length) said.textContent = $t("Loading the stories …");
   try {
     const r = await fetch(AT + "/api/stories" + (ask.size ? "?" + ask : "")), x = await r.json().catch(() => ({})); if (mine !== turn) return;
     if (!r.ok) throw new Error(r.status === 429 ? $t(x.error) : "");
-    if (by && !next) { if (!x.author) { whose(""); return show(); } whose(by, x.author); } // (without one that story is gone: all of them, then)
-    const some = x.stories.map(item); if (next) list.append(...some); else list.replaceChildren(...some);
+    const some = x.stories.map((s) => card(s, s.by)); if (next) list.append(...some); else list.replaceChildren(...some);
     after = x.after || ""; more.hidden = !after; said.textContent = list.children.length ? "" : all ? $t("No stories here yet. Yours could be the first.") : $t("No story fits that.");
     if (next && some.length) some[0].querySelector("a").focus();
   } catch (e) { if (mine === turn) { said.textContent = e instanceof SyntaxError || e instanceof TypeError || !e.message ? $t("The stories can't be loaded right now. Wait a little and reload the page.") : e.message; said.classList.add("bad"); } }
 }
 q.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(show, 250); }); genre.addEventListener("change", () => show()); more.addEventListener("click", () => show(true));
-$w("whoseOff").addEventListener("click", () => { whose(""); show(); });
 document.getElementById("find").addEventListener("submit", (e) => { e.preventDefault(); show(); q.blur(); });
 (async () => {
-  const asked = new URLSearchParams(location.search); q.value = asked.get("q") || ""; by = asked.get("by") || "";
+  const asked = new URLSearchParams(location.search); q.value = asked.get("q") || "";
   try {
     const { genres } = await (await fetch(AT + "/api/stories")).json();
     for (const g of library.GENRES) if (genres.includes(g)) genre.append(new Option(library.name(g), g));

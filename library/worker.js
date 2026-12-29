@@ -12,17 +12,17 @@
      GET  /api/stories     the index: the stories in the list, but for those kept out of it (unlisted, or for adults), and a search in it
      POST /api/publish     a new story or an update, signed: answers {id}, and then takes
      PUT  /api/upload/ID   its zip, whose SHA-256 was in what was signed
-     POST /api/author      an author's own: "mine", "edit" (how it is shown), "delete", "rename" (what they are
-                           called, on all their stories), and
+     POST /api/author      an author's own: "me" (what the library has on them), "mine" (that, and their stories), "edit" (how
+                           one is shown), "delete", "profile" (their name, on all their stories, and their links), and
                            "lock" (their key, locked by a passkey: site/passkey.js), "passkeys" (a list of
-                           them), "drop" (one of them), "lend" (their key, for another device of theirs), "replace" (a new key
-                           in place of theirs)
+                           them), "drop" (one of them), "lend" (their key, for another device of theirs)
+     POST /api/name        {name}: whether a new author can have it
      POST /api/passkey     {id}: the locked key that a passkey opens
      POST /api/device      {id}: the locked key that such a link opens, once
      POST /api/admin       the owner's page
      POST /api/push        when to wake the player's service worker (web/sw.js), and GET for the key it needs
 
-   There are no accounts. A signed request is {m, key, sign}: m is JSON as text, key the author's public key and sign
+   An author's account is their key, with the one name that no other key has. A signed request is {m, key, sign}: m is JSON as text, key the author's public key and sign
    its signature of m. Whoever has the key that published a story and one of its passkeys can change it, and nobody else but
    the owner, whose own key (ADMIN_KEY) is a file of theirs that is never kept here, not even locked. */
 import { BEFORE, HASHES, GENRES, TAGS, FLAME, LINKS, WORDS, OPENS, speak } from "./out/page.js";
@@ -38,10 +38,10 @@ function language(req) {
 }
 
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
-const LIMITS = { publish: 10, author: 100, report: 10, push: 500, search: 1000, passkey: 100, lend: 30 }, EVERYONE = 100; // a day: from one address, and stories published in all
+const LIMITS = { publish: 10, author: 100, look: 1000, report: 10, push: 500, search: 1000, passkey: 100, lend: 30, name: 1000 }, EVERYONE = 100; // a day: from one address, and stories published in all
 const WEEK = 7 * 864e5, YEAR = 365 * 864e5, YEARS = 3 * YEAR, LEAST = 3, GONE_FOR = 90 * 864e5; // which older versions of a story are kept (sift), and for how long those of a deleted one
 const PICTURES = 3e8; // all covers, in the database
-const PASSKEYS = 10, APPS = 100; // that one key can have
+const PASSKEYS = 10, APPS = 100, NAMES = 10; // that one key can have (names: with those it had before)
 const LENT = 10 * 60e3; // how long a link for another device works
 const PAGE = 60; // stories that the list gives at a time
 const HIDE = 3; // reports that hide a story the owner hasn't approved
@@ -58,7 +58,7 @@ const unbase = (s) => { try { return Uint8Array.from(atob(s), (c) => c.charCodeA
 const line = (s, most) => (typeof s === "string" ? [...s.replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+/gu, " ").replace(/ +/g, " ").trim()].slice(0, most).join("") : "");
 // A story's address is its title in small letters, with hyphens between the words: "Who's there?" is whos-there. Only when
 // another story has it do some letters come after it, more of them the more are taken. Without those that look alike (0 o, 1 l i).
-const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789", LIKE = { ß: "ss", æ: "ae", œ: "oe", ø: "o", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" }, OURS = ["admin", "api", "app"];
+const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789", LIKE = { ß: "ss", æ: "ae", œ: "oe", ø: "o", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" }, OURS = ["admin", "api", "app"], TAKEN = ["admin", "campfire", "campfire-engine", "campfires", "campfires-ink", "moderator", "storyengine", "support"]; // (no address of a story, and no name of an author)
 const newId = (long) => { let s = ""; while (s.length < long) s += LETTERS[crypto.getRandomValues(new Uint8Array(1))[0] & 31] || ""; return s; };
 // words as they are searched for: small letters, with no accents or apostrophes
 const plain = (s) => s.toLowerCase().normalize("NFKD").replace(/[\p{M}'’ʼ]/gu, "").replace(/[ßæœøłđðþı]/g, (c) => LIKE[c]), wordsOf = (title, tags) => plain(title + "\n" + tags);
@@ -67,6 +67,9 @@ function nameOf(title) {
   if (!/[a-z]/.test(s) && /[^\P{L}a-z]/u.test(title.toLowerCase())) return ""; // (in another script, and what is left says nothing)
   return s.length > 60 ? s.slice(0, 61).replace(/-[^-]*$/, "").slice(0, 60) : s;
 }
+// Two names are the same if this is: "Zoë  K." is zoe-k, also where the author's page is (site/author.html). Letters of any
+// script stay; what nobody sees goes, so that no name looks the same as another one's
+const markOf = (name) => name.replace(/\p{Default_Ignorable_Code_Point}/gu, "").normalize("NFKD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").toLowerCase().replace(/['’ʼ]/g, "").replace(/[ßæœøłđðþı]/g, (c) => LIKE[c]).normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
 async function freeId(title, taken) {
   const name = nameOf(title);
   if (name && !OURS.includes(name) && !await taken(name)) return name;
@@ -129,8 +132,7 @@ async function countAddress(req, env, what, most) {
   const near = await who(req, env, 3), at = await who(req, env, 4);
   await count(env, at, what, most); if (near !== at) await count(env, near, what + " near", 3 * most);
 }
-// (a key from before the library kept names has the one on its newest story)
-const keyRow = (env, key) => env.DB.prepare("SELECT COALESCE(k.blocked, 0) AS blocked, COALESCE(k.trusted, 0) AS trusted, COALESCE(NULLIF(k.name, ''), (SELECT author FROM stories WHERE key = a.key AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 1), '') AS name FROM (SELECT ? AS key) a LEFT JOIN keys k ON k.key = a.key").bind(key).first();
+const keyRow = (env, key) => env.DB.prepare("SELECT COALESCE(k.blocked, 0) AS blocked, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.name, '') AS name, k.links, k.support FROM (SELECT ? AS key) a LEFT JOIN keys k ON k.key = a.key").bind(key).first();
 const CALLED = "(SELECT NULLIF(name, '') FROM keys WHERE key = stories.key)"; // its name at that very moment: the author can change it on another device meanwhile
 const story = (env, id) => env.DB.prepare("SELECT id, key, status, listed, title, author, about, langs, genre, tags, sha, file, size, changed, signed, app, unlisted, support, cover IS NOT NULL AS pic FROM stories WHERE id = ?").bind(id).first();
 
@@ -159,6 +161,16 @@ function giftOf(x) {
   if (at.length > 300) refuse(400, "The donation link or wallet is too long."); // (never cut short: money would go astray)
   return { label: name, to: at };
 }
+// An author's own links, for their page, kept the same way
+function linksOf(x) {
+  const all = [].concat(x ?? []); if (all.length > GIFTS) refuse(400, "This request is damaged.");
+  const good = all.map((l) => {
+    const { label, to } = l && typeof l === "object" ? l : {}, name = line(label, 40); let at = line(to, 400); if (!at && !name) return null;
+    if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(at)) at = "https://" + at;
+    const u = URL.canParse(at) ? new URL(at) : null; if (!u || u.protocol !== "https:" || u.username || u.password || u.href.length > 300) refuse(400, "A link must be a whole one that begins with https://");
+    return { label: name, to: u.href };
+  }).filter(Boolean); return good.length ? JSON.stringify(good) : null;
+}
 const atobSafe = (s) => { try { return atob(s); } catch (e) { return ""; } };
 // The ready-made app it was made from, fetched from the site itself: every build of the site can have another (its sum in the address keeps an older one, cached on the way, out).
 async function keepBase(env, sum) {
@@ -168,12 +180,12 @@ async function keepBase(env, sum) {
   try { await env.FILES.put(at, size && !r.headers.get("content-encoding") ? r.body : await r.arrayBuffer(), { sha256: sum }); } catch (e) { console.log("base: " + e.message); refuse(409, old); }
 }
 
-// How a story is shown, as its author says it; but for their name, once the library knows it (rename).
+// How a story is shown, as its author says it. Their name is the key's own (profile).
 async function shown(m, more, known) {
-  const title = line(m.title, 80), author = known.name || line(m.author, 40), about = line(m.about, 300);
+  const title = line(m.title, 80), author = known.name, about = line(m.about, 300);
   const tags = [...new Set((Array.isArray(m.tags) ? m.tags : []).map((t) => line(t, 30).replace(/[#,]/g, "").trim().toLowerCase()).filter(Boolean))].slice(0, 10).join(",");
   if (!title) refuse(400, "The story needs a title.");
-  if (!author) refuse(400, "The story needs an author's name. It can be made up.");
+  if (!author) refuse(409, "Choose your name first, in your settings.");
   if (!GENRES.includes(m.genre)) refuse(400, "The story needs a main genre.");
   let cover = null;
   if (m.cover) {
@@ -186,9 +198,9 @@ async function shown(m, more, known) {
 async function publish(req, env) {
   const { m, key, more } = await signed(req, env);
   if (m.do !== "publish") refuse(400, "This request is damaged.");
-  const known = still(await keyRow(env, key));
+  const known = await keyRow(env, key);
   if (known.blocked) refuse(403, "This key can't publish here any more.");
-  await holds(env, key, m); if (!(await ways(env, key)).safe) refuse(409, "Add a second device first, on the publish page. Your only passkey is on one device, and without it you could never change your stories again.");
+  await holds(env, key, m); if (!(await ways(env, key)).safe) refuse(409, "Add a second device first, in your settings. Your only passkey is on one device, and without it you could never change your stories again.");
   const { title, author, about, genre, tags, unlisted, support, cover } = await shown(m, more, known);
   const langs = (Array.isArray(m.langs) ? m.langs : []).filter((l) => /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(l)).slice(0, 40).join(" ");
   if (!/^[0-9a-f]{64}$/.test(m.sha) || !Number.isSafeInteger(m.size) || m.size < 22) refuse(400, "This request is damaged.");
@@ -203,10 +215,10 @@ async function publish(req, env) {
   if (!known.trusted) await count(env, "all", "publish", EVERYONE);
   if (!await room(env, key, old ? old.id : "", m.size)) refuse(507, "The library is full. Nothing was published.");
   if (app) await keepBase(env, JSON.parse(app).base);
-  const id = old ? old.id : await freeId(title, (x) => story(env, x)), todo = [env.DB.prepare("INSERT INTO keys (key, name) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET name = ?2 WHERE name = '' AND blocked = 0").bind(key, author)];
+  const id = old ? old.id : await freeId(title, (x) => story(env, x)), todo = [];
   if (old) todo.push(env.DB.prepare("UPDATE stories SET signed = ?2, status = CASE status WHEN 'deleted' THEN 'wait' ELSE status END WHERE id = ?1 AND signed < ?2 AND key = ?3").bind(id, m.at, key));
-  else todo.push(env.DB.prepare("INSERT INTO stories (id, key, status, made, changed, signed) SELECT ?1, ?2, 'wait', ?3, ?3, ?3 WHERE NOT EXISTS (SELECT 1 FROM keys WHERE key = ?2 AND blocked = 2)").bind(id, key, m.at));
-  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags, cover, app, unlisted, support) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM stories WHERE id = ? AND key = ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, genre, tags, cover, app, unlisted, support, id, key)); // (the key can be replaced at this very moment)
+  else todo.push(env.DB.prepare("INSERT INTO stories (id, key, status, made, changed, signed) VALUES (?1, ?2, 'wait', ?3, ?3, ?3)").bind(id, key, m.at));
+  todo.push(env.DB.prepare("INSERT OR REPLACE INTO uploads (id, sha, size, signed, title, author, about, langs, genre, tags, cover, app, unlisted, support) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, m.sha, m.size, m.at, title, author, about, langs, genre, tags, cover, app, unlisted, support));
   try { await env.DB.batch(todo); } catch (e) { if (/UNIQUE/.test(e.message)) refuse(409, "This was sent already."); throw e; }
   return { id };
 }
@@ -256,18 +268,33 @@ async function edit(env, m, more, key, s) {
   return placed(await story(env, s.id));
 }
 
-// A key has one name, shown on all its stories: the first one it published with, or what its author changed it to since. A change
-// goes to the older versions and an update on its way too. It makes no new version, so "changed" stays; the owner looks at it as at an edit
-async function rename(env, m, key) {
-  const known = await keyRow(env, key), name = line(m.name, 40); if (known.blocked) refuse(403, "This key can't publish here any more.");
-  if (!name) refuse(400, "The story needs an author's name. It can be made up.");
-  const run = (sql, ...with_) => env.DB.prepare(sql).bind(key, name, ...with_), all = "id IN (SELECT id FROM stories WHERE key = ?1)";
-  await env.DB.batch([
-    run("INSERT INTO keys (key, name) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET name = ?2 WHERE blocked = 0"),
-    run("UPDATE stories SET author = ?2, listed = CASE WHEN listed <= 0 OR ?3 = 1 THEN listed WHEN ?4 = 1 THEN 2 ELSE 0 END WHERE key = ?1 AND status IN ('live', 'hidden') AND author <> ?2", known.trusted, env.AUTO_APPROVE === "yes" ? 1 : 0),
-    run(`UPDATE versions SET author = ?2 WHERE ${all}`), run(`UPDATE uploads SET author = ?2 WHERE ${all}`)]);
-  return { name };
+// A key has one name, shown on all its stories, and no other key can have it, nor one that this one had before: links to the page
+// of that name lead to the new one. A change goes to the older versions and an update on its way too. It makes no new version,
+// so "changed" stays; the owner looks at it as at an edit. (own: as statements for a key that has a passkey, see lock)
+const own = (env, key, mark) => env.DB.prepare("INSERT INTO names (name, key, made) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM names WHERE key = ?2) < ?4 AND EXISTS (SELECT 1 FROM boxes WHERE key = ?2 AND app = 0) ON CONFLICT DO NOTHING").bind(mark, key, Date.now(), NAMES);
+const HAVE = "EXISTS (SELECT 1 FROM names n WHERE n.name = ?3 AND n.key = ?1)", OTHERS = $n("Someone else has this name already. Choose a different one.");
+function named(x) {
+  const name = line(x, 40), mark = markOf(name); if (!mark) refuse(400, "A name needs a letter or a number. It can be made up.");
+  if (/[\p{Script=Latin}][\p{L}\p{M}]*[\p{Script=Cyrillic}\p{Script=Greek}]|[\p{Script=Cyrillic}\p{Script=Greek}][\p{L}\p{M}]*\p{Script=Latin}/u.test(name)) refuse(400, "A word of a name can't mix alphabets: some of their letters look the same.");
+  return TAKEN.includes(mark) ? refuse(409, OTHERS) : { name, mark };
 }
+async function profile(env, m, key) {
+  const known = await keyRow(env, key), { name, mark } = known.name && m.name === known.name ? { name: known.name, mark: markOf(known.name) } : named(m.name), links = linksOf(m.links), support = supportOf(m.support); if (known.blocked) refuse(403, "This key can't publish here any more.");
+  const run = (sql, ...with_) => env.DB.prepare(sql).bind(key, name, mark, ...with_), all = `id IN (SELECT id FROM stories WHERE key = ?1) AND author <> ?2 AND ${HAVE}`;
+  const r = await env.DB.batch([own(env, key, mark),
+    run(`INSERT INTO keys (key, name, links, support) SELECT ?1, ?2, ?4, ?5 WHERE ${HAVE} ON CONFLICT (key) DO UPDATE SET (name, links, support) = (?2, ?4, ?5) WHERE blocked = 0`, links, support),
+    run(`UPDATE stories SET author = ?2, listed = CASE WHEN listed <= 0 OR ?4 = 1 THEN listed WHEN ?5 = 1 THEN 2 ELSE 0 END WHERE key = ?1 AND status IN ('live', 'hidden') AND author <> ?2 AND ${HAVE}`, known.trusted, env.AUTO_APPROVE === "yes" ? 1 : 0),
+    run(`UPDATE versions SET author = ?2 WHERE ${all}`), run(`UPDATE uploads SET author = ?2 WHERE ${all}`)]);
+  if (!r[1].meta.changes) { if (await owned(env, mark, key)) refuse(409, OTHERS); refuse(409, "You have changed your name {n} times. Take one of those you had before.", { n: NAMES - 1 }); }
+  return me(env, key);
+}
+const owned = async (env, mark, but = "") => !!await env.DB.prepare("SELECT 1 FROM names WHERE name = ? AND key <> ?").bind(mark, but).first();
+async function free(req, env) {
+  let x; try { x = JSON.parse(await body(req, 1000)); } catch (e) { if (e instanceof Refused) throw e; } if (!x) refuse(400, "This request is damaged.");
+  await countAddress(req, env, "name", LIMITS.name); if (await owned(env, named(x.name).mark)) refuse(409, OTHERS); return {};
+}
+// what the library has on an author: how they are shown, and whether they have a way back when a device is lost (ways)
+const me = async (env, key) => { const { name, links, support } = await keyRow(env, key); return { ...await ways(env, key), name, at: markOf(name), links, support }; };
 
 // The older versions of a story. The database puts one aside whenever a story changes or is deleted (schema.sql).
 const FILES_OF = "SELECT DISTINCT id, file, size FROM versions v WHERE NOT EXISTS (SELECT 1 FROM stories s WHERE s.id = v.id AND s.file = v.file)"; // (those no story has now)
@@ -346,19 +373,19 @@ async function erase(env, s, down = false) {
 }
 
 async function author(req, env) {
-  const { m, key, more } = await signed(req, env, 12e5); // (with the locked keys of all their apps)
-  await countAddress(req, env, "author", LIMITS.author); still(await keyRow(env, key));
+  const { m, key, more } = await signed(req, env);
+  const what = ["me", "mine", "passkeys", "apps", "versions"].includes(m.do) ? "look" : "author"; await countAddress(req, env, what, LIMITS[what]); // (what changes nothing is asked for at each visit of a page)
   others(env, key);
   if (m.do === "lock" && m.app !== true) return lock(env, m, key, await vouched(env, key, m));
   await holds(env, key, m);
-  if (m.do === "mine") return { ...await ways(env, key), name: (await keyRow(env, key)).name, stories: (await env.DB.prepare(`SELECT id, title, author, about, genre, tags, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app, EXISTS (SELECT 1 FROM versions v WHERE v.id = stories.id AND ${OLDER}) AS older FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200`).bind(key).all()).results,
+  if (m.do === "mine") return { ...await me(env, key), stories: (await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, cover IS NOT NULL AS cover, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app, EXISTS (SELECT 1 FROM versions v WHERE v.id = stories.id AND ${OLDER}) AS older FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200`).bind(key).all()).results,
     gone: (await env.DB.prepare("SELECT s.id, s.changed, v.title FROM stories s JOIN versions v ON v.id = s.id AND v.until = (SELECT MAX(until) FROM versions WHERE id = s.id) WHERE s.key = ? AND s.status = 'deleted' ORDER BY s.changed DESC LIMIT 200").bind(key).all()).results };
+  if (m.do === "me") return me(env, key);
   if (m.do === "lock") return lock(env, m, key, m.by);
   if (m.do === "apps") return { boxes: (await env.DB.prepare("SELECT box FROM boxes WHERE key = ? AND app = 1 ORDER BY made DESC").bind(key).all()).results.map((x) => x.box) };
-  if (m.do === "passkeys") return { name: (await keyRow(env, key)).name, passkeys: await each((await env.DB.prepare("SELECT id, name, made, synced FROM boxes WHERE key = ? AND app = 0 ORDER BY made").bind(key).all()).results, async (p) => ({ ...p, id: await mark(p.id) })) };
+  if (m.do === "passkeys") return { passkeys: await each((await env.DB.prepare("SELECT id, name, made, synced FROM boxes WHERE key = ? AND app = 0 ORDER BY made").bind(key).all()).results, async (p) => ({ ...p, id: await mark(p.id) })) };
   if (m.do === "drop") return drop(env, m, key);
-  if (m.do === "rename") return rename(env, m, key);
-  if (m.do === "replace") return replace(env, m, more, key);
+  if (m.do === "profile") return profile(env, m, key);
   if (m.do === "lend") return lend(req, env, m, key);
   const past = ["versions", "restore", "clear"].includes(m.do); if (!past && !["edit", "delete"].includes(m.do)) refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
@@ -376,7 +403,7 @@ async function admin(req, env) {
   const run = (sql, ...with_) => env.DB.prepare(sql).bind(...with_).run();
   if (m.do === "list") {
     if (!Object.hasOwn(LISTS, m.what)) refuse(400, "No such list.");
-    const { results } = await env.DB.prepare(`SELECT s.id, s.key, status, listed, unlisted, support, title, author, about, langs, genre, adult, tags, size, changed, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.blocked, 0) AS blocked,
+    const { results } = await env.DB.prepare(`SELECT s.id, s.key, status, listed, unlisted, s.support, title, author, about, langs, genre, adult, tags, size, changed, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.blocked, 0) AS blocked,
       (SELECT json_group_array(json_object('reason', reason, 'words', words, 'at', at)) FROM reports r WHERE r.id = s.id) AS reports
       FROM stories s LEFT JOIN keys k ON k.key = s.key WHERE ${LISTS[m.what]} AND changed < ? ORDER BY changed DESC LIMIT 100`).bind(Number.isSafeInteger(m.before) ? m.before : 9e15).all();
     const { n } = await env.DB.prepare(`SELECT ${USED} AS n`).first();
@@ -385,7 +412,7 @@ async function admin(req, env) {
   const s = await story(env, String(m.id));
   if (!s || s.status === "deleted" && !(await versionsOf(env, s.id)).length) refuse(404, "No such story.");
   if (m.do === "peek") { const till = Date.now() + 36e5; return { path: `/${s.id}~${till}.${await mac(env, `peek ${s.id} ${till} ${s.changed}`)}/`, changed: s.changed, author: s.author }; } // (opens this version only)
-  const trust = (what, on) => run(`INSERT INTO keys (key, ${what}) SELECT key, ?2 FROM stories WHERE id = ?1 ON CONFLICT DO UPDATE SET ${what} = ?2 WHERE blocked <> 2`, s.id, on); // (the story's key as it is at that moment: its author can replace it, and a replaced one stays so)
+  const trust = (what, on) => run(`INSERT INTO keys (key, ${what}) SELECT key, ?2 FROM stories WHERE id = ?1 ON CONFLICT DO UPDATE SET ${what} = ?2`, s.id, on);
   if (m.do === "approve") {
     // only the version that was looked at, by the name it had then
     const r = await run("UPDATE stories SET status = 'live', listed = 1 WHERE id = ?1 AND changed = ?2 AND author = COALESCE(?3, author) AND status IN ('live', 'hidden')", s.id, m.changed ?? 0, m.author ?? null);
@@ -405,22 +432,23 @@ async function admin(req, env) {
   return {};
 }
 
-const SHOWN = "listed > 0 AND unlisted = 0 AND genre <> 'adult' AND status = 'live'", SAME = "key = (SELECT key FROM stories WHERE id = ? AND status = 'live')";
+const SHOWN = "listed > 0 AND unlisted = 0 AND genre <> 'adult' AND status = 'live'";
 // The stories in the list, the newest first, PAGE at a time: ?q= words that are all in a title or the tags, ?genre=, and
-// ?after= the last one of the page before. ?by= a story's id: only those of its author, which are the ones with the same key (it
-// has one name, so nobody learns that two names are one person's). Those for adults are never in it.
+// ?after= the last one of the page before. ?by= an author's name, or one they had before: only theirs, and how they are shown on
+// their page. Those for adults are never in it.
 async function index(req, env, ctx) {
-  const url = new URL(req.url), ask = (k) => url.searchParams.get(k) || "", words = [...new Set(plain(line(ask("q"), 100)).split(/[\s,#]+/).filter(Boolean))].slice(0, 10), genre = GENRES.includes(ask("genre")) ? ask("genre") : "", by = /^[A-Za-z0-9-]{1,80}$/.test(ask("by")) ? ask("by") : "";
+  const url = new URL(req.url), ask = (k) => url.searchParams.get(k) || "", words = [...new Set(plain(line(ask("q"), 100)).split(/[\s,#]+/).filter(Boolean))].slice(0, 10), genre = GENRES.includes(ask("genre")) ? ask("genre") : "", by = markOf(line(ask("by"), 100));
   const [, changed, id] = /^(\d{1,15})~([A-Za-z0-9-]{1,80})$/.exec(ask("after")) || [], at = new URL("/api/stories", url);
   for (const [k, v] of [["q", words.join(" ")], ["genre", genre], ["by", by], ["after", id ? `${changed}~${id}` : ""]]) if (v) at.searchParams.set(k, v);
   const head = { ...SAFE, "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=60" };
   const kept = await caches.default.match(at.href); if (kept) return new Response(kept.body, { headers: head }); // (what Cloudflare kept says four hours to the browser)
   if (at.search) await countAddress(req, env, "search", LIMITS.search);
   const first = !words.length && !genre && !id && !by;
-  const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${SHOWN} ${by ? `AND ${SAME}` : ""} ${genre ? "AND genre = ?" : ""}
-    ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? "AND (changed, id) < (?, ?)" : ""} ORDER BY changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(by ? [by] : []), ...(genre ? [genre] : []), ...words, ...(id ? [+changed, id] : [])).all();
-  const out = { stories: results.slice(0, PAGE) }, last = out.stories.at(-1); if (results.length > PAGE) out.after = `${last.changed}~${last.id}`;
-  if (by) { const s = await story(env, by); out.author = s && s.status === "live" ? s.author : ""; }
+  const them = by && await env.DB.prepare("SELECT k.key, k.name, k.links, k.support FROM names n JOIN keys k ON k.key = n.key WHERE n.name = ? AND k.blocked = 0").bind(by).first();
+  const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${SHOWN} ${by ? "AND key = ?" : ""} ${genre ? "AND genre = ?" : ""}
+    ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? "AND (changed, id) < (?, ?)" : ""} ORDER BY changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(by ? [them ? them.key : ""] : []), ...(genre ? [genre] : []), ...words, ...(id ? [+changed, id] : [])).all();
+  const out = { stories: results.slice(0, PAGE).map((s) => ({ ...s, by: markOf(s.author) })) }, last = out.stories.at(-1); if (results.length > PAGE) out.after = `${last.changed}~${last.id}`;
+  if (by) out.author = them ? { name: them.name, at: markOf(them.name), links: them.links, support: them.support } : null;
   if (first) out.genres = (await env.DB.prepare(`SELECT DISTINCT genre FROM stories WHERE ${SHOWN}`).all()).results.map((x) => x.genre); // (to choose from)
   const r = new Response(JSON.stringify(out), { headers: head });
   ctx.waitUntil(caches.default.put(at.href, r.clone()));
@@ -430,8 +458,8 @@ async function index(req, env, ctx) {
 // A story's own page, where its link leads: what it is, and the ways to play it.
 const APP = "https://localhost";
 async function landing(req, env, url, s, id, lang) {
-  const others = await env.DB.prepare(`SELECT 1 FROM stories WHERE ${SHOWN} AND ${SAME} AND id <> ? LIMIT 1`).bind(id, id).first(); // (else their name leads nowhere)
-  const $t = TALK[lang], site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || $t("A chat story by {author}", { author: s.author })), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null, gifts = s.support ? [].concat(JSON.parse(s.support)) : [], isLink = (g) => g.to.startsWith("https://");
+  const support = s.support || (await keyRow(env, s.key)).support; // (the story's own, or else those of all its author's)
+  const $t = TALK[lang], site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || $t("A chat story by {author}", { author: s.author })), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null, gifts = support ? [].concat(JSON.parse(support)) : [], isLink = (g) => g.to.startsWith("https://");
   // on Android the campfire engine app can open the story itself; without it, this page comes back with ?app=none
   const engine = "https://github.com/robdevops/storyengine/releases/tag/nightly-android", none = url.searchParams.get("app") === "none";
   const ours = !/Android/.test(agent) ? "" : none ? `<li><div><h2>${$t("The campfire engine app didn't open")}</h2><p>${$t("It isn't on this phone, or it is an old version. Install the newest one, then open this page again.")}</p></div><a class="btn" href="${engine}">${$t("Get campfire engine")}</a></li>`
@@ -459,7 +487,7 @@ main{max-width:46rem;margin:0 auto;padding:28px 20px 60px}h2{font-size:20px;line
 code{font:15px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;color:var(--ink)}.said{grid-area:auto/1/auto/-1}.said:empty{display:none}#support{row-gap:14px}.foot{margin-top:26px;color:var(--soft);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 22px}[hidden]{display:none!important}
 @media(max-width:560px){.story img{width:104px;height:104px;border-radius:20px}.story{gap:16px}.play{width:100%}.ways li{grid-template-columns:minmax(0,1fr);justify-items:start}.ways .btn{margin-top:8px}}</style></head>
 <body><header><p class="site"><a href="${site}/">${FLAME}campfires</a></p>
-<div class="story${s.pic ? "" : " bare"}">${s.pic ? '<img src="cover" alt="" width="148" height="148">' : ""}<div><h1>${t}</h1><p class="by">${$t("by {author}", { author: others ? `<a href="${esc(env.SITE)}/stories/?by=${id}">${esc(s.author)}</a>` : esc(s.author) })}</p></div></div>
+<div class="story${s.pic ? "" : " bare"}">${s.pic ? '<img src="cover" alt="" width="148" height="148">' : ""}<div><h1>${t}</h1><p class="by">${$t("by {author}", { author: `<a href="${site}/by/${esc(encodeURIComponent(markOf(s.author)))}">${esc(s.author)}</a>` })}</p></div></div>
 ${s.about ? `<p class="about">${esc(s.about)}</p>` : ""}<p class="tags">${[name(s.genre), ...s.tags.split(",").filter(Boolean).map(said)].map(esc).join(" · ")}</p>
 <p><a class="btn play" href="play/">${$t("Play it here")}</a></p></header>
 <main><ul class="ways">
@@ -577,22 +605,24 @@ export class Bell {
 // kept beside it, locked by the author's own key, which alone can ask for them (author).
 const HAS = $n("This key has {n} passkey already. Use it, or remove it first.|This key has {n} passkeys already. Use one of them, or remove one first.");
 const boxed = (box, most) => typeof box === "string" && box.length <= most && /^[\w+/=]{16}\.[\w+/=]+$/.test(box);
-// by: the passkey that allows it (vouched)
+// by: the passkey that allows it (vouched). With the first one of a new key comes the name its author chose (m.author)
 async function lock(env, m, key, by) {
   if (!/^[0-9a-f]{64}$/.test(m.id) || !boxed(m.box, m.app === true ? 1e4 : 2e4) || m.name && !boxed(m.name, 400)) refuse(400, "This request is damaged.");
   const app = m.app === true ? 1 : 0, most = app ? APPS : PASSKEYS;
+  const them = m.author == null || app ? null : named(m.author); if (them && await owned(env, them.mark, key)) refuse(409, OTHERS);
   await count(env, "all", "lock", 2 * EVERYONE);
   // (whether it is still allowed is asked as the new one goes in, too: by can be removed meanwhile, or a first one added)
-  const r = await env.DB.prepare("INSERT INTO boxes (id, key, box, made, app, name, synced) SELECT ?1, ?2, ?3, ?4, ?6, ?7, ?9 WHERE (EXISTS (SELECT 1 FROM boxes WHERE id = ?8 AND key = ?2 AND app = 0) OR ?8 = ?1 AND NOT EXISTS (SELECT 1 FROM boxes WHERE key = ?2 AND app = 0)) AND NOT EXISTS (SELECT 1 FROM keys WHERE key = ?2 AND blocked = 2) AND (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = ?6 AND id <> ?1) < ?5 ON CONFLICT (id) DO UPDATE SET box = ?3, made = CASE app WHEN 1 THEN ?4 ELSE made END, name = ?7, synced = ?9 WHERE key = ?2 AND app = ?6").bind(m.id, key, m.box, Date.now(), most, app, m.name || "", by, !app && m.synced === true ? 1 : 0).run();
+  const [r] = await env.DB.batch([env.DB.prepare("INSERT INTO boxes (id, key, box, made, app, name, synced) SELECT ?1, ?2, ?3, ?4, ?6, ?7, ?9 WHERE (EXISTS (SELECT 1 FROM boxes WHERE id = ?8 AND key = ?2 AND app = 0) OR ?8 = ?1 AND NOT EXISTS (SELECT 1 FROM boxes WHERE key = ?2 AND app = 0)) AND (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = ?6 AND id <> ?1) < ?5 ON CONFLICT (id) DO UPDATE SET box = ?3, made = CASE app WHEN 1 THEN ?4 ELSE made END, name = ?7, synced = ?9 WHERE key = ?2 AND app = ?6").bind(m.id, key, m.box, Date.now(), most, app, m.name || "", by, !app && m.synced === true ? 1 : 0),
+    ...(them ? [own(env, key, them.mark), env.DB.prepare(`INSERT INTO keys (key, name) SELECT ?1, ?2 WHERE ${HAVE} ON CONFLICT (key) DO UPDATE SET name = ?2 WHERE name = ''`).bind(key, them.name, them.mark)] : [])]); // (taken at this very moment: they choose a different one in their settings)
   if (!r.meta.changes) refuse(409, app ? $n("The key of {n} app is kept already. Keep this one as a file.|The keys of {n} apps are kept already. Keep this one as a file.") : HAS, { n: most });
   return {};
 }
 // A copy of a key can be anyone's, so whatever is asked for with it needs one of its passkeys too. That is named by its id (m.by), which only the
 // passkey tells: the list says a mark of it. Whoever has a passkey can remove the others, but never the last one.
 const mark = (id) => sha(enc.encode(id)), each = (l, f) => Promise.all(l.map(f));
-const OTHER = $n("This passkey doesn't open this key. Pick a different one."), OLD = $n("Load the page again: it is an older one."); // (from when the key was enough)
+const OTHER = $n("You are logged out: this device was removed from your account."), OLD = $n("Load the page again: it is an older one."); // (from when the key was enough)
 const others = (env, key) => { if (key === env.ADMIN_KEY) refuse(403, "This is the owner's key, which only opens the owner's page. Use a different key."); };
-const holds = async (env, key, m) => { others(env, key); if (typeof m.by !== "string") refuse(400, OLD); if (!await env.DB.prepare("SELECT 1 FROM boxes WHERE id = ? AND key = ? AND app = 0").bind(m.by, key).first()) refuse(403, OTHER); };
+const holds = async (env, key, m) => { others(env, key); if (typeof m.by !== "string") refuse(400, OLD); if (!await env.DB.prepare("SELECT 1 FROM boxes WHERE id = ? AND key = ? AND app = 0").bind(m.by, key).first()) refuse(401, OTHER); }; // (401: the page logs out)
 // how many passkeys open a key, and whether its author has a way back when a device is lost: a second one, or one that is synced
 const ways = async (env, key) => { const { n, synced } = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(synced) AS synced FROM boxes WHERE key = ? AND app = 0").bind(key).first(); return { passkeys: n, safe: n > 1 || synced === 1 }; };
 const letter = (env, key, maker, till) => mac(env, `device ${key} ${maker} ${till}`), GONE = $n("This link was used already, or it is older than 10 minutes. Make a new one on your other device.");
@@ -611,29 +641,6 @@ async function drop(env, m, key) {
     env.DB.prepare("DELETE FROM boxes WHERE id = ?1 AND key = ?2 AND app = 0 AND EXISTS (SELECT 1 FROM boxes o WHERE o.key = ?2 AND o.app = 0 AND o.id <> ?1)").bind(it.id, key),
     env.DB.prepare("DELETE FROM uploads WHERE id IN (SELECT id FROM stories WHERE key = ?2) AND NOT EXISTS (SELECT 1 FROM boxes WHERE id = ?1)").bind(it.id, key)]); // (one that it signed could still come)
   if (gone && !gone[0].meta.changes) refuse(409, "This is your only passkey. Add another device first.");
-  return {};
-}
-// A new key in place of an author's: all their stories and addresses go over to it, and the old one can do nothing any more
-// (blocked 2). Of the passkeys the one that this was asked with stays, with the new key locked by it. All of it happens or
-// nothing, so that a key which has the stories always has a passkey too.
-const still = (known) => (known.blocked === 2 ? refuse(410, "This key was replaced by a newer one. Open that with your passkey.") : known);
-async function replace(env, m, more, key) {
-  const id = String(m.id), apps = Array.isArray(m.apps) ? m.apps : [], next = await proven(more.next, more.nextSign, more.m);
-  if (next !== m.next || next === key || next === env.ADMIN_KEY || !boxed(m.box, 2e4) || !boxed(m.name, 400) || apps.length > APPS || !apps.every((a) => a && /^[0-9a-f]{64}$/.test(a.id) && boxed(a.box, 1e4))) refuse(400, "This request is damaged.");
-  if (id !== m.by) refuse(400, "This request is damaged."); // (the one that stays is the one it is asked with)
-  if (new Set(apps.map((a) => a.id)).size !== apps.length) refuse(400, "This request is damaged.");
-  // The first statement is no JSON, which stops them all, unless the passkey and as many keys of apps are still there, and the new key is one
-  const run = (sql, ...with_) => env.DB.prepare(sql).bind(id, key, ...with_), none = (t) => `NOT EXISTS (SELECT 1 FROM ${t} WHERE key = ?3)`;
-  await env.DB.batch([
-    run(`SELECT json(CASE WHEN EXISTS (SELECT 1 FROM boxes WHERE id = ?1 AND key = ?2 AND app = 0) AND (SELECT COUNT(*) FROM boxes WHERE key = ?2 AND app = 1) = ?4 AND ${none("stories")} AND ${none("boxes")} AND ${none("keys")} THEN '1' ELSE 'changed' END)`, next, Number(m.had)),
-    run("DELETE FROM uploads WHERE id IN (SELECT id FROM stories WHERE key = ?2) AND ?1 <> ''"), // (one signed with the old key could still come)
-    run("UPDATE stories SET key = ?3 WHERE key = ?2 AND ?1 <> ''", next),
-    run("DELETE FROM lent WHERE key = ?2 AND ?1 <> ''"),
-    run("INSERT INTO keys (key, blocked, trusted, name) SELECT ?3, COALESCE(MAX(blocked), 0), COALESCE(MAX(trusted), 0), COALESCE(MAX(name), '') FROM keys WHERE key = ?2 AND ?1 <> ''", next),
-    run("INSERT INTO keys (key, trusted, blocked) SELECT ?2, 0, 2 WHERE ?1 <> '' ON CONFLICT (key) DO UPDATE SET blocked = 2, trusted = 0"),
-    run("DELETE FROM boxes WHERE key = ?2 AND id <> ?1"),
-    run("INSERT INTO boxes (id, key, box, made, app) SELECT value ->> 'id', ?3, value ->> 'box', ?5 - key, 1 FROM json_each(?4) WHERE ?1 <> ?2", next, JSON.stringify(apps), Date.now()),
-    run("UPDATE boxes SET key = ?3, box = ?4, name = ?5 WHERE id = ?1 AND key = ?2", next, m.box, m.name)]).catch((e) => { if (/malformed JSON/i.test(e.message)) refuse(409, "Your passkeys or the keys of your apps changed meanwhile. Press the button once more."); throw e; });
   return {};
 }
 // An author's key for another device of theirs: locked by a secret that is only in the link, which never reaches this place.
@@ -657,10 +664,10 @@ async function asked(req, env) {
 async function unlock(req, env) {
   const { id, synced } = await asked(req, env), x = (await env.DB.prepare("SELECT key, box, synced FROM boxes WHERE id = ? AND app = 0").bind(id).first()) || refuse(404, "This passkey opens no key here. Pick a different one.");
   if (typeof synced === "boolean" && +synced !== x.synced) await env.DB.prepare("UPDATE boxes SET synced = ? WHERE id = ? AND app = 0").bind(+synced, id).run(); // (that can be turned on and off)
-  return { box: x.box, name: (await keyRow(env, x.key)).name };
+  return { box: x.box };
 }
 
-const API = { "/api/passkey": ["POST", unlock], "/api/device": ["POST", take], "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };
+const API = { "/api/name": ["POST", free], "/api/passkey": ["POST", unlock], "/api/device": ["POST", take], "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };
 
 export default {
   async fetch(req, env, ctx) {

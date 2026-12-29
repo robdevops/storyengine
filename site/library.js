@@ -1,5 +1,5 @@
-/* Talks to the stories library (library/worker.js) with an author's key, which a passkey opens. The key stays in the browser: only its
-   public half and signatures are sent. Needs apk.js. */
+/* Talks to the stories library (library/worker.js) for an author who is logged in (site/account.js). Their key stays in the browser: only
+   its public half and signatures are sent. Needs apk.js. */
 "use strict";
 if (typeof $t === "undefined") require("./apk.js"); // (in Node: it says them in English)
 const library = (() => {
@@ -19,48 +19,48 @@ const library = (() => {
     if (!r.ok) throw Object.assign(new Error(x.error ? $t(x.text || x.error, x.fill) : $t("The stories library had a problem. Wait a little and repeat it.")), { status: r.status });
     return x;
   }
-  // at: the library's address; path: "publish", "author" or "admin"; m: what is signed; more: what goes beside it; next: a second key, which signs it too.
-  // The library wants to know the passkey that opened the key as well (by): a copy of the key alone changes nothing
-  async function call(at, path, keyFile, m, more = {}, next = "") {
+  // at: the library's address; path: "publish", "author" or "admin"; who: the author (passkey.js), or the owner's key file; m: what is signed; more: what goes beside it.
+  // The library wants to know the passkey that let them in as well (by): a copy of the key alone changes nothing
+  async function call(at, path, who, m, more = {}) {
     if (m.do === "delete") forget(m.id);
-    const key = await apkbuild.signer(keyFile), by = typeof passkey === "undefined" ? "" : passkey.by(keyFile), text = JSON.stringify({ ...(by && { by }), ...m, to: new URL(at).host, at: Date.now() });
-    if (next) { const k = await apkbuild.signer(next); more = { ...more, next: base(k.spki), nextSign: base(await k.sign(enc.encode(text))) }; }
-    return send(`${at}/api/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...more, m: text, key: base(key.spki), sign: base(await key.sign(enc.encode(text))) }) });
+    const { sign, spki, by } = typeof who === "string" ? await apkbuild.signer(who) : who, text = JSON.stringify({ ...(by && { by }), ...m, to: new URL(at).host, at: Date.now() });
+    return send(`${at}/api/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...more, m: text, key: base(spki), sign: base(await sign(enc.encode(text))) }) })
+      .catch((e) => { if (e.status === 401 && typeof account !== "undefined") account.lost(who, e.message); throw e; });
   }
   // sent: the new stories whose upload has had no answer. They can be out all the same, so sending one once more is an update of it
   const sent = new Map(), forget = (id) => { for (const [k, x] of sent) if (x === id) sent.delete(k); };
   // story: {id (of an update), title, author, about, genre, tags: [], unlisted, support: [{label, to}], langs, files: [{name, data}], cover (a JPEG)}. With an Android
   // app of it, zip and app as apkbuild.build gave them, in place of files.
-  async function publish(at, keyFile, { files, zip = apkbuild.pack(files), cover, id, ...said }, more = {}) {
-    const sum = await sha(zip), same = id ? "" : JSON.stringify([at, keyFile, said.title]);
-    const ask = async (id) => call(at, "publish", keyFile, { do: "publish", ...said, ...(id && { id }), sha: sum, size: zip.length, ...(cover && { cover: await sha(cover) }) }, { ...more, ...(cover && { cover: base(cover) }) });
+  async function publish(at, who, { files, zip = apkbuild.pack(files), cover, id, ...said }, more = {}) {
+    const sum = await sha(zip), same = id ? "" : JSON.stringify([at, base(who.spki), said.title]);
+    const ask = async (id) => call(at, "publish", who, { do: "publish", ...said, ...(id && { id }), sha: sum, size: zip.length, ...(cover && { cover: await sha(cover) }) }, { ...more, ...(cover && { cover: base(cover) }) });
     const last = sent.get(same), r = await ask(id || last).catch((e) => { if (!last || e.status !== 403) throw e; forget(last); return ask(); }); // (it was deleted meanwhile: a new one)
     if (same) sent.set(same, r.id);
     const out = await send(`${at}/api/upload/${r.id}?sha=${sum}`, { method: "PUT", body: zip });
     forget(r.id); return { ...out, sha: sum };
   }
   // how a story that is out is shown, changed without sending the story again: {id, title, author, about, genre, tags, unlisted, support, cover}
-  const edit = async (at, keyFile, { cover, ...said }) => call(at, "author", keyFile, { do: "edit", ...said, ...(cover && { cover: await sha(cover) }) }, cover ? { cover: base(cover) } : {});
+  const edit = async (at, who, { cover, ...said }) => call(at, "author", who, { do: "edit", ...said, ...(cover && { cover: await sha(cover) }) }, cover ? { cover: base(cover) } : {});
   // what a page's fields say, and the languages of the story's files (a story_LANG.twee says its own)
   const FILE = /_([a-z]{2,3}(?:-[a-z0-9]+)?)\.\w+$/i, tagsOf = (text) => text.split(/[,、，]/), langsOf = (files) => files.map((f) => (FILE.exec(f) || [])[1]).filter(Boolean);
-  // where the author takes donations: a link or a wallet with its label, up to GIFTS of them, and
-  // filling them again for an update. was: as JSON, a list, or the only one
-  const GIFTS = 5, giftRows = ($) => [...$("gifts").querySelectorAll(".gift")];
-  const gifts = ($) => giftRows($).map((row) => { const [to, label] = row.querySelectorAll("input"); return { label: label.value.trim(), to: to.value.trim() }; }).filter((x) => x.to || x.label);
+  // Rows of an address and its label, up to GIFTS of them, in the box with this id: where the author takes donations, or the links of their page.
+  // Its last button adds one. was: as JSON, a list, or the only one
+  const GIFTS = 5, rowsOf = (box) => [...box.querySelectorAll(".gift")], moreOf = (box) => box.querySelector(":scope > button.words");
+  const gifts = ($, id = "gifts") => rowsOf($(id)).map((row) => { const [to, label] = row.querySelectorAll("input"); return { label: label.value.trim(), to: to.value.trim() }; }).filter((x) => x.to || x.label);
   let giftId = 1;
-  function addGift($) {
-    const row = giftRows($)[0].cloneNode(true), off = document.createElement("button"), more = $("moreGifts"); giftId++;
+  function addGift(box) {
+    const row = rowsOf(box)[0].cloneNode(true), off = document.createElement("button"), more = moreOf(box); giftId++;
     for (const e of row.querySelectorAll("label")) e.htmlFor += giftId;
     for (const e of row.querySelectorAll("input")) { e.id += giftId; e.value = ""; }
     off.type = "button"; off.className = "words"; off.textContent = $t("Remove"); off.setAttribute("aria-describedby", row.querySelector("input").id);
     off.addEventListener("click", () => { row.remove(); more.hidden = false; more.focus(); more.dispatchEvent(new Event("input", { bubbles: true })); }); // (as if typed: the page looks again)
-    row.append(off); more.before(row); more.hidden = giftRows($).length >= GIFTS; return row;
+    row.append(off); more.before(row); more.hidden = rowsOf(box).length >= GIFTS; return row;
   }
-  const giftHelp = ($) => $("moreGifts").addEventListener("click", () => addGift($).querySelector("input").focus());
-  const setGifts = ($, was) => {
-    const all = was ? [].concat(JSON.parse(was)) : []; for (const row of giftRows($).slice(1)) row.remove(); $("moreGifts").hidden = false;
-    for (let i = 0; i < Math.max(all.length, 1); i++) { const [to, label] = (i ? addGift($) : giftRows($)[0]).querySelectorAll("input"), x = all[i] || {}; to.value = x.to || ""; label.value = x.label || ""; }
-    $("gifts").open = !!all.length;
+  const giftHelp = ($, id = "gifts") => moreOf($(id)).addEventListener("click", () => addGift($(id)).querySelector("input").focus());
+  const setGifts = ($, was, id = "gifts") => {
+    const box = $(id), all = was ? [].concat(JSON.parse(was)) : []; for (const row of rowsOf(box).slice(1)) row.remove(); moreOf(box).hidden = false;
+    for (let i = 0; i < Math.max(all.length, 1); i++) { const [to, label] = (i ? addGift(box) : rowsOf(box)[0]).querySelectorAll("input"), x = all[i] || {}; to.value = x.to || ""; label.value = x.label || ""; }
+    if ("open" in box) box.open = !!all.length;
   };
   // all that a page's fields say of how it is shown, and filling them with what a story has
   const said = ($) => ({ title: $("title").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: tagsOf($("tags").value), unlisted: $("unlisted").checked || $("genre").value === "adult", support: gifts($) });
@@ -86,7 +86,7 @@ const library = (() => {
     box.addEventListener("input", look);
   }
   const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? $t("Adult (unlisted)") : name(g), g)); };
-  const fingerprint = async (keyFile) => sha((await apkbuild.signer(keyFile)).spki);
+  const fingerprint = async (who) => sha((typeof who === "string" ? await apkbuild.signer(who) : who).spki);
   return { send, call, publish, edit, fingerprint, GENRES, name, tag, langsOf, said, fill, gifts, setGifts, giftHelp, found, fillGenres, tagHelp, grown, listed };
 })();
 if (typeof module !== "undefined") module.exports = library; // (for the test)

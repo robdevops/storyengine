@@ -24,8 +24,8 @@ Endings are always black, and black is only for them.
 - Your stories are kept in your browser as you type, and nowhere else until
   you publish them. *Export the project (zip)* in the menu saves one as a
   file, with its pictures and sounds; *Import* opens it on another computer.
-- *Open a published story* fetches one of yours from the library, with your passkey, to go on with on another computer or after the browser's data
-  is gone. Published again, it keeps its link. If you published a newer
+- *Open a published story* fetches one of yours from the library, once you are logged in, to go on
+  with on another computer or after the browser's data is gone. Published again, it keeps its link. If you published a newer
   version from another computer, that one opens. If this browser has changes
   that aren't published too, you choose, and nothing is lost: the library's
   version opens beside yours, which stays in *My stories*.

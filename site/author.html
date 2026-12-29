@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An author's page: campfires</title>
+<meta name="description" content="Who writes these chat stories, and all that they have published.">
+<meta name="robots" content="noindex">
+<!-- icon -->
+<script src="../words.js"></script>
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../make.css">
+<style>
+.links{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:18px;overflow-wrap:anywhere}.links a{color:inherit;min-height:44px;align-content:center}
+.give{display:grid;gap:12px;margin:0 0 40px;max-width:640px}.give[hidden]{display:none}.give>div{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+.own{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.list li .older,.noted{margin-top:12px}
+.older>button{margin-right:auto}.older{display:grid;gap:10px;padding:4px 0 10px 16px;border-left:2px solid var(--soft)}.noted{padding-left:16px;border-left:4px solid var(--fire,#ff8f3f)}#gone{display:grid;gap:10px;margin-top:44px}#gone[hidden]{display:none}
+.state{font-weight:700}
+</style>
+</head>
+<body>
+<header class="head band">
+<nav aria-label="Main">
+<a href="../"><!-- flame -->campfires</a>
+<a href="../write/">Write</a><a href="../publish/">Publish</a><a href="../stories/">Stories</a><a href="../#docs">Docs</a>
+<span id="languages"></span><span id="account"></span>
+</nav>
+<h1 id="top"><span id="name">…</span></h1>
+<div id="links" class="links"></div>
+</header>
+
+<main>
+<section class="band">
+<noscript><p class="said bad">This page needs JavaScript.</p></noscript>
+<p class="soft" id="yours" style="margin-bottom:26px" hidden>This is your page. Everyone sees the name, the links and the stories in the list. The buttons, and the stories that aren't in the list, are only here for you. <a href="../settings/">Change your name and links</a></p>
+<div class="give" id="give" hidden><h2>Support the author</h2></div>
+<ul class="list" id="list"></ul>
+<div class="said" id="said" role="status"></div>
+<button type="button" id="more" style="margin-top:30px" hidden>More stories</button>
+<p id="first" style="margin-top:20px" hidden><a class="btn2" href="../publish/">Publish a story</a></p>
+<div id="gone" hidden></div>
+</section>
+</main>
+<footer class="band">
+<p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
+<p>MIT licence. The font is <a href="../figtree-license.txt">Figtree</a>.</p>
+</footer>
+<dialog id="ask"><p id="askText"></p><div class="pick" id="askButtons"></div></dialog>
+<script src="../apk.js"></script>
+<script src="../library.js"></script>
+<script src="../passkey.js"></script>
+<script src="../account.js" data-at="LIBRARY"></script>
+<script src="../cards.js"></script>
+<script src="../story.js"></script>
+<script>
+"use strict";
+const { AT } = account;
+let who = decodeURIComponent(location.search.slice(1).replace(/\+/g, " ")), after = "", shown = null; // who: as the address has it; shown: whose page it is, once that is known
+// (the address that is shown and sent on is campfires.ink/by/NAME, which 404.html sends here)
+function head(a) {
+  shown = a.at; who = a.at; history.replaceState(null, "", `${account.ROOT}by/${encodeURIComponent(a.at)}`);
+  $("name").textContent = a.name; document.title = `${a.name}: campfires`; const list = (x) => (x ? [].concat(JSON.parse(x)) : []), web = (to) => { try { return to.startsWith("https://") && new URL(to); } catch (e) { return null; } };
+  const out = (text, to) => { const l = linkTo(text, to); l.target = "_blank"; l.rel = "noopener noreferrer nofollow ugc me"; return l; };
+  $("links").replaceChildren(...list(a.links).filter((x) => web(x.to)).map((x) => out(x.label || web(x.to).host, x.to)));
+  const rows = list(a.support).map((x) => {
+    const row = el("div"), to = web(x.to), text = el("span"); if (to) text.append(x.label ? `${x.label}: ` : "", el("b", to.host)); else text.append(x.label ? `${x.label}: ` : "", el("code", x.to));
+    let go; if (to) { go = out($t("Donate"), x.to); go.className = "btn2"; } else { go = el("button", $t("Copy")); go.type = "button"; go.addEventListener("click", async () => { try { await navigator.clipboard.writeText(x.to); go.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(text.lastChild); } }); }
+    row.append(text, go); return row;
+  });
+  $("give").hidden = !rows.length; $("give").replaceChildren($("give").firstElementChild, ...rows);
+}
+const isMine = () => !!account.me && (!who || shown === account.me.at || who === account.me.at || who === account.me.name);
+const nobody = () => { $("name").textContent = $t("Nobody has this name"); say("said", $t("This author isn't here, or not any more.")); };
+
+/* the author's own page: all their stories, with what they can do with them */
+async function mine() {
+  const me = account.me, x = await library.call(AT, "author", me, { do: "mine" }); if (me.by !== account.me?.by) return; await account.know(me, x); head(x); $("yours").hidden = false; $("more").hidden = true;
+  $("list").replaceChildren(...x.stories.map(own)); $("first").hidden = !!x.stories.length; say("said", x.stories.length ? "" : $t("You haven't published a story yet.")); goneRows(x.gone || []);
+}
+const press = (words, whole, go) => { const b = el("button", words, "plain"); b.type = "button"; b.setAttribute("aria-label", whole); b.addEventListener("click", go); return b; };
+function own(s) {
+  const li = card(s), both = el("div", "", "own"), to = (words, whole, href) => { const a = linkTo(words, href, "btn2 plain"); a.setAttribute("aria-label", whole); return a; }; li.dataset.story = s.id;
+  const state = s.status === "hidden" ? $t("Taken down for now") : s.unlisted ? $t("Unlisted: only people with the link can find it") : s.listed > 0 ? "" : $t("Not in the list yet"); if (state) li.querySelector(".row>div").append(el("p", state, "soft state"));
+  both.append(to($t("Edit details"), $t("Edit details of {title}", { title: s.title }), `${account.ROOT}edit/#${s.id}`), press($t("Open in the editor"), $t("Open in the editor: {title}", { title: s.title }), () => reopen(s, li)), to($t("Update files"), $t("Update the files of {title}", { title: s.title }), `${account.ROOT}publish/#update=${s.id}`));
+  if (s.older) both.append(olderButton(s, li)); both.append(press($t("Delete"), $t("Delete {title}", { title: s.title }), () => remove(s, li))); li.append(both); return li;
+}
+// (the editor fetches it, as it does its own Open a published story)
+function reopen(s, li) { try { sessionStorage.setItem("campfires-out", JSON.stringify([s, true])); location.href = account.ROOT + "write/"; } catch (e) { note(li, e.message); } }
+async function remove(s, li) {
+  if (await choose($t("Delete {title}? Its link stops working for everyone. For 90 days it can be brought back, under Deleted stories.", { title: s.title }), [{ label: $t("Keep it"), value: false }, { label: $t("Delete it"), value: true }]) !== true) return;
+  try { note(li, ""); await account.again(); await library.call(AT, "author", account.me, { do: "delete", id: s.id }); await mine(); say("said", $t("{title} is deleted.", { title: s.title })); $("said").scrollIntoView({ block: "nearest" }); } catch (e) { note(li, e.message); }
+}
+function olderButton(s, row) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = $t("Older versions"); b.setAttribute("aria-label", $t("Older versions of {title}", { title: s.title })); b.setAttribute("aria-expanded", "false");
+  b.addEventListener("click", async () => {
+    const had = row.querySelector(".older"); if (had) { had.remove(); b.setAttribute("aria-expanded", "false"); return; }
+    b.disabled = true; note(row, ""); try { await olderList(s, row); b.setAttribute("aria-expanded", "true"); } catch (e) { note(row, e.message); } b.disabled = false;
+  });
+  return b;
+}
+// what came of a press, said where it was, as the page's own line is far above on a phone
+function note(row, words) {
+  let p = row.querySelector(":scope > .noted"); if (!words) { if (p) p.remove(); return; }
+  if (!p) { p = document.createElement("p"); p.className = "noted"; p.setAttribute("role", "status"); row.append(p); } p.textContent = words;
+}
+async function olderList(s, row) {
+  const all = (await library.call(AT, "author", account.me, { do: "versions", id: s.id })).versions, box = document.createElement("div"); box.className = "older";
+  const act = (words, whole, sure, yes, go) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = words; b.setAttribute("aria-label", whole);
+    b.addEventListener("click", async () => {
+      if (sure && await choose(sure, [{ label: $t("Cancel"), value: false }, { label: yes, value: true }]) !== true) return;
+      b.disabled = true; note(row, "");
+      try {
+        const words = await go(), here = document.querySelector(`[data-story="${s.id}"]`); if (here) { note(here, words); here.querySelector("button,.btn2").focus(); here.scrollIntoView({ block: "nearest" }); } else say("said", words);
+      } catch (e) { b.disabled = false; note(row, e.message); b.focus(); }
+    });
+    return b;
+  };
+  for (const v of all) {
+    const line = document.createElement("div"), text = document.createElement("span"), dates = when.formatRange(v.since, v.until); line.className = "mine"; text.textContent = v.title === s.title ? dates : `${dates}: ${v.title}`;
+    line.append(text, act($t("Bring it back"), $t("Bring back the version of {date}", { date: dates }), s.gone ? "" : $t("Bring this version back? The one readers have now is kept under Older versions."), $t("Bring it back"), async () => { await library.call(AT, "author", account.me, { do: "restore", id: s.id, until: v.until }); await mine(); return $t("{title} is back.", { title: v.title }); })); box.append(line);
+  }
+  if (all.length) box.append(act($t("Delete them for good"), $t("Delete the older versions of {title} for good", { title: s.title }), $t("Delete the older versions of {title} for good? This can't be undone.", { title: s.title }), $t("Delete them for good"), async () => { await account.again(); await library.call(AT, "author", account.me, { do: "clear", id: s.id }); await mine(); return $t("The older versions of {title} are gone for good.", { title: s.title }); }));
+  else box.textContent = $t("There are no older versions."); row.append(box);
+}
+function goneRows(list) {
+  const box = $("gone"), head = document.createElement("p"); head.className = "soft"; head.textContent = $t("Deleted stories"); box.hidden = !list.length; box.replaceChildren(head);
+  for (const s of list) { const row = document.createElement("div"), text = document.createElement("span"); row.className = "mine"; text.textContent = $t("{title}, deleted {date}", { title: s.title, date: when.format(s.changed) }); row.append(text, olderButton({ ...s, gone: true }, row)); box.append(row); }
+}
+
+/* anyone's: the stories that are in the list */
+async function theirs(next = false) {
+  const ask = new URLSearchParams({ by: who }); if (next) ask.set("after", after);
+  const r = await fetch(`${AT}/api/stories?${ask}`), x = await r.json(); if (!r.ok) throw new Error($t(x.text || x.error, x.fill)); if (!x.author) return nobody();
+  if (!next) { shown = x.author.at; if (isMine()) return mine(); head(x.author); $("list").replaceChildren(); $("yours").hidden = $("gone").hidden = $("first").hidden = true; }
+  const some = x.stories.map((s) => card(s)); $("list").append(...some); after = x.after || ""; $("more").hidden = !after; say("said", $("list").children.length ? "" : $t("No stories in the list yet.")); if (next && some.length) some[0].querySelector("a").focus();
+}
+const show = async (next) => {
+  try {
+    if (!who && !account.me) { if (!await account.need()) { $("name").textContent = $t("Your page"); say("said", $t("Log in to see your page.")); } return; } // (once they are in, this is asked for again, below)
+    if (!$("list").children.length) say("said", $t("Loading the stories …")); await (isMine() ? mine() : theirs(next === true));
+  } catch (e) { say("said", e instanceof SyntaxError || e instanceof TypeError || !e.message ? $t("The stories can't be loaded right now. Wait a little and reload the page.") : e.message, [], true); }
+};
+$("more").addEventListener("click", () => show(true));
+let was; account.on((me) => { const now = me ? me.by : ""; if (now !== was) { was = now; $("list").replaceChildren(); show(); } });
+</script>
+</body>
+</html>

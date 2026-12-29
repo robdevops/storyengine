@@ -11,7 +11,7 @@
    write/         the story editor: site/write.html, and play.html, the player as its live preview,
                   and page.html, the player that Export web page puts a story in
    reader.html    the player without its screens, which reads and checks a story for the app builder and publish/
-   publish/, stories/, admin/, 404.html
+   publish/, stories/, by/ (an author's page), settings/, edit/, admin/, 404.html
                   the stories library's pages, only when LIBRARY says where it runs: LIBRARY=https://stories.campfires.ink
    campfire.js    the story format for Twine */
 "use strict";
@@ -147,13 +147,13 @@ function build(out, base, library) {
   for (const lang of ["en", ...Object.keys(WORDS.LANGS)]) {
     const dir = lang === "en" ? "" : lang + "/"; put(dir + "words.js", WORDS.script(read("site/words.js"), lang));
     for (const [name, at] of Object.entries(WORDS.PAGES)) {
-      if (!library && (name === "publish" || name === "stories")) continue;
+      if (!library && ["publish", "stories", "author", "settings", "edit"].includes(name)) continue;
       const html = page(WORDS.pageIn(read(`site/${name}.html`), name, lang)); put(dir + at + "index.html", name === "index" ? html : lock(html, library));
     }
   }
   put("write/play.html", lock(preview(player), library)); put("write/page.html", inPhone(single(player)));
   if (library) for (const [name, from] of [["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
-  for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js", "passkey.js", "qr.js"] : [])]) put(f, read("site/" + f));
+  for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js", "passkey.js", "account.js", "cards.js", "qr.js"] : [])]) put(f, read("site/" + f));
   if (library) put("play/keep.html", lock(page(read("site/keep.html")), library)); // (in a hidden frame of a published story: web/player.html, libLink)
   if (library) put(".well-known/assetlinks.json", read("site/assetlinks.json")); // (with it, Android opens the links in the campfire engine app)
   put("reader.html", lock(reader(player), library));

@@ -604,14 +604,13 @@ async function stories() {
   s.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => tried(async () => { if (b.dataset.open === rec.id) { s.hidden = true; return; } await load(await shelf.get(b.dataset.open), await shelf.files(b.dataset.open)); }); });
   s.querySelectorAll("[data-drop]").forEach((b) => { b.onclick = () => { const r = all.find((x) => x.id === b.dataset.drop); sure($t("Delete \"{title}\"?", { title: r.title }), r.web ? $t("Its text and files are gone from this browser. This can't be undone. What is published stays.") : $t("Its text and files are gone from this browser. This can't be undone."), () => tried(async () => { if (r.id === rec.id) { rec = null; } await shelf.drop(r.id); if (!rec) { const [next] = await shelf.list(); if (next) await load(next, await shelf.files(next.id)); else await load(...await starter(), true); } await stories(); })); }; });
 }
-// the author's published stories, by their passkey, to go on with here; or a copy of one, by its link
-let author = ""; // the key that the passkey opened, for as long as this page is open
-async function published(key = author) {
-  await flush(); const all = []; let bad = ""; author = key;
-  if (key) try { for (const s of (await library.call(AT, "author", key, { do: "mine" })).stories) all.push([s, true]); } catch (e) { bad = e.message; author = ""; }
-  const s = side($t("Published stories"), `<div class="stack">${all.map(([x], i) => `<div class="shelf"><button data-out="${i}"><b>${esc(x.title)}</b><small>${esc(x.status === "hidden" ? $t("{author}. Taken down for now", { author: x.author }) : x.author)}</small></button></div>`).join("") || `<p style="margin:0">${esc(bad || (key ? $t("Nothing is published with this passkey yet.") : $t("Your passkey lists the stories you have published.")))}</p>`}<button class="edge" id="outPass" style="min-height:44px"${passkey.can ? "" : " hidden"}>${$t("Use my passkey")}</button><details><summary style="font-weight:600;cursor:pointer;padding:8px 0">${$t("No passkey?")}</summary><label>${$t("The story's link")}<input id="outLink" type="url" inputmode="url" placeholder="${esc(AT.replace(/^https?:\/\//, ""))}/…" autocomplete="off"></label><button class="edge" id="outCopy" style="min-height:44px;margin-top:8px">${$t("Open a copy")}</button><p class="note">${$t("Published, a copy is a new story with a link of its own.")}</p></details></div>`);
+// the stories that the author who is logged in has published, to go on with here; or a copy of one, by its link
+async function published() {
+  await flush(); await account.ready; const all = [], { me } = account; let bad = "";
+  if (me) try { for (const s of (await library.call(AT, "author", me, { do: "mine" })).stories) all.push([s, true]); } catch (e) { bad = e.message; }
+  const s = side($t("Published stories"), `<div class="stack">${all.map(([x], i) => `<div class="shelf"><button data-out="${i}"><b>${esc(x.title)}</b>${x.status === "hidden" ? `<small>${$t("Taken down for now")}</small>` : ""}</button></div>`).join("") || `<p style="margin:0">${esc(bad || (me ? $t("You haven't published a story yet.") : $t("Log in to see the stories you have published.")))}</p>`}<button class="edge" id="outPass" style="min-height:44px"${me ? " hidden" : ""}>${$t("Log in")}</button><details${me ? "" : " open"}><summary style="font-weight:600;cursor:pointer;padding:8px 0">${$t("Open a copy by its link")}</summary><label>${$t("The story's link")}<input id="outLink" type="url" inputmode="url" placeholder="${esc(AT.replace(/^https?:\/\//, ""))}/…" autocomplete="off"></label><button class="edge" id="outCopy" style="min-height:44px;margin-top:8px">${$t("Open a copy")}</button><p class="note">${$t("Published, a copy is a new story with a link of its own.")}</p></details></div>`);
   s.querySelectorAll("[data-out]").forEach((b) => { b.onclick = () => go(...all[b.dataset.out]); });
-  $("outPass").onclick = () => tried(async () => published(await passkey.use(AT)));
+  $("outPass").onclick = () => tried(async () => { if (await account.need()) await published(); });
   $("outCopy").onclick = () => { const m = /([A-Za-z0-9-]{1,80})\/?(?:play\/?)?(?:[?#].*)?$/.exec($("outLink").value.trim()), mine = m && all.find(([x]) => x.id === m[1]); if (!m) toast($t("Paste the story's link.")); else if (mine) go(...mine); else go({ id: m[1], title: "" }); };
 }
 let opening = false; const go = (x, k) => tried(async () => { if (opening) return; opening = true; toast($t("Opening …")); clearTimeout(toast.t); try { await reopen(x, k); } finally { opening = false; } }); // (said until it is open)
@@ -836,7 +835,7 @@ async function handOver(to, sureOf) {
   const slip = worth(); if (slip && !sureOf) { const s = side(to === "app" ? $t("Make an Android app") : $t("Publish"), `<div class="stack">${slip}<button class="go" id="goOn" style="min-height:44px">${$t("Continue anyway")}</button></div>`); $("goOn").onclick = () => handOver(to, true); return s; }
   await tried(async () => { if (!stored) await touched(); await save(); if (readOnly) throw new Error($t("This story is open in another tab. Go on from there.")); if (trouble) throw new Error(trouble); location.href = `../${to}/#story=${rec.id}`; });
 }
-if ($("bPub")) $("bPub").onclick = () => handOver("publish");
+if ($("bPub")) $("bPub").onclick = async () => { if (await account.need()) await handOver("publish"); };
 
 // a keyboard on the screen takes its room from the page, so that what is typed stays in sight (Safari lays it over the page)
 // a keyboard on the screen covers the page's end in some browsers, others make the page shorter: either way the page ends above it. With

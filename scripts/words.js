@@ -12,8 +12,8 @@ const fs = require("fs"), path = require("path"), ROOT = path.join(__dirname, ".
 
 const LANGS = { de: "Deutsch", es: "Español", fr: "Français", ja: "日本語", ko: "한국어", ru: "Русский", zh: "中文" };
 const GUIDES = "https://github.com/robdevops/storyengine/blob/main/docs/campfire/"; // (in another language: a folder of that name in there)
-const PAGES = { index: "", write: "write/", publish: "publish/", stories: "stories/", app: "app/" }; // file: address
-const SCRIPTS = ["write", "library", "passkey", "shelf", "story", "translate", "apk", "oneskin", "twee", "words"];
+const PAGES = { index: "", write: "write/", publish: "publish/", stories: "stories/", author: "by/", settings: "settings/", edit: "edit/", app: "app/" }; // file: address
+const SCRIPTS = ["write", "library", "passkey", "account", "cards", "shelf", "story", "translate", "apk", "oneskin", "twee", "words"];
 
 /* a page as a tree */
 const VOID = new Set("area base br col embed hr img input link meta source track wbr".split(" ")), OPAQUE = new Set(["script", "style", "svg", "iframe"]);
