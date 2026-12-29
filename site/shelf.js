@@ -23,15 +23,25 @@ const shelf = (() => {
   const folder = async (rec, media) => [{ name: rec.file, blob: new Blob([rec.text], { type: "text/plain" }) }, ...Object.entries(rec.others || {}).map(([name, text]) => ({ name, blob: new Blob([text]) })), ...[...(media || await files(rec.id))].map(([n, blob]) => ({ name: "media/" + n, blob }))];
 
   /* a zip, read: [{name, blob()}] */
-  async function unzip(file) {
-    const b = new Uint8Array(await file.arrayBuffer()), v = new DataView(b.buffer), out = []; let e = b.length - 22;
-    while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error("This isn't a zip file.");
-    for (let n = v.getUint16(e + 10, true), at = v.getUint32(e + 16, true); n--;) {
-      const len = v.getUint16(at + 28, true), size = v.getUint32(at + 20, true), l = v.getUint32(at + 42, true), how = v.getUint16(at + 10, true), from = l + 30 + v.getUint16(l + 26, true) + v.getUint16(l + 28, true), data = b.subarray(from, from + size);
-      const name = new TextDecoder().decode(b.subarray(at + 46, at + 46 + len)); at += 46 + len + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
-      if (!name.endsWith("/") && !/(^|\/)(\.|__MACOSX\/)/.test(name)) out.push({ name, blob: async () => (how ? new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob() : new Blob([data])) });
+  async function unzip(file) { // (only the parts that are asked for: an app or a project can be large)
+    const part = async (from, to) => new DataView(await file.slice(from, to).arrayBuffer()), t = await part(Math.max(0, file.size - 65557), file.size), out = []; let end = t.byteLength - 22;
+    while (end >= 0 && t.getUint32(end, true) !== 0x06054b50) end--; if (end < 0) throw new Error("This isn't a zip file.");
+    const top = t.getUint32(end + 16, true), v = await part(top, top + t.getUint32(end + 12, true));
+    for (let n = t.getUint16(end + 10, true), at = 0; n--;) {
+      const len = v.getUint16(at + 28, true), size = v.getUint32(at + 20, true), l = v.getUint32(at + 42, true), how = v.getUint16(at + 10, true), name = new TextDecoder().decode(new Uint8Array(v.buffer, at + 46, len)); at += 46 + len + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+      const blob = async () => { const h = await part(l, l + 30), from = l + 30 + h.getUint16(26, true) + h.getUint16(28, true), data = new Blob([await file.slice(from, from + size).arrayBuffer()]); return how ? new Response(data.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob() : data; };
+      if (!name.endsWith("/") && !/(^|\/)(\.|__MACOSX\/)/.test(name)) out.push({ name, blob });
     }
     return out;
+  }
+  // the project zip inside an app of ours (.apk, made by apk.js) or a web page the editor exported (.html); null for any other file
+  async function inside(file) {
+    const app = /\.apk$/i.test(file.name), zip = (b) => new File([b], "story.zip"); if (!app && !/\.html?$/i.test(file.name)) return null;
+    if (app) { const e = (await unzip(file).catch(() => [])).find((x) => x.name === "assets/public/default.zip"); if (e) return zip(await e.blob()); throw new Error(`${file.name} isn't a story app: only an app made on this site's app page can be opened here.`); }
+    const s = await file.text().catch(() => ""), m = /<script\b[^>]*\bid="ownStory"[^>]*>/.exec(s), from = m && m.index + m[0].length, all = m ? s.slice(from, s.indexOf("<", from)).replace(/\s+/g, "") : "", parts = [];
+    try { for (let at = 0; at < all.length; at += 4 << 18) parts.push(Uint8Array.from(atob(all.slice(at, at + (4 << 18))), (c) => c.charCodeAt(0))); } catch { parts.length = 0; }
+    if (!parts.length && s.includes("<tw-storydata")) throw new Error(`${file.name} is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.`);
+    if (!parts.length) throw new Error(`${file.name} has no story in it: only a web page exported from the editor can be opened here.`); return zip(new Blob(parts));
   }
   const record = (text, file) => ({ id: crypto.randomUUID(), changed: Date.now(), title: "", text, file, others: {} }), base = (n) => n.split("/").pop();
   // a story's zip as a record and its files: [record, files by name]
@@ -50,5 +60,5 @@ const shelf = (() => {
   }
   // whether the library (s) has another version than the one that r came from or was published as
   const behind = (r, s) => (s.sha && r.webSha ? s.sha !== r.webSha : s.changed > (r.out || 0) + 60000); // (kept before versions were: by the time)
-  return { get, list, put, putFile, dropFile, drop, files, folder, unzip, record, take, keep, fetched, behind };
+  return { get, list, put, putFile, dropFile, drop, files, folder, unzip, inside, record, take, keep, fetched, behind };
 })();

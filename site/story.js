@@ -67,6 +67,8 @@ function takeStory(start, done) {
     const mine = ++turn; shelved = null; start(); say("story", "Reading the story …");
     let s = null;
     try {
+      // (an app or a web page made here holds its story's zip. Beside other files, a web page is just one of them)
+      list = await Promise.all(list.map(async (f) => { const n = f.file.name; if (!/\.apk$/i.test(n) && !(list.length === 1 && /\.html?$/i.test(n))) return f; return { file: await shelf.inside(f.file), path: "story.zip", folder: false }; }));
       s = await (await reader)(list, choose); if (mine !== turn) return;
       const media = s.files.filter((f) => f.name.startsWith("media/")).length, odd = [...s.slips, ...s.missing.map((n) => `${n} isn't in the media folder.`)];
       say("story", `${s.title}: ${plural(s.languages, "language")}, ${media ? plural(media, "file") + " in media" : "no pictures or sounds"}.` + (odd.length ? " Worth a look first:" : ""), odd.length > 8 ? [...odd.slice(0, 8), `… and ${odd.length - 8} more`] : odd);

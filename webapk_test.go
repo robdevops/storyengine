@@ -445,6 +445,7 @@ func TestPublishInfo(t *testing.T) {
   const app = (files) => ({ file: new File([apkbuild.pack([{ name: "AndroidManifest.xml", data: enc.encode("x") }, ...files])], "lamp.apk"), path: "lamp.apk", folder: false });
   const inside = (t) => app([{ name: "assets/public/default.zip", data: apkbuild.pack([{ name: "a_en.twee", data: enc.encode(twee(t)) }]) }]);
   await setStory([app([])]); got.push($("story").textContent); await setStory([inside("The gate")]); info();
+  const page = (t) => ({ file: new File(["<script type=\"text/plain\" id=\"ownStory\" data-id=\"A\">" + btoa(String.fromCharCode(...apkbuild.pack([{ name: "a_en.twee", data: enc.encode(twee(t)) }]))) + "</" + "script>"], "lamp.html"), path: "lamp.html", folder: false }); await setStory([page("The gate")]); info(); await setStory([inside("The gate")]);
   $("about").value = "Mine."; $("about").dispatchEvent(new Event("input")); await opened(await apkbuild.makeKey("Bob")); await mine(); info();
   pick(""); info(); pick("gate"); pick("door"); info(); pick(""); info();
   await setStory([inside("The door")]); info(); await setStory([inside("The lamp")]); info(); pick("door"); await setStory([inside("The gate")]); info(); // (chosen by hand: it stays)
@@ -457,6 +458,7 @@ func TestPublishInfo(t *testing.T) {
 	sitePage(t, out, "publish", script, &got)
 	if want := []string{"lamp.apk isn't a story app: only an app made on this site's app page can be opened here.",
 		"The gate|Alice|It hums.|| ",                   // from the story
+		"The gate|Alice|It hums.|| ",                   // from a web page of it
 		"The gate|Ally|Mine.|mystery|gate, night gate", // what the library has, but for what was typed
 		"The gate|Alice|It hums.|| ",                   // a new story after all
 		"The door|Ally|Of the door|drama| door",        // another one's

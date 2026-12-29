@@ -260,6 +260,19 @@ func TestWritePageExport(t *testing.T) {
   $("bStory").click(); $("menu").querySelector("[data-t=page]").click(); await until(() => file); const text = await file.text(), got = [text.includes("{{STORY}}"), text.includes("og.png")];
   const z = new DOMParser().parseFromString(text, "text/html"); got.push(z.title, z.getElementById("ownStory").dataset.id === D.data.ifid); const b = Uint8Array.from(atob(z.getElementById("ownStory").textContent), (c) => c.charCodeAt(0)), [r, m] = await takeZip(new File([b], "a.zip"));
   got.push(r.text === whole(), [...m.keys()].join());
+  // the page, an app made of it and the Twee file open as they were made; other files say what is wrong
+  const own = whole(), name = rec.file, back = async (f) => { await load(...blank(), true); let e = ""; await bring(f).catch((x) => { e = x.message; }); return e || [whole() === own, rec.file === name, [...media.keys()].join()].join(); };
+  const app = (files) => new File([apkbuild.pack(files)], "gate.apk"), inApp = [{ name: "AndroidManifest.xml", data: new Uint8Array(9) }, { name: "assets/public/default.zip", data: b }];
+  got.push(await back(new File([text], "gate.html")), await back(app(inApp)), await back(new File([own], name)), await back(app(inApp.slice(0, 1))), await back(new File(["<p>Hello</p>"], "gate.html"))); await load(r, m, true);
+  // the empty map puts every open passage in the bar; the labels are icons
+  map.setPointerCapture = () => {}; step(); by(start).text += "\n[wait 5s]\n[if seen]\nAlice: Hi.\n[end if]"; remake(by(start)); map.style.width = "1600px"; await new Promise((r) => setTimeout(r, 150)); for (const q of P.slice(0, 2)) openIt(q.id); const had = wins.length; for (const k of ["down", "up"]) map.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, pointerId: 7, isPrimary: true, clientX: 5, clientY: 5 }));
+  got.push(had, wins.length, tray.length, [...$("cards").querySelector("[data-id=\"" + start + "\"] footer").children].map((x) => x.title || x.textContent).join());
+  $("bStory").click(); got.push([...$("menu").querySelectorAll("button")].every((x) => x.querySelector(x.dataset.t.endsWith("2") ? "u" : "svg path"))); $("menu").hidden = true;
+  // a press that only closes the menu, or a right click, leaves the passages up; a stray page beside a project is skipped
+  { const go = (o, button) => { for (const q of P.slice(0, 2)) openIt(q.id); $("menu").hidden = !o; for (const k of ["down", "up"]) map.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, button, pointerId: 7, isPrimary: true, clientX: 5, clientY: 5 })); $("menu").hidden = true; return wins.length; }; got.push([go(true, 0), go(false, 2), go(false, 0)].map((x) => !x).join()); }
+  // new passages go round the palette from the newest one's colour; black is for endings
+  { const c = P.at(-1).colour, at = COLOURS.indexOf(c), l = COLOURS.map(() => add().colour); got.push(l.every((x, n) => x === COLOURS[(at + 1 + n) % COLOURS.length]), COLOURS.includes(BLACK)); const q = P.at(-1); step(); q.colour = "#123456"; got.push(add().colour === COLOURS[at]); }
+  got.push(await back(new File(["<tw-storydata></tw-storydata>"], "gate.html")));
   // over the size a phone can hold it asks first; far over it, it refuses
   file = null; const size = (n) => { media.set("big.mp4", { size: n }); exportPage(); }; size(2e7); got.push($("sure").open, $("sureYes").textContent); $("sure").close(); size(9e8); got.push($("sure").open, $("toast").textContent.includes("too much for one page"), file); media.delete("big.mp4");
   return { got };
@@ -269,7 +282,8 @@ func TestWritePageExport(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "write", script, &got)
-	if want := []any{false, false, "A <b> & {{ID}}", true, true, "alice.png", true, "Export", false, true, nil}; !reflect.DeepEqual(got.Got, want) {
+	if want := []any{false, false, "A <b> & {{ID}}", true, true, "alice.png", "true,true,alice.png", "true,true,alice.png", "true,true,", "gate.apk isn't a story app: only an app made on this site's app page can be opened here.", "gate.html has no story in it: only a web page exported from the editor can be opened here.",
+		2.0, 0.0, 2.0, "Image,Wait,Uses seen", true, "false,false,true", true, false, true, "gate.html is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", true, "Export", false, true, nil}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }

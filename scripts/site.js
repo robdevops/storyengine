@@ -50,13 +50,6 @@ window.readStory = async (list, choose) => {
   const slips = [], bullet = "\\n\\n• ";
   toast = (s) => { slips.push(s); };
   ask = async (text, buttons) => { if (buttons.length > 1) return choose(text, buttons); slips.push(...text.split(bullet).slice(1)); return buttons[0].value; };
-  // an app made on the app page (site/apk.js) holds its story as a .zip
-  list = await Promise.all(list.map(async (f) => {
-    if (extOf(f.path || f.file.name) !== "apk") return f;
-    const e = await listZip(f.file).then((l) => l.find((x) => x.name === "assets/public/default.zip"), () => null);
-    if (!e) throw new Error(f.file.name + " isn't a story app: only an app made on this site's app page can be opened here.");
-    return { ...f, path: "story.zip", file: new File([await extractZip(e)], "story.zip") };
-  }));
   const kept = await chatGather(list, () => {});
   if (!kept) throw new Error("There is no chat story in these files. A story needs a line like [chat Alice].");
   const files = [...kept.values()].map((f) => ({ name: f.name.slice(4), blob: f.blob })), text = [];

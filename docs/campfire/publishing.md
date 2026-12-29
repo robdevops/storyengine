@@ -14,7 +14,7 @@ double click.
 ## Publish it on campfires.ink
 
 Open [campfires.ink/publish](https://campfires.ink/publish/) and drop your
-story's folder on it, or a `.zip` or our [Android app](#make-it-an-android-app)
+story's folder on it, or a `.zip`, `.twee` file, exported web page or our [Android app](#make-it-an-android-app)
 of it. Under *Info*, what is known already is filled in. Pick a genre, make a
 passkey or a key file, and publish. A link to
 send is ready at once, named after the story's title:

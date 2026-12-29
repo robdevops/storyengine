@@ -9,6 +9,14 @@ All the pages are in the [index](README.md).
 *Debug*, a section below the phone that folds away, is for trying things out: set the
 story's variables by hand, skip its waits, and show on the map the passage that plays.
 
+On the map, the icons on a passage show what is in it: pictures, videos, voice
+memos, locations, sounds, music and waits, with the variables it sets (a bookmark)
+or uses (a fork) and who speaks. Rest the pointer on one to read what it is. A click on
+the empty map puts every open passage in the bar below it.
+
+Each new passage takes the next colour of the palette. *Colour* gives it another.
+Endings are always black, and black is only for them.
+
 ## Save a story, and take it elsewhere
 
 - Your stories are kept in your browser as you type, and nowhere else until
@@ -20,8 +28,10 @@ story's variables by hand, skip its waits, and show on the map the passage that 
   version from another computer, that one opens. If this browser has changes
   that aren't published too, you choose, and nothing is lost: the library's
   version opens beside yours, which stays in *My stories*.
-- *Import* also takes a `.twee` file, from Twine or a text editor, and
-  *Export Twee* gives one back. Twine shows the passages where you left them.
+- *Import* opens everything the editor gives out: the project zip, a `.twee`
+  file (also one from Twine or a text editor), an exported web page (`.html`) and
+  the Android app (`.apk`) made of a story. *Export Twee* gives a file for
+  Twine, which shows the passages where you left them.
 - *Export web page* gives one `.html` file with the player, the story and its
   pictures and sounds in it. It opens with a double click, without a connection,
   and works on any web host or game site. The menu shows its size. With a lot
