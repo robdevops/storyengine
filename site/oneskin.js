@@ -1,5 +1,6 @@
 /* Leaves one skin in the player: the one a story locks ("lock skin: on" in docs/campfire/looks.md), for a page or an app that
-   holds only that story. Used by the app builder (site/app.html) and by scripts/storyonly.js.
+   holds only that story. Used by the app builder (site/app.html), by the editor for a web
+   page of a story (site/write.js, oneLook) and by scripts/storyonly.js.
 
      oneSkin(page, "neon")   the page without the other skins' rules, colours, doodles and fonts
 

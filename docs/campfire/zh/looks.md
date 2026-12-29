@@ -50,7 +50,7 @@ lock skin: on
 mode: time
 ```
 
-用这样的故事在网站上或通过 [`mobile/build.sh`](../../../mobile/README.md) 做成的 Android 应用，以及用 `node scripts/storyonly.js web/player.html STORY_FOLDER` 生成的网页，都不带其他主题，播放器页面会因此小四分之一左右。有多种语言时，每个文件都要锁定同一个主题。Twine 发布的网页和故事库里的网页仍包含所有主题，但只显示锁定的那个。
+用这样的故事在网站上或通过 [`mobile/build.sh`](../../../mobile/README.md) 做成的 Android 应用、从编辑器导出的网页，以及用 `node scripts/storyonly.js web/player.html STORY_FOLDER` 生成的网页，都不带其他主题，播放器页面会因此小四分之一左右。有多种语言时，每个文件都要锁定同一个主题。Twine 发布的网页和故事库里的网页仍包含所有主题，但只显示锁定的那个。
 
 <a id="a-style-sheet"></a>
 

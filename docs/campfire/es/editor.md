@@ -39,7 +39,7 @@ siempre son negros, y el negro es solo para ellos.
   aparece en *Mis historias*. Si la cambiaste en dos dispositivos antes de que se
   sincronizaran, el editor pregunta qué versión conservar, o si las dos.
 - Una historia eliminada en un dispositivo se borra de todos, y se puede recuperar
-  durante 90 días, en *Eliminadas*, dentro de *Mis historias*. Una cuenta guarda hasta
+  durante 30 días, en *Eliminadas*, dentro de *Mis historias*. Una cuenta guarda hasta
   100 MB, y cada historia puede tener hasta 25 MB. Al cerrar sesión, el editor pregunta
   si quieres quitar tus historias de ese navegador, y nombra las que faltan en tu
   cuenta.

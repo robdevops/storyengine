@@ -50,7 +50,7 @@ lock skin: on
 mode: time
 ```
 
-その物語から作ったAndroidアプリ（サイトでも[`mobile/build.sh`](../../../mobile/README.md)でも）と、`node scripts/storyonly.js web/player.html STORY_FOLDER`で作ったページには、ほかのスキンが入りません。プレーヤーのページは約4分の1小さくなります。複数の言語があるときは、どのファイルでも同じスキンを固定してください。Twineで出力したページと物語ライブラリのページには、すべてのスキンが入りますが、表示されるのは固定したものだけです。
+その物語から作ったAndroidアプリ（サイトでも[`mobile/build.sh`](../../../mobile/README.md)でも）、エディターから書き出したウェブページ、`node scripts/storyonly.js web/player.html STORY_FOLDER`で作ったページには、ほかのスキンが入りません。プレーヤーのページは約4分の1小さくなります。複数の言語があるときは、どのファイルでも同じスキンを固定してください。Twineで出力したページと物語ライブラリのページには、すべてのスキンが入りますが、表示されるのは固定したものだけです。
 
 <a id="a-style-sheet"></a>
 

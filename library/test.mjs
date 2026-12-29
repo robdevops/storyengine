@@ -653,9 +653,9 @@ test("drafts: locked stories, one author's alone, on several devices", async (t)
   // deleted, brought back, and gone for good. Its row stays, so that no device sends it again as a new one
   await do_(alice, { do: "bin", id: other, rev: 1 }); d = (await list()).find((x) => x.id === other); assert.ok(d.gone && d.head); assert.equal(await words(alice, pic), "a picture"); await assert.rejects(do_(alice, { do: "burn", id, rev: 4 }), (e) => e.status === 409);
   await do_(alice, { do: "unbin", id: other, rev: 2 }); await do_(alice, { do: "bin", id: other, rev: 3 }); await do_(alice, { do: "burn", id: other, rev: 4 }); d = (await list()).find((x) => x.id === other); assert.deepEqual([d.head, d.rev, d.size], ["", 5, 0]); await assert.rejects(do_(alice, { do: "unbin", id: other, rev: 5 }), (e) => e.status === 409);
-  // the daily cleaning: 90 days for a deleted one, and it takes no file of a draft
+  // the daily cleaning: 30 days for a deleted one, and it takes no file of a draft
   const day = async () => { const w = await L.mf.getWorker(); await w.scheduled({ cron: "17 16 * * *" }); }; await day(); assert.equal(await words(alice, one), "one"); await do_(alice, { do: "bin", id, rev: 4 });
-  await L.db.prepare("UPDATE drafts SET gone = ? WHERE id = ?").bind(Date.now() - 89 * D, id).run(); await day(); assert.equal(await stored(), 1); await L.db.prepare("UPDATE drafts SET gone = ? WHERE id = ?").bind(Date.now() - 91 * D, id).run(); await day(); assert.equal(await stored(), 1); await L.db.prepare("UPDATE bits SET made = made - ?").bind(2 * D).run(); await day(); assert.equal(await stored(), 0); assert.equal((await list()).find((x) => x.id === id).head, "");
+  await L.db.prepare("UPDATE drafts SET gone = ? WHERE id = ?").bind(Date.now() - 29 * D, id).run(); await day(); assert.equal(await stored(), 1); await L.db.prepare("UPDATE drafts SET gone = ? WHERE id = ?").bind(Date.now() - 31 * D, id).run(); await day(); assert.equal(await stored(), 1); await L.db.prepare("UPDATE bits SET made = made - ?").bind(2 * D).run(); await day(); assert.equal(await stored(), 0); assert.equal((await list()).find((x) => x.id === id).head, "");
   assert.equal((await put(alice, { id, rev: 6 }, [one])).rev, 7); assert.equal((await list()).find((x) => x.id === id).gone, 0); // (changed on a device that didn't know: it is back)
 });
 

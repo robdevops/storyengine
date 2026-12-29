@@ -78,7 +78,7 @@ window.readStory = async (list, choose, $t) => { // ($t: the page's own, so that
 }
 
 // The player as the editor's live preview: it opens nothing by itself, keeps nothing, tells nobody, and gives playStory(files, how),
-// which plays a story from the place the last one was at, and looks, its skins. After each step it calls the editor's heard({at, vars, chat}).
+// which plays a story from the place the last one was at, looks, its skins, and lockedLook(files). After each step it calls the editor's heard({at, vars, chat}).
 function preview(player) {
   const end = "\nboot();\n})();\n</script>";
   if (player.split(end).length !== 2) throw new Error("web/player.html doesn't end as it did");
@@ -99,6 +99,8 @@ const draws = refresh; refresh = (o) => { draws(o); if (!CS.on && E && E.twee) t
 const tell = () => { if (!CS.on) return; let vars = {}, at = ""; try { at = CS.st.at.here; vars = { ...CS.st.at.show().vars }; } catch (e) { /* the play has stopped */ } parent.heard({ at, vars, chat: CHATLOOK.at }); };
 const ran = csRun; csRun = () => { ran(); tell(); };
 window.looks = LOOKS;
+// the skin that a story locks, "" when the reader can choose. files: [{name, text}]
+window.lockedLook = (files) => { try { const l = CHATS.stories(files).stories.map((s) => chatSkinLock(s.langs)); return l.every((x) => x === l[0]) ? l[0] || "" : ""; } catch (e) { return ""; } };
 window.playStory = async (list, how) => {
   if (how.again) { chatStop(); mem.clear(); }
   const was = CS.on, flat = !CHATS.sniff(list[0].name, await list[0].blob.text()); plain = flat && !how.again && !CS.on && E && E.twee ? E.getPlayerData() : null; clearTimeout(G.timer); if (!flat) E = null;
@@ -139,19 +141,19 @@ ${icon[0]}
 <body>
 <script type="text/plain" id="ownStory" data-id="{{ID}}">{{STORY}}</script>
 <p id="old" hidden>{{OLD}}</p>
-<script type="text/plain" id="packed">${zlib.deflateRawSync(s, { level: 9 }).toString("base64")}</script>
+<script type="text/plain" id="packed" data-top="${Buffer.byteLength(s.slice(0, at))}">${zlib.deflateRawSync(s, { level: 9 }).toString("base64")}</script>
 <script>
-(${unpack})(${Buffer.byteLength(s.slice(0, at))});
+(${unpack})();
 </script>
 </body>
 </html>
 `;
 }
-// Runs in that page: the player takes the page's place, and the story stays where it was. top: how many bytes of the player come before it.
-async function unpack(top) {
+// Runs in that page: the player takes the page's place, and the story stays where it was. data-top: how many bytes of the player come before it.
+async function unpack() {
   try {
     if (document.readyState !== "complete") await new Promise((done) => { addEventListener("load", done, { once: true }); });
-    const own = document.getElementById("ownStory"), title = document.title, zip = Uint8Array.from(atob(document.getElementById("packed").textContent), (c) => c.charCodeAt(0));
+    const own = document.getElementById("ownStory"), title = document.title, packed = document.getElementById("packed"), top = +packed.dataset.top, zip = Uint8Array.from(atob(packed.textContent), (c) => c.charCodeAt(0));
     const all = await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer(), text = (a, b) => new TextDecoder().decode(new Uint8Array(all.slice(a, b)));
     document.open(); document.write(text(0, top)); document.title = title; document.body.append(own); document.write(text(top)); document.close();
   } catch (e) { console.error(e); const old = document.getElementById("old"); if (old) old.hidden = false; }

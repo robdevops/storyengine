@@ -44,6 +44,7 @@ const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
 const LIMITS = { publish: 10, author: 100, look: 1000, report: 10, push: 500, search: 1000, passkey: 100, lend: 30, name: 1000, draft: 5000 }, EVERYONE = 100; // a day: from one address, and stories published in all
 const WEEK = 7 * 864e5, YEAR = 365 * 864e5, YEARS = 3 * YEAR, LEAST = 3, GONE_FOR = 90 * 864e5; // which older versions of a story are kept (sift), and for how long those of a deleted one
 const DRAFTS = 1e8, DRAFTS_ALL = 6e9, STORY = MAX + 2e5, MOST = 1000, BITS = 5000, SENT = 1e9; // what one author's drafts can take, all drafts together, one of them, how many an author has, how many files they have, and the bytes an address can send in a day
+const DRAFT_GONE = 30 * 864e5; // for how long a deleted draft can be brought back
 const PICTURES = 3e8; // all covers, in the database
 const PASSKEYS = 10, APPS = 100, NAMES = 10; // that one key can have (names: with those it had before)
 const LENT = 10 * 60e3; // how long a link for another device works
@@ -794,7 +795,7 @@ export default {
     await discard(env, past.results.flatMap((v) => { const all = JSON.parse(v.all_).map((x) => ({ ...x, id: v.id })); return v.over ? all : spare(all, Date.now()); }));
     await env.DB.prepare("DELETE FROM reports WHERE id IN (SELECT id FROM stories WHERE status = 'deleted') AND id NOT IN (SELECT id FROM versions)").run();
     // drafts that were deleted long ago, and files that belong to none
-    await env.DB.prepare("UPDATE drafts SET head = char(), files = json_array(), rev = rev + 1 WHERE gone > 0 AND gone < ? AND head <> ''").bind(Date.now() - GONE_FOR).run(); 
+    await env.DB.prepare("UPDATE drafts SET head = char(), files = json_array(), rev = rev + 1 WHERE gone > 0 AND gone < ? AND head <> ''").bind(Date.now() - DRAFT_GONE).run(); 
     await env.DB.prepare("DELETE FROM drafts WHERE head = char() AND changed < ? AND gone < ?").bind(Date.now() - 730 * DAY, Date.now() - 730 * DAY).run(); // (no device still has it)
     await (async () => { for (let n = 0; n < 200 && await loose(env, "made < ?1", old) === 5000;) n++; })().catch((e) => console.error("drafts: " + e.message)); // (the rest of the cleaning goes on)
     const { results } = await env.DB.prepare("SELECT id, file FROM stories WHERE file > 0 UNION SELECT id, file FROM versions UNION SELECT id, signed FROM uploads").all(), has = new Set(results.map((r) => `${r.id}/${r.file}`));

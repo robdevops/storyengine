@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -328,7 +329,7 @@ func TestExportedPageOpens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b) > 480000 {
+	if len(b) > 420000 {
 		t.Errorf("the page is %d bytes without a story: put its size in pageSize in site/write.js too", len(b))
 	}
 	story := base64.StdEncoding.EncodeToString(zip)
@@ -353,6 +354,87 @@ func TestExportedPageOpens(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%q\n got %v\nwant %v", before, got, want)
 		}
+	}
+}
+
+// TestWriteOpenTarget double clicks where a choice leads: the box that asks for
+// another passage also opens the one it leads to now, and changes nothing. It
+// offers that only when there is one.
+func TestWriteOpenTarget(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const nap = (n) => new Promise((r) => setTimeout(r, n)), got = [], go = $("joinGo"); while (!run.at) await nap(20);
+  await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\n[[Go in|Hall]]\n[[Again|Gate]]\n\n:: Hall\nAlice: Dark.\n\n:: Lamp\nAlice: Lit.\n"], "gate_en.twee"));
+  const gate = named("Gate"), had = whole(), ask = (to) => { shutAll(); openIt(gate.id); const t = win(gate.id).text; t.focus(); const at = t.value.indexOf(to) + 1; t.setSelectionRange(at, at); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); return !$("join").hidden; };
+  got.push(ask("Hall]]"), go.offsetWidth > 0, go.getAttribute("aria-label"), !!go.querySelector("path")); $("joinTo").value = "Lamp"; go.click(); await nap(80);
+  got.push($("join").hidden, !!joining, !!win(named("Hall").id), open === named("Hall").id, document.activeElement === win(gate.id)?.text, whole() === had);
+  got.push(ask("Gate]]")); go.click(); await nap(80); got.push(open === gate.id, wins.length, whole() === had);
+  join(gate); got.push(go.offsetWidth > 0); joined();
+  ask("Hall]]"); $("joinTo").value = "Lamp"; $("joinTo").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); got.push(gate.text.includes("[[Go in|Lamp]]"));
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "write", script, &got)
+	if want := []any{true, true, "Open target", true, true, false, true, true, false, true, true, true, 1.0, true, false, true}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+}
+
+// TestLockedPageExport exports a story that locks its skin: the page holds no
+// other skin and only the fonts it uses, with their licence, and plays. The
+// same story without the lock keeps them all.
+func TestLockedPageExport(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	script := `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 20)); } };
+  await until(() => run.at); let file = null; window.showSaveFilePicker = undefined; URL.createObjectURL = (f) => { file = f; return "#"; }; const got = [], pages = [];
+  for (const set of ["skin: paper\nlock skin: on", "skin: paper", "lock skin: on"]) {
+    await bring(new File([` + strconv.Quote(skinStory("SET")) + `.replace("SET", set)], "gate_en.twee")); file = null; exportPage(); await until(() => file); const text = await file.text(), z = new DOMParser().parseFromString(text, "text/html").getElementById("packed");
+    const s = await new Response(new Blob([Uint8Array.from(atob(z.textContent), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text(), of = (a) => { const at = s.indexOf(a); return s.slice(at, s.indexOf("\n};", at)); };
+    got.push([(of("\nconst LOOKS = {").match(/\n *\w+: \{ name/g) || []).length, (of("\nconst CHAT_FONTS = {").match(/Chat\w+(?=: \[)/g) || []).join(), s.includes("SIL OPEN FONT LICENSE"), new TextEncoder().encode(s.slice(0, s.indexOf("\n<body>\n") + 8)).length === +z.dataset.top].join(" ")); pages.push(text);
+  }
+  return { got, page: pages[0], sizes: pages.map((p) => p.length) };
+`
+	var got struct {
+		Error string
+		Got   []string
+		Page  string
+		Sizes []int
+	}
+	sitePage(t, out, "write", script, &got)
+	if want := []string{"2 ChatInt true true", "19 ChatFig,ChatBri,ChatInt true true", "1 ChatFig,ChatBri true true"}; !reflect.DeepEqual(got.Got, want) {
+		t.Fatalf("%s\n got %q\nwant %q", got.Error, got.Got, want)
+	}
+	if got.Sizes[0] > got.Sizes[1]-50000 || got.Sizes[2] > got.Sizes[1]-50000 {
+		t.Errorf("the pages with one skin are %d and %d bytes, the whole one %d", got.Sizes[0], got.Sizes[2], got.Sizes[1])
+	}
+	t.Log(got.Sizes)
+	watch := `<script>{ let n = 0; const t = setInterval(() => {
+  const f = document.querySelector("iframe"), d = f && f.contentDocument || document, cs = d.querySelector("#cs"), said = d.querySelector("#csRows > *");
+  if (!said && n++ < 400) return; clearInterval(t); fetch("/result", { method: "POST", body: JSON.stringify([document.title, !!said, !!cs && cs.classList.contains("paper")]) });
+}, 50); }</script>`
+	var plays []any
+	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		io.WriteString(w, strings.Replace(got.Page, "<title>", watch+"<title>", 1))
+	}), &plays)
+	if want := []any{"The gate", true, true}; !reflect.DeepEqual(plays, want) {
+		t.Errorf("the page plays as %v, want %v", plays, want)
 	}
 }
 
@@ -598,7 +680,7 @@ func TestWriteDrafts(t *testing.T) {
   await there("Bob: Two"); await drafts.sync(); got.pulled = rec.text.includes("Bob: Two") && !readOnly; got.media = media.size;
   await add("Bob: Here"); await there("Bob: There"); await drafts.sync(); got.asked = drafts.of(id); (await until(() => document.querySelector('[data-which="both"]'))).click(); await until(() => drafts.of(id) === "ok" && $("side").hidden); await drafts.sync();
   got.both = (await shelf.list()).map((r) => (r.id === id ? "same" : "new") + /Here/.test(r.text) + /There/.test(r.text)).sort().join(); got.kept = rows.size;
-  await stories(); at("drop").click(); (await until(() => [...document.querySelectorAll("button")].find((b) => b.textContent === $t("Delete") && b.offsetParent))).click(); await until(() => rows.get(id).gone); (await until(() => document.querySelector("[data-back]"))).click(); await until(() => !rows.get(id).gone && at("open")); got.back = !(await shelf.get(id));
+  await stories(); at("drop").click(); (await until(() => [...document.querySelectorAll("button")].find((b) => b.textContent === $t("Delete") && b.offsetParent))).click(); await until(() => rows.get(id).gone); const gone = await until(() => document.querySelector("[data-back]")), left = gone.textContent; gone.click(); await until(() => !rows.get(id).gone && at("open")); got.back = left.includes("30 days") && !(await shelf.get(id));
   at("open").click(); await until(() => rec && rec.id === id && rec.text.includes("There")); got.again = media.size;
   // written on while it is sent, then deleted while it is sent, and deleted there while it is written on here
   const put = library.putBit; let mid = null; library.putBit = async (...x) => { const f = mid; mid = null; if (f) await f(); return put(...x); };

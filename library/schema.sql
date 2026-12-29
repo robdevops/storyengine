@@ -61,7 +61,7 @@ CREATE INDEX IF NOT EXISTS boxes_key ON boxes (key);
 CREATE TABLE IF NOT EXISTS lent (key TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE, box TEXT NOT NULL, made INTEGER NOT NULL, maker TEXT NOT NULL DEFAULT ''); -- maker: a mark of the passkey that made it
 -- the stories in an author's editor (site/drafts.js), which only they can read: all but the sizes and times is locked by their key. id: made in the editor, the same on all
 -- their devices. rev: one more at each change, so that a device which didn't know of the last one replaces nothing. head: its title and such. files: the names of its files, as JSON.
--- gone: when its author deleted it. It can be brought back for 90 days; then only this row stays, so that no device sends it again
+-- gone: when its author deleted it. It can be brought back for 30 days; then only this row stays, so that no device sends it again
 CREATE TABLE IF NOT EXISTS drafts (key TEXT NOT NULL, id TEXT NOT NULL, rev INTEGER NOT NULL, changed INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0, head TEXT NOT NULL, files TEXT NOT NULL, PRIMARY KEY (key, id));
 -- those files. Their name is the SHA-256 of what is in them, and several drafts of an author can have the same one. ready 0: it is still on its way. In the bucket: drafts/KEY/NAME.MADE
 CREATE TABLE IF NOT EXISTS bits (key TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, made INTEGER NOT NULL, ready INTEGER NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, name));

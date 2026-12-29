@@ -136,7 +136,7 @@ is locked with the author's own key, so one passkey opens them all.
   file is named after what is in it once locked, and sent once. Each change of a
   story names the version it builds on, and is refused when another device was
   first. An author has 100 MB for them, all authors together 6 GB, so that
-  publishing always has room. A deleted one can be brought back for 90 days.
+  publishing always has room. A deleted one can be brought back for 30 days.
 - Addresses are kept only as salted hashes: for the limits, one that changes
   every day, and for a report, one that fits only that story.
 - Stories run in the story-only player under a Content-Security-Policy that

@@ -66,12 +66,12 @@ mode: time
 ```
 
 Une appli Android de cette histoire, créée sur le site ou avec
-[`mobile/build.sh`](../../../mobile/README.md), et une page créée avec
-`node scripts/storyonly.js web/player.html DOSSIER_HISTOIRE` ne contiennent alors aucun
-autre habillage, ce qui allège la page du lecteur d’environ un quart. Avec plusieurs
-langues, chaque fichier doit verrouiller le même habillage. Une page publiée par Twine et
-une page de la bibliothèque d’histoires contiennent tous les habillages, mais ne montrent
-que celui qui est verrouillé.
+[`mobile/build.sh`](../../../mobile/README.md), une page web exportée de l’éditeur et
+une page créée avec `node scripts/storyonly.js web/player.html DOSSIER_HISTOIRE` ne
+contiennent alors aucun autre habillage, ce qui allège la page du lecteur d’environ un
+quart. Avec plusieurs langues, chaque fichier doit verrouiller le même habillage. Une
+page publiée par Twine et une page de la bibliothèque d’histoires contiennent tous les
+habillages, mais ne montrent que celui qui est verrouillé.
 
 <a id="a-style-sheet"></a>
 

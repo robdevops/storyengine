@@ -44,7 +44,7 @@ une autre. Les fins sont toujours noires, et le noir leur est réservé.
   appareils avant qu’ils se synchronisent, l’éditeur demande quelle version garder, ou
   les deux.
 - Une histoire supprimée sur un appareil disparaît de tous, et vous pouvez la rétablir
-  pendant 90 jours, sous *Supprimées* dans *Mes histoires*. Un compte contient jusqu’à
+  pendant 30 jours, sous *Supprimées* dans *Mes histoires*. Un compte contient jusqu’à
   100 Mo, une histoire jusqu’à 25 Mo. À la déconnexion, l’éditeur demande si vos
   histoires doivent quitter ce navigateur, et nomme celles qui manquent dans votre
   compte.

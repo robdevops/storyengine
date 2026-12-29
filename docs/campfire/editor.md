@@ -36,7 +36,7 @@ Endings are always black, and black is only for them.
   account has it as it is here; press it to stop syncing that story, or to start again.
   On your other devices the story is in *My stories* too. If you changed it on two
   devices before they could sync, the editor asks which version to keep, or both.
-- A story deleted on one device goes from all of them, and can be brought back for 90
+- A story deleted on one device goes from all of them, and can be brought back for 30
   days, under *Deleted* in *My stories*. An account holds up to 100 MB, one story up to
   25 MB. When you log out, the editor asks whether your stories should leave that
   browser, and names those that aren't in your account yet.

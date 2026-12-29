@@ -43,7 +43,7 @@ andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
   Geräten steht die Geschichte auch unter *Meine Geschichten*. Hast du sie auf zwei
   Geräten geändert, bevor sie sich abgleichen konnten, fragt der Editor, welche Fassung
   bleibt, oder ob beide bleiben.
-- Löschst du eine Geschichte auf einem Gerät, verschwindet sie von allen. 90 Tage lang
+- Löschst du eine Geschichte auf einem Gerät, verschwindet sie von allen. 30 Tage lang
   kannst du sie unter *Gelöscht* in *Meine Geschichten* zurückholen. Ein Konto fasst bis
   zu 100 MB, eine Geschichte bis zu 25 MB. Beim Abmelden fragt der Editor, ob deine
   Geschichten aus diesem Browser verschwinden sollen, und nennt die, deren Stand in
