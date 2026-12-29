@@ -4034,9 +4034,11 @@ function tweeRender(story, p, e) {
   // is never shown: the links taken before it are the passage's.
   const own = (t) => { r.lines.push(t); r.speakers.push(null); r.said.push(false); r.pace.push(1); given(t); };
   // a chat story's line, counted unless it is blank, and the variables set after it (TweePlay's rekept)
-  const given = (t) => { if (e.chat && t.trim()) { Object.assign(e.vars, e.chat.rekept[++e.chat.lines]); if (e.chat.then) e.chat.then[e.chat.lines] = Object.assign({}, e.vars); } };
+  const given = (t, then) => { if (e.chat && t.trim()) { Object.assign(e.vars, e.chat.rekept[++e.chat.lines]); if (e.chat.then) e.chat.then[e.chat.lines] = then || Object.assign({}, e.vars); } };
+  let ahead = null; // for e.chat.then: the variables before a <<set>> at the end of a line, and the line's text so far
   const flush = () => {
     let who = null;
+    const then = ahead && ahead.line === line.trim() ? ahead.vars : null; ahead = null;
     if (e.chat) line = line.replace(/&(?:nbsp|#160|#xa0);/gi, '\u00a0'); // (a space, as any other)
     const carried = open;
     let before = open;
@@ -4067,7 +4069,7 @@ function tweeRender(story, p, e) {
     t = t.replace(/[| \t]+$/, ''); // a "|" between or after choices is no text
     if (t) {
       if (tweeEndMark(story, t)) { if (marked < 0) marked = links.length; }
-      else { r.lines.push(t); r.speakers.push(who); r.said.push(by); r.speaker = who || ''; r.pace.push((slow ? 3 : 1) / (quick ? 3 : 1)); given(t); }
+      else { r.lines.push(t); r.speakers.push(who); r.said.push(by); r.speaker = who || ''; r.pace.push((slow ? 3 : 1) / (quick ? 3 : 1)); given(t, then); }
     }
   };
   // a link's text and reply as shown: tags too, a speaker's dropped, as a passage's lines show them
@@ -4171,6 +4173,7 @@ function tweeRender(story, p, e) {
           if (!active()) break;
           let sets;
           try { sets = tweeSets(rest); } catch (err) { tweeNote(bad('a bad <<set>>, skipped', err)); break; }
+          if (e.chat && e.chat.then && line.trim() && !(ahead && ahead.line === line.trim())) ahead = { line: line.trim(), vars: Object.assign({}, e.vars) };
           for (const a of sets) tweeApply(a, e);
           break;
         }

@@ -757,7 +757,7 @@ PANEL.close(); row("Test mode"); PANEL.close(); tap("night"); out.push(all("[dat
 // and one opened from the list is undone by back like any other screen.
 func TestWebNotesKept(t *testing.T) {
 	const script = `
-await story(":: StoryTitle\nThe lamps\n\n:: StoryData\n{\"format\":\"campfire\"}\n\n:: Start\n<<set $lamps to 2>>\n[chat Alice]\nAlice: Bring $lamps lamps.\n[picture gate.png]\n[[delay 1s]]\nAlice: Hurry $lamps.\n<<set $lamps to 9>>\nAlice: Go.\n[[Right]]\n[[Wrong]]\n\n:: Right\n[ending A]\n\n:: Wrong\n[ending B]\n");
+await story(":: StoryTitle\nThe lamps\n\n:: StoryData\n{\"format\":\"campfire\"}\n\n:: Start\n<<set $lamps to 2>>\n[chat Alice]\nAlice: Bring $lamps lamps. <<set $lamps to 3>>\n[picture gate.png]\n[[delay 1s]]\nAlice: Hurry $lamps.\n<<set $lamps to 9>>\nAlice: Go.\n[[Right]]\n[[Wrong]]\n\n:: Right\n[ending A]\n\n:: Wrong\n[ending B]\n");
 const out = [], all = (q) => [...document.querySelectorAll(q)], $s = document.querySelector("#csSheet"), box = () => document.querySelector("#csNote"), row = (l) => all("#panel button").find((b) => b.textContent.startsWith(l)).click();
 if (CHATLOOK.at == null) document.querySelector("#csRows [data-open]").click(); CSM.settings(); row("Test mode"); NAV.go(); await sleep(9000);
 for (let n = 0; n < 200 && !document.querySelector("#csTray [data-pick]"); n++) await sleep(100);
@@ -777,7 +777,7 @@ tap("Hurry"); $s.querySelector("[data-jot='0']").click(); await nap(); out.push(
 csNoteOpen({ passage: "Start", kind: "picture", who: "Alice", text: "", file: "gate.png", variables: {} }); $s.querySelector("[data-see]").click(); out.push(document.querySelector("#csView").open); return out;`
 	var got []any
 	webPage(t, "", script, &got)
-	if want := []any{true, true, false, "one", "two", false, "two", "two,three", "Start2,Start2", false, true, true, false, "Alice", "four,three,five", "three,five", true}; !reflect.DeepEqual(got, want) {
+	if want := []any{true, true, false, "one", "two", false, "two", "two,three", "Start3,Start2", false, true, true, false, "Alice", "four,three,five", "three,five", true}; !reflect.DeepEqual(got, want) {
 		t.Errorf("\n got %v\nwant %v", got, want)
 	}
 }
