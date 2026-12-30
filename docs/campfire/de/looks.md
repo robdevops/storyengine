@@ -65,11 +65,12 @@ mode: time
 ```
 
 Eine Android-App dieser Geschichte, auf der Website oder mit
-[`mobile/build.sh`](../../../mobile/README.md) erstellt, und eine Seite, erstellt mit
+[`mobile/build.sh`](../../../mobile/README.md) erstellt, eine aus dem Editor exportierte
+Webseite und eine Seite, erstellt mit
 `node scripts/storyonly.js web/player.html STORY_FOLDER`, enthalten dann kein anderes
 Design. Das macht die Seite des Players etwa ein Viertel kleiner. Bei mehreren Sprachen
-muss jede Datei dasselbe Design sperren. Eine Seite, die Twine veröffentlicht, und eine in
-der Bibliothek enthalten alle Designs, zeigen aber nur das gesperrte.
+muss jede Datei dasselbe Design sperren. Eine Seite, die Twine veröffentlicht, und eine
+in der Bibliothek enthalten alle Designs, zeigen aber nur das gesperrte.
 
 <a id="a-style-sheet"></a>
 

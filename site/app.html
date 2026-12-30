@@ -69,7 +69,7 @@
 <p><button type="button" class="big" id="make" disabled>Make the app</button></p>
 <div class="said" id="made" role="status"></div>
 <div class="done" id="done" hidden>
-<div id="doneKey"><div id="keyNew"><h3>First, save the key file</h3><p>Keep it somewhere safe and private. If you lose it, you can't update this app: your readers would have to remove it and lose their place.</p></div><div id="keyAgain"><h3>Save the key file again</h3><p>It now has this version's title and file name. Keep it in place of the one before, once your readers have this app.</p></div><a class="btn" id="saveKey">Save the key file</a><!-- library --><div id="keep" hidden><p class="soft" id="keepWords"></p><div class="btns"><button type="button" id="keepUse">Keep it in my account</button></div><div class="said" id="keepSaid" role="status"></div></div><!-- /library --></div>
+<div id="doneKey"><div id="keyNew"><h3>First, save the key file</h3><p>Keep it somewhere safe and private. If you lose it, you can't update this app: your readers would have to remove it and lose their place.</p></div><!-- library --><div id="keyKept"><h3>Save the key file</h3><p>The key is in your account for the next update. Save the file now too, in case you ever lose your passkeys. This page doesn't offer it again: later, get it from <a href="../settings/">your settings</a>.</p></div><!-- /library --><div id="keyAgain"><h3>Save the key file again</h3><p>It now has this version's title and file name. Keep it in place of the one before, once your readers have this app.</p></div><a class="btn" id="saveKey">Save the key file</a><!-- library --><div id="keep" hidden><p class="soft" id="keepWords"></p><div class="btns"><button type="button" id="keepUse">Keep it in my account</button></div><div class="said" id="keepSaid" role="status"></div></div><!-- /library --></div>
 <div><h3 id="doneApp">Then save the app</h3><p id="size" class="soft"></p><p id="wait" class="soft">Save the key file first.</p><a class="btn" id="saveApp" role="link">Save the app</a></div>
 <!-- library --><div id="web"><h3>Also publish it to the web? <span class="soft">(optional)</span></h3>
 <p class="soft">You get a link to send. Whoever opens it can play the story right there, get this app, or download the story for their own player.</p>
@@ -211,13 +211,13 @@ $("make").addEventListener("click", async () => {
     }
     const files = []; for (const f of story) files.push({ name: f.name, data: await bytes(f.blob) });
     const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: first, skin, page: skin ? (p) => oneSkin(p, skin) : null });
-    if (turn !== now.turn || name !== $("name").value.trim() || icon !== now.icon || up !== update() || (up && key !== now.key)) throw new Error($t("Something was changed meanwhile. Make the app again."));
+    const same = () => { if (turn !== now.turn || name !== $("name").value.trim() || icon !== now.icon || up !== update() || (up && key !== now.key)) throw new Error($t("Something was changed meanwhile. Make the app again.")); }; same();
     const file = fileName(name) || "app";
     save($("saveApp"), r.apk, "application/vnd.android.package-archive", file + ".apk");
     const newKey = r.keyFile !== old; if (!up && newKey) now.made = { title, key: r.keyFile, saved: false };
     if (!up || newKey) save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt");
-    $("doneKey").hidden = up && !newKey; $("keyNew").hidden = up; $("keyAgain").hidden = !up; $("doneApp").textContent = up ? $t("Save the app") : $t("Then save the app"); lockApp(!up && !now.made.saved); if (window.keepFor) keepFor(r.keyFile, !up || newKey); $("size").textContent = $t("{file}, {size} MB", { file: file + ".apk", size: (r.apk.length / 1e6).toLocaleString(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
-    await shelve({ app: r.keyFile }); if (window.webFor) await webFor(r, title, told);
+    $("doneKey").hidden = up && !newKey; $("keyNew").hidden = up; $("keyAgain").hidden = !up; $("doneApp").textContent = up ? $t("Save the app") : $t("Then save the app"); lockApp(!up && !now.made.saved); $("saveKey").hidden = false;  $("size").textContent = $t("{file}, {size} MB", { file: file + ".apk", size: (r.apk.length / 1e6).toLocaleString(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
+    await shelve({ app: r.keyFile }); if (window.keepFor) { await keepFor(r.keyFile, up, !up || newKey); same(); } if (window.webFor) await webFor(r, title, told);
     say("made", ""); $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" });
   } catch (e) { say("made", e.message || String(e), [], true); }
   now.busy = false; ready();
@@ -234,15 +234,25 @@ fromEditor(setStory, async (rec) => {
 {
   const { AT } = account, busy = (yes) => { for (const id of ["keyPass", "keepUse"]) $(id).disabled = yes; };
   const press = (id, at, run) => $(id).addEventListener("click", async () => { busy(true); say(at, ""); try { if (await account.need()) await run(account.me); } catch (e) { say(at, e.message || String(e), [], true); } busy(false); });
-  let mine = ""; // the key file of the app just made
-  window.keepFor = (text, asks) => {
-    mine = text; $("keep").hidden = !asks || !passkey.can; say("keepSaid", ""); $("keepUse").hidden = false;
-    $("keepWords").textContent = update() ? $t("Or keep it in your account, in place of the one before.") : $t("Or keep it in your account: it is there for the next update, on all your devices. The library keeps it locked, and can't open it.");
+  let mine = "", old = false; // the key file of the app just made, and whether that was an update
+  // Logged in, the key goes into the account by itself. Its file is offered for a new app only; after that the settings give it
+  const held = () => {
+    const up = old; $("keyKept").hidden = $("doneKey").hidden = up; $("keyNew").hidden = $("keyAgain").hidden = true; $("saveKey").hidden = up; $("keep").hidden = true; $("doneApp").textContent = $t("Save the app");
+    if (!up && now.made && now.made.key === mine) now.made.saved = true; lockApp(false);
+  };
+  window.keepFor = async (text, up, asks) => {
+    mine = text; old = up; $("keyKept").hidden = true; $("keep").hidden = !asks || !passkey.can; say("keepSaid", ""); $("keepUse").hidden = false;
+    $("keepWords").textContent = up ? $t("Or keep it in your account, in place of the one before.") : $t("Or keep it in your account: it is there for the next update, on all your devices. The library keeps it locked, and can't open it.");
+    if (account.me && passkey.can) try {
+      await Promise.race([passkey.keep(AT, account.me, text), new Promise((_, no) => setTimeout(() => no(new Error($t("The key couldn't be kept in your account: the library doesn't answer."))), 12000))]); held(); // (the app isn't held up for longer)
+    } catch (e) {
+      say("keepSaid", e.message || String(e), [], true);
+      if (!asks) { for (const id of ["keyNew", "keyAgain", "saveKey"]) $(id).hidden = true; $("keepWords").textContent = ""; $("doneKey").hidden = $("keep").hidden = false; } // (its file is the one they have)
+    }
   };
   press("keepUse", "keepSaid", async (me) => {
     const text = mine; await passkey.keep(AT, me, text); if (text !== mine) return;
-    $("keepWords").textContent = ""; $("keepUse").hidden = true; say("keepSaid", $t("It is in your account. Save the file too, somewhere private: it helps if you ever lose your passkeys."));
-    if (!update() && now.made && now.made.key === text) now.made.saved = true; lockApp(false);
+    held(); if (old) { $("doneKey").hidden = $("keep").hidden = false; $("keepWords").textContent = ""; $("keepUse").hidden = true; say("keepSaid", $t("It is in your account.")); }
   });
   let apps = [];
   press("keyPass", "keySaid", async (me) => {
@@ -279,7 +289,7 @@ fromEditor(setStory, async (rec) => {
   }
   const list = async () => { say("webSaid", ""); $("retry").hidden = true; try { await mine(); } catch (e) { say("webSaid", e.message, [], true); $("retry").hidden = !account.me; } readyWeb(); };
   $("lend").addEventListener("click", async () => { await account.device(); await list(); });
-  $("risk").addEventListener("click", async () => { try { await library.call(AT, "author", account.me, { do: "alone" }); await list(); } catch (e) { say("webSaid", e.message, [], true); } });
+  $("risk").addEventListener("click", async () => { try { await account.risk(); await list(); } catch (e) { say("webSaid", e.message, [], true); } });
   account.on((me) => { if (!me) { web.listed = ""; web.mine = []; if (!$("webForm").hidden) { $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); } } readyWeb(); });
   window.webFor = async (made, title, told) => {
     const same = web.app && web.app.app.id === made.app.id;
@@ -298,10 +308,11 @@ fromEditor(setStory, async (rec) => {
     const { app, told } = web, { me } = account, id = $("which").value;
     web.busy = true; readyWeb(); say("webSaid", $t("Publishing …"));
     try {
+      if (!await account.go()) { web.busy = false; say("webSaid", ""); readyWeb(); return; }
       const said = { ...library.said($), author: me.name, langs: library.langsWith($("lang").value, library.langsOf(told.map((t) => t.file))) };
       const pic = await bytes(await cover(new Blob([now.icon], { type: "image/png" })));
       const r = await library.publish(AT, me, { ...said, id: id || undefined, zip: app.zip, app: app.app, cover: pic }), link = `${HOME}stories/${r.id}`;
-      web.out[app.app.id] = r.id; await shelve({ web: r.id, about: { about: said.about, genre: said.genre }, by: said.author, webTitle: shelved && shelved.title, webFile: shelved && shelved.file, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }); say("webSaid", ""); if (app !== web.app) return;
+      account.published(); web.out[app.app.id] = r.id; await shelve({ web: r.id, about: { about: said.about, genre: said.genre }, by: said.author, webTitle: shelved && shelved.title, webFile: shelved && shelved.file, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }); say("webSaid", ""); if (app !== web.app) return;
       $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("copy").textContent = $t("Copy the link");
       $("webMore").textContent = [!r.hidden && $t("Whoever opens it can play the story there, get the app, or download the story as a .zip."), library.found(r)].filter(Boolean).join(" ");
       $("webForm").hidden = true; $("webDone").hidden = false; $("webDone").scrollIntoView({ block: "nearest" });

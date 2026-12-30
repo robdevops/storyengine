@@ -59,7 +59,7 @@ lock skin: on
 mode: time
 ```
 
-사이트나 [`mobile/build.sh`](../../../mobile/README.md)로 만든 Android 앱과
+사이트나 [`mobile/build.sh`](../../../mobile/README.md)로 만든 Android 앱, 편집기에서 내보낸 웹 페이지,
 `node scripts/storyonly.js web/player.html STORY_FOLDER`로 만든 페이지에는 다른 스킨이 들어가지 않아요.
 그러면 플레이어 페이지가 4분의 1쯤 작아져요. 언어가 여러 개면 모든 파일에서 같은 스킨을 고정해야 해요.
 Twine에서 출판한 페이지와 이야기 서재의 페이지에는 모든 스킨이 들어 있지만 고정한 스킨만 나와요.

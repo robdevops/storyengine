@@ -361,6 +361,50 @@ func sitePage(t *testing.T, out, page, script string, got any, flags ...string) 
 const siteLogin = `const login = async (name) => { await account.ready; for (const d of document.querySelectorAll("dialog.acc")) d.close(); const real = library.call; library.call = async (...a) => { if (a[3].do !== "me") return real(...a); const x = await real(...a).catch(() => ({})); return { ...x, name, at: name.toLowerCase() }; }; await account.enter({ who: { by: name, spki: new Uint8Array(1) } }); if (library.call !== real) library.call = real; };
 `
 
+// TestSecondDeviceAsked checks that an author who goes on with one device is asked for a
+// second one again at each log in and each publish, and no more once there is one.
+func TestSecondDeviceAsked(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const got = []; let lone = true, safe = false, out = 0; localStorage.setItem("campfires-author", "1");
+  Object.assign(passkey, { can: true, call: () => {}, use: async () => ({ who: { by: "Alice", spki: new Uint8Array(1) } }) });
+  library.call = async (at, path, who, m) => { if (m.do === "alone") safe = true; return { name: "Alice", at: "alice", lone, safe: safe || !lone, passkeys: 1, stories: out ? [{ id: "gate", title: "The gate", genre: "drama", langs: "en", tags: "", about: "", author: "Alice", status: "live" }] : [] }; }; library.publish = async () => { out++; return { id: "gate" }; };
+  const box = () => document.querySelector("dialog.acc"), title = () => (box() ? box().querySelector("h2").textContent : "none"), idle = async (f) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited: " + f + got); await new Promise((r) => setTimeout(r, 25)); } };
+  const calm = async () => { await new Promise((r) => setTimeout(r, 150)); await idle(() => !now.busy || box()); }, skip = async () => { box().querySelector("button.words").click(); await idle(() => !box()); await calm(); }, off = () => $("publish").disabled;
+  const login = async () => { await account.ready; await calm(); if (!box()) $("enter").click(); await idle(box); if (title() === "Sign up") box().querySelector("button.words").click(); await idle(() => title() === "Log in"); box().querySelector("button.main").click(); await idle(() => account.me && title() !== "Log in"); if (lone) await idle(box); else await new Promise((r) => setTimeout(r, 600)); await calm(); }, publish = async () => { $("genre").value = "drama"; $("own").checked = $("rules").checked = true; ready(); $("publish").click(); await calm(); return title() + " n" + out; };
+  await login(); got.push(title(), !$("alone").hidden); await skip(); got.push(title(), $("alone").hidden, safe);
+  await setStory([{ file: new File([":: StoryTitle\nThe gate\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending The end: Done.]\n"], "gate_en.twee"), path: "gate_en.twee" }]);
+  $("genre").value = "drama"; $("own").checked = $("rules").checked = true; ready(); got.push(off(), await publish(), await publish());
+  box().querySelector("button.x").click(); await idle(() => !box()); await calm(); got.push("n" + out, off(), $("made").textContent, await publish()); await skip(); got.push("n" + out);
+  // the window for the other device, closed without one: nothing goes out
+  got.push(await publish()); box().querySelector("button.main").click(); await idle(() => title() === "Add another device"); box().querySelector("button.x").click(); await idle(() => !box()); await calm(); got.push("n" + out);
+  lone = false; got.push(await publish()); lone = true;
+  await account.out(); await login(); got.push(title()); box().querySelector("button.x").click(); await idle(() => !box()); got.push(account.me.name, $("alone").hidden, await publish()); await skip(); got.push("n" + out);
+  // the window is closed while the library still answers: they are logged in, and asked
+  { await account.out(); if (!box()) $("enter").click(); await idle(box); const real = library.call; library.call = async (...a) => { await new Promise((r) => setTimeout(r, 200)); return real(...a); }; box().querySelector("button.main").click(); box().querySelector("button.x").click(); await idle(() => account.me && box()); got.push(title()); library.call = real; await skip(); await new Promise((r) => setTimeout(r, 300)); got.push(title()); }
+  await account.out(); lone = false; await login(); got.push(title());
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "publish", script, &got)
+	const again = "Add a second device"
+	if want := []any{again, true, "none", true, true, false, "none n1", again + " n1", "n1", false, "", again + " n1", "n2", again + " n2", "n2", "none n3",
+		again, "Alice", true, again + " n3", "n4", again, "none", "none"}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+}
+
 // TestAddDevice signs an author up, takes their key to a second device by a
 // link and goes through the settings, with stand-ins for the library and for
 // the passkeys.
@@ -402,7 +446,9 @@ func TestAddDevice(t *testing.T) {
   const mill = await apkbuild.makeKey("Mill"), real = crypto.subtle.encrypt; await passkey.keep("", account.me, mill); kept.push(kept[0]); crypto.subtle.encrypt = function (how, k, data) { const more = new Uint8Array(data.length + 2500).fill(255); more.set(data); return real.call(this, how, k, more); };
   await passkey.keep("", account.me, await apkbuild.makeKey("Weir")); delete crypto.subtle.encrypt; out.push("fits " + kept.every((b) => b.length <= 1e4));
   // the keys as files: the author's and those of their apps
+  const wait = window.setTimeout; let over = null; window.setTimeout = (f, ms, ...a) => { if (ms === 3e5) over = f; return wait(f, ms, ...a); };
   $("showKeys").click(); await idle(() => document.querySelector("#fileList a")); const saved = [...document.querySelectorAll("#fileList .mine")]; out.push(saved.map((r) => r.querySelector("span").textContent + " " + r.querySelector("a").download).join(" | "), "same " + (await (await fetch(saved[0].querySelector("a").href)).text() === text));
+  over(); window.setTimeout = wait; out.push("over " + $("fileList").children.length + " " + $("showKeys").hidden);
   // the name, the links and the donations
   await done(); $("newName").value = "Bob"; library.setGifts($, JSON.stringify([{ label: "Mine", to: "https://bob.test/" }]), "links"); $("support").value = "https://pay.test/a"; $("profile").requestSubmit(); await idle(() => $("profileSaid").textContent === "Saved."); out.push([account.me.name, account.me.at, more.links, more.support, document.getElementById("account").textContent].join(" "));
   // the link once more, and one that is cut short
@@ -419,7 +465,7 @@ func TestAddDevice(t *testing.T) {
 	want := []string{"nameless 1 ", "Type a name first.", "one 1 Alice true false Alice", "risk true false", "link true", "Your other device isn't added yet. Make its passkey there first, then press this again.",
 		"asks  1 This is the account of Alice.", "two 2 true true This device opens the account of Alice from now on.", "hash ", "told false", "again true",
 		"NAME, added 1 Jan 2026 | NAME, added 2 Jan 2026. You are logged in with it.", "NAME, added 2 Jan 2026. You are logged in with it.", "last true", "fits true",
-		"Your publishing key alice-campfires-key.txt | The key of the app Mill mill-key.txt | The key of the app Mill mill-key.txt", "same true",
+		"Your publishing key alice-campfires-key.txt | The key of the app Mill mill-key.txt | The key of the app Mill mill-key.txt", "same true", "over 0 false",
 		`Bob bob [{"label":"Mine","to":"https://bob.test/"}] [{"label":"","to":"https://pay.test/a"}] B`,
 		"gone", "short true This link was used already, or it is older than 10 minutes. Make a new one on your other device.", "left over true"}
 	if got.Error != "" || !reflect.DeepEqual(got.Out, want) {
@@ -822,20 +868,30 @@ func TestAppKeyKept(t *testing.T) {
 		Out   []string
 	}
 	sitePage(t, out, "app", siteLogin+`
-  const out = [], boxes = []; let used = 0;
+  const out = [], boxes = []; let used = 0, full = false;
   library.call = async () => ({ name: "Alice", at: "alice", stories: [] }); const need = account.need; account.need = async () => { if (!account.me) { used++; await login("Alice"); } return need(); };
-  Object.assign(passkey, { can: true, keep: async (at, a, text) => { if (a.by !== "Alice") throw new Error("another author"); boxes.unshift(text); }, apps: async () => [...boxes] });
+  Object.assign(passkey, { can: true, keep: async (at, a, text) => { if (a.by !== "Alice") throw new Error("another author"); if (full) throw new Error("full"); boxes.unshift(text); }, apps: async () => [...boxes] });
   const put = (title, file) => setStory([{ file: new File([":: StoryTitle\n" + title + "\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending The end: Done.]\n"], file), path: file }]);
   const idle = async (f) => { for (let n = 0; n < 200; n++) { if (f()) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error("waited: " + f); };
-  const make = async () => { $("make").click(); await idle(() => !now.busy && !$("make").disabled); if (!$("made").hidden && $("made").textContent) throw new Error($("made").textContent); }, free = () => $("saveApp").href.startsWith("blob:");
-  await put("The gate", "gate_en.twee"); await make(); out.push("held " + !free()); $("keepUse").click(); await idle(() => !$("keepUse").disabled); out.push("free " + free());
-  await put("The lamp", "lamp_en.twee"); await make(); $("keepUse").click(); await idle(() => !$("keepUse").disabled); out.push("kept " + boxes.length + ", logged in " + used);
+  const make = async () => { $("make").click(); await idle(() => !now.busy && !$("make").disabled); if (!$("made").hidden && $("made").textContent) throw new Error($("made").textContent); }, free = () => $("saveApp").href.startsWith("blob:"), offers = () => ["saveKey", "keyNew", "keyKept", "keyAgain", "keepUse"].filter((id) => $(id).offsetParent !== null).join();
+  await put("The gate", "gate_en.twee"); await make(); out.push("held " + !free()); $("keepUse").click(); await idle(() => !$("keepUse").disabled); out.push("free " + free() + ", offers " + offers());
+  await put("The lamp", "lamp_en.twee"); await make(); out.push("kept " + boxes.length + ", logged in " + used + ", free " + free() + ", offers " + offers());
   await put("The gate", "gate_en.twee"); document.querySelector("[name=way][value=update]").click(); $("keyPass").click(); await idle(() => !$("keyPass").disabled);
   out.push([...$("keyWhich").options].map((o) => o.text) + ": " + $("keyWhich").selectedOptions[0].text + " " + (now.key === boxes[1])); await make(); out.push("asks " + !$("doneKey").hidden);
   const was = now.key; await put("The bell", "bell_en.twee"); $("keyPass").click(); await idle(() => !$("keyPass").disabled); out.push($("keyWhich").selectedOptions[0].text + " " + (now.key === was) + " " + !$("keyWhichRow").hidden);
+  // an update whose key file changes: the account has it, and its file is offered only if the account can't take it
+  $("keyWhich").value = 1; $("keyWhich").dispatchEvent(new Event("change")); let n = boxes.length; await make(); out.push("up " + (boxes.length - n) + " " + apkbuild.readKey(boxes[0]).story.title + " " + free() + ", offers " + offers());
+  full = true; await put("The horn", "horn_en.twee"); await make(); out.push("full " + free() + ", offers " + offers() + " " + $("keepSaid").textContent);
+  full = false; $("keepUse").click(); await idle(() => !$("keepUse").disabled); out.push("then " + offers() + " " + $("keepSaid").textContent);
+  // the same when the key file is as it was: that it isn't in the account is said; and what is changed while it is sent counts
+  full = true; now.key = boxes[0]; changed(); await make(); out.push("quiet " + free() + ", offers " + offers() + " " + $("keepSaid").textContent);
+  full = false; { const real = passkey.keep; passkey.keep = async (...a) => { $("name").value = "Else"; changed(); return real(...a); }; $("make").click(); await idle(() => !now.busy); out.push($("done").hidden + " " + $("made").textContent); passkey.keep = real; }
+  full = true; document.querySelector("[name=way][value=new]").click(); await put("The drum", "drum_en.twee"); await make(); out.push("new " + free() + ", offers " + offers());
+  document.querySelector("[name=way][value=update]").click();
   boxes.length = 0; $("keyPass").click(); await idle(() => !$("keyPass").disabled); out.push($("keySaid").textContent);
   return { out };`, &got)
-	want := []string{"held true", "free true", "kept 2, logged in 1", "The lamp,The gate: The gate true", "asks false", "Choose the app true true", "No app's key is kept in your account. Choose the key file."}
+	want := []string{"held true", "free true, offers saveKey,keyKept", "kept 2, logged in 1, free true, offers saveKey,keyKept", "The lamp,The gate: The gate true", "asks false", "Choose the app true true",
+		"up 1 The bell true, offers ", "full true, offers saveKey,keyAgain,keepUse full", "then  It is in your account.", "quiet true, offers keepUse full", "true Something was changed meanwhile. Make the app again.", "new false, offers saveKey,keyNew,keepUse", "No app's key is kept in your account. Choose the key file."}
 	if got.Error != "" || !reflect.DeepEqual(got.Out, want) {
 		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Out, want)
 	}

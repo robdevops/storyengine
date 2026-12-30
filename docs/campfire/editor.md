@@ -16,6 +16,11 @@ memos, locations, sounds, music and waits, with the variables it sets (a bookmar
 or uses (a fork) and who speaks. Rest the pointer on one to read what it is. A click on
 the empty map puts every open passage in the bar below it.
 
+In a long story, the two arrows with a circle in the top bar step along its main line:
+to the next or the previous passage that every route to the furthest point goes through,
+and where two or more ways meet. They go on from the passage selected, or else from the
+middle of the map.
+
 Each new passage takes the next colour of the palette. *Colour* gives it another.
 Endings are always black, and black is only for them.
 

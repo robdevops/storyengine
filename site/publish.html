@@ -178,7 +178,7 @@ function appNote() {
 }
 $("enter").addEventListener("click", () => account.need()); $("sameGo").addEventListener("click", () => { const s = now.mine.find((x) => x.title === $("title").value.trim()); if (s) { now.auto = now.known.title; become(s); } $("top").scrollIntoView({ block: "nearest" }); });
 $("lend").addEventListener("click", async () => { await account.device(); await listed(); });
-$("risk").addEventListener("click", async () => { try { await library.call(AT, "author", account.me, { do: "alone" }); await listed(); } catch (e) { say("accountSaid", e.message, [], true); } });
+$("risk").addEventListener("click", async () => { try { await account.risk(); } catch (e) { say("accountSaid", e.message, [], true); } });
 addEventListener("focus", () => { if (account.me && now.safe !== true && !now.busy && !document.querySelector("dialog[open]")) listed(); }); // (it was perhaps added in the settings)
 
 library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($); library.giftHelp($);
@@ -194,9 +194,10 @@ $("publish").addEventListener("click", async () => {
   const id = now.update ? now.update.id : "", { me } = account, said = { ...library.said($), author: me.name };
   now.busy = true; changed(); say("made", $t("Publishing …"));
   try {
+    if (!await account.go()) { now.busy = false; say("made", ""); ready(); return; }
     const files = []; for (const f of now.story) files.push({ name: f.name, data: await bytes(f.blob) });
     const r = await library.publish(AT, me, { ...said, langs: library.langsWith($("lang").value, library.langsOf(now.told.map((t) => t.file))), files, id: id || undefined, cover: picture.data }), link = `${HOME}stories/${r.id}`;
-    say("made", ""); $("doneTitle").textContent = id ? $t("The update is out") : $t("Your story is out"); $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("doneMine").href = account.pageOf(me.at);
+    account.published(); say("made", ""); $("doneTitle").textContent = id ? $t("The update is out") : $t("Your story is out"); $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("doneMine").href = account.pageOf(me.at);
     $("doneSaid").textContent = [!r.hidden && $t("Whoever opens the link can play it there or download it as a .zip."), library.found(r)].filter(Boolean).join(" ");
     await shelve({ web: r.id, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.length ? JSON.stringify(said.support) : null }, by: said.author, webTitle: shelved && shelved.title, webFile: shelved && shelved.file, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() });
     typed.clear(); if (!asked()) now.auto = now.known.title; await mine(r.id).catch(() => {}); // (so that the next press updates this story)
@@ -208,7 +209,7 @@ copies($("copy"), $("link"));
 let was, first = true;
 const start = fromEditor(setStory, async (rec) => { now.known = { ...now.known, ...Object.fromEntries(Object.entries(rec.about || {}).filter(([, v]) => v)) }; if (account.me && now.mine.length) become(now.mine.find((x) => x.id === rec.web)); else fillKnown(); ready(); }).catch((e) => say("story", e.message || String(e), [], true));
 account.on((me) => {
-  const by = me ? me.by : ""; if (by === was) return; was = by; now.mine = []; now.update = null; now.safe = null; now.auto = ""; say("accountSaid", me ? "" : account.why, [], true); $("retry").hidden = true; ready(); if (me) start.then(listed); else if (first) account.need(); first = false;
+  const by = me ? me.by : ""; if (by === was) { if (me && now.safe === false) listed(); return; } was = by; now.mine = []; now.update = null; now.safe = null; now.auto = ""; say("accountSaid", me ? "" : account.why, [], true); $("retry").hidden = true; ready(); if (me) start.then(listed); else if (first) account.need(); first = false;
 });
 addEventListener("hashchange", () => { if (/^#(story|update)=/.test(location.hash)) location.reload(); });
 $("rules").closest("label").querySelector("a").addEventListener("click", (e) => { e.preventDefault(); $("what").scrollIntoView({ behavior: "smooth" }); }); ready(); // (the address keeps the story it is for)

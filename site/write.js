@@ -122,7 +122,7 @@ function remake(p) { for (const l of links(p.text)) if (!named(l.to)) { add(l.to
 // the link that a place in the words is in, and where its target begins
 function linkAt(t, at) { for (const m of t.matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g)) if (at >= m.index && at <= m.index + m[0].length) return { at: m.index, end: m.index + m[0].length, say: m[1], to: (m[2] || m[1]).trim(), target: m.index + 2 + (m[2] ? m[1].length + 1 : 0) }; return null; }
 // asks where a passage leads. l: a link in it that is to lead elsewhere, else one is added
-function join(a, l = null) { joining = a.id; chosen = l; aim(false); $("join").hidden = false; $("joinSay").textContent = l ? $t("\"{choice}\" leads to", { choice: l.say.trim() }) : $t("Join \"{title}\" to", { title: a.title }); $("joinTo").value = l && named(l.to) ? l.to : ""; place(); $("joinTo").focus(); $("joinTo").select(); }
+function join(a, l = null) { joining = a.id; chosen = l; aim(false); $("join").hidden = false; $("joinSay").textContent = l ? $t("\"{choice}\" leads to", { choice: l.say.trim() }) : $t("Join \"{title}\" to", { title: a.title }); $("joinGo").hidden = !(l && named(l.to)); $("joinTo").value = l && named(l.to) ? l.to : ""; place(); $("joinTo").focus(); $("joinTo").select(); }
 function aim(on) { aiming = on; $("map").classList.toggle("pick", !!joining); $("map").classList.toggle("aim", on); $("joinRow").hidden = $("joinTip").hidden = on; if (on) $("joinSay").textContent = $t("Click the passage it leads to"); }
 function joined(b) {
   const a = by(joining), l = chosen; joining = 0; chosen = null; aim(false); $("join").hidden = true; let at = -1;
@@ -132,6 +132,8 @@ function joined(b) {
   else if (a && l) at = l.end; if (a) remake(a); draw(); replay(); if (at >= 0 && win(a.id)) setTimeout(() => { const w = win(a.id); if (w) { w.text.focus(); w.text.setSelectionRange(at, at); } }, 30); // (after the click that picked it)
 }
 $("aim").onclick = () => aim(true);
+// the passage the choice leads to now, whatever is typed; the choice stays as it is, and its words don't take the focus back
+$("joinGo").onclick = () => { const to = chosen && named(chosen.to); chosen = null; joined(null); if (to) openIt(to.id); };
 function tidy() {
   step(); const at = new Map([[start, 0]]), q = [by(start)]; while (q.length) { const p = q.shift(); for (const l of links(p.text)) { const t = named(l.to); if (t && !at.has(t.id)) { at.set(t.id, at.get(p.id) + 1); q.push(t); } } }
   const deep = Math.max(...at.values()), rows = []; for (const p of P) (rows[at.get(p.id) ?? deep + 1] ??= []).push(p);
@@ -597,15 +599,25 @@ const exporting = (kind) => tried(async () => {
   if (kind === "zip") { rec.file = file; rec.out = Date.now(); rec.dirty = 0; } rec.sum = ""; if (stored || kind === "zip") { await save(); if (!stored && !readOnly) await touched().then(() => { rec.dirty = 0; rec.sum = ""; return save(); }); } warned();
 });
 // one web page with the player, the story and its files in it (page.html, made by scripts/site.js)
-async function asPage(zip, title) {
+const lockedLook = async (list) => (await player).lockedLook(await Promise.all(list.filter((f) => /\.(?:twee|json)$/i.test(f.name)).map(async (f) => ({ name: f.name, text: await f.blob.text() }))));
+// the player in page, with no skin but look, the one the story locks. When that can't be done here, the page stays as it is
+async function oneLook(page, look) {
+  try {
+    const all = /(id="packed" data-top=")\d+(">)([^<]+)/.exec(page), through = (data, x) => new Response(new Blob([data]).stream().pipeThrough(x)), body = "\n<body>\n";
+    const s = oneSkin(await through(Uint8Array.from(atob(all[3]), (c) => c.charCodeAt(0)), new DecompressionStream("deflate-raw")).text(), look), at = s.indexOf(body); if (at < 0) throw new Error("the player has no body");
+    const zip = new Uint8Array(await through(s, new CompressionStream("deflate-raw")).arrayBuffer()); let text = ""; for (let n = 0; n < zip.length; n += 8192) text += String.fromCharCode(...zip.subarray(n, n + 8192));
+    return page.replace(all[0], () => all[1] + new TextEncoder().encode(s.slice(0, at + body.length)).length + all[2] + btoa(text));
+  } catch (e) { console.error(e); return page; }
+}
+async function asPage(zip, title, look) {
   const r = await fetch(HOME + "write/page.html", { cache: "no-cache" }); if (!r.ok) throw new Error($t("The player couldn't be fetched. Check your connection, then export once more."));
-  const [top, rest] = (await r.text()).replace("{{ID}}", () => esc(D.data.ifid)).replace("{{OLD}}", () => esc($t("This story can't be shown here. Open the page in an up-to-date browser, or get the file again."))).split("{{STORY}}").map((x) => x.replaceAll("{{TITLE}}", () => esc(title))), parts = [], step = 3 << 20; // (in parts: one text of it all could be too long for the browser)
+  const got = await r.text(), [top, rest] = (look ? await oneLook(got, look) : got).replace("{{ID}}", () => esc(D.data.ifid)).replace("{{OLD}}", () => esc($t("This story can't be shown here. Open the page in an up-to-date browser, or get the file again."))).split("{{STORY}}").map((x) => x.replaceAll("{{TITLE}}", () => esc(title))), parts = [], step = 3 << 20; // (in parts: one text of it all could be too long for the browser)
   for (let at = 0; at < zip.size; at += step) parts.push(await new Promise((done, bad) => { const f = new FileReader(); f.onload = () => done(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = () => bad(f.error); f.readAsDataURL(zip.slice(at, at + step)); }));
   return new Blob([top, ...parts, rest], { type: "text/html" });
 }
-const pageSize = () => 4.8e5 + weight() * 4 / 3; // (the player, and the files as text)
+const pageSize = () => (low(setting("lock skin")) === "on" ? 3e5 : 4.1e5) + weight() * 4 / 3; // (the player, with one skin or all, and the files as text)
 const exportPage = () => {
-  const go = () => tried(async () => { const text = whole(), file = rec.out || rec.web ? rec.file : naming(), folder = await shelf.folder({ ...rec, text, file, others: othersOf(file) }, media); await saveAs("page", plainName(D.title) + ".html", async () => asPage(await packed(folder), D.title)); });
+  const go = () => tried(async () => { const text = whole(), file = rec.out || rec.web ? rec.file : naming(), folder = await shelf.folder({ ...rec, text, file, others: othersOf(file) }, media); await saveAs("page", plainName(D.title) + ".html", async () => asPage(await packed(folder), D.title, await lockedLook(folder))); });
   if (pageSize() > 3e8) toast($t("Its pictures, sounds and videos are too much for one page. Publish the story, or export the project.")); else if (pageSize() > 2e7) sure($t("Export a page of about {size}?", { size: big(pageSize()) }), $t("It has to load as a whole before the story starts, and a phone can run out of memory. A published story fetches each video when it is needed."), go, $t("Export")); else go();
 };
 async function bring(file) { if (/\.(?:json|json\.txt)$/i.test(file.name)) { await addJots([file]); return; } file = await shelf.inside(file) || file; if (/\.zip$/i.test(file.name)) { const [r, m] = await takeZip(file); await load(r, m, true); } else if (/\.(?:twee|tw)$/i.test(file.name)) await load(record(await file.text(), file.name.replace(/\.tw$/i, ".twee")), new Map(), true); else throw new Error($t("The editor opens projects (.zip), Twee files, and the apps (.apk) and web pages (.html) made with it.")); rec.dirty = 0; rec.text = ""; await save(); rec.dirty = 0; rec.sum = ""; await save(); }
@@ -686,6 +698,29 @@ function search() {
   go(); $("look").select();
 }
 $("bFind").onclick = search;
+/* Where the routes meet: the passages that every way from the start to the furthest passage goes through and that more than one
+   way leads into, with the start and the furthest one. over(n): the passages that every way to n goes through, n first; nothing when no choices lead there. */
+function meets() {
+  const to = (n) => [...new Set(links(by(n).text).map((l) => named(l.to)?.id))].filter((x) => x && x !== n), out = new Map([[start, to(start)]]), into = new Map([[start, []]]), done = [], path = [[start, 0]];
+  while (path.length) { const at = path.at(-1), x = out.get(at[0])[at[1]++]; if (!x) { done.push(at[0]); path.pop(); continue; } if (out.has(x)) into.get(x).push(at[0]); else { out.set(x, to(x)); into.set(x, [at[0]]); path.push([x, 0]); } }
+  // (Cooper, Harvey and Kennedy's way to find each passage's last one that can't be gone round)
+  const order = done.reverse(), place = new Map(order.map((n, i) => [n, i])), last = new Map([[start, start]]); let more = true;
+  while (more) { more = false; for (const n of order.slice(1)) { let d = 0; for (let q of into.get(n)) if (last.has(q)) { if (d) while (d !== q) { while (place.get(q) > place.get(d)) q = last.get(q); while (place.get(d) > place.get(q)) d = last.get(d); } d = q; } if (last.get(n) !== d) { last.set(n, d); more = true; } } }
+  const over = (n) => { if (!last.has(n)) return []; const l = [n]; while (l.at(-1) !== start) l.push(last.get(l.at(-1))); return l; };
+  const near = new Set([start]); for (const n of near) for (const x of out.get(n)) near.add(x); // (nearest first, so the last one is the furthest)
+  const far = [...near].at(-1); return { over, stops: over(far).reverse().filter((n) => n === start || n === far || into.get(n).filter((q) => !over(q).includes(n)).length > 1) };
+}
+// to the one before or after the passage selected, or after the one nearest to the view's centre
+function hop(step) {
+  tab(false);
+  const M = $("map").getBoundingClientRect(), { over, stops } = meets(), nearest = (l, x, y) => l.map((p) => [p, Math.hypot(box(p).cx - x, box(p).cy - y)]).sort((a, b) => a[1] - b[1])[0][0];
+  const here = by(sel.size === 1 ? [...sel][0] : open) || nearest(P, (M.width / 2 - view.x) / view.z, (M.height / 2 - view.y) / view.z), had = over(here.id).find((n) => stops.includes(n)), at = stops.indexOf(had);
+  const to = !had ? nearest(stops.map(by), box(here).cx, box(here).cy) : by(stops[step > 0 ? at + 1 : had === here.id ? at - 1 : at]);
+  if (!to) { toast(step > 0 ? $t("The story goes no further.") : $t("This is where the story starts.")); return; }
+  const small = M.width < 700, shut = small && wins.length && !aiming; if (small) $("side").hidden = true; // (on a phone a window hides the map, so the passage opens in it)
+  view.x = (small ? M.width / 2 : gap()) - box(to).cx * view.z; view.y = M.height / 2 - box(to).cy * view.z; if (shut) { openIt(to.id); return; } sel = new Set([to.id]); draw();
+}
+$("bPrev").onclick = () => hop(-1); $("bNext").onclick = () => hop(1);
 /* the theme: settings of the story's own (docs/campfire/looks.md, "A skin"), and its style sheet */
 const setting = (k) => new RegExp(`^${k}[ \\t]*:[ \\t]*(.*)$`, "im").exec(passageOf("StorySettings")?.text || "")?.[1].trim() || "";
 function setTo(k, v) { const t = passageOf("StorySettings")?.text || "", r = new RegExp(`^${k}[ \\t]*:.*$`, "im"), l = `${k}: ${v}`; putRest("StorySettings", v === "" ? t.replace(new RegExp(`^${k}[ \\t]*:.*(?:\\n|$)`, "gim"), "") : r.test(t) ? t.replace(r, () => l) : (t.trim() ? t.trimEnd() + "\n" : "") + l); }

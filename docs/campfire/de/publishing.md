@@ -52,9 +52,10 @@ nicht gelisteten Geschichten und die Knöpfe zum Bearbeiten, Aktualisieren und L
 Dein Konto lässt sich nur mit seinen Passkeys öffnen. Ein Passkey funktioniert auf allen
 Geräten, die ihn teilen (etwa über iCloud oder dein Google-Konto). Bevor du zum ersten
 Mal veröffentlichst, verlangt die Seite zwei Passkeys oder einen, der so geteilt wird,
-damit dich ein verlorenes Gerät nicht aussperrt. Auf eigenes Risiko geht es auch ohne.
-Verlierst du alle, bleiben deine Geschichten online, lassen sich aber weder ändern noch
-löschen. Füg also jedes Gerät hinzu, das du hast.
+damit dich ein verlorenes Gerät nicht aussperrt. Auf eigenes Risiko geht es auch ohne,
+aber die Seite fragt bei jeder Anmeldung und jeder Veröffentlichung wieder. Verlierst du
+alle, bleiben deine Geschichten online, lassen sich aber weder ändern noch löschen. Füg
+also jedes Gerät hinzu, das du hast.
 
 Dein anderes Gerät teilt deine Passkeys nicht, etwa ein iPad und ein Android-Handy?
 Klick auf dem ersten in den Einstellungen auf *Weiteres Gerät hinzufügen*: Es erscheinen
@@ -142,11 +143,14 @@ kommt die App zu ihrem Link dazu. Erstell danach jedes Update auf der App-Seite:
 von der Seite „Veröffentlichen“ enthält keine App, und unter dem Link fehlt sie danach.
 
 Zu einer neuen App bekommst du eine Schlüsseldatei. Bewahre sie an einem sicheren,
-privaten Ort auf: Für ein Update fragt die App-Seite danach, und es gibt keine andere
-Kopie. Oder klick auf *In meinem Konto aufbewahren*: Dann ist er beim nächsten Update
-da, auf allen deinen Geräten, für bis zu 100 Apps. Speichere die Datei trotzdem, falls
-du deine Passkeys je verlierst. Behalte auch das Symbol, und ändere weder den Titel noch
-den Dateinamen der Geschichte, sonst beginnen nach einem Update alle wieder von vorn.
+privaten Ort auf: Jedes Update braucht den Schlüssel. Bist du angemeldet, kommt er auch
+von selbst in dein Konto und ist beim nächsten Update auf allen deinen Geräten da, für
+bis zu 100 Apps. Die Datei bietet die App-Seite dann nur einmal an, wenn die App neu
+ist. Speichere sie, falls du deine Passkeys je verlierst. Später bekommst du sie in den
+Einstellungen unter *Meine Schlüssel speichern*. Ohne Anmeldung ist die Datei die
+einzige Kopie, bis du auf *In meinem Konto aufbewahren* klickst. Behalte auch das
+Symbol, und ändere weder den Titel noch den Dateinamen der Geschichte, sonst beginnen
+nach einem Update alle wieder von vorn.
 
 Wie du die App stattdessen aus dem Code baust, steht unter
 [campfire engine für Android](../../../mobile/README.md).

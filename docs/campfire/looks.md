@@ -63,12 +63,13 @@ mode: time
 ```
 
 An Android app of that story, made on the site or with
-[`mobile/build.sh`](../../mobile/README.md), and a page made with
+[`mobile/build.sh`](../../mobile/README.md), a web page exported from
+the editor, and a page made with
 `node scripts/storyonly.js web/player.html STORY_FOLDER` then hold no
 other skin, which takes about a quarter off the player's page. With
 several languages, each file must lock the same skin. A page Twine
-publishes and one in the stories library keep all skins in them, but show
-only the locked one.
+publishes and one in the stories library keep all skins in them, but
+show only the locked one.
 
 ## A style sheet
 

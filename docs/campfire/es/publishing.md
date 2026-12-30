@@ -50,9 +50,10 @@ historias no listadas y los botones para editar, actualizar o eliminar cada una.
 Una cuenta solo se abre con sus llaves de acceso. Una llave de acceso funciona en todos
 los dispositivos que la comparten (por iCloud o tu cuenta de Google). Antes de publicar
 por primera vez, la página pide dos llaves de acceso, o una que se comparta así, para
-que perder un dispositivo no te deje fuera. Si aceptas el riesgo, puedes seguir sin eso.
-Si las pierdes todas, tus historias siguen en línea, pero ya no podrás cambiarlas ni
-quitarlas. Así que agrega todos tus dispositivos.
+que perder un dispositivo no te deje fuera. Si aceptas el riesgo, puedes seguir sin eso,
+pero el sitio volverá a preguntarte cada vez que inicies sesión o publiques. Si las
+pierdes todas, tus historias siguen en línea, pero ya no podrás cambiarlas ni quitarlas.
+Así que agrega todos tus dispositivos.
 
 ¿Tu otro dispositivo no comparte tus llaves de acceso, como un iPad y un teléfono
 Android? Presiona *Agregar otro dispositivo* en la configuración del primero: aparecen
@@ -137,12 +138,15 @@ pueden leer la historia u obtener esta app. ¿Ya publicaste la historia? Elígel
 la app se suma a su enlace. Después, haz cada actualización en el creador de apps: las
 que se hacen desde la página para publicar no llevan app, y el enlace deja de ofrecerla.
 
-Con una app nueva recibes un archivo de clave. Guárdalo bien y en privado: el creador lo
-pide para hacer una actualización, y no hay otra copia. O presiona *Guardarla en mi
-cuenta*: ahí estará para la próxima actualización, en todos tus dispositivos, con lugar
-para las claves de hasta 100 apps. Guarda también el archivo, por si pierdes tus llaves
-de acceso. Conserva además el ícono, y no cambies el título de la historia ni el nombre
-del archivo, o los lectores empezarán de nuevo después de una actualización.
+Con una app nueva recibes un archivo de clave. Guárdalo bien y en privado: toda
+actualización necesita la clave. Si iniciaste sesión, la clave también se guarda sola en
+tu cuenta, lista para la próxima actualización en todos tus dispositivos, con lugar para
+las claves de hasta 100 apps. En ese caso, el creador ofrece el archivo una sola vez,
+cuando la app es nueva: guárdalo por si pierdes tus llaves de acceso. Después lo
+encuentras en la configuración, en *Guardar mis claves*. Sin iniciar sesión, el archivo
+es la única copia hasta que presiones *Guardarla en mi cuenta*. Conserva además el
+ícono, y no cambies el título de la historia ni el nombre del archivo, o los lectores
+empezarán de nuevo después de una actualización.
 
 Para compilar la app desde el código, consulta [campfire engine para
 Android](../../../mobile/README.md).

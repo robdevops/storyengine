@@ -65,12 +65,13 @@ mode: time
 ```
 
 Una app de Android de esa historia, hecha en el sitio o con
-[`mobile/build.sh`](../../../mobile/README.md), y una página hecha con `node
-scripts/storyonly.js web/player.html CARPETA_DE_LA_HISTORIA` no contienen entonces ningún
-otro tema, lo que reduce la página del reproductor en cerca de una cuarta parte. Si hay
-varios idiomas, cada archivo debe bloquear el mismo tema. Una página publicada con Twine y
-una de la biblioteca de historias conservan todos los temas, pero solo muestran el
-bloqueado.
+[`mobile/build.sh`](../../../mobile/README.md), una página web exportada desde el editor
+y una página hecha con
+`node scripts/storyonly.js web/player.html CARPETA_DE_LA_HISTORIA` no contienen entonces
+ningún otro tema, lo que reduce la página del reproductor en cerca de una cuarta parte.
+Si hay varios idiomas, cada archivo debe bloquear el mismo tema. Una página publicada
+con Twine y una de la biblioteca de historias conservan todos los temas, pero solo
+muestran el bloqueado.
 
 <a id="a-style-sheet"></a>
 

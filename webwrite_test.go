@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -328,7 +329,7 @@ func TestExportedPageOpens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b) > 480000 {
+	if len(b) > 420000 {
 		t.Errorf("the page is %d bytes without a story: put its size in pageSize in site/write.js too", len(b))
 	}
 	story := base64.StdEncoding.EncodeToString(zip)
@@ -353,6 +354,127 @@ func TestExportedPageOpens(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%q\n got %v\nwant %v", before, got, want)
 		}
+	}
+}
+
+// TestWriteOpenTarget double clicks where a choice leads: the box that asks for
+// another passage also opens the one it leads to now, and changes nothing. It
+// offers that only when there is one.
+func TestWriteOpenTarget(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const nap = (n) => new Promise((r) => setTimeout(r, n)), got = [], go = $("joinGo"); while (!run.at) await nap(20);
+  await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\n[[Go in|Hall]]\n[[Again|Gate]]\n\n:: Hall\nAlice: Dark.\n\n:: Lamp\nAlice: Lit.\n"], "gate_en.twee"));
+  const gate = named("Gate"), had = whole(), ask = (to) => { shutAll(); openIt(gate.id); const t = win(gate.id).text; t.focus(); const at = t.value.indexOf(to) + 1; t.setSelectionRange(at, at); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); return !$("join").hidden; };
+  got.push(ask("Hall]]"), go.offsetWidth > 0, go.getAttribute("aria-label"), !!go.querySelector("path")); $("joinTo").value = "Lamp"; go.click(); await nap(80);
+  got.push($("join").hidden, !!joining, !!win(named("Hall").id), open === named("Hall").id, document.activeElement === win(gate.id)?.text, whole() === had);
+  got.push(ask("Gate]]")); go.click(); await nap(80); got.push(open === gate.id, wins.length, whole() === had);
+  join(gate); got.push(go.offsetWidth > 0); joined();
+  ask("Hall]]"); $("joinTo").value = "Lamp"; $("joinTo").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); got.push(gate.text.includes("[[Go in|Lamp]]"));
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "write", script, &got)
+	if want := []any{true, true, "Open target", true, true, false, true, true, false, true, true, true, 1.0, true, false, true}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+}
+
+// TestWriteHops steps through a story by the points where all its routes meet:
+// from the start, past the branches, a dead end and a way back, to the furthest
+// passage and back again.
+func TestWriteHops(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  while (!run.at) await new Promise((r) => setTimeout(r, 20));
+  const at = { Gate: ["Left", "Right"], Left: ["Hall"], Right: ["Hall", "Pit"], Pit: [], Hall: ["Stairs"], Stairs: ["Attic", "Cellar", "Hall"], Attic: ["Roof"], Cellar: ["Coal"], Coal: ["Roof"], Roof: ["Sky"], Sky: [], Lost: ["Sky"] };
+  const text = Object.entries(at).map(([n, to], i) => ":: " + n + " {\"position\":\"" + i * 300 + ",0\"}\n" + (i ? "" : "[chat Alice]\n") + "Alice: Here.\n// [[Sky]]\n" + to.map((x) => "[[" + x + "]]\n").join("")).join("\n");
+  await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n" + text], "gate_en.twee"));
+  const now = () => [...sel].map((n) => by(n).title).join(), go = (id, n) => { const l = []; for (let i = 0; i < n; i++) { $(id).click(); l.push(now()); } return l.join(); }, from = (n) => { sel = new Set([named(n).id]); draw(); }, got = [meets().stops.map((n) => by(n).title).join()], had = whole();
+  from("Gate"); got.push(go("bNext", 3), $("toast").hidden); $("bNext").click(); got.push(now(), $("toast").textContent, go("bPrev", 4), $("toast").textContent);
+  for (const n of ["Pit", "Stairs", "Coal"]) { from(n); const a = go("bNext", 1); from(n); got.push(n + " " + a + " " + go("bPrev", 1)); }
+  from("Lost"); got.push(go("bPrev", 1));
+  // with nothing selected it goes on from what is in the middle, and puts the next one there
+  shutAll(); const mid = () => { const M = map.getBoundingClientRect(), b = box(named(now())); return at_(view.x + b.cx * view.z, gap()) && at_(view.y + b.cy * view.z, M.height / 2); }, at_ = (x, y) => Math.abs(x - y) < 1.5;
+  { const M = map.getBoundingClientRect(), b = box(named("Attic")); view = { z: 1, x: M.width / 2 - b.cx, y: M.height / 2 - b.cy }; sel = new Set(); draw(); } got.push(go("bNext", 1), mid(), whole() === had);
+  // on a phone: from the Play tab, while a choice is aimed, and with a window open, whose map is there once it is closed
+  Object.defineProperty(map, "getBoundingClientRect", { value: () => (document.body.classList.contains("play") ? new DOMRect() : new DOMRect(0, 0, 390, 700)) });
+  const there = () => { const b = box(named(now())); return at_(view.x + b.cx * view.z, 195) && at_(view.y + b.cy * view.z, 350); };
+  tab(true); from("Gate"); got.push(go("bNext", 1), there(), document.body.classList.contains("play")); openIt(named("Hall").id); got.push(go("bNext", 1), there(), wins.at(-1).id === named("Roof").id);
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "write", script, &got)
+	if want := []any{"Gate,Hall,Roof,Sky", "Hall,Roof,Sky", true, "Sky", "The story goes no further.", "Roof,Hall,Gate,Gate", "This is where the story starts.",
+		"Pit Hall Gate", "Stairs Roof Hall", "Coal Roof Hall", "Sky", "Roof", true, true, "Hall", true, false, "Roof", true, true}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+}
+
+// TestLockedPageExport exports a story that locks its skin: the page holds no
+// other skin and only the fonts it uses, with their licence, and plays. The
+// same story without the lock keeps them all.
+func TestLockedPageExport(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	script := `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 20)); } };
+  await until(() => run.at); let file = null; window.showSaveFilePicker = undefined; URL.createObjectURL = (f) => { file = f; return "#"; }; const got = [], pages = [];
+  for (const set of ["skin: paper\nlock skin: on", "skin: paper", "lock skin: on"]) {
+    await bring(new File([` + strconv.Quote(skinStory("SET")) + `.replace("SET", set)], "gate_en.twee")); file = null; exportPage(); await until(() => file); const text = await file.text(), z = new DOMParser().parseFromString(text, "text/html").getElementById("packed");
+    const s = await new Response(new Blob([Uint8Array.from(atob(z.textContent), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text(), of = (a) => { const at = s.indexOf(a); return s.slice(at, s.indexOf("\n};", at)); };
+    got.push([(of("\nconst LOOKS = {").match(/\n *\w+: \{ name/g) || []).length, (of("\nconst CHAT_FONTS = {").match(/Chat\w+(?=: \[)/g) || []).join(), s.includes("SIL OPEN FONT LICENSE"), new TextEncoder().encode(s.slice(0, s.indexOf("\n<body>\n") + 8)).length === +z.dataset.top].join(" ")); pages.push(text);
+  }
+  return { got, page: pages[0], sizes: pages.map((p) => p.length) };
+`
+	var got struct {
+		Error string
+		Got   []string
+		Page  string
+		Sizes []int
+	}
+	sitePage(t, out, "write", script, &got)
+	if want := []string{"2 ChatInt true true", "19 ChatFig,ChatBri,ChatInt true true", "1 ChatFig,ChatBri true true"}; !reflect.DeepEqual(got.Got, want) {
+		t.Fatalf("%s\n got %q\nwant %q", got.Error, got.Got, want)
+	}
+	if got.Sizes[0] > got.Sizes[1]-50000 || got.Sizes[2] > got.Sizes[1]-50000 {
+		t.Errorf("the pages with one skin are %d and %d bytes, the whole one %d", got.Sizes[0], got.Sizes[2], got.Sizes[1])
+	}
+	t.Log(got.Sizes)
+	watch := `<script>{ let n = 0; const t = setInterval(() => {
+  const f = document.querySelector("iframe"), d = f && f.contentDocument || document, cs = d.querySelector("#cs"), said = d.querySelector("#csRows > *");
+  if (!said && n++ < 400) return; clearInterval(t); fetch("/result", { method: "POST", body: JSON.stringify([document.title, !!said, !!cs && cs.classList.contains("paper")]) });
+}, 50); }</script>`
+	var plays []any
+	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		io.WriteString(w, strings.Replace(got.Page, "<title>", watch+"<title>", 1))
+	}), &plays)
+	if want := []any{"The gate", true, true}; !reflect.DeepEqual(plays, want) {
+		t.Errorf("the page plays as %v, want %v", plays, want)
 	}
 }
 

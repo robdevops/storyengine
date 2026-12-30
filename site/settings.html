@@ -98,7 +98,7 @@ const atRisk = (x) => { $("alone").hidden = !!x.safe && !x.lone; $("risk").paren
 const devices = async () => { const me = account.me, x = await library.call(AT, "author", me, { do: "me" }); if (me.by !== account.me?.by) return; atRisk(x); await listKeys(); };
 press("risk", "deviceDone", async () => { await library.call(AT, "author", account.me, { do: "alone" }); await devices(); });
 async function look() {
-  const me = account.me; $("inside").hidden = true; $("outside").hidden = !!me; for (const a of $("fileList").querySelectorAll("a")) URL.revokeObjectURL(a.href); $("fileList").replaceChildren(); $("showKeys").hidden = false; if (!me) { say("said", account.why, [], true); return; }
+  const me = account.me; $("inside").hidden = true; $("outside").hidden = !!me; hideKeys(); if (!me) { say("said", account.why, [], true); return; }
   say("said", "…"); try { const x = await library.call(AT, "author", me, { do: "me" }); if (me.by !== account.me?.by) return; fill(x); await account.know(me, x); await listKeys(); say("said", ""); $("inside").hidden = false; } catch (e) { say("said", e.message, [], true); }
 }
 $("enter").addEventListener("click", () => account.need());
@@ -124,10 +124,11 @@ async function listKeys() {
 }
 press("lend", "deviceDone", async () => { const added = await account.device(); await devices(); if (added) say("deviceDone", $t("Your other device is added.")); });
 
-/* the key itself, and those of the author's Android apps, to take elsewhere */
+/* the key itself, and those of the author's Android apps, to take elsewhere. The passkey is asked for each time, and the files go after five minutes */
+function hideKeys() { clearTimeout(hideKeys.t); for (const a of $("fileList").querySelectorAll("a")) URL.revokeObjectURL(a.href); $("fileList").replaceChildren(); $("showKeys").hidden = false; }
 press("showKeys", "keySaid", async () => {
   const { text: key } = await account.again(), me = account.me, apps = (await passkey.apps(AT, me)).map((text) => { const k = apkbuild.readKey(text), title = k.story && k.story.title || k.name; return [text, $t("The key of the app {title}", { title }), k.name]; });
-  $("fileList").replaceChildren(); $("showKeys").hidden = true;
+  if (me.by !== account.me?.by) return; hideKeys(); $("showKeys").hidden = true; hideKeys.t = setTimeout(hideKeys, 3e5);
   for (const [text, name, file] of [[key, $t("Your publishing key"), `${me.name}-campfires`], ...apps]) {
     const row = document.createElement("div"), what = document.createElement("span"), a = document.createElement("a"); row.className = "mine"; what.textContent = name;
     a.className = "btn2"; a.textContent = $t("Save the file"); a.setAttribute("aria-label", `${a.textContent}: ${name}`); save(a, text, "text/plain", `${fileName(file) || "my"}-key.txt`); row.append(what, a); $("fileList").append(row);

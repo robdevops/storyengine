@@ -19,6 +19,11 @@ messages vocaux, positions, sons, musiques et attentes, avec les variables qu’
 pour lire ce que c’est. Un clic sur une zone vide de la carte range tous les passages
 ouverts dans la barre du bas.
 
+Dans une longue histoire, les deux flèches avec un cercle, dans la barre du haut,
+suivent sa ligne principale : elles mènent au passage suivant ou précédent par lequel
+passent tous les chemins vers le point le plus éloigné, et où plusieurs se rejoignent.
+Elles partent du passage sélectionné, sinon du milieu de la carte.
+
 Chaque nouveau passage prend la couleur suivante de la palette. *Couleur* lui en donne
 une autre. Les fins sont toujours noires, et le noir leur est réservé.
 
