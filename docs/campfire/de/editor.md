@@ -38,10 +38,15 @@ vergrößert sie, mit der Umschalttaste verkleinert er sie.
 | Strg+F | ⌘F | Öffnet das Menü |
 | N | N | Legt einen neuen Abschnitt an |
 | Strg+←, Strg+→ | ⌘←, ⌘→ | Zum vorigen oder nächsten gemeinsamen Punkt |
+| Ctrl+S | ⌘S | Spielt ab dem Abschnitt |
+| Ctrl+J | ⌘J | Verbindet den Abschnitt mit einem weiteren |
+| Ctrl+E | ⌘E | Wechselt im offenen Abschnitt zwischen Name und Text; Enter im Namen führt in den Text |
 | Tab, Umschalt+Tab | Tab, ⇧Tab | Zum nächsten oder vorigen offenen Abschnitt |
 | Strg+Z | ⌘Z | Rückgängig |
 | Strg+Y oder Strg+Umschalt+Z | ⇧⌘Z | Wiederholen |
 | Strg+P oder Umschalt+P | ⌘P oder ⇧P | Blendet die Vorschau ein oder aus |
+| Ctrl++, Ctrl+- | ⌘+, ⌘- | Vergrößern oder verkleinern |
+| Ctrl+0 | ⌘0 | Ganze Geschichte zeigen |
 
 Jeder neue Abschnitt bekommt die nächste Farbe der Palette. Mit *Farbe* gibst du ihm eine
 andere. Enden sind immer schwarz, und Schwarz ist nur für sie.

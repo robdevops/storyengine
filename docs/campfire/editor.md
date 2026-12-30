@@ -34,10 +34,15 @@ click on the empty map zooms in, and with Shift it zooms out.
 | Ctrl+F | ⌘F | Opens the menu |
 | N | N | Makes a new passage |
 | Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Go to the previous or the next common point |
+| Ctrl+S | ⌘S | Play from the passage |
+| Ctrl+J | ⌘J | Join the passage to another |
+| Ctrl+E | ⌘E | Switch between the name and the text of the open passage; Enter in the name leads to the text |
 | Tab, Shift+Tab | Tab, ⇧Tab | Go to the next or the previous open passage |
 | Ctrl+Z | ⌘Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | ⇧⌘Z | Redo |
 | Ctrl+P or Shift+P | ⌘P or ⇧P | Shows or hides the live preview |
+| Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom the map in or out |
+| Ctrl+0 | ⌘0 | Show the whole story |
 
 Each new passage takes the next colour of the palette. *Colour* gives it another.
 Endings are always black, and black is only for them.

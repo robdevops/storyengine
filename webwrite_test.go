@@ -735,12 +735,17 @@ func TestWriteShortcuts(t *testing.T) {
   // Tab goes round the open passages, from the map to the first of them, and stays the browser's own on a button
   const [one, two] = P; wins.slice().forEach((w) => away(w.id)); document.activeElement?.blur(); out.push(press("Tab", {})); openIt(one.id); openIt(two.id); const text = () => row.findIndex((w) => w.text === document.activeElement), tabs = (more = {}) => { press("Tab", more, document.activeElement); return text() + (open === row[text()]?.id ? "ok" : "no"); };
   document.activeElement?.blur(); out.push(tabs(), tabs(), tabs(), tabs({ shiftKey: true }), tabs({ shiftKey: true }), press("Tab", {}, row[0].el.querySelector(".min"))); away(two.id); win(one.id).text.focus(); out.push(press("Tab", {}, document.activeElement));
+  // in a passage: between its name and its text, play from it, and join it
+  const name = win(one.id).el.querySelector(".name"), it = () => (document.activeElement === name ? "name" : document.activeElement === win(one.id).text ? "text" : "none"); for (const k of ["t", "T", "e"]) { press(k, undefined, document.activeElement); out.push(it()); } press("e", undefined, document.activeElement);
+  press("e", undefined, document.activeElement); name.select(); document.execCommand("insertText", false, "Renamed"); press("Enter", {}, name); out.push(it(), by(one.id).title); let played = 0; win(one.id).el.querySelector(".wplay").addEventListener("click", () => played++); out.push(press("s", undefined, document.activeElement), played, it(), press("j", undefined, document.activeElement), joining === one.id); joined();
+  // the browser's zoom is the map's, in a text too
+  const was = view.z, field = win(one.id).text; out.push(press("=", undefined, field), view.z > was, press("-", undefined, field), Math.abs(view.z - was) < .001, press("0"), press("=", {}, field)); fit();
   // from the preview too; and nothing behind a question
   const inner = $("frame").contentWindow; out.push(press("c", undefined, inner.document.body), head()); off(); $("sure").showModal(); out.push(press("c"), head()); $("sure").close();
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,0 up and 1,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
+	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,0 up and 1,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,true,true,true,true,true,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }

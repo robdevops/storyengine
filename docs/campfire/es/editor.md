@@ -36,10 +36,15 @@ mapa lo acerca, y con Shift lo aleja.
 | Ctrl+F | ⌘F | Abre el menú |
 | N | N | Crea un pasaje nuevo |
 | Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Va al punto común anterior o siguiente |
+| Ctrl+S | ⌘S | Reproduce desde el pasaje |
+| Ctrl+J | ⌘J | Une el pasaje con otro |
+| Ctrl+E | ⌘E | Cambia entre el nombre y el texto del pasaje abierto; Enter en el nombre lleva al texto |
 | Tab, Shift+Tab | Tab, ⇧Tab | Va al siguiente pasaje abierto o al anterior |
 | Ctrl+Z | ⌘Z | Deshacer |
 | Ctrl+Y o Ctrl+Shift+Z | ⇧⌘Z | Rehacer |
 | Ctrl+P o Shift+P | ⌘P o ⇧P | Muestra u oculta la vista previa |
+| Ctrl++, Ctrl+- | ⌘+, ⌘- | Acerca o aleja el mapa |
+| Ctrl+0 | ⌘0 | Muestra toda la historia |
 
 Cada pasaje nuevo toma el siguiente color de la paleta. *Color* le da otro. Los finales
 siempre son negros, y el negro es solo para ellos.

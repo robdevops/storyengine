@@ -556,6 +556,7 @@
  "Alice: Hello.": "Alice: Bonjour.",
  "[[Say hello|Next passage]]": "[[Dire bonjour|Passage suivant]]",
  "On the map, an arrow key goes to the next passage that way, the space bar follows the first choice, and Escape closes the passage. Hold Shift to move the map with the arrows. A double click on the empty map zooms in, and with Shift it zooms out.": "Sur la carte, une touche fléchée mène au passage suivant dans sa direction, la barre d’espace suit le tout premier choix et Échap ferme le passage. Avec la touche Maj enfoncée, les flèches déplacent la carte. Un double clic sur une zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.",
+ "Between name and text": "Entre nom et texte",
  "Next open passage": "Passage ouvert suivant",
  "Previous open passage": "Passage ouvert précédent",
  "Keyboard shortcuts": "Raccourcis clavier",

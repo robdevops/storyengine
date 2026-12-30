@@ -38,10 +38,15 @@ zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 | Ctrl+F | ⌘F | Ouvre le menu |
 | N | N | Crée un nouveau passage |
 | Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Va au point commun précédent ou suivant |
+| Ctrl+S | ⌘S | Joue à partir du passage |
+| Ctrl+J | ⌘J | Relie le passage à un autre |
+| Ctrl+E | ⌘E | Bascule entre le nom et le texte du passage ouvert ; Entrée dans le nom mène au texte |
 | Tab, Maj+Tab | Tab, ⇧Tab | Va au passage ouvert suivant ou précédent |
 | Ctrl+Z | ⌘Z | Annuler |
 | Ctrl+Y ou Ctrl+Maj+Z | ⇧⌘Z | Rétablir |
 | Ctrl+P ou Maj+P | ⌘P ou ⇧P | Affiche ou masque l’aperçu |
+| Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom avant ou arrière sur la carte |
+| Ctrl+0 | ⌘0 | Montre toute l’histoire |
 
 Chaque nouveau passage prend la couleur suivante de la palette. *Couleur* lui en donne
 une autre. Les fins sont toujours noires, et le noir leur est réservé.
