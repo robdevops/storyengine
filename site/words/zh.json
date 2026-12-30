@@ -541,6 +541,7 @@
  "The story can't be published yet:": "故事暂时还不能发布：",
  "Play from the start": "从头播放",
  "The library can't take this file: {file}. A story is its text, PNG or JPEG pictures, MP3 sounds, MP4 videos, fonts and a skin.css.": "故事库无法接收此文件：{file}。故事可包含文本、PNG 或 JPEG 图片、MP3 声音、MP4 视频、字体和 skin.css。",
+ "Open the passage": "打开片段",
  "My stories …": "我的故事…",
  "Import (zip, Twee, app, web page) …": "导入（zip、Twee、应用、网页）…",
  "Export the project (zip) …": "导出项目（zip）…",

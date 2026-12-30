@@ -776,10 +776,12 @@ func TestWriteArrows(t *testing.T) {
   // what a search finds: down and up go through it, a press shows one on the map, and Enter opens it
   shutAll(); wins.slice().forEach((w) => away(w.id)); search(); $("look").value = "here"; $("look").oninput(); const hit = (k) => { key("keydown", k, document.activeElement, plain); return document.activeElement.querySelector?.("b")?.textContent || document.activeElement.id; };
   $("look").focus(); out.push(hit("ArrowDown"), hit("ArrowDown"), hit("ArrowUp"), hit("ArrowUp"), hit("ArrowDown"), hit("ArrowDown")); document.activeElement.click(); out.push(now() + wins.length); hit("ArrowDown"); hit("Enter"); out.push(now() + wins.length, document.activeElement === win(named("Pit").id)?.text);
+  // its two buttons: one shows it on the map, the other opens it
+  shutAll(); wins.slice().forEach((w) => away(w.id)); const two = (n, k) => { $("hits").children[n].querySelector(k).click(); out.push(now() + wins.length); }; two(0, "[data-show]"); two(1, "[data-open]"); out.push($("hits").querySelectorAll("button").length === 3 * $("hits").children.length);
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,true,true,option ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Attic,true,true,true,Gate,true,Hall,true,Pit,true,Pit,true,open 2,true,Hall and one, and one,free -=,none,control =-,Gate,Hall,Gate,look,Gate,Hall,Hall0,Pit1,true"; got.Error != "" || got.Out != want {
+	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,true,true,option ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Attic,true,true,true,Gate,true,Hall,true,Pit,true,Pit,true,open 2,true,Hall and one, and one,free -=,none,control =-,Gate,Hall,Gate,look,Gate,Hall,Hall0,Pit1,true,Gate0,Hall1,true"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }

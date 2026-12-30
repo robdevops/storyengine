@@ -541,6 +541,7 @@
  "The story can't be published yet:": "この物語はまだ公開できません:",
  "Play from the start": "最初から再生",
  "The library can't take this file: {file}. A story is its text, PNG or JPEG pictures, MP3 sounds, MP4 videos, fonts and a skin.css.": "ライブラリはこのファイルを受け付けられません：{file}。物語に入れられるのは、本文、PNGまたはJPEGの画像、MP3の音声、MP4の動画、フォント、skin.cssです。",
+ "Open the passage": "パッセージを開く",
  "My stories …": "自分の物語…",
  "Import (zip, Twee, app, web page) …": "読み込む（zip、Twee、apk、html）…",
  "Export the project (zip) …": "プロジェクトを書き出す（zip）…",

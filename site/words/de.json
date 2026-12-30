@@ -541,6 +541,7 @@
  "The story can't be published yet:": "So lässt sich die Geschichte nicht veröffentlichen:",
  "Play from the start": "Vom Start an abspielen",
  "The library can't take this file: {file}. A story is its text, PNG or JPEG pictures, MP3 sounds, MP4 videos, fonts and a skin.css.": "Die Bibliothek kann diese Datei nicht annehmen: {file}. Eine Geschichte besteht aus ihrem Text, PNG- oder JPEG-Bildern, MP3-Tönen, MP4-Videos, Schriften und einer skin.css.",
+ "Open the passage": "Abschnitt öffnen",
  "My stories …": "Meine Geschichten …",
  "Import (zip, Twee, app, web page) …": "Importieren (zip, Twee, App, Web) …",
  "Export the project (zip) …": "Projekt exportieren (zip) …",

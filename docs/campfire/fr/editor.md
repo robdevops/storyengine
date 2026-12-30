@@ -164,6 +164,9 @@ L’aperçu en direct est lui aussi une fenêtre, toujours la plus à droite.
 Un panneau à droite, comme *Thème* ou *Rechercher*, se ferme avec sa croix (×) ou d’un clic sur
 une zone vide de la carte. Un autre clic au même endroit réduit les passages ouverts.
 
+À côté de chaque passage trouvé par la recherche, deux boutons : l’un le montre sur la
+carte, l’autre l’ouvre.
+
 ## Sur téléphone ou tablette
 
 Touchez un passage pour le sélectionner, puis faites-le glisser pour le déplacer ;

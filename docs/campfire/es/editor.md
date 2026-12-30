@@ -157,6 +157,9 @@ vista previa en vivo también es una ventana, siempre en el extremo derecho.
 Un panel de la derecha, como *Tema* o *Buscar*, se cierra con su × o con un clic en un
 espacio vacío del mapa. Otro clic ahí minimiza los pasajes abiertos.
 
+Junto a cada pasaje que encuentra la búsqueda hay dos botones: uno lo muestra en el mapa
+y el otro lo abre.
+
 ## En un teléfono o una tablet
 
 Toca un pasaje para seleccionarlo y luego arrástralo para moverlo; con doble toque se abre.

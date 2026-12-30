@@ -164,6 +164,9 @@ Ein Bereich am rechten Rand, etwa *Design* oder *Suchen*, schließt sich mit dem
 mit einem Klick auf eine leere Stelle der Karte. Ein weiterer Klick dort minimiert die
 offenen Abschnitte.
 
+Neben jedem Abschnitt, den die Suche findet, sind zwei Knöpfe: Der eine zeigt ihn auf
+der Karte, der andere öffnet ihn.
+
 ## Auf dem Handy oder Tablet
 
 Tipp auf einen Abschnitt, um ihn auszuwählen, und zieh ihn dann, um ihn zu verschieben;

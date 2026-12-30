@@ -151,6 +151,9 @@ A panel at the right, like *Theme* or *Search*, closes with its ×, or with a
 click on an empty spot of the map. Another click there minimises the open
 passages.
 
+Beside each passage that a search finds are two buttons: one shows it on the map, the
+other opens it.
+
 ## On a phone or tablet
 
 Tap a passage to select it, then drag to move it; double tap opens it. Or press and
