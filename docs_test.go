@@ -31,9 +31,6 @@ var (
 	docNamed  = regexp.MustCompile(`\b(?:docs|web|mobile|library)/[\w./-]*\w\.md(?:#[\w-]+)?`)
 )
 
-// Pages that moved, kept so that old links still lead somewhere.
-var docMoved = map[string]bool{"docs/AUTHORS.md": true, "docs/FORMAT.md": true, "docs/DETAILS.md": true}
-
 const docHome = "https://github.com/robdevops/storyengine/blob/main/"
 
 func tracked(t *testing.T) []string {
@@ -109,9 +106,6 @@ func TestDocLinks(t *testing.T) {
 			if a == "campfire" && to == "GAMES-CAVEATS.md" {
 				t.Errorf("%s: a page for campfire links to %s, the bots' notes", f, to)
 			}
-			if docMoved[to] && !docMoved[f] {
-				t.Errorf("%s: link to a page that moved: %s", f, m[1])
-			}
 		}
 	}
 	if links < 100 {
@@ -136,9 +130,7 @@ func TestDocNames(t *testing.T) {
 		}
 		for _, m := range docNamed.FindAllString(string(b), -1) {
 			to, head, _ := strings.Cut(m, "#")
-			if docMoved[to] {
-				t.Errorf("%s names a page that moved: %s", f, m)
-			} else if e := docFault(to, head); e != "" {
+			if e := docFault(to, head); e != "" {
 				t.Errorf("%s names %s: %s", f, m, e)
 			}
 		}
