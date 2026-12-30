@@ -762,6 +762,8 @@ func TestWriteArrows(t *testing.T) {
   shutAll(); await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n" + Object.entries({ Gate: "0,0", Hall: "600,20", Pit: "300,280", Attic: "0,600", Roof: "1500,600" }).map(([n, at]) => ":: " + n + " {\"position\":\"" + at + "\"}\n" + (n === "Gate" ? "[chat Alice]\n" : "") + "Alice: Here.\n" + ({ Gate: "[[Go in|Hall]]\n[[Look up|Roof]]\n", Hall: "[[Pit]]\n" }[n] || "")).join("\n")], "gate_en.twee"));
   sel = new Set([named("Gate").id]); draw(); const plain = { shiftKey: false }, now = () => [...sel].map((n) => by(n).title).join("+"), step = async (k, more) => { key("keydown", "Arrow" + k, document.activeElement, { ...plain, ...more }); await stopped(); return now(); }, seen = () => { const b = box(named(now())), x = view.x + b.x * view.z, y = view.y + b.y * view.z; return x >= 0 && y >= 0 && x + b.w * view.z <= room() && y + b.h * view.z <= map.clientHeight; };
   for (const k of ["Left", "Right", "Down", "Down", "Right", "Left", "Up"]) out.push(await step(k), seen()); out.push(document.activeElement.dataset.id === String(named(now()).id));
+  // the map stays still while the passage shows in full, beside an open one too, and moves for one that doesn't
+  { const at = () => [view.x, view.y].map(Math.round).join(), M = $("map").getBoundingClientRect(); view.z = .5; view.x = 60; view.y = over() + 40; sel = new Set([named("Gate").id]); draw(); let was = at(); await step("Right"); await step("Down"); out.push(now(), at() === was); openIt(named("Roof").id); open = 0; sel = new Set([named("Gate").id]); draw(); was = at(); await step("Right"); out.push(now(), at() === was); view.x = 60 - 300; place(); was = at(); await step("Left"); await step("Left"); out.push(now(), at() !== was, seen()); wins.slice().forEach((w) => away(w.id)); view.z = 1; view.x = view.y = 0; sel = new Set([named("Gate").id]); draw(); }
   // straight after the map was moved, too
   key("keydown", "ArrowRight"); await rest(150); key("keyup", "Shift"); await step("Down"); out.push(now(), seen()); await step("Up");
   // one held since Shift was let go changes nothing
@@ -781,7 +783,7 @@ func TestWriteArrows(t *testing.T) {
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,true,true,option ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Attic,true,true,true,Gate,true,Hall,true,Pit,true,Pit,true,open 2,true,Hall and one, and one,free -=,none,control =-,Gate,Hall,Gate,look,Gate,Hall,Hall0,Pit1,true,Gate0,Hall1,true"; got.Error != "" || got.Out != want {
+	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,true,true,option ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Pit,true,Hall,true,Gate,true,true,Attic,true,true,true,Gate,true,Hall,true,Pit,true,Pit,true,open 2,true,Hall and one, and one,free -=,none,control =-,Gate,Hall,Gate,look,Gate,Hall,Hall0,Pit1,true,Gate0,Hall1,true"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }

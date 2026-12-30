@@ -299,7 +299,7 @@ const slim = matchMedia("(max-width:860px)"), playing = () => !slim.matches && !
 const room = () => broad() - (sided() ? $("side").offsetWidth + GAP : 0), holds = (w) => Math.floor((room() - GAP) / (w + GAP)), most = () => Math.max(1, Math.min(3, holds(LEAST)), holds(EASY)); // (up to three can be narrow; a wide screen takes more)
 // the middle of the widest part of the map that no window covers; clear: the last found, whether it has any width, and the height
 let clear = { x: 0, y: 0, wide: true };
-function gap() { const f = wins.map(frameOf).sort((a, b) => a[0] - b[0]); let at = 0, best = [0, 0]; for (const [x, , w] of [...f, [room(), 0, 0]]) { if (x - at > best[1] - best[0]) best = [at, x]; at = x + w; } const wide = best[1] - best[0] > 150, x = wide ? (best[0] + best[1]) / 2 : room() / 2; clear = { x, y: (map.clientHeight + over()) / 2, wide }; return x; }
+function gap() { const f = wins.map(frameOf).sort((a, b) => a[0] - b[0]); let at = 0, best = [0, 0]; const free = []; for (const [x, , w] of [...f, [room(), 0, 0]]) { free.push([at, x]); if (x - at > best[1] - best[0]) best = [at, x]; at = x + w; } const wide = best[1] - best[0] > 150, x = wide ? (best[0] + best[1]) / 2 : room() / 2; clear = { x, y: (map.clientHeight + over()) / 2, wide, free, best }; return x; }
 // where the map lies when a passage is centred there; the button for it is off while it is there and can be seen
 const centred = (p) => { const b = box(p); return [clear.x - b.cx * view.z, clear.y - b.cy * view.z]; };
 function there() { for (const w of wins) { const p = by(w.id), b = w.el.querySelector(".wmap"); if (!p || !b) continue; const [x, y] = centred(p); b.disabled = clear.wide && Math.hypot(x - view.x, y - view.y) < 2; } }
@@ -616,11 +616,13 @@ function toward(ax, ay) {
 }
 // to where the first choice leads. With nothing selected, to where the story starts
 function onward() { const here = picked(), l = here && links(here.text)[0], to = here ? l && named(l.to) : by(start); if (to) visit(to); else toast($t("The story goes no further.")); }
-// selects a passage, and moves the map only as far as it must to show it
+// selects a passage. The map stays where it is while the passage shows in full, between the windows too; else it moves only as far as it must
 function visit(to) {
   sel = new Set([to.id]); open = 0; draw(); onCard(to.id);
-  const free = room(), up = over(), H = map.clientHeight - up, b = box(to), fit = (at, size, all) => { const edge = Math.min(90, Math.max(0, (all - size) / 2)); return Math.max(edge, Math.min(all - size - edge, at)); }, { z } = view;
-  const x = wins.length ? gap() - b.cx * z : fit(view.x + b.x * z, b.w * z, free) - b.x * z, y = up + fit(view.y + b.y * z - up, b.h * z, H) - b.y * z; sail(x, y);
+  const mid = gap(), b = box(to), { z } = view, at = (going.was === view && going.to) || view, w = b.w * z, h = b.h * z, x = at.x + b.x * z, y = at.y + b.y * z, /* (at: where the map is on its way to) */ up = over(), low = map.clientHeight;
+  const fit = (at, size, from, end) => { const edge = Math.min(90, Math.max(0, (end - from - size) / 2)); return Math.max(from + edge, Math.min(end - size - edge, at)); };
+  const inX = clear.free.some(([l, r]) => x >= l + 10 && x + w <= r - 10), inY = y >= up + 10 && y + h <= low - 80; if (inX && inY) { held.clear(); going.x = going.y = 0; return; } // (the buttons at the bottom are 80 high)
+  sail(at.x + (inX ? 0 : clear.wide ? fit(x, w, ...clear.best) - x : mid - w / 2 - x), at.y + (inY ? 0 : fit(y, h, up, low) - y));
 }
 // moves the map there, softly
 function sail(x, y) {
