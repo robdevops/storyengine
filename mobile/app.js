@@ -64,8 +64,12 @@
   let asked = 0, told = null; // (GitHub answers 60 times an hour)
 
   let first = ""; // the link that link() gave: Android tells of it once more, as soon as linked() listens
+  // Whether links to published stories open in this app by themselves: undefined where there is no such choice (another app, or before Android 12).
+  let opens; const links = async (o) => { try { opens = ((await call("Notes", "links", o)) || {}).on; } catch (e) { /* as it was */ } }; links();
+
   window.STORY_APP = {
     library: LIBRARY,
+    get opens() { return opens; }, setOpens(on) { opens = on; links({ on }); },
     // the link the app was started with: once, as the page can be loaded again
     link: async () => { const url = ((await call("App", "getLaunchUrl")) || {}).url || ""; if (sessionStorage.getItem("link") === url) return ""; sessionStorage.setItem("link", url); const id = idOf(url); if (id) first = url; return id; },
     linked: (f) => C.addListener("App", "appUrlOpen", ({ url }) => { if (first && url === first) { first = ""; return; } const id = idOf(url); if (id) f(id); }),

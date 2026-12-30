@@ -28,9 +28,10 @@ tiene ese nombre, se agregan unas letras.
 Una historia con un bucle infinito, o sin un final al que se llegue desde el inicio, no
 se acepta: la página indica los pasajes que hay que corregir.
 
-Quien abra el enlace puede leer la historia ahí mismo, o descargarla como `.zip` para la app
-Campfires de Android o un bot de chat. Si creaste [una app de
-Android](#make-it-an-android-app) de ella y también la publicaste, puede obtener la app ahí.
+Quien abra el enlace puede instalar la historia como app web o leerla ahí mismo. La app
+Campfires también la abre: pega el enlace en *Importar*. Si creaste [una app de
+Android](#make-it-an-android-app) de ella y también la publicaste, puede obtener la app
+ahí.
 
 ### Tu cuenta
 

@@ -28,10 +28,10 @@ nom, quelques lettres sont ajoutées.
 Une histoire qui contient une boucle infinie, ou dont aucune fin n’est accessible depuis
 le début, est refusée : la page indique les passages à corriger.
 
-Avec le lien, on peut lire l’histoire sur place ou la télécharger en `.zip` pour l’appli
-Campfires sur Android ou un bot. Si vous en avez créé
-[une appli Android](#make-it-an-android-app) et l’avez publiée aussi, on la trouve
-également là.
+Avec le lien, on peut installer l’histoire comme appli web ou la lire sur place. L’appli
+Campfires l’ouvre aussi : collez le lien sous *Importer*. Si vous en avez créé [une
+appli Android](#make-it-an-android-app) et l’avez publiée aussi, on la trouve également
+là.
 
 ### Votre compte
 

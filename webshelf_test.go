@@ -38,7 +38,7 @@ await tab("import"); out.push(shown() + " | " + $("#libOpen").textContent + " | 
 // a story of the library
 await openLink("s1"); await sleep(4000); out.push(CS.S.title + " " + said().join() + " | " + seen()); out.push(LIB.list.map((x) => x.pub + " " + x.ver).join());
 csAnswer(0); await sleep(9000); await until(() => asked.length); out.push(seen()); csAgain(null); await sleep(4000); csAnswer(0); await sleep(9000); out.push("told once: " + seen());
-await openLink("s1"); out.push("kept: " + seen()); down = true; out.push("offline: " + await openLink("s1") + " " + seen()); down = false; changed = 2; await openLink("s1"); await sleep(4000); out.push("newer: " + seen() + " " + LIB.list.map((x) => x.ver).join() + " " + said().join().includes("Version 2."));
+await openLink("s1"); out.push("kept: " + seen()); down = true; out.push("offline: " + await openLink("s1") + " " + seen()); down = false; changed = 2; await openLink("s1"); await sleep(4000); out.push("newer: " + seen() + ", kept " + LIB.list.map((x) => x.ver).join() + " " + said().join().includes("Version 2."));
 // links
 showStart(); out.push(shown()); await openUrl("campfires.ink/de/stories/s1?x"); out.push(seen()); showStart(); await openUrl("https://stories.campfires.ink/gone/play/"); out.push(seen() + " " + $("#startMsg").textContent.slice(0, 30)); await openUrl("other.test/tale"); await sleep(3000); out.push(CS.S.title + " " + seen() + " " + LIB.list.length + " " + ("pub" in LIB.list[0]));
 showStart(); await openUrl("https://other.test/none"); out.push($("#startMsg").textContent.slice(0, 30)); seen();
@@ -69,13 +69,13 @@ return out;`
 		"long: /api/stories? fresh",
 		"welcome Import | Open… | Or paste a link to a story",
 		"lib You true",
-		"Lamp Version 1.,* | /s1/story.json, /s1/story.zip",
+		"Lamp Version 1.,* | /s1/story.json, /s1/story.zip, /s1/cover?1",
 		"s1 1",
 		"/api/ending {\"story\":\"s1\",\"picks\":1}",
 		"told once: ",
 		"kept: /s1/story.json",
 		"offline: true /s1/story.json",
-		"newer: /s1/story.json, /s1/story.zip 2 true",
+		"newer: /s1/story.json, /s1/story.zip, /s1/cover?2, kept 2 true",
 		"lib You",
 		"/s1/story.json",
 		"/gone/story.json There is no story at this link",
@@ -90,6 +90,40 @@ return out;`
 		"false",
 		"true true false",
 	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// TestWebPictures checks the pictures of the stories in My library: a published
+// story's from the library, asked for once and there without a connection;
+// someone's in a story of one's own; and the flame where there is none or it
+// can't be had.
+func TestWebPictures(t *testing.T) {
+	const script = `
+const until = async (f) => { for (let i = 0; i < 1000 && !f(); i++) await new Promise((r) => setTimeout(r, 100)); };
+const c = document.createElement("canvas"); c.width = 400; c.height = 300; c.getContext("2d").fillRect(0, 0, 400, 300); const png = await new Promise((r) => { c.toBlob(r, "image/png"); });
+const out = [], real = window.fetch; let covers = 0; LIBRARY = "https://library.test";
+window.fetch = async (url, o) => {
+  url = String(url); if (/^(data|blob):|result$/.test(url)) return real(url, o);
+  if (/cover/.test(url)) { covers++; return new Response(png); }
+  if (url.endsWith("s1/story.json")) return Response.json({ id: "s1", title: "Lamp", adult: false, changed: 7 });
+  if (url.endsWith("s1/story.zip")) return new Response(Uint8Array.from(atob(ZIP), (x) => x.charCodeAt(0)));
+  return new Response("", { status: 404 });
+};
+const item = (name, data) => ({ file: new File([data], name), path: name }), pic = (id) => (LIB.list.find((x) => x.id === id) || {}).pic;
+const rows = () => [...document.querySelectorAll("#libList li")].map((li) => { const go = li.querySelector(".go"); return li.querySelector("b").textContent + " " + go.firstElementChild.tagName; }).join(", ");
+await boot(); await openLink("s1"); const lamp = G.gameId; await until(() => pic(lamp)); const b = await createImageBitmap(pic(lamp)); out.push(b.width + "x" + b.height + " " + covers + " " + LIB.list[0].pub);
+await handleInput(lamp); await sleep(3000); out.push("again: " + covers + " " + !!pic(lamp));
+await handleInput([item("pond.twee", ":: StoryTitle\nPond\n\n:: Start\n[chat Alice]\nAlice: Hello.\n[wait 1d]\n[profile Alice alice.png: Up late.]\nAlice: Look.\n"), item("alice.png", png)]); const pond = G.gameId; await until(() => pic(pond) !== undefined); out.push("own: " + (pic(pond) instanceof Blob));
+await handleInput([item("reed.twee", ":: StoryTitle\nReed\n\n:: Start\n[chat Bob]\nBob: Hello.\n")]); const reed = G.gameId; await until(() => pic(reed) !== undefined); out.push("none: " + JSON.stringify(pic(reed)));
+await libChange((l) => [...l, { id: "link:far", title: "Far", at: 1, link: "https://library.test/far/play/" }]); showStart(); const far = [...document.querySelectorAll("#libList img")].pop(); out.push(rows() + " " + far.src); LT.at = "you"; libShow(); await until(() => !document.querySelector("#libList li:last-child img")); out.push(rows());
+return out;`
+	var got []string
+	zip := base64.StdEncoding.EncodeToString([]byte(zipOf(t, map[string]string{"lamp.twee": ":: StoryTitle\nLamp\n\n:: Start\n[chat Alice]\nAlice: Hi.\n"})))
+	webPage(t, "", `const ZIP = "`+zip+`";`+script, &got)
+	want := []string{"168x168 1 s1", "again: 1 true", "own: true", `none: ""`,
+		"Reed I, Pond IMG, Lamp IMG, Far IMG https://library.test/far/cover", "Reed I, Pond IMG, Lamp IMG, Far I"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}

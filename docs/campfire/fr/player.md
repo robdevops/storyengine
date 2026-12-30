@@ -147,6 +147,9 @@ page d’une histoire.
 - **Sur Android et sur ordinateur**, c’est Campfires, une seule appli pour toutes les
   histoires. Sur Android, les liens vers les histoires de campfires.ink s’ouvrent alors
   dedans.
+- L’appli web et l’appli Android Campfires peuvent toutes deux ouvrir ces liens. Dans
+  l’appli Android, *Ouvrir les liens campfires.ink*, dans les réglages d’une histoire,
+  active ou désactive cela (à partir d’Android 12).
 - **Sur iPhone et iPad**, et dans Safari sur Mac, chaque histoire est une appli web à
   part, avec son image comme icône. Dans Safari, aucune page ne peut l’installer :
   touchez *Partager*, puis *Sur l’écran d’accueil* (sur Mac, *Fichier*, puis *Ajouter au

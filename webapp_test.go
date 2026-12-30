@@ -221,11 +221,45 @@ func TestWebKeepsOpen(t *testing.T) {
 	var got []string
 	webParts(t, []string{"function startMsg(", "function showStart(", "const openFiles = ", "let loading = ", "async function handleInput(", "async function startGame("}, `
 const libWord = (k) => k, lsSet = () => {}, lsGet = () => null, LT = { at: "" }, LIB = { list: [] }, LIBRARY = "", nodes = {}, $ = (s) => (nodes[s] = nodes[s] || { hidden: true, classList: { toggle() {} } }), none = () => {}, G = {}, NET = {}, UC = {}, CS = {}, SC = {}, APPCODE = "", musicEl = { pause() {} }; let E = null, bad, looked;
-const closeMenu = none, fanTake = () => [], stopFade = none, scnLoopsSync = none, netShow = none, uniShow = none, csShow = none, libShow = none, libLeave = none, baseName = (p) => p, tabSeen = () => { looked = !loading; }, chatStop = none, netStop = none, uniStop = none, isChatFiles = () => false, chatGather = async () => null, gather = async () => [{ name: "a", cls: "" }], fresh = new Map(), selectFiles = async () => fresh;
+const closeMenu = none, fanTake = () => [], stopFade = none, scnLoopsSync = none, netShow = none, uniShow = none, csShow = none, libShow = none, libPicture = none, libLeave = none, baseName = (p) => p, tabSeen = () => { looked = !loading; }, chatStop = none, netStop = none, uniStop = none, isChatFiles = () => false, chatGather = async () => null, gather = async () => [{ name: "a", cls: "" }], fresh = new Map(), selectFiles = async () => fresh;
 const validate = (f) => ({ missing: f === fresh && bad === "early" ? ["its texts"] : [], twee: true }), startTwee = async (f) => { E = f; if (f === fresh) throw new Error("It cannot run."); $("#start").hidden = true; $("#app").hidden = false; };
 (async () => { const out = [], old = new Map([["story", 1]]); for ([bad, E] of [["late", old], ["early", old], ["late", null]]) { G.files = E; looked = false; showStart(""); await handleInput([{ path: "a" }]); out.push([$("#startMsg").textContent.split("\n")[0], $("#start").hidden ? "gone" : "shown", $("#app").hidden ? "hidden" : "seen", $("#startBack").hidden ? "no way back" : "back", E === old, G.files === fresh, looked].join()); } console.log(JSON.stringify(out)); })();`, &got)
 	want := []string{"It cannot run.,shown,hidden,back,true,false,true", "Some required files are missing:,shown,hidden,back,true,false,true", "It cannot run.,shown,hidden,no way back,false,true,true"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// TestMobileLinksOff checks what the mobile app tells the player of links to
+// published stories: whether they open in it, what turning that off asks of
+// the app, and nothing where the app has no such choice.
+func TestMobileLinksOff(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node")
+	}
+	app, err := os.ReadFile(filepath.Join("mobile", "app.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const before = `
+const told = Capacitor.nativePromise; let on = process.argv[4] === "on" ? true : undefined;
+Capacitor.nativePromise = async (p, m, o) => { if (m !== "links") return told(p, m, o); if (o.on !== undefined) on = o.on; return on === undefined ? {} : { on }; };
+`
+	const after = `
+(async () => {
+  const wait = () => new Promise((r) => setTimeout(r, 20)), out = []; await wait(); out.push(STORY_APP.opens); if (on) { STORY_APP.setOpens(false); out.push(STORY_APP.opens); await wait(); out.push(STORY_APP.opens, on); }
+  console.log(JSON.stringify(out));
+})();
+`
+	file := filepath.Join(t.TempDir(), "run.js")
+	if err := os.WriteFile(file, []byte(strings.NewReplacer("on = {};", "heard = {};", "on[k] = f", "heard[k] = f").Replace(mobilePage)+before+string(app)+after), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for how, want := range map[string]string{"on": "[true,false,false,false]", "": "[null]"} {
+		b, err := exec.Command(node, file, "{}", "{}", how).CombinedOutput()
+		if got := strings.TrimSpace(string(b)); err != nil || got != want {
+			t.Errorf("%q: %v, %s, want %s", how, err, got, want)
+		}
 	}
 }

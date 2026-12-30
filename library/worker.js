@@ -591,12 +591,14 @@ const homeOf = (req, env, s, id) => (isSafari(req) ? `<link rel="manifest" href=
 
 // A story's own page, where its link leads: what it is, and the ways to play it.
 const APP = "https://localhost";
+const CHAIN = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>';
 const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3m-3.5 3.5L12 3l3.5 3.5M8 9.5H6v11h12v-11h-2"/></svg>';
 async function landing(req, env, url, s, id, lang) {
   const support = s.support || (await keyRow(env, s.key)).support; // (the story's own, or else those of all its author's)
   const $t = TALK[lang], site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || $t("A chat story by {author}", { author: s.author })), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null, gifts = support ? [].concat(JSON.parse(support)) : [], isLink = (g) => g.to.startsWith("https://");
   // on Android the Campfires app can open the story itself; without it, this page comes back with ?app=none
   const live = !url.pathname.includes("~"); // (not a look at one that is hidden)
+  const add = live && (!/Firefox\//.test(agent) || /Android/.test(agent)); // (Firefox on a computer installs none)
   const engine = "https://github.com/robdevops/storyengine/releases/tag/nightly-android", none = url.searchParams.get("app") === "none";
   const ours = !/Android/.test(agent) ? "" : none ? `<li><div><h2>${$t("The Campfires app didn't open")}</h2><p>${$t("It isn't on this phone, or it is an old version. Install the newest one, then open this page again.")}</p></div><a class="btn" href="${engine}">${$t("Get Campfires")}</a></li>`
     : `<li><div><h2>${$t("Open it in the Campfires app")}</h2><p>${$t("If you have it on this phone, the story is kept there with your others.")}</p></div><a class="btn" href="${esc(`intent://story/${id}#Intent;scheme=campfire;package=org.robstevens.campfire;S.browser_fallback_url=${encodeURIComponent(`${url.origin}/${id}/?app=none`)};end`)}">${$t("Open the app")}</a></li>`;
@@ -620,19 +622,15 @@ main{max-width:46rem;margin:0 auto;padding:28px 20px 60px}h2{font-size:20px;line
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border:0;border-radius:23px;font:700 16px Fig,system-ui,sans-serif;text-decoration:none;cursor:pointer;background:var(--ink);color:light-dark(#fff,#121b35)}
 .btn[disabled]{opacity:.6;cursor:default}.play{background:#ff8f3f;color:#26120a;font-size:19px;min-height:58px;padding:0 34px;border-radius:29px;margin-top:0}.do{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}.also{background:#ffffff24;color:#f4f6fd;min-height:58px;padding:0 24px;border-radius:29px}#shared{margin-top:10px;overflow-wrap:anywhere}#shared:empty{display:none}
 dialog{margin:auto;max-width:min(28rem,calc(100% - 32px));padding:26px;border:0;border-radius:26px;background:var(--card);color:var(--ink)}dialog::backdrop{background:#0009}dialog ol{margin:16px 0;padding-left:1.4em}dialog li{padding:5px 0}dialog li svg{width:22px;height:22px;vertical-align:-4px}dialog p+p{margin-top:18px}
-.ways{list-style:none;padding:0;border-top:1px solid var(--line)}.ways li{padding:22px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center}.ways p{color:var(--soft);font-size:16px;margin-top:4px}
+.link{flex:none!important;width:58px;padding:0!important}.ways:empty{display:none}.ways{list-style:none;padding:0;border-top:1px solid var(--line)}.ways li{padding:22px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center}.ways p{color:var(--soft);font-size:16px;margin-top:4px}
 code{font:15px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;color:var(--ink)}.said{grid-area:auto/1/auto/-1}.said:empty{display:none}#support{row-gap:14px}.foot{margin-top:26px;color:var(--soft);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 22px}[hidden]{display:none!important}
 @media(max-width:560px){.story img{width:104px;height:104px;border-radius:20px}.story{gap:16px}.play{width:100%}.also{flex:1;padding:0 16px}.ways li{grid-template-columns:minmax(0,1fr);justify-items:start}.ways .btn{margin-top:8px}}</style></head>
 <body><header><p class="site"><a href="${site}/">${FLAME}campfires</a></p>
 <div class="story${s.pic ? "" : " bare"}">${s.pic ? '<img src="cover" alt="" width="148" height="148">' : ""}<div><h1>${t}</h1><p class="by">${$t("by {author}", { author: `<a href="${site}/by/${esc(encodeURIComponent(markOf(s.author)))}">${esc(s.author)}</a>` })}</p></div></div>
 ${s.about ? `<p class="about">${esc(s.about)}</p>` : ""}<p class="tags">${[name(s.genre), ...s.tags.split(",").filter(Boolean).map(said)].map(esc).join(" · ")}</p>
-<p class="do"><a class="btn play" href="play/">${$t("Play in browser")}</a>${!live ? "" : `${/Firefox\//.test(agent) && !/Android/.test(agent) ? "" : `<a class="btn also" id="install" ${isSafari(req) ? 'href="#how" role="button"' : `href="${site}/play/?story=${id}&amp;install"`}>${$t("Install web app")}</a>`}<button class="btn also" type="button" id="share" data-title="${t}" data-link="${site}/stories/${id}">${$t("Share")}</button>`}</p><p id="shared" role="status"></p></header>
+<p class="do">${add ? `<a class="btn play" id="install" ${isSafari(req) ? 'href="#how" role="button"' : `href="${site}/play/?story=${id}&amp;install"`}>${$t("Install web app")}</a>` : ""}<a class="btn ${add ? "also" : "play"}" href="play/">${$t("Play in browser")}</a>${live ? `<button class="btn also link" type="button" id="link" data-link="${site}/stories/${id}" title="${$t("Copy the link")}" aria-label="${$t("Copy the link")}">${CHAIN}</button>` : ""}</p><p id="shared" role="status"></p></header>
 ${live && isSafari(req) ? `<dialog id="how" aria-labelledby="howTitle"><h2 id="howTitle">${$t("Put this story on your Home Screen")}</h2><ol class="ios"><li>${$t("Tap {icon} Share in Safari. On some iPhones it is in the ••• menu.", { icon: SHARE })}</li><li>${$t("Choose “Add to Home Screen”.")}</li><li>${$t("Tap “Add”.")}</li></ol><ol class="mac" hidden><li>${$t("Open Safari's File menu.")}</li><li>${$t("Choose “Add to Dock”.")}</li></ol><p>${$t("The story then has its own icon, and can tell you when a message comes. It starts from the beginning there.")}</p><p><button class="btn" type="button" id="howDone">${$t("Close")}</button></p></dialog>` : ""}
-<main><ul class="ways">
-${app ? `<li id="app" data-app="${esc(JSON.stringify(app))}" data-file="${nameOf(app.name) || "app"}"><div><h2>${$t("Get it as an Android app")}</h2><p>${$t("For Android 8 or later. It plays without a connection, and tells you when a message comes.")}</p></div><button class="btn" id="get" type="button">${$t("Get the app")}</button><p class="said" id="said" role="status"></p></li>` : ""}
-${ours}<li><div><h2>${$t("Download it for your own player")}</h2><p>${$t("The story as a .zip. Open it in the {app}Campfires app{end} on Android, or put it in the stories folder of your {bot}storyengine bot{end}.", { app: `<a href="${engine}">`, bot: '<a href="https://github.com/robdevops/storyengine#readme">', end: "</a>" })}</p></div><a class="btn" href="story.zip" download>${$t("Download the .zip")}</a></li>
-${gifts.length ? `<li id="support">${gifts.map(gift).join("")}<p class="said">${$t("It goes to the author. campfires has no part in it.")}</p></li>` : ""}
-</ul>
+<main><ul class="ways">${app ? `<li id="app" data-app="${esc(JSON.stringify(app))}" data-file="${nameOf(app.name) || "app"}"><div><h2>${$t("Get it as an Android app")}</h2><p>${$t("For Android 8 or later. It plays without a connection, and tells you when a message comes.")}</p></div><button class="btn" id="get" type="button">${$t("Get the app")}</button><p class="said" id="said" role="status"></p></li>` : ""}${ours}${gifts.length ? `<li id="support">${gifts.map(gift).join("")}<p class="said">${$t("It goes to the author. campfires has no part in it.")}</p></li>` : ""}</ul>
 <p class="foot"><a href="${site}/stories/">${$t("More stories")}</a><a href="${site}/publish/">${$t("Publish your own")}</a><a href="report">${$t("Report this story")}</a></p></main>
 ${live || app || gifts.some((g) => !isLink(g)) ? `<script src="/open.js${lang === "en" ? "" : "?lang=" + lang}"></script>` : ""}</body></html>`;
   return new Response(body, { headers: { ...SAFE, "x-frame-options": "DENY", "content-type": "text/html; charset=utf-8", vary: "user-agent, accept-language", "cache-control": "private, no-cache",
@@ -659,8 +657,8 @@ async function read(req, env, ctx, url, lang) {
   // (the Campfires app's page is at this address on the phone)
   // (and the site's editor opens a published story again)
   const from = req.headers.get("origin"), known = from === APP || from === env.SITE, cors = { vary: "origin, sec-fetch-site", ...(known && { "access-control-allow-origin": from }) };
-  // (both read that a story is gone, too)
-  const none = () => { const r = gone(env, lang); if (/\/story\.(?:zip|json)$/.test(url.pathname)) for (const [k, v] of Object.entries(cors)) r.headers.append(k, v); return r; };
+  // (both read that a story is gone, too, and that it has no picture)
+  const none = () => { const r = gone(env, lang); if (/\/(?:story\.(?:zip|json)|cover)$/.test(url.pathname)) for (const [k, v] of Object.entries(cors)) r.headers.append(k, v); return r; };
   if (!m) return none();
   const [, id, till, sign, part = ""] = m, what = part === "play/" ? part : part.replace("play/", ""), s = await story(env, id);
   const peek = !!s && !!till && +till > Date.now() && sign === await mac(env, `peek ${id} ${till} ${s.changed}`);
@@ -674,7 +672,7 @@ async function read(req, env, ctx, url, lang) {
   if (what === "report") return report(req, env, s, lang);
   if (what === "cover") {
     const c = await env.DB.prepare("SELECT cover FROM stories WHERE id = ?").bind(id).first();
-    return c.cover ? new Response(new Uint8Array(c.cover), { headers: { ...SAFE, "content-type": "image/jpeg", "content-security-policy": PLAIN, "cross-origin-resource-policy": "cross-origin", "cache-control": "public, max-age=300" } }) : gone(env, lang);
+    return c.cover ? new Response(new Uint8Array(c.cover), { headers: { ...SAFE, ...cors, "content-type": "image/jpeg", "content-security-policy": PLAIN, "cross-origin-resource-policy": "cross-origin", "cache-control": "public, max-age=300" } }) : none();
   }
   if (what === "story.json") return new Response(JSON.stringify({ id, title: s.title, author: s.author, adult: s.genre === "adult", changed: s.changed }), { headers: { ...SAFE, ...cors, "content-type": "application/json", "cache-control": "no-store" } });
   // on an iPhone or iPad (and in Safari on a Mac) the story is a web app of its own; elsewhere the site's player is one for all (web/player.webmanifest)

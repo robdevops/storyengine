@@ -29,10 +29,10 @@ Buchstaben dazu.
 Solange eine Geschichte eine Endlosschleife hat oder vom Start aus kein Ende erreichbar
 ist, wird sie nicht angenommen: Die Seite nennt die betroffenen Abschnitte.
 
-Wer den Link öffnet, kann die Geschichte gleich dort spielen oder sie als `.zip` für die
-App Campfires auf Android oder einen Chatbot herunterladen. Hast du
-[eine Android-App](#make-it-an-android-app) daraus gemacht und auch veröffentlicht, gibt es
-sie dort ebenfalls.
+Wer den Link öffnet, kann die Geschichte als Web-App installieren oder gleich dort
+spielen. Auch die App Campfires öffnet sie: Füge den Link unter *Import* ein. Hast
+du [eine Android-App](#make-it-an-android-app) daraus gemacht und auch veröffentlicht,
+gibt es sie dort ebenfalls.
 
 ### Dein Konto
 

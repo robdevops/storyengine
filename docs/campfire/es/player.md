@@ -142,6 +142,9 @@ página de una historia.
 
 - **En Android y en computadoras** es Campfires, una sola app para todas las historias.
   En Android, los enlaces a historias de campfires.ink se abren entonces en ella.
+- Los enlaces los puede abrir la app web y también la app Campfires para Android. En la
+  app para Android, *Abrir enlaces de campfires.ink*, en la configuración de una
+  historia, lo activa o desactiva (desde Android 12).
 - **En un iPhone o iPad**, y en Safari en una Mac, cada historia es una app web aparte,
   con su imagen como ícono. En Safari ninguna página puede instalarla: toca *Compartir*
   y luego *Agregar a Inicio* (en una Mac, *Archivo* y luego *Agregar al Dock*). En un

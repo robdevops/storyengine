@@ -13,9 +13,9 @@ taken too. A title with no Latin letters gets six random ones. An update keeps
 its address, and the address of a deleted story goes to nobody but the author
 who had it. The site's `404.html` sends the link on.
 
-`/ID/` offers what a reader can do: play it there (`/ID/play/`), save the
-story as a `.zip` for the Campfires app or a storyengine bot, and, if its
-author made one, get it as an Android app. On Android it can also open the
+`/ID/` offers what a reader can do: install it as a web app, play it there
+(`/ID/play/`), copy its link for another player and, if its author made one, get
+it as an Android app. On Android it can also open the
 Campfires app, which opens such links by itself once Android has checked
 `/.well-known/assetlinks.json`, here and on the site
 ([`mobile/README.md`](../mobile/README.md)).
@@ -24,7 +24,7 @@ Campfires app, which opens such links by itself once Android has checked
 its own (`/ID/app.webmanifest`), and the button shows how to add it. Elsewhere
 it opens the story in the site's player, which installs as one app for all
 stories; Android then opens the site's `/stories/ID` links in it, so that is
-what *Share* gives.
+what the copied link is.
 
 An Android app is made only in the app builder, which asks afterwards whether to
 publish it too. The app isn't stored: the author's browser sends the app's name,

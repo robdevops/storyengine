@@ -117,12 +117,13 @@ button { font: inherit; color: inherit; }
 #linkForm div, #fanForm div { display: flex; gap: 8px; }
 #linkUrl, #fanUrl { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: #0f131c; border: 1px solid #39415a; border-radius: 10px; padding: 10px 12px; }
 #libList, #netList { list-style: none; margin: 6px 0 0; padding: 0; }
-#netList button { display: flex; gap: 12px; width: 100%; padding: 10px 8px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }
+#netList button, #libList .go { display: flex; align-items: center; gap: 12px; }
+#netList button { align-items: flex-start; width: 100%; padding: 10px 8px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }
 #netList button:hover { background: var(--panel2); }
-#netList img, #netList i { flex: none; width: 56px; height: 56px; border-radius: 13px; object-fit: cover; }
-#netList i { display: flex; align-items: center; justify-content: center; background: linear-gradient(#1b2850, #4a4a78); }
-#netList i svg { width: 30px; height: 30px; }
-#netList span { flex: 1; min-width: 0; }
+#netList img, #netList i, #libList img, #libList i { flex: none; width: 56px; height: 56px; border-radius: 13px; object-fit: cover; }
+#netList i, #libList i { display: flex; align-items: center; justify-content: center; background: linear-gradient(#1b2850, #4a4a78); }
+#netList i svg, #libList i svg { width: 30px; height: 30px; }
+#netList span, #libList span { flex: 1; min-width: 0; }
 #netList b { display: block; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 #netList small { display: block; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 #netList .about { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 3px; color: #c4cbdc; }
@@ -3162,8 +3163,8 @@ async function dbRun(store, mode, fn) {
 // The library: every story opened here is kept until the reader deletes it, its files as "GAMEID\0NAME", and in kv the list
 // of them ("lib", as LIB.list) and which one opens by itself the next time ("now").
 const LIB = { list: [] };
-// (what the library says of a published story stays with it: pub, its id there, and ver, the version kept)
-const libPub = (x) => (x.pub ? { pub: x.pub, ver: x.ver } : {});
+// (what the library says of a published story stays with it: pub, its id there, and ver, the version kept; and any story's picture, pic)
+const libPub = (x) => ({ ...(x.pub && { pub: x.pub, ver: x.ver }), ...(x.pic !== undefined && { pic: x.pic }) });
 const libRange = (id) => IDBKeyRange.bound(id + '\0', id + '\0\uffff');
 const libSort = (l) => l.sort((a, b) => b.at - a.at);
 // Changes the list, as another tab might have too, and whatever else is to change with it.
@@ -19447,7 +19448,8 @@ const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title
 const notifyRow = () => ({ label: chatSay("notify", "Notifications"), note: chatSay("notifyWhen", "When a message comes while this page is hidden"), on: notifyOn(), set: (v) => setNotifyMode(v ? "grouped" : "off", v) });
 const chimeRow = () => ({ label: chatSay("chime", "Message sounds"), get on() { return chimeOn(); }, set(v) { prefs.chime = v; savePrefs(); } });
 // In the mobile app: whether the phone's status bar is hidden. A web page can't.
-const fullRow = () => (APP ? [{ label: chatSay("full", "Full screen"), get on() { return !!prefs.full; }, set(v) { prefs.full = v; savePrefs(); APP.full(v); } }] : []);
+const fullRow = () => (APP ? [{ label: chatSay("full", "Full screen"), get on() { return !!prefs.full; }, set(v) { prefs.full = v; savePrefs(); APP.full(v); } },
+  ...(APP.opens === undefined ? [] : [{ label: chatSay("opens", "Open campfires.ink links"), get on() { return APP.opens; }, set(v) { APP.setOpens(v); } }])] : []); // (links to published stories: in our own Android app only)
 if (APP && prefs.full) APP.full(true);
 // In the mobile app: a link to its newer build, while there is one. It is looked for as the app opens or comes back, and with the settings.
 let appNew = "";
@@ -21240,6 +21242,7 @@ const CHATWORDS = (() => {
     notify: ["Notifications", "Mitteilungen", "Notifications", "Notificaciones", "Notifiche", "Notificações", "Meldingen", "Powiadomienia", "Notiser", "Bildirimler", "Уведомления", "Сповіщення", "通知", "알림", "通知"],
     chime: ["Message sounds", "Nachrichtentöne", "Sons des messages", "Sonidos de mensajes", "Suoni dei messaggi", "Sons das mensagens", "Berichtgeluiden", "Dźwięki wiadomości", "Meddelandeljud", "Mesaj sesleri", "Звуки сообщений", "Звуки повідомлень", "メッセージ音", "메시지 소리", "消息提示音"],
     updateApp: ["Update app", "App aktualisieren", "Mettre à jour l’appli", "Actualizar la app", "Aggiorna l’app", "Atualizar o app", "App bijwerken", "Zaktualizuj aplikację", "Uppdatera appen", "Uygulamayı güncelle", "Обновить приложение", "Оновити застосунок", "アプリをアップデート", "앱 업데이트", "更新应用"],
+    opens: ["Open campfires.ink links", "Links von campfires.ink öffnen", "Ouvrir les liens campfires.ink", "Abrir enlaces de campfires.ink", "Apri i link di campfires.ink", "Abrir links de campfires.ink", "Links van campfires.ink openen", "Otwieraj linki campfires.ink", "Öppna länkar från campfires.ink", "campfires.ink bağlantılarını aç", "Открывать ссылки campfires.ink", "Відкривати посилання campfires.ink", "campfires.inkのリンクを開く", "campfires.ink 링크 열기", "打开 campfires.ink 链接"],
     full: ["Full screen", "Vollbild", "Plein écran", "Pantalla completa", "Schermo intero", "Tela cheia", "Volledig scherm", "Pełny ekran", "Helskärm", "Tam ekran", "Полный экран", "Повний екран", "全画面表示", "전체 화면", "全屏"],
     notifyWhen: ["When a message comes while this page is hidden", "Bei neuen Nachrichten, wenn die Seite nicht zu sehen ist", "Pour les nouveaux messages, quand la page est masquée", "Cuando llega un mensaje y la página está oculta", "Quando arriva un messaggio e la pagina è nascosta", "Quando chega uma mensagem e a página está oculta", "Bij nieuwe berichten als de pagina niet zichtbaar is", "Gdy przyjdzie wiadomość, a strona jest ukryta", "När ett meddelande kommer och sidan är dold", "Sayfa gizliyken mesaj geldiğinde", "О новых сообщениях, когда страница скрыта", "Про нові повідомлення, коли сторінка прихована", "ページが隠れているときに届いたメッセージ", "페이지가 가려져 있을 때 메시지가 오면", "页面隐藏时有新消息就通知"],
 // notes on a story (test mode)
@@ -23582,6 +23585,33 @@ function libTitle() {
   const name = String(G.from || "").replace(/\.[^.]+$/, ""), title = (CS.on ? CS.S.title : (UC.on && UC.st && UC.st.title) || G.title) || (G.roles && G.roles.def && !NET.on && !UC.on && !G.twee ? prettify(G.roles.def) : "");
   return oneLine(title || name || String(G.gameId).replace(/^\w+:/, "")).slice(0, 80);
 }
+// A story's picture in the lists: the one at this address, or our flame where there is none or it fails to load.
+function libPic(src) {
+  const flame = () => { const none = el("i"); none.innerHTML = '<svg viewBox="0 0 24 24" fill="#ff9d4d" aria-hidden="true"><path d="M12.500 2c.7 3.600 5.500 5.900 5.500 11.600A6 6 0 0 1 12 20a6 6 0 0 1-6-6.300c0-2.700 1.500-4.300 2.500-5.700.4 1.500 1 2.200 1.900 2.700C10.200 7.300 10.700 4.300 12.500 2z"/></svg>'; return none; }; if (!src) return flame();
+  const pic = el("img"); pic.src = src; pic.alt = ""; pic.loading = "lazy"; pic.addEventListener("error", () => pic.replaceWith(flame()), { once: true }); return pic;
+}
+const picUrls = new Map(), picUrl = (s) => { const had = picUrls.get(s.id), of = s.at + "/" + s.pic.size; if (had && had.of === of) return had.url; if (had) URL.revokeObjectURL(had.url); const url = URL.createObjectURL(s.pic); picUrls.set(s.id, { of, url }); return url; };
+const libCover = (s) => { const id = s.pub || (/^link:(.+)$/.exec(s.id) || [])[1]; return s.pic ? picUrl(s) : s.pic !== "" && id && LIBRARY ? `${LIBRARY}/${id}/cover${s.ver ? "?" + s.ver : ""}` : ""; };
+// The open story's picture, kept small in its entry (pic; "" where there is none), so that it is there without a connection:
+// a published story's from the library, a game's own icon, or else the first picture of someone in the story.
+async function libPicture() {
+  const id = G.gameId, x = libOwn() ? null : LIB.list.find((y) => y.id === id); if (!x || x.link || x.pic !== undefined) return;
+  try {
+    let blob = null;
+    if (x.pub) { const r = await fetch(`${LIBRARY}/${x.pub}/cover?${x.ver}`); if (r.ok) blob = await r.blob(); else if (r.status !== 404) return; }
+    else {
+      const url = CS.on ? CS.S.faces.map((f) => CSM.url(f, "picture")).find(Boolean) : "";
+      const sk = !CS.on && G.app && G.app.skin, im = sk && sk.icon != null && sk.imgs ? sk.imgs[sk.icon] : null, f = im && G.images.get(stemOf(im.file)); if (f) blob = f.blob; // GAMES
+      if (url) blob = await (await fetch(url)).blob();
+    }
+    let pic = "";
+    if (blob) {
+      const url = URL.createObjectURL(blob), img = new Image(), c = el("canvas"), n = c.width = c.height = 168;
+      try { img.src = url; await img.decode(); const w = img.naturalWidth || n, h = img.naturalHeight || n, s = Math.min(w, h); c.getContext("2d").drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, n, n); pic = await new Promise((r) => { c.toBlob(r, "image/webp", 0.85); }) || ""; } finally { URL.revokeObjectURL(url); }
+    }
+    await libChange((l) => l.map((y) => (y.id === id && y.pub === x.pub && y.ver === x.ver ? { ...y, pic } : y))); if (!$("#start").hidden) libShow();
+  } catch (e) { console.warn("picture:", e && e.message); }
+}
 function libShow() {
   const on = !libOwn(), list = $("#libList"), here = libOn() && G.gameId, say = libSay(), day = (t) => { try { return new Intl.DateTimeFormat(say, { dateStyle: "medium" }).format(t); } catch (e) { return new Date(t).toLocaleDateString(); } };
   $("#libTabs").hidden = $("#linkForm").hidden = !on; $("#start .card").classList.toggle("tabs", on); $("#lib").hidden = !on || LT.at !== "you"; $("#welcome").hidden = on && LT.at !== "import"; if (!on) { $("#libNet").hidden = true; return; }
@@ -23599,7 +23629,8 @@ STORY-ONLY] */
   for (const s of LIB.list) {
     const li = el("li"), go = el("button", "go"), bin = el("button", "bin"), due = s.id !== here && (s.ahead || []).some((x) => x.at <= Date.now());
     li.className = s.id === here ? "on" : due ? "new" : "";
-    go.append(el("b", null, s.title), el("small", null, [s.id === here ? libWord("openNow") : due ? libWord("unreadOnes") : day(s.at), s.size >= 1048576 ? size(s.size) : ""].filter(Boolean).join(" · ")));
+    const words = el("span"); go.append(libPic(libCover(s)), words);
+    words.append(el("b", null, s.title), el("small", null, [s.id === here ? libWord("openNow") : due ? libWord("unreadOnes") : day(s.at), s.size >= 1048576 ? size(s.size) : ""].filter(Boolean).join(" · ")));
     go.addEventListener("click", () => libGo(s.id));
     bin.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
     bin.title = libWord("remove"); bin.setAttribute("aria-label", libWord("remove") + ": " + s.title); bin.addEventListener("click", () => libDrop(s));
@@ -23625,8 +23656,7 @@ function netDraw() {
   const again = $("#netAgain"); again.textContent = libWord(x.bad ? "retryList" : "reloadList"); again.hidden = x.busy || (!x.bad && x.list.length > 0); $("#netMore").textContent = libWord("moreList"); $("#netMore").hidden = !x.after || x.bad; $("#netMore").disabled = x.busy;
   if (list.of === x.list) return; list.of = x.list; list.textContent = "";
   for (const s of x.list) {
-    const li = el("li"), go = el("button"), words = el("span"), langs = String(s.langs || "").split(" ").filter(Boolean).map(csLangName).join(", "); let pic;
-    if (s.cover) { pic = el("img"); pic.src = `${LIBRARY}/${s.id}/cover?${s.changed}`; pic.alt = ""; pic.loading = "lazy"; } else { pic = el("i"); pic.innerHTML = '<svg viewBox="0 0 24 24" fill="#ff9d4d" aria-hidden="true"><path d="M12.500 2c.7 3.600 5.500 5.900 5.500 11.600A6 6 0 0 1 12 20a6 6 0 0 1-6-6.300c0-2.700 1.500-4.300 2.500-5.700.4 1.500 1 2.200 1.900 2.700C10.200 7.300 10.700 4.300 12.500 2z"/></svg>'; }
+    const li = el("li"), go = el("button"), words = el("span"), langs = String(s.langs || "").split(" ").filter(Boolean).map(csLangName).join(", "), pic = libPic(s.cover && `${LIBRARY}/${s.id}/cover?${s.changed}`);
     words.append(el("b", null, s.title), el("small", null, [s.author, langs].filter(Boolean).join(" · "))); if (s.about) words.append(el("small", "about", s.about));
     go.append(pic, words); go.addEventListener("click", () => openLink(s.id)); li.append(go); list.append(li);
   }
@@ -23759,7 +23789,7 @@ STORY-ONLY] */
     if (openFiles() !== was) { E = null; try { if (was) await startGame(was, true); } catch (x) { /* no way back */ } showStart(); }
     startMsg(e && e.message ? e.message : String(e), true);
   } finally {
-    loading = false; tabSeen();
+    loading = false; tabSeen(); if (!pub) libPicture();
   }
 }
 
@@ -24025,7 +24055,7 @@ async function openLink(id) {
     if (s.adult && !await confirmBox(libWord("adultAsk"), libWord("adultYes"), libWord("cancel"))) { startMsg(""); return false; }
     const file = new File([await (await from("story.zip")).blob()], id + ".zip"); while (loading) await new Promise((r) => setTimeout(r, 50));
     if (turn !== opening) return false; const was = openFiles(); await handleInput([{ file }], id); if (openFiles() === was) throw new Error($("#startMsg").textContent || libWord("noStory"));
-    await libChange((l) => l.filter((x) => !onHome() || x.id !== "link:" + id).map((x) => (x.id === G.gameId ? { ...x, pub: id, ver: s.changed } : x))).catch(() => {}); return true;
+    await libChange((l) => l.filter((x) => !onHome() || x.id !== "link:" + id).map((x) => (x.id === G.gameId ? { ...x, pub: id, ver: s.changed, pic: undefined } : x))).catch(() => {}); libPicture(); return true;
   } catch (e) { if (turn === opening) tell(e.message || String(e), true); return false; }
 }
 // A link pasted: to a published story, or to a file anywhere that its site lets other pages read.
@@ -24096,7 +24126,7 @@ STORY-ONLY] */
     const tries = +lsGet("opening") || 0; if (tries > 1) { lsSet("opening", "1"); showStart(libWord("stoppedLast"), true); return; } stillAlive(3000, tries + 1); // (next time it has one more try)
     $('#start').hidden = false;
     startMsg('Opening the stored game files …');
-    try { await startGame(files, true); await libSeen(files); keepSaves(); notifyBack(); return; }
+    try { await startGame(files, true); await libSeen(files); libPicture(); keepSaves(); notifyBack(); return; }
     catch (e) { showStart(e.message + '\n\nOpen the files again.', true); return; }
   }
   showStart('');

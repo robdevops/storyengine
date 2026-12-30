@@ -26,10 +26,10 @@ letters are added.
 A story isn't taken while it has an infinite loop, or no ending that can be reached from
 the start: the page names the passages to mend.
 
-Whoever opens the link can play the story right there, or download it as a `.zip`
-for the Campfires app on Android or a chat bot. If you made
-[an Android app](#make-it-an-android-app) of it and published that too, they can
-get the app there as well.
+Whoever opens the link can install the story as a web app or play it right there. The
+Campfires app opens it too: paste the link under *Import*. If you made [an Android
+app](#make-it-an-android-app) of it and published that too, they can get the app there
+as well.
 
 ### Your account
 

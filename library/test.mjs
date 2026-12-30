@@ -46,7 +46,7 @@ test("publish, read, update, delete", async (t) => {
   const { id, listed } = await library.publish(AT, alice, story());
   assert.equal(id, "the-gate"); assert.equal(listed, false);
   const front = await L.go(`${AT}/${id}/`), says_ = await front.text();
-  assert.match(says_, /<h1>The gate<\/h1>/); assert.match(says_, /href="play\/">Play in browser/); assert.match(says_, /href="story\.zip" download/); assert.ok(!says_.includes('id="get"') && !says_.includes("intent:")); // (no app was made)
+  assert.match(says_, /<h1>The gate<\/h1>/); assert.match(says_, /href="play\/">Play in browser/); assert.ok(!says_.includes("story.zip")); assert.ok(!says_.includes('id="get"') && !says_.includes("intent:")); // (no app was made)
   assert.match(front.headers.get("content-security-policy"), /default-src 'none'/); assert.equal(front.headers.get("x-frame-options"), "DENY");
   const page = await L.go(`${AT}/${id}/play/`), html = await page.text();
   assert.equal(page.status, 200); assert.match(html, /<title>The gate<\/title>/); assert.match(html, new RegExp(`campfire-story" content="${id}"`));
@@ -59,6 +59,8 @@ test("publish, read, update, delete", async (t) => {
   const sw = await L.go(`${AT}/${id}/play/sw.js`), its = await sw.text(); assert.equal(sw.status, 200); assert.match(sw.headers.get("content-type"), /^text\/javascript/); assert.ok(its.includes('const PUSH = "/api/push";') && its.includes("notificationclick")); assert.equal((await L.go(`${AT}/nothing/play/sw.js`)).status, 404);
   assert.equal((await L.go(`${AT}/${id}/play`)).headers.get("location"), `${AT}/${id}/play/`); assert.equal((await L.go(`${AT}/${id}/play/story.zip`)).status, 200);
   assert.deepEqual(new Uint8Array(await (await L.go(`${AT}/${id}/cover`)).arrayBuffer()), JPEG);
+  assert.equal((await L.go(`${AT}/${id}/cover`, { headers: { origin: "https://localhost" } })).headers.get("access-control-allow-origin"), "https://localhost"); // (the app keeps it, and is told when there is none)
+  assert.equal((await L.go(`${AT}/nobody/cover`, { headers: { origin: "https://localhost" } })).headers.get("access-control-allow-origin"), "https://localhost");
   const again = await library.publish(AT, alice, { ...story({ words: "Hello again." }), id, cover: null }); assert.equal(again.id, id);
   assert.equal((await L.go(`${AT}/${id}/cover`)).status, 200); // (it keeps the picture it had)
   assert.equal((await L.keys()).length, 2); // (with the version before)
@@ -663,7 +665,7 @@ test("the pages are in the reader's language", async (t) => {
   const get = async (url, l, how = {}) => { const r = await L.go(url, { ...how, headers: { ...how.headers, ...(l && { "accept-language": l }) } }); return { r, html: await r.text() }; };
   const { r, html } = await get(at, "de-AT,de;q=0.9,en;q=0.8"); assert.match(html, /<html lang="de">/); assert.match(html, />HIER</); assert.match(html, /VON <a [^>]+>Alice</); assert.match(html, /RÄTSEL · snow · SPORT · send</); // (only the tags that the site offers have a name)
   assert.match(html, /BEI <b>give\.test<\/b>/);
-  assert.match(html, /<a href="https:[^"]+readme">BOT<\/a> ODER <a href="https:[^"]+">APP<\/a>/); assert.match(html, /More stories/); // (what has no translation is English)
+  assert.match(html, /More stories/); // (what has no translation is English)
   assert.match(r.headers.get("vary"), /accept-language/); assert.match(r.headers.get("cache-control"), /private/);
   for (const [l, lang, says] of [["", "en", "Play in browser"], ["en-AU,de;q=0.7", "en", "Play in browser"], ["de;q=0.3, ru;q=0.8", "ru", "ТУТ"], ["it,de;q=0.5", "de", "HIER"], ["fr", "en", "Play in browser"], ["de;q=0", "en", "Play in browser"], ["constructor,__proto__,;q=x", "en", "Play in browser"]]) { const { html } = await get(at, l); assert.match(html, new RegExp(`<html lang="${lang}">[^]*>${says}<`), l); }
   assert.match((await get(at + "report", "de")).html, /<h1>MELDEN<\/h1>[^]*value="person" required> ECHT</);

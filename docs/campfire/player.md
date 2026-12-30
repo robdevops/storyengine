@@ -142,6 +142,9 @@ connection once a story is there. Get one with *Install web app* on a story's pa
 
 - **On Android and computers** it is Campfires, one app for all stories. On Android,
   links to stories on campfires.ink then open in it.
+- Both the web app and the Campfires Android app can open links. In the Android app,
+  *Open campfires.ink links* in a story's settings turns that off or on (from Android
+  12).
 - **On an iPhone or iPad**, and in Safari on a Mac, each story is a web app of its own,
   with its picture as the icon. Safari lets no page install it: tap *Share*, then *Add
   to Home Screen* (on a Mac *File*, then *Add to Dock*). On an iPhone or iPad

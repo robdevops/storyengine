@@ -144,6 +144,9 @@ installieren* auf der Seite einer Geschichte.
 
 - **Auf Android und am Computer** ist es Campfires, eine App für alle Geschichten. Auf
   Android öffnen sich Links zu Geschichten auf campfires.ink dann darin.
+- Links öffnen kann die Web-App ebenso wie die Android-App Campfires. In der Android-App
+  schaltet *Links von campfires.ink öffnen* in den Einstellungen einer Geschichte das
+  aus oder an (ab Android 12).
 - **Auf dem iPhone und iPad** und in Safari auf dem Mac ist jede Geschichte eine eigene
   Web-App, mit ihrem Bild als Symbol. In Safari kann keine Seite sie installieren: Tippe
   auf *Teilen* und dann auf *Zum Home-Bildschirm* (am Mac *Ablage*, dann *Zum Dock

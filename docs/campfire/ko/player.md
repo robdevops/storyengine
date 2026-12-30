@@ -104,6 +104,8 @@
 
 - **Android와 컴퓨터**에서는 모든 이야기를 담는 앱 하나, Campfires예요.
   Android에서는 campfires.ink의 이야기 링크가 이 앱에서 열려요.
+- 링크는 웹 앱과 Android 앱 Campfires 모두에서 열 수 있어요. Android 앱에서는
+  이야기 설정의 *campfires.ink 링크 열기*로 끄고 켤 수 있어요(Android 12부터).
 - **iPhone와 iPad**, 그리고 Mac의 Safari에서는 이야기마다 따로 웹 앱이 되고, 이야기
   그림이 아이콘이 돼요. Safari에서는 페이지가 직접 설치할 수 없으니 *공유*, *홈 화면에 추가*를
   차례로 탭하세요(Mac에서는 *파일*, *Dock에 추가*). iPhone과 iPad에서 알림은 이

@@ -2,7 +2,9 @@ package org.robstevens.campfire;
 
 import android.Manifest;
 import android.app.NotificationManager;
+import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -31,6 +33,24 @@ public class Notes extends Plugin {
     public void set(PluginCall call) {
         NoteReceiver.set(getContext(), call.getArray("list", new JSArray()), call.getBoolean("keep", false));
         call.resolve();
+    }
+
+    // Whether links to published stories open in this app (Links in AndroidManifest.xml), turned on or off first if "on" says so.
+    // Nothing is said where there is no such choice: in another story's app, and before Android 12.
+    @PluginMethod
+    public void links(PluginCall call) {
+        PackageManager pm = getContext().getPackageManager();
+        ComponentName links = new ComponentName(getContext().getPackageName(), Notes.class.getPackage().getName() + ".Links");
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) throw new PackageManager.NameNotFoundException();
+            pm.getActivityInfo(links, PackageManager.MATCH_DISABLED_COMPONENTS);
+        } catch (PackageManager.NameNotFoundException e) {
+            call.resolve(new JSObject());
+            return;
+        }
+        Boolean on = call.getBoolean("on");
+        if (on != null) pm.setComponentEnabledSetting(links, on ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+        call.resolve(new JSObject().put("on", pm.getComponentEnabledSetting(links) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED));
     }
 
     // Before Android 13 there is nothing to ask: they are on, or turned off in the phone's settings.

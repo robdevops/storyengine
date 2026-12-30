@@ -381,6 +381,27 @@ const out = [String(row.length), String(fullRow()[0].on)]; fullRow()[0].set(true
 	}
 }
 
+// TestWebAppLinks checks the switch for links to published stories: only in
+// the app that can choose, on as it says, and told when it is turned.
+func TestWebAppLinks(t *testing.T) {
+	const app = `window.told = []; window.STORY_APP = { ready: null, link: async () => "", linked() {}, story: async () => null, ahead() {}, opened() {}, full() {}, opens: true, setOpens(on) { this.opens = on; window.told.push(on); } };`
+	const script = `
+await boot(); await story(":: Start\n[chat Bob]\nBob: Hello.\n"); CSM.settings();
+const row = () => [...document.querySelectorAll("#panel *")].filter((e) => !e.children.length && e.textContent === "Open campfires.ink links"), out = [String(row().length)];
+if (window.told) { row()[0].closest("button, label").click(); out.push(String(window.told), String(fullRow()[1].on)); fullRow()[1].set(true); out.push(String(window.told)); }
+return out;`
+	for before, want := range map[string][]string{app: {"1", "false", "false", "false,true"}, strings.Replace(app, "opens: true, ", "", 1): {"0"}, "": {"0"}} {
+		var got []string
+		if want[0] == "0" {
+			before = strings.Replace(before, "window.told = [];", "", 1)
+		}
+		webPage(t, before, script, &got)
+		if !slices.Equal(got, want) {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
 // TestWebAppUpdate checks the link to a newer build of the mobile app, last in
 // the settings: once it is found, also with them open, and gone with the build.
 func TestWebAppUpdate(t *testing.T) {
