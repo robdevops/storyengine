@@ -58,8 +58,8 @@ published story is only ever read as a story. A game's package, whose program
 runs in the page, is opened from your own files, and asks first. Zips that
 unpack to more than they say, passages and values that grow without end and
 other traps end in an error, and a story that stopped the player twice isn't
-opened by itself again. The pages of campfires.ink also run no script but their
-own.
+opened by itself again. The pages of campfires.ink and the Android app also run
+no script but their own.
 
 A page that opens on its own `story.zip` away from campfires.ink, one made in
 Twine and the Android app don't use `sw.js`.

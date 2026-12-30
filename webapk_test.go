@@ -178,7 +178,7 @@ func apkSigned(t *testing.T, apk []byte) *x509.Certificate {
 }
 
 // apkBase is a small stand-in for the ready-made app (mobile/base.sh).
-func apkBase(t *testing.T, same string) []byte {
+func apkBase(t *testing.T, same, page string) []byte {
 	t.Helper()
 	const was, wasName = "ink.campfires.story", "campfire story name"
 	none := uint32(0xffffffff)
@@ -197,7 +197,7 @@ func apkBase(t *testing.T, same string) []byte {
 	z := zip.NewWriter(&base)
 	for _, f := range []struct{ name, data string }{
 		{"AndroidManifest.xml", string(manifest)}, {"resources.arsc", string(table)}, {"classes.dex", same}, {"assets/public/default.zip", "x"},
-		{"assets/capacitor.config.json", `{"appId":"x","appName":"y","webDir":"z"}`}, {"res/drawable-nodpi-v4/icon.png", "old icon"},
+		{"assets/capacitor.config.json", `{"appId":"x","appName":"y","webDir":"z"}`}, {"res/drawable-nodpi-v4/icon.png", "old icon"}, {"assets/public/index.html", page},
 	} {
 		w, err := z.Create(f.name)
 		if err != nil {
@@ -219,7 +219,7 @@ func TestAppBuilder(t *testing.T) {
 	}
 	const was, wasName = "ink.campfires.story", "campfire story name"
 	same := strings.Repeat("The same. ", 300000)
-	base := apkBase(t, same)
+	base := apkBase(t, same, "")
 	const story, name = ":: Start\n[chat Alice]\nAlice: Hi.\n", "Ömlaut & <Bob> 夜 🔥"
 	long := strings.Repeat("garden ", 30) + "end"
 	in, _ := json.Marshal(map[string]string{"base": base64.StdEncoding.EncodeToString(base), "story": story, "name": name, "long": long})
@@ -779,7 +779,7 @@ func TestAppPage(t *testing.T) {
 	}
 	dir := t.TempDir()
 	base, out := filepath.Join(dir, "base.apk"), filepath.Join(dir, "out")
-	if err := os.WriteFile(base, apkBase(t, "x"), 0o600); err != nil {
+	if err := os.WriteFile(base, apkBase(t, "x", ""), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := exec.Command("node", "scripts/site.js", out, base).CombinedOutput(); err != nil {
@@ -861,7 +861,7 @@ func TestAppKeyKept(t *testing.T) {
 	}
 	dir := t.TempDir()
 	base, out := filepath.Join(dir, "base.apk"), filepath.Join(dir, "out")
-	if err := os.WriteFile(base, apkBase(t, "x"), 0o600); err != nil {
+	if err := os.WriteFile(base, apkBase(t, "x", ""), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("node", "scripts/site.js", out, base)

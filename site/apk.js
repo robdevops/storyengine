@@ -194,6 +194,12 @@ const apkbuild = (() => {
 
   const pack = (files) => { const z = zip(files.map((f) => stored(f.name, f.data))); return cat([z.body, z.dir, z.end]); };
   const idOf = async (name, spki) => `story.${name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^\d+/, "").slice(0, 40) || "chat"}.k${[...(await sha(spki)).subarray(0, 5)].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+  // The page's rule names its script by hash (scripts/applock.js), so a changed page needs a new hash.
+  async function relock(html) {
+    const old = /(<meta http-equiv="Content-Security-Policy" content="[^"]*?script-src [^";]*?)( 'sha256-[^";]*)/.exec(html.slice(0, 4000)); if (!old) return html;
+    let mine = ""; for (const m of html.matchAll(/<script>([^]*?)<\/script>/g)) mine += ` 'sha256-${base64(await sha(enc.encode(m[1])))}'`;
+    return html.slice(0, old.index) + old[1] + mine + html.slice(old.index + old[0].length);
+  }
   // The app's parts, unsigned. The same is made of the same, byte for byte: a reader's browser makes the app of a published
   // story anew (remake), and the author's signature fits it. story: the zip of its files; page: as for build
   async function assemble({ base, story, id, name, icon, version, page }) {
@@ -204,12 +210,12 @@ const apkbuild = (() => {
       "assets/capacitor.config.json": (b) => enc.encode(JSON.stringify({ ...JSON.parse(dec.decode(b)), appId: id, appName: name })),
       "assets/public/default.zip": () => story,
       [WAS.icon]: () => icon,
-      ...(page ? { "assets/public/index.html": (b) => enc.encode(page(dec.decode(b))) } : {}),
+      ...(page ? { "assets/public/index.html": async (b) => enc.encode(await relock(page(dec.decode(b)))) } : {}),
     };
     for (const [n, f] of Object.entries(change)) {
       const i = entries.findIndex((e) => e.name === n);
       if (i < 0) throw new Error("The ready-made app has no " + n);
-      entries[i] = stored(n, f(await contents(entries[i])));
+      entries[i] = stored(n, await f(await contents(entries[i])));
     }
     return zip(entries);
   }

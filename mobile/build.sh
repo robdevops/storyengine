@@ -35,6 +35,7 @@ else
   node ../scripts/strip.js ../web/player.html > $page
 fi
 sed "/^<script>\$/e cat $licences" $page > build/www/index.html
+node ../scripts/applock.js build/www/index.html
 [ "$story" = - ] || jar -c -M -f build/www/default.zip -C "$story" .
 
 # the project is made anew, from Capacitor's template and the files in android/
