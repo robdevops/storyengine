@@ -48,7 +48,7 @@ story too. A first story needs none of this. All the pages are in the
 ## Special passages for going back and for endings
 
 `StoryCheckpoints` names passages an ending can go back to, as links whose text is the
-button's label. `[day …]` and `[checkpoint …]` lines do the same:
+button's label. `[checkpoint …]` lines do the same:
 
 ```
 :: StoryCheckpoints
@@ -84,8 +84,6 @@ within a line:
 - **Never set:** such a variable is 0 in a condition, and shown as written in text.
 - **Shown:** `$name` in a message shows its value, and `<<print $v + 1>>`, `<<= $v>>` or
   `<<$v>>` a value worked out.
-- **Kept:** `kept: $count, $won` in `StorySettings` names variables the story remembers
-  from one play to the next. Every other one starts afresh.
 - **`_name`** is a variable that lasts until the next passage. Show it with
   `<<print _name>>`.
 - **`<<silently>> … <<endsilently>>`** runs what is inside and shows nothing.

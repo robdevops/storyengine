@@ -46,8 +46,8 @@ l’[index](README.md).
 
 ## Passages spéciaux pour les retours et les fins
 
-`StoryCheckpoints` nomme les passages où une fin permet de revenir, sous forme de liens dont le
-texte est celui du bouton. Les lignes `[day …]` et `[checkpoint …]` ont le même effet :
+`StoryCheckpoints` nomme les passages où une fin permet de revenir, sous forme de liens
+dont le texte est celui du bouton. Les lignes `[checkpoint …]` ont le même effet :
 
 ```
 :: StoryCheckpoints
@@ -85,8 +85,6 @@ ligne :
   du texte.
 - **Affichage :** `$prenom` dans un message affiche sa valeur, et `<<print $v + 1>>`, `<<= $v>>` ou
   `<<$v>>` une valeur calculée.
-- **Conservées :** `kept: $parties, $gagne` dans `StorySettings` nomme les variables que l’histoire
-  retient d’une lecture à l’autre. Toutes les autres repartent de zéro.
 - **`_nom`** est une variable qui dure jusqu’au passage suivant. Affichez-la avec
   `<<print _nom>>`.
 - **`<<silently>> … <<endsilently>>`** exécute ce qu’il contient sans rien afficher.

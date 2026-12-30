@@ -12,7 +12,7 @@
 "use strict";
 const translate = (() => {
   const none = () => Object.create(null), fresh = () => ({ names: none(), passages: none(), whole: none(), more: [], rest: [] }), plain = (tr) => { for (const k of ["names", "passages", "whole"]) tr[k] = Object.assign(none(), tr[k]); return tr; };
-  const low = (s) => s.trim().toLowerCase(), LONG = /\s+(?:\d+(?:\.\d+)?[smhd])+$/, QUIET = /^(?:set|if|else|else if|end if|wait|skip|time|music|sound)(?: |$)/, LINK = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, SAID = /^(\s*)([^:[\]\n]{1,30}):\s+/;
+  const low = (s) => s.trim().toLowerCase(), LONG = /\s+(?:\d+(?:\.\d+)?[smhd])+$/, QUIET = /^(?:set|if|else|else if|end if|wait|music|sound)(?: |$)/, LINK = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, SAID = /^(\s*)([^:[\]\n]{1,30}):\s+/;
   const still = (t) => !/\p{L}/u.test(t.replace(/\$\w+/g, ""));
   // a line's words and names, by place. lone: its passage's only choice has no words of its own, so that nobody sees it
   function cut(l, lone) {
@@ -27,7 +27,7 @@ const translate = (() => {
     const c = /^(\s*\[)(.*?)\s*\]\s*$/.exec(b); if (!c) { add("text", at, b); return { parts, names, who }; }
     const i = c[2], from = at + c[1].length, w = /^\S*/.exec(i)[0], rest = i.slice(w.length), r = from + w.length; let x; if (QUIET.test(i)) return { parts, names, who };
     if (/^(?:picture|video|voice)$/.test(w)) { if ((x = /^ [^:]+\.\w+ *:/.exec(rest))) add("caption", r + x[0].length, rest.slice(x[0].length)); }
-    else if (w === "location") add("place", r, rest); else if (w === "day" || w === "checkpoint") add(w, r, rest);
+    else if (w === "location") add("place", r, rest); else if (w === "checkpoint") add(w, r, rest);
     else if (w === "ending") { const n = rest.indexOf(":"); add("ending", r, n < 0 ? rest : rest.slice(0, n)); if (n >= 0) add("last", r + n + 1, rest.slice(n + 1)); }
     else if (w === "ask") { if ((x = /^ \w+ /.exec(rest))) add("ask", r + x[0].length, rest.slice(x[0].length)); }
     else if (w === "chat") name(r, rest); else if (w === "group") { const n = rest.indexOf(":"); name(r, n < 0 ? rest : rest.slice(0, n)); if (n >= 0) { let o = r + n + 1; for (const p of rest.slice(n + 1).split(",")) { name(o, p); o += p.length + 1; } } }

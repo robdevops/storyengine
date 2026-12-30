@@ -22,7 +22,7 @@ Balade nocturne
 
 :: Start
 [chat Alice]
-[day Jour 1, le soir]
+[Vendredi soir]
 Alice: Tu dors ?
 [picture gate.png: Regarde ça !]
 [[Sûrement un hérisson]]
@@ -76,7 +76,7 @@ Alice: Ne raccroche pas.
 | Ligne | Ce qu’elle fait |
 |---|---|
 | `Alice: Tu dors ?` | Un message. Un nom est celui d’un personnage seulement si une ligne `chat`, `group` ou `joined`, n’importe où dans l’histoire, le contient ; devant tout autre nom, la ligne est du texte. L’espace après le deux-points est facultatif, et une ligne où rien ne le suit, par exemple si sa variable est vide, n’est pas envoyée |
-| `You: J’ai la lampe.` | Un message de la personne qui lit : un seul bouton avec ces mots. Une fois touché, l’histoire continue à la ligne suivante. `You: Oui^Oui, je l’ai.` affiche les mots avant le `^` et envoie ceux qui le suivent. Une image, `You: [picture me.png]`, ou un lieu conviennent aussi, mais ni un message vocal ni une vidéo. Si une ligne `chat`, `group` ou `joined` nomme un personnage appelé You, le message est de lui |
+| `You: J’ai la lampe.` | Un message de la personne qui lit : un seul bouton avec ces mots. Une fois touché, l’histoire continue à la ligne suivante. `You: Oui^Oui, je l’ai.` affiche les mots avant le `^` et envoie ceux qui le suivent. Une image, `You: [picture me.png]`, ou un lieu conviennent aussi, mais ni un message vocal ni une vidéo. Si une ligne `chat`, `group` ou `joined` nomme un personnage appelé You, le message est de lui |
 | `[picture gate.png]`, `[picture gate.png: Regarde !]` | Une image et sa légende. Elle vient de la dernière personne qui a parlé ou, après un nom (`Bob: [picture gate.png]`), de celle-ci ; de même pour les trois suivantes. |
 | `[voice steps.mp3]`, `[voice steps.mp3: J’entends des pas]` | Un message vocal et ses paroles. Le lecteur les affiche en dessous |
 | `[video fox.mp4]` | Une vidéo ; elle peut avoir une légende, comme une image |
@@ -87,8 +87,7 @@ Alice: Ne raccroche pas.
 | `[wait 8s]` | Une attente. À partir de 30 secondes, dans une discussion privée, elle affiche `[Alice n’est pas disponible]` : voir *La ligne d’une attente* |
 | `[Alice dort 8h]` | Un statut à vous, affiché pendant l’attente : les mots de votre choix, avec une durée à la fin. Dans une discussion privée, un simple `[wait …]` dit déjà « n’est pas disponible » ; dans un groupe, écrivez `[Alice n’est pas disponible 25m]` |
 | `[Alice est hors ligne]`, `[Alice n’est pas disponible]` | Un statut sans durée : affiché, sans attente, dans une discussion privée ou un groupe |
-| `[day Jour 2, le soir]` | Un nouveau jour, affiché, et un point de reprise de ce nom |
-| `[time 21:14]`, `[skip 3h]` | Règle l’horloge de l’histoire, ou l’avance, sans attente. Les attentes l’avancent aussi |
+| `[Vendredi]`, `[plus de réseau]` | Un message système : un nouveau jour, ou d’autres mots de votre choix entre crochets |
 | `[ask animal Quel nom pour le hérisson ?]` | Pose une question à réponse libre, gardée dans `$animal` (en ink, `animal`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | À partir d’ici, cette musique joue en boucle ; ou une fois, puis la musique précédente reprend |
 | `[music off]` | Plus de musique à partir d’ici |
@@ -114,9 +113,9 @@ Alice: Ne raccroche pas.
   personnage devant suffit.
 - **Effet sonore ou message vocal ?** `[sound …]` est une porte ou le tonnerre qu’on
   entend en lisant ; un enregistrement envoyé dans la discussion est un `[voice …]`. Un
-  effet ne joue jamais en retard : ni après une absence, ni en revenant en arrière. Il
-  ne prend pas de temps dans l’histoire : ajoutez un `[wait 3s]` s’il doit d’abord se
-  terminer. Trois au plus jouent à la fois.
+  effet ne joue jamais en retard : ni après une absence, ni en revenant en arrière.
+  L’histoire ne l’attend pas : ajoutez un `[wait 3s]` s’il doit d’abord se terminer.
+  Trois au plus jouent à la fois.
 - **Les mots qui commencent une ligne** (`picture`, `chat`, `ending`) sont en anglais dans
   toutes les langues, et en minuscules. Un statut accepte n’importe quelle langue :
   `[plus de réseau 5m]`.
@@ -133,15 +132,9 @@ Alice: Ne raccroche pas.
   gate.png] -> portail` en ink, ou `picture gate.png: Notre portail` avec une légende.
 - **Un arrêt sans ligne `[ending]`** ne compte comme une fin que si l’histoire n’a aucune
   ligne `[ending]`.
-- **Chaque jour est un point de reprise**, sans ligne pour cela : une fin d’une histoire de
-  trois jours propose donc chaque jour suivant. Le jour de départ n’en crée pas : recommencer
-  est toujours proposé. `[checkpoint …]` en ajoute d’autres, par exemple avant la dernière
-  décision. Juste avant ou après une ligne `[day …]`, il donne seulement un autre nom au
-  point de reprise de ce jour.
-- **Un retour dans le passé, ou un voyage dans le temps :** `[day …]` accepte n’importe quels
-  mots et `[time …]` n’importe quelle heure, même antérieure : `[day Dix ans plus tôt]`, puis
-  `[time 09:30]`. La liste des messages suit l’ordre du récit, et ce que retient `[set …]` ne
-  change pas.
+- **Les points de reprise** sont les endroits où une fin propose de revenir : placez-en
+  un là où commence une journée, `[checkpoint Vendredi]`, ou avant la dernière décision.
+  Le début n’en demande pas : recommencer est toujours proposé.
 - **Les rappels** suivent une question sans réponse, au bout de 1 heure, puis de 24, dans un
   groupe aussi. Ils nomment la dernière personne qui a parlé, dans la langue de l’histoire :
   `[Alice attend ta réponse]`. `reminders` ([Les réglages](#settings)) donne d’autres
@@ -199,9 +192,10 @@ Alice: Fermé.
 
 ## Les réglages
 
-Ce sont des lignes de `StorySettings`, ou des tags en haut d’un fichier ink. L’aspect d’une
-histoire se règle là aussi ([Apparence](looks.md)). D’autres, comme `kept`, sont dans [Aller
-plus loin en Twee](twee.md). Les trois derniers sont désactivés, sauf avec `on` :
+Ce sont des lignes de `StorySettings`, ou des tags en haut d’un fichier ink. L’aspect
+d’une histoire se règle là aussi ([Apparence](looks.md)). D’autres, comme `never ask`,
+sont dans [Aller plus loin en Twee](twee.md). Les trois derniers sont désactivés, sauf
+avec `on` :
 
 - `reminders: 1h, 24h` : le délai entre une question et chaque rappel, si elle est
   toujours sans réponse : jusqu’à 10 durées d’une minute ou plus, séparées par des
@@ -209,8 +203,7 @@ plus loin en Twee](twee.md). Les trois derniers sont désactivés, sauf avec `on
   cette ligne.
 - `music: rain.mp3` : une musique qui tourne en boucle sous toute l’histoire, jusqu’à ce
   qu’une ligne `[music …]` la change.
-- `skip delays: on` : aucune attente ne dépasse 5 secondes. L’horloge de l’histoire avance
-  tout de même de la durée entière.
+- `skip delays: on` : aucune attente ne dépasse 5 secondes.
 - `show countdown: on`, `show time away: on` : pour un lecteur qui montre le temps qui reste
   dans une attente, ou la durée de l’absence.
 
@@ -288,10 +281,10 @@ La réponse d’un `<<textinput>>` est toujours du texte, comme dans Twine.
 
 ## Ce qu’on voit en lisant
 
-Le [lecteur](player.md) montre une liste de discussions et les messages dans des bulles, avec
-l’heure de l’histoire à côté ; les images, vidéos et messages vocaux dans la discussion ; les
-profils, la musique, les effets sonores et l’apparence de l’histoire ; et, si
-l’histoire le demande, le temps qui reste dans une attente et la durée de l’absence.
+Le [lecteur](player.md) montre une liste de discussions et les messages dans des
+bulles ; les images, vidéos et messages vocaux dans la discussion ; les profils, la
+musique, les effets sonores et l’apparence de l’histoire ; et, si l’histoire le demande,
+le temps qui reste dans une attente et la durée de l’absence.
 
 Pendant la lecture, les choix déjà faits restent fermés. Une fin propose les points de reprise
 déjà passés, et de recommencer.

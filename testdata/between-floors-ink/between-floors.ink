@@ -14,8 +14,7 @@ VAR name = ""
 
 == start
 [chat Alice]
-[day Thursday night]
-[time 02:06]
+[Thursday night]
 [profile Alice alice.jpg: Stuck in a lift.]
 [profile Bob bob.jpg: Night porter. Nineteen years.]
 You work nights on the emergency line for lifts.
@@ -86,7 +85,6 @@ Alice: Has the line dropped?
 [music off]
 Alice: Please don't
 [wait 4s]
-[time 02:14]
 02:14. Lift 2. Hotel says nobody is in it. Call closed.
 [ending Call closed: It's the second time you have closed a call about Lift 2.]
 -> END
@@ -315,7 +313,8 @@ Alice: I said sorry to you.
 == morning
 [music landing.mp3]
 [Alice is asleep 8h]
-[day Friday]
+[checkpoint Friday]
+[Friday]
 [profile Alice: Fifth floor. Never again.]
 [chat Alice]
 Alice: Bob took the book to the police while I slept. They're reopening the case.

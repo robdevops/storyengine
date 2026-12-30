@@ -1,7 +1,6 @@
 package main
 
 import (
-	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -90,7 +89,7 @@ func TestChatTweeAndInk(t *testing.T) {
 
 func TestInkChat(t *testing.T) {
 	st := chatFile(t, "window.json")
-	if st.Title != "The window" || !slices.Equal(st.Kept, []string{"met", "nights"}) {
+	if st.Title != "The window" || len(st.Kept) != 0 {
 		t.Errorf("title %q, kept %q", st.Title, st.Kept)
 	}
 	lines, end := chatPlay(t, st, "00", "Tom", "12")
@@ -103,21 +102,21 @@ func TestInkChat(t *testing.T) {
 	if got := story.Check(st); len(got) != 0 {
 		t.Errorf("check: %q", got)
 	}
-	// Kept variables: another play starts with them, numbers as numbers.
-	turn, err := st.Engine.Step(nil, story.EngineStart, story.Vars{"met": "yes", "nights": 2.0, "name": "no"})
-	if err != nil || len(turn.Choices) != 3 || turn.Vars["nights"] != 2.0 {
+	// Nothing is kept from play to play: a start and a way back begin as the story has it.
+	turn, err := st.Engine.Step(nil, story.EngineStart, story.Vars{"met": "yes", "nights": 2.0})
+	if err != nil || len(turn.Choices) != 2 {
 		t.Fatalf("%+v, %v", turn.Result, err)
 	}
-	turn, err = st.Engine.Step(turn.State, turn.Choices[1].Target, nil)
+	turn, err = st.Engine.Step(turn.State, turn.Choices[0].Target, nil)
 	if err != nil || turn.Next != story.EngineGo {
 		t.Fatalf("%+v, %v", turn, err)
 	}
 	mark, err := st.Engine.Step(turn.State, story.EngineGo, nil)
-	if err != nil || mark.Mark == nil || mark.Mark.Label != "Morning" || mark.Lines[0] != "**Alice:** You again." || mark.Lines[1] != "**Alice:** It is 2 nights now." {
+	if err != nil || mark.Mark == nil || mark.Mark.Label != "Morning" {
 		t.Fatalf("%+v, %v", mark, err)
 	}
-	back, err := st.Engine.Step(mark.Mark.State, mark.Mark.ID, story.Vars{"met": "", "nights": 7.0})
-	if err != nil || back.Lines[0] != "**Alice:** Hello, stranger." || back.Lines[1] != "**Alice:** It is 7 nights now." {
+	back, err := st.Engine.Step(mark.Mark.State, mark.Mark.ID, story.Vars{"met": "yes", "nights": 7.0})
+	if err != nil || !slices.Equal(back.Lines, mark.Lines) || back.Lines[0] != "**Alice:** Hello, stranger." || back.Lines[1] != "**Alice:** It is 1 night now." {
 		t.Fatalf("%+v, %v", back.Result, err)
 	}
 	r := st.Engine.Run(rand.New(rand.NewPCG(1, 2)), 100, nil)
@@ -141,36 +140,12 @@ func TestInkChatRandom(t *testing.T) {
 	}
 	c := diceChat(t)
 	for seed, want := range map[uint64]string{1: "Alice: You rolled 1, **then 6**, and -1.", 2: "Alice: You rolled 2, **then 2**, and -2.", 1<<32 - 77: "Alice: You rolled 2, **then 4**, and -1."} {
-		p, err := c.Open(seed, nil)
+		p, err := c.Open(seed)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got := diceLines(t, c, p); got[0] != "[group Dice & tea: Alice, Bob]" || got[1] != want || got[3] != "[ask age How _old_, Bob & co?]" {
 			t.Errorf("seed %d: %q", seed, got)
-		}
-	}
-}
-
-// TestInkKeptFinite: a float past the largest, which JSON can't save, isn't
-// kept.
-func TestInkKeptFinite(t *testing.T) {
-	p, err := ink.Load([]byte(`{"inkVersion":21,"root":[["done",null],"done",{"global decl":["ev",0.5,{"VAR=":"big"},"/ev","end",null]}],"listDefs":{}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	play, err := (&inkChat{p: p}).Open(1, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range []struct {
-		big  float32
-		kept int
-	}{{1.5, 1}, {float32(math.Inf(1)), 0}, {float32(math.NaN()), 0}} {
-		if err := play.(*inkPlay).st.SetVar("big", ink.FloatVal(c.big)); err != nil {
-			t.Fatal(err)
-		}
-		if got := play.Kept([]string{"big"}); len(got) != c.kept {
-			t.Errorf("%v: kept %v", c.big, got)
 		}
 	}
 }

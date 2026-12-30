@@ -120,13 +120,12 @@ Eso es todo. El resto de esta página es para cuando quieras más.
 | `[wait 25m]` | Una espera: `10s`, `25m`, `3h` |
 | `[Alice está durmiendo 8h]` | Una espera con un estado en tus propias palabras |
 | `[Bob está desconectado]` | Un estado sin espera |
-| `[se perdió la señal]` | Un mensaje del sistema: lo que quieras, entre corchetes |
+| `[Viernes]`, `[se perdió la señal]` | Un mensaje del sistema: un nuevo día u otro texto tuyo entre corchetes |
 | `**negrita**`, `*cursiva*` o `_cursiva_`, `~~tachado~~` | Texto con estilo, en cualquier parte de un mensaje (Markdown). En ink, una línea no puede empezar con `*` ni `~`: pon antes un nombre, `Alice:` |
 | `// Alice ya lo sabe` | Una nota para ti, que nunca se muestra |
 | `[voice hum.mp3]`, `[video cat.mp4]`, `[location El portón]` | Otros mensajes |
 | `[ask name ¿Cómo te llamas?]` | Una respuesta escrita, que luego se muestra con `$name` en Twine y `{name}` en ink (ahí, declárala antes: `VAR name = ""`) |
 | `[[picture gate.png: Este portón\|casa]]`, en ink `* [picture gate.png: Este portón] -> casa` | Una opción que es una imagen |
-| `[day Día 2]` | Un nuevo día |
 | `[profile Alice alice.png: Cuida el jardín.]` | La imagen de Alice y lo que dice su perfil, desde ese momento (en el navegador). Si Alice ya escribió, el chat también dice «Alice actualizó su perfil». Un grupo también puede tener perfil |
 | `[checkpoint El portón]` | Un punto al que se puede volver desde un final |
 
@@ -134,9 +133,9 @@ Eso es todo. El resto de esta página es para cuando quieras más.
   automáticamente `[Alice no puede responder ahora]`. Escribe `[Alice está ocupada]`
   solo para un estado sin espera o, con una duración (`[Alice está ocupada 25m]`), en un
   grupo.
-- **Los días son puntos de regreso.** Después de un final, el lector puede volver a cada día
-  menos el primero. Agrega un `[checkpoint …]` para otro lugar, como justo antes de la
-  última decisión.
+- **Puntos de regreso.** Después de un final, el lector puede volver a cada
+  `[checkpoint …]` por el que pasó. Pon uno donde empieza un día y otro justo antes de
+  la última decisión.
 - **Recordatorios.** Si una pregunta queda sin responder, aparece `[Alice espera tu
   respuesta]` después de 1 hora y de 24. `reminders: 25m, 6h` en los ajustes cambia los
   tiempos, y `reminders: off` los quita.
@@ -224,9 +223,9 @@ dark background: 1a1118
 dark mine: 8d4a7e
 ```
 
-`mode: time` hace que la historia sea clara de día y oscura de noche, según su propio reloj
-(`[time 23:40]`); `mode: dark` la deja oscura. Con `lock skin: on`, el lector no puede
-cambiar el tema, y una app hecha con la historia no incluye ningún otro.
+`mode: dark` deja la historia siempre oscura y `mode: light`, siempre clara. Con
+`lock skin: on`, el lector no puede cambiar el tema, y una app hecha con la historia no
+incluye ningún otro.
 
 Para una historia que no debe parecerse en nada a una app de mensajería, están `layout: log`
 y una hoja de estilos propia: llámala `skin.css`, ponla en `media` o junto a la historia, y

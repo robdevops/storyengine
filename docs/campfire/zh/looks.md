@@ -26,7 +26,7 @@ message sound: tap.mp3
 |---|---|
 | `skin` | 故事一开始用的主题：`default`、`bubblegum`、`paper`、`wildflower`、`nightgarden`、`neon`、`terminal`、`riot`、`brick`、`orbit`、`walnut`、`umessage`、`whazzup`、`bookface`、`instasham`、`wegossip`、`crapchat`、`telegrim` 或 `xitter`。写其他名称就用默认主题 |
 | `lock skin` | `on`：读者不能换主题，用这个故事做成的应用或网页也不带其他主题（[锁定主题](#lock-the-skin)） |
-| `mode` | 读者的*夜间模式*为*自动*（一开始就是）时，故事显示成什么样。`light` 或 `dark`：始终浅色或深色。`time`：按故事自己的时钟，07:00 到 19:00 为浅色，夜里为深色，由 `[time …]` 行和等待决定；没有 `[time …]` 的故事跟随读者的设备。不写这一项的故事也都跟随设备 |
+| `mode` | 读者的*夜间模式*为*自动*（一开始就是）时，故事显示成什么样。`light` 或 `dark`：始终浅色或深色。不写这一项，就跟随读者的设备 |
 | `skin name` | 让它成为故事自己的主题，以这个名称和其他主题列在一起。下面的设置也有同样的作用，没有名称时就用故事标题。它就是在 `skin` 的基础上做了改动 |
 | `light 名称`、`dark 名称` | 下面某种颜色在浅色或深色模式下的值：`rgb` 或 `rrggbb`，不加 `#`，因为它在 ink 里表示标签的开头 |
 | `bubbles`、`pictures` | 消息和头像的边角：`round`（圆形）、`soft`（圆角）或 `square`（方形） |
@@ -47,7 +47,7 @@ message sound: tap.mp3
 ```
 skin: neon
 lock skin: on
-mode: time
+mode: dark
 ```
 
 用这样的故事在网站上或通过 [`mobile/build.sh`](../../../mobile/README.md) 做成的 Android 应用、从编辑器导出的网页，以及用 `node scripts/storyonly.js web/player.html STORY_FOLDER` 生成的网页，都不带其他主题，播放器页面会因此小四分之一左右。有多种语言时，每个文件都要锁定同一个主题。Twine 发布的网页和故事库里的网页仍包含所有主题，但只显示锁定的那个。
@@ -70,9 +70,9 @@ mode: time
 | `.chat`、`.header` | 打开的聊天，以及显示名称的顶栏 |
 | `.scroll`、`.messages` | 聊天中可以滚动的区域，以及里面的消息栏 |
 | `.turn`、`.turn-body` | 同一个人连续发的消息，带头像；以及不带头像的部分 |
-| `.message` | 一条消息，或故事的一行：`data-from` 是 `me`、`other` 或 `notice`，`data-name` 是发送者，`data-kind` 是 `say`、`picture`、`video`、`voice`、`location`、`typing`、`status`、`day`、`gap` 之一 |
-| `.name`、`.time`、`.photo` | 消息里的发送者名字、时间，以及图片或视频。每个聊天里都有名字，读者自己的消息上方也有，但只在群聊里显示其他人的 |
-| `.stamp`、`.sent` | 相隔五分钟以上的消息之间的时间，以及读者最后一条消息下方的文字 |
+| `.message` | 一条消息，或故事的一行：`data-from` 是 `me`、`other` 或 `notice`，`data-name` 是发送者，`data-kind` 是 `say`、`picture`、`video`、`voice`、`location`、`typing`、`status`、`gap` 之一 |
+| `.name`、`.photo` | 消息里的发送者名字，以及图片或视频。每个聊天里都有名字，读者自己的消息上方也有，但只在群聊里显示其他人的 |
+| `.sent` | 读者最后一条消息下方的文字 |
 | `.intro` | 聊天开头的卡片：头像、名字和简介 |
 | `.face` | 任何位置的头像 |
 | `.typing` | 正在输入时的小圆点 |
@@ -83,7 +83,7 @@ mode: time
 | `.ending` | 结局后的按钮 |
 | `.profile`、`.profile-photo`、`.bio` | 资料页、上面的图片和文字 |
 
-不是每个主题都会显示 `.search`、`.filters`、`.people`、`.name`、`.stamp`、`.sent` 和 `.intro`：用 `display: block` 或 `flex` 显示，用 `none` 隐藏。各个主题本身也是这样的样式表，在[播放器](../../../web/player.html)里各占一段，可以拿来当起点；它们用的是页面自己的名称。
+不是每个主题都会显示 `.search`、`.filters`、`.people`、`.name`、`.sent` 和 `.intro`：用 `display: block` 或 `flex` 显示，用 `none` 隐藏。各个主题本身也是这样的样式表，在[播放器](../../../web/player.html)里各占一段，可以拿来当起点；它们用的是页面自己的名称。
 
 在电脑或平板上，托管在 campfires.ink 的故事（比如故事库里的）会显示在一部手机里。下面这些类是手机的各个部分，可以单独写规则，播放器的其他地方都不用它们：
 

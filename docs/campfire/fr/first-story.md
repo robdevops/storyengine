@@ -125,13 +125,12 @@ Voilà, c’est tout. Le reste de cette page est là si vous voulez aller plus l
 | `[wait 25m]` | Une attente : `10s`, `25m`, `3h` |
 | `[Alice dort 8h]` | Une attente avec un statut dans vos propres mots |
 | `[Bob est hors ligne]` | Un statut sans attente |
-| `[plus de réseau]` | Un message système : les mots de votre choix entre crochets |
+| `[Vendredi]`, `[plus de réseau]` | Un message système : un nouveau jour, ou d’autres mots de votre choix entre crochets |
 | `**gras**`, `*italique*` ou `_italique_`, `~~barré~~` | Des mots mis en forme, n’importe où dans un message (Markdown). Une ligne ink ne peut pas commencer par `*` ou `~` : mettez un nom devant, `Alice:` |
 | `// Alice est au courant` | Une note pour vous, jamais affichée |
 | `[voice hum.mp3]`, `[video cat.mp4]`, `[location Le portail]` | D’autres messages |
 | `[ask prenom Comment t’appelles-tu ?]` | Une question à réponse libre, affichée plus tard avec `$prenom` en Twee, `{prenom}` en ink (là, déclarez-la d’abord : `VAR prenom = ""`) |
 | `[[picture gate.png: Ce portail\|maison]]`, en ink `* [picture gate.png: Ce portail] -> maison` | Un choix en image |
-| `[day Jour 2]` | Un nouveau jour |
 | `[profile Alice alice.png: S’occupe du jardin.]` | La photo d’Alice et le texte de son profil, à partir de là (dans le navigateur). Si Alice a déjà écrit, la discussion dit aussi « Alice a mis à jour son profil ». Un groupe peut aussi avoir un profil |
 | `[checkpoint Le portail]` | Un endroit où revenir après une fin |
 
@@ -139,9 +138,9 @@ Voilà, c’est tout. Le reste de cette page est là si vous voulez aller plus l
   affiche tout seul `[Alice n’est pas disponible]`. N’écrivez cette ligne vous-même que
   pour un statut sans attente ou, avec une durée (`[Alice n’est pas disponible 25m]`),
   dans un groupe.
-- **Les jours sont des points de reprise.** Après une fin, on peut revenir à chaque
-  jour, sauf celui du départ. Ajoutez un `[checkpoint …]` pour un autre endroit, par exemple
-  juste avant la dernière décision.
+- **Points de reprise.** Après une fin, on peut revenir à chaque `[checkpoint …]` déjà
+  franchi. Placez-en un là où commence une journée, par exemple, et un autre juste avant
+  la dernière décision.
 - **Rappels.** Une question restée ouverte est suivie de `[Alice attend ta réponse]`
   après 1 heure, puis après 24. `reminders: 25m, 6h` dans les réglages donne d’autres
   délais, et `reminders: off` les supprime.
@@ -230,10 +229,9 @@ dark background: 1a1118
 dark mine: 8d4a7e
 ```
 
-Avec `mode: time`, l’histoire est claire le jour et sombre la nuit, selon sa propre
-horloge (`[time 23:40]`) ; `mode: dark` la garde sombre. Avec `lock skin: on`,
-l’habillage ne peut plus être changé, et une appli créée avec l’histoire n’en contient
-pas d’autre.
+`mode: dark` garde l’histoire sombre, et `mode: light` la garde claire. Avec
+`lock skin: on`, l’habillage ne peut plus être changé, et une appli créée avec
+l’histoire n’en contient pas d’autre.
 
 Pour une histoire qui ne doit pas du tout ressembler à une messagerie, il y a
 `layout: log` et votre propre feuille de style : nommez-la `skin.css`, mettez-la dans

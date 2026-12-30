@@ -238,9 +238,6 @@ type tweePlay struct {
 	Entered uint64   `json:"e"`           // passages entered: with Seed, what random picks follow
 	Answers []string `json:"a,omitempty"` // to the passage's [ask]s so far
 	Line    int      `json:"l,omitempty"` // lines given out
-	// Rekept are the variables set after a line of the passage, by its
-	// number from 1: a play gone back to the checkpoint it is.
-	Rekept map[int]Vars `json:"r,omitempty"`
 
 	at *tweeShown // the passage rendered, once it is
 }
@@ -255,22 +252,12 @@ type tweeShown struct {
 }
 
 // chatShow is a render of a passage of a story in the chat format: the
-// answers to its [ask]s, whether it stopped at one with none, tweeChat's
-// counts, the lines so far and tweePlay's Rekept.
+// answers to its [ask]s, whether it stopped at one with none, and
+// tweeChat's counts.
 type chatShow struct {
 	answers []string
 	asked   bool
 	counts  map[string]bool
-	lines   int
-	rekept  map[int]Vars
-}
-
-// line counts the line l, unless it is blank, and sets what is set after it.
-func (c *chatShow) line(l string, v Vars) {
-	if chatTrim(l) != "" {
-		c.lines++
-		maps.Copy(v, c.rekept[c.lines])
-	}
 }
 
 // ask sets name to the next answer, a number if it is one and name
@@ -296,12 +283,11 @@ func (c *tweeChat) start(seed uint64) (Vars, error) {
 }
 
 // Open is ChatSource's.
-func (c *tweeChat) Open(seed uint64, kept Vars) (ChatScript, error) {
+func (c *tweeChat) Open(seed uint64) (ChatScript, error) {
 	v, err := c.start(seed)
 	if err != nil {
 		return nil, err
 	}
-	maps.Copy(v, kept)
 	p := &tweePlay{c: c, Vars: v, Visits: Visits{}, Seed: seed}
 	p.enter(c.s.Start)
 	return p, nil
@@ -336,7 +322,7 @@ func (p *tweePlay) enter(name string) {
 	}
 	p.Visits[name]++
 	p.Entered++
-	p.Passage, p.Answers, p.Line, p.Rekept, p.at = name, nil, 0, nil, nil
+	p.Passage, p.Answers, p.Line, p.at = name, nil, 0, nil
 }
 
 // leave goes on from the passage rendered to name.
@@ -358,10 +344,9 @@ func (p *tweePlay) show() (*tweeShown, error) {
 		return nil, malformed("a link to no passage", "a link to %q, which isn't a passage", clip(p.Passage))
 	}
 	at := &tweeShown{vars: maps.Clone(p.Vars)}
-	sim := &simulation{rng: rand.New(rand.NewPCG(p.Seed, p.Entered)), chat: &chatShow{answers: p.Answers, counts: p.c.counts(), rekept: p.Rekept}}
+	sim := &simulation{rng: rand.New(rand.NewPCG(p.Seed, p.Entered)), chat: &chatShow{answers: p.Answers, counts: p.c.counts()}}
 	if t, ok := p.c.marks[p.Passage]; ok {
 		at.lines = append(at.lines, "[checkpoint "+t+"]")
-		sim.chat.line(at.lines[0], at.vars)
 	}
 	r, err := s.render(ps, at.vars, maps.Clone(p.Visits), Vars{}, p.Prev, sim)
 	if err != nil {
@@ -463,25 +448,6 @@ func (p *tweePlay) Set(name, value string) error {
 		return nil
 	}
 	p.Answers, p.at = append(slices.Clone(p.Answers), value), nil
-	return nil
-}
-
-// Kept is ChatScript's.
-func (p *tweePlay) Kept(names []string) Vars {
-	if at, err := p.show(); err == nil {
-		return keptOf(names, at.vars)
-	}
-	return keptOf(names, p.Vars)
-}
-
-// Rekeep is ChatScript's: kept is set after the last line given out, so
-// that a <<set>> above it is not run again on what has it already.
-func (p *tweePlay) Rekeep(kept Vars) error {
-	p.Rekept, p.at = maps.Clone(p.Rekept), nil
-	if p.Rekept == nil {
-		p.Rekept = map[int]Vars{}
-	}
-	p.Rekept[p.Line] = kept
 	return nil
 }
 

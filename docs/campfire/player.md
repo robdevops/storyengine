@@ -43,7 +43,7 @@ It also opens [some commercial chat games](games/README.md), from your own copy.
   can be looked at closer: two fingers, a double tap, the wheel, or `+`,
   `-` and the arrow keys. The button at the top left, Escape and the
   device's back button go back a step at a time.
-- **Going back** is offered at an ending only: to the days and
+- **Going back** is offered at an ending only: to the
   checkpoints passed, or to the start.
 - **Errors** in a story, for instance a link whose passage is missing,
   are told and are no ending. After an answer, the question can be
@@ -64,9 +64,8 @@ It also opens [some commercial chat games](games/README.md), from your own copy.
   *Music* (only in a story that has some), *Notifications*, *Message
   sounds*, *Delays*, *Night mode* and *Theme*.
 - **Night mode** is *Auto* at first: dark or light as the story's own `mode`
-  has it, which can go by its clock, or else as the device has it. *On* and
-  *Off* keep every story dark or light. A story that locks its skin and sets a
-  `mode` doesn't offer it.
+  has it, or else as the device has it. *On* and *Off* keep every story dark or
+  light. A story that locks its skin and sets a `mode` doesn't offer it.
 - **A message makes no sound** when it comes, nor does its notification,
   until the reader turns *Message sounds* on. A story with a `message
   sound` of its own starts with it on; without one, it is a short chime.

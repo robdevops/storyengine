@@ -8,9 +8,6 @@
 "#",
 "^author: Alice",
 "/#",
-"#",
-"^kept: met, nights",
-"/#",
 "^[group Roof: Alice, Bob]",
 "\n",
 "^Alice: Who shut the window? ",
@@ -21,7 +18,7 @@
 [
 "ev",
 {
-"^->": "0.16.$r1"
+"^->": "0.13.$r1"
 },
 {
 "temp=": "$r"
@@ -86,7 +83,7 @@ null
 "temp=": "$r"
 },
 {
-"->": "0.16.s"
+"->": "0.13.s"
 },
 [
 {

@@ -84,9 +84,8 @@ type ChatSource interface {
 	// Digest is a hash of the story: a play saved by one with another is
 	// carried over (Carry).
 	Digest() string
-	// Open starts a play, whose random picks follow seed, with the kept
-	// variables as given.
-	Open(seed uint64, kept Vars) (ChatScript, error)
+	// Open starts a play, whose random picks follow seed.
+	Open(seed uint64) (ChatScript, error)
 	// Restore is the play Save saved, of a story with the same Digest.
 	Restore(b []byte) (ChatScript, error)
 	// Lines are the story's lines as written, Unknown for what only
@@ -114,9 +113,6 @@ type ChatScript interface {
 	// Set gives variable name the reader's answer, just after Next gave
 	// the [ask] line for it.
 	Set(name, value string) error
-	// Kept is the named variables' values, Rekeep gives them others.
-	Kept(names []string) Vars
-	Rekeep(kept Vars) error
 	Clone() ChatScript
 	Save() ([]byte, error)
 }
@@ -150,10 +146,9 @@ type chatEvent struct {
 	file   string // a picture's, voice message's, video's, music's or sound's
 	name   string // an [ask]'s variable; whose a [profile] is
 	people []string
-	wait   time.Duration // a wait's, or how far the story's clock moves
+	wait   time.Duration // a wait's
 	waits  bool          // a status that ends in a length
 	once   bool          // a [music]'s, played once; one with no file is silence
-	clock  int           // a [time]'s, in minutes
 }
 
 var (
@@ -161,11 +156,10 @@ var (
 	// a time or a web address has no space after its colon.
 	chatSpeaker  = regexp.MustCompile(`^([^:\[\]]{1,40}):` + chatSpace + `+(.+)$`)
 	chatLength   = regexp.MustCompile(`^(?:[0-9]+(?:\.[0-9]+)?[smhd])+$`)
-	chatTime     = regexp.MustCompile(`^([01]?[0-9]|2[0-3]):([0-5][0-9])$`)
 	chatAsk      = regexp.MustCompile(`^\$?([A-Za-z_][A-Za-z0-9_]*)(?:` + chatSpace + `+(.+))?$`)
 	chatAskLine  = regexp.MustCompile(`^` + chatSpace + `*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:` + chatSpace + `+(.+))?\]` + chatSpace + `*$`)
 	chatAskVar   = regexp.MustCompile(`^(` + chatSpace + `*\[ask )\$`)
-	chatKeywords = []string{"picture", "voice", "video", "location", "chat", "group", "wait", "day", "time", "skip",
+	chatKeywords = []string{"picture", "voice", "video", "location", "chat", "group", "wait",
 		"ask", "checkpoint", "ending", "music", "sound", "profile"}
 )
 
@@ -298,16 +292,10 @@ func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
 				}
 			}
 			return e
-		case "wait", "skip":
+		case "wait":
 			d, _ := chatSpan(rest) // Check says so where it is none
 			return chatEvent{kind: word, wait: d}
-		case "time":
-			if m := chatTime.FindStringSubmatch(rest); m != nil {
-				h, _ := strconv.Atoi(m[1])
-				min, _ := strconv.Atoi(m[2])
-				return chatEvent{kind: word, clock: h*60 + min}
-			}
-		case "day", "checkpoint":
+		case "checkpoint":
 			return chatEvent{kind: word, text: rest}
 		case "ask":
 			if m := chatAsk.FindStringSubmatch(rest); m != nil {
@@ -355,7 +343,6 @@ func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
 type ChatEngine struct {
 	src    ChatSource
 	conf   ChatFormat
-	kept   []string // the variables the story keeps
 	cast   []string // who the story's [chat], [group] and [joined] lines name
 	chats  []string // the chats it opens
 	ends   []string // its endings' titles
@@ -392,8 +379,8 @@ func NewChat(title string, settings []string, src ChatSource) *Story {
 
 // chatEngine makes s, a story in the chat format, play src.
 func (s *Story) chatEngine(src ChatSource) {
-	s.Chat = &s.chatConf
-	e := &ChatEngine{src: src, conf: s.chatConf, kept: s.Kept, quiet: s.BusyOwn, always: s.BusyAlways}
+	s.Chat, s.Kept = &s.chatConf, nil // (nothing a chat story sets outlasts a playthrough)
+	e := &ChatEngine{src: src, conf: s.chatConf, quiet: s.BusyOwn, always: s.BusyAlways}
 	groups := map[string]bool{}
 	add := func(list *[]string, name string) {
 		if name != "" && !strings.Contains(name, Unknown) && !slices.Contains(*list, name) {
@@ -436,7 +423,7 @@ func (s *Story) chatEngine(src ChatSource) {
 			}
 		case "ending":
 			add(&e.ends, ev.name)
-		case "checkpoint", "day":
+		case "checkpoint":
 			add(&e.labels, ev.text)
 		}
 	}
@@ -461,7 +448,7 @@ const chatEnd = "\x01end:"
 
 // chatStep is a step of a play's way through its story: a choice taken,
 // an answer typed, a number of waits and cuts gone past, or a checkpoint
-// gone back to, with what the story kept since.
+// gone back to.
 type chatStep struct {
 	Choice int    `json:"c,omitempty"` // from 1
 	Text   string `json:"t,omitempty"` // the choice's text
@@ -470,14 +457,12 @@ type chatStep struct {
 	Goes   int    `json:"g,omitempty"`
 	Mark   string `json:"m,omitempty"` // the checkpoint's label
 	Nth    int    `json:"n,omitempty"` // and how many are passed before it since the last choice, answer or going back
-	Kept   Vars   `json:"k,omitempty"`
 }
 
 // chatState is a play of a chat story, its State.
 type chatState struct {
 	Digest string              `json:"d"`
 	Seed   uint64              `json:"seed"`
-	Start  Vars                `json:"start,omitempty"` // the kept variables brought into it
 	Path   []chatStep          `json:"path,omitempty"`
 	Script json.RawMessage     `json:"s"`
 	Open   []string            `json:"open,omitempty"`  // the choices on offer
@@ -489,10 +474,6 @@ type chatState struct {
 	Spoke  []string            `json:"spoke,omitempty"` // everyone who has
 	Told   bool                `json:"told,omitempty"`  // a status was shown since anyone but the reader spoke
 	Groups map[string][]string `json:"groups,omitempty"`
-	Day    string              `json:"day,omitempty"`
-	Dawn   string              `json:"dawn,omitempty"`   // the day the next Step opens with, at Mark
-	Begun  bool                `json:"begun,omitempty"`  // a message was shown
-	Clock  int                 `json:"clock,omitempty"`  // the story's own, in seconds from its first midnight
 	Passed int                 `json:"passed,omitempty"` // the checkpoints passed, as a chatStep's Nth
 
 	script  ChatScript
@@ -516,7 +497,7 @@ func (e *ChatEngine) Step(state []byte, target string, vars Vars) (Turn, error) 
 // enter is the play saved as state, on this build, or a new one.
 func (e *ChatEngine) enter(state []byte, target string, vars Vars) (*chatState, error) {
 	if state == nil || target == EngineStart {
-		return e.start(rand.Uint64(), vars)
+		return e.start(rand.Uint64())
 	}
 	st, err := e.load(state)
 	if err == nil && st.Digest != e.src.Digest() {
@@ -529,13 +510,12 @@ func (e *ChatEngine) enter(state []byte, target string, vars Vars) (*chatState, 
 }
 
 // start is a new play.
-func (e *ChatEngine) start(seed uint64, kept Vars) (*chatState, error) {
-	kept = keptOf(e.kept, kept)
-	script, err := e.src.Open(seed, kept)
+func (e *ChatEngine) start(seed uint64) (*chatState, error) {
+	script, err := e.src.Open(seed)
 	if err != nil {
 		return nil, err
 	}
-	return &chatState{Digest: e.src.Digest(), Seed: seed, Start: kept, script: script}, nil
+	return &chatState{Digest: e.src.Digest(), Seed: seed, script: script}, nil
 }
 
 // load reads state; the script of one of another build is left out.
@@ -593,7 +573,7 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 			return Turn{}, nil, err
 		}
 	case st.Mark != "" && target != EngineGo: // gone back to
-		st.Path = append(st.Path, chatStep{Mark: st.Mark, Nth: st.Passed, Kept: keptOf(e.kept, vars)})
+		st.Path = append(st.Path, chatStep{Mark: st.Mark, Nth: st.Passed})
 	default:
 		if n := len(st.Path); n > 0 && st.Path[n-1].Goes > 0 {
 			st.Path[n-1].Goes++
@@ -604,11 +584,6 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 	var t Turn
 	if st.Mark != "" {
 		last := st.Path[len(st.Path)-1]
-		if last.Mark != "" {
-			if err := st.script.Rekeep(last.Kept); err != nil {
-				return Turn{}, nil, err
-			}
-		}
 		before := *st
 		before.Path = before.Path[:len(before.Path)-1]
 		if last.Goes > 1 {
@@ -618,21 +593,16 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 		if err != nil {
 			return Turn{}, nil, err
 		}
-		t.Mark = &Mark{ID: e.markID(st.Mark), Label: st.Mark, State: b, Vars: st.script.Kept(e.kept)}
+		t.Mark = &Mark{ID: e.markID(st.Mark), Label: st.Mark, State: b}
 		if st.Passed++; last.Mark != "" {
 			st.Passed = 0
 		}
 	}
-	if st.Dawn != "" {
-		st.Day = st.Dawn
-		t.Lines = append(t.Lines, "["+st.Day+"]")
-	}
-	st.Open, st.You, st.Ask, st.Mark, st.Dawn = nil, false, "", "", ""
+	st.Open, st.You, st.Ask, st.Mark = nil, false, "", ""
 	sites, err := e.read(st, &t)
 	if err != nil {
 		return Turn{}, nil, err
 	}
-	t.Vars = st.script.Kept(e.kept)
 	if t.State, err = st.save(); err != nil {
 		return Turn{}, nil, err
 	}
@@ -715,7 +685,6 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 		}
 		line = shown(line)
 		ev := readChat(line, func(n string) bool { return e.speaks(n) || st.inChat(n) }, e.chats...)
-		st.Clock += int(ev.wait / time.Second)
 		switch ev.kind {
 		case "say", "picture", "voice", "video", "location":
 			if ev.kind != "say" || ev.text != "" { // (a name alone says nothing)
@@ -743,24 +712,11 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 				st.Groups[st.Chat] = append(g, ev.name)
 			}
 			add("[" + ev.text + "]")
-		case "day":
-			if label := e.dawn(st, t, ev.text); label != "" {
-				st.Mark, st.Dawn, t.Next = label, ev.text, EngineGo
-				return nil, nil
-			}
-			st.Day = ev.text
-			add("[" + ev.text + "]")
-		case "time": // the next time it is that late
-			day := st.Clock / 86400
-			if now := st.Clock % 86400; ev.clock*60 < now {
-				day++
-			}
-			st.Clock = day*86400 + ev.clock*60
 		case "profile": // what it shows is for a player, but anyone who has written is said to have changed theirs: before that, it is how they start out
 			if said := e.saying(chatProfile, ev.name); said != "" && slices.Contains(st.Spoke, ev.name) {
 				add("[" + said + "]")
 			}
-		case "skip", "music", "sound": // music and sounds are for a player: the bots have none
+		case "music", "sound": // music and sounds are for a player: the bots have none
 		case "wait", "status":
 			if ev.kind == "status" {
 				add("[" + upright(ev.text) + "]") // (posted in italics)
@@ -795,24 +751,6 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 	}
 	t.End, t.Place = true, EngineRanOut
 	return nil, nil
-}
-
-// dawn is the label of the checkpoint that a new day is: the day's own
-// text, or that of a [checkpoint] right after it, which it takes. It is
-// "" where the day makes none: the one the story opens with, one just
-// after a checkpoint, and the day it is already.
-func (e *ChatEngine) dawn(st *chatState, t *Turn, day string) string {
-	if !st.Begun || day == st.Day || t.Mark != nil && len(t.Lines) == 0 {
-		return ""
-	}
-	s := st.script.Clone()
-	if line, ok, err := s.Next(); ok && err == nil {
-		if ev := readChat(shown(line), e.speaks); ev.kind == "checkpoint" {
-			st.script = s
-			return ev.text
-		}
-	}
-	return day
 }
 
 // minChatBusy is the shortest [wait] that shows a busy line of itself.
@@ -953,7 +891,6 @@ func (st *chatState) enterChat(ev chatEvent) {
 // of a story with more than one chat, the group's name.
 func (e *ChatEngine) message(st *chatState, t *Turn, ev chatEvent, add func(string) int) {
 	who, text := ev.who, ev.text
-	st.Begun = true
 	switch {
 	case who != "":
 	case ev.kind != "say" && st.Last != "":
@@ -1033,7 +970,7 @@ func (e *ChatEngine) Carry(state []byte) ([]byte, bool, *Mark, error) {
 // where the story has none such, by its place; at is the last checkpoint
 // passed. Waits put in or left out since don't matter.
 func (e *ChatEngine) replay(old *chatState) (now *chatState, exact bool, at *Mark) {
-	st, err := e.start(old.Seed, old.Start)
+	st, err := e.start(old.Seed)
 	if err != nil {
 		return nil, false, nil
 	}
@@ -1101,7 +1038,7 @@ func (e *ChatEngine) replay(old *chatState) (now *chatState, exact bool, at *Mar
 				}
 				n--
 				return n < 0
-			}) || !do(e.markID(st.Mark), step.Kept) {
+			}) || !do(e.markID(st.Mark), nil) {
 				return nil, false, at
 			}
 		default:
@@ -1153,12 +1090,12 @@ func (e *ChatEngine) Sites() []string { return e.src.Sites() }
 func (e *ChatEngine) Assets() (pictures, sounds []string) { return e.pics, e.voices }
 
 // Run is Engine's.
-func (e *ChatEngine) Run(rng *rand.Rand, limit int, kept Vars) (r RunResult) {
-	st, err := e.start(rng.Uint64(), kept)
+func (e *ChatEngine) Run(rng *rand.Rand, limit int, _ Vars) (r RunResult) {
+	st, err := e.start(rng.Uint64())
 	if err == nil {
 		st.unsaved = true
 	}
-	target, vars := EngineStart, kept
+	target, vars := EngineStart, Vars(nil)
 	r.Counts = map[string]int{}
 	for range limit {
 		if err != nil {
@@ -1170,7 +1107,7 @@ func (e *ChatEngine) Run(rng *rand.Rand, limit int, kept Vars) (r RunResult) {
 		if t, sites, err = e.play(st, target, vars); err != nil {
 			continue
 		}
-		r.Kept, target, vars = t.Vars, EngineGo, Answered(t)
+		target, vars = EngineGo, Answered(t)
 		switch {
 		case t.End && t.Place == EngineRanOut:
 			r.Err = malformed("no end of lines", "a chat story read %d lines with no wait or question", chatBudget)
@@ -1202,17 +1139,6 @@ func chatDigest(parts ...string) string {
 		fmt.Fprintf(h, "%d\x00%s", len(p), p)
 	}
 	return hex.EncodeToString(h.Sum(nil))[:16]
-}
-
-// keptOf is the variables of v named in kept.
-func keptOf(kept []string, v Vars) Vars {
-	out := Vars{}
-	for _, k := range kept {
-		if x, ok := v[k]; ok {
-			out[k] = x
-		}
-	}
-	return out
 }
 
 // Videos is every video the story can play, once each.

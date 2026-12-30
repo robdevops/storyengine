@@ -42,8 +42,8 @@ copia.
   Una imagen, de un perfil o enviada, se abre en pantalla completa y se puede ver más de
   cerca: dos dedos, doble toque, la rueda, o `+`, `-` y las flechas. El botón de arriba a la
   izquierda, Escape y el botón Atrás del dispositivo retroceden un paso a la vez.
-- **Volver atrás** solo se ofrece en un final: a los días y puntos de regreso por los que
-  pasó el lector, o al inicio.
+- **Volver atrás** solo se ofrece en un final: a los puntos de regreso por los que pasó
+  el lector, o al inicio.
 - **Los errores** de una historia, como un enlace a un pasaje que falta, se avisan y no son
   un final. Después de una respuesta, se puede responder otra vez a la pregunta; después de
   una espera, la lectura se detiene ahí, ofrece volver atrás como en un final y lo intenta
@@ -62,10 +62,9 @@ copia.
 - **Los ajustes** se abren con el engranaje sobre la lista de chats: *Sonido*, *Música*
   (solo en una historia que la tenga), *Notificaciones*, *Sonidos de mensajes*, *Esperas*,
   *Modo noche* y *Tema*.
-- **Modo noche** empieza en *automático*: oscuro o claro según el `mode` de la historia, que
-  puede seguir su reloj, o si no, según el dispositivo. *activado* y *desactivado* mantienen
-  todas las historias oscuras o claras. Una historia que bloquea su tema y define un `mode`
-  no lo ofrece.
+- **Modo noche** empieza en *automático*: oscuro o claro según el `mode` de la historia
+  o, si no, según el dispositivo. *activado* y *desactivado* mantienen todas las historias
+  oscuras o claras. Una historia que bloquea su tema y define un `mode` no lo ofrece.
 - **Un mensaje no suena** cuando llega, y su notificación tampoco, hasta que el lector
   activa *Sonidos de mensajes*. Una historia con su propio `message sound` empieza con el
   ajuste activado; sin él, el sonido es un timbre corto.

@@ -5,9 +5,8 @@ VAR pet = ""
 -> start
 
 === start ===
-[time 21:14]
 [chat Alice]
-[day Day 2, evening]
+[Day 2, evening]
 Alice: Are you awake?
 Alice: The greenhouse light is on. Nobody’s been in there since June.
 * [I’m here. Are you inside?] -> inside
@@ -22,7 +21,6 @@ Alice: There’s no timer. I unplugged it myself.
 -> look
 
 === look ===
-[skip 1m]
 Alice: [picture greenhouse-lit.png]
 Alice: Now listen to this.
 Alice: [voice rustle.mp3]
@@ -49,7 +47,6 @@ Alice: So nobody needed a key to get in. Great.
 -> between_us
 
 === between_us ===
-[skip 3m]
 [chat Bob]
 { has_key == 1:
 Bob: You had the key all along? Then it’s the wind.
@@ -71,7 +68,6 @@ Bob: Best news all day. Night.
 -> noise
 
 === noise ===
-[skip 3m]
 [chat Alice]
 Alice: Back. I can hear something moving behind the tomato plants.
 Alice: I need a plan.

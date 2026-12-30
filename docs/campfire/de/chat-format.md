@@ -24,7 +24,7 @@ Nachtspaziergang
 
 :: Start
 [chat Alice]
-[day Tag 1, abends]
+[Freitagabend]
 Alice: Bist du wach?
 [picture gate.png: Sieh dir das an!]
 [[Bestimmt ein Igel]]
@@ -89,8 +89,7 @@ Alice: Bleib dran.
 | `[wait 8s]` | Eine Wartezeit. Ab 30 Sekunden zeigt sie in einem privaten Chat `[Alice ist beschäftigt]`: siehe *Die Beschäftigt-Zeile* |
 | `[Alice schläft 8h]` | Ein eigener Status, der beim Warten zu sehen ist: beliebige Wörter mit einer Dauer am Ende. In einem privaten Chat sagt ein einfaches `[wait …]` von selbst „ist beschäftigt“; in einer Gruppe schreibst du `[Alice ist beschäftigt 25m]` |
 | `[Alice ist offline]`, `[Alice ist beschäftigt]` | Ein Status ohne Dauer: Er wird ohne Warten gezeigt, in einem privaten Chat oder einer Gruppe |
-| `[day Tag 2, abends]` | Ein neuer Tag, der angezeigt wird, und ein Wiedereinstieg mit diesem Namen |
-| `[time 21:14]`, `[skip 3h]` | Stellt die eigene Uhr der Geschichte oder stellt sie vor, ohne Warten. Auch Wartezeiten stellen sie vor |
+| `[Freitag]`, `[kein Netz]` | Eine Systemnachricht: ein neuer Tag oder beliebige andere eigene Wörter in Klammern |
 | `[ask pet Wie heißt der Igel?]` | Fragt nach einer eingetippten Antwort und merkt sie sich in `$pet` (in ink `pet`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | Ab hier läuft diese Musik, immer wieder; oder einmal, und dann wieder die Musik davor |
 | `[music off]` | Ab hier keine Musik |
@@ -115,11 +114,11 @@ Alice: Bleib dran.
   mit `*` oder `~` beginnen (siehe
   [Zeichen, bei denen du aufpassen musst](#characters-to-take-care-with)): Ein Name davor
   genügt.
-- **Soundeffekt oder Sprachnachricht?** `[sound …]` ist eine Tür oder Donner, den man beim
-  Lesen hört; eine Aufnahme, die im Chat verschickt wird, ist `[voice …]`. Ein Effekt kommt
-  nie zu spät: nicht nach einer Pause und nicht beim Zurückgehen. Die Uhr der
-  Geschichte steht dabei still, also füg ein `[wait 3s]` ein, wo er erst ausklingen soll.
-  Höchstens drei laufen zugleich.
+- **Soundeffekt oder Sprachnachricht?** `[sound …]` ist eine Tür oder Donner, den man
+  beim Lesen hört; eine Aufnahme, die im Chat verschickt wird, ist `[voice …]`. Ein
+  Effekt kommt nie zu spät: nicht nach einer Pause und nicht beim Zurückgehen. Die
+  Geschichte wartet nicht auf ihn, also füg ein `[wait 3s]` ein, wo er erst ausklingen
+  soll. Höchstens drei laufen zugleich.
 - **Die Wörter am Anfang einer Zeile** (`picture`, `chat`, `ending`) sind in jeder Sprache
   englisch und kleingeschrieben. Ein Status geht in jeder Sprache: `[kein Netz 5m]`.
 - **Antworten** schreibst du wie im jeweiligen Format: als Links in Twee, mit `*` und
@@ -136,14 +135,9 @@ Alice: Bleib dran.
   Bildunterschrift.
 - **Ein Schluss ohne `[ending]`-Zeile** zählt nur dann als eigenes Ende, wenn die
   Geschichte gar keine `[ending]`-Zeile hat.
-- **Jeder Tag ist ein Wiedereinstieg**, ganz ohne eigene Zeile. Ein Ende einer Geschichte
-  über drei Tage bietet also jeden späteren Tag an. Der erste Tag gehört nicht dazu: Ganz
-  von vorn geht immer. Weitere setzt du mit `[checkpoint …]`, etwa vor der letzten
-  Entscheidung. Direkt vor oder nach einer Zeile `[day …]` gibt es dem Wiedereinstieg
-  dieses Tages nur einen anderen Namen.
-- **Eine Rückblende oder Zeitreise:** `[day …]` nimmt beliebige Wörter und `[time …]` jede
-  Uhrzeit, auch eine frühere: `[day Vor zehn Jahren]`, dann `[time 09:30]`. Die Nachrichten
-  gehen in der erzählten Reihenfolge weiter, und was `[set …]` sich gemerkt hat, bleibt.
+- **Wiedereinstiege** sind die Stellen, zu denen man von einem Ende zurückgehen kann:
+  Setz einen, wo ein Tag beginnt, `[checkpoint Freitag]`, oder vor der letzten
+  Entscheidung. Der Anfang braucht keinen, denn ganz von vorn geht immer.
 - **Erinnerungen** folgen auf eine unbeantwortete Frage, nach 1 Stunde und nach 24, auch in
   einer Gruppe. Sie nennen die Figur, die zuletzt geschrieben hat, in der Sprache der
   Geschichte: `[Alice wartet auf dich]`. Mit `reminders` ([Einstellungen](#settings))
@@ -200,18 +194,17 @@ Alice: Abgeschlossen.
 
 ## Einstellungen
 
-Sie stehen als Zeilen in `StorySettings` oder als Tags am Anfang einer ink-Datei. Auch das
-Aussehen einer Geschichte stellst du hier ein ([Aussehen](looks.md)). Weitere, etwa
-`kept`, stehen unter [Mehr zu Twee](twee.md). Die letzten drei sind aus, solange sie nicht
-auf `on` stehen:
+Sie stehen als Zeilen in `StorySettings` oder als Tags am Anfang einer ink-Datei. Auch
+das Aussehen einer Geschichte stellst du hier ein ([Aussehen](looks.md)). Weitere, etwa
+`never ask`, stehen unter [Mehr zu Twee](twee.md). Die letzten drei sind aus, solange
+sie nicht auf `on` stehen:
 
 - `reminders: 1h, 24h`: wann nach einer Frage jede Erinnerung kommt, falls sie dann noch
   offen ist: bis zu 10 Zeiten ab einer Minute, mit Komma getrennt. `reminders: off`
   schickt keine. Ohne diese Zeile gelten genau diese beiden Zeiten.
 - `music: rain.mp3`: Musik, die als Schleife unter der ganzen Geschichte läuft, bis eine
   Zeile `[music …]` sie wechselt.
-- `skip delays: on`: Keine Wartezeit dauert länger als 5 Sekunden. Die eigene Uhr der
-  Geschichte rückt trotzdem um die volle Dauer vor.
+- `skip delays: on`: Keine Wartezeit dauert länger als 5 Sekunden.
 - `show countdown: on`, `show time away: on`: für einen Player, der die Restzeit
   einer Wartezeit zeigt oder die Zeit, die man weg war.
 
@@ -289,10 +282,10 @@ Antwort auf ein `<<textinput>>` ist immer Text, wie in Twine.
 
 ## Was beim Lesen zu sehen ist
 
-Der [Player](player.md) zeigt eine Liste der Chats und die Nachrichten in Sprechblasen,
-daneben die Uhr der Geschichte; Bilder, Videos und Sprachnachrichten im Chat; Profile,
-Musik, Soundeffekte und das eigene Aussehen der Geschichte. Schaltet die Geschichte es ein,
-zeigt er auch die Restzeit einer Wartezeit und die Zeit, die man weg war.
+Der [Player](player.md) zeigt eine Liste der Chats und die Nachrichten in Sprechblasen;
+Bilder, Videos und Sprachnachrichten im Chat; Profile, Musik, Soundeffekte und das
+eigene Aussehen der Geschichte. Schaltet die Geschichte es ein, zeigt er auch die
+Restzeit einer Wartezeit und die Zeit, die man weg war.
 
 Solange die Geschichte läuft, bleiben getroffene Entscheidungen bestehen. Ein Ende bietet jeden
 Wiedereinstieg an, an dem man vorbeigekommen ist, und den Neustart.

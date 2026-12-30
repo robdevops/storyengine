@@ -20,11 +20,9 @@ null
 {
 "start": [
 [
-"^[time 21:14]",
-"\n",
 "^[chat Alice]",
 "\n",
-"^[day Day 2, evening]",
+"^[Day 2, evening]",
 "\n",
 "^Alice: Are you awake?",
 "\n",
@@ -91,8 +89,6 @@ null
 ],
 "look": [
 [
-"^[skip 1m]",
-"\n",
 "^Alice: [picture greenhouse-lit.png]",
 "\n",
 "^Alice: Now listen to this.",
@@ -187,8 +183,6 @@ null
 ],
 "between_us": [
 [
-"^[skip 3m]",
-"\n",
 "^[chat Bob]",
 "\n",
 "ev",
@@ -209,7 +203,7 @@ null
 "^Bob: You had the key all along? Then it’s the wind.",
 "\n",
 {
-"->": ".^.^.^.11"
+"->": ".^.^.^.9"
 },
 null
 ]
@@ -225,7 +219,7 @@ null
 "^Bob: Between us, it’s the wind. It’s always the wind.",
 "\n",
 {
-"->": ".^.^.^.11"
+"->": ".^.^.^.9"
 },
 null
 ]
@@ -305,8 +299,6 @@ null
 ],
 "noise": [
 [
-"^[skip 3m]",
-"\n",
 "^[chat Alice]",
 "\n",
 "^Alice: Back. I can hear something moving behind the tomato plants.",

@@ -26,7 +26,7 @@ message sound: tap.mp3
 |---|---|
 | `skin` | 物語が始まるときのスキン：`default`、`bubblegum`、`paper`、`wildflower`、`nightgarden`、`neon`、`terminal`、`riot`、`brick`、`orbit`、`walnut`、`umessage`、`whazzup`、`bookface`、`instasham`、`wegossip`、`crapchat`、`telegrim`、`xitter`。ほかの名前ならデフォルトになる |
 | `lock skin` | `on`にすると、読者はほかのスキンを選べず、物語から作ったアプリやページにもほかのスキンが入らない（[スキンを固定する](#lock-the-skin)） |
-| `mode` | 読者の「ナイトモード」が「自動」（最初の設定）のときの見た目。`light`か`dark`なら常にそのまま。`time`なら、`[time …]`の行と待ち時間で進む物語の時刻に合わせて、7:00から19:00までは明るく、夜は暗くなる。`[time …]`のない物語は読者の端末に合わせる。この設定がない物語も同じ |
+| `mode` | 読者の「ナイトモード」が「自動」（最初の設定）のときの見た目。`light`か`dark`なら常にそのまま。この設定がなければ、読者の端末に合わせる |
 | `skin name` | 物語専用のスキンとして、この名前で一覧に載せる。この下の設定があるときも専用のスキンになり、名前がなければ物語のタイトルが使われる。中身は`skin`に変更を加えたもの |
 | `light 名前`、`dark 名前` | 明るいときと暗いときの、下の色のどれか。`rgb`か`rrggbb`で書く。inkではタグの始まりになるので、`#`は付けない |
 | `bubbles`、`pictures` | メッセージとプロフィール画像の角：`round`、`soft`、`square` |
@@ -47,7 +47,7 @@ message sound: tap.mp3
 ```
 skin: neon
 lock skin: on
-mode: time
+mode: dark
 ```
 
 その物語から作ったAndroidアプリ（サイトでも[`mobile/build.sh`](../../../mobile/README.md)でも）、エディターから書き出したウェブページ、`node scripts/storyonly.js web/player.html STORY_FOLDER`で作ったページには、ほかのスキンが入りません。プレーヤーのページは約4分の1小さくなります。複数の言語があるときは、どのファイルでも同じスキンを固定してください。Twineで出力したページと物語ライブラリのページには、すべてのスキンが入りますが、表示されるのは固定したものだけです。
@@ -70,9 +70,9 @@ mode: time
 | `.chat`、`.header` | 開いているトークと、名前のある一番上の行 |
 | `.scroll`、`.messages` | トークの中でスクロールする部分と、その中のメッセージの列 |
 | `.turn`、`.turn-body` | 同じ人が続けて送ったメッセージ。プロフィール画像を含めた部分と、含めない部分 |
-| `.message` | メッセージ、または物語の行。`data-from`は`me`、`other`、`notice`のどれか、`data-name`は送った人、`data-kind`は`say`、`picture`、`video`、`voice`、`location`、`typing`、`status`、`day`、`gap`のどれか |
-| `.name`、`.time`、`.photo` | メッセージの中の、送った人の名前、時刻、画像や動画。名前は読者自身のものも含めてどのトークにもあるが、表示されるのはグループのほかの人だけ |
-| `.stamp`、`.sent` | 5分以上空いたメッセージの間の時刻と、読者の最後のメッセージの下の言葉 |
+| `.message` | メッセージ、または物語の行。`data-from`は`me`、`other`、`notice`のどれか、`data-name`は送った人、`data-kind`は`say`、`picture`、`video`、`voice`、`location`、`typing`、`status`、`gap`のどれか |
+| `.name`、`.photo` | メッセージの中の、送った人の名前、画像や動画。名前は読者自身のものも含めてどのトークにもあるが、表示されるのはグループのほかの人だけ |
+| `.sent` | 読者の最後のメッセージの下の言葉 |
 | `.intro` | トークの最初に出るカード。プロフィール画像、名前、プロフィール文 |
 | `.face` | プロフィール画像（どこでも） |
 | `.typing` | 入力中の点 |
@@ -83,7 +83,7 @@ mode: time
 | `.ending` | エンディングのあとのボタン |
 | `.profile`、`.profile-photo`、`.bio` | プロフィールのページ、その画像、その言葉 |
 
-`.search`、`.filters`、`.people`、`.name`、`.stamp`、`.sent`、`.intro`は、出ないスキンもあります。`display: block`か`flex`で表示し、`none`で隠せます。用意されたスキンもこうしたスタイルシートで、[プレーヤー](../../../web/player.html)の中に1つずつまとまっています。参考にしてください。ただし、部分の名前にはページ内部のものを使っています。
+`.search`、`.filters`、`.people`、`.name`、`.sent`、`.intro`は、出ないスキンもあります。`display: block`か`flex`で表示し、`none`で隠せます。用意されたスキンもこうしたスタイルシートで、[プレーヤー](../../../web/player.html)の中に1つずつまとまっています。参考にしてください。ただし、部分の名前にはページ内部のものを使っています。
 
 パソコンやタブレットでは、物語ライブラリなどcampfires.inkで公開された物語は、スマホの中に表示されます。次のクラスはそのスマホの部分です。専用のルールで変えられ、プレーヤーのほかの場所では使われません。
 

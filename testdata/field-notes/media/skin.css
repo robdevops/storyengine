@@ -8,13 +8,13 @@
 }
 .scroll { padding: 64px 22px 0 76px; }
 .messages { max-width: 620px; margin: 0; justify-content: flex-start; gap: 0; }
-.turn .face, .message .time, .message .name, .message[data-kind="typing"] { display: none; }
+.turn .face, .message .name, .message[data-kind="typing"] { display: none; }
 .turn-body, .turn[class] .turn-body { max-width: none; align-items: stretch; gap: 0; }
 .message { background: none; border-radius: 0; color: var(--text); padding: 0 0 32px; font-size: 19px; animation: ink 1.1s ease-out; }
 .message[data-from="me"] { color: var(--accent); font-style: italic; text-decoration: underline 1px; text-underline-offset: 6px; }
 .message[data-from="me"]::before { content: "\2014\00a0"; }
-.message[data-kind="day"] {
-  justify-content: flex-start; text-align: left; font: bold 27px/32px Georgia, serif; color: var(--accent);
+.message[data-kind="status"] {
+  justify-content: flex-start; text-align: left; font: italic 18px/26px Georgia, serif; color: var(--accent);
   background: url(leaf.png) right 0 top 0 / 56px no-repeat; min-height: 64px; align-items: flex-start; padding: 0 60px 0 0;
 }
 .wait { background: none; color: var(--muted); font-style: italic; padding: 0 0 0 62px; }

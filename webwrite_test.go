@@ -66,7 +66,7 @@ func TestWritePage(t *testing.T) {
   const press = (at, kind = "touch") => { const e = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: kind }); at.dispatchEvent(e); return e.defaultPrevented; }, click = (at) => at.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   shutAll(); tap = {}; for (let i = 0; i < 2; i++) { touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); } const w = win(named("Open").id), bin = w.el.querySelector(".wdel"), plus = w.el.querySelector(".ins button"); click(bin); got.push($("sure").open); press(bin); click(bin); got.push($("sure").open); $("sure").close(); w.text.focus(); got.push(press(plus), press(plus, "mouse"));
   // the bar adds after the line the cursor is in, also when the last line is a name left alone; a toast over the bar lets a tap through
-  const was = w.text.value; w.text.value = "Alice: One.\nAlice: Two.\nBob: "; w.text.setSelectionRange(3, 3); const q = (c) => w.el.querySelector(c); click(q('.ins [aria-label^="Start"]')); got.push(q(".pmedia").offsetWidth > 0); click(q('[data-m="2"]')); click(q('.ins [aria-label="Wait"]')); click(q('[data-m="1"]')); got.push(q(".pmedia").hidden, w.text.value); const rule = (n) => { click(q(".ins [aria-label='" + n + "']")); return !q(".pform").hidden && q(".pform").textContent; }, one = rule("If"), other = rule("Set variable"); got.push(!!one && !!other && one !== other, rule("Set variable")); click(q(".wpal")); got.push(q(".sw").offsetWidth > 0, q(".ppal .note").offsetWidth); w.text.value = "[ending The gate: Shut.]"; w.text.dispatchEvent(new Event("input")); got.push(q(".sw").offsetWidth, q(".ppal .note").offsetWidth > 0, q(".ppal .wrap").offsetWidth > 0); w.text.value = was; w.text.dispatchEvent(new Event("input")); got.push(getComputedStyle($("toast")).pointerEvents); away(w.id);
+  const was = w.text.value; w.text.value = "Alice: One.\nAlice: Two.\nBob: "; w.text.setSelectionRange(3, 3); const q = (c) => w.el.querySelector(c); click(q('.ins [aria-label="Checkpoint"]')); got.push(q(".pmedia").offsetWidth > 0); click(q('[data-m="2"]')); click(q('.ins [aria-label="Wait"]')); click(q('[data-m="1"]')); got.push(q(".pmedia").hidden, w.text.value); const rule = (n) => { click(q(".ins [aria-label='" + n + "']")); return !q(".pform").hidden && q(".pform").textContent; }, one = rule("If"), other = rule("Set variable"); got.push(!!one && !!other && one !== other, rule("Set variable")); click(q(".wpal")); got.push(q(".sw").offsetWidth > 0, q(".ppal .note").offsetWidth); w.text.value = "[ending The gate: Shut.]"; w.text.dispatchEvent(new Event("input")); got.push(q(".sw").offsetWidth, q(".ppal .note").offsetWidth > 0, q(".ppal .wrap").offsetWidth > 0); w.text.value = was; w.text.dispatchEvent(new Event("input")); got.push(getComputedStyle($("toast")).pointerEvents); away(w.id);
   // a finger that moves the map while a passage is picked to join to picks none; a tap does, and its click is for nothing
   const lines = () => links(by(p.id).text).length, had2 = lines(); openIt(p.id); join(p); aim(true); touch("down", 7, 300, 300, card("Shut")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(lines() - had2, !!joining); touch("down", 7, 300, 300, card("Shut")); got.push(lines() - had2); touch("up", 7, 300, 300); click(win(p.id).el.querySelector(".wdel")); got.push(lines() - had2, !!joining, $("sure").open); away(p.id);
   // on a touch screen a new height leaves the view alone, and a new width fits the story
@@ -689,7 +689,7 @@ func TestWriteChats(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "write", script, &got)
-	if want := []any{"Switch chat,Choice,Media,Wait,If,Set variable,Start, end and checkpoint", "Who is in the group?", false, "Friends is a group already. Pick another name.", "Alice,Friends,Zoe",
+	if want := []any{"Switch chat,Choice,Media,Wait,If,Set variable,Checkpoint", "Who is in the group?", false, "Friends is a group already. Pick another name.", "Alice,Friends,Zoe",
 		"[chat Alice]\nAlice: Hello.\n[chat Zoe]\n[group Friends: Alice, Bob, Carol]\n[group Friends]", "Alice,Zoe,Bob,Carol", 4.0, true, true, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
@@ -961,5 +961,39 @@ func TestWriteIcons(t *testing.T) {
 		if name := m[1] + m[2]; !regexp.MustCompile(`[ {,]` + name + `: "M`).MatchString(icons) {
 			t.Errorf("no icon %q", name)
 		}
+	}
+}
+
+// TestWriteHold checks "Vars survive restarts" in the editor's Debug
+// section: off at first, and once ticked the next restart begins with the
+// variables as they last were, also in a plain Twee story, while an edit
+// played on in place counts nothing twice; it is saved nowhere.
+func TestWriteHold(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 350) throw new Error("waited for " + f + " " + $("sorry").textContent); await new Promise((r) => setTimeout(r, 20)); } };
+  await until(() => run.at); const got = [], doc = () => $("frame").contentWindow.document, said = (of) => doc().querySelector(of).textContent.match(/Count \d+/g)?.pop(), hold = $("survive"), quiet = () => new Promise((r) => setTimeout(r, 400));
+  const next = async (of, n) => { try { await until(() => said(of) === "Count " + n); await quiet(); await until(() => !run.busy && said(of)); } catch (e) { /* told below */ } got.push(said(of)); };
+  got.push(hold.checked); $("skip").checked = true;
+  await load(...blank(), true); const p = by(start), box = "#csMsgs"; step(); p.text = "[set n + 1]\n[chat Alice]\nAlice: Count $n\n[[On|End]]\n[[Off|End]]"; remake(p); named("End").text = "[ending Done: Bye.]"; draw(); await save();
+  begin(); await next(box, 1); begin(); await quiet(); await next(box, 1);
+  hold.click(); await quiet(); await next(box, 1); begin(); await next(box, 2); p.text += "\n// a note"; draw(); await save(); await quiet(); await next(box, 2);
+  begin(); await next(box, 3); const tap = async (words) => { const b = () => [...doc().querySelectorAll("button")].find((b) => b.getClientRects().length && words.test(b.textContent)); await until(b); b().click(); };
+  await tap(/^\W*On$/); await tap(/again/i); await next("#cs", 4);
+  hold.click(); begin(); await next(box, 1); await save(); got.push(/hold|survive/i.test(JSON.stringify([rec, D])));
+  await bring(new File([":: Start\n<<set $n = $n + 1>>\nCount $n\n\n[[Go|Two]]\n\n:: Two\nCount 0\n"], "plain.twee")); await until(() => run.at); begin(); await next("#app", 1);
+  hold.click(); begin(); await next("#app", 2); begin(); await next("#app", 3);
+  return got;
+`
+	var got []any
+	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
+	if want := []any{false, "Count 1", "Count 1", "Count 1", "Count 2", "Count 2", "Count 3", "Count 4", "Count 1", false, "Count 1", "Count 2", "Count 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

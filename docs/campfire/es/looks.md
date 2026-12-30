@@ -29,7 +29,7 @@ message sound: tap.mp3
 |---|---|
 | `skin` | El tema con el que empieza la historia: `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim` o `xitter`. Cualquier otro nombre es el predeterminado |
 | `lock skin` | `on`: el lector no puede elegir otro tema, y una app o página hecha con la historia no incluye los demás ([Bloquear el tema](#lock-the-skin)) |
-| `mode` | Cómo se ve la historia mientras el *Modo noche* del lector está en *automático*, como al principio. `light` o `dark`: siempre clara u oscura. `time`: clara de 07:00 a 19:00 según el reloj de la historia y oscura de noche, como indican sus líneas `[time …]` y sus esperas; una historia sin `[time …]` sigue al dispositivo del lector. Sin este ajuste, todas lo hacen |
+| `mode` | Cómo se ve la historia mientras el *Modo noche* del lector está en *automático*, como al principio. `light` o `dark`: siempre clara u oscura. Sin este ajuste, sigue al dispositivo del lector |
 | `skin name` | Lo convierte en el tema propio de la historia, que aparece con este nombre en la lista de temas. Los ajustes de abajo también lo hacen, con el título de la historia si falta este nombre. Es el `skin` con esos cambios |
 | `light NOMBRE`, `dark NOMBRE` | Uno de los colores de abajo, para el modo claro u oscuro: `rgb` o `rrggbb`, sin `#`, que empieza una etiqueta en ink |
 | `bubbles`, `pictures` | Las esquinas de los mensajes y de las fotos de perfil: `round`, `soft` o `square` |
@@ -61,7 +61,7 @@ También bloquea los colores propios de la historia y `skin.css`, porque van enc
 ```
 skin: neon
 lock skin: on
-mode: time
+mode: dark
 ```
 
 Una app de Android de esa historia, hecha en el sitio o con
@@ -100,9 +100,9 @@ atributos también funcionan, pero solo los que aparecen aquí se mantendrán co
 | `.chat`, `.header` | El chat abierto y su línea superior con el nombre |
 | `.scroll`, `.messages` | Lo que se desplaza en el chat y la columna de mensajes que contiene |
 | `.turn`, `.turn-body` | Mensajes seguidos de una persona, con la foto; y sin ella |
-| `.message` | Un mensaje o una línea de la historia: `data-from` es `me`, `other` o `notice`; `data-name`, quién lo envió, y `data-kind`, uno de `say`, `picture`, `video`, `voice`, `location`, `typing`, `status`, `day`, `gap` |
-| `.name`, `.time`, `.photo` | El nombre de quien envía, la hora y una imagen o un video, en un mensaje. El nombre está en todos los chats, también sobre los mensajes del lector, pero solo se muestra en los grupos, y nunca el del lector |
-| `.stamp`, `.sent` | Una hora entre mensajes separados por cinco minutos o más, y una palabra debajo del último mensaje del lector |
+| `.message` | Un mensaje o una línea de la historia: `data-from` es `me`, `other` o `notice`; `data-name`, quién lo envió, y `data-kind`, uno de `say`, `picture`, `video`, `voice`, `location`, `typing`, `status`, `gap` |
+| `.name`, `.photo` | El nombre de quien envía y una imagen o un video, en un mensaje. El nombre está en todos los chats, también sobre los mensajes del lector, pero solo se muestra en los grupos, y nunca el del lector |
+| `.sent` | Una palabra debajo del último mensaje del lector |
 | `.intro` | Una tarjeta que abre un chat: la foto, el nombre y la descripción |
 | `.face` | Una foto de perfil, en cualquier parte |
 | `.typing` | Los puntos de alguien que está escribiendo |
@@ -113,11 +113,11 @@ atributos también funcionan, pero solo los que aparecen aquí se mantendrán co
 | `.ending` | Los botones después de un final |
 | `.profile`, `.profile-photo`, `.bio` | La página de un perfil, su foto y su texto |
 
-No todos los temas muestran `.search`, `.filters`, `.people`, `.name`, `.stamp`, `.sent` e
+No todos los temas muestran `.search`, `.filters`, `.people`, `.name`, `.sent` e
 `.intro`: `display: block` o `flex` muestra uno y `none` lo oculta. Los temas mismos son
 hojas de estilos de este tipo, un bloque cada uno en [el
-reproductor](../../../web/player.html), y ejemplos para empezar; usan los nombres propios de
-la página para las partes.
+reproductor](../../../web/player.html), y ejemplos para empezar; usan los nombres
+propios de la página para las partes.
 
 En una computadora o una tablet, una historia alojada en campfires.ink, como las de su
 biblioteca de historias, se muestra en un teléfono. Estas clases son partes de él, para

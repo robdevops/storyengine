@@ -31,7 +31,7 @@ message sound: tap.mp3
 |---|---|
 | `skin` | L’habillage de départ de l’histoire : `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim` ou `xitter`. Tout autre nom donne celui par défaut |
 | `lock skin` | `on` : l’habillage ne peut plus être changé, et une appli ou une page créée avec l’histoire ne contient pas les autres ([Verrouiller l’habillage](#lock-the-skin)) |
-| `mode` | L’aspect de l’histoire tant que le *Mode nuit* du lecteur est sur *auto*, comme au départ. `light` ou `dark` : toujours clair ou toujours sombre. `time` : clair de 07:00 à 19:00 selon l’horloge de l’histoire, et sombre la nuit, d’après ses lignes `[time …]` et ses attentes ; une histoire sans `[time …]` suit l’appareil. Sans ce réglage, toutes les histoires le suivent |
+| `mode` | L’aspect de l’histoire tant que le *Mode nuit* du lecteur est sur *auto*, comme au départ. `light` ou `dark` : toujours clair ou toujours sombre. Sans ce réglage, l’histoire suit l’appareil |
 | `skin name` | En fait l’habillage propre à l’histoire, listé sous ce nom à côté des autres. Les réglages ci-dessous le font aussi, sous le titre de l’histoire si ce nom manque. C’est `skin` avec leurs changements |
 | `light NOM`, `dark NOM` | Une des couleurs ci-dessous, pour le mode clair ou sombre : `rgb` ou `rrggbb`, sans `#`, qui commence un tag en ink |
 | `bubbles`, `pictures` | Les coins des messages et des photos de profil : `round`, `soft` ou `square` |
@@ -62,7 +62,7 @@ verrouille aussi les couleurs de l’histoire et `skin.css`, qui s’ajoutent à
 ```
 skin: neon
 lock skin: on
-mode: time
+mode: dark
 ```
 
 Une appli Android de cette histoire, créée sur le site ou avec
@@ -101,9 +101,9 @@ balises et les attributs marchent aussi, mais seuls ceux d’ici sont garantis 
 | `.chat`, `.header` | La discussion ouverte, et sa ligne du haut avec le nom |
 | `.scroll`, `.messages` | Ce qui défile dans la discussion, et la colonne de messages qu’elle contient |
 | `.turn`, `.turn-body` | Des messages à la suite d’une même personne, avec sa photo ; et sans elle |
-| `.message` | Un message, ou une ligne de l’histoire : `data-from` vaut `me`, `other` ou `notice`, `data-name` est l’expéditeur, et `data-kind` vaut `say`, `picture`, `video`, `voice`, `location`, `typing`, `status`, `day` ou `gap` |
-| `.name`, `.time`, `.photo` | Le nom de l’expéditeur, l’heure, et une image ou une vidéo, dans un message. Le nom est là dans toutes les discussions, même au-dessus des messages de la personne qui lit, mais il ne s’affiche que pour les autres, dans un groupe |
-| `.stamp`, `.sent` | Une heure entre des messages séparés d’au moins cinq minutes, et un mot sous le dernier message envoyé |
+| `.message` | Un message, ou une ligne de l’histoire : `data-from` vaut `me`, `other` ou `notice`, `data-name` est l’expéditeur, et `data-kind` vaut `say`, `picture`, `video`, `voice`, `location`, `typing`, `status` ou `gap` |
+| `.name`, `.photo` | Le nom de l’expéditeur, et une image ou une vidéo, dans un message. Le nom est là dans toutes les discussions, même au-dessus des messages de la personne qui lit, mais il ne s’affiche que pour les autres, dans un groupe |
+| `.sent` | Un mot sous le dernier message envoyé |
 | `.intro` | Une carte en haut d’une discussion : le visage, le nom et la bio |
 | `.face` | Une photo de profil, où qu’elle soit |
 | `.typing` | Les points de quelqu’un qui écrit |
@@ -114,9 +114,9 @@ balises et les attributs marchent aussi, mais seuls ceux d’ici sont garantis 
 | `.ending` | Les boutons après une fin |
 | `.profile`, `.profile-photo`, `.bio` | La page d’un profil, sa photo et son texte |
 
-Tous les habillages ne montrent pas `.search`, `.filters`, `.people`, `.name`, `.stamp`,
-`.sent` et `.intro` : `display: block` ou `flex` en fait apparaître un, `none` le cache.
-Les habillages sont eux-mêmes des feuilles de style de ce genre, un bloc chacun dans [le
+Tous les habillages ne montrent pas `.search`, `.filters`, `.people`, `.name`, `.sent`
+et `.intro` : `display: block` ou `flex` en fait apparaître un, `none` le cache. Les
+habillages sont eux-mêmes des feuilles de style de ce genre, un bloc chacun dans [le
 lecteur](../../../web/player.html), et de bons points de départ ; ils utilisent les noms
 que la page donne à ses parties.
 

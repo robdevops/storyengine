@@ -78,7 +78,7 @@ func (e *ChatEngine) Check(each bool) []string {
 					report(l, "%s: %s", clip(shownLine(ev.text)), why)
 				}
 			}
-		case "wait", "skip":
+		case "wait":
 			if rest := strings.TrimSpace(strings.TrimSuffix(l.Text, "]")[len(ev.kind)+1:]); !strings.Contains(rest, Unknown) {
 				if _, ok := chatSpan(rest); !ok {
 					report(l, "[%s %s]: %q isn't a length like 5s, 20m, 3h, 1h30m or 1d, up to 30d, so it has none", ev.kind, clip(rest), clip(rest))
@@ -193,7 +193,7 @@ func (e *ChatEngine) strays() (out []string) {
 	}
 	taken := map[string]int{}
 	for n := range strayPlays {
-		st, err := e.start(uint64(n), nil)
+		st, err := e.start(uint64(n))
 		if err != nil {
 			return out
 		}
@@ -262,8 +262,8 @@ func (e *ChatEngine) badSkin(k, v string) string {
 			return fmt.Sprintf("%q is neither on nor off", clip(v))
 		}
 	case k == "mode":
-		if !slices.Contains([]string{"light", "dark", "time"}, strings.ToLower(v)) {
-			return fmt.Sprintf("%q isn't light, dark or time", clip(v))
+		if !slices.Contains([]string{"light", "dark"}, strings.ToLower(v)) {
+			return fmt.Sprintf("%q is neither light nor dark", clip(v))
 		}
 	case k == "skin name":
 	case k == "layout":
@@ -294,7 +294,7 @@ func shownLine(text string) string { return strings.ReplaceAll(text, Unknown, "�
 func (e *ChatEngine) badStatus(ev chatEvent) string {
 	if ev.waits { // "[laetr 3h]", a colon after the word too; of more words it is a status like any other
 		word := strings.TrimSuffix(ev.text, ":")
-		if k := meantAs(word, []string{"wait", "skip"}); k != "" && !e.speaks(word) {
+		if k := meantAs(word, []string{"wait"}); k != "" && !e.speaks(word) {
 			return fmt.Sprintf("%q is no keyword, so it is shown as a status, with a wait. Did you mean [%s …]?", clip(shownLine(ev.text)), k)
 		}
 		return ""
@@ -311,8 +311,8 @@ func (e *ChatEngine) badStatus(ev chatEvent) string {
 // chatUses is how each keyword is written that a line can have wrong.
 var chatUses = map[string]string{
 	"picture": "[picture gate.png]", "voice": "[voice steps.mp3]", "video": "[video fox.mp4]", "location": "[location North gate]",
-	"chat": "[chat Alice]", "group": "[group Garden keepers: Alice, Bob]", "wait": "[wait 8s]", "day": "[day Day 2, evening]",
-	"time": "[time 21:14]", "skip": "[skip 3h]", "ask": "[ask pet Name the hedgehog]",
+	"chat": "[chat Alice]", "group": "[group Garden keepers: Alice, Bob]", "wait": "[wait 8s]",
+	"ask":        "[ask pet Name the hedgehog]",
 	"checkpoint": "[checkpoint Day 2]", "music": "[music rain.mp3], [music rain.mp3 once] or [music off]", "ending": "[ending Still on: Nobody found out.]",
 	"sound": "[sound door.mp3], with no name before it; a sound that someone sends is a [voice …]",
 	"if":    "[if key] or [if trust > 2] (in ink, {key: …})", "set": "[set key], [set trust to 3] or [set trust + 1] (in ink, ~ key = true)",
@@ -348,7 +348,7 @@ func (e *ChatEngine) badKeyword(in string) string {
 }
 
 // chatOther are words for a keyword that aren't it.
-var chatOther = map[string]string{"delay": "wait", "pause": "wait", "later": "skip", "image": "picture", "img": "picture", "photo": "picture",
+var chatOther = map[string]string{"delay": "wait", "pause": "wait", "image": "picture", "img": "picture", "photo": "picture",
 	"pic": "picture", "audio": "voice", "sfx": "sound", "effect": "sound", "end": "ending"}
 
 // meantAs is the keyword of keys word was perhaps meant as, "" for none.
@@ -443,7 +443,7 @@ func ChatCode(line string) (code string, words bool) {
 	switch ev.kind {
 	case "picture", "voice", "video", "profile": // (a name can change, as a [chat]'s can)
 		return code + " " + ev.file, hasLetters(ev.text)
-	case "wait", "time", "skip", "music", "sound", "if", "set":
+	case "wait", "music", "sound", "if", "set":
 		return at, false
 	case "ask":
 		return code + " " + ev.name, hasLetters(ev.text)

@@ -63,14 +63,13 @@ func (c *inkChat) decl(name string) ink.Decl { // of a variable, the zero Decl o
 	return ink.Decl{}
 }
 
-func (c *inkChat) Open(seed uint64, kept story.Vars) (story.ChatScript, error) {
+func (c *inkChat) Open(seed uint64) (story.ChatScript, error) {
 	st, err := ink.New(c.p)
 	if err != nil {
 		return nil, err
 	}
 	st.SetSeed(seed)
-	p := &inkPlay{c: c, st: st}
-	return p, p.Rekeep(kept)
+	return &inkPlay{c: c, st: st}, nil
 }
 
 func (c *inkChat) Restore(b []byte) (story.ChatScript, error) {
@@ -279,48 +278,6 @@ func (p *inkPlay) Set(name, value string) error {
 		return nil
 	}
 	return p.st.SetVar(name, ink.StringVal(value))
-}
-
-func (p *inkPlay) Kept(names []string) story.Vars {
-	out := story.Vars{}
-	for _, n := range names {
-		switch v, _ := p.st.Var(n); v.Kind {
-		case ink.ValInt:
-			if p.c.p.IsGlobal(n) {
-				out[n] = float64(v.Int)
-			}
-		case ink.ValFloat:
-			if f := float64(v.Float); !math.IsNaN(f) && !math.IsInf(f, 0) { // JSON can't save those
-				out[n] = f
-			}
-		case ink.ValString:
-			out[n] = v.Str
-		}
-	}
-	return out
-}
-
-func (p *inkPlay) Rekeep(kept story.Vars) error {
-	for n, x := range kept {
-		if !p.c.p.IsGlobal(n) {
-			continue
-		}
-		var v ink.Value
-		switch x := x.(type) {
-		case float64:
-			if v = ink.IntVal(int(x)); float64(v.Int) != x || p.c.decl(n).Kind == ink.KFloat {
-				v = ink.FloatVal(float32(x))
-			}
-		case string:
-			v = ink.StringVal(x)
-		default:
-			continue
-		}
-		if err := p.st.SetVar(n, v); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (p *inkPlay) Clone() story.ChatScript { return &inkPlay{p.c, p.st.Clone(), p.echo} }

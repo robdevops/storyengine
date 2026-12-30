@@ -44,8 +44,8 @@ votre propre exemplaire.
   deux doigts, un double appui, la molette, ou `+`, `-` et les flèches. Le bouton en
   haut à gauche, Échap et le bouton Retour de l’appareil reviennent d’un pas à chaque
   fois.
-- **Revenir en arrière** n’est proposé qu’à une fin : aux jours et aux points de reprise
-  déjà passés, ou au début.
+- **Revenir en arrière** n’est proposé qu’à une fin : aux points de reprise déjà
+  passés, ou au début.
 - **Les erreurs** d’une histoire, par exemple un lien vers un passage manquant, sont
   signalées et ne comptent pas comme des fins. Si l’erreur suit votre réponse, on peut répondre à
   nouveau à la question ; après une attente, l’histoire s’arrête là, propose les mêmes
@@ -65,9 +65,9 @@ votre propre exemplaire.
   *Son*, *Musique* (seulement si l’histoire en a), *Notifications*, *Sons des messages*,
   *Temps d’attente*, *Mode nuit* et *Thème*.
 - **Le mode nuit** est sur *auto* au départ : sombre ou clair selon le `mode` de
-  l’histoire, qui peut suivre son horloge, ou sinon selon l’appareil. *activé* et
-  *désactivé* gardent toutes les histoires sombres ou claires. Une histoire qui verrouille
-  son habillage et règle un `mode` ne le propose pas.
+  l’histoire, ou sinon selon l’appareil. *activé* et *désactivé* gardent toutes les
+  histoires sombres ou claires. Une histoire qui verrouille son habillage et règle un
+  `mode` ne le propose pas.
 - **Un message ne fait aucun son** en arrivant, sa notification non plus, tant que *Sons
   des messages* n’est pas activé. Une histoire qui a son propre `message sound` commence
   avec ce réglage activé ; sinon, c’est un court carillon.

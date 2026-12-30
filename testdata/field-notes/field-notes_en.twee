@@ -26,7 +26,7 @@ choice sound: pencil.mp3
 
 :: Start
 [chat Alice]
-[day Day 1, the north bank]
+[Day 1, the north bank]
 Alice: Up before the birds. The moss by the culvert has moved.
 Alice: Not grown. Moved. My peg is a hand's width behind it.
 Alice: I could measure it again tonight, or sit here and watch.
@@ -46,13 +46,15 @@ Alice: Then I sneezed, and it stopped. I hadn't seen that it was going.
 [[Come home, it's cold.|Dark]]
 
 :: Dark
-[day Day 2]
+[checkpoint Day 2]
+[Day 2]
 Alice: It went back to the peg. All of it.
 Alice: I have moved the peg, so that it has somewhere to go.
 [ending The peg: Two pages left in the book.]
 
 :: Lock
-[day Day 2]
+[checkpoint Day 2]
+[Day 2]
 Alice: Under the lamp there's a ring of it, and in the middle one warm stone.
 Alice: I've put a second stone beside it. We'll see.
 [ending The warm stone: Two pages left in the book.]

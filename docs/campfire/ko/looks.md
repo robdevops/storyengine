@@ -29,7 +29,7 @@ message sound: tap.mp3
 |---|---|
 | `skin` | 이야기가 시작할 때의 스킨: `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim`, `xitter`. 다른 이름을 쓰면 기본 스킨이 나와요 |
 | `lock skin` | `on`: 독자가 다른 스킨을 고를 수 없고, 이야기로 만든 앱이나 페이지에 다른 스킨이 들어가지 않아요([스킨 고정](#lock-the-skin)) |
-| `mode` | 독자의 *야간 모드*가 처음처럼 *자동*일 때 이야기가 보이는 모습이에요. `light`나 `dark`: 항상 밝게 또는 어둡게. `time`: `[time …]` 줄과 대기로 정해지는 이야기 속 시각에 따라 07:00부터 19:00까지 밝고 밤에는 어두워요. `[time …]`이 없는 이야기는 독자의 기기를 따르고, 이 설정이 없는 이야기도 모두 그래요 |
+| `mode` | 독자의 *야간 모드*가 처음처럼 *자동*일 때 이야기가 보이는 모습이에요. `light`나 `dark`: 항상 밝게 또는 어둡게. 이 설정이 없으면 독자의 기기를 따라요 |
 | `skin name` | 이야기 전용 스킨으로 만들고, 스킨 목록에 이 이름으로 보여 줘요. 아래 설정을 써도 전용 스킨이 되고, 이 이름이 없으면 이야기 제목을 써요. `skin`에 아래에서 바꾼 것을 더한 모양이에요 |
 | `light NAME`, `dark NAME` | 아래 색 중 하나를 밝은 모드나 어두운 모드에 맞게 정해요. `rgb`나 `rrggbb`로 쓰고 `#`은 빼세요. ink에서는 태그의 시작이거든요 |
 | `bubbles`, `pictures` | 메시지와 프로필 사진의 모서리: `round`(둥글게), `soft`(부드럽게), `square`(각지게) |
@@ -56,7 +56,7 @@ message sound: tap.mp3
 ```
 skin: neon
 lock skin: on
-mode: time
+mode: dark
 ```
 
 사이트나 [`mobile/build.sh`](../../../mobile/README.md)로 만든 Android 앱, 편집기에서 내보낸 웹 페이지,
@@ -88,9 +88,9 @@ Twine에서 출판한 페이지와 이야기 서재의 페이지에는 모든 �
 | `.chat`, `.header` | 열린 채팅과 이름이 있는 맨 윗줄 |
 | `.scroll`, `.messages` | 채팅에서 스크롤되는 부분과 그 안에 메시지가 놓이는 열 |
 | `.turn`, `.turn-body` | 한 사람이 이어 보낸 메시지 묶음. 앞은 사진 포함, 뒤는 사진 제외 |
-| `.message` | 메시지나 이야기의 줄. `data-from`은 `me`, `other`, `notice` 중 하나이고, `data-name`은 보낸 사람, `data-kind`는 `say`, `picture`, `video`, `voice`, `location`, `typing`, `status`, `day`, `gap` 중 하나예요 |
-| `.name`, `.time`, `.photo` | 메시지 안의 보낸 사람 이름, 시간, 사진이나 동영상. 이름은 모든 채팅에 있고 독자의 메시지에도 있지만, 그룹에서 다른 사람 것만 보여요 |
-| `.stamp`, `.sent` | 5분 이상 떨어진 메시지 사이의 시간과, 독자의 마지막 메시지 아래에 붙는 말 |
+| `.message` | 메시지나 이야기의 줄. `data-from`은 `me`, `other`, `notice` 중 하나이고, `data-name`은 보낸 사람, `data-kind`는 `say`, `picture`, `video`, `voice`, `location`, `typing`, `status`, `gap` 중 하나예요 |
+| `.name`, `.photo` | 메시지 안의 보낸 사람 이름, 사진이나 동영상. 이름은 모든 채팅에 있고 독자의 메시지에도 있지만, 그룹에서 다른 사람 것만 보여요 |
+| `.sent` | 독자의 마지막 메시지 아래에 붙는 말 |
 | `.intro` | 채팅을 시작하는 카드: 얼굴, 이름, 소개 |
 | `.face` | 모든 곳의 프로필 사진 |
 | `.typing` | 입력 중일 때 나오는 점 |
@@ -101,10 +101,11 @@ Twine에서 출판한 페이지와 이야기 서재의 페이지에는 모든 �
 | `.ending` | 엔딩 뒤의 버튼 |
 | `.profile`, `.profile-photo`, `.bio` | 프로필 페이지, 사진, 소개 |
 
-`.search`, `.filters`, `.people`, `.name`, `.stamp`, `.sent`, `.intro`를 보여 주지 않는 스킨도 있어요.
-`display: block`이나 `flex`로 꺼내고 `none`으로 숨기세요. 기본 제공 스킨도 이런 스타일 시트이고,
-[플레이어](../../../web/player.html) 안에 한 덩어리씩 들어 있어서 참고하기 좋아요. 다만 부분의 이름은
-페이지 내부의 것을 써요.
+`.search`, `.filters`, `.people`, `.name`, `.sent`,
+`.intro`를 보여 주지 않는 스킨도 있어요. `display: block`이나 `flex`로 꺼내고
+`none`으로 숨기세요. 기본 제공 스킨도 이런 스타일 시트이고,
+[플레이어](../../../web/player.html) 안에 한 덩어리씩 들어 있어서 참고하기 좋아요.
+다만 부분의 이름은 페이지 내부의 것을 써요.
 
 컴퓨터나 태블릿에서 campfires.ink의 이야기 서재에 있는 이야기를 열면 휴대폰 안에 나와요. 아래 클래스가
 그 휴대폰의 부분이에요. 따로 꾸밀 수 있고, 플레이어의 다른 곳에서는 쓰지 않아요.

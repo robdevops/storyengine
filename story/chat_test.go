@@ -1,7 +1,6 @@
 package story
 
 import (
-	"fmt"
 	"math/rand/v2"
 	"os"
 	"regexp"
@@ -26,16 +25,6 @@ func nightGarden(t *testing.T) string {
 func chatOf(t *testing.T, passages string) *Story {
 	t.Helper()
 	st, err := ParseOwn(strings.NewReader(":: StoryTitle\nA test\n\n"+passages), "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return st
-}
-
-// keptChat is chatOf with variables kept.
-func keptChat(t *testing.T, kept, passages string) *Story {
-	t.Helper()
-	st, err := ParseOwn(strings.NewReader(":: StorySettings\nkept: "+kept+"\n\n"+passages), "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,9 +210,9 @@ func TestReadChat(t *testing.T) {
 		{"[Bob left]", chatEvent{kind: "left", name: "Bob", text: "Bob left"}},
 		{"[Nobody left]", chatEvent{kind: "status", text: "Nobody left"}},
 		{"[wait 7s]", chatEvent{kind: "wait", wait: 7 * time.Second}},
-		{"[skip 1h30m]", chatEvent{kind: "skip", wait: 90 * time.Minute}},
-		{"[time 21:14]", chatEvent{kind: "time", clock: 21*60 + 14}},
-		{"[day Day 2, evening]", chatEvent{kind: "day", text: "Day 2, evening"}},
+		{"[wait 1h30m]", chatEvent{kind: "wait", wait: 90 * time.Minute}},
+		{"[Friday]", chatEvent{kind: "status", text: "Friday"}},
+		{"[Day 2, evening]", chatEvent{kind: "status", text: "Day 2, evening"}},
 		{"[ask pet Name the hedgehog]", chatEvent{kind: "ask", name: "pet", text: "Name the hedgehog"}},
 		{"[ask $pet]", chatEvent{kind: "ask", name: "pet"}},
 		{"[checkpoint Day 2]", chatEvent{kind: "checkpoint", text: "Day 2"}},
@@ -251,7 +240,7 @@ func TestReadChat(t *testing.T) {
 	} {
 		got := readChat(c.line, cast, "Garden keepers")
 		if got.kind != c.want.kind || got.who != c.want.who || got.text != c.want.text || got.file != c.want.file || got.name != c.want.name ||
-			got.wait != c.want.wait || got.waits != c.want.waits || got.once != c.want.once || got.clock != c.want.clock || !slices.Equal(got.people, c.want.people) {
+			got.wait != c.want.wait || got.waits != c.want.waits || got.once != c.want.once || !slices.Equal(got.people, c.want.people) {
 			t.Errorf("%q: %+v, want %+v", c.line, got, c.want)
 		}
 	}
@@ -346,11 +335,6 @@ func TestChatSkipDelays(t *testing.T) {
 			t.Errorf("a wait of %v", turn.Delay)
 		}
 	}
-	// 21:14, then 1m, 2s, 25m, 3m, 3m and 12m
-	s, err := st.Engine.(*ChatEngine).load(turns[len(turns)-1].State)
-	if err != nil || s.Clock != (21*60+14+1+25+3+3+12)*60+2 || s.Day != "Day 2, evening" {
-		t.Errorf("clock %d, day %q, %v", s.Clock, s.Day, err)
-	}
 }
 
 func TestChatOneChatHasNoGroupName(t *testing.T) {
@@ -361,11 +345,8 @@ func TestChatOneChatHasNoGroupName(t *testing.T) {
 	}
 }
 
-func TestChatCheckpointsAndKept(t *testing.T) {
-	st, err := ParseOwn(strings.NewReader(`:: StorySettings
-kept: $met
-
-:: Start
+func TestChatCheckpoints(t *testing.T) {
+	st, err := ParseOwn(strings.NewReader(`:: Start
 [chat Alice]
 Alice: Morning.
 [checkpoint Day 1]
@@ -395,36 +376,12 @@ Alice: Not gone?
 	if len(marks) != 2 || marks[0].Label != "Day 1" || marks[1].Label != "Day 2" || marks[0].ID == marks[1].ID || !EngineToken(marks[1].ID) {
 		t.Fatalf("marks %+v", marks)
 	}
-	kept := turns[len(turns)-1].Vars
-	if kept["met"] != "yes" {
-		t.Errorf("kept %v", kept)
-	}
-	back, err := st.Engine.Step(marks[0].State, marks[0].ID, kept)
-	if err != nil || len(back.Lines) != 1 || back.Lines[0] != "**Alice:** You again." || len(back.Choices) != 2 {
+	back, err := st.Engine.Step(marks[0].State, marks[0].ID, nil)
+	if err != nil || len(back.Lines) != 1 || back.Lines[0] != "**Alice:** Have we met?" || len(back.Choices) != 2 {
 		t.Errorf("back: %+v, %v", back.Result, err)
 	}
 	if back.Mark == nil || back.Mark.ID != marks[0].ID {
 		t.Errorf("mark %+v", back.Mark)
-	}
-}
-
-// Gone back to a checkpoint inside a passage, the kept variables are as
-// last saved: a <<set>> above it doesn't change them again, one after it
-// does, also in a play saved since.
-func TestChatKeptMidPassage(t *testing.T) {
-	st := keptChat(t, "$count, $late", ":: Start\n<<set $count = $count + 1>>\n[chat Alice]\nAlice: Hi.\n[checkpoint Noon]\nAlice: Count $count\n[wait 1s]\n<<set $late = $late + 1>>Alice: Late $late\n[ending Done]\n")
-	turns := chatWalk(t, st, "")
-	mark, kept := turns[1].Mark, turns[len(turns)-1].Vars
-	for i := range 3 {
-		back, err := st.Engine.Step(mark.State, mark.ID, kept)
-		if err != nil || !slices.Equal(back.Lines, []string{"**Alice:** Count 1"}) {
-			t.Fatalf("back %d: %q, %v", i, back.Lines, err)
-		}
-		next, err := st.Engine.Step(back.State, EngineGo, nil)
-		if want := fmt.Sprintf("**Alice:** Late %d", i+2); err != nil || !slices.Equal(next.Lines, []string{want}) {
-			t.Fatalf("back %d: then %q, want %q, %v", i, next.Lines, want, err)
-		}
-		kept = next.Vars
 	}
 }
 
@@ -489,24 +446,6 @@ func TestChatCarryMark(t *testing.T) {
 	}
 }
 
-// A kept variable the first passage changes is changed once, also when the
-// play is carried to an edited story.
-func TestChatCarryKeptStart(t *testing.T) {
-	src := ":: Start\n<<set $plays = $plays + 1>>\n[chat Alice]\nAlice: Hi.\n[wait 1s]\nAlice: Play $plays\n[ending Done]\n"
-	turn, err := keptChat(t, "$plays", src).Engine.Step(nil, EngineStart, Vars{"plays": 4.0})
-	if err != nil {
-		t.Fatal(err)
-	}
-	edited := keptChat(t, "$plays", strings.Replace(src, "Hi.", "Hi!", 1)).Engine
-	state, exact, _, err := edited.Carry(turn.State)
-	if err != nil || !exact {
-		t.Fatal(exact, err)
-	}
-	if turn, err = edited.Step(state, EngineGo, nil); err != nil || !slices.Equal(turn.Lines, []string{"**Alice:** Play 5"}) || turn.Vars["plays"] != 5.0 {
-		t.Errorf("%q, %v, %v", turn.Lines, turn.Vars, err)
-	}
-}
-
 // nth is how many choice points turns pass.
 func nth(turns []Turn) int {
 	n := 0
@@ -533,9 +472,8 @@ Note: bring water
 [Alice is busy 20min]
 [Alice is offline]
 [wait 5x]
-[time 25:00]
 [Bob joned]
-[sikp 3h]
+[wiat 3h]
 [Delay: 25m]
 [Relay lost 5m]
 Alice:
@@ -558,17 +496,16 @@ https://example.com
 		`line 12, "Start": "Carol" is no one who can speak (2 times)`,
 		`line 15, "Start": [Alice is busy 20min]: "20min" isn't a length`,
 		`line 17, "Start": [wait 5x]: "5x" isn't a length`,
-		`line 18, "Start": [time 25:00]: not written like [time 21:14]`,
-		`line 19, "Start": [Bob joned]: "joned" is no keyword`,
-		`line 20, "Start": [sikp]: "sikp" is no keyword, so it is shown as a status, with a wait. Did you mean [skip …]?`,
-		`line 21, "Start": [Delay:]: "Delay:" is no keyword`,
-		`line 23, "Start": Alice: nothing after the name`,
+		`line 18, "Start": [Bob joned]: "joned" is no keyword`,
+		`line 19, "Start": [wiat]: "wiat" is no keyword, so it is shown as a status, with a wait. Did you mean [wait …]?`,
+		`line 20, "Start": [Delay:]: "Delay:" is no keyword`,
+		`line 22, "Start": Alice: nothing after the name`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q", want)
 		}
 	}
-	if n := strings.Count(got, "\n") + 1; n != 12 {
+	if n := strings.Count(got, "\n") + 1; n != 11 {
 		t.Errorf("%d problems:\n%s", n, got)
 	}
 }
@@ -650,8 +587,8 @@ func TestChatSkin(t *testing.T) {
 		"light sky: fff": `light sky: no colour is called "sky"`, "dark mine: red": `dark mine: "red" isn't a colour`, "dark mine:": "in ink, with no #",
 		"title font: hand.css": `title font: "hand.css" isn't a font file's name`, "message sound: gone.mp3": "message sound: gone.mp3: gone",
 		"layout: grid":                          `layout: "grid" isn't log`,
-		"Lock Skin: on\nskin: neon\nMode: Time": "", "lock skin: off\nmode: dark": "",
-		"lock skin: neon": `lock skin: "neon" is neither on nor off`, "mode: night": `mode: "night" isn't light, dark or time`,
+		"Lock Skin: on\nskin: neon\nMode: Dark": "", "lock skin: off\nmode: dark": "",
+		"lock skin: neon": `lock skin: "neon" is neither on nor off`, "mode: night": `mode: "night" is neither light nor dark`,
 	} {
 		st, err := ParseOwn(strings.NewReader(":: StorySettings\n"+set+"\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
 		if err != nil {
@@ -691,54 +628,6 @@ func TestChatStylesheetPassage(t *testing.T) {
 	}
 	if got := st.Engine.(*ChatEngine).Check(false); len(got) != 0 || st.Passages["Look"] != nil {
 		t.Errorf("%q", got)
-	}
-}
-
-// Each day but the one that opens the story is a checkpoint, by its text
-// or by that of a [checkpoint] beside it; others are still their own.
-func TestChatDaysAreCheckpoints(t *testing.T) {
-	st := chatOf(t, `:: Start
-[chat Alice]
-[wait 2s]
-[day Monday]
-Alice: One.
-[day Tuesday]
-Alice: Two.
-[chat Alice]
-[day Tuesday]
-[day Wednesday]
-[checkpoint The storm]
-Alice: Three.
-[checkpoint The gate]
-[day Thursday]
-Alice: Four.
-[checkpoint The last choice]
-Alice: Now?
-[[Go|Out]]
-
-:: Out
-[ending Out]
-`)
-	turns := chatWalk(t, st, "", 0)
-	want := []string{"[Monday]", "**Alice:** One.", "[Tuesday]", "**Alice:** Two.", "[Tuesday]", "[Wednesday]", "**Alice:** Three.",
-		"[Thursday]", "**Alice:** Four.", "**Alice:** Now?"}
-	if got := chatLines(turns); !slices.Equal(got, want) {
-		t.Errorf("lines %q", got)
-	}
-	var labels []string
-	first := map[string]string{"Tuesday": "[Tuesday]", "The storm": "[Wednesday]", "The gate": "[Thursday]", "The last choice": "**Alice:** Now?"}
-	for _, turn := range turns {
-		if turn.Mark == nil {
-			continue
-		}
-		labels = append(labels, turn.Mark.Label)
-		back, err := st.Engine.Step(turn.Mark.State, turn.Mark.ID, nil)
-		if err != nil || len(back.Lines) == 0 || back.Lines[0] != first[turn.Mark.Label] || back.Mark == nil || back.Mark.ID != turn.Mark.ID {
-			t.Errorf("back to %q: %+v, %v", turn.Mark.Label, back.Result, err)
-		}
-	}
-	if !slices.Equal(labels, []string{"Tuesday", "The storm", "The gate", "The last choice"}) {
-		t.Errorf("checkpoints %q", labels)
 	}
 }
 
@@ -909,7 +798,7 @@ func TestChatRunSavesNothing(t *testing.T) {
 		rng := rand.New(rand.NewPCG(seed, 1))
 		got := e.Run(rng, 1000, nil)
 		rng = rand.New(rand.NewPCG(seed, 1))
-		s, err := e.start(rng.Uint64(), nil)
+		s, err := e.start(rng.Uint64())
 		if err != nil {
 			t.Fatal(err)
 		}

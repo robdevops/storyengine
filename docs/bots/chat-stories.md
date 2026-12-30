@@ -67,9 +67,8 @@ checkpoints the play has passed, and to start again.
   at all.
 - **`skip delays: on`** makes no wait longer than 5 seconds.
 
-**Left out:** profiles, music, sound effects, skins, the story's clock (`[time 21:14]`,
-`[skip 3h]`), and `show countdown` and `show time away`. A sound effect posts nothing,
-so a story should mention it in a message too.
+**Left out:** profiles, music, sound effects, skins, `show countdown` and `show time
+away`. A sound effect posts nothing, so a story should mention it in a message too.
 
 **For the bots only:** `StoryExtras` and `StoryAfterEnd` ([Passages](twee.md#passages)),
 and the settings `released`, `category` and `formerly`.

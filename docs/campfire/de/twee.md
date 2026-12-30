@@ -51,8 +51,7 @@ der [Übersicht](README.md).
 ## Besondere Abschnitte für Wiedereinstiege und Enden
 
 `StoryCheckpoints` nennt Abschnitte, zu denen man von einem Ende zurückgehen kann, als
-Links, deren Text auf dem Knopf steht. Zeilen mit `[day …]` und `[checkpoint …]` tun
-dasselbe:
+Links, deren Text auf dem Knopf steht. Zeilen mit `[checkpoint …]` tun dasselbe:
 
 ```
 :: StoryCheckpoints
@@ -91,8 +90,6 @@ mitten in einer Zeile:
   sie geschrieben ist.
 - **Anzeigen:** `$name` in einer Nachricht zeigt den Wert, `<<print $v + 1>>`, `<<= $v>>`
   oder `<<$v>>` einen berechneten.
-- **Behalten:** `kept: $count, $won` in `StorySettings` nennt Variablen, die sich die
-  Geschichte von einem Durchgang zum nächsten merkt. Alle anderen fangen neu an.
 - **`_name`** ist eine Variable, die nur bis zum nächsten Abschnitt gilt. Du zeigst sie mit
   `<<print _name>>`.
 - **`<<silently>> … <<endsilently>>`** führt aus, was darin steht, und zeigt nichts.

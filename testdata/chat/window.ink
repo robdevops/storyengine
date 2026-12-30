@@ -2,7 +2,6 @@
 // text ink can make of a line.
 # title: The window
 # author: Alice
-# kept: met, nights
 VAR met = ""
 VAR nights = 1
 VAR name = ""

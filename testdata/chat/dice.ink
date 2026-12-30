@@ -1,5 +1,4 @@
 # title: The dice
-# kept: luck
 VAR luck = 0
 VAR age = 10
 VAR seed = 7

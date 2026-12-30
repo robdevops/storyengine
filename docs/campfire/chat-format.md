@@ -22,7 +22,7 @@ Night walk
 
 :: Start
 [chat Alice]
-[day Day 1, evening]
+[Friday evening]
 Alice: Are you awake?
 [picture gate.png: Look at this!]
 [[Some hedgehog, surely]]
@@ -85,8 +85,7 @@ Alice: Stay on the line.
 | `[wait 8s]` | A wait. From 30 seconds, in a private chat, it shows `[Alice is busy]`: see *A wait's busy line* |
 | `[Alice is asleep 8h]` | A status of your own, shown while it waits: any words that end in a length. In a private chat, a plain `[wait …]` says "is busy" by itself; in a group, write `[Alice is busy 25m]` |
 | `[Alice is offline]`, `[Alice is busy]` | A status with no length: shown, with no wait, in a private chat or a group |
-| `[day Day 2, evening]` | A new day, shown, and a checkpoint of that name |
-| `[time 21:14]`, `[skip 3h]` | Sets the story's own clock, or moves it on, with no wait. Waits move it too |
+| `[Friday]`, `[signal lost]` | A system message: a new day, or any other words of your own in brackets |
 | `[ask pet Name the hedgehog]` | Asks for a typed answer, kept in `$pet` (in ink, `pet`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | From here on, this music plays, over and over; or once, and then the music before it again |
 | `[music off]` | No music from here on |
@@ -112,7 +111,7 @@ Alice: Stay on the line.
 - **Sound effect or voice message?** `[sound …]` is a door or thunder
   that the reader hears; a recording sent in the chat is `[voice …]`.
   Readers never hear one late: not after time away, nor on going back.
-  An effect takes no story time, so add a `[wait 3s]` where it should
+  The story doesn't wait for one: add a `[wait 3s]` where it should
   finish first. Up to three play at once.
 - **The words that start a line** (`picture`, `chat`, `ending`) are
   English in every language, in small letters. A status can be in any:
@@ -132,15 +131,9 @@ Alice: Stay on the line.
   caption.
 - **An end with no `[ending]` line** counts as an ending of its own only
   if the story has no `[ending]` line at all.
-- **Every day is a checkpoint**, with no line for it, so an ending of a
-  three-day story offers each later day. The opening day makes none:
-  starting again is always offered. `[checkpoint …]` adds others, for
-  example before the last decision. Right before or after a `[day …]`
-  line, it only gives that day's checkpoint another name.
-- **A flashback, or a trip through time:** `[day …]` takes any words and
-  `[time …]` any time of day, an earlier one too: `[day Ten years ago]`,
-  then `[time 09:30]`. The reader's list of messages goes on in the order
-  told, and what `[set …]` keeps stays as it is.
+- **Checkpoints** are the places an ending offers to go back to: write
+  one where a day begins, `[checkpoint Friday]`, or before the last
+  decision. The start needs none, as starting again is always offered.
 - **Reminders** follow an unanswered question, at 1 hour and at 24, in a group
   too. They name the last speaker, using the story's language: `[Alice is
   waiting for you]`. `reminders` ([Settings](#settings)) gives other times, or
@@ -194,7 +187,7 @@ Alice: Locked.
 ## Settings
 
 Lines of `StorySettings`, or tags that open an ink file. How a story looks is
-set here as well ([Looks](looks.md)). Others, like `kept`, are in [More of
+set here as well ([Looks](looks.md)). Others, like `never ask`, are in [More of
 Twee](twee.md). The last three are off unless `on`:
 
 - `reminders: 1h, 24h`: how long after a question is asked each reminder
@@ -203,8 +196,7 @@ Twee](twee.md). The last three are off unless `on`:
   are what a story with no such line has.
 - `music: rain.mp3`: music that plays over and over under the whole
   story, until a `[music …]` line changes it.
-- `skip delays: on`: no wait is over 5 seconds. The story's own clock
-  still moves by the whole length.
+- `skip delays: on`: no wait is over 5 seconds.
 - `show countdown: on`, `show time away: on`: for a player that shows how
   long a wait has left, or how long the reader was away.
 
@@ -279,8 +271,8 @@ always text, as in Twine.
 
 ## What readers see
 
-The [player](player.md) shows a list of chats and the messages in bubbles, with the
-story's clock beside them; pictures, videos and voice messages in the chat; profiles,
+The [player](player.md) shows a list of chats and the messages in bubbles;
+pictures, videos and voice messages in the chat; profiles,
 music, sound effects and the story's own look; and, if the story turns them on, how
 long a wait has left and how long the reader was away.
 

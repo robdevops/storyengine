@@ -29,7 +29,7 @@ message sound: tap.mp3
 |---|---|
 | `skin` | Das Design, mit dem die Geschichte beginnt: `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim` oder `xitter`. Bei jedem anderen Namen ist es das Standard-Design |
 | `lock skin` | `on`: Beim Lesen lässt sich kein anderes Design wählen, und eine App oder Seite aus der Geschichte lässt die anderen weg ([Das Design sperren](#lock-the-skin)) |
-| `mode` | Wie die Geschichte aussieht, solange *Nachtmodus* im Player auf *automatisch* steht, wie am Anfang. `light` oder `dark`: immer so. `time`: hell von 07:00 bis 19:00 nach der eigenen Uhr der Geschichte und nachts dunkel, je nach ihren Zeilen `[time …]` und Wartezeiten; eine Geschichte ohne `[time …]` richtet sich nach dem Gerät. Ohne diese Einstellung tut das jede Geschichte |
+| `mode` | Wie die Geschichte aussieht, solange *Nachtmodus* im Player auf *automatisch* steht, wie am Anfang. `light` oder `dark`: immer so. Ohne diese Einstellung richtet sie sich nach dem Gerät |
 | `skin name` | Macht es zum eigenen Design der Geschichte, das unter diesem Namen neben den anderen steht. Die Einstellungen darunter tun das auch, ohne einen solchen Namen unter dem Titel der Geschichte. Es ist `skin` mit deinen Änderungen |
 | `light NAME`, `dark NAME` | Eine der Farben unten, für hell oder dunkel: `rgb` oder `rrggbb`, ohne `#`, das in ink ein Tag beginnt |
 | `bubbles`, `pictures` | Die Ecken der Nachrichten und der Profilbilder: `round`, `soft` oder `square` |
@@ -61,7 +61,7 @@ und der `mode`, falls es einen gibt: Dann fehlt in den Einstellungen auch *Nacht
 ```
 skin: neon
 lock skin: on
-mode: time
+mode: dark
 ```
 
 Eine Android-App dieser Geschichte, auf der Website oder mit
@@ -99,9 +99,9 @@ Attribute gehen auch, aber nur die hier genannten bleiben sicher:
 | `.chat`, `.header` | Der offene Chat und seine Kopfzeile mit dem Namen |
 | `.scroll`, `.messages` | Was im Chat scrollt, und die Spalte der Nachrichten darin |
 | `.turn`, `.turn-body` | Aufeinanderfolgende Nachrichten einer Figur, mit dem Bild und ohne es |
-| `.message` | Ein Eintrag im Chat oder eine Zeile der Geschichte: `data-from` ist `me`, `other` oder `notice`, `data-name` sagt, von wem, und `data-kind` ist `say`, `picture`, `video`, `voice`, `location`, `typing`, `status`, `day` oder `gap` |
-| `.name`, `.time`, `.photo` | In einer Nachricht: von wem sie ist, die Uhrzeit und ein Bild oder Video. Der Name ist in jedem Chat vorhanden, auch über den eigenen Nachrichten, zu sehen ist er aber nur bei den anderen in einer Gruppe |
-| `.stamp`, `.sent` | Eine Uhrzeit zwischen Nachrichten, die fünf Minuten oder mehr auseinanderliegen, und ein Wort unter der letzten eigenen Nachricht |
+| `.message` | Ein Eintrag im Chat oder eine Zeile der Geschichte: `data-from` ist `me`, `other` oder `notice`, `data-name` sagt, von wem, und `data-kind` ist `say`, `picture`, `video`, `voice`, `location`, `typing`, `status` oder `gap` |
+| `.name`, `.photo` | In einer Nachricht: von wem sie ist, und ein Bild oder Video. Der Name ist in jedem Chat vorhanden, auch über den eigenen Nachrichten, zu sehen ist er aber nur bei den anderen in einer Gruppe |
+| `.sent` | Ein Wort unter der letzten eigenen Nachricht |
 | `.intro` | Eine Karte am Anfang eines Chats: Gesicht, Name und Profiltext |
 | `.face` | Ein Profilbild, egal wo |
 | `.typing` | Die Punkte, während jemand schreibt |
@@ -112,10 +112,11 @@ Attribute gehen auch, aber nur die hier genannten bleiben sicher:
 | `.ending` | Die Knöpfe nach einem Ende |
 | `.profile`, `.profile-photo`, `.bio` | Die Seite eines Profils, sein Bild und sein Text |
 
-Nicht jedes Design zeigt `.search`, `.filters`, `.people`, `.name`, `.stamp`, `.sent` und
-`.intro`: `display: block` oder `flex` blendet eins ein, `none` blendet es aus. Die Designs
-selbst sind Stylesheets dieser Art, je ein Block im [Player](../../../web/player.html), und
-gute Beispiele für den Anfang; sie verwenden die eigenen Namen der Seite für die Teile.
+Nicht jedes Design zeigt `.search`, `.filters`, `.people`, `.name`, `.sent` und
+`.intro`: `display: block` oder `flex` blendet eins ein, `none` blendet es aus. Die
+Designs selbst sind Stylesheets dieser Art, je ein Block im
+[Player](../../../web/player.html), und gute Beispiele für den Anfang; sie verwenden die
+eigenen Namen der Seite für die Teile.
 
 Am Computer oder Tablet erscheint eine Geschichte auf campfires.ink, auch in der
 Bibliothek dort, in einem Handy. Diese Klassen sind Teile davon, für eigene Regeln, und

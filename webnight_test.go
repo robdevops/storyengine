@@ -28,7 +28,7 @@ PANEL.close(); await sleep(50); await open(); await sleep(100); out.push(look())
 		return got
 	}
 	// (the browser's device is a light one)
-	start := map[string]string{"skin: riot": "light", "mode: dark": "dark", "mode: time": "light"}
+	start := map[string]string{"skin: riot": "light", "mode: dark": "dark", "mode: light": "light"}
 	for set, first := range start {
 		t.Run(set, func(t *testing.T) {
 			t.Parallel()

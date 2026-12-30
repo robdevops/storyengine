@@ -209,7 +209,7 @@ return out;`
 
 // TestStoryOnlyOneSkin checks that the page cut for a story that locks its
 // skin has no other skin's rules, looks the same as the whole player, offers
-// no other skin, and goes from day to night by the story's own clock.
+// no other skin, and stays dark as the story says.
 func TestStoryOnlyOneSkin(t *testing.T) {
 	page := ownPlayer(t)
 	cut := func(set string) []byte {
@@ -241,8 +241,7 @@ console.log(JSON.stringify([all.length, out]));`)
 	}
 	const play = `
 await handleInput([{ file: new File([STORY], "gate.twee"), path: "gate.twee" }]); if (!CS.on) return { error: $("#startMsg").textContent };
-prefs.look = { [G.gameId]: "paper" }; CHATLOOK.dress(); const cs = $("#cs"), at = [CS.next, CS.clock], out = { looks: [] };
-CS.next = 1; CS.clock = 0; out.first = CSM.mode; [CS.next, CS.clock] = at;
+prefs.look = { [G.gameId]: "paper" }; CHATLOOK.dress(); const cs = $("#cs"), out = { looks: [] };
 const look = () => out.looks.push([getComputedStyle(cs).colorScheme, [...document.querySelectorAll("#cs, #cs *")].map((e) => { const c = getComputedStyle(e), v = ["color", "background", "font", "border", "borderRadius", "boxShadow", "padding", "animation"].map((k) => c[k]); return e.tagName + "." + e.id + v.join(); }).join("\n")]);
 await sleep(5000); look();
 for (let n = 0; n < 40 && CS.end === null; n++) await sleep(20000); look();
@@ -251,20 +250,19 @@ const m = [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) =
 return out;`
 	type played struct {
 		Error      string
-		First      string
 		Looks      [][2]string
 		Theme, Led bool
 	}
 	for _, id := range []string{"nightgarden", "riot"} {
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
-			set := "skin: " + id + "\nlock skin: on\nmode: time"
+			set := "skin: " + id + "\nlock skin: on\nmode: dark"
 			story, _ := json.Marshal(skinStory(set))
 			script := strings.Replace(play, "STORY", string(story), 1)
 			var one, whole played
 			webPageOf(t, cut(set), "", script, &one)
 			webPageOf(t, page, "", script, &whole)
-			if one.Error != "" || len(one.Looks) != 2 || one.First != "light" || one.Looks[0][0] != "light" || one.Looks[1][0] != "dark" || one.Theme || !one.Led {
+			if one.Error != "" || len(one.Looks) != 2 || one.Looks[0][0] != "dark" || one.Looks[1][0] != "dark" || one.Theme || !one.Led {
 				t.Fatalf("%s: %s, %d looks, %.20q, the themes offered: %v, dark rules led: %v", id, one.Error, len(one.Looks), one.Looks, one.Theme, one.Led)
 			}
 			if !reflect.DeepEqual(one, whole) {
@@ -283,9 +281,9 @@ return out;`
 	}
 }
 
-// skinStory is a story from just before seven in the evening to after it.
+// skinStory is a short story with a wait in it.
 func skinStory(set string) string {
-	return ":: StoryTitle\nThe gate\n\n:: StorySettings\n" + set + "\n\n:: Start\n[chat Alice]\n[time 18:59]\nAlice: Hi.\n[wait 2m]\nAlice: Dark now.\n[ending Done: Bye.]\n"
+	return ":: StoryTitle\nThe gate\n\n:: StorySettings\n" + set + "\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[wait 2m]\nAlice: Dark now.\n[ending Done: Bye.]\n"
 }
 
 // TestStoryOnlyHosted checks that the cut page plays the story.zip beside it

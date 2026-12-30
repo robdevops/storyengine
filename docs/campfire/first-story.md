@@ -123,22 +123,21 @@ That's all of it. The rest of this page is for when you want more.
 | `[wait 25m]` | A wait: `10s`, `25m`, `3h` |
 | `[Alice is asleep 8h]` | A wait with a status in your own words |
 | `[Bob is offline]` | A status with no wait |
-| `[signal lost]` | A system message: any words of your own in brackets |
+| `[Friday]`, `[signal lost]` | A system message: a new day, or any words of your own in brackets |
 | `**bold**`, `*italics*` or `_italics_`, `~~strike~~` | Styled words, anywhere in a message (Markdown). An ink line can't start with `*` or `~`: put a name, `Alice:`, before it |
 | `// Alice knows by now` | A note to yourself, never shown |
 | `[voice hum.mp3]`, `[video cat.mp4]`, `[location The gate]` | Other messages |
 | `[ask name What's your name?]` | A typed answer, shown later with `$name` in Twine, `{name}` in ink (there, declare it first: `VAR name = ""`) |
 | `[[picture gate.png: This gate\|home]]`, in ink `* [picture gate.png: This gate] -> home` | A choice that is a picture |
-| `[day Day 2]` | A new day |
 | `[profile Alice alice.png: Keeps the garden.]` | Alice's picture and what her profile says, from then on (in the browser). Once Alice has written, the chat also says "Alice has updated their profile". A group can have a profile too |
 | `[checkpoint The gate]` | A place to go back to from an ending |
 
 - **Busy.** In a private chat, a `[wait …]` of 30 seconds or more shows
   `[Alice is busy]` by itself. Write `[Alice is busy]` only for a status
   with no wait, or, with a length (`[Alice is busy 25m]`), in a group.
-- **Days are checkpoints.** After an ending, the reader can go back to
-  each day but the first. Add a `[checkpoint …]` for another place, say
-  just before the last decision.
+- **Checkpoints.** After an ending, the reader can go back to each
+  `[checkpoint …]` they passed. Put one where a day begins, say, and
+  one just before the last decision.
 - **Reminders.** A question left open is followed by `[Alice is waiting
   for you]` after 1 hour and after 24. `reminders: 25m, 6h` in the
   settings gives other times, and `reminders: off` none.
@@ -224,9 +223,8 @@ dark background: 1a1118
 dark mine: 8d4a7e
 ```
 
-`mode: time` makes the story light by day and dark by night, by its own
-clock (`[time 23:40]`); `mode: dark` keeps it dark. With `lock skin: on`
-the reader can't change the skin, and an app made of the story holds no
+`mode: dark` keeps the story dark, and `mode: light` light. With
+`lock skin: on` the reader can't change the skin, and an app made of the story holds no
 other.
 
 For a story that shouldn't look like a messenger at all, there are `layout: log`

@@ -78,7 +78,6 @@ func TestOwnFaults(t *testing.T) {
 		{":: Start\n[chat Alice]\nAlice: (if: you like) Hi.\n[else if]\n", "line 3: (if:) is of Harlowe"},
 		{":: Start\n[chat Alice]\n[esle]\nAlice: Hi.\n", "Did you mean [else]?"},
 		{":: Start\n[chat Alice]\nAlice: The gate is open.\n[delay 47m]\n", "Did you mean [wait …]?"},
-		{":: Start\n[chat Alice]\nAlice: Hi.\n[later 5m]\n", "Did you mean [skip …]?"},
 		{":: Start\n[chat Alice]\nAlice: Hi.\n[image gate.png]\n", "Did you mean [picture …]?"},
 		{":: Start\n[chat Alice]\nAlice: Hi.\n[if]\n", "not written like [if key]"},
 		{":: Start\n[chat Alice]\nAlice: Hi.\n[end]\n", "[end if]"},

@@ -404,7 +404,6 @@ body.scn #chat, body.scn #live { display: block; }
 /* the chat list: the title and the buttons, the search, the filters, and the part that scrolls, with the faces and the rows */
 #cs #csList {position:relative}
 #cs .ktop {padding:max(14px,env(safe-area-inset-top)) 104px 12px 18px;flex:none}
-#cs .ktop p {color:var(--mut);font-size:15px;margin-top:4px}
 #cs h1 .kall, #cs #csHome, #cs .kbar button>span, #cs #csTabs, #cs #csFaces, #cs .khd, #cs .kst {display:none}
 #cs .kbar {position:absolute;z-index:1;top:max(8px,env(safe-area-inset-top));right:8px;display:flex;flex:none}
 #cs #csHome .kbad {position:absolute;left:calc(50% + 6px);top:1px;min-width:19px;height:19px;padding:0 5px;font-size:11.5px;font-style:normal}
@@ -465,17 +464,17 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .km+.km {border-top-left-radius:var(--rs)}
 #cs .me .km {background:var(--out);color:var(--outx);border-radius:var(--r) var(--r) var(--rs) var(--r)}
 #cs .me .km+.km {border-top-left-radius:var(--r);border-top-right-radius:var(--rs)}
+#cs .km em {color:var(--who);display:block;font-style:normal;font-weight:700;font-size:14px}
 #cs .km time {font-size:13px;opacity:.85;margin-left:9px;float:right;position:relative;top:4px;line-height:20px}
 #cs .me .km time, #cs .me .km.pic .kcap time {opacity:.95}
-#cs .km em {color:var(--who);display:block;font-style:normal;font-weight:700;font-size:14px}
 #cs .knew {animation:kpop .22s ease-out}
 #cs .km.pic {padding:4px;width:min(272px,66vw);position:relative}
 #cs .km.pic img, #cs .km.pic video {display:block;width:100%;max-height:340px;object-fit:cover;border-radius:max(0px,calc(var(--r) - 3px))}
-#cs .km.pic time {position:absolute;right:12px;top:auto;bottom:9px;color:#fff;opacity:1;text-shadow:0 1px 3px #000}
 #cs .km.pic em {padding:4px 9px 3px}
+#cs .km.pic time {position:absolute;right:12px;top:auto;bottom:9px;color:#fff;opacity:1;text-shadow:0 1px 3px #000}
 #cs .km.pic .kcap {display:block;padding:6px 9px 4px}
-#cs .km.pic .kcap time {position:relative;right:auto;bottom:auto;top:4px;color:inherit;opacity:.85;text-shadow:none}
 #cs .km.pic .kpl {position:absolute;left:calc(50% - 26px);top:calc(50% - 26px);width:52px;height:52px}
+#cs .km.pic .kcap time {position:relative;right:auto;bottom:auto;top:4px;color:inherit;opacity:.85;text-shadow:none}
 #cs .kpl {border-radius:var(--rkey);background:var(--key);color:var(--keyink);display:grid;place-items:center}
 #cs .km.vm {display:flex;align-items:center;gap:10px}
 #cs .vm .kpl {width:44px;height:44px;margin:-3px 0 -4px -7px}
@@ -486,14 +485,13 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .km.loc {display:flex;gap:10px;align-items:center;min-width:180px}
 #cs .km.loc .kpin {width:44px;height:44px;border-radius:var(--rkey);background:var(--key);color:var(--keyink);display:grid;place-items:center;flex:none;margin-left:-4px}
 #cs .km.loc span span {flex:1;line-height:1.25}
-#cs .km.loc time {margin-top:auto;top:0}
 #cs .km em.kow {display:none}
+#cs .km.loc time {margin-top:auto;top:0}
 #cs .km.big, #cs .me .km.big {background:none;color:inherit;font-size:42px;line-height:1.12;padding:2px 0 0}
-#cs .km.big time {margin-top:20px}
 #cs .km.typ {padding:15px}
+#cs .km.big time {margin-top:20px}
 #cs .ksys {text-align:center;color:var(--mut);font-size:14px;display:flex;gap:8px;align-items:center;padding:2px 10px}
-#cs .ksys.day {font-weight:650}
-#cs .kat, #cs .ksent {display:none;text-align:center;color:var(--mut);font-size:13px;padding:4px 10px 0}
+#cs .ksent {display:none;text-align:center;color:var(--mut);font-size:13px;padding:4px 10px 0}
 #cs .ksent {text-align:end;font-size:12px;padding:0 8px}
 #cs .kint {display:none;flex-direction:column;align-items:center;text-align:center;gap:9px;padding:22px 14px 14px;overflow-wrap:anywhere}
 #cs .kint b {font:700 21px/1.2 var(--khead)}
@@ -576,10 +574,10 @@ body.scn #chat, body.scn #live { display: block; }
 #cs:is(.whazzup,.bookface,.wegossip) .ktop {padding-right:18px}
 #cs:is(.whazzup,.bookface,.umessage,.instasham,.xitter) #csQ {display:block}
 #cs:is(.whazzup,.bookface,.umessage,.instasham,.xitter) #csFind {display:none}
-#cs:is(.umessage,.bookface,.instasham,.wegossip) .kat {display:block}
-#cs:is(.umessage,.bookface,.instasham,.wegossip) .km time {display:none}
 #cs:is(.umessage,.wegossip,.telegrim) .krow {align-items:stretch}
 #cs:is(.umessage,.wegossip,.telegrim) .krow>:is(.kface,.kduo) {margin-block:auto}
+#cs:is(.umessage,.bookface,.instasham,.wegossip) .kat {display:block}
+#cs:is(.umessage,.bookface,.instasham,.wegossip) .km time {display:none}
 #cs:is(.umessage,.wegossip,.telegrim) .krow>.kin {display:grid;align-content:center}
 /* Default: a card for each chat, with two lines of what was said; the answers on a sheet, each with its letter */
 #cs.default #csTabs:not(:empty) {display:flex;padding:0 14px 10px}
@@ -682,14 +680,14 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.whazzup .kg.me .km:first-child:not(.big) {border-top-left-radius:9px;border-top-right-radius:0}
 #cs.whazzup .kg .km:first-child:not(.big)::before {content:"";position:absolute;top:0;left:-8px;width:9px;height:12px;background:var(--in);clip-path:polygon(0 0,100% 0,100% 100%)}
 #cs.whazzup .kg.me .km:first-child:not(.big)::before {left:auto;right:-8px;background:var(--out);transform:scaleX(-1)}
-#cs.whazzup .km time {font-size:12px;top:6px}
 #cs.whazzup .km.pic, #cs.whazzup .me .km.pic {padding:4px}
-#cs.whazzup .km.pic>time {top:auto}
 #cs.whazzup .km.pic img, #cs.whazzup .km.pic video {border-radius:6px}
+#cs.whazzup .km time {font-size:12px;top:6px}
 #cs.whazzup .km.big {box-shadow:none}
-#cs.whazzup .me .km time::after {content:"";display:inline-block;width:9px;height:4.500px;border:solid;border-width:0 0 1.700px 1.700px;transform:rotate(-45deg);margin:0 1px 4px 6px}
+#cs.whazzup .km.pic>time {top:auto}
 #cs.whazzup .ksys {justify-content:center}
 #cs.whazzup .ksys>span {background:var(--card);border-radius:9px;padding:4px 11px;font-size:13px;box-shadow:0 1px 1px #0000001c}
+#cs.whazzup .me .km time::after {content:"";display:inline-block;width:9px;height:4.500px;border:solid;border-width:0 0 1.700px 1.700px;transform:rotate(-45deg);margin:0 1px 4px 6px}
 #cs.whazzup #csTray {background:none;padding:4px 10px max(10px,env(safe-area-inset-bottom))}
 #cs.whazzup #csTray>div {gap:0}
 #cs.whazzup .kq {font:500 15px/1.35 var(--ktext);background:var(--card);border-radius:12px 12px 0 0;padding:11px 14px}
@@ -743,9 +741,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs:is(.bookface,.instasham,.xitter) :is(.kg,.kg.me) .km.pic {padding:0;background:none;color:inherit}
 #cs:is(.bookface,.instasham,.xitter) :is(.km.pic img,.km.pic video) {border-radius:18px}
 #cs.bookface .km em {font-size:12.5px}
-#cs.bookface .kat {font-size:12px;font-weight:600;text-transform:uppercase}
 #cs.bookface .ksys {justify-content:center;font-size:13px}
 #cs.bookface #csTray {padding-top:8px;background:none}
+#cs.bookface .kat {font-size:12px;font-weight:600;text-transform:uppercase}
 #cs.bookface #csTray>div {flex-direction:row;flex-wrap:wrap;justify-content:center}
 #cs.bookface #csTray>div>:not(.kopt) {width:100%}
 #cs.bookface .kq {font:400 13px/1.3 var(--ktext);color:var(--mut);text-align:center}
@@ -801,7 +799,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs:is(.wegossip,.crapchat) h1 {justify-content:center}
 #cs.wegossip h1 {font-size:17.5px;font-weight:600;letter-spacing:0}
 #cs.wegossip h1 .kall {display:inline}
-#cs.wegossip .ktop p {font-size:12.5px;margin-top:1px}
 #cs.wegossip #csQ {width:100%;margin:0;height:50px;border-radius:0;border:solid var(--bg);border-width:0 10px 8px;background:var(--opt);text-align:center}
 #cs.wegossip .kbar {background:var(--bg)}
 #cs.wegossip .krow {padding:0 0 0 14px;min-height:72px;gap:12px}
@@ -850,7 +847,6 @@ body.scn #chat, body.scn #live { display: block; }
 @media (prefers-color-scheme:dark) {#cs.crapchat {--me:#dd92e0;--them:#55c6d6}}
 #cs.crapchat .ktop {background:var(--key);color:var(--keyink);text-align:center;padding:max(15px,env(safe-area-inset-top)) 60px 13px;min-height:60px}
 #cs.crapchat h1 {font-size:22px}
-#cs.crapchat .ktop p {color:inherit;margin:0}
 #cs.crapchat .kbar {left:8px;justify-content:space-between;pointer-events:none}
 #cs.crapchat .kbar .kib {background:#0000001a;border-radius:50%;color:var(--keyink);pointer-events:auto}
 #cs.crapchat #csQ {border-radius:23px;background:var(--opt);margin-top:10px}
@@ -875,15 +871,15 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.crapchat .km:has(em) {border-image:linear-gradient(#0000 25px,var(--l) 25px) 1}
 #cs.crapchat .km em {display:block;font-size:12.5px;line-height:20px;letter-spacing:.03em;text-transform:uppercase;color:var(--l);margin:0 0 3px -13px}
 #cs.crapchat .km:not(.pic) {position:relative;padding-right:64px}
-#cs.crapchat .km:not(.pic)>time {position:absolute;float:none;margin:0;right:8px;top:auto;bottom:3px;font-size:12px}
-#cs.crapchat .km.pic time {font-size:12px}
 #cs.crapchat .km.pic {width:min(280px,70vw)}
 #cs.crapchat .km.pic img, #cs.crapchat .km.pic video {border-radius:10px}
-#cs.crapchat .km.pic>time {right:18px;top:auto;bottom:11px}
 #cs:is(.crapchat,.telegrim) .km.knew {animation:kside .2s ease-out}
 #cs.crapchat .ksys {justify-content:center;font-size:12.5px;font-weight:650;text-transform:uppercase;letter-spacing:.03em}
+#cs.crapchat .km:not(.pic)>time {position:absolute;float:none;margin:0;right:8px;top:auto;bottom:3px;font-size:12px}
+#cs.crapchat .km.pic time {font-size:12px}
 #cs.crapchat #csTray {border-top:1px solid var(--line)}
 #cs.crapchat .kq {font-size:16px;padding:0 0 1px}
+#cs.crapchat .km.pic>time {right:18px;top:auto;bottom:11px}
 #cs.crapchat .kopt:not(.kpk) {background:none;justify-content:flex-start;text-align:start;border-left:4px solid var(--me);border-radius:2px;padding:4px 12px;min-height:44px}
 #cs.crapchat .kopt:not(.kpk):active {background:var(--key)}
 #cs.crapchat .kown input {border:0;background:var(--opt)}
@@ -897,7 +893,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.telegrim :is(.ktop,#csTabs,#csChat>header) {background:var(--key);color:var(--keyink)}
 #cs.telegrim .ktop {padding:max(16px,env(safe-area-inset-top)) 60px 12px 62px;min-height:58px}
 #cs.telegrim h1 {font-size:20px;font-weight:650;letter-spacing:0}
-#cs.telegrim .ktop p {color:inherit;font-size:13px;margin:0}
 #cs.telegrim .kbar {left:8px;flex-direction:row-reverse;justify-content:space-between;color:var(--keyink);pointer-events:none}
 #cs.telegrim .kbar .kib {pointer-events:auto}
 #cs.telegrim :is(.kbar,#csChat>header) .kib:hover {background:#ffffff26}
@@ -921,14 +916,14 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.telegrim .kg.me .km:last-child:not(.pic,.big) {border-bottom-left-radius:15px;border-bottom-right-radius:0}
 #cs.telegrim .kg .km:last-child:not(.pic,.big)::before {content:"";position:absolute;bottom:0;left:-6px;width:7px;height:12px;background:var(--in);clip-path:path("M7 0C7 7 5 10 0 12H7Z")}
 #cs.telegrim .kg.me .km:last-child:not(.pic,.big)::before {left:auto;right:-6px;background:var(--out);transform:scaleX(-1)}
-#cs.telegrim .km time {font-size:12px;top:5px}
 #cs.telegrim .km.pic, #cs.telegrim .me .km.pic {padding:3px}
-#cs.telegrim .km.pic>time {top:auto}
 #cs.telegrim .km.pic img, #cs.telegrim .km.pic video {border-radius:12px}
 #cs.telegrim .ksys {justify-content:center}
 #cs.telegrim .ksys>span {background:#2a2c4cc0;color:#fff;border-radius:13px;padding:4px 11px;font-size:13px}
 #cs.telegrim .ksys .kring {color:var(--ink)}
+#cs.telegrim .km time {font-size:12px;top:5px}
 #cs.telegrim #csTray {background:none;padding:4px 8px max(8px,env(safe-area-inset-bottom))}
+#cs.telegrim .km.pic>time {top:auto}
 #cs.telegrim #csTray>div {flex-direction:row;flex-wrap:wrap;gap:5px}
 #cs.telegrim #csTray>div>* {flex:1 0 100%}
 #cs.telegrim .kq {font:600 14px/1.3 var(--ktext);text-align:center}
@@ -952,7 +947,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.xitter {font-weight:440;line-height:1.33}
 #cs.xitter .ktop {padding-block:max(15px,env(safe-area-inset-top)) 12px}
 #cs.xitter h1 {font-size:21px;font-weight:800}
-#cs.xitter .ktop p {font-size:13.5px;margin-top:1px}
 #cs.xitter #csQ {height:44px;border-radius:22px;background:none;border:1px solid var(--line);text-align:center}
 #cs.xitter .kscr {border-top:1px solid var(--line)}
 #cs.xitter .krow {align-items:flex-start;padding:12px 16px;gap:11px;min-height:0}
@@ -980,15 +974,15 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.xitter .km, #cs.xitter .me .km {border-radius:22px;padding:10px 15px 11px;position:relative}
 #cs.xitter .km:last-child {border-bottom-left-radius:4px}
 #cs.xitter .me .km:last-child {border-bottom-left-radius:22px;border-bottom-right-radius:4px}
-#cs.xitter .km time {display:none}
-#cs.xitter .km:last-child time {display:block;position:absolute;float:none;margin:0;left:4px;right:auto;top:calc(100% + 1px);bottom:auto;white-space:nowrap;font-size:12.5px;font-weight:440;color:var(--mut);opacity:1;text-shadow:none}
-#cs.xitter .me .km:last-child time {left:auto;right:4px}
 #cs.xitter .km em {font-size:13px}
 #cs.xitter .ksys {justify-content:center;font-size:13px}
 #cs.xitter .km.knew {animation:kfade .25s}
 #cs.xitter #csTray {border-top:1px solid var(--line)}
 #cs.xitter .kq {font:750 16px/1.3 var(--ktext);padding:0 2px 2px}
 #cs.xitter .kopt:not(.kpk) {background:none;border:1.5px solid var(--live);color:var(--live);border-radius:8px;min-height:44px;font-weight:650}
+#cs.xitter .km time {display:none}
+#cs.xitter .km:last-child time {display:block;position:absolute;float:none;margin:0;left:4px;right:auto;top:calc(100% + 1px);bottom:auto;white-space:nowrap;font-size:12.5px;font-weight:440;color:var(--mut);opacity:1;text-shadow:none}
+#cs.xitter .me .km:last-child time {left:auto;right:4px}
 #cs.xitter .kopt:not(.kpk):active {background:var(--key);color:var(--keyink)}
 #cs.xitter .kown {background:var(--opt);border-radius:14px;gap:0}
 #cs.xitter .kown input {border:0;background:none;border-radius:14px}
@@ -1020,7 +1014,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.bubblegum .km:not(.big) {border:1.5px solid var(--line);box-shadow:var(--lift)}
 #cs.bubblegum .me .km:not(.big) {border-color:#f27fb4;background:linear-gradient(#ffd3e7,#ffb3d5 46%,var(--out) 54%,#ffaed3);box-shadow:var(--shine),var(--lift)}
 #cs.bubblegum .km.typ {color:var(--live)}
-#cs.bubblegum .ksys.day {justify-content:center}
 #cs.bubblegum #csTray {border-radius:30px 30px 0 0;padding-top:14px;border-top:1.5px solid var(--line);box-shadow:0 -6px 18px #b0306c14}
 #cs.bubblegum .kopt:not(.kpk) {min-height:48px;border-radius:24px;border:1.5px solid #f59cc4;background:linear-gradient(#fff,#ffe3ef 46%,#ffd0e4 54%,#ffe0ee);box-shadow:var(--shine),0 2px 0 #f0a3c6}
 #cs.bubblegum .kopt:not(.kpk):hover {border-color:var(--key)}
@@ -1046,7 +1039,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.paper .ktop {padding:max(26px,calc(env(safe-area-inset-top) + 12px)) 100px 22px 24px}
 #cs.paper h1 {font-size:32px;line-height:1.100}
 #cs.paper h1 .kdoo {display:none}
-#cs.paper .ktop p {font-size:14px;margin-top:8px}
 #cs.paper .kbar {top:max(18px,calc(env(safe-area-inset-top) + 4px));right:12px}
 #cs.paper svg.ki:not(.kring) {stroke-width:1.5}
 #cs.paper #csQ {width:calc(100% - 48px);margin:0 24px 14px;padding:0;border-radius:0;border-bottom:1px solid var(--ink);background:none}
@@ -1081,18 +1073,18 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.paper .kg>div {gap:12px;max-width:min(88%,440px)}
 #cs.paper .km:not(.big) {padding:0;border-radius:0;background:none}
 #cs.paper .me .km:not(.big,.pic) {padding:9px 14px 10px;border:1px solid var(--ink);border-radius:16px 2px 16px 16px}
-#cs.paper .km time {font-size:12px;color:var(--mut);opacity:1;font-variant-numeric:tabular-nums}
 #cs.paper .km.pic img, #cs.paper .km.pic video {border-radius:0}
 #cs.paper .km.pic .kcap {padding:9px 0 0}
-#cs.paper .km.pic>time {color:#fff}
 #cs.paper .km em {color:var(--mut);font-size:13px;font-weight:450}
 #cs.paper .km.typ {padding:8px 0;color:var(--mut)}
 #cs.paper .kdots i {width:5px;height:5px}
 #cs.paper .ksys {font-size:13px;padding:0}
 #cs.paper #csDown {border-radius:14px 2px 14px 14px;background:var(--ink);color:var(--bg);box-shadow:none;right:24px}
 #cs.paper #csTray {background:var(--bg);padding:0 24px max(18px,env(safe-area-inset-bottom))}
+#cs.paper .km time {font-size:12px;color:var(--mut);opacity:1;font-variant-numeric:tabular-nums}
 #cs.paper #csTray>div {gap:0}
 #cs.paper .kq {font-size:20px;line-height:1.25;padding:16px 0 12px;border-top:1px solid var(--ink)}
+#cs.paper .km.pic>time {color:#fff}
 #cs.paper .kopt:not(.kpk) {justify-content:flex-start;text-align:start;min-height:48px;padding:9px 0;border-radius:0;background:none;border-top:1px solid var(--line);font-weight:480}
 #cs.paper .kopt:not(.kpk):hover {box-shadow:none;border-color:var(--ink);background:none}
 #cs.paper .kopt:not(.kpk):active {color:var(--mut);background:none}
@@ -1127,7 +1119,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.wildflower .km {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gilt) 55%,var(--in))}
 #cs.wildflower .me .km, #cs.wildflower .km.big {box-shadow:none}
 #cs.wildflower .ksys {justify-content:center;font-style:italic}
-#cs.wildflower .ksys.day {font-style:normal}
 #cs.wildflower #csTray {padding-top:26px;background:linear-gradient(var(--card),var(--card)) 0 13px/100% 100% no-repeat;position:relative}
 #cs.wildflower #csTray::before {content:"";position:absolute;inset:0 0 auto;height:26px;background:var(--sprig),linear-gradient(var(--gilt),var(--gilt)) 0 13px/calc(50% - 82px) 1px no-repeat,linear-gradient(var(--gilt),var(--gilt)) 100% 13px/calc(50% - 82px) 1px no-repeat}
 #cs.wildflower .kq {text-align:center;padding-top:4px}
@@ -1182,7 +1173,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.nightgarden .kprof h2 {padding-bottom:32px;background:var(--moth);background-position:50% 100%}
 #cs.neon :is(#csList,#csChat) {background:radial-gradient(circle,#ff9d7a 2px,#0000 2.5px) 6px 10px/54px 54px,radial-gradient(circle,#a68be0 2px,#0000 2.5px) 33px 37px/54px 54px,var(--bg)}
 #cs.neon h1 {font-size:31px;font-weight:800;font-style:italic;letter-spacing:-.03em;line-height:1.05;text-shadow:2px 2px 0 #ffb59a}
-#cs.neon .ktop p {display:inline-block;margin-top:9px;padding:1px 10px;border-radius:4px;background:var(--ink);color:var(--card);font-weight:650;font-size:13.5px;transform:skewX(-10deg)}
 #cs.neon .kbar {gap:4px}
 #cs.neon .kcard {display:grid;gap:11px;padding:4px 16px 8px 13px}
 #cs.neon .krow {background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:9px 12px 9px 9px;box-shadow:4px 4px 0 var(--k,#7fd6bd)}
@@ -1227,7 +1217,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.neon :is(.ksys,.knote,.kfoot button) {background:none}
 #cs.neon :is(#csList,#csChat) {background:linear-gradient(#0000 62%,#7a1f8f3d),repeating-linear-gradient(90deg,#8a4dff1c 0 1px,#0000 1px 34px),repeating-linear-gradient(#8a4dff1c 0 1px,#0000 1px 34px),var(--bg)}
 #cs.neon h1 {color:#fff;text-shadow:0 0 14px #ff3fb4,0 2px 0 #c01883}
-#cs.neon .ktop p {background:none;color:var(--key);padding:0;letter-spacing:.02em;transform:none;margin-top:6px}
 #cs.neon .krow {--k:#38d9f2;border:1.5px solid var(--k);box-shadow:inset 0 0 16px #38d9f224,0 0 10px #38d9f22e}
 #cs.neon .krow:nth-child(3n+2) {--k:#ff5cc0;box-shadow:inset 0 0 16px #ff5cc026,0 0 10px #ff5cc030}
 #cs.neon .krow:nth-child(3n) {--k:#a07bff;box-shadow:inset 0 0 16px #a07bff2b,0 0 10px #a07bff33}
@@ -1310,7 +1299,6 @@ body.scn #chat, body.scn #live { display: block; }
 @media(prefers-color-scheme:dark){#cs.riot {--sh:#000;--dots:#f3f0e617}}
 #cs.riot #csList, #cs.riot #csLog {background:linear-gradient(200deg,transparent,var(--bg) 46%) 0 0/100% 100%,radial-gradient(circle,var(--dots) 34%,transparent 38%) 0 0/8px 8px}
 #cs.riot .ktop {padding:max(20px,env(safe-area-inset-top)) 104px 16px 18px}
-#cs.riot .ktop p {margin-top:9px;font-weight:600}
 #cs.riot h1, #cs.riot #csWho b {display:inline;font:900 29px/1.46 var(--cut);letter-spacing:.13em;text-transform:uppercase;padding:3px 0 4px;-webkit-text-fill-color:transparent;-webkit-box-decoration-break:clone;box-decoration-break:clone;background:linear-gradient(90deg,#fff 14.28%,#141312 0 71.42%,#fff 0 85.71%,#141312 0) 0 0/calc(7ch + .91em) 100%,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 20' preserveAspectRatio='none'%3E%3Cpath fill='%23141312' d='M0 1L10 0 10 19 0 20zM50 0L60 1.500 60 20 50 19z'/%3E%3Cpath fill='%23fffef9' d='M10 2L20 0 20 19 10 20zM30 0L40 1 40 19 30 18zM60 0L70 2 70 19 60 20z'/%3E%3Cpath fill='%23ff5a2b' d='M20 1L30 0 30 20 20 18z'/%3E%3Cpath fill='%23d6ee2b' d='M40 2L50 0 50 20 40 19z'/%3E%3C/svg%3E") 0 0/calc(7ch + .91em) 100%;-webkit-background-clip:text,border-box;background-clip:text,border-box}
 #cs.riot h1 svg.kdoo {float:left;margin:4px 10px 0 0}
 #cs.riot #csBan {border-radius:0;clip-path:var(--torn);padding:14px 18px 15px 14px}
@@ -1340,7 +1328,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.riot .me .km:not(.big)::before {background:var(--key)}
 #cs.riot .km.pic {padding:8px 8px 7px}
 #cs.riot .km.pic img, #cs.riot .kshots img, #cs.riot .kpk img {filter:contrast(1.08) saturate(.8);border-radius:0}
-#cs.riot .ksys.day span, #cs.riot .kq {background:#d6ee2b;color:#141312;padding:3px 9px;transform:rotate(-1deg);font-weight:750}
+#cs.riot .kq {background:#d6ee2b;color:#141312;padding:3px 9px;transform:rotate(-1deg);font-weight:750}
 #cs.riot .ksys {justify-content:center}
 #cs.riot .kq {margin:0 auto 4px 0}
 #cs.riot #csTray {position:relative;padding:20px 14px max(14px,env(safe-area-inset-bottom));background:linear-gradient(var(--key) 0 0) 0 0/100% 11px no-repeat,var(--card);clip-path:polygon(0 5px,7% 1px,15% 6px,27% 2px,38% 7px,49% 1px,60% 5px,72% 0,83% 6px,92% 2px,100% 7px,100% 100%,0 100%)}
@@ -1366,7 +1354,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.brick .ktop {padding:12px 104px 12px 18px}
 #cs.brick .kbar {top:calc(max(10px,env(safe-area-inset-top)) + 20px)}
 #cs.brick h1 {font-size:24px;line-height:1.16}
-#cs.brick .ktop p, #cs.brick .krow time, #cs.brick .kp {font-size:13.5px}
+#cs.brick .krow time, #cs.brick .kp {font-size:13.5px}
 #cs.brick .kib {border-radius:0}
 #cs.brick .kib:hover {background:var(--ink);color:var(--bg)}
 #cs.brick :is(#csQ,.kown input) {border:0;border-radius:0;box-shadow:var(--pix);background:var(--opt)}
@@ -1392,11 +1380,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.brick .kg .km:not(.big) {border-radius:0;box-shadow:var(--pix)}
 #cs.brick .me .km:not(.big) {--pix:0 -2px var(--out),0 2px var(--out),-2px 0 var(--out),2px 0 var(--out)}
 #cs.brick .km em {color:inherit;text-decoration:underline}
-#cs.brick .km time {font-size:12px;opacity:1}
 #cs.brick :is(.km.pic img,.km.pic video,.kpk img,.kshots img) {border-radius:0;filter:var(--ph);-webkit-mask:conic-gradient(from 90deg at 1px 1px,#000 90deg,#0009 0) 0 0/3px 3px;mask:conic-gradient(from 90deg at 1px 1px,#000 90deg,#0009 0) 0 0/3px 3px}
 #cs.brick .kdots i {border-radius:0}
 #cs.brick .ksys {justify-content:center;text-align:center;font-size:13px}
-#cs.brick .ksys.day span {background:var(--ink);color:var(--bg);padding:1px 10px}
 #cs.brick #csTray {border-top:2px solid var(--ink);padding:0 16px max(14px,env(safe-area-inset-bottom));background:var(--card)}
 #cs.brick #csTray>div {gap:11px;counter-reset:brick}
 #cs.brick #csTray>div>:is(.kopt,.kpicks):first-child {margin-top:14px}
@@ -1406,6 +1392,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.brick .kopt:not(.kpk)::before {content:counter(brick);width:30px;margin:-2px 0;display:grid;place-items:center;flex:none;background:var(--ink);color:var(--bg);font-weight:700}
 #cs.brick .kopt:is(:hover,:active) {background:var(--ink);color:var(--bg)}
 #cs.brick .kopt:not(.kpk):is(:hover,:active)::before {background:var(--bg);color:var(--ink)}
+#cs.brick .km time {font-size:12px;opacity:1}
 #cs.brick :is(.kopt.kpk,.kact button,.kint button,.kbio,#csDown,#csBan,.kwait) {border-radius:0;box-shadow:var(--pix)}
 #cs.brick .kact {gap:12px;padding:2px}
 #cs.brick .kown {gap:12px}
@@ -1420,7 +1407,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.orbit {--hair:color-mix(in srgb,var(--live) 38%,var(--line));--tick:repeating-linear-gradient(90deg,var(--hair) 0 1px,#0000 1px 8px);background:radial-gradient(130% 60% at 100% 0,color-mix(in srgb,var(--live) 13%,var(--bg)),var(--bg) 70%)}
 #cs.orbit h1 {font-weight:350;font-size:27px;letter-spacing:-.025em}
 #cs.orbit #csWho b, #cs.orbit .kq, #cs.orbit dialog h2, #cs.orbit .khd {font-weight:560;letter-spacing:-.01em}
-#cs.orbit .ktop p {font-size:14px}
 #cs.orbit .ktop::after {content:"";display:block;height:7px;margin:14px -86px 0 0;background:var(--tick) 0 100%/100% 4px no-repeat,linear-gradient(90deg,var(--key) 0 34px,#0000 0) 0 0/100% 2px no-repeat}
 #cs.orbit #csQ {border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
 #cs.orbit .krow {padding:11px 18px;min-height:82px;gap:16px}
@@ -1439,7 +1425,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.orbit #csWho u.off {box-shadow:none}
 #cs.orbit .km:not(.big) {box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 color-mix(in srgb,var(--live) 34%,var(--line))}
 #cs.orbit .me .km:not(.big) {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--live) 32%,var(--out));background:linear-gradient(160deg,color-mix(in srgb,var(--live) 9%,var(--out)),var(--out) 60%)}
-#cs.orbit .ksys.day::before, #cs.orbit .ksys.day::after {content:"";flex:1;height:5px;background:var(--tick)}
 #cs.orbit #csTray {background:var(--card);box-shadow:inset 0 1px var(--line),inset 0 -40px 50px -40px color-mix(in srgb,var(--live) 22%,#0000);padding-top:14px}
 #cs.orbit .kopt:not(.kpk) {justify-content:flex-start;text-align:start;gap:13px;border-radius:12px;min-height:48px;font-weight:530;padding:8px 14px;box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--hair)}
 #cs.orbit .kopt:not(.kpk)::before {content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--key);border:4px solid var(--opt);box-shadow:0 0 0 1.5px var(--live)}
@@ -1473,7 +1458,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.walnut #csWho u {border-radius:50%}
 #cs.walnut .km:not(.big) {box-shadow:0 1px 2px #2a14052e,inset 0 0 0 1px color-mix(in srgb,var(--line) 70%,#0000)}
 #cs.walnut .me .km:not(.big) {box-shadow:0 1px 2px #2a140540,inset 0 1px 0 #ffd9a03d}
-#cs.walnut .ksys.day::before, #cs.walnut .ksys.day::after {content:"";flex:1;height:2px;background:var(--line)}
 #cs.walnut #csTray {background:linear-gradient(var(--card),color-mix(in srgb,var(--opt) 45%,var(--card)));box-shadow:inset 0 1px var(--line);padding-top:13px}
 #cs.walnut #csTray>div {gap:10px}
 #cs.walnut .kq {font-size:18px}
@@ -1608,7 +1592,7 @@ STORY-ONLY] -->
 <!-- a chat story's screens (see "chat stories: the look") and the settings panel -->
 <div id="csBox"><div id="cs" hidden>
   <nav id="csList" aria-label="Chats">
-    <div class="ktop"><h1 id="csTitle"></h1><p id="csDay"></p></div>
+    <div class="ktop"><h1 id="csTitle"></h1></div>
     <div class="kbar" id="csBar"><button id="csHome" aria-current="page"></button><button class="kib" id="csFind" aria-expanded="false"></button><button class="kib" id="csGear"></button></div>
     <input id="csQ" type="search" placeholder="Search messages" aria-label="Search messages" autocomplete="off" class="koff">
     <div id="csTabs" role="group"></div>
@@ -4095,7 +4079,7 @@ function tweeRender(story, p, e) {
   // is never shown: the links taken before it are the passage's.
   const own = (t) => { r.lines.push(t); r.speakers.push(null); r.said.push(false); r.pace.push(1); given(t); };
   // a chat story's line, counted unless it is blank, and the variables set after it (TweePlay's rekept)
-  const given = (t, then) => { if (e.chat && t.trim()) { Object.assign(e.vars, e.chat.rekept[++e.chat.lines]); if (e.chat.then) e.chat.then[e.chat.lines] = then || Object.assign({}, e.vars); } };
+  const given = (t, then) => { if (e.chat && t.trim()) { e.chat.lines++; if (e.chat.then) e.chat.then[e.chat.lines] = then || Object.assign({}, e.vars); } };
   let ahead = null; // for e.chat.then: the variables before a <<set>> at the end of a line, and the line's text so far
   const flush = () => {
     let who = null;
@@ -4592,6 +4576,7 @@ function newTweeEngine(story, opts) {
     st = fresh(); st.speed = speed; st.seed = seed; st.rng.r = seed;
     const init = story.passages.get('StoryInit');
     if (init) tweeRender(story, init, env());
+    if (story.hold) Object.assign(st.vars, story.hold); // (the editor's preview: what outlasts a restart)
     advance(story.start, times && times[0] ? Math.min(times[0].availableTime, Date.now()) : Date.now(), picks, times);
   }
   const replay = (picks, times) => begin(picks.slice(), times);
@@ -20836,7 +20821,6 @@ const CHATWORDS = (() => {
     updated: ["{name} has updated their profile", "{name} hat das Profil aktualisiert", "{name} a mis à jour son profil", "{name} actualizó su perfil", "{name} ha aggiornato il profilo", "{name} atualizou o perfil", "{name} heeft het profiel bijgewerkt", "{name} aktualizuje profil", "{name} har uppdaterat sin profil", "{name} profilini güncelledi", "{name} обновляет профиль", "{name} оновлює профіль", "{name}がプロフィールを更新しました", "{name} 님이 프로필을 업데이트했어요", "{name}更新了个人资料"],
     waiting: ["{name} is waiting for you", "{name} wartet auf dich", "{name} attend ta réponse", "{name} espera tu respuesta", "{name} aspetta la tua risposta", "{name} aguarda uma resposta", "{name} wacht op je antwoord", "{name} czeka na odpowiedź", "{name} väntar på ditt svar", "{name} yanıtını bekliyor", "{name} ждёт ответа", "{name} чекає на відповідь", "{name}が返事を待っています", "{name} 님이 답장을 기다리고 있어요", "{name}在等你"],
     // waits
-    backAt: ["Back around {time}", "Gegen {time} wieder da", "De retour vers {time}", "Regreso previsto: {time}", "Rientro previsto: {time}", "Volta prevista: {time}", "Rond {time} terug", "Wraca około {time}", "Tillbaka vid {time}", "Dönüş: {time} civarı", "Вернётся около {time}", "Повернеться близько {time}", "{time}ごろ戻ります", "{time}쯤 돌아와요", "大约{time}回来"],
     left: ["About {time} left", "Noch etwa {time}", "Encore environ {time}", "Quedan cerca de {time}", "Mancano circa {time}", "Faltam cerca de {time}", "Nog ongeveer {time}", "Jeszcze jakieś {time}", "Ungefär {time} kvar", "Yaklaşık {time} kaldı", "Осталось примерно {time}", "Залишилося приблизно {time}", "あと約{time}", "약 {time} 남았어요", "还剩约{time}"],
     leftSoon: ["Less than a minute left", "Noch unter 1 Minute", "Encore moins d’une minute", "Falta menos de un minuto", "Manca meno di un minuto", "Falta menos de um minuto", "Nog geen minuut", "Jeszcze niecała minuta", "Mindre än en minut kvar", "Bir dakikadan az kaldı", "Осталось меньше минуты", "Залишилося менше хвилини", "まもなく戻ります", "곧 돌아와요", "马上就回来"],
     back: ["{name} is back ({time})", "{name} ist wieder da ({time})", "{name} est de retour ({time})", "{name} está de vuelta ({time})", "{name} è di nuovo qui ({time})", "{name} está de volta ({time})", "{name} is er weer ({time})", "{name} znów tu jest ({time})", "{name} är tillbaka ({time})", "{name} geri döndü ({time})", "{name} снова на связи ({time})", "{name} знову на зв’язку ({time})", "{name}が戻りました（{time}）", "{name} 님이 돌아왔어요 ({time})", "{name}回来了（{time}）"],
@@ -21032,7 +21016,7 @@ const CHATWORDS = (() => {
     own(en) { for (const k in ALL) if (ALL[k][0] === en.replace(/\x27/, "\u2019")) return ALL[k][L]; return en; },
     // a length of time in words, and a time of day
     long(ms) { const n = ms / 60000, h = n >= 90 ? Math.round(n / 6) / 10 : 0; return h ? unit(h, "hour") : n < 1 ? this.get("minute") : unit(Math.round(n), "minute"); },
-    unit, time: (h, m) => new Intl.DateTimeFormat(tag, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).format(Date.UTC(2000, 0, 1, h, m)),
+    unit,
     get english() { return L === 0; },
     get chinese() { return LANGS[L] === "zh"; },
   };
@@ -21048,7 +21032,7 @@ STORY-ONLY] */
    A story whose lines are messages, "Alice: text", and bracket lines, "[picture gate.png]" (docs/campfire/chat-format.md),
    the same from Twee and from ink. webchat_test.go plays both this and storyengine's own. */
 const CHATS = (() => {
-  const UNKNOWN = "\x01", MAX_SKIP = 5000, BUDGET = 10000, HOPS = 1000, MIN_BUSY = 30000, DAY = 86400;
+  const UNKNOWN = "\x01", MAX_SKIP = 5000, BUDGET = 10000, HOPS = 1000, MIN_BUSY = 30000;
   const LENGTH = /^(?:[0-9]+(?:\.[0-9]+)?[smhd])+$/, ASK_LINE = /^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$/, ASK_VAR = /^(\s*\[ask )\$/;
   const REMIND = [3600000, 24 * 3600000], MAX_REMIND = 10;
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -21120,7 +21104,7 @@ const CHATS = (() => {
     return e.k === "say" || e.k === "status" ? line : "";
   }
   const youLink = (text) => tweeLink(text + "|");
-  // A line, read, by who can speak and the chats there are: {k: a bracket line's word, or say, joined, left, status, you; who, text, file, name, people, wait, waits, clock}.
+  // A line, read, by who can speak and the chats there are: {k: a bracket line's word, or say, joined, left, status, you; who, text, file, name, people, wait, waits}.
   function readLine(line, cast, chats = []) {
     line = line.trim();
     let who = "";
@@ -21139,9 +21123,8 @@ const CHATS = (() => {
     if (rest) switch (word) {
       case "chat": return { k: word, text: rest };
       case "group": return { k: word, text: title, people: colon ? after.split(",").map((n) => n.trim()).filter(Boolean) : null };
-      case "wait": case "skip": return { k: word, wait: span(rest) || 0 };
-      case "time": { const t = /^([01]?[0-9]|2[0-3]):([0-5][0-9])$/.exec(rest); if (t) return { k: word, clock: t[1] * 60 + +t[2] }; break; }
-      case "day": case "checkpoint": return { k: word, text: rest };
+      case "wait": return { k: word, wait: span(rest) || 0 };
+      case "checkpoint": return { k: word, text: rest };
       case "ask": { const a = /^\$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?$/.exec(rest); if (a) return { k: word, name: a[1], text: (a[2] || "").trim() }; break; }
       case "ending": return { k: word, name: title, text: after };
       case "music": {
@@ -21276,16 +21259,16 @@ const CHATS = (() => {
       return out;
     };
     const lines = written();
-    return { title: s.title, settings, sheet, lines, hasVar: () => true, open: (seed, kept) => new TweePlay({ s, marks, ends }, seed, kept),
+    return { title: s.title, settings, sheet, lines, hasVar: () => true, open: (seed, vars) => new TweePlay({ s, marks, ends }, seed, vars),
       digest: textPrint(s.start + "\0" + Array.from(s.passages.keys()).sort().filter((n) => n !== "StoryTitle" && n !== "StoryData").map((n) => n + "\0" + s.passages.get(n).body).join("\0\0")) };
   }
   class TweePlay {
-    constructor(c, seed, kept) {
-      Object.assign(this, { c, seed: seed >>> 0, vars: {}, visits: {}, prev: "", entered: 0, here: "", answers: [], line: 0, rekept: {}, at: null }); // rekept: the variables set after a line of the passage, by its number from 1
+    constructor(c, seed, vars) {
+      Object.assign(this, { c, seed: seed >>> 0, vars: {}, visits: {}, prev: "", entered: 0, here: "", answers: [], line: 0, at: null });
       const init = c.s.passages.get("StoryInit");
       if (init) this.render(init, this.vars, null);
       this.counts = new Set(Object.keys(this.vars).filter((n) => typeof this.vars[n] === "number")); // the variables that start as numbers
-      Object.assign(this.vars, kept);
+      Object.assign(this.vars, vars);
       this.enter(c.s.start);
     }
     clone() { return Object.assign(Object.create(TweePlay.prototype), this); }
@@ -21295,7 +21278,7 @@ const CHATS = (() => {
     }
     enter(name) {
       this.visits = Object.assign({}, this.visits, { [name]: (this.visits[name] || 0) + 1 });
-      this.entered++; this.here = name; this.answers = []; this.line = 0; this.rekept = {}; this.at = null;
+      this.entered++; this.here = name; this.answers = []; this.line = 0; this.at = null;
     }
     leave(name) {
       const { cont, origin } = this.c.s;
@@ -21307,8 +21290,8 @@ const CHATS = (() => {
       if (this.at) return this.at;
       const { s, marks, ends } = this.c, p = s.passages.get(this.here);
       if (!p) throw new Error('a link to "' + this.here.slice(0, 60) + '", which isn\'t a passage');
-      const at = { vars: Object.assign({}, this.vars), lines: [] }, chat = { answers: this.answers.slice(), asked: false, counts: this.counts, lines: 0, rekept: this.rekept, then: this.trace ? [] : null }; // then: with trace, the variables after each line, for origin
-      if (marks.has(this.here)) { at.lines.push("[checkpoint " + marks.get(this.here) + "]"); Object.assign(at.vars, this.rekept[++chat.lines]); if (chat.then) chat.then[chat.lines] = Object.assign({}, at.vars); }
+      const at = { vars: Object.assign({}, this.vars), lines: [] }, chat = { answers: this.answers.slice(), asked: false, counts: this.counts, lines: 0, then: this.trace ? [] : null }; // then: with trace, the variables after each line, for origin
+      if (marks.has(this.here)) { at.lines.push("[checkpoint " + marks.get(this.here) + "]"); chat.lines++; if (chat.then) chat.then[chat.lines] = Object.assign({}, at.vars); }
       let r = this.render(p, at.vars, chat);
       at.asked = chat.asked; at.then = chat.then;
       let busy = null;
@@ -21347,8 +21330,6 @@ const CHATS = (() => {
       }
       this.answers = this.answers.concat([value]); this.at = null;
     }
-    kept(names) { return keptOf(names, this.show().vars); }
-    rekeep(kept) { this.rekept = Object.assign({}, this.rekept, { [this.line]: kept }); this.at = null; } // set after the last line given out, so that a <<set>> above it is not run again on them
   }
 
   /* an ink story, exported to JSON, as a source of lines */
@@ -21357,7 +21338,7 @@ const CHATS = (() => {
     for (const t of tags) { const [k, v] = cut(t, ":"); if (k.trim().toLowerCase() === "title" && v.trim()) title = v.trim(); }
     const lines = inkLines(p); if (!lines.some((l) => OPENING.test(l.trim()))) return null;
     new INKPLAY.Play(p);
-    return { title, settings: tags, lines, hasVar: (n) => p.decl.has(n), open: (seed, kept) => new InkRun(p, seed, kept), digest: textPrint(JSON.stringify(doc)) };
+    return { title, settings: tags, lines, hasVar: (n) => p.decl.has(n), open: (seed) => new InkRun(p, seed), digest: textPrint(JSON.stringify(doc)) };
   }
   // The story's lines as written, "\x01" for what only playing shows.
   function inkLines(p) {
@@ -21395,7 +21376,7 @@ const CHATS = (() => {
   };
   const single = (t) => t.replace(/[ \t]+/g, " ").trim();
   class InkRun {
-    constructor(p, seed, kept) { this.p = p; this.st = new INKPLAY.Play(p, seed); this.echo = ""; this.rekeep(kept || {}); }
+    constructor(p, seed) { this.p = p; this.st = new INKPLAY.Play(p, seed); this.echo = ""; }
     clone() { return Object.assign(Object.create(InkRun.prototype), this, { st: this.st.clone() }); }
     next() {
       while (this.st.more) {
@@ -21423,33 +21404,21 @@ const CHATS = (() => {
       }
       this.st.s.vars.set(name, { t: INKPLAY.STR, v: value });
     }
-    kept(names) { const out = {}; for (const n of names) { const v = this.st.s.vars.get(n); if (v && v.t <= INKPLAY.STR) out[n] = v.v; } return out; }
-    rekeep(kept) {
-      for (const n of Object.keys(kept)) {
-        if (!this.p.decl.has(n)) continue;
-        const x = kept[n];
-        if (typeof x === "number") this.st.s.vars.set(n, Number.isInteger(x) && this.p.decl.get(n) !== INKPLAY.FLOAT ? { t: INKPLAY.INT, v: x } : { t: INKPLAY.FLOAT, v: Math.fround(x) });
-        else if (typeof x === "string") this.st.s.vars.set(n, { t: INKPLAY.STR, v: x });
-      }
-    }
   }
 
-  const keptOf = (names, vars) => { const out = {}; for (const n of names) if (has(vars, n)) out[n] = vars[n]; return out; };
   // The settings of a story's look, which chatSkinRead reads.
   const SKIN = /^(?:(?:lock )?skin|skin name|mode|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|layout|(?:light|dark) .+)$/;
 
-  /* A story to play, of a source. A play st is {at: the script, path, open, you: whether that is a line of the reader's own and not the script's choices, ask, mark, chat, last, told, groups, day,
-     dawn: the day the next step opens with, begun: a message was shown, clock: the story's own, in seconds from its first midnight,
+  /* A story to play, of a source. A play st is {at: the script, path, open, you: whether that is a line of the reader's own and not the script's choices, ask, mark, chat, last, told, groups,
      passed: the checkpoints passed since the last choice, answer or going back}; play() takes a step and reads on to where it stops. */
   class Story {
     constructor(src, lang) {
-      Object.assign(this, { src, title: src.title, digest: src.digest, lang: lang || "", kept: [], cast: [], chats: [], groups: [], ends: [], labels: [], countdown: false, away: false, skip: false, quiet: false, always: false, reminders: REMIND, music: "", tracks: [], faces: [], skin: [] });
+      Object.assign(this, { src, title: src.title, digest: src.digest, lang: lang || "", cast: [], chats: [], groups: [], ends: [], labels: [], countdown: false, away: false, skip: false, quiet: false, always: false, reminders: REMIND, music: "", tracks: [], faces: [], skin: [] });
       for (const l of src.settings) {
         const i = l.indexOf(":");
         if (i < 0) continue;
         const k = l.slice(0, i).trim().split(/\s+/).join(" ").toLowerCase(), v = l.slice(i + 1).trim(), on = v.toLowerCase() === "on";
-        if (k === "kept") { for (const n of v.split(/[\s,]+/)) { const x = n.replace(/^\$/, ""); if (x && !this.kept.includes(x)) this.kept.push(x); } }
-        else if (k === "show countdown") this.countdown = on;
+        if (k === "show countdown") this.countdown = on;
         else if (k === "show time away") this.away = on;
         else if (k === "skip delays") this.skip = on;
         else if (k === "reminders") this.reminders = reminders(v);
@@ -21466,17 +21435,18 @@ const CHATS = (() => {
       for (const l of src.lines) { const e = readLine(l, nobody); if (e.k === "chat") { add(this.chats, e.text); if (!this.groups.includes(e.text)) add(this.cast, e.text); } }
       // who is brought in first, second …: each has a colour of their own by it (the editor counts the same way)
       this.order = []; for (const l of src.lines) { const e = readLine(l, nobody); for (const n of e.k === "group" ? e.people || [] : e.k === "chat" ? [e.text] : e.k === "joined" ? [e.name] : []) if (this.cast.includes(n)) add(this.order, n); }
-      for (const l of src.lines) { const e = readLine(l, (n) => this.speaks(n), this.chats); if (e.k === "ending") add(this.ends, e.name); else if (e.k === "checkpoint" || e.k === "day") add(this.labels, e.text); else if (e.k === "music") add(this.tracks, e.file); else if (e.k === "profile") add(this.faces, e.file); }
+      for (const l of src.lines) { const e = readLine(l, (n) => this.speaks(n), this.chats); if (e.k === "ending") add(this.ends, e.name); else if (e.k === "checkpoint") add(this.labels, e.text); else if (e.k === "music") add(this.tracks, e.file); else if (e.k === "profile") add(this.faces, e.file); }
       add(this.tracks, this.music);
     }
     speaks(n) { return this.cast.includes(n); }
-    start(seed, kept) {
-      const start = keptOf(this.kept, kept || {}), at = this.src.open(seed, start); at.trace = this.trace; // (as brought in: replay plays the first passage again)
-      return { at, seed, start, path: [], open: null, you: false, ask: "", mark: "", chat: "", last: "", spoke: {}, told: false, groups: {}, day: "", dawn: "", begun: false, clock: 0, passed: 0 };
+    // vars: what the variables are to be from the start, for the editor's preview, in a Twee story
+    start(seed, vars) {
+      const start = vars || {}, at = this.src.open(seed, start); at.trace = this.trace;
+      return { at, seed, start, path: [], open: null, you: false, ask: "", mark: "", chat: "", last: "", spoke: {}, told: false, groups: {}, passed: 0 };
     }
     // play takes step: {} at the start, {c: a choice, from 0}, {a: an answer} or {g: 1}, on past a wait or a checkpoint;
-    // {k: variables} is that too, just gone back to a checkpoint with what the story kept since: the path has its label, m, and st.passed, n, with them. The turn it gives:
-    // {events, choices: [{text, label: as the bots name it, pic: {file, text} or null, reply, own: the reply isn't the label}], input, wait: ms or null, ownBusy, on: whether it goes on by itself, mark, end: a title or null, chat, clock}.
+    // {k: 1} is that too, just gone back to a checkpoint: the path has its label, m, and st.passed, n, with it. The turn it gives:
+    // {events, choices: [{text, label: as the bots name it, pic: {file, text} or null, reply, own: the reply isn't the label}], input, wait: ms or null, ownBusy, on: whether it goes on by itself, mark, end: a title or null, chat}.
     // An error in the story is thrown, with st as it was before the step.
     play(st, step) {
       const before = st.path.slice();
@@ -21493,21 +21463,19 @@ const CHATS = (() => {
       } else if (has(step, "a")) {
         if (!st.ask) throw new Error("the story has changed");
         st.path.push({ a: step.a }); st.passed = 0; st.at.set(st.ask, step.a.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\n/g, " "));
-      } else if (has(step, "k")) st.path.push({ k: step.k, m: st.mark, n: st.passed });
+      } else if (has(step, "k")) st.path.push({ k: 1, m: st.mark, n: st.passed });
       else if (has(step, "g")) { const p = st.path[st.path.length - 1]; if (p && p.g) st.path[st.path.length - 1] = { g: p.g + 1 }; else st.path.push({ g: 1 }); }
       if (st.mark) {
-        if (has(step, "k")) st.at.rekeep(keptOf(this.kept, step.k));
-        t.mark = { label: st.mark, path: before, kept: st.at.kept(this.kept) };
+        t.mark = { label: st.mark, path: before };
         st.passed = has(step, "k") ? 0 : st.passed + 1;
       }
-      if (st.dawn) { st.day = st.dawn; t.events.push(Object.assign({ k: "day", text: st.day, chat: st.chat, clock: st.clock }, this.trace && { from: st.at.origin() })); }
-      st.open = null; st.you = false; st.ask = st.mark = st.dawn = "";
+      st.open = null; st.you = false; st.ask = st.mark = "";
       this.read(st, t);
-      t.kept = st.at.kept(this.kept); t.chat = st.chat; t.clock = st.clock;
+      t.chat = st.chat;
       return t;
     }
     read(st, t) {
-      const add = (e) => { e.chat = st.chat; e.clock = st.clock; if (this.trace) e.from = st.at.origin(); t.events.push(e); };
+      const add = (e) => { e.chat = st.chat; if (this.trace) e.from = st.at.origin(); t.events.push(e); };
       const offer = (cs) => {
         st.open = cs.map((c) => shown(c.text));
         const names = labels(st.open);
@@ -21522,7 +21490,6 @@ const CHATS = (() => {
           offer(cs); return;
         }
         const e = readLine(shown(raw), (x) => this.speaks(x) || this.inChat(st, x), this.chats);
-        st.clock += Math.trunc((e.wait || 0) / 1000);
         switch (e.k) {
           case "say": case "picture": case "voice": case "video": case "location": if (e.k !== "say" || e.text) this.message(st, e, add); break; // (a name alone says nothing)
           case "you": { const c = youLink(e.text); if (!c.text) break; if (this.trace) t.from = st.at.origin(); offer([c]); st.you = true; return; }
@@ -21541,9 +21508,6 @@ const CHATS = (() => {
             if (at !== undefined) { x.said = CHATWORDS.of("updated", this.lang).replace("{name}", () => e.name); x.to = st.chat === e.name || (st.groups[st.chat] || []).includes(e.name) ? st.chat : at; }
             add(x); break;
           }
-          case "day": { const label = this.dawn(st, t, e.text); if (label) { st.mark = label; st.dawn = e.text; t.on = true; return; } } st.day = e.text; add({ k: "day", text: e.text }); break;
-          case "time": { const now = st.clock % DAY; st.clock = Math.floor(st.clock / DAY) * DAY + (e.clock * 60 < now ? DAY : 0) + e.clock * 60; break; } // the next time it is that late
-          case "skip": break;
           case "wait": case "status": {
             if (e.k === "status") {
               add({ k: "status", text: e.text, waits: !!e.waits });
@@ -21560,17 +21524,6 @@ const CHATS = (() => {
         }
       }
       t.end = ""; t.broken = true; // round in circles
-    }
-    // The label of the checkpoint a new day is: its own text, or a [checkpoint]'s right after it; "" where it makes none:
-    // the day the story opens with, one just after a checkpoint, and the day it is already.
-    dawn(st, t, day) {
-      if (!st.begun || day === st.day || (t.mark && !t.events.some((e) => e.k !== "open" && e.k !== "music" && e.k !== "sound" && (e.k !== "profile" || e.said)))) return "";
-      const s = st.at.clone();
-      try {
-        const l = s.next(), e = l === null ? null : readLine(shown(l), (x) => this.speaks(x));
-        if (e && e.k === "checkpoint") { st.at = s; return e.text; }
-      } catch (e) { /* its own */ }
-      return day;
     }
     // The line a [wait] shows by itself: "" for none.
     busy(st, d) {
@@ -21613,7 +21566,6 @@ const CHATS = (() => {
     }
     message(st, e, add) {
       let who = e.who;
-      st.begun = true;
       if (!who) who = e.k !== "say" && st.last ? st.last : this.cast.length === 1 ? this.cast[0] : "";
       if (who) { st.last = who; st.told = false; st.spoke = Object.assign({}, st.spoke, { ["@" + who]: st.chat }); } // (where each last wrote)
       add({ k: e.k, who, text: e.text, file: e.file || "" });
@@ -21692,7 +21644,7 @@ const CHATS = (() => {
     const e = readLine(at, () => true);
     code += e.k;
     if (e.k === "picture" || e.k === "voice" || e.k === "video" || e.k === "profile") return [code + " " + e.file, letters(e.text || "")];
-    if (e.k === "wait" || e.k === "time" || e.k === "skip" || e.k === "music" || e.k === "sound") return [at, false];
+    if (e.k === "wait" || e.k === "music" || e.k === "sound") return [at, false];
     if (e.k === "ask") return [code + " " + e.name, letters(e.text)];
     if (e.k === "chat" || e.k === "joined" || e.k === "left") return [code, false];
     return [code + " " + (e.wait || 0), letters(at)];
@@ -21856,10 +21808,10 @@ const CHATS = (() => {
   // What a story was perhaps meant to be, a line each, for whoever wrote it: a small part of what "storyengine check" says.
   // (functions, as the page gives its $t after this is read)
   const KEYS = () => ({ picture: "[picture gate.png]", voice: "[voice steps.mp3]", video: "[video fox.mp4]", location: $t("[location North gate]"), chat: "[chat Alice]", group: $t("[group Garden keepers: Alice, Bob]"), wait: "[wait 8s]",
-    day: $t("[day Day 2, evening]"), time: "[time 21:14]", skip: "[skip 3h]", ask: $t("[ask pet Name the hedgehog]"), checkpoint: "[checkpoint Day 2]", ending: $t("[ending Still on: Nobody found out.]"),
+    ask: $t("[ask pet Name the hedgehog]"), checkpoint: "[checkpoint Day 2]", ending: $t("[ending Still on: Nobody found out.]"),
     music: $t("[music rain.mp3], [music rain.mp3 once] or [music off]"), sound: $t("[sound door.mp3], with no name before it; a sound that someone sends is a [voice …]"), profile: $t("[profile Alice alice.png: Keeps the garden.]") });
   const DECIDE = () => ({ if: $t("[if key] or [if trust > 2] (in ink, {key: …})"), set: $t("[set key], [set trust to 3] or [set trust + 1] (in ink, ~ key = true)"), else: "[else]", end: "[end if]" });
-  const OTHER = { delay: "wait", pause: "wait", later: "skip", image: "picture", img: "picture", photo: "picture", pic: "picture", audio: "voice", sfx: "sound", effect: "sound", end: "ending" };
+  const OTHER = { delay: "wait", pause: "wait", image: "picture", img: "picture", photo: "picture", pic: "picture", audio: "voice", sfx: "sound", effect: "sound", end: "ending" };
   const HARLOWE = /\((if|else-if|elseif|else|unless|set|put|link|link-goto|link-reveal|goto|go-to|print|display|live|after):/;
   // whether a is b with a slip of the keys (near in story/chatcheck.go)
   function near(a, b) {
@@ -21922,7 +21874,7 @@ const CHATS = (() => {
       if (!tweeBracketed(at) || at.startsWith("[[")) continue;
       const e = readLine(l, (n) => story.speaks(n), story.chats), [w, rest] = cut(inner(at).trim(), " ");
       if ((e.k !== "status" && e.k !== "say") || story.cast.some((n) => n.split(" ")[0] === w)) continue;
-      if (e.waits) { const k = meantAs(w, ["wait", "skip"]); if (k) add($t("{line}  Did you mean [{word} …]?", { line: short(at), word: k })); continue; }
+      if (e.waits) { const k = meantAs(w, ["wait"]); if (k) add($t("{line}  Did you mean [{word} …]?", { line: short(at), word: k })); continue; }
       const own = has(keys, w) ? keys[w] : has(decide, w) ? decide[w] : "";
       if (own) { if (e.k === "status" || w === "sound") add($t("{line}  isn't written like {forms}.", { line: short(at), forms: own })); continue; }
       const k = rest.trim() ? meantAs(w, Object.keys(keys)) : meantAs(w, ["else"]);
@@ -22131,7 +22083,7 @@ function chatFont(name) {
 
 const SHEET = "skin.css"; // a story's style sheet, used if it is there: in its media folder, or beside the story
 /* A story's skin, of its settings [[key, value]] and its style sheet: {id: the look it starts with, own: what it changes of it, or null if
-   nothing, lock: whether the reader can pick no other, mode: "light", "dark", "time" or, as the reader's device has it, ""}. What they can't be is left out and told in notes. have: whether the media folder has a file of a kind. */
+   nothing, lock: whether the reader can pick no other, mode: "light", "dark" or, as the reader's device has it, ""}. What they can't be is left out and told in notes. have: whether the media folder has a file of a kind. */
 function chatSkinRead(set, title, have) {
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), notes = [], own = { name: "", light: {}, dark: {}, fonts: {}, sounds: {}, bubbles: "", pictures: "", sheet: "", layout: "" };
   let id = "default", lock = false, mode = "", any = false;
@@ -22139,7 +22091,7 @@ function chatSkinRead(set, title, have) {
     const at = k.indexOf(" "), a = k.slice(0, at), b = k.slice(at + 1).replace(/ /g, ""), lo = v.toLowerCase(); let why = "";
     if (k === "skin") { if (has(LOOKS, lo)) id = lo; else why = `"${v}" is no skin, so it is the default one; there are ${Object.keys(LOOKS).join(", ")}`; }
     else if (k === "lock skin") { lock = lo === "on"; if (!lock && lo !== "off") why = `"${v}" is neither on nor off`; }
-    else if (k === "mode") { if (/^(?:light|dark|time)$/.test(lo)) mode = lo; else why = `"${v}" isn't light, dark or time`; }
+    else if (k === "mode") { if (/^(?:light|dark)$/.test(lo)) mode = lo; else why = `"${v}" is neither light nor dark`; }
     else if (k === "skin name") { own.name = v.slice(0, 40); any = any || !!v; }
     else if (k === "bubbles" || k === "pictures") { if (has(LOOK_SHAPES, lo)) own[k] = lo; else why = `"${v}" isn't ${Object.keys(LOOK_SHAPES).join(", ")}`; }
     else if (k === "layout") { if (lo === "log") own.layout = lo; else why = `"${v}" isn't log, the only one there is`; }
@@ -22162,7 +22114,7 @@ function chatSkinLock(langs) {
 
 /* The parts a story's style sheet can name, as classes (docs/campfire/looks.md, "A style sheet"), and what they are here. */
 const SKIN_PARTS = { story: "#cs", chats: "#csList", "chat-row": ".krow", chat: "#csChat", header: "#csChat>header", title: "#csTitle", search: "#csQ", filters: "#csTabs", people: "#csFaces", buttons: "#csBar", scroll: "#csLog", messages: "#csMsgs", turn: ".kg", "turn-body": ".kg>div",
-  message: ".km,.ksys", name: ".km em", time: ".km time", photo: ".km.pic img,.km.pic video", face: ".kface", typing: ".km.typ", intro: ".kint", stamp: ".kat", sent: ".ksent", choices: "#csTray", question: ".kq", choice: ".kopt", answer: ".kown", wait: ".kwait", ending: ".kact",
+  message: ".km,.ksys", name: ".km em", photo: ".km.pic img,.km.pic video", face: ".kface", typing: ".km.typ", intro: ".kint", sent: ".ksent", choices: "#csTray", question: ".kq", choice: ".kopt", answer: ".kown", wait: ".kwait", ending: ".kact",
   profile: ".kprof", "profile-photo": ".kbig", bio: ".kbio" };
 // The same for the phone around a hosted story on a wide screen (web/phone.html).
 const PHONE_PARTS = { phone: ".phcase", "phone-case": ".phback", "phone-screen": ".phglass", "phone-room": ".phroom" };
@@ -22321,12 +22273,12 @@ const CHATLOOK = (() => {
   root.addEventListener("pointerdown", () => { held = true; }, true);
   for (const t of ["pointerup", "pointercancel", "blur"]) addEventListener(t, () => { held = false; if (late) setTimeout(() => { if (!held && late) { late = false; draw(); } }); }, true);
   const left = (w) => Math.min(1, Math.max(0, (Date.now() - w.from) / Math.max(1, w.until - w.from)));
-  const waitCard = (w) => `<div class="kwait">${M.countdown ? ring(left(w), 40) : w.who ? face(w.who, 40) : ring(0.25, 40)}<div><b>${rich(w.text)}</b>${M.countdown ? `<p>${esc(w.back || remain(w))}</p>` : ""}</div></div>`;
+  const waitCard = (w) => `<div class="kwait">${M.countdown ? ring(left(w), 40) : w.who ? face(w.who, 40) : ring(0.25, 40)}<div><b>${rich(w.text)}</b>${M.countdown ? `<p>${esc(remain(w))}</p>` : ""}</div></div>`;
   const remain = (w) => { const m = Math.ceil((w.until - Date.now()) / 60000); return m > 1 ? word("left", { time: m > 90 ? CHATWORDS.unit(Math.round(m / 60), "hour") : CHATWORDS.unit(m, "minute") }) : word("leftSoon"); };
   function drawRows() {
     if (hold()) return;
     const news = M.chats.reduce((n, c) => n + unread(c.id), 0), s = fold(q);
-    ID("csDay").textContent = M.day || "";  ID("csHead").textContent = s ? "" : word("messages");
+    ID("csHead").textContent = s ? "" : word("messages");
     const said = (c, m) => (m ? (m.who && (m.me || c.group) ? `<b>${esc(nameOf(m))}</b> ` : "") + esc(brief(m)) : esc(word("empty")));
     // what a row or a face tells of its chat: the last words, or who types; and how many are new
     const of = (c) => {
@@ -22336,7 +22288,7 @@ const CHATLOOK = (() => {
     };
     const row = (c) => {
       const { m, u, t, p, n } = of(c), sort = u ? "fresh" : m && m.me ? "sent" : "got", st = !t && m && m.who ? `<span class="kst ${{ fresh: "kfresh", sent: "kmine" }[sort] || ""}">${esc([word(sort), m.time].filter(Boolean).join(" · "))}</span>` : "";
-      return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${esc(c.id)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${t ? esc(word("now")) : m ? esc(m.time || "") : ""}</time></span><span class="kl">${st}${p}${n}</span></span></button>`;
+      return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${esc(c.id)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b>${t || (m && m.time) ? `<time>${esc(t ? word("now") : m.time)}</time>` : ""}</span><span class="kl">${st}${p}${n}</span></span></button>`;
     };
     // a face that opens its chat; .kdo is a group's, .here someone who is there now, .knt what they say of themselves
     const fav = (c) => { const { u, p, n } = of(c), bio = !c.group && M.bio && M.bio(c.people[0] || c.title); return `<button class="kfav ${u ? "un" : ""} ${c.group ? "kdo" : c.state || (M.wait && c.people.includes(M.wait.who)) ? "" : "here"} ${open === c.id && wide.matches ? "on" : ""}" data-open="${esc(c.id)}">${icon(c, 56)}<b>${esc(c.title)}</b>${bio ? `<span class="knt">${esc(bio)}</span>` : ""}${p}${n}</button>`; };
@@ -22346,7 +22298,7 @@ const CHATLOOK = (() => {
     let h;
     if (s) {
       const hits = M.chats.flatMap((c) => M.log(c.id).filter((m) => m.who && fold(brief(m)).includes(s)).map((m) => [c, m])).reverse().slice(0, 40);
-      h = hits.length ? `<div class="kcard">${hits.map(([c, m]) => `<button class="krow" data-open="${esc(c.id)}" data-msg="${m.id}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${esc(m.time || "")}</time></span><span class="kl"><span class="kp"><b>${esc(nameOf(m))}</b> ${esc(brief(m))}</span></span></span></button>`).join("")}</div>` : `<p class="knote">${esc(word("noHits"))}</p>`;
+      h = hits.length ? `<div class="kcard">${hits.map(([c, m]) => `<button class="krow" data-open="${esc(c.id)}" data-msg="${m.id}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b>${m.time ? `<time>${esc(m.time)}</time>` : ""}</span><span class="kl"><span class="kp"><b>${esc(nameOf(m))}</b> ${esc(brief(m))}</span></span></span></button>`).join("")}</div>` : `<p class="knote">${esc(word("noHits"))}</p>`;
     } else h = (them.length ? `<div class="kcard ${tab === "all" ? "kall" : ""}">${them.map(row).join("")}</div>` : `<p class="knote">${esc(word(M.chats.length ? "noneHere" : "empty"))}</p>`) + (M.wait && !(wide.matches && open != null) ? waitCard(M.wait) : "") + (M.end && !wide.matches ? `<p class="knote">${esc(endLine())}</p>` : "");
     const top = `<span>${esc(M.title || word("chats"))}${news ? `<span class="kall" aria-hidden="true"> (${news})</span>` : ""}</span>`;
     const all = [top, faces, tab, tabs.join(), news, h].join("\0"); if (all === shown) return; shown = all;
@@ -22357,6 +22309,7 @@ const CHATLOOK = (() => {
   const bars = (id, n = 24) => Array.from({ length: n }, (_, x) => `<i style="height:${(5 + Math.abs(Math.sin(x * 1.7 + id) * 11 + Math.cos(x * 0.6) * 9)).toFixed(0)}px"></i>`).join("");
   const isBig = (t) => /^(?:[\p{Extended_Pictographic}\p{Emoji_Component}\s])+$/u.test(t) && /\p{Extended_Pictographic}/u.test(t) && [...t].length < 14;
   const from = (m) => `${M.testing && M.noted(m) ? 'data-noted="" ' : ""}data-from="${m.me ? "me" : m.who ? "other" : "notice"}" data-kind="${m.k === "sys" ? "status" : m.k}"${m.who && !m.me ? ` data-name="${esc(m.who)}"` : ""}`; // (for a story's style sheet)
+  // m.time: when a message came, in a game with a clock of its own; a chat story has none.
   function bubble(m, c, first) {
     const t = m.time ? `<time>${esc(m.time)}</time>` : "", at = `id="csm${m.id}" ${from(m)}`, who = first && m.who ? `<em class="${c.group && !m.me ? "" : "kow"}" style="--who:oklch(${dark ? "82%" : "46%"} .13 ${hue(m.who)})">${esc(nameOf(m))}</em>` : "";
     if (m.k === "picture" || m.k === "video") {
@@ -22381,7 +22334,7 @@ const CHATLOOK = (() => {
     const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : who(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
     for (const m of l) {
       if (m.k === "sys" && !m.text) continue;
-      if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}" ${from(m.k === "say" ? Object.assign({}, m, { k: "sys", as: m }) : m)}>${m.k === "gap" ? ring(1, 15) : ""}<span>${m.k === "day" ? esc(m.text) : rich(m.text)}</span></div>`); continue; }
+      if (m.k === "sys" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys" id="csm${m.id}" ${from(m.k === "say" ? Object.assign({}, m, { k: "sys", as: m }) : m)}>${m.k === "gap" ? ring(1, 15) : ""}<span>${rich(m.text)}</span></div>`); continue; }
       if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11 || far(m)) { shut(); stamp(m); g = { who: m.who, me: !!m.me, b: [] }; }
       g.b.push(bubble(m, c, !g.b.length));
     }
@@ -22620,7 +22573,7 @@ const CHATLOOK = (() => {
   document.addEventListener("visibilitychange", () => { if (document.hidden) noteKeep(); if (on() && !document.hidden && open != null && seen(open)) { drawRows(); M.changed(); } });
   wide.addEventListener("change", () => { if (!M || M !== base) return; if (wide.matches && open == null && M.chats.length) show(M.asks.length ? M.asks[0].chat : M.chats[0].id); else draw(); });
   const turned = () => { const t = tab; dress(); tab = t; blocks = []; shown = ""; }; // day has become night, or night day
-  const light = () => { if (isDark() !== dark) turned(); }; // (a story's clock can turn it, with any message)
+  const light = () => { if (isDark() !== dark) turned(); }; //
   night.addEventListener("change", () => { if (M) { turned(); draw(); } });
   setInterval(() => { if (on() && M.wait && M.countdown) { for (const a of root.querySelectorAll(".kwait .karc")) a.setAttribute("stroke-dasharray", `${94.2 * left(M.wait)} 95`); if (!M.wait.back) for (const p of root.querySelectorAll(".kwait p")) p.textContent = remain(M.wait); } }, 500);
   for (const [id, n] of [["csBack", "back"], ["csOut", "gear"]]) ID(id).innerHTML = chatIcon(n);
@@ -22794,23 +22747,26 @@ function csMedia(name) {
 const csDelays = () => { const p = prefs.delays && prefs.delays[G.gameId]; return p == null ? !CS.S.skip : p; };
 
 /* the play */
-const csTime = (c) => (CS.timed ? CHATWORDS.time(Math.floor(c / 3600) % 24, Math.floor(c / 60) % 60) : "");
-function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", at: "", clock: 0, next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, who: new Map(), wait: null, end: null, shown: false, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
-// K is what is kept: seed, start (the variables brought into it), path, n (lines of the last turn shown), at (when the
+function csClean() { Object.assign(CS, { log: {}, chats: [], at: "", next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, who: new Map(), wait: null, end: null, shown: false, last: "", said: 0, pend: [] }); }
+// K is what is kept: seed, start (the variables set from the start: the editor's preview only), path, n (lines of the last turn shown), at (when the
 // last of them was, or the answer), read (messages seen, by chat), own (answers in the reader's own words, by number), lone (a link
-// alone was a button when it was kept; not in older ones).
+// alone was a button when it was kept; not in older ones; 2 since stories have no clock).
 function csBegin(vars) {
   const S = CS.S; csClean();
-  CS.K = { v: 1, digest: S.digest, lang: CS.code, seed: crypto.getRandomValues(new Uint32Array(1))[0], start: vars || {}, path: [], n: 0, at: Date.now(), read: {}, own: {}, open: null, lone: 1 };
+  CS.K = { v: 1, digest: S.digest, lang: CS.code, seed: crypto.getRandomValues(new Uint32Array(1))[0], start: vars || {}, path: [], n: 0, at: Date.now(), read: {}, own: {}, open: null, lone: 2 };
   CS.st = S.start(CS.K.seed, CS.K.start); CS.K.start = CS.st.start; csTurn(S.play(CS.st, {}));
 }
 function csRestore(K) {
-  const S = CS.S, same = K.digest === S.digest && K.lang === CS.code; if (K.v !== 1 || !Array.isArray(K.path)) return false;
+  if (K.v !== 1 || !Array.isArray(K.path)) return false;
+  // Before 2, a [day] could be a checkpoint, [skip] took no time and variables could be kept: such a play is found again by its texts, as in a changed story.
+  const S = CS.S, vars = (o) => !!o && Object.keys(o).length > 0, was = K.lone !== 2 && (S.src.lines.some((l) => /^\s*\[(?:day|skip) /.test(l)) || vars(K.start) || K.path.some((p) => vars(p.k)));
+  if (was) { K.start = {}; K.path = K.path.map((p) => ("k" in p ? { ...p, k: {} } : p)); }
+  const same = !was && K.digest === S.digest && K.lang === CS.code;
   csClean(); let T = null; const flush = () => { if (T) { for (const e of T.events) csPut(e); if (T.wait !== null && T.on) csBack(T); } };
   const own = {}; let put = 0; // (put: the taps not in the path, which move the numbers of the answers and messages after them)
   const r = S.replay(K.seed, K.start, K.path, same, (t, step, extra) => { flush(); if (step) { const w = !extra && "c" in step && K.own[CS.said - put]; if (w) own[CS.said] = w; if (extra) { put++; if (K.read[T.chat] > (CS.log[T.chat] || []).length) K.read[T.chat]++; } csSaid(T, step, w); } T = t; csMark(t); }, !K.lone);
   if (!r.exact && !r.st.path.length) return false;
-  CS.st = r.st; CS.T = r.t; CS.K = K; Object.assign(K, { digest: S.digest, lang: CS.code, path: r.st.path, own, lone: 1, n: r.exact ? Math.min(K.n, r.t.events.length) : r.t.events.length });
+  CS.st = r.st; CS.T = r.t; CS.K = K; Object.assign(K, { digest: S.digest, lang: CS.code, path: r.st.path, own, lone: 2, n: r.exact ? Math.min(K.n, r.t.events.length) : r.t.events.length });
   if (!r.exact) { K.at = Date.now(); toast(word("changed"), true); }
   for (let i = 0; i < K.n; i++) csPut(r.t.events[i]);
   CS.cue = K.cue || "";
@@ -22842,19 +22798,17 @@ function csOpen(title, people) {
 function csAdd(title, m, from) { if (from) m.from = from; const c = csOpen(title); m.id = CS.next++; CS.log[c.id].push(m); return m; }
 // One thing of the story, put where it shows: the message it adds, if any.
 function csPut(e) {
-  if (!e.waits) CS.clock = e.clock; // (a wait's has the time after it)
   CS.at = e.chat;
   if (e.k === "open") { csOpen(e.chat, e.people); const p = CS.pend.splice(0); for (const x of p) csPut(Object.assign({}, x, { chat: e.chat })); return null; }
-  if (!e.chat && CS.S.chats.length && (e.k === "day" || e.k === "status")) { CS.pend.push(e); if (e.k === "day") CS.day = e.text; return null; } // (before the first chat: shown in it)
+  if (!e.chat && CS.S.chats.length && e.k === "status") { CS.pend.push(e); return null; } // (before the first chat: shown in it)
   switch (e.k) {
     case "sound": return null; // (heard as it comes: csRun)
     case "music": if (e.once) CS.cue = e.file; else { CS.loop = e.file; CS.cue = ""; } return null;
     case "profile": { const p = CS.who.get(e.name) || { file: "", text: "" }; CS.who.set(e.name, { file: e.file || p.file, text: e.text === null ? p.text : e.text }); return e.said ? csAdd(e.to, { k: "sys", text: e.said }, e.from) : null; }
-    case "day": CS.day = e.text; return csAdd(e.chat, { k: "day", text: e.text }, e.from);
     case "last": CS.last = e.text; return null;
     case "joined": case "left": { const c = csOpen(e.chat); if (c.group) c.people = e.people; return csAdd(e.chat, { k: "sys", text: word(e.k === "left" ? "gone" : "joined", { name: e.name }) }, e.from); }
     case "status": { if (e.waits) return null; const c = csOpen(e.chat); if (!c.group && CHATWORDS.state(e.text, c.title)) c.state = e.text; return csAdd(e.chat, { k: "sys", text: e.text }, e.from); }
-    default: { const c = csOpen(e.chat); c.state = ""; return csAdd(e.chat, { k: e.k, who: e.who, me: false, text: e.text, file: e.file, at: Math.floor(e.clock / 60), time: csTime(e.clock) }, e.from); }
+    default: { const c = csOpen(e.chat); c.state = ""; return csAdd(e.chat, { k: e.k, who: e.who, me: false, text: e.text, file: e.file }, e.from); }
   }
 }
 // What choices are called: a picture by its caption, or its number of those with none.
@@ -22863,8 +22817,8 @@ const csNames = (cs) => { let n = 0; return cs.map((c) => (c.pic ? CHATS.bare(c.
 function csSaid(t, step, own) {
   const c = "c" in step, text = c ? own || (t.choices && t.choices[step.c] ? t.choices[step.c].reply : step.t || "") : step.a; if (!c && !("a" in step)) return null;
   CS.said++; const o = c && t.choices && t.choices[step.c];
-  if (o && o.pic) return csAdd(t.chat, { k: "picture", who: "Me", me: true, text: own || (o.own ? o.reply : o.pic.text), file: o.pic.file, at: Math.floor(t.clock / 60), time: csTime(t.clock) }, t.from);
-  return csAdd(t.chat, { k: "say", who: "Me", me: true, text, at: Math.floor(t.clock / 60), time: csTime(t.clock) }, t.from);
+  if (o && o.pic) return csAdd(t.chat, { k: "picture", who: "Me", me: true, text: own || (o.own ? o.reply : o.pic.text), file: o.pic.file }, t.from);
+  return csAdd(t.chat, { k: "say", who: "Me", me: true, text }, t.from);
 }
 // Back from a wait that said so, where the story shows it.
 function csBack(t) {
@@ -22902,12 +22856,12 @@ function csRun() {
       const x = t.events[K.n], [gap, typing] = csPace(x), due = K.at + gap + typing;
       if (now < K.at + gap) { later(K.at + gap); break; }
       if (now < due) { if (CS.typing[x.chat] !== x.who) { CS.typing = { [x.chat]: x.who }; CHATLOOK.draw(); } later(due); break; }
-      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (m && m.who && !m.me) notifyLate(due); if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "sound") { if (live) csSound(x.file); continue; } if (x.k === "open" || ((x.k === "day" || x.k === "profile") && !m)) { CHATLOOK.draw(); continue; }
+      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (m && m.who && !m.me) notifyLate(due); if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "sound") { if (live) csSound(x.file); continue; } if (x.k === "open" || (x.k === "profile" && !m)) { CHATLOOK.draw(); continue; }
       if (m) { CHATLOOK.came(x.to ?? x.chat, m, live); if (m.who && !m.me && document.hidden) { const c = csChat(x.chat); told.push({ chat: x.chat, who: c.title, text: (c.group ? m.who + ": " : "") + CHATLOOK.brief(m) }); } }
     } else if (t.on) {
       if (t.wait !== null) {
         const due = K.at + csWaitLen(t);
-        if (now < due) { const said = t.events.filter((x) => x.k === "status" && x.waits), e = said[said.length - 1], w = t.ownBusy && e ? { chat: e.chat, who: csWho(e), text: e.text, from: K.at, until: due, back: CS.timed && !CS.S.skip ? word("backAt", { time: csTime(t.clock) }) : "" } : null; if (JSON.stringify(w) !== JSON.stringify(CS.wait)) { CS.wait = w; CHATLOOK.draw(); } later(due); break; }
+        if (now < due) { const said = t.events.filter((x) => x.k === "status" && x.waits), e = said[said.length - 1], w = t.ownBusy && e ? { chat: e.chat, who: csWho(e), text: e.text, from: K.at, until: due } : null; if (JSON.stringify(w) !== JSON.stringify(CS.wait)) { CS.wait = w; CHATLOOK.draw(); } later(due); break; }
         CS.wait = null; if (csStep({ g: 1 })) { K.at = due; csBack(t); }
       } else csStep({ g: 1 });
       dirty = true; CHATLOOK.draw();
@@ -22944,13 +22898,13 @@ function csAnswer(i, words) {
   if (t.choices && words) K.own[CS.said] = words; const m = csSaid(t, step, words); K.at = Date.now(); csSave(); CHATLOOK.came(t.chat, m, true); CHATLOOK.ask(); csRun();
 }
 function csAgain(path) {
-  const S = CS.S, K = CS.K, kept = Object.assign({}, CS.T.kept), read = {}; csHush();
-  if (!path) csBegin(kept);
+  const S = CS.S, K = CS.K, read = {}; csHush();
+  if (!path) csBegin(null);
   else {
     csClean(); let T = null; const own = K.own; K.own = {};
     const flush = () => { if (T) { for (const e of T.events) csPut(e); if (T.wait !== null && T.on) csBack(T); } };
     const r = S.replay(K.seed, K.start, path, true, (t, step) => { flush(); if (step) { if (own[CS.said] && "c" in step) K.own[CS.said] = own[CS.said]; csSaid(T, step, own[CS.said]); } T = t; csMark(t); });
-    flush(); CS.cue = ""; CS.st = r.st; for (const c of CS.chats) read[c.id] = CS.log[c.id].length; K.read = read; CS.T = { ...r.t, kept }; K.n = r.t.events.length; csStep({ k: kept }); K.at = Date.now();
+    flush(); CS.cue = ""; CS.st = r.st; for (const c of CS.chats) read[c.id] = CS.log[c.id].length; K.read = read; CS.T = r.t; K.n = r.t.events.length; csStep({ k: 1 }); K.at = Date.now();
   }
   CS.end = null; CS.shown = false; csMusic(); csSave();
   const at = CHATLOOK.at; CHATLOOK.start(CSM, at != null && csChat(at) ? at : CS.at && csChat(CS.at) ? CS.at : null); csRun();
@@ -23013,15 +22967,11 @@ function csAhead() {
 
 // What the chats' screens show of the story.
 const CSM = {
-  get title() { return CS.S.title; }, get lang() { return CS.code; }, get day() { return CS.day; }, get chats() { return CS.chats; }, get read() { return CS.K.read; }, get typing() { return CS.typing; }, get wait() { return CS.wait; }, get end() { return CS.end; }, get countdown() { return CS.S.countdown; },
+  get title() { return CS.S.title; }, get lang() { return CS.code; }, get chats() { return CS.chats; }, get read() { return CS.K.read; }, get typing() { return CS.typing; }, get wait() { return CS.wait; }, get end() { return CS.end; }, get countdown() { return CS.S.countdown; },
   log: (id) => CS.log[id] || [],
   get asks() { const t = CS.T; if (!t || CS.K.n < t.events.length || !(t.choices || t.input)) return []; csOpen(t.chat); return [{ chat: t.chat, question: "", choices: t.choices ? csNames(t.choices) : null, pics: t.choices ? t.choices.map((c) => (c.pic ? c.pic.file : "")) : [], bare: t.choices ? t.choices.map((c) => !!c.pic && !c.pic.text) : [], input: t.input ? t.input.text : null }]; },
   get look() { return csLook(); },
-  // "dark" or "light", as the story has it, or by its own clock from seven to seven; else "", as the device has it
-  get mode() {
-    const m = CS.skin.mode, first = CS.next < 2 && CS.T && CS.T.events.find((e) => e.k !== "open" && !e.waits), h = Math.floor((first ? first.clock : CS.clock) / 3600) % 24; // (first: before any message, the time of the first)
-    return m !== "time" ? m : !CS.timed ? "" : h < 7 || h >= 19 ? "dark" : "light";
-  },
+  get mode() { return CS.skin.mode; }, // "dark" or "light", as the story has it; else "", as the device has it
   get modeLock() { return CS.skin.lock && !!CS.skin.mode; }, // (a story that locks its skin locks its mode with it)
   url(name, kind) { const m = csMedia(name || ""); if (!m || m.kind !== (kind === "voice" ? "sound" : kind)) return null; return m.url || (m.url = URL.createObjectURL(m.blob.slice(0, m.blob.size, { sound: "audio/mpeg", video: "video/mp4", picture: /png$/i.test(name) ? "image/png" : "image/jpeg" }[m.kind]))); },
   blob: (name) => csMedia(name).blob,
@@ -23145,7 +23095,7 @@ function uniPlainCame(k, e) {
   if (document.hidden && live && x.who && !x.me) notifyLines([{ who: uniTitle(k), text: (uniMany(k) ? x.who + ": " : "") + CHATLOOK.brief(x) }]);
 }
 const UPM = {
-  get title() { return word("chats"); }, get lang() { return UC.lang; }, day: "", get read() { return UC.S.read; }, wait: null, end: null, countdown: false,
+  get title() { return word("chats"); }, get lang() { return UC.lang; }, get read() { return UC.S.read; }, wait: null, end: null, countdown: false,
   get over() { return !UC.call && !uniOffers().length && !UC.P.next(); }, // (nothing is asked or due any more)
   get chats() { return Object.keys(UC.S.log).filter((k) => !uniNobody(k)).map((k) => ({ id: k, title: uniTitle(k), group: !!uniMany(k), people: uniMany(k) ? uniIn(k).map(uniName) : [uniName(uniTalk(k).w)], state: uniMany(k) ? "" : uniText(uniState(uniTalk(k).w)) })).sort((a, b) => { const at = (c) => { const l = UC.S.log[c.id]; return l.length ? l[l.length - 1].at : 0; }; return at(b) - at(a); }); },
   // (every entry is counted, as what was read is a number of entries; one with nothing to show is hidden)

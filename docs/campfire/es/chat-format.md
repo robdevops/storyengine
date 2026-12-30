@@ -21,7 +21,7 @@ Paseo nocturno
 
 :: Start
 [chat Alice]
-[day Día 1, noche]
+[Viernes por la noche]
 Alice: ¿Duermes?
 [picture gate.png: ¡Mira esto!]
 [[Seguro es un erizo]]
@@ -86,8 +86,7 @@ Alice: No cuelgues.
 | `[wait 8s]` | Una espera. Desde 30 segundos, en un chat privado, muestra `[Alice no puede responder ahora]`: consulta *El aviso de una espera* |
 | `[Alice está durmiendo 8h]` | Un estado tuyo, que se muestra durante la espera: cualquier texto que termine en una duración. En un chat privado, un `[wait …]` ya muestra su aviso automáticamente; en un grupo, escribe `[Alice está ocupada 25m]` |
 | `[Alice está desconectada]`, `[Alice está ocupada]` | Un estado sin duración: se muestra, sin espera, en un chat privado o en un grupo |
-| `[day Día 2, noche]` | Un nuevo día, que se muestra, y un punto de regreso con ese nombre |
-| `[time 21:14]`, `[skip 3h]` | Ajusta el reloj de la historia o lo adelanta, sin espera. Las esperas también lo mueven |
+| `[Viernes]`, `[se perdió la señal]` | Un mensaje del sistema: un nuevo día u otro texto tuyo entre corchetes |
 | `[ask pet Ponle nombre al erizo]` | Pide una respuesta escrita, que se guarda en `$pet` (en ink, `pet`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | Desde aquí suena esta música, una y otra vez; o una sola vez, y luego vuelve la anterior |
 | `[music off]` | Sin música desde aquí |
@@ -111,11 +110,11 @@ Alice: No cuelgues.
   `<s>`, todas con su cierre, hacen lo mismo. En ink, una línea no puede empezar con `*` ni
   `~` (consulta [Caracteres que requieren cuidado](#characters-to-take-care-with)): basta
   con poner antes el nombre de quien habla.
-- **¿Efecto de sonido o mensaje de voz?** `[sound …]` es una puerta o un trueno que oye el
-  lector; una grabación enviada en el chat es `[voice …]`. Los lectores nunca oyen un efecto
-  tarde: ni después de una ausencia ni al volver atrás. Un efecto no ocupa tiempo en la
-  historia, así que agrega un `[wait 3s]` donde deba terminar antes de seguir. Pueden sonar
-  hasta tres a la vez.
+- **¿Efecto de sonido o mensaje de voz?** `[sound …]` es una puerta o un trueno que oye
+  el lector; una grabación enviada en el chat es `[voice …]`. Los lectores nunca oyen un
+  efecto tarde: ni después de una ausencia ni al volver atrás. La historia no se detiene
+  por un efecto, así que agrega un `[wait 3s]` donde deba terminar antes de seguir.
+  Pueden sonar hasta tres a la vez.
 - **Las palabras que empiezan una línea** (`picture`, `chat`, `ending`) van en inglés en
   todos los idiomas, en minúsculas. Un estado puede estar en cualquiera: `[se perdió la
   señal 5m]`.
@@ -132,15 +131,9 @@ Alice: No cuelgues.
   gate.png] -> gate` en ink, o `picture gate.png: Nuestro portón` con texto.
 - **Una historia que se acaba sin línea `[ending]`** tiene ahí un final propio solo si no
   hay ninguna línea `[ending]` en toda la historia.
-- **Cada día es un punto de regreso**, sin escribir ninguna línea, así que un final de una
-  historia de tres días ofrece cada día posterior al primero. El primero no crea ninguno:
-  siempre se puede empezar de nuevo. `[checkpoint …]` agrega otros, como antes de la última
-  decisión. Justo antes o después de una línea `[day …]`, solo le da otro nombre al punto de
-  ese día.
-- **Un recuerdo o un viaje en el tiempo:** `[day …]` acepta cualquier texto y `[time …]`
-  cualquier hora, incluso una anterior: `[day Hace diez años]` y luego `[time 09:30]`. La
-  lista de mensajes del lector sigue el orden en que se cuentan, y lo que guarda `[set …]`
-  queda igual.
+- **Los puntos de regreso** son los sitios a los que se puede volver desde un final:
+  escribe uno donde empieza un día, `[checkpoint Viernes]`, o antes de la última
+  decisión. El inicio no necesita ninguno, porque siempre se puede empezar de nuevo.
 - **Los recordatorios** siguen a una pregunta sin responder, después de 1 hora y de 24,
   también en un grupo. Nombran a quien habló por última vez, en el mismo idioma que la
   historia: `[Alice espera tu respuesta]`. `reminders` ([Ajustes](#settings)) cambia los
@@ -196,17 +189,16 @@ Alice: Está cerrado.
 
 ## Ajustes
 
-Son líneas de `StorySettings` o etiquetas al principio de un archivo ink. Aquí también se
-define cómo se ve la historia ([Aspecto](looks.md)). Otros, como `kept`, están en [Más sobre
-Twee](twee.md). Los últimos tres están desactivados si no dicen `on`:
+Son líneas de `StorySettings` o etiquetas al principio de un archivo ink. Aquí también
+se define cómo se ve la historia ([Aspecto](looks.md)). Otros, como `never ask`, están
+en [Más sobre Twee](twee.md). Los últimos tres están desactivados si no dicen `on`:
 
 - `reminders: 1h, 24h`: cuándo llega cada recordatorio de una pregunta que sigue sin
   respuesta: hasta 10 duraciones de un minuto o más, separadas por comas. `reminders: off`
   no envía ninguno. Estos dos tiempos son los de una historia sin esta línea.
 - `music: rain.mp3`: música que suena una y otra vez durante toda la historia, hasta que la
   cambie una línea `[music …]`.
-- `skip delays: on`: ninguna espera pasa de 5 segundos. El reloj de la historia avanza igual
-  toda la duración.
+- `skip delays: on`: ninguna espera pasa de 5 segundos.
 - `show countdown: on`, `show time away: on`: para un reproductor que muestra cuánto falta
   de una espera o cuánto duró la ausencia del lector.
 
@@ -283,10 +275,10 @@ respuesta de un `<<textinput>>` siempre es texto, como en Twine.
 
 ## Lo que ven los lectores
 
-El [reproductor](player.md) muestra una lista de chats y los mensajes en globos, con el
-reloj de la historia al lado; las imágenes, los videos y los mensajes de voz en el chat; los
-perfiles, la música, los efectos de sonido y el aspecto propio de la historia; y, si la
-historia lo activa, cuánto falta de una espera y cuánto duró la ausencia del lector.
+El [reproductor](player.md) muestra una lista de chats y los mensajes en globos; las
+imágenes, los videos y los mensajes de voz en el chat; los perfiles, la música, los
+efectos de sonido y el aspecto propio de la historia; y, si la historia lo activa,
+cuánto falta de una espera y cuánto duró la ausencia del lector.
 
 Durante una lectura, las opciones ya elegidas quedan cerradas. Un final ofrece los puntos de
 regreso por los que pasó el lector, y empezar de nuevo.

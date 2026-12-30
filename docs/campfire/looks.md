@@ -28,7 +28,7 @@ message sound: tap.mp3
 |---|---|
 | `skin` | The skin the story starts with: `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim` or `xitter`. Any other name is the default one |
 | `lock skin` | `on`: the reader can pick no other skin, and an app or page made of the story leaves the others out ([Lock the skin](#lock-the-skin)) |
-| `mode` | How the story looks while the reader's *Night mode* is on *Auto*, as it is at first. `light` or `dark`: always so. `time`: light from 07:00 to 19:00 by the story's own clock and dark at night, as its `[time …]` lines and its waits have it; a story without a `[time …]` follows the reader's device. Without this setting every story does |
+| `mode` | How the story looks while the reader's *Night mode* is on *Auto*, as it is at first. `light` or `dark`: always so. Without this setting it follows the reader's device |
 | `skin name` | Makes it the story's own, listed by this name beside those. The settings below do so too, by the story's title if it has no such name. It is `skin` with their changes |
 | `light NAME`, `dark NAME` | One of the colours below, for light or dark mode: `rgb` or `rrggbb`, with no `#`, which begins a tag in ink |
 | `bubbles`, `pictures` | The corners of the messages and of profile pictures: `round`, `soft` or `square` |
@@ -59,7 +59,7 @@ top of `skin`, and the `mode` if there is one: the settings then have no
 ```
 skin: neon
 lock skin: on
-mode: time
+mode: dark
 ```
 
 An Android app of that story, made on the site or with
@@ -97,9 +97,9 @@ attributes work too, but only the ones here are sure to stay:
 | `.chat`, `.header` | The open chat, and its top line with the name |
 | `.scroll`, `.messages` | What scrolls in the chat, and the column of messages in it |
 | `.turn`, `.turn-body` | Messages in a row by one person, with the picture; and without it |
-| `.message` | A message, or a line of the story's: `data-from` is `me`, `other` or `notice`, `data-name` who sent it, and `data-kind` one of `say`, `picture`, `video`, `voice`, `location`, `typing`, `status`, `day`, `gap` |
-| `.name`, `.time`, `.photo` | The sender's name, the time, and a picture or video, in a message. The name is there in every chat, also over the reader's own messages, but is shown only for the others in a group |
-| `.stamp`, `.sent` | A time between messages five minutes or more apart, and a word under the reader's last message |
+| `.message` | A message, or a line of the story's: `data-from` is `me`, `other` or `notice`, `data-name` who sent it, and `data-kind` one of `say`, `picture`, `video`, `voice`, `location`, `typing`, `status`, `gap` |
+| `.name`, `.photo` | The sender's name, and a picture or video, in a message. The name is there in every chat, also over the reader's own messages, but is shown only for the others in a group |
+| `.sent` | A word under the reader's last message |
 | `.intro` | A card that opens a chat: the face, the name and the bio |
 | `.face` | A profile picture, anywhere |
 | `.typing` | The dots of someone typing |
@@ -110,8 +110,8 @@ attributes work too, but only the ones here are sure to stay:
 | `.ending` | The buttons after an ending |
 | `.profile`, `.profile-photo`, `.bio` | A profile's page, its picture and its words |
 
-Not every skin shows `.search`, `.filters`, `.people`, `.name`, `.stamp`,
-`.sent` and `.intro`: `display: block` or `flex` brings one out, `none`
+Not every skin shows `.search`, `.filters`, `.people`, `.name`, `.sent`
+and `.intro`: `display: block` or `flex` brings one out, `none`
 puts it away. The skins themselves are style sheets of this kind, one
 block each in [the player](../../web/player.html), and examples to start
 from; they use the page's own names for the parts.

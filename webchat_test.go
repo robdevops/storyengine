@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -64,7 +63,7 @@ const fs = require("fs"), path = require("path"), [dir, seeds] = process.argv.sl
 const line = (S, st, e, said) => {
   if (e.k === "open" || e.k === "music" || e.k === "sound" || (e.k === "profile" && !e.said)) return null;
   if (e.k === "profile") return "[" + e.said + "]";
-  if (["day", "joined", "left", "status"].includes(e.k)) return "[" + e.text + "]";
+  if (["joined", "left", "status"].includes(e.k)) return "[" + e.text + "]";
   if (e.k === "last") return e.text;
   let t = (e.k === "location" ? "📍 " : "") + e.text;
   if (e.who && !e.me) {
@@ -80,7 +79,7 @@ for (const s of stories) for (const v of s.langs) for (let seed = 1; seed <= +se
   let S;
   try { S = v.make(); } catch (e) { out[s.id + (v.code ? "_" + v.code : "") + " " + seed] = ["" + e]; continue; }
   rows.push("reminders " + S.reminders.map((n) => n / 1000).join() + " music " + S.music);
-  let r = seed, st = S.start(0, {}), t = S.play(st, {}), back = false;
+  let r = seed, st = S.start(0), t = S.play(st, {}), back = false;
   for (let n = 0; n < 300; n++) {
     for (const e of t.events) { const l = line(S, st, e); if (l !== null) rows.push(l); }
     for (const c of t.choices || []) if (c.pic) rows.push(c.label + " <picture " + c.pic.file + ">"); // (the player shows it as the choice)
@@ -99,22 +98,18 @@ for (const s of stories) for (const v of s.langs) for (let seed = 1; seed <= +se
     const x = S.replay(0, st.start, JSON.parse(JSON.stringify(st.path)), true);
     if (!x.exact || JSON.stringify([x.t.events, x.t.choices, x.t.input]) !== JSON.stringify([t.events, t.choices, t.input])) rows.push("a saved play isn't the same");
     if (n % 2) st = x.st;
-    if (t.mark && seed % 4 === 0 && !back) { // gone back to, with kept variables
-      back = true; rows.push("again"); st = S.replay(0, st.start, t.mark.path, true).st; step = { k: { n: 7, nights: 7, met: "yes", other: 1 } };
+    if (t.mark && seed % 4 === 0 && !back) { // gone back to
+      back = true; rows.push("again"); st = S.replay(0, st.start, t.mark.path, true).st; step = { k: 1 };
     }
     t = S.play(st, step);
   }
-  rows.push("clock " + st.clock, "kept " + JSON.stringify(Object.entries(st.at.kept(S.kept)).sort()));
   out[s.id + (v.code ? "_" + v.code : "") + " " + seed] = rows;
 }
 console.log(JSON.stringify({ plays: out, notes, chats: stories.map((s) => { const S = s.langs[0].make(); return [s.id, S.title, S.chats.join(), S.cast.join(), S.ends.join(), S.labels.join()].join(" / "); }) }));
 `
 
 // typedChat is a story of typed answers, numbers and not.
-const typedChat = `:: StorySettings
-kept: $age, $late
-
-:: StoryInit
+const typedChat = `:: StoryInit
 <<set $age = 10>><<set $word = "9">><<set $kept = 5>><<set $five = "5">>
 
 :: Start
@@ -303,21 +298,7 @@ func chatRows(t *testing.T, st *story.Story, seed uint64) (out []string) {
 			}
 			e, _ := st.Ending(turn.Place)
 			out = append(out, "end "+e.Text)
-			var s struct {
-				Clock int `json:"clock"`
-			}
-			json.Unmarshal(state, &s)
-			var kept [][2]any
-			for _, k := range slices.Sorted(slices.Values(st.Kept)) {
-				if v, ok := turn.Vars[k]; ok {
-					kept = append(kept, [2]any{k, v})
-				}
-			}
-			var b bytes.Buffer
-			enc := json.NewEncoder(&b)
-			enc.SetEscapeHTML(false)
-			enc.Encode(append([][2]any{}, kept...))
-			return append(out, fmt.Sprint("clock ", s.Clock), "kept "+strings.TrimSpace(b.String()))
+			return out
 		case turn.Delay > 0:
 			out = append(out, fmt.Sprint("wait ", turn.Delay.Milliseconds()))
 		case turn.Input != nil:
@@ -333,7 +314,7 @@ func chatRows(t *testing.T, st *story.Story, seed uint64) (out []string) {
 		default:
 			out = append(out, "checkpoint")
 		}
-		if turn.Mark != nil && seed%4 == 0 && !back { // gone back to, with kept variables
+		if turn.Mark != nil && seed%4 == 0 && !back { // gone back to
 			out, back = append(out, "again"), true
 			state, target, vars = turn.Mark.State, turn.Mark.ID, story.Vars{"n": 7.0, "nights": 7.0, "met": "yes", "other": 1.0}
 		}
@@ -406,7 +387,7 @@ func TestWebChatRandom(t *testing.T) {
 	webChat(t, `
 const { stories } = CHATS.stories([{ name: "dice.json", text: process.argv[2] }]), out = {};
 for (const seed of [0, 1, 2, 77, 4294967219, 2147483648, 123456789]) {
-  const S = stories[0].langs[0].make(), p = S.start(seed, {}).at, rows = out[seed] = [];
+  const S = stories[0].langs[0].make(), p = S.start(seed).at, rows = out[seed] = [];
   for (let k = 0; ; k++) { for (let l; (l = p.next()) !== null; ) rows.push(l); if (!p.choices().length) break; p.choose(k); }
 }
 console.log(JSON.stringify(out));`, &got, unseeded(t))
@@ -415,7 +396,7 @@ console.log(JSON.stringify(out));`, &got, unseeded(t))
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := c.Open(seed, nil)
+		p, err := c.Open(seed)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -450,7 +431,7 @@ func TestWebChatPlays(t *testing.T) {
 	busy("reader", "", "[chat Alice] / Alice: Hi / [[Yo|More]]\n\n:: More / [wait 130m]")
 	busy("names", "", "[chat Alice] / Alice: / Alice: <<if $met>>Hi again<</if>> / Alice:Hello / Alice:[picture gate.png] / Me:Yo / Note: / At last: / 10:30 / https://example.com / Alice: [[On|Two]] / [[Off|Two]]")
 	files["names_en.json"] = `{"inkVersion":21,"root":[["^[chat Alice]","\n","^Alice: ","\n","^Alice:Hello","\n","^Me:Yo","\n","^10:30","\n","end",null],"done",null],"listDefs":{}}`
-	busy("you", "", "[chat Alice] / Alice: Awake? / You: Yes^Yes, I'm *up*. / You: [picture me.png: My tent] / You: [voice hum.mp3] / You: [wait 5s] / You: [picture me.gif] / You: [shrugs] / You: / Alice: Good. / [checkpoint The tent] / You: [location North gate] / [day Tuesday] / You: Hm. / you: No. / [[Look|Two]] / [[Sleep|Two]]")
+	busy("you", "", "[chat Alice] / Alice: Awake? / You: Yes^Yes, I'm *up*. / You: [picture me.png: My tent] / You: [voice hum.mp3] / You: [wait 5s] / You: [picture me.gif] / You: [shrugs] / You: / Alice: Good. / [checkpoint The tent] / You: [location North gate] / [Tuesday] / You: Hm. / you: No. / [[Look|Two]] / [[Sleep|Two]]")
 	busy("younamed", "", "[group Friends: You, Alice] / You: Hi. / [[Look|Two]]")
 	files["you_en.json"] = `{"inkVersion":21,"root":[["^[chat Alice]","\n","^You: Hi","\n","^Alice: Hello","\n","^You: Bye^Bye now","\n","end",null],"done",null],"listDefs":{}}`
 	// "You:" is kept by a translation, unless someone in the story has that name
@@ -469,18 +450,16 @@ func TestWebChatPlays(t *testing.T) {
 	busy("group", "", "[group Team: Alice, Bob] / Alice: Hi / Bob: Hi / [wait 130m] / [chat Bob] / [wait 130m] / [chat Team] / Alice: Yes / [wait 130m] / [chat Bob] / [wait 61m]")
 	busy("left", "", "[group Team: Alice, Bob] / Bob: Bye / [Bob left] / [wait 130m]")
 	busy("link", "", "[chat Alice] / Alice: Hi / [[delay 25m|Two]]")
-	// a day is a checkpoint, but for the first; one beside it names it
-	busy("days", "", "[day Day 1] / [chat Alice] / Alice: Hi / [day Day 2] / Alice: Up? / [checkpoint Noon] / [day Day 3] / Alice: Yes / [day Day 4] / [checkpoint The gate] / Alice: Go / [day Day 4] / [checkpoint Dusk] / Alice: Now / [chat Bob] / [day Day 5] / [[On|Two]] / [[Off|Two]]")
-	busy("firstday", "", "[chat Alice] / [checkpoint Here] / [music rain.mp3] / [day Day 1] / [day Day 2] / Alice: Hi / [checkpoint Then] / [music off] / [day Day 3] / Alice: So? / [ask n Name?]")
+	// checkpoints before anything, beside each other and beside a day's line
+	busy("days", "", "[checkpoint Day 1] / [Day 1] / [chat Alice] / Alice: Hi / [Day 2] / Alice: Up? / [checkpoint Noon] / [Day 3] / Alice: Yes / [checkpoint Day 4] / [checkpoint The gate] / Alice: Go / [Day 4] / [checkpoint Dusk] / Alice: Now / [chat Bob] / [checkpoint Day 5] / [[On|Two]] / [[Off|Two]]")
+	busy("firstday", "", "[chat Alice] / [checkpoint Here] / [music rain.mp3] / [Day 1] / [Day 2] / Alice: Hi / [checkpoint Then] / [music off] / [Day 3] / Alice: So? / [ask n Name?]")
 	busy("music", "music: rain.mp3\nreminders: 6h, 20m, 6h", "[chat Alice] / [music chase.mp3 once] / Alice: Hi / [music chase.mp3] / [music .mp3] / [sound lamp.mp3] / [sound loud] / Alice: [sound lamp.mp3] / [music loud] / [music off] / [[On|Two]] / [[Off|Two]]")
-	busy("profile", "skin: whazzup", "[profile Alice alice.png: First] / [chat Alice] / [checkpoint Here] / [profile Alice: Up late] / [day Day 1] / Alice: Hi / [profile Alcie: No one's] / [profile Alice] / [profile class starts 5m] / Alice: [profile Alice: Said] / [profile Team team.jpg] / [profile Alice:] / [[On|Two]] / [[Off|Two]]\n\n:: Else / [group Team: Bob]")
+	busy("profile", "skin: whazzup", "[profile Alice alice.png: First] / [chat Alice] / [checkpoint Here] / [profile Alice: Up late] / [Day 1] / Alice: Hi / [profile Alcie: No one's] / [profile Alice] / [profile class starts 5m] / Alice: [profile Alice: Said] / [profile Team team.jpg] / [profile Alice:] / [[On|Two]] / [[Off|Two]]\n\n:: Else / [group Team: Bob]")
 	busy("quiet_de", "reminders: Off", "[group Team: Alice, Bob] / [[On|Two]] / [[Off|Two]]")
 	busy("tooshort", "reminders: 20m, 59s", "[group Team: Alice, Bob] / Bob: Hi / [[On|Two]] / [[Off|Two]]")
 	busy("toomany", "reminders: 1m,2m,3m,4m,5m,6m,7m,8m,9m,10m,11m", "[chat Alice] / [[On|Two]] / [[Off|Two]]")
 	// choices that are pictures
 	busy("picks", "", "[chat Alice] / Alice: Which? / [[picture gate.png|Gate]] / [[Picture gate_two.jpeg|Gate]] / [[Neither|Two]] / [[picture notes.txt|Two]]\n\n:: Gate / Alice: And? / [[picture one.png: Our gate|Third]] / [[picture two.png : The pond^By the pond|Third]] / [[picture three.jpg|Third]]\n\n:: Third / Alice: Good. / [[picture gate.png|Two]] / [[On|Two]]")
-	// kept variables a passage changes above and below the checkpoints in it, and an answer
-	busy("rekept", "kept: $n, $met", "<<set $n = $n + 1>> / [chat Alice] / Alice: $n<<set $m = $n>> / [checkpoint Noon] / Alice: $n, $m / <<if $n gt 5>> / Alice: Many / <<endif>> / [ask met Met?] / Alice: $met / <<set $n = $n + 1>> / [checkpoint Dusk] / Alice: $n, $met / [wait 1s] / Alice: $n<<set $n = $n + 1>> / [[On|More]]\n\n:: More / <<set $n = $n + 1>> / Alice: $n / [day Dawn] / Alice: $n / [[On|Two]]")
 	// no-break spaces, and one of no width, as an editor or a web page puts them in
 	busy("spaces", "", "[chat Alice] / Alice:\u00a0Hello / Alice:&nbsp;Hi &nbsp; there / \ufeffAlice: So / \u00a0 / \ufeff / &nbsp; / &#160; / [ask x\u00a0What?] / [ask y&nbsp;And?] / Alice: $x, $y / [profile Alice\u00a0a.png] / <<img gate.png>>Alice:\u202fHere / [[picture\u00a0gate.png\u00a0: Our gate|Two]] / [[picture\u2009gate.png|Two]]")
 	// words with no quotes in any script, and no-break spaces, in the lines that decide
@@ -657,7 +636,7 @@ func TestWebChatProfiles(t *testing.T) {
 	webChat(t, `
 const S = CHATS.stories([{ name: "a.twee", text: process.argv[2] }]).stories[0].langs[0].make(), out = [];
 const said = (t) => t.events.filter((e) => e.k === "profile").map((e) => e.name + "=" + e.file + "|" + e.text).join();
-let st = S.start(0, {}), t = S.play(st, {}), path; out.push(said(t));
+let st = S.start(0), t = S.play(st, {}), path; out.push(said(t));
 t = S.play(st, { g: 1 }); path = t.mark.path; out.push(said(t));
 const seen = []; S.replay(0, st.start, path, true, (x) => seen.push(said(x))); out.push("back: " + seen.join(";"), S.faces.join());
 console.log(JSON.stringify(out));`, &got, ":: Start\n[profile Alice a.png: One: early]\n[chat Alice]\nAlice: Hi\n[profile Alcie x.png]\n[checkpoint Noon]\n[profile Alice: Two]\n[profile Our group g.jpg]\n[profile Alice:]\nAlice: Bye\n[group Our group: Alice]\n[ending Done]\n")
@@ -688,7 +667,7 @@ func TestWebChatSkin(t *testing.T) {
 const out = process.argv.slice(2).map((text, i) => { const S = CHATS.stories([{ name: "a" + (text[0] === "{" ? ".json" : ".twee"), text }]).stories[0].langs[0].make(); return chatSkinRead(S.skin, "The gate", (n, kind) => n === "tap.mp3" && kind === "sound" || n === "skin.css" && kind === "style" && i === 3); });
 console.log(JSON.stringify(out));`, &got, twee("skin: WhazzUp"), twee("skin: chatty\nlight mineText: #A1B2C3\ndark sky: fff"), twee("message sound: tap.mp3\ntext font: a.woff2\nbubbles: oval"),
 		twee("choice sound: tap.mp3\nlayout: log")+"\n:: Look [stylesheet]\n.a { color: red }\n", twee("layout: grid"), inkJSON, twee(all),
-		twee("Lock Skin: ON\nskin: neon\nmode: Time"), strings.Replace(inkJSON, "^skin name: Dusk", "^lock skin: on", 1), twee("lock skin: neon\nmode: night"))
+		twee("Lock Skin: ON\nskin: neon\nmode: Dark"), strings.Replace(inkJSON, "^skin name: Dusk", "^lock skin: on", 1), twee("lock skin: neon\nmode: night"))
 	type want struct {
 		id, own string
 		notes   int
@@ -700,7 +679,7 @@ console.log(JSON.stringify(out));`, &got, twee("skin: WhazzUp"), twee("skin: cha
 		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"choice":"tap.mp3"},"bubbles":"","pictures":"","sheet":"skin.css","layout":"log"}`, 0, "false"},
 		{"default", "null", 1, "false"},
 		{"default", `{"name":"Dusk","light":{},"dark":{"bubbleText":"#abc"},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 0, "false"}, {"telegrim", "", 0, "false"},
-		{"neon", "null", 0, "true time"}, {"default", "", 0, "true"}, {"default", "null", 2, "false"}} {
+		{"neon", "null", 0, "true dark"}, {"default", "", 0, "true"}, {"default", "null", 2, "false"}} {
 		if g := got[i]; g.ID != w.id || w.own != "" && string(g.Own) != w.own || len(g.Notes) != w.notes || w.told != strings.TrimSpace(fmt.Sprint(g.Lock, " ", g.Mode)) {
 			t.Errorf("%d: %s %s %v %q %q", i, g.ID, g.Own, g.Lock, g.Mode, g.Notes)
 		}
@@ -715,19 +694,18 @@ func TestWebChatNotes(t *testing.T) {
 	writeFiles(t, dir, map[string]string{"night-garden.twee": exampleFile(t, "night-garden.twee"), "night-garden.json": "{}", "plain.twee": ":: Start\nAlice: Hi\n",
 		"night-garden.twee.fix.fr.json": `{"kind":"translation","fixes":[]}`, "lost_en.twee.fix.fr.json": `{"kind":"translation","fixes":[]}`})
 	webChat(t, webChatPlay, &got, dir, "1")
-	if want := []string{"night-garden / Night garden / Garden keepers,Alice,Bob / Alice,Bob / The new tenant,Three keepers,Still on,A midnight snack / Day 2, evening"}; !slices.Equal(got.Chats, want) || len(got.Notes) != 2 {
+	if want := []string{"night-garden / Night garden / Garden keepers,Alice,Bob / Alice,Bob / The new tenant,Three keepers,Still on,A midnight snack / "}; !slices.Equal(got.Chats, want) || len(got.Notes) != 2 {
 		t.Errorf("stories %q, want %q; notes %q", got.Chats, want, got.Notes)
 	}
 }
 
-// webChatStory has what the example doesn't: kept variables, checkpoints
+// webChatStory has what the example doesn't: checkpoints
 // and endings listed apart, several questions in a passage, HTML, links
 // that wait, typed answers to a <<textinput>>, joined links, loops.
 const webChatStory = `:: StoryTitle
 Gate &amp; key
 
 :: StorySettings
-kept: $met, $n
 never ask: $skipped
 
 :: StoryInit
@@ -743,7 +721,6 @@ never ask: $skipped
 
 :: Start
 [group Gate: Alice, Bob]
-[time 9:05]
 Alice: Hello &lt;you&gt; &amp; <b>all</b>, <i>really</i>.
 Tom: no one's name
 Nobody speaks here
@@ -762,9 +739,7 @@ Tom: Hi.
 [signal lost 90s]
 [wait 1.5s]
 [wait soon]
-[time 8:00]
-[day ]
-[skip 1d]
+[Friday]
 [[Yes^Oh yes|Morning]]
 [[😀|Smile]]
 [[Go &amp; see|See]]
@@ -819,7 +794,6 @@ for (const [k, l] of Object.entries(ALL)) {
 for (const lang of [...LANGS, "es-419", "zh-TW", "xx"]) {
   CHATWORDS.use(lang); const as = lang === "xx" ? 0 : LANGS.indexOf(lang.split("-")[0]);
   if (word("settings") !== ALL.settings[as]) bad.push(lang + ": other words");
-  if (CHATWORDS.time(9, 5) !== "09:05") bad.push(lang + ": " + CHATWORDS.time(9, 5));
   for (const m of [0.2, 1, 25, 480]) if (!/\S/.test(CHATWORDS.long(m * 60000))) bad.push(lang + ": no length");
 }
 console.log(JSON.stringify(bad));`, &bad)
@@ -854,10 +828,10 @@ console.log(JSON.stringify(bad));`, &bad)
 const webChatCarry = `
 const make = (text) => CHATS.stories([{ name: "a.twee", text }]).stories[0].langs[0].make();
 console.log(JSON.stringify(JSON.parse(process.argv[2]).map((c) => {
-  let S = make(c.story), st = S.start(1, {}), t = S.play(st, {}); const marks = {}, out = [];
+  let S = make(c.story), st = S.start(1), t = S.play(st, {}); const marks = {}, out = [];
   const take = (step) => {
     if (t.mark) marks[t.mark.label] = t.mark.path;
-    if (step[0] === "<") { const k = t.kept; st = S.replay(1, st.start, marks[step.slice(1)], true).st; t = S.play(st, { k }); }
+    if (step[0] === "<") { st = S.replay(1, st.start, marks[step.slice(1)], true).st; t = S.play(st, { k: 1 }); }
     else t = S.play(st, step === "." ? { g: 1 } : { c: +step });
   };
   (c.before || []).forEach(take);
@@ -928,16 +902,15 @@ func chatCarry(t *testing.T, c carriedChat) (out []string) {
 
 // Reading a play again keeps its place, in both alike, also on an edited
 // story or, in the web player, in another language: the branch of two
-// choices with one label, and the checkpoint a rewind led to, with the
-// kept variables it had then.
+// choices with one label, and the checkpoint a rewind led to.
 func TestWebChatCarry(t *testing.T) {
-	const top = ":: StorySettings\nkept: $found\n\n:: Start\n[chat Alice]\nAlice: Which way?\n"
+	const top = ":: Start\n[chat Alice]\nAlice: Which way?\n"
 	const ways = top + "[[Wait|Gate]]\n[[Wait|Pond]]\n\n:: Gate\nAlice: At the gate.\n[wait 1s]\nAlice: Gate it is.\n[ending Gate]\n\n:: Pond\nAlice: At the pond.\n[wait 1s]\nAlice: Pond it is.\n[ending Pond]\n"
-	const days = top + `[day Day 2]
+	const days = top + `[checkpoint Day 2]
 Alice: Two.
 [wait 1s]
-[day Day 3]
-<<if $found is 1>>Alice: Apples!<<endif>>
+[checkpoint Day 3]
+<<set $found = 1>>
 [[Left|Shed]]
 [[Right|Shed]]
 
@@ -962,10 +935,10 @@ Alice: $found apples.
 		{"itself reworded", carriedChat{Story: ways, Edited: edit(ways, "[[Wait|Pond]]", "[[Stay|Pond]]"), Before: []string{"1"}}, "not exact"},
 		{"reworded", carriedChat{Story: ways, Edited: edit(ways, "[[Wait|Pond]]", "[[Stay|Pond]]"), Before: []string{"0"}, After: []string{"."}}, "Gate it is."},
 		{"back", carriedChat{Story: days, Edited: edit(days, "Two.", "Two!"), Before: back, After: []string{"0"}}, "2 apples."},
-		{"back twice", carriedChat{Story: days, Edited: edit(days, "Two.", "Two!"), Before: append(slices.Clone(back), "1", "<Day 2", ".", "."), After: []string{"0"}}, "3 apples."},
-		{"back, a day put in", carriedChat{Story: days, Edited: edit(days, "Alice: Two.", "Alice: Two.\n[day Day 2b]\nAlice: Hm."), Before: back, After: []string{"0"}}, "2 apples."},
+		{"back twice", carriedChat{Story: days, Edited: edit(days, "Two.", "Two!"), Before: append(slices.Clone(back), "1", "<Day 2", ".", "."), After: []string{"0"}}, "2 apples."},
+		{"back, a day put in", carriedChat{Story: days, Edited: edit(days, "Alice: Two.", "Alice: Two.\n[checkpoint Day 2b]\nAlice: Hm."), Before: back, After: []string{"0"}}, "2 apples."},
 		{"back, in other words", carriedChat{Story: days, Edited: edit(days, "Day ", "Tag ", "[[Left", "[[Links", "[[Right", "[[Rechts"), Before: back, After: []string{"0"}}, "2 apples."},
-		{"back to one taken out", carriedChat{Story: days, Edited: edit(days, "[day Day 3]\n", ""), Before: back}, "not exact"},
+		{"back to one taken out", carriedChat{Story: days, Edited: edit(days, "[checkpoint Day 3]\n", ""), Before: back}, "not exact"},
 	}
 	var in []carriedChat
 	for _, c := range cases {
@@ -986,7 +959,7 @@ Alice: $found apples.
 			t.Errorf("%s: the player %q, want %q", c.name, s, c.want)
 		}
 	}
-	if s := strings.Join(got[len(cases)], " "); s != "Apples! 2 apples." {
+	if s := strings.Join(got[len(cases)], " "); s != "2 apples." {
 		t.Errorf("a play saved before: %q", s)
 	}
 }

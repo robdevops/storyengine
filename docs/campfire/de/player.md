@@ -44,8 +44,8 @@ Kopie.
   sich im Vollbild und lässt sich vergrößern: mit zwei Fingern, doppelt tippen, dem Mausrad
   oder `+`, `-` und den Pfeiltasten. Der Knopf oben links, Escape und die Zurück-Taste des
   Geräts gehen jeweils einen Schritt zurück.
-- **Zurückgehen** kannst du nur an einem Ende: zu den Tagen und jedem Wiedereinstieg, an
-  dem du vorbeigekommen bist, oder an den Anfang.
+- **Zurückgehen** kannst du nur an einem Ende: zu jedem Wiedereinstieg, an dem du
+  vorbeigekommen bist, oder an den Anfang.
 - **Fehler** in einer Geschichte, etwa ein Link, dessen Abschnitt fehlt, werden gemeldet
   und sind kein Ende. Nach einer Antwort kannst du die Frage noch einmal beantworten; nach
   einer Wartezeit hält die Geschichte dort an, bietet dieselben Wege zurück wie ein Ende
@@ -64,9 +64,9 @@ Kopie.
   (nur bei einer Geschichte mit Musik), *Mitteilungen*, *Nachrichtentöne*, *Wartezeiten*,
   *Nachtmodus* und *Design*.
 - **Nachtmodus** steht am Anfang auf *automatisch*: dunkel oder hell nach dem `mode` der
-  Geschichte, der sich nach ihrer Uhr richten kann, oder sonst nach dem Gerät. Mit *an* und
-  *aus* bleibt jede Geschichte dunkel oder hell. Eine Geschichte, die ihr Design sperrt und
-  einen `mode` setzt, bietet ihn nicht an.
+  Geschichte oder sonst nach dem Gerät. Mit *an* und *aus* bleibt jede Geschichte dunkel
+  oder hell. Eine Geschichte, die ihr Design sperrt und einen `mode` setzt, bietet ihn
+  nicht an.
 - **Neue Nachrichten machen keinen Ton**, und ihre Mitteilungen auch nicht, bis du
   *Nachrichtentöne* einschaltest. Bei einer Geschichte mit eigenem `message sound` sind sie
   von Anfang an eingeschaltet; ohne ihn ist es ein kurzer Klang.

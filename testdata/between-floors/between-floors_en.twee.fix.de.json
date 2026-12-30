@@ -4,46 +4,46 @@
   "fixes": [
     {
       "id": "T:Start#1",
-      "en": "88a0ef6f8c9de588",
-      "text": "[day Donnerstagnacht]"
+      "en": "1a357cae3ca44cd8",
+      "text": "[Donnerstagnacht]"
     },
     {
-      "id": "T:Start#3",
+      "id": "T:Start#2",
       "en": "560c2126388c1da0",
       "text": "[profile Alice alice.jpg: Steckt im Aufzug.]"
     },
     {
-      "id": "T:Start#4",
+      "id": "T:Start#3",
       "en": "06dbc5ef4542b3a6",
       "text": "[profile Bob bob.jpg: Nachtportier. Seit neunzehn Jahren.]"
     },
     {
-      "id": "T:Start#5",
+      "id": "T:Start#4",
       "en": "c51bf2578b305fcb",
       "text": "Du hast Nachtschicht beim Notruf für Aufzüge."
     },
     {
-      "id": "T:Start#6",
+      "id": "T:Start#5",
       "en": "394963a1350dea09",
       "text": "Alice: Hallo? Auf dem Aufkleber hier steht, ich soll dieser Nummer schreiben, wenn der Aufzug stehen bleibt."
     },
     {
-      "id": "T:Start#7",
+      "id": "T:Start#6",
       "en": "3a97a1a2a08283b5",
       "text": "Alice: Er ist stehen geblieben."
     },
     {
-      "id": "T:Start#8",
+      "id": "T:Start#7",
       "en": "1cb8bc0ce20777e7",
       "text": "Alice: [picture panel.jpg: Irgendwo zwischen 4 und 5.]"
     },
     {
-      "id": "T:Start#9",
+      "id": "T:Start#8",
       "en": "8f7f2e68fa5340c2",
       "text": "[[Ist was gebrochen?|hurt]]"
     },
     {
-      "id": "T:Start#10",
+      "id": "T:Start#9",
       "en": "a8ad4f1d623a0fde",
       "text": "[[In welchem Aufzug bist du?|which]]"
     },
@@ -198,12 +198,12 @@
       "text": "Alice: Bitte nicht"
     },
     {
-      "id": "T:closed#4",
+      "id": "T:closed#3",
       "en": "57cdbbe4a734df06",
       "text": "02:14 Uhr. Aufzug 2. Laut Hotel niemand drin. Notruf abgeschlossen."
     },
     {
-      "id": "T:closed#5",
+      "id": "T:closed#4",
       "en": "1a52f6bad73c4664",
       "text": "[ending Abgeschlossen: Es ist das zweite Mal, dass du einen Notruf zu Aufzug 2 abschließt.]"
     },
@@ -729,36 +729,41 @@
     },
     {
       "id": "T:morning#2",
-      "en": "22edf554515cd850",
-      "text": "[day Freitag]"
+      "en": "7c37a7ca4c4253c2",
+      "text": "[checkpoint Freitag]"
     },
     {
       "id": "T:morning#3",
+      "en": "273e5e87e4b1c86a",
+      "text": "[Freitag]"
+    },
+    {
+      "id": "T:morning#4",
       "en": "da885a96061b3989",
       "text": "[profile Alice: Fünfter Stock. Nie wieder.]"
     },
     {
-      "id": "T:morning#5",
+      "id": "T:morning#6",
       "en": "3229555a2e63f0dc",
       "text": "Alice: Als ich geschlafen habe, hat Bob das Buch zur Polizei gebracht. Der Fall wird neu aufgerollt."
     },
     {
-      "id": "T:morning#6",
+      "id": "T:morning#7",
       "en": "d9ab9135d5f76db6",
       "text": "Alice: Sie suchen jemanden, der in der Nacht am Telefon war."
     },
     {
-      "id": "T:morning#7",
+      "id": "T:morning#8",
       "en": "0566a64f0c55e41e",
       "text": "Alice: Das ist keine Bitte. Ich erzähle es dir nur."
     },
     {
-      "id": "T:morning#8",
+      "id": "T:morning#9",
       "en": "6ac61719ba6c6214",
       "text": "[[Ich komme|on record]]"
     },
     {
-      "id": "T:morning#9",
+      "id": "T:morning#10",
       "en": "74bc402279822b18",
       "text": "[[Ich kann nicht|off record]]"
     },

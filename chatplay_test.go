@@ -69,7 +69,7 @@ Garden
 
 :: Start
 [chat Alice]
-[day Day 2, evening]
+[Day 2, evening]
 Alice: Look at this.
 Alice: [picture gate.png]
 Alice: [picture gate.png: Our gate.]

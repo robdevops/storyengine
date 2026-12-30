@@ -49,8 +49,8 @@ de esto. Todas las páginas están en el [índice](README.md).
 
 ## Pasajes especiales para volver atrás y para los finales
 
-`StoryCheckpoints` indica los pasajes a los que se puede volver desde un final, como enlaces
-cuyo texto es el del botón. Las líneas `[day …]` y `[checkpoint …]` hacen lo mismo:
+`StoryCheckpoints` indica los pasajes a los que se puede volver desde un final, como
+enlaces cuyo texto es el del botón. Las líneas `[checkpoint …]` hacen lo mismo:
 
 ```
 :: StoryCheckpoints
@@ -88,8 +88,6 @@ incluso dentro de una línea:
   como está escrita.
 - **Mostrar:** `$name` en un mensaje muestra su valor, y `<<print $v + 1>>`, `<<= $v>>` o
   `<<$v>>`, un valor calculado.
-- **Conservar:** `kept: $count, $won` en `StorySettings` indica variables que la historia
-  recuerda de una lectura a la siguiente. Todas las demás empiezan de cero.
 - **`_name`** es una variable que dura hasta el siguiente pasaje. Muéstrala con `<<print
   _name>>`.
 - **`<<silently>> … <<endsilently>>`** ejecuta lo que contiene y no muestra nada.

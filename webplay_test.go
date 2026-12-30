@@ -154,34 +154,21 @@ return out;
 }
 
 // deadEndStory has a choice that leads nowhere, a wait that does, and a
-// checkpoint that does once the garden is seen.
-const deadEndStory = `:: StorySettings
-kept: $won $seen
-
-:: StoryInit
-<<set $won = 0>>
-<<set $seen = 0>>
-
-:: Start
+// checkpoint before a question.
+const deadEndStory = `:: Start
 [chat Alice]
 Alice: Ready?
 [[Yes|Two]]
 [[No|Two]]
 
 :: Two
-<<set $won = 5>>
 [checkpoint The gate]
-<<if $seen is 1>>
-[[Nowhere]]
-<<else>>
 Alice: Which way?
 [[Left|Nowhere]]
 [[Right|Three]]
 [[Wait|Four]]
-<<endif>>
 
 :: Three
-<<set $seen = 1>>
 Alice: Here we are.
 [ending The garden]
 
@@ -193,7 +180,7 @@ Alice: Bob waters the garden.
 
 // TestWebPlayError checks a chat story with an error in it: it is not an
 // ending, the question it came after can be answered again, also after a
-// reload, what the story kept stays, and the app is told of what comes before
+// reload, and the app is told of what comes before
 // the error.
 func TestWebPlayError(t *testing.T) {
 	const script = `
@@ -202,10 +189,9 @@ const toasts = () => [...document.querySelectorAll(".toast")].map((e) => (/can.t
 await story(text); CHATLOOK.go("Alice"); csAnswer(0); await sleep(9000);
 csAnswer(0, "to the left"); out.toasts = toasts(); await sleep(9000); out.wrong = see();
 await story(text); out.again = see();
-csAnswer(2); out.ahead = csAhead().map((x) => x.body); await sleep(150000); out.wait = see(); out.kept = CS.T.kept.won; out.tray = $("#csTray h2").textContent.replace(/:.*/, "");
+csAnswer(2); out.ahead = csAhead().map((x) => x.body); await sleep(150000); out.wait = see(); out.tray = $("#csTray h2").textContent.replace(/:.*/, "");
 await story(text); out.reload = see();
 csAgain(CS.marks[0].path); await sleep(9000); out.back = see(); csAnswer(1); await sleep(9000); out.right = see();
-csAgain(CS.marks[0].path); out.bad = [CS.T.stuck ? "stuck" : "", CS.T.kept.seen].join();
 return out;`
 	var got map[string]any
 	webPage(t, "", script, &got)
@@ -213,11 +199,11 @@ return out;`
 		"toasts": []any{"error"},
 		"wrong":  "Left,Right,Wait /  /  / Yes,g / Which way?",
 		"again":  "Left,Right,Wait /  /  / Yes,g / Which way?",
-		"wait":   " / |stuck /  / Yes,g,Wait / Bob waters the garden.", "kept": 5.0, "tray": "The story can’t go on",
+		"wait":   " / |stuck /  / Yes,g,Wait / Bob waters the garden.", "tray": "The story can’t go on",
 		"reload": " / |stuck /  / Yes,g,Wait / Bob waters the garden.",
-		"ahead":  []any{"Bob waters the garden."}, "bad": "stuck,1",
-		"back":  "Left,Right,Wait /  /  / Yes,g / Which way?",
-		"right": ` / The garden| / ["The garden"] / Yes,g,Right / Here we are.`,
+		"ahead":  []any{"Bob waters the garden."},
+		"back":   "Left,Right,Wait /  /  / Yes,g / Which way?",
+		"right":  ` / The garden| / ["The garden"] / Yes,g,Right / Here we are.`,
 	}
 	for k, w := range want {
 		if !reflect.DeepEqual(got[k], w) {
@@ -305,22 +291,20 @@ return out;`
 	}
 }
 
-// TestWebChatTimes checks, in each skin, what tells when a message came and
-// from whom: a time by messages hours or a day apart, also by one person,
-// and by a voice message and an emoji, and the name over an emoji in a group.
-func TestWebChatTimes(t *testing.T) {
+// TestWebChatNames checks, in each skin, that a message says who sent it in
+// a group, also over an emoji, and that none has a time.
+func TestWebChatNames(t *testing.T) {
 	const script = `
-const text = ":: StorySettings\nskip delays: on\n\n:: Start\n[time 22:00]\n[chat Alice]\nAlice: The gate is shut.\nAlice: The lamp is out too.\n[Alice is asleep 8h]\nAlice: The gate is open again.\n[Alice is on the ladder 4h]\nAlice: [voice steps.mp3]\n[Alice is on the ladder 24h]\nAlice: Now it is painted.\n[group Keepers: Alice, Bob]\nAlice: Who has the ladder?\nBob: ❤️\nBob: My heart, that is.\n";
+const text = ":: StorySettings\nskip delays: on\n\n:: Start\n[chat Alice]\nAlice: The gate is shut.\nAlice: The lamp is out too.\n[Alice is asleep 8h]\nAlice: The gate is open again.\n[Alice is on the ladder 4h]\nAlice: [voice steps.mp3]\n[Alice is on the ladder 24h]\nAlice: Now it is painted.\n[group Keepers: Alice, Bob]\nAlice: Who has the ladder?\nBob: ❤️\nBob: My heart, that is.\n";
 await startChat(new Map([["cst/gate.twee", { blob: new Blob([text]) }], ["cst/media/steps.mp3", { blob: new Blob(["ID3 "]) }]]), true); await sleep(60000);
 const out = {}, seen = (of) => [...document.querySelectorAll(of)].filter((e) => e.getClientRects().length).map((e) => e.textContent).join();
-for (const id in LOOKS) { CS.skin = { id, own: null }; CHATLOOK.dress(); const l = []; for (const c of CS.chats) { CHATLOOK.go(c.id); l.push(seen("#csMsgs :is(.kat, .km time)"), seen("#csMsgs .km em")); } out[id] = l.join(" / "); }
+for (const id in LOOKS) { CS.skin = { id, own: null }; CHATLOOK.dress(); const l = []; for (const c of CS.chats) { CHATLOOK.go(c.id); l.push(seen("#csMsgs time"), seen("#csMsgs .km em")); } out[id] = l.join(" / "); }
 return out;`
 	var got map[string]string
 	webPage(t, "", script, &got)
-	const each, last, stamps = "22:00,22:00,06:00,10:00,10:00 /  / 10:00,10:00,10:00 / Alice,Bob", "22:00,06:00,10:00,10:00 /  / 10:00,10:00 / Alice,Bob", "22:00,06:00,10:00,10:00 /  / 10:00 / Alice,Bob"
-	want := map[string]string{"default": each, "whazzup": each, "telegrim": each, "crapchat": strings.Replace(each, " /  / ", " / Alice,Alice,Alice,Alice / ", 1), "xitter": last, "umessage": stamps, "bookface": stamps, "instasham": stamps, "wegossip": stamps}
-	for _, id := range []string{"bubblegum", "paper", "wildflower", "nightgarden", "neon", "terminal", "riot", "brick", "orbit", "walnut"} {
-		want[id] = each
+	want := map[string]string{"crapchat": " / Alice /  / Alice,Bob"}
+	for _, id := range []string{"default", "whazzup", "telegrim", "xitter", "umessage", "bookface", "instasham", "wegossip", "bubblegum", "paper", "wildflower", "nightgarden", "neon", "terminal", "riot", "brick", "orbit", "walnut"} {
+		want[id] = " /  /  / Alice,Bob"
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%q, want %q", got, want)
@@ -691,7 +675,7 @@ await garden(); for (let n = 0; n < 60 && !tray.classList.contains("kkeep"); n++
   const a = UPM.asks[0]; if (!a) { uniSkip(); uniTick(); continue; }
   if (CHATLOOK.at !== a.chat) CHATLOOK.go(a.chat); if (picks().length) picks()[0].click(); else UPM.answer(null, "Bob");
 }
-out.push(high(tray) > 40); UC.P.next = () => null; uniDraw(); out.push(!tray.classList.contains("kkeep"), high(tray) < 40); UC.on = false; CHATLOOK.stop();
+out.push(high(tray) > 40, /^[0-9]{2}:[0-9]{2}$/.test(($("#csMsgs .km time") || {}).textContent)); UC.P.next = () => null; uniDraw(); out.push(!tray.classList.contains("kkeep"), high(tray) < 40); UC.on = false; CHATLOOK.stop();
 const oiled = Array.from({ length: 7 }, (_, i) => "[[" + "Oil hinge " + i + ", then bolt, latch, chain, rivet and padlock" + "|Shut]]").join("\n"), hinges = ":: Start\nAlice frowns.\n" + oiled + "\n\n:: Shut\nSqueak!\n[[delay 70s|Later]]\n\n:: Later\nSilence.\n";
 await startGame(new Map([["storydata_en.txt", { blob: new Blob([hinges]) }]]), true);
 const dock = $("#dock"); await until(() => dock.querySelectorAll(".choice").length === 7); const all = high(dock); dock.querySelector(".choice").click(); await until(() => dock.classList.contains("keep") && !dock.firstChild);
@@ -700,7 +684,7 @@ return out;
 `
 	var got []bool
 	webPage(t, "", madeUni(t)+script, &got)
-	if len(got) != 7 || slices.Contains(got, false) {
+	if len(got) != 8 || slices.Contains(got, false) {
 		t.Errorf("got %v, want all true", got)
 	}
 }
@@ -825,6 +809,23 @@ const back = new Uint8Array(await unpackOwn(z).arrayBuffer()); out.push(back.len
 	var got []any
 	webPage(t, "", script, &got)
 	if want := []any{true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// TestWebPlayBefore: a play saved when stories had a clock and kept
+// variables is found again by its texts: a step that a day took is not
+// missed, and no other choice is made.
+func TestWebPlayBefore(t *testing.T) {
+	const script = `
+
+const out = [], again = async (text, back) => { await story(text); const K = kept(); chatStop(); CS.on = false; lsSet("play:" + CS.id, JSON.stringify(Object.assign(K, { lone: 1, n: 0, at: Date.now() }, back))); await story(text); out.push(said().join(" | "), kept().lone); };
+await again(":: Start\n[chat Alice]\nAlice: One.\n[day Day 2]\nAlice: Two.\n[wait 80h]\nAlice: Three.\n[[Yes|Next]]\n\n:: Next\nAlice: Four.\n[wait 80h]\nAlice: Five.\n", { path: [{ g: 2 }, { c: 0, t: "Yes" }] });
+await again(":: Start\n[set nights to 1]\n[chat Alice]\nAlice: Who?\n[[Bob|Two]]\n[if nights > 1]\n[[Nobody|Two]]\n[end]\n[[Me|Two]]\n\n:: Two\nAlice: Oh.\n[[Yes|Start]]\n", { start: { nights: 2 }, path: [{ c: 1, t: "Nobody" }] });
+return out;`
+	var got []any
+	webPage(t, "", script, &got)
+	if want := []any{"One. | day Day 2 | Two. | Three. | Me: Yes | Four.", 2.0, "Who?", 2.0}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }

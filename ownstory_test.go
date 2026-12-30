@@ -63,9 +63,9 @@ func TestOwnTranslation(t *testing.T) {
 		ext := filepath.Ext(c.file)
 		dir := ownDir(t, map[string]string{"night-garden_en" + ext: exampleFile(t, c.file)})
 		pkg := filepath.Join(dir, "night-garden_en"+ext)
-		first := "T:Start#3"
+		first := "T:Start#2"
 		if ext == ".json" {
-			first = "T:start#3"
+			first = "T:start#2"
 		}
 		path := putFix(t, pkg, "fr", "translation", `{"id":"`+first+`","text":"Alice: Tu dors ?"},
 {"id":"`+c.status+`","text":"[Alice est dans la serre 4m]"},
@@ -117,7 +117,7 @@ func TestOwnTranslation(t *testing.T) {
 		// A line changed since keeps its own words, as does one whose
 		// translation is another bracket line.
 		putFix(t, pkg, "fr", "translation", fixLine(first, "Alice: You up?", "Alice: Tu dors ?")+`,
-`+fixLine(c.status, "[Alice is in the greenhouse 4m]", "[Alice est dans la serre 9m]")+","+fixLine("T:look#1", "Alice: [picture greenhouse-lit.png]", "Alice: [picture other.png]"))
+`+fixLine(c.status, "[Alice is in the greenhouse 4m]", "[Alice est dans la serre 9m]")+","+fixLine("T:look#0", "Alice: [picture greenhouse-lit.png]", "Alice: [picture other.png]"))
 		vs, _ = scanFolder(dir)
 		_, v = readOwnID(t, vs, "night-garden_fr")
 		if s, _ := v.fix.report(); !strings.Contains(s, "0 applied, 3 skipped (1 changed source, 0 unknown id, 2 code mismatch") {

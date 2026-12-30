@@ -202,7 +202,8 @@ are in the [index](README.md).
     `_speaker` is `me` after one. On a reply keyboard, lines of it in a row are
     one key, joined with a period where a line ends in no mark of its own.
   - `kept: $count, $won` names variables the story remembers across
-    playthroughs, a comma or space between two ([Variables](#variables)).
+    playthroughs, a comma or space between two ([Variables](#variables)); not in a
+    chat story.
   - `never ask: $age, $email` names variables a `<<textinput>>` never
     asks for, like personal data: such a `<<textinput>>` is left
     out, as if declined.

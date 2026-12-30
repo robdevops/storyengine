@@ -127,22 +127,21 @@ Das war es schon. Der Rest dieser Seite ist für später, wenn du mehr willst.
 | `[wait 25m]` | Eine Wartezeit: `10s`, `25m`, `3h` |
 | `[Alice schläft 8h]` | Eine Wartezeit mit einem Status in deinen Worten |
 | `[Bob ist offline]` | Ein Status ohne Wartezeit |
-| `[kein Netz]` | Eine Systemnachricht: beliebige eigene Wörter in Klammern |
+| `[Freitag]`, `[kein Netz]` | Eine Systemnachricht: ein neuer Tag oder beliebige andere eigene Wörter in Klammern |
 | `**fett**`, `*kursiv*` oder `_kursiv_`, `~~durchgestrichen~~` | Formatierter Text, überall in einer Nachricht (Markdown). Eine Zeile in ink darf nicht mit `*` oder `~` beginnen: Stell einen Namen davor, `Alice:` |
 | `// Alice weiß es inzwischen` | Eine Notiz für dich, wird nie angezeigt |
 | `[voice hum.mp3]`, `[video cat.mp4]`, `[location Das Tor]` | Andere Nachrichten |
 | `[ask name Wie heißt du?]` | Eine eingetippte Antwort, später gezeigt mit `$name` in Twine, `{name}` in ink (dort musst du sie vorher anlegen: `VAR name = ""`) |
 | `[[picture gate.png: Dieses Tor\|home]]`, in ink `* [picture gate.png: Dieses Tor] -> home` | Eine Antwort, die ein Bild ist |
-| `[day Tag 2]` | Ein neuer Tag |
 | `[profile Alice alice.png: Gießt alles, was grün ist.]` | Das Bild von Alice und der Text in ihrem Profil, ab hier (im Browser). Hat Alice schon geschrieben, steht im Chat auch „Alice hat das Profil aktualisiert“. Auch eine Gruppe kann ein Profil haben |
 | `[checkpoint Das Tor]` | Ein Wiedereinstieg: Hierhin kann man von einem Ende zurückgehen |
 
 - **Beschäftigt.** In einem privaten Chat zeigt ein `[wait …]` ab 30 Sekunden von selbst
   `[Alice ist beschäftigt]`. Schreib `[Alice ist beschäftigt]` nur für einen Status ohne
   Wartezeit oder, mit einer Dauer (`[Alice ist beschäftigt 25m]`), in einer Gruppe.
-- **Jeder Tag ist ein Wiedereinstieg.** Nach einem Ende kann man zu jedem Tag außer dem
-  ersten zurückgehen. Für eine andere Stelle, etwa kurz vor der letzten Entscheidung,
-  füg ein `[checkpoint …]` ein.
+- **Wiedereinstiege.** Nach einem Ende kann man zu jedem `[checkpoint …]` zurückgehen,
+  an dem man vorbeigekommen ist. Setz etwa einen, wo ein Tag beginnt, und einen kurz vor
+  die letzte Entscheidung.
 - **Erinnerungen.** Bleibt eine Frage offen, kommt nach 1 Stunde und nach 24 Stunden
   `[Alice wartet auf dich]`. Mit `reminders: 25m, 6h` in den Einstellungen gelten andere
   Zeiten, mit `reminders: off` kommt keine.
@@ -230,9 +229,9 @@ dark background: 1a1118
 dark mine: 8d4a7e
 ```
 
-`mode: time` macht die Geschichte tagsüber hell und nachts dunkel, nach ihrer eigenen Uhr
-(`[time 23:40]`); mit `mode: dark` bleibt sie dunkel. Mit `lock skin: on` lässt sich das
-Design beim Lesen nicht wechseln, und eine App aus der Geschichte enthält kein anderes.
+Mit `mode: dark` bleibt die Geschichte dunkel, mit `mode: light` hell. Mit
+`lock skin: on` lässt sich das Design beim Lesen nicht wechseln, und eine App aus der
+Geschichte enthält kein anderes.
 
 Soll eine Geschichte gar nicht wie ein Messenger aussehen, gibt es `layout: log` und ein
 eigenes Stylesheet: Nenn es `skin.css` und leg es in `media` oder neben die Geschichte,
