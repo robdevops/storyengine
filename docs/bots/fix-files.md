@@ -217,7 +217,8 @@ corrections files from: an `https` URL, as in
 `STORY_TRANSLATIONS=https://example.org/fixes`. Empty, as it is by
 default, nothing is fetched and nothing downloaded before is used; an
 address that isn't `https` is refused, with a line in the log (or
-from `storyengine check`), and nothing is fetched.
+from `storyengine check`), and nothing is fetched. The web player and the
+Android app have a field for the same address, under *Import*.
 
 At `ADDRESS/index.json` is an index of the files there:
 

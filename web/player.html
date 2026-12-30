@@ -112,10 +112,10 @@ button { font: inherit; color: inherit; }
 #netMore { display: block; margin: 10px auto; }
 #netAgain { border: 0; background: none; padding: 12px; color: #8fb0ff; text-decoration: underline; cursor: pointer; }
 .netdo { display: flex; justify-content: center; }
-#linkForm { margin: 18px 0 8px; text-align: left; }
-#linkForm label { display: block; margin-bottom: 6px; font-size: 14px; color: var(--muted); }
-#linkForm div { display: flex; gap: 8px; }
-#linkUrl { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: #0f131c; border: 1px solid #39415a; border-radius: 10px; padding: 10px 12px; }
+#linkForm, #fanForm { margin: 18px 0 8px; text-align: left; }
+#linkForm label, #fanForm label { display: block; margin-bottom: 6px; font-size: 14px; color: var(--muted); }
+#linkForm div, #fanForm div { display: flex; gap: 8px; }
+#linkUrl, #fanUrl { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: #0f131c; border: 1px solid #39415a; border-radius: 10px; padding: 10px 12px; }
 #libList, #netList { list-style: none; margin: 6px 0 0; padding: 0; }
 #netList button { display: flex; gap: 12px; width: 100%; padding: 10px 8px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }
 #netList button:hover { background: var(--panel2); }
@@ -1605,6 +1605,9 @@ STORY-ONLY] -->
       <input type="file" id="pickFolder" webkitdirectory hidden>
     </div>
     <form id="linkForm" hidden><label for="linkUrl" id="linkLabel"></label><div><input id="linkUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"><button class="btn primary" id="linkGo"></button></div></form>
+<!-- [GAMES -->
+    <form id="fanForm" hidden><label for="fanUrl" id="fanLabel"></label><div><input id="fanUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"><button class="btn" id="fanSave"></button></div><p class="fine" id="fanSay" role="status"></p></form>
+<!-- GAMES] -->
     <p class="fine" id="startFine">Everything stays in this browser: the files are kept in its storage so the story reopens without dropping them again.</p>
     </div>
     <div id="startMsg" role="status"></div>
@@ -1833,7 +1836,7 @@ const TWEE = ['twee', 'tw', 'txt']; // an author's story file, as dropped
 const LANG_NAMES = { en: 'English', de: 'Deutsch', fr: 'Français', es: 'Español', it: 'Italiano', pt: 'Português', br: 'Português (Brasil)',
   nl: 'Nederlands', sv: 'Svenska', da: 'Dansk', no: 'Norsk', nb: 'Norsk', fi: 'Suomi', pl: 'Polski', cs: 'Čeština', sk: 'Slovenčina',
   hu: 'Magyar', ro: 'Română', tr: 'Türkçe', el: 'Ελληνικά', ru: 'Русский', uk: 'Українська', ar: 'العربية', he: 'עברית',
-  hi: 'हिन्दी', th: 'ไทย', vi: 'Tiếng Việt', id: 'Bahasa Indonesia', ms: 'Bahasa Melayu', ja: '日本語', jp: '日本語',
+  'es-419': 'Español (Latinoamérica)', hi: `हिन्दी`, th: `ไทย`, vi: 'Tiếng Việt', id: 'Bahasa Indonesia', ms: 'Bahasa Melayu', ja: `日本語`, jp: `日本語`,
   ko: '한국어', kr: '한국어', zh: '中文', cn: '中文', tw: '中文 (繁體)', ca: 'Català', bg: 'Български', hr: 'Hrvatski' };
 const LANG_ALIAS = { cn: 'zh', jp: 'ja', kr: 'ko', tw: 'zh', br: 'pt', nb: 'no' };
 
@@ -2153,6 +2156,7 @@ async function gather(list, progress) {
     const entries = await listZip(blob), view = ipaView(entries.map((en) => en.name));
     if (await isOnly32(entries)) throw new Error('a 32-bit iPhone app: campfire engine needs a 64-bit one');
     const phone = !!view || entries.some((en) => en.name === 'Info.plist'); // (or a slim copy of one)
+    const plist = entries.find((en) => /^(?:Payload\/[^/]+\.app\/)?Info\.plist$/.test(en.name)); if (plist) cands.push({ name: 'info.plist', path: 'Info.plist', size: plist.uncomp, cls: 'res', depth: depth + 1, pkg, get: () => extractZip(plist) }); // (its id and version: see packOf)
     for (const en of entries) {
       if (view) { if (!view.has(en.name)) continue; en.name = view.get(en.name); }
       const bn = baseName(en.name), ln = bn.toLowerCase(), cls = classify(ln);
@@ -2205,18 +2209,18 @@ async function isPackageZip(blob) {
 // isApplePng reports whether a picture is in Apple's own form of PNG, which only its systems draw.
 async function isApplePng(blob) { return blob.size > 16 && new TextDecoder('latin1').decode(await readBytes(blob, 12, 4)) === 'CgBI'; }
 
-async function selectFiles(cands, progress) {
+async function selectFiles(all, progress) {
+  const fixes = all.filter((c) => c.cls === 'fix'), files = await gameFiles(all.filter((c) => c.cls !== 'fix'), progress), pack = await packOf(all);
+  for (const c of fixes) files.set(c.name, { name: c.name, path: c.path, blob: await c.get(), fix: true });
+  if (pack) files.set(PACK, { name: PACK, path: PACK, blob: new Blob([JSON.stringify(pack)], { type: 'application/json' }) });
+  return files;
+}
+async function gameFiles(cands, progress) {
   // a scene engine's game: its data files only, by path (and the package's name, from its manifest); with
   // no story of that kind, those files are taken by their base names as any other
   if (cands.some((c) => c.cls === 'scn' && SCN_STORY.test(c.name))) return scnSelect(cands, progress);
-  const fixes = cands.filter((c) => c.cls === 'fix');
-  if (isNet(cands.filter((c) => c.cls === 'net').map((c) => c.name))) {
-    const files = await netSelect(cands, progress);
-    for (const c of fixes) files.set(c.name, { name: c.name, path: c.path, blob: await c.get(), fix: true });
-    return files;
-  }
+  if (isNet(cands.filter((c) => c.cls === 'net').map((c) => c.name))) return netSelect(cands, progress);
   const uni = await uniSelect(cands, progress); if (uni) return uni;
-  if (fixes.length) throw new Error('A .json file can be added only to a game made with MonoGame: drop such a translation together with the game\'s package, or once the game is open.');
   cands = cands.filter((c) => (c.cls !== 'scn' && c.cls !== 'net' && c.cls !== 'uni') || c.alt).map((c) => (c.cls === 'scn' || c.cls === 'net' || c.cls === 'uni' ? Object.assign({}, c, { cls: c.alt, name: baseName(c.name).toLowerCase() }) : c));
   let avatarStems = new Set();
   const stylesC = cands.filter((c) => c.cls === 'styles').sort((a, b) => b.size - a.size)[0];
@@ -3328,14 +3332,23 @@ async function loadLangData(lang) {
     return { w: parseNge(t), c: null, s: Object.assign({}, root ? scnStrings(root) : {}, loc ? scnStrings(loc) : {}) };
   }
 /* GAMES] */
+  const T = G.tr && G.tr.get(lang), of = T ? T.from : lang, en = T && G.langs.find((l) => LANG_ALIAS[l] === 'en' || l.toLowerCase() === 'en'); // (a fan translation's: made of another's, and checked by the English)
   if (G.twee) {
-    const xml = G.files.get('strings_' + lang + '.xml') || G.files.get('strings_en.xml');
-    const json = xml ? null : ['strings_' + lang + '.json', 'strings_en.json'].find((n) => G.files.has(n));
-    const [text, x, j] = await Promise.all([G.files.get(tweeFile(lang)).blob.text(), xml ? xml.blob.text() : '', json ? readJson(json) : null]);
-    return { w: appStory(parseTwee(text), lang), c: null, s: x ? parseStringsXml(x) : j || {} };
+    const read = async (from, ...langs) => {
+      const at = (end) => langs.map((l) => 'strings_' + l + end).find((n) => G.files.has(n)), xml = at('.xml'), json = xml ? null : at('.json');
+      const [text, x, j] = await Promise.all([G.files.get(tweeFile(from)).blob.text(), xml ? G.files.get(xml).blob.text() : '', json ? readJson(json) : null]);
+      return { text, s: x ? parseStringsXml(x) : j };
+    };
+    let d = await read(of, lang, of, 'en');
+    if (T) d = fanTwee(T, d, en ? await read(en, en) : null); // GAMES
+    return { w: appStory(parseTwee(d.text), lang), c: null, s: d.s || {} };
   }
-  const [w, c, s] = await Promise.all([readJson('waypoints_' + lang + '.json'), readJson('categories_' + lang + '.json'), readJson('strings_' + lang + '.json')]); // GAMES
-  return { w, c, s: s || {} }; // GAMES
+/* [GAMES */
+  const read = async (l, ...more) => { const [w, c, s] = await Promise.all([readJson('waypoints_' + l + '.json'), readJson('categories_' + l + '.json'), readJson('strings_' + ([...more, l].find((x) => G.files.has('strings_' + x + '.json')) || l) + '.json')]); return { w, c, s }; };
+  const d = await read(of, lang);
+  if (T) { T.en = en; fanWay(T, d, en ? await read(en) : {}); }
+  return { ...d, s: d.s || {} };
+/* GAMES] */
 }
 
 /* ======================================================================
@@ -14733,13 +14746,20 @@ async function bootTwee(d) {
 function pickLanguage() {
   const saved = prefs.lang[G.gameId];
   if (saved && G.langs.includes(saved)) return saved;
+  const own = langFor(G.langs.filter((l) => !(G.tr && G.tr.has(l) && G.tr.get(l).added)));
+  if (lsGet(`save:${G.gameId}:${own}`)) return own; // (played in it: a translation added since is there to be chosen)
+  const fresh = G.fresh && G.fresh[G.fresh.length - 1]; if (fresh) { prefs.lang[G.gameId] = fresh; savePrefs(); } // (its save is this language's, so the next opening must be in it too)
+  return fresh || langFor(G.langs);
+}
+// The language of langs that is the browser's, else English, else the first.
+function langFor(langs) {
   const norm = (c) => (LANG_ALIAS[c] || c).toLowerCase();
   for (const nl of navigator.languages || [navigator.language || 'en']) {
-    const want = String(nl).toLowerCase().split('-')[0];
-    const hit = G.langs.find((l) => norm(l) === want);
+    const full = String(nl).toLowerCase(), [want, where] = full.split(/-/);
+    const hit = langs.find((l) => l.toLowerCase() === full) || (want === 'es' && where && where !== want && langs.find((l) => l.toLowerCase() === 'es-419')) || langs.find((l) => norm(l) === want) || langs.find((l) => norm(l).split(/-/)[0] === want);
     if (hit) return hit;
   }
-  return G.langs.includes('en') ? 'en' : G.langs[0];
+  return langs.includes('en') ? 'en' : langs[0];
 }
 
 function updateHeader() {
@@ -14754,6 +14774,215 @@ function updateHeader() {
   } else av.hidden = true;
 }
 
+/* [GAMES */
+/* ======================================================================
+   Fan translations: fix files (docs/bots/fix-files.md) for a game, dropped by hand or downloaded from
+   the collection whose address is set on the start screen, as the bot's STORY_TRANSLATIONS (remote.go).
+   ====================================================================== */
+const PACK = "app~package.json"; // made here: the platform, id, version and build of the package a game came from
+const FANS = { idx: null, stale: false }; // the index last read, and whether the address changed while a game was open
+const fanAt = () => lsGet("fans") || "";
+async function packOf(cands) {
+  const near = (path) => cands.filter((c) => c.cls === "res" && c.path === path).sort((a, b) => a.depth - b.depth), s = (v) => (v && v.s) || "";
+  for (const c of near("AndroidManifest.xml")) {
+    try {
+      const x = readAxml(await (await c.get()).arrayBuffer()), id = s(x && x.a.package), n = x && x.a[0x0101021b], name = x && x.a[0x0101021c]; if (!id || x.a.split) continue; // (a split's says no version)
+      return { platform: "android", id, version: name && name.t === 3 ? s(name) : "", build: n && (n.t === 0x10 || n.t === 0x11) ? String(n.d >>> 0) : "" };
+    } catch (e) { /* another, perhaps */ }
+  }
+  for (const c of near("Info.plist")) {
+    try { const b = new Uint8Array(await (await c.get()).arrayBuffer()), id = plistText(b, "CFBundleIdentifier"); if (id) return { platform: "ios", id, version: plistText(b, "CFBundleShortVersionString"), build: plistText(b, "CFBundleVersion") }; }
+    catch (e) { /* none */ }
+  }
+  return null;
+}
+// How a file of the collection at an address is asked for; null for an address that can't be one. A GitLab project's, as its
+// page has it, is asked through GitLab's own interface: its plain files can't be read by a page.
+function fanFiles(text) {
+  let u; try { u = new URL(/^[a-z]+:\/\//i.test(text) ? text : "https://" + text); } catch (e) { return null; }
+  if (u.protocol !== "https:" || u.username || u.password) return null;
+  const at = u.pathname.replace(/\/+$/, "").replace(/\/index\.json$/, "");
+  const lab = /^\/(.+?)\/-\/(?:raw|tree|blob)\/([^/]+)(\/.*)?$/.exec(at) || (u.hostname === "gitlab.com" && !at.startsWith("/api/") && /^\/([^/]+\/.+?)(?:\.git)?$/.exec(at));
+  if (lab) {
+    let p; try { p = lab.slice(1).map((x) => decodeURIComponent(x || "")); } catch (e) { return null; }
+    return (f) => u.origin + "/api/v4/projects/" + encodeURIComponent(p[0]) + "/repository/files/" + encodeURIComponent((p[2] ? p[2].slice(1) + "/" : "") + f) + "/raw?ref=" + encodeURIComponent(p[1] || "HEAD");
+  }
+  return u.search || u.hash ? null : (f) => u.origin + at + "/" + f;
+}
+async function fanGet(url, most) {
+  const stop = new AbortController(), slow = setTimeout(() => stop.abort(), 20000);
+  try {
+    const r = await fetch(url, { signal: stop.signal, credentials: "omit", referrerPolicy: "no-referrer" }); if (!r.ok) throw new Error("it answered " + r.status);
+    if (r.url && !/^https:/.test(r.url)) throw new Error("it leads to an address that is not https"); if (Number(r.headers.get("content-length")) > most) throw new Error("it is too large");
+    const b = new Uint8Array(await r.arrayBuffer()); if (b.length > most) throw new Error("it is too large"); return b;
+  } finally { clearTimeout(slow); }
+}
+// The index at an address, read as strictly as the bot does (parseIndex).
+const FAN_KEYS = { index: ["format", "files"], file: ["path", "game", "kind", "lang", "sha256", "fixes", "packages"], pack: ["platform", "id", "version", "build", "applied", "made_against"] };
+async function fanIndex(text) {
+  if (FANS.idx && FANS.idx.text === text && Date.now() - FANS.idx.at < 600000) return FANS.idx.files;
+  const file = fanFiles(text), bad = () => { throw new Error("it is not an index of translations"); }; if (!file) bad();
+  const x = JSON.parse(new TextDecoder().decode(await fanGet(file("index.json"), 1 << 20))), known = (o, l) => o && typeof o === "object" && !Array.isArray(o) && Object.keys(o).every((k) => l.includes(k));
+  if (!known(x, FAN_KEYS.index) || x.format !== 1 || !Array.isArray(x.files) || !x.files.every((f) => known(f, FAN_KEYS.file) && Array.isArray(f.packages) && f.packages.every((p) => known(p, FAN_KEYS.pack)))) bad();
+  const files = x.files.filter((f) => typeof f.path === "string" && f.path.length <= 200 && /^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.json$/.test(f.path) && ["corrections", "translation"].includes(f.kind) && fanLang(f.lang) && /^[0-9a-f]{64}$/i.test(f.sha256));
+  FANS.idx = { text, at: Date.now(), files }; return files;
+}
+const fanLang = (l) => typeof l === "string" && l.length <= 16 && /^[a-z]{2,3}(?:-[a-z0-9]+)*$/i.test(l), fanSame = (a, b) => netCode(a) === netCode(b);
+// The file of a kind for a language of the package's (pick in remote.go): the one for its very version and build, else one made for another.
+function fanPick(files, kind, lang, pack) {
+  let best = null, rank = null;
+  for (const f of files) if (f.kind === kind && fanSame(f.lang, lang)) for (const p of f.packages) {
+    if (p.platform !== pack.platform || p.id !== pack.id) continue;
+    const v = pack.version && p.version === pack.version ? 1 : 0, r = [v, v && pack.build && p.build === pack.build ? 1 : 0, p.made_against ? 1 : 0, p.applied || 0], i = rank ? r.findIndex((n, k) => n !== rank[k]) : 0;
+    if (i >= 0 && (!rank || r[i] > rank[i])) { best = f; rank = r; best.very = !!v && (!p.build || !pack.build || p.build === pack.build); }
+  }
+  return best;
+}
+// Downloads what the collection has for a package whose game has langs; was: what it gave before, of which a language it
+// no longer has stays if keep(language) says so.
+async function fanFetch(text, pack, langs, was, keep) {
+  const files = await fanIndex(text), file = fanFiles(text), en = langs.some((l) => fanSame(l, "en")), want = [];
+  const add = (kind, l) => { const f = fanPick(files, kind, l, pack); if (f && !want.some((w) => fanSame(w.lang, f.lang))) want.push(f); };
+  for (const l of langs) { const t = en && !fanSame(l, "en") && fanPick(files, "translation", l, pack); add(t && t.very ? "translation" : "corrections", l); }
+  if (en) for (const f of files) if (f.kind === "translation" && !langs.some((l) => fanSame(l, f.lang))) add("translation", f.lang);
+  const old = (was && was.list) || []; let missed = false;
+  const list = await Promise.all(want.map(async (f) => {
+    const sha = f.sha256.toLowerCase(), had = old.find((x) => x.sha === sha); if (had) return had;
+    try {
+      const b = await fanGet(file(f.path), 16 << 20); if (sha256(b) !== sha) throw new Error("it is not the file the index lists");
+      const s = new TextDecoder().decode(b), fix = fanCheck(parseJson(s)); if (!fanSame(fix.lang, f.lang) || fix.kind !== f.kind) throw new Error("it is of another language or kind than the index says"); return { sha, lang: f.lang, text: s };
+    } catch (e) { console.warn("translations:", f.path, e && e.message); missed = true; return old.find((x) => fanSame(x.lang, f.lang)); }
+  }));
+  if (missed && !list.some(Boolean)) throw new Error("none could be fetched");
+  const rest = old.filter((x) => keep(x.lang) && ![...langs, ...want.map((w) => w.lang)].some((l) => fanSame(l, x.lang)));
+  return { list: [...list.filter(Boolean), ...rest], at: missed ? 0 : Date.now() };
+}
+// A fix file, checked: { lang, kind, base, fixes }.
+function fanCheck(x) {
+  if (!x || typeof x !== "object" || !fanLang(x.lang) || !Array.isArray(x.fixes) || (x.kind && !["corrections", "translation"].includes(x.kind)) || (x.base && !fanLang(x.base))) throw new Error("This .json file is not a translation the player can read.");
+  return { lang: x.lang.toLowerCase(), kind: x.kind || "corrections", ...(x.base && !fanSame(x.base, "en") && { base: x.base.toLowerCase() }), fixes: x.fixes };
+}
+// The downloaded files for a game, fetched the first time and looked for again, for its next opening, once a day.
+// keep(l): the game was played in language l and can't do without it, so what was downloaded of it is used with the setting empty too.
+async function fanGot(key, files, langs, keep = () => false) {
+  const text = fanAt(); let pack = null, box = null;
+  try { pack = files.has(PACK) ? JSON.parse(await files.get(PACK).blob.text()) : null; box = await kvGet(key + ":got") || null; } catch (e) { /* none */ }
+  if (text && pack) {
+    const of = [pack.platform, pack.id, pack.version, pack.build].join(" "), mine = box && box.addr === text && box.of === of;
+    const get = async () => { const b = { ...(await fanFetch(text, pack, langs, box, keep)), addr: text, of }; try { await kvSet(key + ":got", b); } catch (e) { /* for now only */ } return b; };
+    if (!mine) { startMsg(libWord("fanWait")); try { box = { ...(await get()), fresh: true }; } catch (e) { console.warn("translations:", e && e.message); toast(libWord("fanMiss")); } }
+    else if (Date.now() - box.at > 864e5) get().catch((e) => console.warn("translations:", e && e.message));
+  }
+  const out = []; for (const x of (box && box.list) || []) { if (text || keep(x.lang)) try { const f = fanCheck(parseJson(x.text)); f.fresh = !!box.fresh; out.push(f); } catch (e) { /* not kept whole */ } }
+  return out;
+}
+const fanTake = (files) => { const l = [...files.values()].filter((f) => f.fix); for (const f of l) files.delete(f.name); return l; };
+// Puts a fix file in plan, a Map of language -> {fix, from: the language of the game's whose texts it is put in, made: it makes a
+// language, the game's own left out, added: the game has none}; which language it is for. (translated in fixtwee.go)
+function fanPlace(plan, langs, fix) {
+  const has = langs.find((l) => fanSame(l, fix.lang)), en = langs.find((l) => fanSame(l, "en")), l = has || [...plan.keys()].find((k) => fanSame(k, fix.lang)) || fix.lang;
+  if (fix.kind === "corrections") { if (!has) throw new Error("The game does not have this language (" + fix.lang + ")."); plan.set(l, { fix, from: has }); return l; }
+  if (!en || has === en) throw new Error(en ? "The game has this language already (" + fix.lang + ")." : "The translation is made from a language the game does not have (en).");
+  const from = fix.base ? langs.find((x) => fanSame(x, fix.base)) : en; if (!from) throw new Error("The translation is made from a language the game does not have (" + fix.base + ").");
+  plan.set(l, { fix, from, made: true, added: !has }); return l;
+}
+// The plan for a game: what is downloaded for it, and after that what was dropped, now or before. put is given it, and run(l) puts
+// language l's fixes in, after which its entry says how many could be used. The languages dropped now are the result.
+async function fanPlan(key, files, langs, dropped, put, run, keep) {
+  const plan = new Map(), fresh = [], say = new Set(); let hand = [];
+  const got = await fanGot(key, files, langs, keep); try { hand = await kvGet(key + ":fixes") || []; } catch (e) { /* none */ }
+  for (const f of [...got, ...hand]) { try { const l = fanPlace(plan, langs, f); if (f.fresh && plan.get(l).added) say.add(l); } catch (e) { console.warn("translations:", e.message); } }
+  put(plan);
+  for (const f of dropped) {
+    const was = new Map(plan);
+    try {
+      const fix = fanCheck(parseJson(await f.blob.text())), l = fanPlace(plan, langs, fix); await run(l);
+      if (!plan.get(l).applied) throw new Error("This translation is not for this game: none of its texts are the game's.");
+      hand = [...hand.filter((x) => !fanSame(x.lang, fix.lang)), fix]; fresh.push(l); if (plan.get(l).added) say.add(l);
+    } catch (e) { plan.clear(); for (const [l, x] of was) plan.set(l, x); toast(f.path + ": " + (e instanceof SyntaxError ? "This .json file is not a translation the player can read." : e.message)); }
+  }
+  if (fresh.length) { try { await kvSet(key + ":fixes", hand); } catch (e) { toast("The translation could not be kept in this browser's storage."); } }
+  for (const l of say) toast(libWord("fanNew", { language: netLangName(l) }), true);
+  return fresh;
+}
+// The languages of a Twee game or one of waypoints, and those translated for it (after its id, which only its own files make).
+async function fanLangs(files, dropped) {
+  const own = G.langs; G.fresh = await fanPlan(G.gameId, files, own, dropped, (p) => { G.tr = p; }, loadLangData,
+    (l) => !own.some((o) => fanSame(o, l)) && (fanSame(prefs.lang[G.gameId], l) || !!lsGet(`save:${G.gameId}:${l.toLowerCase()}`))); G.langs = [...own, ...fanAdded(G.tr)];
+}
+const fanAdded = (plan) => [...plan.keys()].filter((l) => plan.get(l).added);
+
+// The fixes of a Twee game's language, in its text and its strings (applyTwee): en is {text, s}, the English ones.
+function fanTwee(T, d, en) {
+  const r = CHATS.fixTwee(T, d.text, d.s, en); T.applied = r.applied; return r;
+}
+// Those of a game of waypoints, put into its files as read, d, by the English ones, en (planOne in fix.go).
+function fanWay(T, d, en) {
+  const own = (o, k) => !!o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k), same = T.made && T.from === T.en, seen = new Set(), hit = new Set(); T.applied = 0;
+  const texts = (w, k) => (own(w, k) && Array.isArray(w[k]) ? w[k].filter((e) => e && e.type === "text") : null), code = (e) => (typeof e.js === "string" ? e.js : JSON.stringify(e.js));
+  const says = (e) => e.js === undefined || code(e).replace(/^[; \t\r\n]+|[; \t\r\n]+$/g, "") !== "";
+  const literal = (js) => { let t = js.trim(); const semi = t.endsWith(";"); if (semi) t = t.slice(0, -1).trim(); if (!t.startsWith("\x22")) return null; try { return { v: JSON.parse(t), semi }; } catch (e) { return null; } };
+  const acts = (c, k) => { const x = Array.isArray(c) && c.filter((y) => y && y.identifier === k).pop(); return x && Array.isArray(x.actions) ? x.actions : []; };
+  const js = (e) => e && e.js !== undefined && (e.js === null || typeof e.js !== "object") && code(e);
+  for (const f of T.fix.fixes) {
+    const byText = f && typeof f.text === "string", m = f && /^(?:(W):([^]*)#(0|[1-9]\d*)|(C):([^]*)#(0|[1-9]\d*)\.(title|short|full)|(S):([^]*))$/.exec(f.id);
+    if (!m || byText === (typeof f.js === "string") || seen.has(f.id) || typeof f.en !== "string" || (byText && !f.text.trim())) continue;
+    const is = (s) => typeof s === "string" && textPrint(s) === f.en.toLowerCase();
+    if (m[1]) {
+      const E = texts(en.w, m[2]), n = Number(m[3]), src = E && js(E[n]); if (typeof src !== "string") continue;
+      const lit = literal(src); if (!is(lit ? lit.v : src.trim())) continue;
+      const D = texts(d.w, m[2]); let at = n; if (!D) continue;
+      if (D.length !== E.length) { const from = E.filter(says), to = D.filter(says); if (!says(E[n]) || from.length !== to.length) continue; at = D.indexOf(to[from.indexOf(E[n])]); } // (its Nth can be another's)
+      const e = D[at]; if (!e || typeof e.js !== "string" || hit.has(e)) continue;
+      if (byText) { const was = literal(e.js); if (!was) continue; e.js = JSON.stringify(f.text) + (was.semi ? ";" : ""); }
+      else { const a = fanTokens(e.js), b = fanTokens(f.js); if (!a || !b || a.length !== b.length || a.some((x, i) => x !== b[i])) continue; e.js = f.js; }
+      hit.add(e);
+    } else if (m[4]) {
+      const a = acts(en.c, m[5])[Number(m[6])], k = m[7]; if (!byText || !own(a, k) || !is(a[k]) || !same && typeof a.identifier !== "string") continue;
+      const b = same ? acts(d.c, m[5])[Number(m[6])] : acts(d.c, m[5]).find((x) => x && x.identifier === a.identifier); if (!own(b, k) || typeof b[k] !== "string") continue;
+      const mark = acts(d.c, m[5]).indexOf(b) + " " + k + " " + m[5]; if (hit.has(mark)) continue; b[k] = f.text; hit.add(mark);
+    } else {
+      const k = m[9]; if (!byText || !own(en.s, k) || !is(en.s[k]) || !d.s || (own(d.s, k) ? typeof d.s[k] !== "string" : !Object.keys(d.s).length)) continue; // (one the language lacks is added)
+      Object.defineProperty(d.s, k, { value: f.text, writable: true, enumerable: true, configurable: true });
+    }
+    seen.add(f.id); T.applied++;
+  }
+}
+// A script's code: its tokens but for what its texts say (codeTokens); null if a text of it never ends.
+function fanTokens(js) {
+  const out = [];
+  for (let i = 0; i < js.length;) {
+    const c = js[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (/["'\x60]/.test(c)) {
+      let j = i + 1; for (; j < js.length && js[j] !== c; j++) { if (c !== "`" && /[\r\n]/.test(js[j])) return null; if (js[j] === "\\") j++; }
+      if (j >= js.length) return null;
+      const t = js.slice(i, j + 1); out.push(c === "`" && t.includes("${") ? t : "\0string"); i = j + 1; continue;
+    }
+    const w = /^[\p{L}\p{Nd}_$][\p{L}\p{Nd}_$.]*/u.exec(js.substr(i, 200)), one = w ? w[0] : String.fromCodePoint(js.codePointAt(i)); out.push(one); i += one.length;
+  }
+  return out;
+}
+// Those of a Unity game, whose texts are by name: t is the language's {t, fold}, en the English (applyKeyed in fixunity.go).
+function fanTerms(T, t, en) {
+  const of = NODES.lookup(en), was = NODES.lookup({ t: { ...t.t }, fold: t.fold }), seen = new Set(), marks = (s) => (s.match(/\{[^{}]*\}|<[^<>]*>|%[-+0-9.$]*[a-zA-Z@]/g) || []).sort().join("\0"); T.applied = 0;
+  for (const f of T.fix.fixes) {
+    if (!f || typeof f.id !== "string" || !f.id.startsWith("S:") || typeof f.text !== "string" || f.js !== undefined || !f.text.trim() || typeof f.en !== "string" || seen.has(f.id)) continue;
+    const k = f.id.slice(2), src = of(k); if (typeof src !== "string" || textPrint(src) !== f.en.toLowerCase()) continue;
+    const old = was(k) ?? src, body = old.trim(), text = f.text.trim(), i = old.indexOf(body); if (marks(body) !== marks(text)) continue;
+    Object.defineProperty(t.t, k, { value: old.slice(0, i) + text + old.slice(i + body.length), writable: true, enumerable: true, configurable: true }); seen.add(f.id); T.applied++;
+  }
+}
+// The setting, on the start screen: an address is kept only if a collection is there.
+async function fanSet(text) {
+  const say = (t) => { $("#fanSay").textContent = t; }, game = E || UC.on || NET.on;
+  if (!text) { lsDel("fans"); FANS.stale = !!game; say(libWord("fanOff")); return; }
+  $("#fanSave").disabled = true; say(libWord("fanWait")); FANS.idx = null;
+  try { const n = new Set((await fanIndex(text)).map((f) => f.game || f.packages.map((p) => p.id).join())).size; if (!n) throw new Error("it lists none"); if (fanAt() !== text) { lsSet("fans", text); FANS.stale = !!game; } say(libWord("fanGood", { count: n })); }
+  catch (e) { console.warn("translations:", e && e.message); say(libWord("fanBad")); }
+  $("#fanSave").disabled = false;
+}
+/* GAMES] */
 async function startGame(files, stored) {
   if (isChatFiles(files)) return startChat(files, stored); // (an author's chat story)
   const v0 = validate(files), { missing, langs, partial } = v0;
@@ -14767,12 +14996,15 @@ async function startGame(files, stored) {
     // (the languages as the engine's config names them)
     G.files = files;
     const L = scnLangMap(files, scnCfg(await scnText('scn/data/game.cfg')));
+    G.tr = null; if (fanTake(files).length) toast('A .json file cannot be added to this kind of game.');
     return startScene(files, stored, { langs: [...L.keys()] });
   }
   if (SC.on) scnReset();
 /* GAMES] */
+  const dropped = fanTake(files); // GAMES
   G.scn = false;
   G.files = files;
+  G.tr = null;
   G.langs = langs;
   G.twee = !!validate(files).twee;
   G.title = null;
@@ -14783,7 +15015,9 @@ async function startGame(files, stored) {
   if (G.app && G.app.only) G.app = G.app.skin || (G.app.music || []).length ? { skin: G.app.skin, music: G.app.music || [], phone: true } : null; // (an iPhone app: its choices' rule, its music table and its look only)
   else if (!G.twee && G.app) G.app = G.app.skin && (G.app.skin.cell || G.app.skin.hdr) ? { skin: G.app.skin, played: G.app.played, music: G.app.music } : null; // (an engine.js game: its app's look and sounds only)
 /* GAMES] */
-  if (G.twee) return startTwee(files, stored);
+  if (G.twee) return startTwee(files, stored
+    , dropped // GAMES
+  );
 /* [GAMES */
   const engineText = stripBom(await files.get('engine.js').blob.text());
   let stylesText = '';
@@ -14803,6 +15037,7 @@ async function startGame(files, stored) {
     if (typeof window.createEngine !== 'function' && typeof window.Engine !== 'function') throw new Error('engine.js ran but did not define createEngine()');
     G.engineHash = eh;
   }
+  await fanLangs(files, dropped);
   G.lang = pickLanguage();
   document.documentElement.lang = LANG_ALIAS[G.lang] || G.lang;
   clearTimeout(G.timer);
@@ -14816,7 +15051,7 @@ async function startGame(files, stored) {
 /* GAMES] */
 }
 
-async function startTwee(files, stored) {
+async function startTwee(files, stored, dropped) {
   let h = fnv('twee');
   for (const l of G.langs) h = fnv(l + ':' + files.get(tweeFile(l)).blob.size, h);
   G.gameId = h.toString(36);
@@ -14825,6 +15060,7 @@ async function startTwee(files, stored) {
   setupStyles({ story: { default: true, alignment: 'left' }, choice: {}, player: { alignment: 'right' }, system: { alignment: 'center' } });
   await setupAssets();
   applySkin();
+  await fanLangs(files, dropped); // GAMES
   G.lang = pickLanguage();
   document.documentElement.lang = LANG_ALIAS[G.lang] || G.lang;
   clearTimeout(G.timer);
@@ -16132,8 +16368,9 @@ function netWhole($) {
 /* ---------- a translation file (docs/campfire/translations.md), put into the game's story and strings as fixink.go does ---------- */
 // The first 16 hex digits of the SHA-256 of a text's UTF-8. (crypto.subtle is not there on every page, nor at once.)
 const SHA_K = (() => { const k = []; for (let n = 2; k.length < 64; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; } if (p) { const c = Math.cbrt(n); k.push(((c - Math.floor(c)) * 2 ** 32) | 0); } } return k; })();
-function textPrint(s) {
-  const t = new TextEncoder().encode(s), n = t.length, b = new Uint8Array(((n + 72) >> 6) << 6), v = new DataView(b.buffer), w = new Int32Array(64);
+const textPrint = (s) => sha256(new TextEncoder().encode(s)).slice(0, 16);
+function sha256(t) {
+  const n = t.length, b = new Uint8Array(((n + 72) >> 6) << 6), v = new DataView(b.buffer), w = new Int32Array(64);
   b.set(t); b[n] = 0x80; v.setUint32(b.length - 4, n * 8);
   let h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
   const r = (x, k) => (x >>> k) | (x << (32 - k));
@@ -16147,7 +16384,7 @@ function textPrint(s) {
     }
     h = [a, c, d, e, f, g, j, k].map((x, i) => (h[i] + x) | 0);
   }
-  return h.slice(0, 2).map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+  return h.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
 }
 
 const INK_TWO = new Set(["+", "-", "/", "*", "%", "==", ">", "<", ">=", "<=", "!=", "&&", "||", "MIN", "MAX", "POW", "?", "!?"]), INK_ONE = new Set(["_", "!", "FLOOR", "CEILING", "INT", "FLOAT"]);
@@ -16273,11 +16510,11 @@ function inkExchange(ours, from, names) {
 
 // fix put into a story: parts, its ink files, each {en, base} (their JSON texts: base's is the language the translation stands on), and its strings {en, base}.
 // Gives {parts: their new texts, strs, applied, left: pieces with no fix of theirs}.
-function inkTranslate(fix, parts, strs) {
+function inkTranslate(fix, parts, strs, mine) { // (mine: corrections to the base language itself)
   // (JSON turns 1.0 into 1, a whole number to the game's runtime: every literal with a point or an exponent is swapped for a tiny number that holds its place in literals, and put back)
   const literals = [], tiny = (token) => (/^[^"]*[.eE]/.test(token) ? "1." + literals.push(token) + "1e-300" : token);
   const read = (json) => JSON.parse(json.replace(/"[^"\\]*(?:\\.[^"\\]*)*"|-?\d[-+.\deE]*/g, tiny)), write = (doc) => JSON.stringify(doc).replace(/\b1\.\d+1e-300\b/g, (token) => literals[token.slice(2, -6) - 1] ?? token);
-  const own = !fix.base || fix.base === "en", E = parts.map((p) => read(p.en)), T = parts.map((p, i) => (own ? E[i] : read(p.base)));
+  const own = !mine && (!fix.base || fix.base === "en"), E = parts.map((p) => read(p.en)), T = parts.map((p, i) => (own ? E[i] : read(p.base)));
   const gather = (docs) => { const m = new Map(), twice = new Set(); docs.forEach((d, i) => { for (const [n, k] of inkPieces(d)) { if (m.has(n)) twice.add(n); k.part = i; m.set(n, k); } }); for (const n of twice) m.delete(n); return m; };
   const en = gather(E), to = own ? en : gather(T), dirs = inkDirectives(en), es = JSON.parse(strs.en), ts = own ? es : JSON.parse(strs.base), enS = { ...es };
   const src = new Map(); for (const [n, k] of en) src.set(n, k.map(pieceText)); // (before any is changed)
@@ -16289,7 +16526,11 @@ function inkTranslate(fix, parts, strs) {
   let applied = 0;
   for (const f of fix.fixes || []) {
     if (!f || typeof f.text !== "string" || typeof f.id !== "string" || !f.en || f.js || seen.has(f.id) || !f.text.trim()) continue;
-    const text = f.text.trim(), m = /^T:([^]*)#(0|[1-9]\d*)$/.exec(f.id);
+    const text = f.text.trim(), m = /^T:([^]*)#(0|[1-9]\d*)$/.exec(f.id), o = mine && /^O:([^]*)#(0|[1-9]\d*)$/.exec(f.id);
+    if (o) { // the language's own Nth, where it has another number than the English
+      const k = to.get(o[1]), p = k && k[Number(o[2])], e = en.get(o[1]); if (!p || (e && e.length === k.length) || textPrint(pieceText(p).trim()) !== f.en.toLowerCase()) continue;
+      const t = fixed(pieceText(p), p, text); if (t === null) continue; p.at[p.i] = t; seen.add(f.id); applied++; continue;
+    }
     if (f.id.startsWith("S:")) {
       const k = f.id.slice(2), s = enS[k]; if (typeof s !== "string" || textPrint(s) !== f.en.toLowerCase()) continue;
       const was = ts[k] || s; if (marks(was) !== marks(text) || lines(was.trim()) !== lines(text)) continue;
@@ -16299,7 +16540,7 @@ function inkTranslate(fix, parts, strs) {
       if (was === undefined || textPrint(was.trim()) !== f.en.toLowerCase()) continue;
       const k = to.get(m[1]), e = en.get(m[1]);
       if (!k || k.length !== e.length) { // its Nth is perhaps another piece
-        if (own) continue;
+        if (own || mine) continue;
         if (!swaps.has(m[1])) swaps.set(m[1], new Map());
         const t = fixed(was, e[n], text); if (t !== null && !swaps.get(m[1]).has(n)) swaps.get(m[1]).set(n, t);
         continue;
@@ -16383,19 +16624,15 @@ function netTranslated(l) { // stem -> the file's text in the language
   const t = NET.tr.get(l);
   if (t.done) return t.done;
   const { ink, strs } = netDocs(), get = (s, c) => netText(s + "-" + c + ".json"), pair = (s) => ({ en: get(s, "en"), base: get(s, t.base) || get(s, "en") });
-  const r = inkTranslate(t.fix, ink.map(pair), strs.length ? pair(strs[0]) : { en: "{}", base: "{}" });
+  const r = inkTranslate(t.fix, ink.map(pair), strs.length ? pair(strs[0]) : { en: "{}", base: "{}" }, t.mine);
   t.done = new Map(ink.map((s, i) => [s, r.parts[i]])); if (strs.length) t.done.set(strs[0], r.strs);
-  t.applied = r.applied; t.left = t.fix.base ? 0 : r.left;
+  t.applied = r.applied; t.left = t.fix.base || t.mine ? 0 : r.left;
   return t.done;
 }
 // Whether a dropped or stored file is a translation for this game; put among its languages if so.
 function netAddFix(fix) {
-  const l = fix && fix.lang && String(fix.lang).toLowerCase();
-  if (!fix || fix.kind !== "translation" || !Array.isArray(fix.fixes) || !l || !/^[a-z]{2,3}(-[a-z0-9]+)*$/.test(l)) throw new Error("This .json file is not a translation the player can read.");
-  if (NET.langs.includes(l)) throw new Error("The game has this language already (" + l + ").");
-  const base = fix.base ? String(fix.base).toLowerCase() : "en";
-  if (!NET.langs.includes(base) || !NET.langs.includes("en")) throw new Error("The translation is made from a language the game does not have (" + base + ").");
-  const was = NET.tr.get(l); NET.tr.set(l, { fix, base });
+  fix = fanCheck(fix); const plan = new Map([...NET.tr].map(([k]) => [k, null])), l = fanPlace(plan, NET.langs, fix), p = plan.get(l);
+  const was = NET.tr.get(l); NET.tr.set(l, { fix, base: p.from, mine: !p.made });
   try { netTranslated(l); if (!NET.tr.get(l).applied) throw new Error("This translation is not for this game: none of its texts are the game's."); }
   catch (e) { if (was) NET.tr.set(l, was); else NET.tr.delete(l); throw e; }
   return l;
@@ -16409,7 +16646,7 @@ function netGet(p) {
     const own = NET_TEXT.exec("net/" + p), T = [...NET.tr.keys()].find((l) => p.endsWith("-" + l + ".json")), stem = own ? m[1] : T && p.slice(0, -T.length - 6);
     if (netDocs().strs.includes(stem)) { // the languages' names, as the game's list of them says them: <key>-XX
       const s = T ? netTranslated(T).get(stem) || netText(stem + "-" + NET.tr.get(T).base + ".json") : netText(p), o = parseJson(s);
-      for (const k of Object.keys(o)) if (k.endsWith("-en")) { const h = k.slice(0, -2); if (NET.langs.every((l) => h + l in o)) for (const l of NET.tr.keys()) o[h + l] = netLangName(l); }
+      for (const k of Object.keys(o)) if (k.endsWith("-en")) { const h = k.slice(0, -2); if (NET.langs.every((l) => h + l in o)) for (const l of NET.tr.keys()) if (!NET.langs.includes(l)) o[h + l] = netLangName(l); }
       return enc(JSON.stringify(o));
     }
     if (T) return netTranslated(T).has(stem) ? enc(netTranslated(T).get(stem)) : netFile(stem + "-" + NET.tr.get(T).base + ".json");
@@ -16445,6 +16682,7 @@ function netTongues($) {
     if (!cu) continue;
     NET.cls = { s, cur: cu.js, list: s[li.js] };
     for (const [l, tr] of NET.tr) {
+      if (NET.langs.includes(l)) continue;
       NET.cls.list.push(l);
       for (const f of fs) {
         const d = s[f.js]; if (!d || typeof d.ContainsKey !== "function" || d.get_Count() < NET.langs.length || !NET.langs.every((k) => d.ContainsKey(k)) || d.ContainsKey(l)) continue;
@@ -16478,7 +16716,7 @@ function netTry(f) {
 async function startNet(files, stored) {
   const fixes = [...files.values()].filter((f) => f.fix); for (const f of fixes) files.delete(f.name);
   let id = ""; try { id = JSON.parse(await files.get("net/package.json").blob.text()).pkg; } catch (e) { /* by its code */ }
-  id = id || fnv([...files.values()].map((f) => f.name + f.blob.size).sort().join()).toString(36);
+  id = id || fnv([...files.values()].filter((f) => f.name !== PACK).map((f) => f.name + f.blob.size).sort().join()).toString(36);
   netStop();
   if (SC.on) scnReset();
   E = null; clearTimeout(G.timer);
@@ -16491,7 +16729,9 @@ async function startNet(files, stored) {
   let kept = null, trs = null; tabTakes();
   if (NET.db) { try { kept = await kvKept(NET.key); trs = await kvGet(NET.key + ":fixes"); } catch (e) { /* a new game */ } }
   NET.fs = new Map(kept || []);
-  for (const t of trs || []) { try { netAddFix(t); } catch (e) { toast(e.message); } }
+  for (const t of await fanGot(NET.key, files, NET.langs, () => true)) { try { const l = netAddFix(t); if (t.fresh && !NET.langs.includes(l)) toast(libWord("fanNew", { language: netLangName(l) }), true); } catch (e) { console.warn("translations:", e.message); } }
+  NET.hand = new Set();
+  for (const t of trs || []) { try { NET.hand.add(netAddFix(t)); } catch (e) { toast(e.message); } }
   if (fixes.length) await netFixes(fixes);
   else netStart();
   if (!stored) await keepFiles(files);
@@ -16499,12 +16739,12 @@ async function startNet(files, stored) {
 // Translation files added to the game, which starts again with them.
 async function netFixes(list) {
   const got = [], bad = [];
-  for (const f of list) { try { got.push(netAddFix(parseJson(await f.blob.text()))); } catch (e) { bad.push(f.path + ": " + e.message); } }
-  if (got.length) { try { await kvSet(NET.key + ":fixes", [...NET.tr.values()].map((t) => t.fix)); } catch (e) { toast("The translation could not be kept in this browser's storage."); } }
+  for (const f of list) { try { const l = netAddFix(parseJson(await f.blob.text())); got.push(l); NET.hand.add(l); } catch (e) { bad.push(f.path + ": " + e.message); } }
+  if (got.length) { try { await kvSet(NET.key + ":fixes", [...NET.hand].map((l) => NET.tr.get(l).fix)); } catch (e) { toast("The translation could not be kept in this browser's storage."); } }
   const fresh = !NET.fs.size;
   if (got.length || !NET.on) netStart(fresh ? got[got.length - 1] : null);
   for (const b of bad) toast(b);
-  for (const l of got) toast(netLangName(l) + " added" + (NET.tr.get(l).left ? " (" + NET.tr.get(l).left + " texts have no translation)" : "") + (fresh ? "." : ": choose it in the game's own settings."), true);
+  for (const l of got) toast(netLangName(l) + " added" + (NET.tr.get(l).left ? " (" + NET.tr.get(l).left + " texts have no translation)" : "") + (fresh ? "." : ": choose it in the game's own settings."), true); // (as fanNew)
   return got.length > 0;
 }
 
@@ -18861,17 +19101,22 @@ async function startUni(files, stored) {
   if (!st.days && !(st.v >= UNI_READ)) await uniAgain(files, st, b);
   Object.assign(UC, { files, st, b, key: "uni:" + st.pkg, langs: uniLangs([...files.keys()]), lay: (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm], line: (s) => st.lines[s.cls + "|" + s.ns + "|" + s.asm] || [] });
   UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
-  G.langs = UC.langs; tabTakes(); let kept = null; try { UC.db = await openDb(); kept = await kvKept(UC.key); } catch (e) { /* told at the first save */ }
+  const own = UC.langs; UC.fresh = await fanPlan(UC.key, files, own, fanTake(files), (p) => { UC.tr = p; }, uniTerms); UC.langs = [...own, ...fanAdded(UC.tr)]; G.langs = UC.langs; tabTakes(); let kept = null; try { UC.db = await openDb(); kept = await kvKept(UC.key); } catch (e) { /* told at the first save */ }
   UC.print = uniPrint(st.game); await uniResume(kept);
   if (!stored) await keepFiles(files);
 }
 
 const uniLangName = (l) => (UC.names && UC.names[l]) || netLangName(l);
 function uniPick(lang) {
-  if (!lang) { const l = (navigator.languages || [navigator.language || "en"]).map((x) => netCode(String(x).split("-")[0])).find((x) => UC.langs.includes(x)); lang = l || "en"; }
-  return (UC.lang = UC.langs.includes(lang) ? lang : UC.langs[0]);
+  if (!lang) lang = UC.fresh && UC.fresh[UC.fresh.length - 1];
+  return (UC.lang = UC.langs.includes(lang) ? lang : langFor(UC.langs));
 }
-async function uniTexts() { const t = JSON.parse(await UC.files.get("uni/lang/" + UC.lang + ".json").blob.text()); UC.term = NODES.lookup(t); document.documentElement.lang = UC.lang; return t; }
+// A language's texts, with the fan translation's in them if it has one.
+async function uniTerms(l) {
+  const T = UC.tr && UC.tr.get(l), read = async (x) => JSON.parse(await UC.files.get("uni/lang/" + x + ".json").blob.text()), t = await read(T ? T.from : l), en = T && UC.langs.find((x) => fanSame(x, "en"));
+  if (en) fanTerms(T, t, await read(en)); return t;
+}
+async function uniTexts() { const t = await uniTerms(UC.lang); UC.term = NODES.lookup(t); document.documentElement.lang = UC.lang; return t; }
 async function uniStart(kept, lang) {
   if (UC.st.days) return dayStart(kept, lang);
   uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {}); UC.snd.awake = uniTune; lang = uniPick(lang); CHATWORDS.use(lang); await uniTexts();
@@ -20943,6 +21188,14 @@ const CHATWORDS = (() => {
     noneKept: ["The stories you open are listed here, and your place in each is kept.", "Hier stehen die Geschichten, die du öffnest. Deine Stelle bleibt jeweils gespeichert.", "Les histoires que tu ouvres s’affichent ici, et ta progression est conservée.", "Aquí aparecen las historias que abres, y tu progreso se guarda.", "Qui trovi le storie che apri, con i tuoi progressi salvati.", "As histórias que você abre aparecem aqui, com seu progresso salvo.", "Hier staan de verhalen die je opent. Je voortgang blijft bewaard.", "Tu znajdziesz otwarte historie wraz z zapisanymi postępami.", "Här visas berättelserna du öppnar, och din plats i dem sparas.", "Açtığın hikâyeler burada listelenir ve kaldığın yer saklanır.", "Здесь появятся открытые истории, и прогресс в них сохранится.", "Тут з’являться відкриті історії, і прогрес у них збережеться.", "開いた物語がここに並び、進行状況も保存されます。", "연 이야기가 여기에 모이고, 진행 상황도 저장돼요.", "你打开的故事会列在这里，进度也会保留。"],
     importHow: ["Open a chat story from Twine or Inky, or a Twee file, with its pictures and sounds.", "Öffne eine Chatgeschichte aus Twine oder Inky oder eine Twee-Datei, samt Bildern und Tönen.", "Ouvre une histoire de Twine ou d’Inky, ou un fichier Twee, avec ses images et ses sons.", "Abre una historia de Twine o Inky, o un archivo Twee, con sus imágenes y sonidos.", "Apri una storia di Twine o Inky, o un file Twee, con le sue immagini e i suoi suoni.", "Abra uma história do Twine ou do Inky, ou um arquivo Twee, com suas imagens e sons.", "Open een chatverhaal uit Twine of Inky, of een Twee-bestand, met de afbeeldingen en geluiden.", "Otwórz historię z Twine lub Inky albo plik Twee, razem z obrazami i dźwiękami.", "Öppna en berättelse från Twine eller Inky, eller en Twee-fil, med bilder och ljud.", "Twine veya Inky ile yapılmış bir hikâyeyi ya da bir Twee dosyasını, resimleri ve sesleriyle birlikte aç.", "Открой историю из Twine или Inky либо файл Twee вместе с картинками и звуками.", "Відкрий історію з Twine чи Inky або файл Twee разом із зображеннями та звуками.", "Twine や Inky で作った物語、または Twee ファイルを、画像や音声と一緒に開けます。", "Twine이나 Inky로 만든 이야기 또는 Twee 파일을 그림, 소리와 함께 열어 보세요.", "打开用 Twine 或 Inky 制作的故事，或 Twee 文件，连同图片和声音。"],
     keptHere: ["What you open stays on this device.", "Was du öffnest, bleibt auf diesem Gerät.", "Ce que tu ouvres reste sur cet appareil.", "Lo que abres se queda en este dispositivo.", "Ciò che apri resta su questo dispositivo.", "O que você abre fica neste aparelho.", "Wat je opent, blijft op dit apparaat.", "To, co otwierasz, zostaje na tym urządzeniu.", "Det du öppnar stannar på den här enheten.", "Açtıkların bu cihazda kalır.", "Всё, что ты открываешь, остаётся на этом устройстве.", "Усе, що ти відкриваєш, лишається на цьому пристрої.", "開いたものはこの端末にだけ保存されます。", "연 파일은 이 기기에만 저장돼요.", "你打开的内容只保存在这台设备上。"],
+    // fan translations
+    fanAt: ["Fan translations: paste the address of a collection", "Fan-Übersetzungen: Adresse einer Sammlung einfügen", "Traductions de fans : colle l’adresse d’une collection", "Traducciones de fans: pega el enlace de una colección", "Traduzioni dei fan: incolla l’indirizzo di una raccolta", "Traduções de fãs: cole o endereço de uma coleção", "Fanvertalingen: plak het adres van een verzameling", "Tłumaczenia fanów: wklej adres zbioru", "Fanöversättningar: klistra in adressen till en samling", "Hayran çevirileri: bir koleksiyonun adresini yapıştır", "Фанатские переводы: вставь адрес сборника", "Фанатські переклади: встав адресу збірки", "ファン翻訳：コレクションのアドレスを貼り付ける", "팬 번역: 모음의 주소 붙여넣기", "玩家翻译：粘贴合集地址"], // GAMES
+    fanWait: ["Getting the fan translations …", "Fan-Übersetzungen werden geladen …", "Chargement des traductions de fans…", "Cargando las traducciones de fans…", "Caricamento delle traduzioni dei fan…", "Carregando as traduções de fãs…", "Fanvertalingen laden…", "Pobieranie tłumaczeń fanów…", "Hämtar fanöversättningar …", "Hayran çevirileri alınıyor…", "Загрузка фанатских переводов…", "Завантаження фанатських перекладів…", "ファン翻訳を読み込み中…", "팬 번역을 불러오는 중…", "正在获取玩家翻译……"], // GAMES
+    fanGood: ["Saved. Games with translations here: {count}. A game gets them when it opens; for one that is already in your library, open its package once more.", "Gespeichert. Spiele mit Übersetzungen: {count}. Ein Spiel bekommt sie beim Öffnen; ist es schon in deiner Bibliothek, öffne sein Paket noch einmal.", "Enregistré. Jeux avec des traductions : {count}. Un jeu les reçoit à l’ouverture ; s’il est déjà dans ta bibliothèque, rouvre son paquet une fois.", "Guardado. Juegos con traducciones: {count}. Un juego las recibe al abrirse; si ya está en tu biblioteca, abre su paquete otra vez.", "Salvato. Giochi con traduzioni: {count}. Un gioco le riceve all’apertura; se è già nella tua libreria, riapri il suo pacchetto.", "Salvo. Jogos com traduções: {count}. Um jogo as recebe ao abrir; se já estiver na sua biblioteca, abra o pacote dele mais uma vez.", "Opgeslagen. Spellen met vertalingen: {count}. Een spel krijgt ze bij het openen; staat het al in je bibliotheek, open het pakket opnieuw.", "Zapisano. Gry z tłumaczeniami: {count}. Gra dostaje je przy otwarciu; jeśli jest już w twojej bibliotece, otwórz jej pakiet jeszcze raz.", "Sparat. Spel med översättningar: {count}. Ett spel får dem när det öppnas; finns det redan i ditt bibliotek öppnar du dess paket en gång till.", "Kaydedildi. Çevirisi olan oyunlar: {count}. Oyun açılırken çevirilerini alır; zaten kitaplığındaysa paketini bir kez daha aç.", "Сохранено. Игр с переводами: {count}. Игра получает их при открытии; если она уже в библиотеке, открой её пакет ещё раз.", "Збережено. Ігор із перекладами: {count}. Гра отримує їх під час відкриття; якщо вона вже в бібліотеці, відкрий її пакет ще раз.", "保存しました。翻訳のあるゲーム：{count}本。翻訳はゲームを開くときに読み込まれます。すでにライブラリにあるゲームは、パッケージをもう一度開いてください。", "저장했어요. 번역이 있는 게임: {count}개. 번역은 게임을 열 때 불러와요. 이미 보관함에 있는 게임은 패키지를 한 번 더 열어 주세요.", "已保存。有翻译的游戏：{count} 个。打开游戏时会获取翻译；已在书库中的游戏，请重新打开一次它的安装包。"], // GAMES
+    fanBad: ["No translations were found at this address, so it was not saved.", "Unter dieser Adresse wurden keine Übersetzungen gefunden, sie wurde nicht gespeichert.", "Aucune traduction trouvée à cette adresse : elle n’a pas été enregistrée.", "Esta dirección no tiene traducciones y no se guardó.", "Nessuna traduzione trovata a questo indirizzo, che non è stato salvato.", "Nenhuma tradução foi encontrada neste endereço, por isso ele não foi salvo.", "Er zijn geen vertalingen gevonden op dit adres, dus het is niet opgeslagen.", "Pod tym adresem nie znaleziono tłumaczeń, więc nie został zapisany.", "Inga översättningar hittades på adressen, så den sparades inte.", "Bu adreste çeviri bulunamadı, bu yüzden kaydedilmedi.", "По этому адресу переводов не найдено, поэтому он не сохранён.", "За цією адресою перекладів не знайдено, тому її не збережено.", "このアドレスに翻訳が見つからなかったため、保存しませんでした。", "이 주소에서 번역을 찾지 못해 저장하지 않았어요.", "在此地址没有找到翻译，因此未保存。"], // GAMES
+    fanOff: ["Fan translations are off.", "Fan-Übersetzungen sind aus.", "Les traductions de fans sont désactivées.", "Las traducciones de fans están desactivadas.", "Le traduzioni dei fan sono disattivate.", "As traduções de fãs estão desativadas.", "Fanvertalingen staan uit.", "Tłumaczenia fanów są wyłączone.", "Fanöversättningar är avstängda.", "Hayran çevirileri kapalı.", "Фанатские переводы выключены.", "Фанатські переклади вимкнено.", "ファン翻訳はオフです。", "팬 번역이 꺼져 있어요.", "玩家翻译已关闭。"], // GAMES
+    fanMiss: ["The fan translations could not be fetched.", "Die Fan-Übersetzungen konnten nicht geladen werden.", "Les traductions de fans n’ont pas pu être chargées.", "No se pudieron cargar las traducciones de fans.", "Impossibile caricare le traduzioni dei fan.", "Não deu para carregar as traduções de fãs.", "De fanvertalingen konden niet worden geladen.", "Nie udało się pobrać tłumaczeń fanów.", "Fanöversättningarna kunde inte hämtas.", "Hayran çevirileri alınamadı.", "Не удалось загрузить фанатские переводы.", "Не вдалося завантажити фанатські переклади.", "ファン翻訳を読み込めませんでした。", "팬 번역을 불러오지 못했어요.", "无法获取玩家翻译。"], // GAMES
+    fanNew: ["Added: {language}. Choose it in the settings.", "Neu: {language}. Wähle es in den Einstellungen.", "Ajouté : {language}. À choisir dans les réglages.", "Nuevo idioma: {language}. Elígelo en la configuración.", "Aggiunto: {language}. Sceglilo nelle impostazioni.", "Adicionado: {language}. Escolha nas configurações.", "Toegevoegd: {language}. Kies het in de instellingen.", "Dodano: {language}. Wybierz go w ustawieniach.", "Tillagt: {language}. Välj det i inställningarna.", "Eklendi: {language}. Ayarlardan seçebilirsin.", "Добавлено: {language}. Выбери в настройках.", "Додано: {language}. Вибери в налаштуваннях.", "追加：{language}。設定で選べます。", "추가됨: {language}. 설정에서 고를 수 있어요.", "已添加：{language}。可在设置中选择。"], // GAMES
     pasteLink: ["Or paste a link to a story", "Oder füge einen Link zu einer Geschichte ein", "Ou colle le lien d’une histoire", "O pega el enlace de una historia", "Oppure incolla il link di una storia", "Ou cole o link de uma história", "Of plak een link naar een verhaal", "Albo wklej link do historii", "Eller klistra in en länk till en berättelse", "Ya da bir hikâyenin bağlantısını yapıştır", "Или вставь ссылку на историю", "Або встав посилання на історію", "物語のリンクを貼り付ける", "또는 이야기 링크 붙여넣기", "或粘贴故事链接"],
     noFetch: ["Nothing could be loaded from this link: there is no connection, or that site doesn’t allow it. Download the file there, then open it here.", "Von diesem Link ließ sich nichts laden: Es gibt keine Verbindung, oder die Website erlaubt es nicht. Lade die Datei dort herunter und öffne sie dann hier.", "Rien n’a pu être chargé depuis ce lien : pas de connexion, ou ce site ne le permet pas. Télécharge le fichier là-bas, puis ouvre-le ici.", "No se pudo cargar nada desde este enlace: no hay conexión o el sitio no lo permite. Descarga el archivo allí y luego ábrelo aquí.", "Non è stato possibile caricare nulla da questo link: manca la connessione o il sito non lo consente. Scarica il file da lì, poi aprilo qui.", "Não deu para carregar nada deste link: sem conexão, ou o site não permite. Baixe o arquivo lá e depois abra aqui.", "Van deze link kon niets worden geladen: er is geen verbinding of die site staat het niet toe. Download het bestand daar en open het hier.", "Nie udało się nic wczytać z tego linku: brak połączenia albo ta strona na to nie pozwala. Pobierz tam plik, a potem otwórz go tutaj.", "Inget kunde laddas från länken: anslutningen saknas eller så tillåter inte webbplatsen det. Ladda ner filen där och öppna den sedan här.", "Bu linkten bir şey yüklenemedi: bağlantı yok ya da o site izin vermiyor. Dosyayı oradan indir, sonra burada aç.", "По этой ссылке ничего не загрузилось: нет подключения или сайт этого не позволяет. Скачай файл там, а потом открой его здесь.", "За цим посиланням нічого не завантажилося: немає з’єднання або сайт цього не дозволяє. Завантаж файл там, а потім відкрий його тут.", "このリンクからは読み込めませんでした。接続がないか、サイトが許可していません。ファイルをダウンロードしてから、ここで開いてください。", "이 링크에서 불러오지 못했어요. 연결이 없거나 그 사이트가 허용하지 않아요. 파일을 내려받은 다음 여기에서 열어 주세요.", "无法从此链接加载：没有网络连接，或该网站不允许。请先在那里下载文件，再在这里打开。"],
     stoppedLast: ["The last story stopped the player twice, so it wasn’t opened by itself.", "Die letzte Geschichte hat den Player zweimal angehalten und wurde deshalb nicht von selbst geöffnet.", "La dernière histoire a bloqué le lecteur deux fois ; elle n’a donc pas été rouverte toute seule.", "La última historia bloqueó el reproductor dos veces, así que no se abrió sola.", "L’ultima storia ha bloccato il lettore due volte, quindi non è stata riaperta da sola.", "A última história travou o player duas vezes, por isso não foi aberta sozinha.", "Het laatste verhaal liet de speler twee keer vastlopen en is daarom niet vanzelf geopend.", "Ostatnia historia dwa razy zawiesiła odtwarzacz, więc nie otworzyła się sama.", "Den senaste berättelsen låste spelaren två gånger, så den öppnades inte av sig själv.", "Son hikâye oynatıcıyı iki kez dondurdu, bu yüzden kendiliğinden açılmadı.", "Последняя история дважды подвесила плеер, поэтому сама не открылась.", "Остання історія двічі підвісила програвач, тому сама не відкрилася.", "前回の物語でプレーヤーが2回止まったため、自動では開きませんでした。", "지난 이야기에서 플레이어가 두 번 멈춰서 자동으로 열지 않았어요.", "上次的故事让播放器卡住了两次，因此没有自动打开。"],
@@ -21763,7 +22016,7 @@ const CHATS = (() => {
     const out = [];
     let run = [];
     const fixed = (c) => { out.push(...run.sort(), c); run = []; }, link = (inside) => {
-      const l = tweeLink(inside), d = tweeDelayLink(l.text);
+      const k = inside.indexOf("^"), whole = tweeLink(inside), bare = whole.text === whole.target && k >= 0 && tweeDelayLink(inside.slice(0, k)) !== null, l = bare ? { text: inside.slice(0, k), target: "", reply: inside.slice(k + 1).trim() } : whole, d = tweeDelayLink(l.text); // (bare: a wait that goes nowhere)
       return d !== null ? "delay " + d + (l.reply ? "^" : "") + " " + (l.text === l.target ? "" : l.target) : "link " + l.target;
     };
     for (const p of tweeSplit(line)) {
@@ -21840,6 +22093,27 @@ const CHATS = (() => {
     }
     return doc.src.join("\n");
   }
+/* [GAMES */
+  // A game's Twee story and its strings, s, with the fixes of T in them: en, {text, s}, are the English ones, null if it has none (applyTwee in fixtwee.go).
+  function fixTwee(T, text, s, en) {
+    const doc = tweeDoc(text), from = en && en.text !== null ? (en.text === text ? doc : tweeDoc(en.text)) : { src: [], lines: new Map() }, words = shownVars(doc), seen = new Set(), own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+    const line = (d, p, n) => { const l = d.lines.get(p); return l && n < l.length ? d.src[l[n]].trim() : undefined; }, edits = []; s = s && { ...s };
+    for (const f of T.fix.fixes) {
+      const m = f && /^(?:([TO]):([^]*)#(0|[1-9]\d*)|S:([^]*))$/.exec(f.id); if (!m || typeof f.text !== "string" || !f.text.trim() || f.js !== undefined || typeof f.en !== "string" || seen.has(f.id)) continue;
+      const p = m[2], n = Number(m[3]), src = m[1] === "O" ? line(doc, p, n) : m[1] ? line(from, p, n) : s && en && own(en.s, m[4]) ? en.s[m[4]] : undefined;
+      if (typeof src !== "string" || (m[1] && TWEE_SPECIAL.has(p) && p !== "StoryTitle") || textPrint(src) !== f.en.toLowerCase()) continue;
+      if (!m[1]) Object.defineProperty(s, m[4], { value: f.text, writable: true, enumerable: true, configurable: true });
+      else {
+        const ls = doc.lines.get(p) || [], same = ls.length === (from.lines.get(p) || []).length; if (m[1] === "T" ? !same : same || T.made) continue; // (its Nth can be another line's)
+        const t = f.text.trim(), l = doc.src[ls[n]], was = l.trim(); if (/[\r\n\x02-\x06]/.test(t) || t.startsWith("::") || t.startsWith("//") || !codeFits(lineCode(was, words), lineCode(t, words))) continue;
+        edits.push([ls[n], l.replace(was, () => t)]);
+      }
+      seen.add(f.id);
+    }
+    for (const [i, l] of edits) doc.src[i] = l;
+    return { text: doc.src.join("\n"), s, applied: seen.size };
+  }
+/* GAMES] */
   function inkKnots(doc) {
     const out = inkPieces(doc);
     if (doc && Array.isArray(doc.root) && Array.isArray(doc.root[0])) { const first = inkPieces({ root: [{ start: doc.root[0] }] }).get("start"); if (first) out.set("", first); }
@@ -21993,7 +22267,9 @@ const CHATS = (() => {
     if (story) for (const [l, chat] of story.strays()) add(chat ? $t("{line}  is in the private chat with {name}, where nobody joins or leaves, so it is left out: that is for groups.", { line: short("[" + l + "]"), name: chat }) : $t("{line}  is before any chat is open, where nobody joins or leaves, so it is left out: that is for groups.", { line: short("[" + l + "]") }));
     return out;
   }
-  return { stories, sniff, faults, stops, walk, Story, twee, ink, readLine, styled, bare, span, chatCode, cutLang, langCode, MAX_SKIP };
+  return {
+    fixTwee, // GAMES
+    stories, sniff, faults, stops, walk, Story, twee, ink, readLine, styled, bare, span, chatCode, cutLang, langCode, MAX_SKIP };
 })();
 /* ---------- chat stories: the look, as a chat app ----------
    CHATLOOK draws any chats it is given (a chat story's, or a chat game's that has no screens of its own),
@@ -23292,6 +23568,7 @@ function libShow() {
   for (const t of ["you", "top", "new", "import"]) { const b = $("#tab-" + t), is = t === LT.at; b.textContent = libWord("tab" + t[0].toUpperCase() + t.slice(1)); b.setAttribute("aria-selected", is); b.tabIndex = is ? 0 : -1; b.hidden = !LIBRARY && (t === "top" || t === "new"); }
   $("#libTabs").setAttribute("aria-label", libWord("other")); $("#libNone").textContent = LIB.list.length ? "" : libWord("noneKept"); $("#libNone").hidden = LIB.list.length > 0;
   $("#linkLabel").textContent = libWord("pasteLink"); $("#linkGo").textContent = libWord("openScene"); $("#startFine").textContent = libWord("keptHere");
+  $("#fanForm").hidden = false; $("#fanLabel").textContent = libWord("fanAt"); $("#fanSave").textContent = libWord("save"); if (document.activeElement !== $("#fanUrl")) $("#fanUrl").value = fanAt(); // GAMES
 /* [STORY-ONLY
   $("#importHow").textContent = libWord("importHow");
 STORY-ONLY] */
@@ -23356,7 +23633,7 @@ async function libGo(id) {
 async function libDrop(s) {
   if (loading || !(await confirmBox(libWord("deleteAsk", { title: s.title }), libWord("remove"), libWord("cancel"), true))) return;
   const here = libOn() && G.gameId === s.id;
-  try { await libChange((l) => l.filter((x) => x.id !== s.id), (st, kv) => { st.delete(libRange(s.id)); const now = kv.get("now"); now.onsuccess = () => { if (now.result === s.id) kv.put("", "now"); }; }); }
+  try { await libChange((l) => l.filter((x) => x.id !== s.id), (st, kv) => { st.delete(libRange(s.id)); if (!s.id.startsWith("net:")) kv.delete(s.id + ":got"); const now = kv.get("now"); now.onsuccess = () => { if (now.result === s.id) kv.put("", "now"); }; }); }
   catch (e) { startMsg(e.message, true); return; }
   if (here) { chatStop(); E = null; G.files = null; $("#startBack").hidden = true;
     netStop(); uniStop(); if (SC.on) scnReset(); // GAMES
@@ -23424,6 +23701,11 @@ async function handleInput(list, pub = "") {
     let cands = await gather(list, (t) => startMsg(t));
     if (pub) cands = cands.filter((c) => /^storydata(?:_.+)?\.txt$/.test(c.name)); // (what anyone can publish is a story, never a game with a program)
 /* [GAMES */
+    if (cands.length && !NET.on && cands.every((c) => c.cls === 'fix')) { // (the same, for a game of another kind: it starts again with them)
+      const files = !CS.on && (UC.on || E) && openFiles(); if (!files) throw new Error('This is a translation of a game, or no story: open the game\'s package first, or drop both together.');
+      const all = new Map(files); for (const c of cands) all.set(c.name, { name: c.name, path: c.path, blob: await c.get(), fix: true });
+      musicEl.pause(); await startGame(all, true); startMsg(''); return;
+    }
     if (cands.length && NET.on && cands.every((c) => c.cls === 'fix')) { // (translations for the game that is open)
       const l = []; for (const c of cands) l.push({ path: c.path, blob: await c.get() });
       if (await netFixes(l)) startMsg(''); else if (!$('#start').hidden) startMsg('');
@@ -23486,7 +23768,9 @@ function bindStart() {
   $("#libTabs").addEventListener("keydown", (e) => { const way = { ArrowRight: 1, ArrowLeft: tabs.length - 1 }[e.key]; if (!way) return; e.preventDefault(); let to = tabs.indexOf(LT.at); do to = (to + way) % tabs.length; while ($("#tab-" + tabs[to]).hidden); libTab(tabs[to]); $("#tab-" + tabs[to]).focus(); });
   $("#netAgain").addEventListener("click", () => netLoad(LT.at, true)); $("#netMore").addEventListener("click", () => netLoad(LT.at, false, true)); bindPull($("#libNet"));
   $("#linkForm").addEventListener("submit", (e) => { e.preventDefault(); const at = $("#linkUrl").value.trim(); if (at) openUrl(at); });
+  $("#fanForm").addEventListener("submit", (e) => { e.preventDefault(); $("#fanUrl").blur(); fanSet($("#fanUrl").value.trim()); }); // GAMES
   $('#backToGame').addEventListener('click', () => {
+    if (FANS.stale && !CS.on) { FANS.stale = false; handleInput(G.gameId); return; } /* (opened again, for its translations) */ // GAMES
     if (NET.on) { $('#start').hidden = true; netShow(); } else if (UC.on) { $('#start').hidden = true; uniShow(); } else // GAMES
     if (CS.on) { $('#start').hidden = true; csShow(); } else if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); }
     scnLoopsSync(); // GAMES
@@ -23606,7 +23890,9 @@ function openMenu() {
     section(S('hud_change_language') || 'Language');
     const seg = el('div', 'seg');
     for (const l of G.langs) {
-      const b = el('button', 'btn' + (l === G.lang ? ' on' : ''), (LANG_NAMES[l] || l.toUpperCase()) + ' (' + l + ')');
+      const b = el('button', 'btn' + (l === G.lang ? ' on' : ''), (LANG_NAMES[l]
+        || netLangName(l) // GAMES
+        || l.toUpperCase()) + ` (${l})`);
       b.dataset.lang = l;
       b.addEventListener('click', () => { playSfx('tap'); switchLanguage(l); });
       seg.appendChild(b);

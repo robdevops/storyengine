@@ -44,10 +44,25 @@ Any of these, onto the drop area or through the buttons:
   it, or its files;
 - the videos of a Unity chat game, a `.zip` holding its `media` folder,
   once the game is open ([Unity chat games](unity.md));
-- a fan translation of a MonoGame game, a `.json` file of the lines it
-  translates, with the game's package or once the game is open.
+- a fan translation or corrections to a language, a `.json` file of the
+  texts it changes, with the game's package or once the game is open.
 
 Drop the package itself. Of a dropped folder, only a chat story is read.
+
+### Fan translations
+
+*Fan translations*, under *Import* on the start screen of the player and of
+the Android app, takes the address of a collection of them: an `https`
+address with an `index.json`, as the bots' `STORY_TRANSLATIONS`,
+or a GitLab project's page. It is empty at first, and then nothing is fetched.
+
+A game gets its translations and corrections when its package is opened, and
+keeps them in the browser, so it plays without a connection. For one already
+in the library, open the package once more: the place in the story is kept. A
+file you drop yourself comes before one from the collection, and a text that
+doesn't fit this version of the game stays as it was. The site and the page
+that the editor exports have no such field: they play authors' own stories,
+whose translations are files beside the story.
 
 ### iPhone packages
 

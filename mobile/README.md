@@ -23,7 +23,8 @@ This makes `mobile/build/campfire-engine.apk`, a test build to copy to a phone
 [Your first story](../docs/campfire/first-story.md): its `.twee` or ink `.json`,
 its translations and its `media` folder. The story starts in the phone's
 language where it has it. Without a folder the app gets the example story, and
-with `-` none.
+with `-` none. The app without a story also has a place for the address of
+[fan translations](../docs/campfire/games/README.md#fan-translations) of games.
 
 An app with a story in it leaves out what the player has for commercial games:
 the readers of their packages, their looks and the words about them. If the

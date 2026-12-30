@@ -48,7 +48,8 @@ missing. An older package, its program in `assemblies/*.dll`, isn't played.
   story at a stand till the reader is back, counts as a reminder. With the page
   closed there are none.
 - **Fan translations** join the languages in the game's own settings. They come
-  in a `.json` file dropped on the page, and the texts it leaves out stay in the
+  in a `.json` file dropped on the page or [from a
+  collection](README.md#fan-translations), and the texts it leaves out stay in the
   language it was made from. The first start is in a translation whose language
   is the browser's, if the game has none itself. Voice messages, and pictures
   with words in them, are those of the language it was made from; letters the
