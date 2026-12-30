@@ -56,7 +56,7 @@ reader.catch(() => {});
 function choose(text, buttons) {
   return new Promise((done) => {
     const d = $("ask"); let picked = buttons[0].value; $("askText").textContent = text; $("askButtons").replaceChildren();
-    for (const b of buttons) { const e = document.createElement("button"); e.textContent = b.label; e.addEventListener("click", () => { picked = b.value; d.close(); }); $("askButtons").append(e); }
+    for (const b of buttons) { const e = document.createElement("button"); e.textContent = b.label; if (b.bad) e.className = "gone"; e.addEventListener("click", () => { picked = b.value; d.close(); }); $("askButtons").append(e); }
     d.addEventListener("close", () => done(picked), { once: true }); d.showModal();
   });
 }

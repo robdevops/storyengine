@@ -126,7 +126,7 @@ async function listKeys() {
     row.className = "mine"; text.textContent = k.here ? $t("{name}, added {date}. You are logged in with it.", fill) : $t("{name}, added {date}", fill);
     off.type = "button"; off.className = "plain"; off.textContent = $t("Remove"); off.setAttribute("aria-label", $t("Remove {name}", { name: text.textContent })); off.hidden = k.here; // (the one they are logged in with stays, so that one always does)
     off.addEventListener("click", async () => {
-      if (await choose($t("Remove this passkey? It won't open your account any more, and its device is logged out."), [{ label: $t("Keep it"), value: false }, { label: $t("Remove it"), value: true }]) !== true) return;
+      if (await choose($t("Remove this passkey? It won't open your account any more, and its device is logged out."), [{ label: $t("Cancel"), value: false }, { label: $t("Remove"), value: true, bad: true }]) !== true) return;
       busy(true); say("deviceDone", ""); try { await account.again(); await passkey.drop(AT, account.me, k.id); await devices(); } catch (e) { say("deviceDone", e.message, [], true); } busy(false);
     });
     if (k.synced) text.append(document.createElement("br"), $t("Synced to your other devices")); row.append(text, off); $("keyList").append(row);

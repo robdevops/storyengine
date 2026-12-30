@@ -8,7 +8,7 @@ const press = (icon, words, whole, go) => { const b = el("button", "", "plain");
 // (the editor fetches it, as it does those in its My stories)
 function reopen(s, li) { try { sessionStorage.setItem("campfires-out", JSON.stringify([s, true])); location.href = account.ROOT + "write/"; } catch (e) { note(li, e.message); } }
 async function remove(s, li) {
-  if (await choose($t("Delete {title}? Its link stops working for everyone. For 90 days it can be brought back, under Deleted stories.", { title: s.title }), [{ label: $t("Keep it"), value: false }, { label: $t("Delete it"), value: true }]) !== true) return;
+  if (await choose($t("Delete {title}? Its link stops working for everyone. For 90 days it can be brought back, under Deleted stories.", { title: s.title }), [{ label: $t("Cancel"), value: false }, { label: $t("Delete"), value: true, bad: true }]) !== true) return;
   try { note(li, ""); await account.again(); await library.call(AT, "author", account.me, { do: "delete", id: s.id }); await owned(s); } catch (e) { note(li, e.message); }
 }
 function olderButton(s, row) {
@@ -26,10 +26,10 @@ function note(row, words) {
 }
 async function olderList(s, row) {
   const all = (await library.call(AT, "author", account.me, { do: "versions", id: s.id })).versions, box = document.createElement("div"); box.className = "older";
-  const act = (words, whole, sure, yes, go) => {
+  const act = (words, whole, sure, yes, go, bad) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.textContent = words; b.setAttribute("aria-label", whole);
     b.addEventListener("click", async () => {
-      if (sure && await choose(sure, [{ label: $t("Cancel"), value: false }, { label: yes, value: true }]) !== true) return;
+      if (sure && await choose(sure, [{ label: $t("Cancel"), value: false }, { label: yes, value: true, bad }]) !== true) return;
       b.disabled = true; note(row, "");
       try {
         const words = await go(), here = document.querySelector(`[data-story="${s.id}"]`); if (here) { note(here, words); here.querySelector("button,.btn2").focus(); here.scrollIntoView({ block: "nearest" }); } else say("said", words);
@@ -41,6 +41,6 @@ async function olderList(s, row) {
     const line = document.createElement("div"), text = document.createElement("span"), dates = when.formatRange(v.since, v.until); line.className = "mine"; text.textContent = v.title === s.title ? dates : `${dates}: ${v.title}`;
     line.append(text, act($t("Bring it back"), $t("Bring back the version of {date}", { date: dates }), s.gone ? "" : $t("Bring this version back? The one readers have now is kept under Older versions."), $t("Bring it back"), async () => { await library.call(AT, "author", account.me, { do: "restore", id: s.id, until: v.until }); await owned(); return $t("{title} is back.", { title: v.title }); })); box.append(line);
   }
-  if (all.length) box.append(act($t("Delete them for good"), $t("Delete the older versions of {title} for good", { title: s.title }), $t("Delete the older versions of {title} for good? This can't be undone.", { title: s.title }), $t("Delete them for good"), async () => { await account.again(); await library.call(AT, "author", account.me, { do: "clear", id: s.id }); await owned(); return $t("The older versions of {title} are gone for good.", { title: s.title }); }));
+  if (all.length) box.append(act($t("Delete them for good"), $t("Delete the older versions of {title} for good", { title: s.title }), $t("Delete the older versions of {title} for good? This can't be undone.", { title: s.title }), $t("Delete them for good"), async () => { await account.again(); await library.call(AT, "author", account.me, { do: "clear", id: s.id }); await owned(); return $t("The older versions of {title} are gone for good.", { title: s.title }); }, true));
   else box.textContent = $t("There are no older versions."); row.append(box);
 }
