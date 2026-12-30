@@ -315,7 +315,7 @@
  "Update it": "업데이트",
  "Change your story, open this page again, choose <x1>An update</x1>, and give the key file and the icon. The new app installs over the old one and keeps your readers' place, as long as the story's title and file name stay the same.": "이야기를 고치고 이 페이지를 다시 열어 <x1>업데이트</x1>를 고른 다음 키 파일과 아이콘을 넣으세요. 이야기의 제목과 파일 이름이 같으면 이전 앱 위에 설치되고 독자가 읽던 위치도 남아요.",
  "Google Play and iPhone": "Google Play와 iPhone",
- "Google Play wants another kind of file for new apps, which this page doesn't make. For an iPhone, <x1>share your story as a web page</x1>.": "Google Play에 새 앱을 올리려면 다른 종류의 파일이 필요한데, 이 페이지에서는 만들 수 없어요. iPhone에서는 <x1>이야기를 웹페이지로 공유</x1>하세요.",
+ "People install this app from the file you give them. The Google Play Store doesn't take it, as new apps there need another format (.aab). iPhones can't open it: for those, <x1>share your story as a web page</x1>.": "이 앱은 여러분이 보내 준 파일로 설치해요. Google Play 스토어는 새 앱을 다른 형식(.aab)으로만 받기 때문에 스토어에는 올릴 수 없어요. iPhone에서는 열 수 없으니 <x1>이야기를 웹페이지로 공유</x1>하세요.",
  "The app before had its story in {file}, which isn't in these files. With another file name, readers start again.": "이전 앱의 이야기 파일은 {file}인데 지금 넣은 파일에는 없어요. 파일 이름이 바뀌면 독자는 처음부터 다시 시작해요.",
  "The story in the app before was titled “{title}”. With another title, readers start again.": "이전 앱에서는 이야기 제목이 달랐어요: “{title}”. 제목이 바뀌면 독자는 처음부터 다시 시작해요.",
  "Making the app …": "앱을 만드는 중 …",

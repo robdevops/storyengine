@@ -315,7 +315,7 @@
  "Update it": "更新",
  "Change your story, open this page again, choose <x1>An update</x1>, and give the key file and the icon. The new app installs over the old one and keeps your readers' place, as long as the story's title and file name stay the same.": "物語を書き換えてからこのページをまた開き、<x1>更新</x1>を選んで、キーファイルとアイコンを指定します。新しいアプリは前のアプリに上書きされます。物語のタイトルとファイル名が同じなら、読者は続きから読めます。",
  "Google Play and iPhone": "Google PlayとiPhone",
- "Google Play wants another kind of file for new apps, which this page doesn't make. For an iPhone, <x1>share your story as a web page</x1>.": "Google Playの新しいアプリには別の種類のファイルが必要で、このページでは作れません。iPhone向けには、<x1>物語をウェブページとして共有</x1>してください。",
+ "People install this app from the file you give them. The Google Play Store doesn't take it, as new apps there need another format (.aab). iPhones can't open it: for those, <x1>share your story as a web page</x1>.": "このアプリは、あなたが渡したファイルからインストールしてもらいます。Google Playストアの新しいアプリは別の形式（.aab）に限られるため、ストアには出せません。iPhoneでは開けないので、<x1>物語をウェブページとして共有</x1>してください。",
  "The app before had its story in {file}, which isn't in these files. With another file name, readers start again.": "前のアプリの物語は{file}でしたが、今回のファイルにはありません。ファイル名が変わると、読者は最初からになります。",
  "The story in the app before was titled “{title}”. With another title, readers start again.": "前のアプリの物語のタイトルは「{title}」でした。タイトルが変わると、読者は最初からになります。",
  "Making the app …": "アプリを作成中…",
