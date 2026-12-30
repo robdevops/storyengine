@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -677,5 +678,28 @@ func TestWriteKeyboard(t *testing.T) {
   delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize")); out.push(document.body.style.height + (e.querySelector(".head").offsetHeight > 0)); return { out };`, &got)
 	if want := []string{"true,true,true", "true,true,true", "true,true,true", "true"}; got.Error != "" || !reflect.DeepEqual(got.Out, want) {
 		t.Errorf("%s got %q, want %q", got.Error, got.Out, want)
+	}
+}
+
+// Every icon that the editor's buttons ask for is there.
+func TestWriteIcons(t *testing.T) {
+	page, err := os.ReadFile("site/write.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := os.ReadFile("site/write.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, icons, _ := strings.Cut(string(code), "const ICON = {")
+	icons, _, _ = strings.Cut(icons, "};")
+	asked := regexp.MustCompile(`data-i="(\w+)"|\bib\("(\w+)"`).FindAllStringSubmatch(string(page)+string(code), -1)
+	if len(asked) < 20 {
+		t.Fatalf("only %d icons found", len(asked))
+	}
+	for _, m := range asked {
+		if name := m[1] + m[2]; !regexp.MustCompile(`[ {,]` + name + `: "M`).MatchString(icons) {
+			t.Errorf("no icon %q", name)
+		}
 	}
 }
