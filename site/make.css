@@ -49,3 +49,6 @@ textarea{display:block;width:100%;max-width:560px;margin-top:6px;font:500 17px/1
 .list h2{font-size:21px;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}.list p{overflow-wrap:anywhere}.list .soft{font-size:15px}.list .about{margin-top:4px;font-size:16px;line-height:1.4}
 .list .by{position:relative;z-index:1;padding:8px 0;margin:-8px 0;color:inherit;text-underline-offset:3px;overflow-wrap:anywhere}
 .tags{display:flex;flex-wrap:wrap;gap:0 14px;margin-left:112px}.tags a{display:inline-flex;align-items:center;font-weight:500;font-size:15px;min-height:32px;color:var(--soft);text-underline-offset:3px;overflow-wrap:anywhere}
+/* what an author can do with a story (own.js): only icons on their page, with words on the story's own */
+.own{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.own [data-tip],#gone [data-tip]{width:44px;padding:0;display:inline-grid;place-content:center}.own svg,#gone [data-tip] svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.list li .older,.noted{margin-top:12px}
+.older>button{margin-right:auto}.older{display:grid;gap:10px;padding:4px 0 10px 16px;border-left:2px solid var(--soft)}.noted{padding-left:16px;border-left:4px solid var(--fire,#ff8f3f)}.own.full>*{gap:8px;display:inline-flex;align-items:center}

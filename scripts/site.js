@@ -197,7 +197,7 @@ function build(out, base, library) {
   }
   put("write/play.html", lock(preview(player), library)); put("write/page.html", single(inPhone(player)));
   if (library) for (const [name, from] of [["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
-  for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "hint.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js", "passkey.js", "account.js", "drafts.js", "cards.js", "qr.js"] : [])]) put(f, read("site/" + f));
+  for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "hint.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js", "passkey.js", "account.js", "drafts.js", "cards.js", "own.js", "qr.js"] : [])]) put(f, read("site/" + f));
   if (library) put("play/keep.html", lock(page(read("site/keep.html")), library)); // (in a hidden frame of a published story: web/player.html, libLink)
   if (library) put(".well-known/assetlinks.json", read("site/assetlinks.json")); // (with it, Android opens the links in the campfire engine app)
   put("reader.html", lock(reader(player), library));

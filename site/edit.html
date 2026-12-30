@@ -18,8 +18,8 @@
 <a href="../write/">Write</a><a href="../publish/">Publish</a><a href="../stories/">Stories</a><a href="../#docs">Docs</a>
 <span id="languages"></span><span id="account"></span>
 </nav>
-<h1 id="top">Edit details</h1>
-<p class="lead"><span>What readers see of your story. The story itself stays as it is, and so does its link.</span></p>
+<h1 id="top">Edit</h1>
+<p class="lead"><span id="which"></span></p>
 </header>
 
 <main>
@@ -27,7 +27,10 @@
 <noscript><p class="said bad">This page needs JavaScript.</p></noscript>
 <p id="outside" hidden><button type="button" id="enter">Sign up or log in</button></p>
 <div class="said" id="said" role="status"></div>
-<div><form id="form" style="max-width:640px" hidden>
+<div><div id="story" style="max-width:640px" hidden><div class="own full" id="tools" role="group" aria-label="Edit"></div></div></div>
+<div><form id="form" style="max-width:640px;margin-top:40px" hidden>
+<h2>Edit details</h2>
+<p class="soft">What readers see of your story. The story itself stays as it is, and so does its link.</p>
 <label class="field" for="title">Title</label>
 <input type="text" id="title" maxlength="80" autocomplete="off">
 <label class="field" for="about">What it is about, in a sentence or two</label>
@@ -64,19 +67,29 @@
 <script src="../apk.js"></script>
 <script src="../library.js"></script>
 <script src="../passkey.js"></script>
+<dialog id="ask"><p id="askText"></p><div class="pick" id="askButtons"></div></dialog>
 <script src="../account.js" data-at="LIBRARY"></script>
 <script src="../shelf.js"></script>
+<script src="../cards.js"></script>
 <script src="../story.js"></script>
+<script src="../own.js"></script>
 <script>
 "use strict";
 const { AT } = account, id = location.hash.slice(1);
 let story = null, busy = false, touched = false; // touched: something is typed that isn't saved
 const ready = () => { library.grown($); $("save").disabled = busy || !$("title").value.trim() || !$("genre").value || !$("lang").value; }, picture = pictureField(() => { touched = true; say("made", ""); ready(); });
 library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($); library.giftHelp($); $("form").addEventListener("input", () => { touched = true; say("made", ""); ready(); }); $("enter").addEventListener("click", () => account.need()); $("coverNow").addEventListener("error", () => picture.clear());
+// what else can be done with it, with words beside the icons
+function tools(s) {
+  const at = $("story"), row = $("tools"), words = (b) => { b.append(el("span", b.dataset.tip)); delete b.dataset.tip; return b; }; at.dataset.story = s.id; $("which").textContent = s.title; for (const e of at.querySelectorAll(".older,.noted")) e.remove();
+  row.replaceChildren(...[press("map", $t("Open in the editor"), $t("Open in the editor: {title}", { title: s.title }), () => reopen(s, at)), iconOn(linkTo("", `${account.ROOT}publish/#update=${s.id}`, "btn2 plain"), "up", $t("Update files"), $t("Update the files of {title}", { title: s.title })), s.older ? olderButton(s, at) : "", press("trash", $t("Delete"), $t("Delete {title}", { title: s.title }), () => remove(s, at))].filter(Boolean).map(words));
+}
+owned = async (gone) => { touched = false; if (gone) { try { sessionStorage.setItem("campfires-gone", gone.title); } catch (e) { /* not said, then */ } location.href = account.pageOf(account.me.at); } else await look(account.me); };
+addEventListener("beforeunload", (e) => { if (touched) e.preventDefault(); });
 function fill(s) { story = s; library.fill($, s); if (s.cover) picture.show(`${AT}/${s.id}/cover?${s.changed}`); else picture.clear(); ready(); }
 async function look(me) {
-  $("outside").hidden = !!me; $("form").hidden = true; if (!me) { say("said", account.why, [], true); return; } $("back").href = account.pageOf(me.at); say("said", "…");
-  try { const x = await library.call(AT, "author", me, { do: "mine" }), s = x.stories.find((x) => x.id === id); if (!s) { say("said", $t("This story isn't one of yours, or it was deleted."), [], true); return; } if (!story || !touched) fill(s); say("said", ""); $("form").hidden = false; } catch (e) { say("said", e.message, [], true); }
+  $("outside").hidden = !!me; $("form").hidden = $("story").hidden = true; if (!me) { say("said", account.why, [], true); return; } $("back").href = account.pageOf(me.at); say("said", "…");
+  try { const x = await library.call(AT, "author", me, { do: "mine" }), s = x.stories.find((x) => x.id === id); if (!s) { say("said", $t("This story isn't one of yours, or it was deleted."), [], true); return; } if (!story || !touched) fill(s); tools(s); say("said", ""); $("form").hidden = $("story").hidden = false; } catch (e) { say("said", e.message, [], true); }
 }
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault(); if ($("save").disabled) return; const said = library.said($); busy = true; ready(); say("made", $t("Saving …"));

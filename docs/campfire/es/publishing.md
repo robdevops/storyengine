@@ -48,7 +48,7 @@ y donaciones.
 
 *Perfil*, en el menú, abre tu página, `campfires.ink/by/tu-nombre`, que puedes enviar a
 cualquiera. Los demás ven tu nombre, tus enlaces y tus historias. Solo tú ves las
-historias no listadas y los botones para editar, actualizar o eliminar cada una.
+historias no listadas y, bajo cada una, dos botones: *Editar* y otro que copia su enlace.
 
 Una cuenta solo se abre con sus llaves de acceso. Una llave de acceso funciona en todos
 los dispositivos que la comparten (por iCloud o tu cuenta de Google). Antes de publicar
@@ -80,17 +80,17 @@ basta con su clave, así que guarda los archivos en privado.
 ### Cambiar una historia
 
 Para publicar una versión nueva, abre la historia en el editor y presiona ahí
-*Publicar*, o presiona *Actualizar archivos* junto a ella en tu página. Una
+*Publicar*, o presiona *Editar* bajo ella en tu página y luego *Actualizar archivos*. Una
 actualización conserva el enlace, incluso con un título nuevo. La historia también
 aparece en [Historias](https://campfires.ink/es/stories/), a menos que marques *No
 listada*: entonces solo la encuentra quien tiene el enlace. Una historia cuyo género
 principal es *Para adultos* nunca aparece en la lista.
 
 Para cambiar el título, las etiquetas, *No listada* o cualquier otro detalle de cómo se
-muestra la historia, presiona *Editar detalles* junto a ella en tu página. Sus archivos
+muestra la historia, presiona *Editar* bajo ella en tu página. Sus archivos
 y su enlace quedan igual.
 
-*Versiones anteriores*, junto a una historia, la devuelve a como estaba, quizá tras un
+*Versiones anteriores*, en el mismo lugar, la devuelve a como estaba, quizá tras un
 error o si alguien la cambió en uno de tus dispositivos. La biblioteca guarda una
 versión por día durante 7 días, una por semana durante cuatro semanas, una por mes
 durante un año y una por año durante tres años: siempre la que estuvo más tiempo en

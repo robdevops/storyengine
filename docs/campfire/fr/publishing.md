@@ -49,8 +49,8 @@ vers votre site, et des dons.
 
 *Profil*, dans le menu, ouvre votre page, `campfires.ink/by/votre-nom`, que vous pouvez
 envoyer à tout le monde. Les autres voient votre nom, vos liens et vos histoires. Vous
-seul voyez les histoires non répertoriées et les boutons pour modifier, mettre à jour ou
-supprimer chacune.
+seul voyez les histoires non répertoriées et, sous chacune, deux boutons : *Modifier* et
+un autre qui copie son lien.
 
 Un compte ne s’ouvre qu’avec ses clés d’accès. Une clé d’accès fonctionne sur tous les
 appareils qui la partagent (par iCloud ou votre compte Google, par exemple). Avant votre
@@ -82,17 +82,17 @@ appli suffit pour la mettre à jour, alors gardez ces fichiers en lieu sûr.
 ### Modifier une histoire
 
 Pour publier une nouvelle version, ouvrez l’histoire dans l’éditeur et cliquez-y sur
-*Publier*, ou cliquez sur *Mettre à jour les fichiers* à côté d’elle sur votre page. Une
-mise à jour conserve le lien, même avec un nouveau titre. L’histoire est aussi dans la
+*Publier*, ou cliquez sur *Modifier* sous elle, sur votre page, puis sur *Mettre à jour les
+fichiers*. Une mise à jour conserve le lien, même avec un nouveau titre. L’histoire est aussi dans la
 liste des [Histoires](https://campfires.ink/fr/stories/), sauf si vous cochez *Non
 répertoriée* : seules les personnes qui ont le lien peuvent alors la trouver. Une
 histoire dont le genre principal est *Adulte* n’est jamais répertoriée.
 
 Pour changer le titre, les tags, *Non répertoriée* ou tout autre détail de présentation,
-cliquez sur *Modifier les infos* à côté de l’histoire, sur votre page. Ses fichiers et
+cliquez sur *Modifier* sous l’histoire, sur votre page. Ses fichiers et
 son lien ne changent pas.
 
-*Versions précédentes*, à côté d’une histoire, la ramène à un état antérieur, par
+*Versions précédentes*, au même endroit, la ramène à un état antérieur, par
 exemple après une fausse manœuvre ou si quelqu’un l’a modifiée sur l’un de vos
 appareils. La bibliothèque garde une version par jour pendant 7 jours, une par semaine
 pendant quatre semaines, une par mois pendant un an et une par an pendant trois ans :

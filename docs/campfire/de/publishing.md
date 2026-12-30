@@ -50,7 +50,8 @@ für Spenden.
 
 *Profil* im Menü öffnet deine Seite, `campfires.ink/by/dein-name`, die du allen schicken
 kannst. Andere sehen deinen Namen, deine Links und deine Geschichten. Nur du siehst die
-nicht gelisteten Geschichten und die Knöpfe zum Bearbeiten, Aktualisieren und Löschen.
+nicht gelisteten Geschichten und unter jeder zwei Knöpfe: *Bearbeiten* und einen, der
+ihren Link kopiert.
 
 Dein Konto lässt sich nur mit seinen Passkeys öffnen. Ein Passkey funktioniert auf allen
 Geräten, die ihn teilen (etwa über iCloud oder dein Google-Konto). Bevor du zum ersten
@@ -83,17 +84,17 @@ die Dateien privat.
 ### Eine Geschichte ändern
 
 Für eine neue Version öffne die Geschichte im Editor und klick dort auf
-*Veröffentlichen*, oder klick auf deiner Seite daneben auf *Dateien aktualisieren*. Ein
-Update behält den Link, auch unter neuem Titel. Die Geschichte steht außerdem unter
+*Veröffentlichen*, oder klick auf deiner Seite darunter auf *Bearbeiten*
+und dann auf *Dateien aktualisieren*. Ein Update behält den Link, auch unter neuem Titel. Die Geschichte steht außerdem unter
 [Geschichten](https://campfires.ink/de/stories/), außer du kreuzt *Nicht gelistet* an:
 Dann findet sie nur, wer den Link hat. Eine Geschichte mit dem Hauptgenre *Ab 18* ist
 nie gelistet.
 
 Um Titel, Schlagwörter, *Nicht gelistet* oder andere Angaben zur Geschichte zu ändern,
-klick auf deiner Seite neben der Geschichte auf *Angaben bearbeiten*. Ihre Dateien und
+klick auf deiner Seite unter der Geschichte auf *Bearbeiten*. Ihre Dateien und
 ihr Link bleiben, wie sie sind.
 
-*Ältere Versionen* neben einer Geschichte bringt sie auf einen früheren Stand zurück,
+*Ältere Versionen*, ebenfalls dort, bringt die Geschichte auf einen früheren Stand zurück,
 etwa nach einem Fehler oder wenn jemand sie auf einem deiner Geräte geändert hat. Die
 Bibliothek behält eine Version pro Tag für 7 Tage, eine pro Woche für vier Wochen, eine
 pro Monat für ein Jahr und eine pro Jahr für drei Jahre: immer die, die am längsten

@@ -536,21 +536,24 @@ func TestPublishPage(t *testing.T) {
 	// Edit details: what the library has, and what is saved of it
 	got.Got = nil
 	sitePage(t, out, "edit", siteLogin+`
-  const got = [], sent = []; library.call = async () => ({ safe: true, name: "Alice", at: "alice", stories: [{ id: "", title: "The door", about: "A.", author: "Alice", langs: "en de", genre: "drama", tags: "", status: "live" }] }); library.edit = async (at, who, o) => { sent.push([o.id, o.title, !!o.unlisted, o.cover || "", o.langs.join(" ")].join()); return { id: o.id }; };
-  await login("Alice"); for (let n = 0; n < 100 && $("form").hidden; n++) await new Promise((r) => setTimeout(r, 20)); got.push($("title").value, $("save").disabled); $("title").value = "The hatch"; $("unlisted").checked = true; $("form").requestSubmit(); await new Promise((r) => setTimeout(r, 100)); got.push(sent.join("|"), $("made").textContent.slice(0, 21));
+  const got = [], sent = []; library.call = async () => ({ safe: true, name: "Alice", at: "alice", stories: [{ id: "", title: "The door", about: "A.", author: "Alice", langs: "en de", genre: "drama", tags: "", status: "live", older: 1 }] }); library.edit = async (at, who, o) => { sent.push([o.id, o.title, !!o.unlisted, o.cover || "", o.langs.join(" ")].join()); return { id: o.id }; };
+  await login("Alice"); for (let n = 0; n < 100 && $("form").hidden; n++) await new Promise((r) => setTimeout(r, 20)); got.push([...$("tools").children].map((b) => b.textContent).join()); got.push($("title").value, $("save").disabled); $("title").value = "The hatch"; $("unlisted").checked = true; $("form").requestSubmit(); await new Promise((r) => setTimeout(r, 100)); got.push(sent.join("|"), $("made").textContent.slice(0, 21));
   await account.out(); got.push($("form").hidden, $("outside").hidden); return { got };
 `, &got)
-	if want := []any{"The door", false, ",The hatch,true,,en de", "The changes are saved", true, false}; !reflect.DeepEqual(got.Got, want) {
+	if want := []any{"Open in the editor,Update files,Older versions,Delete", "The door", false, ",The hatch,true,,en de", "The changes are saved", true, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s the edit page gives %v, want %v", got.Error, got.Got, want)
 	}
-	// the author's own page: the older versions of a story, and of one that was deleted
+	// the author's own page: two buttons under a story; beside them what else can be done is on its Edit page
 	got.Got = nil
 	sitePage(t, out, "by", siteLogin+`
   const sent = [], got = [], at = Date.UTC(2026, 5, 20), mk = (id, o) => ({ id, title: "The " + id, about: "", author: "Alice", langs: "en", genre: "drama", tags: "", status: "live", sha: "2", changed: at, ...o });
   let live = [mk("lamp", { older: 1 }), mk("door", { older: 0 })], gone = [{ id: "well", title: "The well", changed: at }]; const old = [{ since: at - 9e6, until: at, title: "The lamp", size: 5 }, { since: at - 9e8, until: at - 9e6, title: "The torch", size: 5 }];
   library.call = async (to, path, who, m) => { sent.push([m.do, m.id, m.until].filter(Boolean).join(" ")); if (m.do === "versions") return { versions: old }; if (m.do === "restore" && m.id === "well") { live.push(mk("well", {})); gone = []; } if (m.do === "clear") throw new Error("not by the file"); return { name: "Alice", at: "alice", ...(m.do === "mine" && { passkeys: 1, safe: true, stories: live, gone }) }; };
   let again = 0; account.again = async () => { again++; }; choose = async (words, all) => { got.push(words.slice(0, 23)); return all[1].value; }; const wait = () => new Promise((r) => setTimeout(r, 40)), row = (id) => document.querySelector("[data-story=" + id + "]"), older = (r) => [...r.querySelectorAll("button")].find((b) => b.dataset.tip === "Older versions");
-  await login("Alice"); await wait(); got.push(location.pathname, !!older(row("lamp")), !!older(row("door")), $("gone").hidden);
+  let link = ""; Object.defineProperty(navigator, "clipboard", { value: { writeText: async (x) => { link = x; } } });
+  await login("Alice"); await wait(); const two = row("lamp").querySelectorAll(".own > *"); two[1].click(); await wait(); got.push([...two].map((b) => b.dataset.tip + " " + (b.hash || "")).join(), link); got.push(location.pathname, $("gone").hidden);
+  // (the story's own tools, as that page has them)
+  { const real = mine, put = () => { for (const s of live) if (s.older && row(s.id)) row(s.id).append(olderButton(s, row(s.id))); }; owned = async () => { await real(); put(); }; put(); }
   older(row("lamp")).click(); await wait(); const list = row("lamp").querySelector(".older"); got.push(list.querySelectorAll(".mine").length, list.textContent.includes("The torch"));
   list.lastChild.click(); await wait(); got.push(again, row("lamp").querySelector(".noted").textContent, !!row("lamp").querySelector(".older")); list.querySelectorAll(".mine button")[1].click(); await wait(); got.push(row("lamp").querySelector(".noted").textContent);
   older($("gone")).click(); await wait(); $("gone").querySelector(".older .mine button").click(); await wait(); got.push($("gone").hidden, !!row("well"), sent.join(","));
@@ -558,7 +561,7 @@ func TestPublishPage(t *testing.T) {
   const real = fetch; window.fetch = async (url, how) => (how ? real(url, how) : new Response(JSON.stringify({ author: { name: "Alice", at: "alice", links: JSON.stringify([{ label: "", to: "https://alice.test/x" }, { label: "Bad", to: "javascript:1" }]), support: null }, stories: [live[0]] })));
   await account.out(); await wait(); got.push(document.querySelectorAll("#list button:not(.tags button)").length, $("yours").hidden, $("gone").hidden, [...$("links").children].map((a) => a.textContent + " " + a.href).join()); return { got };
 `, &got)
-	if want := []any{"/by/alice", true, false, false, 2.0, true, "Delete the older versio", 1.0, "not by the file", true, "Bring this version back", "The torch is back.", true, true,
+	if want := []any{"Edit #lamp,Copied ", "https://stories.test/lamp/", "/by/alice", false, 2.0, true, "Delete the older versio", 1.0, "not by the file", true, "Bring this version back", "The torch is back.", true, true,
 		"me,mine,versions lamp,clear lamp,restore lamp 1781904600000,mine,versions well,restore well 1781913600000,mine", 0.0, true, true, "alice.test https://alice.test/x"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s the author's page gives %v, want %v", got.Error, got.Got, want)
 	}

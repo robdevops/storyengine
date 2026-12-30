@@ -45,7 +45,7 @@ also has room for links, to your website say, and for donations.
 
 *Profile* in the menu opens your page, `campfires.ink/by/your-name`, a link to send to
 anyone. Others see your name, your links and your stories. Only you see the stories that
-are unlisted, and the buttons to edit, update or delete each one.
+are unlisted, and two buttons under each story: *Edit*, and one that copies its link.
 
 An account can only be opened with its passkeys. A passkey works on every device that
 shares it (through iCloud or your Google account, say). Before you publish for the first
@@ -73,16 +73,16 @@ it takes to update that app, so keep the files private.
 ### Change a story
 
 To publish a new version, open the story in the editor and press *Publish* there, or
-press *Update files* beside it on your page. An update keeps the link, even
+press *Edit* under it on your page, then *Update files*. An update keeps the link, even
 under a new title. The story is also listed under
 [Stories](https://campfires.ink/stories/), unless you tick *Unlisted*: then only
 people with the link can find it. A story whose main genre is *Adult* is always
 unlisted.
 
 To change the title, the tags, *Unlisted* or anything else about how the story is shown,
-press *Edit details* beside it on your page. Its files and its link stay as they are.
+press *Edit* under it on your page. Its files and its link stay as they are.
 
-*Older versions* beside a story goes back to how it was, say after a mistake or when
+*Older versions*, there too, goes back to how it was, say after a mistake or when
 somebody changed it on a device of yours. The library keeps one version a day for 7
 days, one a week for four weeks, one a month for a year, and one a year for three years:
 always the one readers had the longest. At least three stay, however old they are. Only
