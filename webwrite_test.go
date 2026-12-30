@@ -652,6 +652,44 @@ func TestWritePlain(t *testing.T) {
 	}
 }
 
+// TestWriteArrows presses the arrow keys: they go from passage to passage as
+// the map lies, with Shift they move it, and neither while somebody types.
+func TestWriteArrows(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  while (!run.at) await new Promise((r) => setTimeout(r, 20));
+  const out = [], rest = (ms) => new Promise((r) => setTimeout(r, ms)), key = (type, key, on = document.body, more = {}) => on.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true, shiftKey: true, ...more })), stopped = async () => { while (going.on) await rest(20); };
+  const go = async (name, keys, ms, on, more) => { const was = { ...view }; for (const k of keys) key("keydown", k, on, more); await rest(ms); const x = Math.sign(Math.round(view.x - was.x)), y = Math.sign(Math.round(view.y - was.y)); for (const k of keys) key("keyup", k, on, more); await stopped(); out.push(name + " " + "-=+"[x + 1] + "-=+"[y + 1]); return Math.hypot(view.x - was.x, view.y - was.y); };
+  await go("east", ["ArrowRight"], 200); await go("west", ["ArrowLeft"], 200); await go("south", ["ArrowDown"], 200); await go("north", ["ArrowUp"], 200); await go("both", ["ArrowRight", "ArrowDown"], 200);
+  // a short press moves it a little, a long one further, and once the key is up it stays where it is
+  const a = await go("short", ["ArrowRight"], 0), b = await go("long", ["ArrowRight"], 700); out.push(a > 20 && a < 200, b > a * 2); const at = view.x; await rest(100); out.push(at === view.x);
+  // not with another key, in a passage's text, or behind a question
+  await go("command", ["ArrowRight"], 100, document.body, { metaKey: true }); openIt(P[0].id); await go("text", ["ArrowRight"], 100, win(P[0].id).text); $("sure").showModal(); await go("asked", ["ArrowRight"], 100); $("sure").close();
+  // nor on after the window lost the keyboard
+  key("keydown", "ArrowRight"); await rest(100); dispatchEvent(new Event("blur")); await stopped(); out.push("blur " + held.size);
+  // plain: the next passage that way. The one straight ahead comes before a nearer one aside
+  shutAll(); await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n" + Object.entries({ Gate: "0,0", Hall: "600,20", Pit: "300,280", Attic: "0,600", Roof: "1500,600" }).map(([n, at]) => ":: " + n + " {\"position\":\"" + at + "\"}\n" + (n === "Gate" ? "[chat Alice]\n" : "") + "Alice: Here.\n").join("\n")], "gate_en.twee"));
+  sel = new Set([named("Gate").id]); draw(); const plain = { shiftKey: false }, now = () => [...sel].map((n) => by(n).title).join("+"), step = async (k, more) => { key("keydown", "Arrow" + k, document.activeElement, { ...plain, ...more }); await stopped(); return now(); }, seen = () => { const b = box(named(now())), x = view.x + b.x * view.z, y = view.y + b.y * view.z; return x >= 0 && y >= 0 && x + b.w * view.z <= room() && y + b.h * view.z <= map.clientHeight; };
+  for (const k of ["Left", "Right", "Down", "Down", "Right", "Left", "Up"]) out.push(await step(k), seen()); out.push(document.activeElement.dataset.id === String(named(now()).id));
+  // straight after the map was moved, too
+  key("keydown", "ArrowRight"); await rest(150); key("keyup", "Shift"); await step("Down"); out.push(now(), seen()); await step("Up");
+  // one held since Shift was let go changes nothing, nor does one in a text; with none selected it starts from the view's centre
+  key("keydown", "ArrowRight"); key("keyup", "Shift"); const last = now(); await step("Left", { repeat: true }); out.push(now() === last);
+  { const b = box(named("Roof")); view = { z: 1, x: map.clientWidth / 2 - b.cx, y: map.clientHeight / 2 - b.cy }; shutAll(); sel = new Set(); document.activeElement.blur(); draw(); } out.push(await step("Up"));
+  return { out: out.join() };`
+	var got struct{ Error, Out string }
+	sitePage(t, out, "write", script, &got)
+	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,command ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Attic,true,true,Roof"; got.Error != "" || got.Out != want {
+		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
+	}
+}
+
 // TestWriteKeyboard checks that a passage's window ends above the keyboard of a
 // touch screen, with the buttons under its text in view.
 func TestWriteKeyboard(t *testing.T) {

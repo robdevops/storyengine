@@ -24,6 +24,9 @@ Leiste an ihrer Hauptlinie entlang: zum nächsten oder vorigen Abschnitt, durch 
 Weg zum entferntesten Punkt führt und in dem mehrere Wege zusammenlaufen. Los geht es
 beim ausgewählten Abschnitt, sonst in der Mitte der Karte.
 
+Die Pfeiltasten der Tastatur springen zum nächsten Abschnitt in ihrer Richtung. Mit
+gedrückter Umschalttaste bewegen sie die Karte.
+
 Jeder neue Abschnitt bekommt die nächste Farbe der Palette. Mit *Farbe* gibst du ihm eine
 andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
 

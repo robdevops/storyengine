@@ -21,6 +21,9 @@ to the next or the previous passage that every route to the furthest point goes 
 and where two or more ways meet. They go on from the passage selected, or else from the
 middle of the map.
 
+The arrow keys on a keyboard go to the next passage that way. Hold Shift to move the map
+with them.
+
 Each new passage takes the next colour of the palette. *Colour* gives it another.
 Endings are always black, and black is only for them.
 

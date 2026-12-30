@@ -24,6 +24,9 @@ suivent sa ligne principale : elles mènent au passage suivant ou précédent 
 passent tous les chemins vers le point le plus éloigné, et où plusieurs se rejoignent.
 Elles partent du passage sélectionné, sinon du milieu de la carte.
 
+Les touches fléchées du clavier mènent au passage suivant dans leur direction. Avec la
+touche Maj enfoncée, elles déplacent la carte.
+
 Chaque nouveau passage prend la couleur suivante de la palette. *Couleur* lui en donne
 une autre. Les fins sont toujours noires, et le noir leur est réservé.
 

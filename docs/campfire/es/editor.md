@@ -22,6 +22,9 @@ línea principal: llevan al pasaje siguiente o anterior por el que pasan todos l
 caminos hacia el punto más lejano y donde se unen dos o más. Parten del pasaje
 seleccionado o, si no hay ninguno, del centro del mapa.
 
+Las teclas de flecha del teclado llevan al siguiente pasaje en esa dirección. Con la
+tecla Shift presionada, mueven el mapa.
+
 Cada pasaje nuevo toma el siguiente color de la paleta. *Color* le da otro. Los finales
 siempre son negros, y el negro es solo para ellos.
 

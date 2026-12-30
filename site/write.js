@@ -499,6 +499,40 @@ map.addEventListener("pointermove", (e) => { if (fingers.has(e.pointerId)) { fin
 const drop = (e) => { clearTimeout(holding); if (fingers.delete(e.pointerId)) { pinch = null; const d = drag; lifted = { at: e.timeStamp }; if (d && e.type === "pointercancel") d.moved = true; if (d && d.hit) { drag = null; map.classList.remove("pan"); if (!d.moved && joining) { lifted.pick = true; joined(d.hit); return; } if (!d.moved && !d.held) { sel = new Set([d.hit.id]); open = 0; } if (d.held && !d.moved && d.had) sel.delete(d.hit.id); draw(); return; } } if (!drag) return; if (drag.p && !drag.moved && !joining && !e.ctrlKey && !e.metaKey && sel.size > 1) sel = new Set([drag.p.id]); if (!drag.p && !drag.moved && !joining && !$("side").hidden) { if ($("side").contains(document.activeElement)) document.activeElement.blur(); /* (what was typed there counts) */ $("side").hidden = true; } else if (!drag.p && !drag.moved && !joining) { sel.clear(); const up = row.filter((w) => wins.includes(w)); if (up.length) { for (const w of up) lower(w.id); settle(); replay(); } } drag = null; map.classList.remove("pan"); draw(); }; map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop);
 map.addEventListener("contextmenu", (e) => { if (!free(e)) e.preventDefault(); });
 map.addEventListener("wheel", (e) => { if (e.target.closest(".edit,#side,#join,#tray")) return; e.preventDefault(); const M = map.getBoundingClientRect(); if (e.ctrlKey || e.metaKey) zoom(Math.exp(-e.deltaY * .008), e.clientX - M.left, e.clientY - M.top); else { view.x -= e.deltaX; view.y -= e.deltaY; place(); } }, { passive: false });
+// The arrow keys go to the next passage that way, as the map lies. With Shift they move the map for as long as they are held, two at
+// once diagonally: it starts and stops softly, and a short press moves it a little
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, held = new Map(), going = { x: 0, y: 0, at: 0, on: false, to: null, was: null };
+const glide = (now) => {
+  const s = Math.max(0, Math.min(50, now - going.at)) / 1000, soft = 1 - Math.exp(-s / .07), { to } = going; let x = 0, y = 0; going.at = now;
+  if (to && (going.was !== view || to.was.some((v, i) => v !== [view.x, view.y, view.z][i]))) going.to = null; // (moved in another way meanwhile)
+  else if (to) { const dx = to.x - view.x, dy = to.y - view.y, there = Math.hypot(dx, dy) < 1; view.x = there ? to.x : view.x + dx * soft; view.y = there ? to.y : view.y + dy * soft; to.was = [view.x, view.y, view.z]; place(); if (there) going.to = null; }
+  for (const [k, { from, up }] of held) { if (up && now - from > 90) held.delete(k); else { x -= ARROWS[k][0]; y -= ARROWS[k][1]; } }
+  const v = 1000 / (Math.hypot(x, y) || 1); going.x += (x * v - going.x) * soft; going.y += (y * v - going.y) * soft; if (drag || pinch) { held.clear(); going.x = going.y = 0; }
+  const on = held.size > 0 || Math.hypot(going.x, going.y) > 8; if (on) { view.x += going.x * s; view.y += going.y * s; place(); } else going.x = going.y = 0;
+  going.on = on || !!going.to; if (going.on) requestAnimationFrame(glide);
+};
+const roll = () => { if (going.on) return; going.on = true; going.at = performance.now(); requestAnimationFrame(glide); };
+// from the passage selected, or the open one, or else to the one nearest to the view's centre. What lies straight that way comes before what
+// lies aside, and the map moves only as far as it must
+function toward(ax, ay) {
+  const free = room(), H = map.clientHeight, here = by(sel.size === 1 ? [...sel][0] : open), from = here ? box(here) : { cx: (free / 2 - view.x) / view.z, cy: (H / 2 - view.y) / view.z, w: 0, h: 0 }; let to = null, least = Infinity;
+  for (const p of P) {
+    if (p === here) continue; const b = box(p), dx = b.cx - from.cx, dy = b.cy - from.cy, on = dx * ax + dy * ay, off = Math.abs(dx * ay) + Math.abs(dy * ax);
+    const far = !here ? Math.hypot(dx, dy) : on < (ax ? from.w + b.w : from.h + b.h) / 4 ? Infinity : on + 2 * off + (off > on ? 1e6 : 0); if (far < least) { least = far; to = p; }
+  }
+  if (!to) return; sel = new Set([to.id]); open = 0; draw(); const e = map.querySelector(`.card[data-id="${to.id}"]`); if (e) e.focus({ preventScroll: true }); else if (document.activeElement?.closest?.(".card")) document.activeElement.blur(); // (Enter is for the card that has the keyboard)
+  const b = box(to), fit = (at, size, all) => { const edge = Math.min(90, Math.max(0, (all - size) / 2)); return Math.max(edge, Math.min(all - size - edge, at)); }, { z } = view;
+  const x = wins.length ? gap() - b.cx * z : fit(view.x + b.x * z, b.w * z, free) - b.x * z, y = fit(view.y + b.y * z, b.h * z, H) - b.y * z; held.clear(); going.x = going.y = 0;
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) { view.x = x; view.y = y; place(); return; } going.to = { x, y, was: [view.x, view.y, z] }; going.was = view; roll();
+}
+let walked = ""; // the key that is held down for it: one held since Shift was let go moves nothing
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) { held.clear(); return; } // (a Mac tells of no key let go while Command is down)
+  if (!ARROWS[e.key] || !map.clientWidth || e.defaultPrevented || e.isComposing || drag || pinch || document.querySelector("dialog[open]") || e.target.closest?.("input,textarea,select,[contenteditable],.edit,#side,.float")) return;
+  e.preventDefault(); if (!e.shiftKey) { if (!e.repeat) walked = e.key; if (walked === e.key && !joining && !(wins.length && map.clientWidth < 700)) toward(...ARROWS[e.key]); return; }
+  walked = ""; going.to = null; if (!e.repeat || !held.has(e.key)) { held.set(e.key, { from: performance.now() }); roll(); }
+});
+addEventListener("keyup", (e) => { const k = held.get(e.key); if (k) k.up = true; if (e.key === "Shift") held.clear(); }); addEventListener("blur", () => held.clear());
 // Enter opens the passage that is selected. (A button clicked with the mouse doesn't keep the keyboard, or Enter would press it again)
 document.addEventListener("click", (e) => { const b = e.detail && e.target.closest("header button,#bar button,#zoom button,aside button"); if (b) b.blur(); });
 addEventListener("keydown", (e) => { if (e.key !== "Enter" || $("sure").open || open || joining || e.target.closest?.("button,input,textarea,select,a,summary")) return; const c = e.target.closest?.(".card"), n = c ? +c.dataset.id : sel.size === 1 ? [...sel][0] : 0; if (!n) return; e.preventDefault(); openIt(n); const t = win(n).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
