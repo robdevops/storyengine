@@ -265,3 +265,51 @@ And now?
 		t.Errorf("a long wait at once: %v", keys)
 	}
 }
+
+// TestNoFillerOverShortWait: after an answer, a short wait posts nothing
+// only for the reply keyboard, as the line after it takes the old keys
+// away; a long one with no busy line does.
+func TestNoFillerOverShortWait(t *testing.T) {
+	for _, c := range []struct {
+		wait string
+		want []string
+	}{
+		{"10s", []string{"_[Alice is asleep]_"}},
+		{"45s", []string{keyboardFiller, "_[Alice is asleep]_"}},
+	} {
+		r := newRig(t, nil)
+		writeStory(t, filepath.Join(r.dir, "stories"), "nap", `:: StorySettings
+busy: own only
+
+:: Start
+<<choice [[Tea|Pause]]>> <<choice [[Coffee|Pause]]>>
+
+:: Pause
+[[delay `+c.wait+`|Nap]]
+
+:: Nap
+[[delay 3h20m^Alice is asleep|End]]
+
+:: End
+Bye.
+`)
+		r.restart(map[string]string{"STORY_KEYBOARD": "on"})
+		var posts []outboxOp
+		for _, say := range [][3]string{{storyTool, "args", "nap"}, {replyTool, "text", "Tea"}} {
+			ctx := from(aliceDM, alice, r.clock.Now())
+			ctx.Buttons, ctx.Keyboard = true, true
+			r.c.tool(say[0], map[string]string{say[1]: say[2]}, ctx)
+			r.clock.advance(2 * time.Minute)
+			posts = slices.DeleteFunc(r.ops(), func(o outboxOp) bool { return o.Op != "post" })
+		}
+		var texts []string
+		for _, o := range posts {
+			texts = append(texts, o.Text)
+		}
+		if !slices.Equal(texts, c.want) {
+			t.Errorf("after %s: posts %q, want %q", c.wait, texts, c.want)
+		} else if len(posts[0].Keyboard) == 0 || posts[0].Keyboard[0] != blankReplyKey {
+			t.Errorf("after %s: the old keys stay: %+v", c.wait, posts[0])
+		}
+	}
+}

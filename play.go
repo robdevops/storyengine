@@ -2256,7 +2256,9 @@ func (s *server) tick(chat string) {
 		}
 		if st := s.stories[p.Story]; (p.Delay >= minBusy || st.BusyAlways) && !p.OwnBusy && !st.BusyOwn { // the story's own delay, before STORY_SPEED
 			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
-		} else if p.Keyboard && len(p.Keys) > 0 && p.Keys[0] != blankReplyKey {
+		} else if wait >= minBusy && p.Keyboard && len(p.Keys) > 0 && p.Keys[0] != blankReplyKey {
+			// Over a shorter wait the next post changes the keys: a tap
+			// on an old one meanwhile does nothing.
 			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: keyboardFiller})
 		}
 		if !p.Due.Before(p.Active.Add(postWindow)) {
