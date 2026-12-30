@@ -478,7 +478,7 @@ func TestWriteHops(t *testing.T) {
 		t.Fatalf("%v: %s", err, b)
 	}
 	const script = `
-  while (!run.at) await new Promise((r) => setTimeout(r, 20));
+  while (!run.at) await new Promise((r) => setTimeout(r, 20)); window.matchMedia = () => ({ matches: true }); // (the map is there at once)
   const at = { Gate: ["Left", "Right"], Left: ["Hall"], Right: ["Hall", "Pit"], Pit: [], Hall: ["Stairs"], Stairs: ["Attic", "Cellar", "Hall"], Attic: ["Roof"], Cellar: ["Coal"], Coal: ["Roof"], Roof: ["Sky"], Sky: [], Lost: ["Sky"] };
   const text = Object.entries(at).map(([n, to], i) => ":: " + n + " {\"position\":\"" + i * 300 + ",0\"}\n" + (i ? "" : "[chat Alice]\n") + "Alice: Here.\n// [[Sky]]\n" + to.map((x) => "[[" + x + "]]\n").join("")).join("\n");
   await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n" + text], "gate_en.twee"));
@@ -486,13 +486,13 @@ func TestWriteHops(t *testing.T) {
   from("Gate"); got.push(go("bNext", 3), $("toast").hidden); $("bNext").click(); got.push(now(), $("toast").textContent, go("bPrev", 4), $("toast").textContent);
   for (const n of ["Pit", "Stairs", "Coal"]) { from(n); const a = go("bNext", 1); from(n); got.push(n + " " + a + " " + go("bPrev", 1)); }
   from("Lost"); got.push(go("bPrev", 1));
-  // with nothing selected it goes on from what is in the middle, and puts the next one there
-  shutAll(); const mid = () => { const M = map.getBoundingClientRect(), b = box(named(now())); return at_(view.x + b.cx * view.z, gap()) && at_(view.y + b.cy * view.z, M.height / 2); }, at_ = (x, y) => Math.abs(x - y) < 1.5;
+  // with nothing selected it goes on from what is in the middle, and the next one is in view
+  shutAll(); const seen = (w, h) => { const b = box(named(now())), x = view.x + b.x * view.z, y = view.y + b.y * view.z; return x >= 0 && y >= 0 && x + b.w * view.z <= w && y + b.h * view.z <= h; }, mid = () => { const M = map.getBoundingClientRect(); return seen(M.width, M.height); };
   { const M = map.getBoundingClientRect(), b = box(named("Attic")); view = { z: 1, x: M.width / 2 - b.cx, y: M.height / 2 - b.cy }; sel = new Set(); draw(); } got.push(go("bNext", 1), mid(), whole() === had);
   // on a phone: from the Play tab, while a choice is aimed, and with a window open, whose map is there once it is closed
   Object.defineProperty(map, "getBoundingClientRect", { value: () => (document.body.classList.contains("play") ? new DOMRect() : new DOMRect(0, 0, 390, 700)) });
   Object.defineProperty(map, "clientWidth", { get: () => (document.body.classList.contains("play") ? 0 : 390) });
-  const there = () => { const b = box(named(now())); return at_(view.x + b.cx * view.z, 195) && at_(view.y + b.cy * view.z, 350); };
+  Object.defineProperty(map, "clientHeight", { get: () => 700 }); const there = () => seen(390, 700);
   tab(true); from("Gate"); got.push(go("bNext", 1), there(), document.body.classList.contains("play")); openIt(named("Hall").id); got.push(go("bNext", 1), there(), wins.at(-1).id === named("Roof").id);
   return { got };
 `
@@ -782,10 +782,13 @@ func TestWriteArrows(t *testing.T) {
   shutAll(); await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n" + Object.entries({ Gate: "[chat Alice]\nAlice: Here.\n[[Hall]]\n[[Pit]]", Hall: "Alice: Hall.\n[[Attic]]", Attic: "[checkpoint Up here]\nAlice: Attic.\n[[Yard]]", Pit: "Alice: Pit.\n[[Yard]]\n[[Hole]]", Hole: "Alice: Dark.\n[ending Lost]", Yard: "Alice: Out.\n[[Pond]]\n[[Gate]]", Pond: "Alice: Wet.\n[[Road]]", Road: "Alice: Home.\n[ending Home]" }).map(([n, x], i) => ":: " + n + " {\"position\":\"" + i * 400 + ",0\"}\n" + x + "\n").join("\n")], "yard_en.twee"));
   const leap = async (from, k, more) => { if (from) { sel = new Set([named(from).id]); open = 0; draw(); } key("keydown", "Arrow" + k, document.body, { shiftKey: false, ...more }); await stopped(); return now(); }, cmd = { metaKey: true }, alt = { altKey: true };
   out.push(await leap("Pond", "Up", cmd), await leap("", "Down", alt), await leap("Hole", "Down", cmd), await leap("Pit", "Down", cmd), "right", await leap("Gate", "Right", cmd), await leap("", "Right", alt), await leap("", "Right", cmd), "left", await leap("Road", "Left", cmd), await leap("", "Left", cmd), await leap("", "Left", alt), "pit", await leap("Pit", "Right", cmd), await leap("Pit", "Left", cmd), seen());
+  // from a button at the side and from the preview too, where the browser would go back a page; the map's plain arrows aren't for those. A story opened next has no passage touched last
+  { const b = $("side").appendChild(document.createElement("button")), f = $("frame").contentDocument.body, hit = (on, more) => !on.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true, ...more }));
+    sel = new Set([named("Attic").id]); draw(); out.push("side " + hit(b, alt) + " " + now(), hit(b, {})); sel = new Set([named("Attic").id]); draw(); out.push("preview " + hit(f, cmd) + " " + now(), hit(f, {})); b.remove(); lay(whole()); draw(); toMap(); out.push(now()); }
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,option ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Pit,true,Hall,true,Gate,true,true,Attic,true,true,true,Gate,true,Hall,true,Pit,true,Pit,true,open 2,true,Hall and one, and one,free -=,none,control =-,Gate,Hall,Gate,look,Gate,Hall,Hall0,Pit1,true,Gate0,Hall1,true,Gate,Road,Hole,Road,right,Attic,Yard,Road,left,Yard,Attic,Gate,pit,Yard,Gate,true"; got.Error != "" || got.Out != want {
+	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,option ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Pit,true,Hall,true,Gate,true,true,Attic,true,true,true,Gate,true,Hall,true,Pit,true,Pit,true,open 2,true,Hall and one, and one,free -=,none,control =-,Gate,Hall,Gate,look,Gate,Hall,Hall0,Pit1,true,Gate0,Hall1,true,Gate,Road,Hole,Road,right,Attic,Yard,Road,left,Yard,Attic,Gate,pit,Yard,Gate,true,side true Gate,false,preview true Gate,false,Gate"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }

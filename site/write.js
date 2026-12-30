@@ -632,13 +632,14 @@ function sail(x, y) {
 }
 const LEAPS = { ArrowUp: () => arrive(by(start)), ArrowDown: () => deepest(), ArrowLeft: () => hop(-1), ArrowRight: () => hop(1) };
 let walked = ""; // the key that is held down for it: one held since one of those was let go moves nothing
-addEventListener("keydown", (e) => {
+function steer(e) {
   const pan = e.shiftKey || e.ctrlKey, far = e.metaKey || (!MAC && e.altKey); if ((e.altKey || e.metaKey) && (pan || !far || !ARROWS[e.key])) { held.clear(); return; } // (far: to the start, the furthest ending or a common point. Without a Command key, that is Alt)
-  const space = e.key === " " && !e.shiftKey; if (!(ARROWS[e.key] || space) || !map.clientWidth || e.defaultPrevented || e.isComposing || drag || pinch || document.querySelector("dialog[open]") || e.target.closest?.("input,textarea,select,[contenteditable],.edit,#side,.float") || (space && (joining || e.target.closest?.("button,a,summary")))) return;
+  const space = e.key === " " && !e.shiftKey; if (!(ARROWS[e.key] || space) || !map.clientWidth || e.defaultPrevented || e.isComposing || drag || pinch || document.querySelector("dialog[open]") || e.target.closest?.("input,textarea,select,[contenteditable]" + (far ? "" : ",.edit,#side,.float")) || (!far && (e.target.ownerDocument || document) !== document) || (space && (joining || e.target.closest?.("button,a,summary")))) return;
   e.preventDefault(); const hidden = wins.length && broad() < 700; if (far) { held.clear(); if (!e.repeat || ARROWS[e.key][0]) LEAPS[e.key](); return; } if (space) { if (!hidden) onward(); return; }
   if (!pan && picked()) { if (!e.repeat) walked = e.key; if (walked === e.key && !joining && !hidden) toward(...ARROWS[e.key]); return; }
   walked = ""; going.to = null; if (!e.repeat || !held.has(e.key)) held.set(e.key, { from: performance.now() }); roll();
-});
+}
+addEventListener("keydown", steer);
 addEventListener("keyup", (e) => { const k = held.get(e.key); if (k) k.up = true; if (e.key === "Shift" || e.key === "Control" || e.key === "Meta") held.clear(); }); addEventListener("blur", () => held.clear());
 // Enter opens the passage that is selected. (A button clicked with the mouse doesn't keep the keyboard, or Enter would press it again)
 document.addEventListener("click", (e) => { const b = e.detail && e.target.closest("header button,#bar button,#zoom button,#state button,aside button"); if (b) b.blur(); });
@@ -687,7 +688,7 @@ function keys(e) {
   if (!go) return; e.preventDefault(); if (e.repeat && k !== "z" && k !== "y") return; $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", false); noTongues(); go();
 }
 player.then(() => { if (P.length) draw(); }); // (now the loops can be told)
-addEventListener("keydown", keys); { const f = () => $("frame").contentWindow.addEventListener("keydown", keys); $("frame").addEventListener("load", f); player.then(f); }
+addEventListener("keydown", keys); { const f = () => [keys, steer].forEach((g) => $("frame").contentWindow.addEventListener("keydown", g)); $("frame").addEventListener("load", f); player.then(f); }
 $("menu").addEventListener("keydown", (e) => { const all = [...$("menu").querySelectorAll("button")], i = all.indexOf(document.activeElement), to = { ArrowDown: all[i + 1] || all[0], ArrowUp: all[i - 1] || all.at(-1) }[e.key]; if (to && !e.ctrlKey && !e.metaKey) { e.preventDefault(); to.focus(); } });
 // Tab goes from one open passage's text to the next, as they lie from the left, and with Shift the other way. From a button in one it goes on as usual
 addEventListener("keydown", (e) => {
@@ -735,7 +736,7 @@ function understood(text) {
 // and put on the map
 function lay(text) {
   const s = understood(text); D = { ...D, title: s.title, rest: s.rest, data: s.data }; P = s.passages; id = P.length; ({ start, folk, extra } = s);
-  for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = null; tucked = null; open = joining = 0; sel = new Set(); way = null; own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, last: "" });
+  for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = null; tucked = null; open = joining = 0; sel = new Set(); way = null; lastOn = 0; own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, last: "" });
   if (s.placed < P.length) tidy(); past = []; next = []; lastKind = ""; own_clear();
 }
 const own_clear = () => own.clear();
@@ -972,7 +973,7 @@ function hop(step) {
 }
 // shows a passage, selected. On a phone a window hides the map, so the passage opens in it, or with bare the windows make way; so they do where they leave no room
 function arrive(to, bare) {
-  tab(false); const small = broad() < 700; if (small) $("side").hidden = true; if (small && wins.length && !aiming && !bare) { openIt(to.id); return; }
+  tab(false); const small = broad() < 700; if (small) $("side").hidden = true; if (small && wins.length && !aiming && !bare) { const b = box(to); view.x = broad() / 2 - b.cx * view.z; view.y = map.clientHeight / 2 - b.cy * view.z; openIt(to.id); return; }
   gap(); while (bare && wins.length && (small || !clear.wide)) { lower(wins[0].id); settle(); gap(); } visit(to);
 }
 // to the ending that is the most choices away from the passage selected, or from the start
