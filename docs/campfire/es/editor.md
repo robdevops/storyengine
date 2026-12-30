@@ -33,14 +33,14 @@ colores: deja el puntero sobre uno para leer su nombre.
 
 En una historia larga, las dos flechas con círculo de la barra superior recorren su
 línea principal: llevan al pasaje siguiente o anterior por el que pasan todos los
-caminos hacia el punto más lejano y donde se unen dos o más. Parten del pasaje
-seleccionado o, si no hay ninguno, del centro del mapa.
+caminos hacia el punto más lejano y donde se unen dos o más, o a un punto de regreso.
+Parten del pasaje seleccionado o, si no hay ninguno, del centro del mapa.
 
 Las teclas de flecha del teclado llevan al siguiente pasaje en esa dirección, y la barra
 espaciadora, al pasaje al que lleva la primera opción. Escape cierra el pasaje en el que
-estás. Con la tecla Shift presionada, las flechas mueven el mapa; si no hay ningún
-pasaje seleccionado, lo mueven incluso sin ella. Un doble clic en un espacio vacío del
-mapa lo acerca, y con Shift lo aleja.
+estás. Con la tecla Shift o Control presionada, las flechas mueven el mapa; si no hay
+ningún pasaje seleccionado, lo mueven incluso sin ella. Un doble clic en un espacio
+vacío del mapa lo acerca, y con Shift lo aleja.
 
 Haz doble clic en un pasaje del mapa, o en el nombre al que lleva un enlace en el texto,
 y ese pasaje se abre en lugar del actual; *Volver*, encima del texto, regresa al
@@ -52,11 +52,14 @@ un nombre y presiona Tab para completar la primera coincidencia. Debajo del text
 *Opción* → *Una respuesta y sigue la próxima línea* escribe una línea `You:`: un solo
 botón que no necesita otro pasaje.
 
+El corrector ortográfico del navegador subraya las palabras que no conoce, en el idioma
+del relato. También marca nombres y comandos.
+
 | Atajo | En una Mac | Qué hace |
 |---|---|---|
 | **Menú** | | |
 | Ctrl+L | ⌘L | Abre *Mis historias* |
-| Ctrl+C | ⌘C | Abre los personajes |
+| Ctrl+K | ⌘K | Abre los personajes |
 | Ctrl+V | ⌘V | Abre las variables |
 | Ctrl+M | ⌃M | Abre las imágenes, los sonidos y los videos |
 | Ctrl+F | ⌘F | Abre la búsqueda |
@@ -64,7 +67,11 @@ botón que no necesita otro pasaje.
 | Ctrl+E | ⌘E | Exporta la página web |
 | **Mapa** | | |
 | N | N | Crea un pasaje nuevo |
-| Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Va al punto común anterior o siguiente |
+| Ctrl+C | ⌘C | Vuelve al mapa y selecciona el último pasaje usado; si hay texto seleccionado, lo copia |
+| Alt+↑ | ⌘↑ | Va al inicio de la historia |
+| Alt+↓ | ⌘↓ | Va al final más lejano al que se llega desde el pasaje |
+| Alt+←, Alt+→ | ⌘←, ⌘→ | Va al punto común o de regreso anterior o siguiente |
+| Shift o Ctrl con las flechas | ⇧ o ⌃ con las flechas | Mueven el mapa |
 | Ctrl+Z | ⌘Z | Deshacer |
 | Ctrl+Y o Ctrl+Shift+Z | ⇧⌘Z | Rehacer |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Acerca o aleja el mapa |

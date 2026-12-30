@@ -34,14 +34,14 @@ Mauszeiger auf eine, um den Namen zu lesen.
 
 In einer langen Geschichte gehst du mit den beiden Pfeilen mit Kreis in der oberen
 Leiste an ihrer Hauptlinie entlang: zum nächsten oder vorigen Abschnitt, durch den jeder
-Weg zum entferntesten Punkt führt und in dem mehrere Wege zusammenlaufen. Los geht es
-beim ausgewählten Abschnitt, sonst in der Mitte der Karte.
+Weg zum entferntesten Punkt führt und in dem mehrere Wege zusammenlaufen, oder zu einem
+Wiedereinstieg. Los geht es beim ausgewählten Abschnitt, sonst in der Mitte der Karte.
 
 Die Pfeiltasten der Tastatur springen zum nächsten Abschnitt in ihrer Richtung, die
 Leertaste zu dem, zu dem die erste Auswahl führt. Escape schließt den Abschnitt, in dem
-du bist. Mit gedrückter Umschalttaste bewegen die Pfeile die Karte; ist kein Abschnitt
-ausgewählt, tun sie das ohnehin. Ein Doppelklick auf eine leere Stelle der Karte
-vergrößert sie, mit der Umschalttaste verkleinert er sie.
+du bist. Mit gedrückter Umschalt- oder Steuerungstaste bewegen die Pfeile die Karte; ist
+kein Abschnitt ausgewählt, tun sie das ohnehin. Ein Doppelklick auf eine leere Stelle
+der Karte vergrößert sie, mit der Umschalttaste verkleinert er sie.
 
 Doppelklick auf einen Abschnitt auf der Karte oder im Text auf den Namen, zu dem ein
 Link führt, und dieser Abschnitt öffnet sich an Stelle des jetzigen; *Zurück* über dem
@@ -54,11 +54,14 @@ Tab, um den obersten Treffer zu übernehmen. Unter dem Text schreibt *Antwort* �
 Antwort, dann die nächste Zeile* eine `You:`-Zeile: einen einzelnen Knopf, der keinen
 neuen Abschnitt braucht.
 
+Die Rechtschreibprüfung deines Browsers unterstreicht unbekannte Wörter, in der Sprache
+der Geschichte. Auch Namen und Befehle markiert sie.
+
 | Tasten | Auf dem Mac | Was sie tun |
 |---|---|---|
 | **Menü** | | |
 | Strg+L | ⌘L | Öffnet *Meine Geschichten* |
-| Strg+C | ⌘C | Öffnet die Figuren |
+| Strg+K | ⌘K | Öffnet die Figuren |
 | Strg+V | ⌘V | Öffnet die Variablen |
 | Strg+M | ⌃M | Öffnet die Bilder, Töne und Videos |
 | Strg+F | ⌘F | Öffnet die Suche |
@@ -66,7 +69,11 @@ neuen Abschnitt braucht.
 | Strg+E | ⌘E | Exportiert die Webseite |
 | **Karte** | | |
 | N | N | Legt einen neuen Abschnitt an |
-| Strg+←, Strg+→ | ⌘←, ⌘→ | Zum vorigen oder nächsten gemeinsamen Punkt |
+| Strg+C | ⌘C | Zurück zur Karte; der zuletzt benutzte Abschnitt ist dort ausgewählt. Markierter Text wird stattdessen kopiert |
+| Alt+↑ | ⌘↑ | Zum Anfang der Geschichte |
+| Alt+↓ | ⌘↓ | Zum fernsten Ende, das vom Abschnitt aus erreichbar ist |
+| Alt+←, Alt+→ | ⌘←, ⌘→ | Zum vorigen oder nächsten gemeinsamen Punkt oder Wiedereinstieg |
+| Umschalt oder Strg mit den Pfeiltasten | ⇧ oder ⌃ mit den Pfeiltasten | Bewegen die Karte |
 | Strg+Z | ⌘Z | Rückgängig |
 | Strg+Y oder Strg+Umschalt+Z | ⇧⌘Z | Wiederholen |
 | Strg++, Strg+- | ⌘+, ⌘- | Vergrößern oder verkleinern |

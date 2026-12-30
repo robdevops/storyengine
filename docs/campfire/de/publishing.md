@@ -30,7 +30,7 @@ Solange eine Geschichte eine Endlosschleife hat oder vom Start aus kein Ende err
 ist, wird sie nicht angenommen: Die Seite nennt die betroffenen Abschnitte.
 
 Wer den Link öffnet, kann die Geschichte gleich dort spielen oder sie als `.zip` für die
-App campfire engine auf Android oder einen Chatbot herunterladen. Hast du
+App Campfires auf Android oder einen Chatbot herunterladen. Hast du
 [eine Android-App](#make-it-an-android-app) daraus gemacht und auch veröffentlicht, gibt es
 sie dort ebenfalls.
 
@@ -157,4 +157,4 @@ Symbol, und ändere weder den Titel noch den Dateinamen der Geschichte, sonst be
 nach einem Update alle wieder von vorn.
 
 Wie du die App stattdessen aus dem Code baust, steht unter
-[campfire engine für Android](../../../mobile/README.md).
+[Campfires für Android](../../../mobile/README.md).

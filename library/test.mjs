@@ -474,7 +474,7 @@ test("a story with its Android app", async (t) => {
   await library.call(AT, "author", alice, { do: "clear", id }); await w.scheduled({ cron: "17 16 * * *" }); assert.equal((await L.keys()).length, 1);
 });
 
-test("for the campfire engine app", async (t) => {
+test("for the Campfires app", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const { id } = await library.publish(AT, alice, story()), from = { headers: { origin: "https://localhost", "sec-fetch-site": "cross-site" } };
   const said = await L.go(`${AT}/${id}/story.json`, from); assert.deepEqual(await said.json(), { id, title: "The gate", author: "Alice", adult: false, changed: (await L.row(id)).changed }); assert.equal(said.headers.get("access-control-allow-origin"), "https://localhost");
@@ -642,7 +642,7 @@ test("older versions of a story", async (t) => {
 test("the pages are in the reader's language", async (t) => {
   // (invented words, so that the real ones can change)
   const de = { "Play it here": "HIER", "by {author}": "VON {author}", "Mystery": "RÄTSEL", "Sports": "SPORT", "Send": "LOS", "At {place}": "BEI {place}", "Report this story": "MELDEN", "It is about a real person": "ECHT", "There is no story here": "NICHTS", "This story is for adults": "ERWACHSEN", "Choose a reason.": "WARUM?",
-    "The story as a .zip. Open it in the {app}campfire engine app{end} on Android, or put it in the stories folder of your {bot}storyengine bot{end}.": "{bot}BOT{end} ODER {app}APP{end}" };
+    "The story as a .zip. Open it in the {app}Campfires app{end} on Android, or put it in the stories folder of your {bot}storyengine bot{end}.": "{bot}BOT{end} ODER {app}APP{end}" };
   const L = await open({ words: { de, ru: { "Play it here": "ТУТ" } }, opens: { de: { "Copied": "KOPIERT" } } }); t.after(() => L.mf.dispose());
   const { id } = await library.publish(AT, alice, { ...story(), tags: ["snow", "sports", "send"], support: { to: "https://give.test/a" } }), at = `${AT}/${id}/`;
   const get = async (url, l, how = {}) => { const r = await L.go(url, { ...how, headers: { ...how.headers, ...(l && { "accept-language": l }) } }); return { r, html: await r.text() }; };

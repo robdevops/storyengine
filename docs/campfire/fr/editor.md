@@ -34,14 +34,15 @@ clic les remet en place. Quand ils sont nombreux, la barre n’affiche que leurs
 
 Dans une longue histoire, les deux flèches avec un cercle, dans la barre du haut,
 suivent sa ligne principale : elles mènent au passage suivant ou précédent par lequel
-passent tous les chemins vers le point le plus éloigné, et où plusieurs se rejoignent.
-Elles partent du passage sélectionné, sinon du milieu de la carte.
+passent tous les chemins vers le point le plus éloigné, et où plusieurs se rejoignent,
+ou à un point de reprise. Elles partent du passage sélectionné, sinon du milieu de la
+carte.
 
 Les touches fléchées du clavier mènent au passage suivant dans leur direction, et la
 barre d’espace à celui où conduit le tout premier choix. Échap ferme le passage où vous
-êtes. Avec la touche Maj enfoncée, les flèches déplacent la carte ; si aucun passage
-n’est sélectionné, elles la déplacent même sans cette touche. Un double clic sur une
-zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
+êtes. Avec la touche Maj ou Ctrl enfoncée, les flèches déplacent la carte ; si aucun
+passage n’est sélectionné, elles la déplacent même sans cette touche. Un double clic sur
+une zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 
 Double-cliquez sur un passage de la carte ou, dans un texte, sur le nom où mène un
 lien : ce passage s’ouvre à la place de l’actuel, et *Retour*, au-dessus du texte,
@@ -53,11 +54,14 @@ trouve le curseur : tapez quelques lettres d’un nom, puis Tab pour compléter
 proposition du haut. Sous le texte, *Choix* → *Une seule réponse, puis la ligne
 suivante* écrit une ligne `You:` : un seul bouton, sans nouveau passage.
 
+Le correcteur orthographique du navigateur souligne les mots qu’il ne connaît pas, dans
+la langue de l’histoire. Il marque aussi les noms et les commandes.
+
 | Raccourci | Sur un Mac | Effet |
 |---|---|---|
 | **Menu** | | |
 | Ctrl+L | ⌘L | Ouvre *Mes histoires* |
-| Ctrl+C | ⌘C | Ouvre les personnages |
+| Ctrl+K | ⌘K | Ouvre les personnages |
 | Ctrl+V | ⌘V | Ouvre les variables |
 | Ctrl+M | ⌃M | Ouvre les images, les sons et les vidéos |
 | Ctrl+F | ⌘F | Ouvre la recherche |
@@ -65,7 +69,11 @@ suivante* écrit une ligne `You:` : un seul bouton, sans nouveau passage.
 | Ctrl+E | ⌘E | Exporte la page web |
 | **Carte** | | |
 | N | N | Crée un nouveau passage |
-| Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Va au point commun précédent ou suivant |
+| Ctrl+C | ⌘C | Revient à la carte et y sélectionne le dernier passage utilisé ; si du texte est sélectionné, le copie |
+| Alt+↑ | ⌘↑ | Va au début de l’histoire |
+| Alt+↓ | ⌘↓ | Va à la fin la plus éloignée accessible depuis le passage |
+| Alt+←, Alt+→ | ⌘←, ⌘→ | Va au point commun ou de reprise précédent ou suivant |
+| Maj ou Ctrl avec les flèches | ⇧ ou ⌃ avec les flèches | Déplacent la carte |
 | Ctrl+Z | ⌘Z | Annuler |
 | Ctrl+Y ou Ctrl+Maj+Z | ⇧⌘Z | Rétablir |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom avant ou arrière sur la carte |

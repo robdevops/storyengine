@@ -752,8 +752,6 @@ func TestWriteArrows(t *testing.T) {
   await go("east", ["ArrowRight"], 200); await go("west", ["ArrowLeft"], 200); await go("south", ["ArrowDown"], 200); await go("north", ["ArrowUp"], 200); await go("both", ["ArrowRight", "ArrowDown"], 200);
   // a short press moves it a little, a long one further, and once the key is up it stays where it is
   const a = await go("short", ["ArrowRight"], 0), b = await go("long", ["ArrowRight"], 700); out.push(a > 20 && a < 200, b > a * 2); const at = view.x; await rest(100); out.push(at === view.x);
-  // with Command a press alone moves it a little, as no key let go is told, and repeats keep it going
-  { const was = view.y; key("keydown", "ArrowDown", document.body, { shiftKey: false, metaKey: true }); await stopped(); const one = was - view.y; for (let n = 0; n < 5; n++) { key("keydown", "ArrowDown", document.body, { shiftKey: false, metaKey: true, repeat: true }); await rest(60); } await stopped(); out.push(one > 20 && one < 250, was - view.y > one * 2); }
   // not with another key, in a passage's text, or behind a question
   await go("option", ["ArrowRight"], 100, document.body, { altKey: true }); openIt(P[0].id); await go("text", ["ArrowRight"], 100, win(P[0].id).text); $("sure").showModal(); await go("asked", ["ArrowRight"], 100); $("sure").close();
   // nor on after the window lost the keyboard
@@ -780,10 +778,14 @@ func TestWriteArrows(t *testing.T) {
   $("look").focus(); out.push(hit("ArrowDown"), hit("ArrowDown"), hit("ArrowUp"), hit("ArrowUp"), hit("ArrowDown"), hit("ArrowDown")); document.activeElement.click(); out.push(now() + wins.length); hit("ArrowDown"); hit("Enter"); out.push(now() + wins.length, document.activeElement === win(named("Pit").id)?.text);
   // its two buttons: one shows it on the map, the other opens it
   shutAll(); wins.slice().forEach((w) => away(w.id)); const two = (n, k) => { $("hits").children[n].querySelector(k).click(); out.push(now() + wins.length); }; two(0, "[data-show]"); two(1, "[data-open]"); out.push($("hits").querySelectorAll("button").length === 3 * $("hits").children.length);
+  // with Command, or Alt where there is none: up to the start, down to the furthest ending from here, and to the sides the common points and checkpoints
+  shutAll(); await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n" + Object.entries({ Gate: "[chat Alice]\nAlice: Here.\n[[Hall]]\n[[Pit]]", Hall: "Alice: Hall.\n[[Attic]]", Attic: "[checkpoint Up here]\nAlice: Attic.\n[[Yard]]", Pit: "Alice: Pit.\n[[Yard]]\n[[Hole]]", Hole: "Alice: Dark.\n[ending Lost]", Yard: "Alice: Out.\n[[Pond]]\n[[Gate]]", Pond: "Alice: Wet.\n[[Road]]", Road: "Alice: Home.\n[ending Home]" }).map(([n, x], i) => ":: " + n + " {\"position\":\"" + i * 400 + ",0\"}\n" + x + "\n").join("\n")], "yard_en.twee"));
+  const leap = async (from, k, more) => { if (from) { sel = new Set([named(from).id]); open = 0; draw(); } key("keydown", "Arrow" + k, document.body, { shiftKey: false, ...more }); await stopped(); return now(); }, cmd = { metaKey: true }, alt = { altKey: true };
+  out.push(await leap("Pond", "Up", cmd), await leap("", "Down", alt), await leap("Hole", "Down", cmd), await leap("Pit", "Down", cmd), "right", await leap("Gate", "Right", cmd), await leap("", "Right", alt), await leap("", "Right", cmd), "left", await leap("Road", "Left", cmd), await leap("", "Left", cmd), await leap("", "Left", alt), "pit", await leap("Pit", "Right", cmd), await leap("Pit", "Left", cmd), seen());
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,true,true,option ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Pit,true,Hall,true,Gate,true,true,Attic,true,true,true,Gate,true,Hall,true,Pit,true,Pit,true,open 2,true,Hall and one, and one,free -=,none,control =-,Gate,Hall,Gate,look,Gate,Hall,Hall0,Pit1,true,Gate0,Hall1,true"; got.Error != "" || got.Out != want {
+	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,option ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Pit,true,Hall,true,Gate,true,true,Attic,true,true,true,Gate,true,Hall,true,Pit,true,Pit,true,open 2,true,Hall and one, and one,free -=,none,control =-,Gate,Hall,Gate,look,Gate,Hall,Hall0,Pit1,true,Gate0,Hall1,true,Gate,Road,Hole,Road,right,Attic,Yard,Road,left,Yard,Attic,Gate,pit,Yard,Gate,true"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }
@@ -802,15 +804,17 @@ func TestWriteShortcuts(t *testing.T) {
   while (!run.at) await new Promise((r) => setTimeout(r, 20));
   const out = [], rest = (ms) => new Promise((r) => setTimeout(r, ms)), press = (key, more = { ctrlKey: true }, on = document.body) => { const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }); on.dispatchEvent(e); return e.defaultPrevented; };
   const head = () => ($("side").hidden ? "shut" : $("side").querySelector("h2")?.textContent), off = () => shutAll();
-  for (const k of ["c", "v", "m"]) { out.push(press(k), head()); off(); }
+  for (const k of ["k", "v", "m"]) { out.push(press(k), head()); off(); }
   out.push(press("f"), head(), document.activeElement === $("look")); off(); $("bStory").click(); const first = $("menu").querySelector("button"); first.focus(); press("ArrowDown", {}, first); out.push(document.activeElement === $("menu").querySelectorAll("button")[1]); off();
   // another alphabet's letter counts by its key
-  out.push(press("\u0441", { ctrlKey: true, code: "KeyC" }), head()); off();
+  out.push(press("\u043b", { ctrlKey: true, code: "KeyK" }), head()); off();
   const n = P.length; press("n", {}); press("n"); out.push(P.length - n); press("z"); out.push(P.length - n); press("Z", { ctrlKey: true, shiftKey: true }); out.push(P.length - n); press("z"); press("z"); press("y"); out.push(P.length - n); press("z");
   const folded = () => document.body.classList.contains("fold"); press("P", { shiftKey: true }); out.push(folded()); press("p"); out.push(folded());
-  sel = new Set([start]); open = 0; draw(); press("ArrowRight"); out.push(sel.has(start)); press("ArrowLeft"); out.push(sel.has(start));
+  sel = new Set([start]); open = 0; draw(); press("ArrowRight", { altKey: true }); out.push(sel.has(start)); press("ArrowLeft", { altKey: true }); out.push(sel.has(start));
   // in a text
-  openIt(P[0].id); const t = win(P[0].id).text, had = P.length; t.focus(); out.push(press("c", undefined, t), press("v", undefined, t), press("n", {}, t), press("P", { shiftKey: true }, t), press("ArrowLeft", undefined, t), head(), P.length - had); out.push(press("m", undefined, t), head()); off();
+  openIt(P[0].id); const t = win(P[0].id).text, had = P.length; t.focus(); out.push(t.spellcheck, t.lang === D.lang); t.setSelectionRange(0, 3); out.push(press("c", undefined, t), press("v", undefined, t), press("n", {}, t), press("P", { shiftKey: true }, t), press("ArrowLeft", undefined, t), head(), P.length - had); out.push(press("m", undefined, t), head()); off();
+  // with nothing marked, C goes from the text to the map, and back to that passage once nothing is selected
+  t.focus(); t.setSelectionRange(0, 0); out.push("map " + press("c", undefined, t), document.activeElement === t, [...sel].join() === P[0].id + ""); sel = new Set(); open = 0; draw(); press("c"); out.push([...sel].join() === P[0].id + "");
   // twice on the empty map: closer, and with Shift away again. The open passage stays
   HTMLElement.prototype.setPointerCapture = () => {}; const at = { bubbles: true, pointerId: 9, pointerType: "mouse", button: 0, clientX: map.getBoundingClientRect().left + 30, clientY: map.getBoundingClientRect().bottom - 90 }, click = (more) => { for (const k of ["pointerdown", "pointerup"]) map.dispatchEvent(new PointerEvent(k, { ...at, ...more })); };
   await rest(500); const z = view.z; click(); click(); out.push(view.z > z); await rest(500); out.push(wins.length); click({ shiftKey: true }); click({ shiftKey: true }); out.push(Math.abs(view.z - z) < .001); await rest(500); out.push(wins.length); click(); await rest(500); out.push("up " + wins.length + ", down " + tray.length);
@@ -845,7 +849,7 @@ func TestWriteShortcuts(t *testing.T) {
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,up 1, down 0,preview true true 0 true live true [] 0 passage+passage+live Restore all true 2 0 [] true 0 [],canvas 0 2 Restore all true 0 Minimise all 1 Minimise all left 1 back 1 in all 10 with the button at 9  dots 38 true true true true true false,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
+	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,true,true,false,false,false,false,false,shut,0,true,Pictures and sounds,map true,false,true,true,true,1,true,1,up 1, down 0,preview true true 0 true live true [] 0 passage+passage+live Restore all true 2 0 [] true 0 [],canvas 0 2 Restore all true 0 Minimise all 1 Minimise all left 1 back 1 in all 10 with the button at 9  dots 38 true true true true true false,left 1,true,true,shut,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,shut,false,shut"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }

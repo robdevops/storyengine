@@ -1,6 +1,6 @@
 {
   "appId": "org.robstevens.campfire",
-  "appName": "campfire engine",
+  "appName": "Campfires",
   "webDir": "build/www",
   "android": { "path": "build/android" }
 }

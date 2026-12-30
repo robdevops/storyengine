@@ -29,7 +29,7 @@ Une histoire qui contient une boucle infinie, ou dont aucune fin n’est accessi
 le début, est refusée : la page indique les passages à corriger.
 
 Avec le lien, on peut lire l’histoire sur place ou la télécharger en `.zip` pour l’appli
-campfire engine sur Android ou un bot. Si vous en avez créé
+Campfires sur Android ou un bot. Si vous en avez créé
 [une appli Android](#make-it-an-android-app) et l’avez publiée aussi, on la trouve
 également là.
 
@@ -156,4 +156,4 @@ compte*. Gardez aussi l’icône, et ne changez ni le titre ni le nom de fichier
 l’histoire, sinon la lecture reprend du début après une mise à jour.
 
 Pour compiler l’appli à partir du code, voyez
-[campfire engine pour Android](../../../mobile/README.md).
+[Campfires pour Android](../../../mobile/README.md).

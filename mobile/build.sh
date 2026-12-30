@@ -3,11 +3,11 @@
 # story, so that the app opens with the player's file picker). An app with a story of its own leaves out the player's
 # parts for commercial games (scripts/storyonly.js), and the other skins if the story locks its own; ALL_GAMES=1 keeps them. With RELEASE=1 the build is left unsigned, for
 # .github/workflows/nightly.yml to sign; else it is a test build, signed with this computer's own test key. Needs
-# Node 22, a JDK 21 and ANDROID_HOME. APP_NAME and APP_ID are the app's name and id, if not campfire engine's. See README.md.
+# Node 22, a JDK 21 and ANDROID_HOME. APP_NAME and APP_ID are the app's name and id, if not those of Campfires. See README.md.
 set -eu
 story=${1:-}
 [ -z "$story" ] || [ "$story" = - ] || story=$(cd "$story" && pwd)
-id=${APP_ID:-org.robstevens.campfire} name=${APP_NAME:-campfire engine}
+id=${APP_ID:-org.robstevens.campfire} name=${APP_NAME:-Campfires}
 printf '%s\n' "$id" | LC_ALL=C grep -qxE '[[:alpha:]]\w*(\.[[:alpha:]]\w*)+' || { echo "APP_ID $id is not of the form com.example.nightgarden" >&2; exit 1; }
 cd "$(dirname "$0")"
 [ -n "$story" ] || story=$(cd ../testdata/between-floors && pwd)
@@ -35,6 +35,8 @@ else
   node ../scripts/strip.js ../web/player.html > $page
 fi
 sed "/^<script>\$/e cat $licences" $page > build/www/index.html
+# our own app goes by its name in the page too
+[ "$id" != org.robstevens.campfire ] || sed -i "s/campfire engine/$(printf '%s' "$name" | sed 's/[&/\\]/\\&/g')/g" build/www/index.html
 node ../scripts/applock.js build/www/index.html
 [ "$story" = - ] || jar -c -M -f build/www/default.zip -C "$story" .
 
@@ -49,7 +51,7 @@ cp -r android/* $app/
 sed -i "s/applicationId .*/applicationId \"$id\"/" build/android/app/build.gradle
 NAME=$name node -e '
   const f = process.argv[1], name = process.env.NAME.replace(/[\\"\x27]/g, "\\$&").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/^[@?]/, "\\$&");
-  fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/campfire engine/g, () => name));
+  fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/Campfires/g, () => name));
 ' $app/res/values/strings.xml
 # the story's own icon.png, in its media folder or beside the story, in place of the campfire
 for icon in "$story/media/icon.png" "$story/icon.png"; do

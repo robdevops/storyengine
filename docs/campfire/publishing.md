@@ -27,7 +27,7 @@ A story isn't taken while it has an infinite loop, or no ending that can be reac
 the start: the page names the passages to mend.
 
 Whoever opens the link can play the story right there, or download it as a `.zip`
-for the campfire engine app on Android or a chat bot. If you made
+for the Campfires app on Android or a chat bot. If you made
 [an Android app](#make-it-an-android-app) of it and published that too, they can
 get the app there as well.
 
@@ -137,4 +137,4 @@ the only copy, until you press *Keep it in my account*. Keep the icon too, and d
 change the story's title or file name, or readers start again after an update.
 
 To build the app from the code instead, see
-[campfire engine for Android](../../mobile/README.md).
+[Campfires for Android](../../mobile/README.md).

@@ -31,13 +31,13 @@ pointer on one to read its name.
 
 In a long story, the two arrows with a circle in the top bar step along its main line:
 to the next or the previous passage that every route to the furthest point goes through,
-and where two or more ways meet. They go on from the passage selected, or else from the
-middle of the map.
+and where two or more ways meet, or to a checkpoint. They go on from the passage
+selected, or else from the middle of the map.
 
 The arrow keys on a keyboard go to the next passage that way, and the space bar to the
-one that the first choice leads to. Escape closes the passage you are in. Hold Shift to
-move the map with the arrows; with no passage selected they move it anyway. A double
-click on the empty map zooms in, and with Shift it zooms out.
+one that the first choice leads to. Escape closes the passage you are in. Hold Shift or
+Control to move the map with the arrows; with no passage selected they move it anyway. A
+double click on the empty map zooms in, and with Shift it zooms out.
 
 Double-click a passage on the map, or the name a link leads to in a passage's text, and
 it opens in place of the passage you are in; *Back*, above the text, returns to the one
@@ -48,11 +48,14 @@ passage, or changes the one the cursor is in: type a few letters of a name and p
 to fill in the topmost match. A button under the text, *Choice* → *One reply, then the
 next line*, writes a `You:` line: a single button that needs no new passage.
 
+Your browser's spell checker underlines words it doesn't know, in the story's language.
+It marks names and commands too.
+
 | Shortcut | On a Mac | What it does |
 |---|---|---|
 | **Menu** | | |
 | Ctrl+L | ⌘L | Opens *My stories* |
-| Ctrl+C | ⌘C | Opens the characters |
+| Ctrl+K | ⌘K | Opens the characters |
 | Ctrl+V | ⌘V | Opens the variables |
 | Ctrl+M | ⌃M | Opens the pictures, sounds and videos |
 | Ctrl+F | ⌘F | Opens the search |
@@ -60,7 +63,11 @@ next line*, writes a `You:` line: a single button that needs no new passage.
 | Ctrl+E | ⌘E | Exports the web page |
 | **Map** | | |
 | N | N | Makes a new passage |
-| Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Go to the previous or the next common point |
+| Ctrl+C | ⌘C | Goes back to the map and selects the passage you were in last; if words are selected in a text, it copies them |
+| Alt+↑ | ⌘↑ | Selects the start |
+| Alt+↓ | ⌘↓ | Goes to the furthest ending that can be reached from the passage |
+| Alt+←, Alt+→ | ⌘←, ⌘→ | Go to the previous or the next common point or checkpoint |
+| Shift or Ctrl with the arrows | ⇧ or ⌃ with the arrows | Move the map |
 | Ctrl+Z | ⌘Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | ⇧⌘Z | Redo |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom the map in or out |

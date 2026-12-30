@@ -105,7 +105,8 @@ function moveCards(moved) {
   const ids = new Set(moved.map((q) => q.id)), paths = $("lines").children, hits = $("linehits").children; for (const c of $("cards").children) if (ids.has(+c.dataset.id)) { const q = by(+c.dataset.id); c.style.left = q.x + "px"; c.style.top = q.y + "px"; }
   lines.forEach(([a, b], n) => { if (ids.has(a.id) || ids.has(b.id)) { const d = line(a, b); paths[n].setAttribute("d", d); hits[n].setAttribute("d", d); } });
 }
-function draw() { found = {}; try { redraw(); } finally { found = null; } }
+let lastOn = 0; // the passage they were last at
+function draw() { lastOn = picked()?.id || lastOn; for (const w of wins) if (w.text.lang !== D.lang) w.text.lang = D.lang; /* (for the spell checker) */ found = {}; try { redraw(); } finally { found = null; } }
 function redraw() {
   note(); sync(); follow(); const bad = faults(), folks = cast(), many = folks.length > 1, sets = groupsOf(); // (with one character, every label would say the same name)
   const told = new Map(); for (const n of jots()) { const p = jotAt(n); if (p) told.set(p.id, (told.get(p.id) || 0) + 1); }
@@ -389,7 +390,7 @@ function canvas() {
 $("tray").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if ("bare" in b.dataset) { canvas(); if (!e.detail) $("tray").querySelector("[data-bare]")?.focus(); } else if (b.dataset.up === "live") paned(true); else if (b.dataset.x === "live") { laid = false; sync(); } else if (b.dataset.up) openIt(+b.dataset.up); else { tray = tray.filter((id) => id !== +b.dataset.x); draw(); } };
 function make(p) {
   const n = p.id, e = document.createElement("section"), q = (c) => e.querySelector(c), me = () => by(n); e.className = "edit float"; e.dataset.win = n;
-  e.innerHTML = `<div class="row head"><input class="name" aria-label="${esc($t("Passage name"))}" value="${esc(p.title)}">${ib("minus", $t("Minimise"), 'class="min"')}${ib("x", $t("Close"), 'class="shut"')}</div><div class="top">${ib("back", $t("Back"), 'class="wback"')}${ib("play", $t("Play from here"), 'class="wplay"')}${ib("join", $t("Link"), 'class="wjoin"')}${ib("map", $t("Show on the map"), 'class="wmap"')}${ib("palette", $t("Size and colour"), 'class="wpal"')}${ib("undo", $t("Undo in this passage"), 'class="wundo"')}${ib("redo", $t("Redo in this passage"), 'class="wredo"')}${ib("trash", $t("Delete"), 'class="wdel"')}</div><div class="float pop ppal" hidden>${looks(p)}</div><div class="code"><pre aria-hidden="true"></pre><textarea class="text" aria-label="${esc($t("The passage"))}" spellcheck="false"></textarea></div><div class="why" role="status" hidden></div><div class="float pop pchat" hidden></div><div class="float pop pnames" hidden></div><div class="float pop pmedia" hidden></div><form class="float pop pform" hidden></form><div class="next" hidden><b>${$t("What happens next?")}</b><button data-next="reply" class="edge">${$t("Add a reply")}</button><button data-next="end" class="edge">${$t("End the story here")}</button></div><div class="ins">${INSERT.map((x, i) => ib(x[1], $t(x[0]), `data-n="${i}"`)).join("")}</div>`; $("state").before(e); dragging(e, n);
+  e.innerHTML = `<div class="row head"><input class="name" aria-label="${esc($t("Passage name"))}" value="${esc(p.title)}">${ib("minus", $t("Minimise"), 'class="min"')}${ib("x", $t("Close"), 'class="shut"')}</div><div class="top">${ib("back", $t("Back"), 'class="wback"')}${ib("play", $t("Play from here"), 'class="wplay"')}${ib("join", $t("Link"), 'class="wjoin"')}${ib("map", $t("Show on the map"), 'class="wmap"')}${ib("palette", $t("Size and colour"), 'class="wpal"')}${ib("undo", $t("Undo in this passage"), 'class="wundo"')}${ib("redo", $t("Redo in this passage"), 'class="wredo"')}${ib("trash", $t("Delete"), 'class="wdel"')}</div><div class="float pop ppal" hidden>${looks(p)}</div><div class="code"><pre aria-hidden="true"></pre><textarea class="text" aria-label="${esc($t("The passage"))}" spellcheck="true"></textarea></div><div class="why" role="status" hidden></div><div class="float pop pchat" hidden></div><div class="float pop pnames" hidden></div><div class="float pop pmedia" hidden></div><form class="float pop pform" hidden></form><div class="next" hidden><b>${$t("What happens next?")}</b><button data-next="reply" class="edge">${$t("Add a reply")}</button><button data-next="end" class="edge">${$t("End the story here")}</button></div><div class="ins">${INSERT.map((x, i) => ib(x[1], $t(x[0]), `data-n="${i}"`)).join("")}</div>`; $("state").before(e); dragging(e, n);
   const t = q(".text"), name = q(".name"), pre = q("pre"), show = () => { q(".next").hidden = !live(t.value).trim() || links(t.value).length > 0 || /\[ending/.test(live(t.value)); const at = document.activeElement === t ? t.value.slice(0, t.selectionStart).split("\n").length - 1 : -5, bad = slips(me(), t.value, at), w = bad[at] || (at < 0 && Object.values(bad)[0]) || ""; pre.innerHTML = paint(t.value, bad); q(".why").textContent = w; q(".why").hidden = !w; pre.scrollTop = t.scrollTop; }; t.value = p.text; show(); t.onscroll = () => { pre.scrollTop = t.scrollTop; }; for (const v of ["keyup", "click", "focus"]) t.addEventListener(v, () => { if (me()) show(); });
   const rows = (t) => t.split("\n").length, typed = () => { if (rows(t.value) !== rows(me().text)) lastKind = ""; step("text" + n); me().text = t.value; show(); draw(); replay(); }; t.oninput = () => { twice(); typed(); offer(); }; e.addEventListener("pointerdown", () => { if (!joining) use(n); }); e.addEventListener("focusin", () => { if (!joining) use(n); });
   const next = (what) => { tidyEnd(); t.setSelectionRange(t.value.length, t.value.length); put(what === "end" ? "[ending {Title}: What becomes of them.]" : "[[{What they answer}]]"); };
@@ -596,7 +597,7 @@ const glide = (now) => {
   const s = Math.max(0, Math.min(50, now - going.at)) / 1000, soft = 1 - Math.exp(-s / .07), { to } = going; let x = 0, y = 0; going.at = now;
   if (to && (going.was !== view || to.was.some((v, i) => v !== [view.x, view.y, view.z][i]))) going.to = null; // (moved in another way meanwhile)
   else if (to) { const dx = to.x - view.x, dy = to.y - view.y, there = Math.hypot(dx, dy) < 1; view.x = there ? to.x : view.x + dx * soft; view.y = there ? to.y : view.y + dy * soft; to.was = [view.x, view.y, view.z]; place(); if (there) going.to = null; }
-  for (const [k, { from, up, until }] of held) { if ((up && now - from > 90) || now > until) held.delete(k); else { x -= ARROWS[k][0]; y -= ARROWS[k][1]; } }
+  for (const [k, { from, up }] of held) { if (up && now - from > 90) held.delete(k); else { x -= ARROWS[k][0]; y -= ARROWS[k][1]; } }
   const v = 1000 / (Math.hypot(x, y) || 1); going.x += (x * v - going.x) * soft; going.y += (y * v - going.y) * soft; if (drag || pinch) { held.clear(); going.x = going.y = 0; }
   const on = held.size > 0 || Math.hypot(going.x, going.y) > 8; if (on) { view.x += going.x * s; view.y += going.y * s; place(); } else going.x = going.y = 0;
   going.on = on || !!going.to; if (going.on) requestAnimationFrame(glide);
@@ -629,13 +630,14 @@ function sail(x, y) {
   held.clear(); going.x = going.y = 0;
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) { view.x = x; view.y = y; place(); return; } going.to = { x, y, was: [view.x, view.y, view.z] }; going.was = view; roll();
 }
+const LEAPS = { ArrowUp: () => arrive(by(start)), ArrowDown: () => deepest(), ArrowLeft: () => hop(-1), ArrowRight: () => hop(1) };
 let walked = ""; // the key that is held down for it: one held since one of those was let go moves nothing
 addEventListener("keydown", (e) => {
-  const pan = e.shiftKey || e.ctrlKey || e.metaKey; if (e.altKey || (pan && !e.shiftKey && !ARROWS[e.key]?.[1])) { held.clear(); return; } // (to the side, those two go to a common point)
+  const pan = e.shiftKey || e.ctrlKey, far = e.metaKey || (!MAC && e.altKey); if ((e.altKey || e.metaKey) && (pan || !far || !ARROWS[e.key])) { held.clear(); return; } // (far: to the start, the furthest ending or a common point. Without a Command key, that is Alt)
   const space = e.key === " " && !e.shiftKey; if (!(ARROWS[e.key] || space) || !map.clientWidth || e.defaultPrevented || e.isComposing || drag || pinch || document.querySelector("dialog[open]") || e.target.closest?.("input,textarea,select,[contenteditable],.edit,#side,.float") || (space && (joining || e.target.closest?.("button,a,summary")))) return;
-  e.preventDefault(); const hidden = wins.length && broad() < 700; if (space) { if (!hidden) onward(); return; }
+  e.preventDefault(); const hidden = wins.length && broad() < 700; if (far) { held.clear(); if (!e.repeat || ARROWS[e.key][0]) LEAPS[e.key](); return; } if (space) { if (!hidden) onward(); return; }
   if (!pan && picked()) { if (!e.repeat) walked = e.key; if (walked === e.key && !joining && !hidden) toward(...ARROWS[e.key]); return; }
-  walked = ""; going.to = null; const t = performance.now(); if (e.metaKey) held.set(e.key, { from: t, until: t + (e.repeat ? 200 : 100) }); else if (!e.repeat || !held.has(e.key)) held.set(e.key, { from: t }); roll(); // (a Mac tells of no arrow let go while Command is down, so there it lasts from one repeat to the next)
+  walked = ""; going.to = null; if (!e.repeat || !held.has(e.key)) held.set(e.key, { from: performance.now() }); roll();
 });
 addEventListener("keyup", (e) => { const k = held.get(e.key); if (k) k.up = true; if (e.key === "Shift" || e.key === "Control" || e.key === "Meta") held.clear(); }); addEventListener("blur", () => held.clear());
 // Enter opens the passage that is selected. (A button clicked with the mouse doesn't keep the keyboard, or Enter would press it again)
@@ -666,7 +668,12 @@ const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 // from the map they export the story
 const inUse = () => win(+document.activeElement?.closest(".edit")?.dataset.win) || win(open);
 const swap = (or) => { const w = win(+document.activeElement?.closest(".edit")?.dataset.win), name = w?.el.querySelector(".name"); if (!w) menuDo(or); else if (document.activeElement !== w.text) w.text.focus({ preventScroll: true }); else { name.focus({ preventScroll: true }); name.setSelectionRange(name.value.length, name.value.length); } };
-const KEYS = { l: () => menuDo("open"), t: () => swap(), e: () => swap("page"), s: () => { const w = inUse(); if (w) w.el.querySelector(".wplay").click(); else if (sel.size === 1) from(by([...sel][0])); }, j: () => { const w = inUse(); if (joining) return; if (w) w.el.querySelector(".wjoin").click(); else if (canJoin()) both(); }, c: () => $("bCast").click(), v: () => $("bVars").click(), m: () => $("bFiles").click(), f: search, n: () => $("bNew").click(), p: () => { if (matchMedia("(max-width:860px)").matches) tab(!document.body.classList.contains("play")); else { if (document.activeElement === $("frame")) $("frame").blur(); $("fold").click(); } } };
+// from anywhere to the map, with the passage they were last at selected
+function toMap() {
+  const w = win(+document.activeElement?.closest(".edit")?.dataset.win), p = w ? by(w.id) : picked() || by(lastOn) || by(start); if (joining) return;
+  document.activeElement?.blur(); arrive(p, true);
+}
+const KEYS = { l: () => menuDo("open"), t: () => swap(), e: () => swap("page"), s: () => { const w = inUse(); if (w) w.el.querySelector(".wplay").click(); else if (sel.size === 1) from(by([...sel][0])); }, j: () => { const w = inUse(); if (joining) return; if (w) w.el.querySelector(".wjoin").click(); else if (canJoin()) both(); }, k: () => $("bCast").click(), c: toMap, v: () => $("bVars").click(), m: () => $("bFiles").click(), f: search, n: () => $("bNew").click(), p: () => { if (matchMedia("(max-width:860px)").matches) tab(!document.body.classList.contains("play")); else { if (document.activeElement === $("frame")) $("frame").blur(); $("fold").click(); } } };
 // text of the page is selected, to be copied (a field that is no longer in use keeps its selection, which doesn't count)
 const marked = (w) => { const g = w.getSelection(); return !!String(g) && g.anchorNode?.nodeType === Node.TEXT_NODE; };
 function keys(e) {
@@ -674,8 +681,7 @@ function keys(e) {
   const typing = !!e.target.closest?.("textarea,select,input:not([type=checkbox]),[contenteditable]"), cmd = e.ctrlKey || e.metaKey, k = /^Key[A-Z]$/.test(e.code) && !/^[a-z]$/i.test(e.key) ? e.code[3].toLowerCase() : e.key.toLowerCase(); let go = null;
   if ((typing && (!cmd || (MAC && e.ctrlKey && k !== "t"))) || (MAC && e.metaKey && "mnt".includes(k))) return;
   if (cmd && !typing && k === "z") go = () => (e.shiftKey ? back(next, past) : back(past, next)); else if (e.ctrlKey && !typing && !e.shiftKey && k === "y") go = () => back(next, past);
-  else if (cmd && !typing && !e.shiftKey && (k === "arrowleft" || k === "arrowright")) go = () => $(k === "arrowleft" ? "bPrev" : "bNext").click();
-  else if (cmd ? !e.shiftKey && !(typing && (k === "c" || k === "v")) && !(k === "c" && marked(here ? window : $("frame").contentWindow)) : here && (e.shiftKey ? k === "p" : k === "n")) go = Object.hasOwn(KEYS, k) && (k !== "t" || document.activeElement?.closest(".edit")) ? KEYS[k] : null;
+  else if (cmd ? !e.shiftKey && !(typing && (k === "v" || (k === "c" && e.target.selectionStart !== e.target.selectionEnd))) && !(k === "c" && marked(here ? window : $("frame").contentWindow)) : here && (e.shiftKey ? k === "p" : k === "n")) go = Object.hasOwn(KEYS, k) && (k !== "t" || document.activeElement?.closest(".edit")) ? KEYS[k] : null;
   // the browser's own keys for its zoom are the map's here, in a text too
   const near = cmd && { "+": "zIn", "=": "zIn", "-": "zOut", _: "zOut", 0: "zFit" }[e.code === "Digit0" ? 0 : k]; if (near) { e.preventDefault(); $(near).click(); return; }
   if (!go) return; e.preventDefault(); if (e.repeat && k !== "z" && k !== "y") return; $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", false); noTongues(); go();
@@ -913,12 +919,12 @@ ${SWITCHES.map(([k, words]) => `<label class="flip">${$t(words)}<input type="che
   counts(); return s;
 }
 const shortcuts = () => {
-  const c = (k) => (MAC ? (k === "M" ? "⌃" : "⌘") + k : $t("Ctrl") + "+" + k), l = [
-    [$t("Menu"), [c("L"), $t("My stories")], [c("C"), $t("Characters")], [c("V"), $t("Variables")], [c("M"), $t("Pictures, sounds and videos")], [c("F"), $t("Search")], [c("P"), $t("Live preview")], [c("E"), /* page */ $t("Export web page")]],
-    [$t("Map"), ["N", $t("New passage")], [c("←"), $t("Previous common point")], [c("→"), $t("Next common point")], [c("Z"), $t("Undo")], [MAC ? "⇧⌘Z" : c("Y"), $t("Redo")], [c("+"), $t("Zoom in")], [c("−"), $t("Zoom out")], [c("0"), $t("Show the whole story")]],
+  const c = (k) => (MAC ? (k === "M" ? "⌃" : "⌘") + k : $t("Ctrl") + "+" + k), far = (k) => (MAC ? "⌘" : "Alt+") + k, l = [
+    [$t("Menu"), [c("L"), $t("My stories")], [c("K"), $t("Characters")], [c("V"), $t("Variables")], [c("M"), $t("Pictures, sounds and videos")], [c("F"), $t("Search")], [c("P"), $t("Live preview")], [c("E"), /* page */ $t("Export web page")]],
+    [$t("Map"), ["N", $t("New passage")], [c("C"), $t("Back to the map")], [far("↑"), $t("Start of the story")], [far("↓"), $t("Furthest ending")], [far("←"), $t("Previous common point or checkpoint")], [far("→"), $t("Next common point or checkpoint")], [c("Z"), $t("Undo")], [MAC ? "⇧⌘Z" : c("Y"), $t("Redo")], [c("+"), $t("Zoom in")], [c("−"), $t("Zoom out")], [c("0"), $t("Show the whole story")]],
     [$t("Passage"), [c("S"), $t("Play from here")], [c("J"), $t("Link")], [c("E"), /* name */ $t("Between name and text")], ["Tab", $t("Next open passage")], [MAC ? "⇧Tab" : "Shift+Tab", $t("Previous open passage")]]];
   return `<table class="keys"><caption>${$t("Shortcut keys")}</caption>${l.map(([name, ...keys]) => `<tbody><tr><th colspan="2" scope="rowgroup">${name}</th></tr>${keys.map(([k, what]) => `<tr><td><kbd>${k}</kbd></td><td>${what}</td></tr>`).join("")}</tbody>`).join("")}</table>`; };
-$("bHelp").onclick = () => { side($t("Help"), `<div class="stack"><p style="margin:0">${$t("Double click a passage to write in it. Each line is a message: {message} A choice is {choice}. The buttons under the text add the rest.", { message: `<b>${esc($t("Alice: Hello."))}</b>`, choice: `<b>${esc($t("[[Say hello|Next passage]]"))}</b>` })}</p><p style="margin:0">${$t("Hold Control or Command to select more than one passage. The wheel moves the map, and with Control or Command it zooms.")}</p><p style="margin:0">${$t("On the map, an arrow key goes to the next passage that way, the space bar follows the first choice, and Escape closes the passage. Hold Shift to move the map with the arrows. A double click on the empty map zooms in, and with Shift it zooms out.")}</p><p style="margin:0">${$t("On a touch screen: tap a passage to select it, then drag to move it. Double tap opens it. Press and hold selects more than one. Two fingers zoom the map, and a button held down says what it does.")}</p><a href="${GUIDE}chat-format.md" target="_blank" rel="noopener">${$t("Every line and setting")}</a><a href="${GUIDE}looks.md#a-skin" target="_blank" rel="noopener">${$t("Themes, colours and style sheets")}</a><a href="${GUIDE}first-story.md" target="_blank" rel="noopener">${$t("The writer's guide")}</a>${shortcuts()}<p class="note" style="margin:0">${$t("Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the {license}.", { license: `<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">${$t("Creative Commons 3.0 Attribution License")}</a>` })}</p></div>`);  };
+$("bHelp").onclick = () => { side($t("Help"), `<div class="stack"><p style="margin:0">${$t("Double click a passage to write in it. Each line is a message: {message} A choice is {choice}. The buttons under the text add the rest.", { message: `<b>${esc($t("Alice: Hello."))}</b>`, choice: `<b>${esc($t("[[Say hello|Next passage]]"))}</b>` })}</p><p style="margin:0">${$t("Hold Control or Command to select more than one passage. The wheel moves the map, and with Control or Command it zooms.")}</p><p style="margin:0">${$t("On the map, an arrow key goes to the next passage that way, the space bar follows the first choice, and Escape closes the passage. Hold Shift or Control to move the map with the arrows. A double click on the empty map zooms in, and with Shift it zooms out.")}</p><p style="margin:0">${$t("On a touch screen: tap a passage to select it, then drag to move it. Double tap opens it. Press and hold selects more than one. Two fingers zoom the map, and a button held down says what it does.")}</p><a href="${GUIDE}chat-format.md" target="_blank" rel="noopener">${$t("Every line and setting")}</a><a href="${GUIDE}looks.md#a-skin" target="_blank" rel="noopener">${$t("Themes, colours and style sheets")}</a><a href="${GUIDE}first-story.md" target="_blank" rel="noopener">${$t("The writer's guide")}</a>${shortcuts()}<p class="note" style="margin:0">${$t("Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the {license}.", { license: `<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">${$t("Creative Commons 3.0 Attribution License")}</a>` })}</p></div>`);  };
 const side = (title, html) => { const s = $("side"); tab(false); s.hidden = false; s.innerHTML = `<div class="row"><h2>${title}</h2>${ib("x", $t("Close"), 'id="close"')}</div>${html}`; $("close").onclick = () => { s.hidden = true; }; s.scrollTop = 0; delete s.dataset.lang; if (run.lang) replay(); return s; };
 // search: names and words, with the passages that don't have them faded on the map
 let looked = "";
@@ -947,17 +953,32 @@ function meets() {
   while (more) { more = false; for (const n of order.slice(1)) { let d = 0; for (let q of into.get(n)) if (last.has(q)) { if (d) while (d !== q) { while (place.get(q) > place.get(d)) q = last.get(q); while (place.get(d) > place.get(q)) d = last.get(d); } d = q; } if (last.get(n) !== d) { last.set(n, d); more = true; } } }
   const over = (n) => { if (!last.has(n)) return []; const l = [n]; while (l.at(-1) !== start) l.push(last.get(l.at(-1))); return l; };
   const near = new Set([start]); for (const n of near) for (const x of out.get(n)) near.add(x); // (nearest first, so the last one is the furthest)
-  const far = [...near].at(-1); return { over, stops: over(far).reverse().filter((n) => n === start || n === far || into.get(n).filter((q) => !over(q).includes(n)).length > 1) };
+  const far = [...near].at(-1), saves = (n) => /^\s*\[checkpoint /m.test(live(by(n).text)), later = (a, b) => place.get(a) > place.get(b);
+  // the checkpoint closest to n, after it or before, unless a common point comes first
+  const mark = (n, step) => {
+    const seen = new Set([n]); for (const q of seen) { if (q !== n && saves(q)) return q; if (q !== n && stops.includes(q)) { if (step > 0) return q; continue; } for (const x of step > 0 ? out.get(q) : into.get(q)) if (into.has(x) && (step > 0 ? later(x, q) : later(q, x))) seen.add(x); }
+    return 0;
+  };
+  const stops =  over(far).reverse().filter((n) => n === start || n === far || into.get(n).filter((q) => !over(q).includes(n)).length > 1); return { over, stops, mark };
 }
 // to the one before or after the passage selected, or after the one nearest to the view's centre
 function hop(step) {
   tab(false);
-  const M = $("map").getBoundingClientRect(), { over, stops } = meets(), nearest = (l, x, y) => l.map((p) => [p, Math.hypot(box(p).cx - x, box(p).cy - y)]).sort((a, b) => a[1] - b[1])[0][0];
+  const M = $("map").getBoundingClientRect(), { over, stops, mark } = meets(), nearest = (l, x, y) => l.map((p) => [p, Math.hypot(box(p).cx - x, box(p).cy - y)]).sort((a, b) => a[1] - b[1])[0][0];
   const here = by(sel.size === 1 ? [...sel][0] : open) || nearest(P, (broad() / 2 - view.x) / view.z, (M.height / 2 - view.y) / view.z), had = over(here.id).find((n) => stops.includes(n)), at = stops.indexOf(had);
-  const to = !had ? nearest(stops.map(by), box(here).cx, box(here).cy) : by(stops[step > 0 ? at + 1 : had === here.id ? at - 1 : at]);
+  const to = !had ? nearest(stops.map(by), box(here).cx, box(here).cy) : by(mark(here.id, step) || stops[step > 0 ? at + 1 : had === here.id ? at - 1 : at]);
   if (!to) { toast(step > 0 ? $t("The story goes no further.") : $t("This is where the story starts.")); return; }
-  const small = broad() < 700, shut = small && wins.length && !aiming; if (small) $("side").hidden = true; // (on a phone a window hides the map, so the passage opens in it)
-  view.x = (small ? broad() / 2 : gap()) - box(to).cx * view.z; view.y = M.height / 2 - box(to).cy * view.z; if (shut) { openIt(to.id); return; } sel = new Set([to.id]); draw();
+  arrive(to);
+}
+// shows a passage, selected. On a phone a window hides the map, so the passage opens in it, or with bare the windows make way; so they do where they leave no room
+function arrive(to, bare) {
+  tab(false); const small = broad() < 700; if (small) $("side").hidden = true; if (small && wins.length && !aiming && !bare) { openIt(to.id); return; }
+  gap(); while (bare && wins.length && (small || !clear.wide)) { lower(wins[0].id); settle(); gap(); } visit(to);
+}
+// to the ending that is the most choices away from the passage selected, or from the start
+function deepest() {
+  const here = picked() || by(start), near = new Set([here.id]); for (const n of near) for (const l of links(by(n).text)) { const t = named(l.to); if (t) near.add(t.id); }
+  const end = [...near].filter((n) => ends(by(n))).at(-1); if (end) arrive(by(end)); else toast($t("No ending can be reached from here."));
 }
 $("bPrev").onclick = () => hop(-1); $("bNext").onclick = () => hop(1);
 /* the theme: settings of the story's own (docs/campfire/looks.md, "A skin"), and its style sheet */

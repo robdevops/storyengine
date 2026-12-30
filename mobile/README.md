@@ -1,4 +1,4 @@
-# campfire engine for Android
+# Campfires for Android
 
 The web player as an Android app, with one story in it. It opens on that
 story; built without one, it opens on the player's file picker.

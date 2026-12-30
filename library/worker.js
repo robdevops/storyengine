@@ -589,10 +589,10 @@ const APP = "https://localhost";
 async function landing(req, env, url, s, id, lang) {
   const support = s.support || (await keyRow(env, s.key)).support; // (the story's own, or else those of all its author's)
   const $t = TALK[lang], site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || $t("A chat story by {author}", { author: s.author })), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null, gifts = support ? [].concat(JSON.parse(support)) : [], isLink = (g) => g.to.startsWith("https://");
-  // on Android the campfire engine app can open the story itself; without it, this page comes back with ?app=none
+  // on Android the Campfires app can open the story itself; without it, this page comes back with ?app=none
   const engine = "https://github.com/robdevops/storyengine/releases/tag/nightly-android", none = url.searchParams.get("app") === "none";
-  const ours = !/Android/.test(agent) ? "" : none ? `<li><div><h2>${$t("The campfire engine app didn't open")}</h2><p>${$t("It isn't on this phone, or it is an old version. Install the newest one, then open this page again.")}</p></div><a class="btn" href="${engine}">${$t("Get campfire engine")}</a></li>`
-    : `<li><div><h2>${$t("Open it in the campfire engine app")}</h2><p>${$t("If you have it on this phone, the story is kept there with your others.")}</p></div><a class="btn" href="${esc(`intent://story/${id}#Intent;scheme=campfire;package=org.robstevens.campfire;S.browser_fallback_url=${encodeURIComponent(`${url.origin}/${id}/?app=none`)};end`)}">${$t("Open the app")}</a></li>`;
+  const ours = !/Android/.test(agent) ? "" : none ? `<li><div><h2>${$t("The Campfires app didn't open")}</h2><p>${$t("It isn't on this phone, or it is an old version. Install the newest one, then open this page again.")}</p></div><a class="btn" href="${engine}">${$t("Get Campfires")}</a></li>`
+    : `<li><div><h2>${$t("Open it in the Campfires app")}</h2><p>${$t("If you have it on this phone, the story is kept there with your others.")}</p></div><a class="btn" href="${esc(`intent://story/${id}#Intent;scheme=campfire;package=org.robstevens.campfire;S.browser_fallback_url=${encodeURIComponent(`${url.origin}/${id}/?app=none`)};end`)}">${$t("Open the app")}</a></li>`;
   const tag = (k, v) => `<meta property="og:${k}" content="${v}">`, name = (g) => g && $t(g[0].toUpperCase() + g.slice(1)), said = (x) => (lang !== "en" && TAGS.includes(x) ? name(x) : x); // (as in site/library.js, which marks them)
   // a place for donations: what it is, and its button
   const gift = (g, i) => {
@@ -621,7 +621,7 @@ ${s.about ? `<p class="about">${esc(s.about)}</p>` : ""}<p class="tags">${[name(
 <p><a class="btn play" href="play/">${$t("Play it here")}</a></p></header>
 <main><ul class="ways">
 ${app ? `<li id="app" data-app="${esc(JSON.stringify(app))}" data-file="${nameOf(app.name) || "app"}"><div><h2>${$t("Get it as an Android app")}</h2><p>${$t("For Android 8 or later. It plays without a connection, and tells you when a message comes.")}</p></div><button class="btn" id="get" type="button">${$t("Get the app")}</button><p class="said" id="said" role="status"></p></li>` : ""}
-${ours}<li><div><h2>${$t("Download it for your own player")}</h2><p>${$t("The story as a .zip. Open it in the {app}campfire engine app{end} on Android, or put it in the stories folder of your {bot}storyengine bot{end}.", { app: `<a href="${engine}">`, bot: '<a href="https://github.com/robdevops/storyengine#readme">', end: "</a>" })}</p></div><a class="btn" href="story.zip" download>${$t("Download the .zip")}</a></li>
+${ours}<li><div><h2>${$t("Download it for your own player")}</h2><p>${$t("The story as a .zip. Open it in the {app}Campfires app{end} on Android, or put it in the stories folder of your {bot}storyengine bot{end}.", { app: `<a href="${engine}">`, bot: '<a href="https://github.com/robdevops/storyengine#readme">', end: "</a>" })}</p></div><a class="btn" href="story.zip" download>${$t("Download the .zip")}</a></li>
 ${gifts.length ? `<li id="support">${gifts.map(gift).join("")}<p class="said">${$t("It goes to the author. campfires has no part in it.")}</p></li>` : ""}
 </ul>
 <p class="foot"><a href="${site}/stories/">${$t("More stories")}</a><a href="${site}/publish/">${$t("Publish your own")}</a><a href="report">${$t("Report this story")}</a></p></main>
@@ -647,7 +647,7 @@ async function report(req, env, s, lang) {
 
 async function read(req, env, ctx, url, lang) {
   const $t = TALK[lang], m = /^\/([A-Za-z0-9-]{1,80})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(play|(?:play\/)?(?:story\.zip|report)|play\/|play\/sw\.js|story\.json|cover)?)?$/.exec(url.pathname);
-  // (the campfire engine app's page is at this address on the phone)
+  // (the Campfires app's page is at this address on the phone)
   // (and the site's editor opens a published story again)
   const from = req.headers.get("origin"), known = from === APP || from === env.SITE, cors = { vary: "origin, sec-fetch-site", ...(known && { "access-control-allow-origin": from }) };
   // (both read that a story is gone, too)

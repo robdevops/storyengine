@@ -14,9 +14,9 @@ its address, and the address of a deleted story goes to nobody but the author
 who had it. The site's `404.html` sends the link on.
 
 `/ID/` offers what a reader can do: play it there (`/ID/play/`), save the
-story as a `.zip` for the campfire engine app or a storyengine bot, and, if its
+story as a `.zip` for the Campfires app or a storyengine bot, and, if its
 author made one, get it as an Android app. On Android it can also open the
-campfire engine app, which opens such links by itself once Android has checked
+Campfires app, which opens such links by itself once Android has checked
 `/.well-known/assetlinks.json`, here and on the site
 ([`mobile/README.md`](../mobile/README.md)).
 

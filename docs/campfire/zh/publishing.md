@@ -18,7 +18,7 @@
 
 有无限循环的故事，或者从起点走不到任何结局的故事，不能发布：页面会列出需要修改的片段。
 
-打开链接的人可以直接读，也可以下载 `.zip`，用 Android 上的 campfire engine 应用或聊天机器人来读。如果你还把它做成 [Android 应用](#make-it-an-android-app)并一起发布，他们也能在那里获取应用。
+打开链接的人可以直接读，也可以下载 `.zip`，用 Android 上的 Campfires 应用或聊天机器人来读。如果你还把它做成 [Android 应用](#make-it-an-android-app)并一起发布，他们也能在那里获取应用。
 
 ### 你的账号
 
@@ -68,4 +68,4 @@ node scripts/storyonly.js web/player.html STORY_FOLDER > index.html
 
 新应用会附带一个密钥文件。每次更新都需要这个密钥，请妥善保管，不要给别人。登录后，密钥会自动存进你的账号，下次更新时在你的所有设备上都能用，最多可存 100 个应用的密钥。这时文件只在应用新建时提供一次，请保存一份，以防丢了通行密钥。以后可以在设置的*保存我的密钥*里获取。没有登录时，在你点*存到我的账号*之前，文件就是唯一的备份。图标也要留着，故事的标题和文件名不要改，否则读者更新后得从头开始。
 
-想从代码构建应用，见 [Android 版 campfire engine](../../../mobile/README.md)。
+想从代码构建应用，见 [Android 版 Campfires](../../../mobile/README.md)。

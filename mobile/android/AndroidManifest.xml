@@ -23,7 +23,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- links: only in campfire engine's own app; build.sh takes them out of others, up to "links end" -->
+            <!-- links: only in Campfires's own app; build.sh takes them out of others, up to "links end" -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -29,7 +29,7 @@ Una historia con un bucle infinito, o sin un final al que se llegue desde el ini
 se acepta: la página indica los pasajes que hay que corregir.
 
 Quien abra el enlace puede leer la historia ahí mismo, o descargarla como `.zip` para la app
-campfire engine de Android o un bot de chat. Si creaste [una app de
+Campfires de Android o un bot de chat. Si creaste [una app de
 Android](#make-it-an-android-app) de ella y también la publicaste, puede obtener la app ahí.
 
 ### Tu cuenta
@@ -151,5 +151,5 @@ es la única copia hasta que presiones *Guardarla en mi cuenta*. Conserva ademá
 ícono, y no cambies el título de la historia ni el nombre del archivo, o los lectores
 empezarán de nuevo después de una actualización.
 
-Para compilar la app desde el código, consulta [campfire engine para
+Para compilar la app desde el código, consulta [Campfires para
 Android](../../../mobile/README.md).

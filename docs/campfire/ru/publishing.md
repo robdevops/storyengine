@@ -151,4 +151,4 @@ node scripts/storyonly.js web/player.html STORY_FOLDER > index.html
 начнут сначала.
 
 Как собрать приложение из кода, рассказано на странице
-[campfire engine для Android](../../../mobile/README.md).
+[Campfires для Android](../../../mobile/README.md).
