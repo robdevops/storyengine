@@ -18,6 +18,15 @@ messages vocaux, positions, sons, musiques, attentes et points de reprise, avec 
 variables qu’il définit (`[$]`) ou utilise (une fourche) et qui y parle. Laissez le
 pointeur sur une icône pour lire ce que c’est.
 
+Cliquez sur une ligne pour voir, en bas à gauche, quels passages elle relie ; un clic
+sur un nom affiche ce passage. Un double clic sur la ligne ouvre les deux. Le bouton de
+lecture de la barre du haut joue l’histoire depuis le début.
+
+Une étiquette rouge sur un passage est un avertissement. *Boucle infinie* signale des
+passages qui se renvoient en rond, sans choix, question, fin ni `[if]` pour en sortir.
+L’aperçu et *Publier* attendent que ce soit corrigé. *Publier* demande aussi une fin
+accessible depuis le début.
+
 Les passages ouverts peuvent être réduits dans une barre sous la carte. Le bouton à son
 extrémité droite, *Tout réduire*, les y range tous avec l’aperçu en direct ; un second
 clic les remet en place. Quand ils sont nombreux, la barre n’affiche que leurs couleurs

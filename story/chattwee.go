@@ -2,6 +2,7 @@ package story
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"math/rand/v2"
@@ -22,6 +23,7 @@ type tweeChat struct {
 	// counts are the variables that start as numbers, those StoryInit sets
 	// to one: an [ask]'s answer that is a number is kept as one in them.
 	counts func() map[string]bool
+	loops  func() *circles
 }
 
 // asChat is s, a Twee story in the chat format, as a
@@ -48,6 +50,7 @@ func (s *Story) asChat() *Story {
 		return chatDigest(parts...)
 	})
 	c.lines = sync.OnceValue(c.written)
+	c.loops = sync.OnceValue(s.circles)
 	c.counts = sync.OnceValue(func() map[string]bool {
 		out := map[string]bool{}
 		if v, err := c.start(0); err == nil {
@@ -238,6 +241,7 @@ type tweePlay struct {
 	Entered uint64   `json:"e"`           // passages entered: with Seed, what random picks follow
 	Answers []string `json:"a,omitempty"` // to the passage's [ask]s so far
 	Line    int      `json:"l,omitempty"` // lines given out
+	Seen    []string `json:"r,omitempty"` // the passages entered since the reader last did something or a wait, as round has them
 
 	at *tweeShown // the passage rendered, once it is
 }
@@ -325,6 +329,28 @@ func (p *tweePlay) enter(name string) {
 	p.Passage, p.Answers, p.Line, p.at = name, nil, 0, nil
 }
 
+// Fresh is told that the reader has done something, or a wait has passed:
+// a passage played again after that isn't one of a circle.
+func (p *tweePlay) Fresh() { p.Seen = nil }
+
+// round reports whether passage name, just entered, was played before with
+// nothing changed since, so that it would lead round to itself for ever.
+func (p *tweePlay) round(name string) bool {
+	c, key := p.c.loops(), "\x00"+name
+	if !c.round[name] {
+		b, err := json.Marshal(p.Vars)
+		if !c.steady || err != nil {
+			return false
+		}
+		key = chatDigest(name, string(b))
+	}
+	if slices.Contains(p.Seen, key) {
+		return true
+	}
+	p.Seen = append(slices.Clone(p.Seen), key)
+	return false
+}
+
 // leave goes on from the passage rendered to name.
 func (p *tweePlay) leave(name string) {
 	if p.Vars = p.at.vars; !p.c.s.Continues(p.Passage, name) {
@@ -388,11 +414,17 @@ func (in Input) Hint() string {
 	return in.Text
 }
 
+// errRound is Next's when the story goes round in circles.
+var errRound = errors.New("the story goes round in circles")
+
 // chatHops is the most passages with no lines a play goes through.
 const chatHops = 1000
 
 // Next is ChatScript's.
 func (p *tweePlay) Next() (string, bool, error) {
+	if p.Line == 0 && len(p.Seen) == 0 && len(p.Answers) == 0 {
+		p.round(p.Passage)
+	}
 	for range chatHops {
 		at, err := p.show()
 		if err != nil {
@@ -405,7 +437,9 @@ func (p *tweePlay) Next() (string, bool, error) {
 		if at.asked || at.r.Next == "" {
 			return "", false, nil
 		}
-		p.leave(at.r.Next)
+		if p.leave(at.r.Next); p.round(p.Passage) {
+			return "", false, errRound
+		}
 	}
 	return "", false, malformed("a loop", "passage %q: links that lead on with no line to show", clip(p.Passage))
 }

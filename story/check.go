@@ -307,10 +307,8 @@ func (s *Story) check(each bool) []string {
 		if _, cut := joinedCut(pcs); s.Joined && cut && !special[p.Name] {
 			out = append(out, fmt.Sprintf("%s: text after its first line with a link, outside any <<if>>, which with joined choices is never shown", where(p)))
 		}
-		if loopsToItself(s, p) {
-			out = append(out, fmt.Sprintf("%s: its one link leads straight back to it, so it would loop forever", where(p)))
-		}
 	}
+	out = append(out, s.loops()...)
 	walked := s.walk() // once, for both what is unreachable and the endings
 	if each {
 		for _, name := range unreachable(s, walked) {
@@ -411,20 +409,6 @@ func checkExtra(s *Story, p *Passage, l Link) []string {
 		}
 	}
 	return nil
-}
-
-// loopsToItself reports whether p's only link is a plain one back to p,
-// with no delay: it would be played again and again at once.
-func loopsToItself(s *Story, p *Passage) bool {
-	if _, end := s.Ending(p.Name); end || special[p.Name] {
-		return false
-	}
-	links := scanLinks(p.Body)
-	if len(links) != 1 || links[0].Choice || links[0].Target != p.Name {
-		return false
-	}
-	_, delay, _ := delayLink(links[0].Text)
-	return !delay
 }
 
 // unreachable is, from s's walk w, the passages no link leads to from Start, nor from

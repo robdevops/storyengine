@@ -17,6 +17,15 @@ de voz, ubicaciones, sonidos, música, esperas y puntos de regreso, las variable
 define (`[$]`) o usa (una bifurcación) y qué personajes hablan. Deja el puntero sobre
 uno para leer qué es.
 
+Haz clic en una línea para ver abajo a la izquierda qué dos pasajes une; un clic en un
+nombre te lleva a ese pasaje. Con doble clic en la línea se abren los dos. El botón de
+reproducir de la barra superior muestra la historia desde el inicio.
+
+Una etiqueta roja en un pasaje es una advertencia. *Bucle infinito* señala pasajes que
+llevan de uno a otro sin parar, sin opción, pregunta, final ni `[if]` que permita salir.
+La vista previa y *Publicar* esperan hasta que se corrija. *Publicar* necesita además un
+final al que se llegue desde el inicio.
+
 Los pasajes abiertos se pueden minimizar en una barra debajo del mapa. El botón de su
 extremo derecho, *Minimizar todo*, los manda todos ahí, junto con la vista previa en
 vivo; con otro clic vuelven a su lugar. Cuando hay muchos, la barra solo muestra sus

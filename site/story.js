@@ -81,7 +81,8 @@ async function shelve(more) {
 
 // Calls start() when a story is chosen, then done(story, how the reader found it) or done(null).
 // Returns what takes a list of files.
-function takeStory(start, done) {
+// whole: a story that goes round for ever somewhere, or never gets to an ending, isn't taken.
+function takeStory(start, done, whole) {
   let turn = 0;
   async function take(list) {
     if (!list.length) return;
@@ -91,6 +92,7 @@ function takeStory(start, done) {
       // (an app or a web page made here holds its story's zip. Beside other files, a web page is just one of them)
       list = await Promise.all(list.map(async (f) => { const n = f.file.name; if (!/\.apk$/i.test(n) && !(list.length === 1 && /\.html?$/i.test(n))) return f; return { file: await shelf.inside(f.file), path: "story.zip", folder: false }; }));
       s = await (await reader)(list, choose, $t); if (mine !== turn) return;
+      if (whole && s.stops.length) { say("story", $t("The story can't be published yet:"), s.stops, true); await done(null); return; }
       const media = s.files.filter((f) => f.name.startsWith("media/")).length, odd = [...s.slips, ...s.missing.map((n) => $t("{file} isn't in the media folder.", { file: n }))];
       const told = $t("{title}: {languages}, {media}.", { title: s.title, languages: $t("{n} language|{n} languages", { n: s.languages }), media: media ? $t("{n} file in media|{n} files in media", { n: media }) : $t("no pictures or sounds") });
       say("story", odd.length ? $t("{told} Worth a look first:", { told }) : told, odd.length > 8 ? [...odd.slice(0, 8), $t("… and {n} more", { n: odd.length - 8 })] : odd);

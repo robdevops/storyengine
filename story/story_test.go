@@ -458,7 +458,7 @@ Alice again.
 		`line 5 has a "<<" with no ">>"`,
 		`a second <<else>> in one <<if>>`,
 		`an <<elseif>> after <<else>>`,
-		`"Loop": its one link leads straight back to it`,
+		`"Loop": an infinite loop, with no choice, question, ending or [if] to lead out of it: Loop → Loop`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)

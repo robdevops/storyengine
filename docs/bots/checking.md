@@ -46,7 +46,8 @@ It reports:
 - a `<<` with no `>>` on its line: a macro must be on one line;
 - a `[[` with no `]]` on its line: a link must be on one line;
 - a link after an end marker, never taken;
-- a passage whose one link leads straight back to it;
+- an infinite loop: passages that lead to each other round and round, with
+  no choice, question, ending or `[if]` to lead out;
 - a stray `>>` after a link;
 - a link starting `delay` that isn't a delay, and bad conditions;
 - variables read but never set, and a `visited("name")` of a passage

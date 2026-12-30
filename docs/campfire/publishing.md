@@ -23,6 +23,9 @@ genre, check the language and publish. A link to send is ready at once, named af
 story's title: `campfires.ink/stories/the-gate`. If another story has that name, a few
 letters are added.
 
+A story isn't taken while it has an infinite loop, or no ending that can be reached from
+the start: the page names the passages to mend.
+
 Whoever opens the link can play the story right there, or download it as a `.zip`
 for the campfire engine app on Android or a chat bot. If you made
 [an Android app](#make-it-an-android-app) of it and published that too, they can

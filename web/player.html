@@ -21229,14 +21229,8 @@ const CHATS = (() => {
     const sheet = s.sheets.map((n) => s.passages.get(n).body).join("\n").trim(); // Twine's own style sheet: the story's, where it has no skin.css
     for (const n of s.sheets) { s.passages.delete(n); s.order = s.order.filter((x) => x !== n); }
     s.chat = true; s.speakers = null; s.defSpeaker = "";
-    const marks = new Map(), ends = new Map();
+    const marks = new Map(), ends = endsOf(s);
     for (const c of s.checkpoints) if (c.target !== s.start) marks.set(c.target, (c.text || "").trim());
-    const es = s.passages.get("StoryEndings");
-    if (es) for (const l of tweeScanLinks(es.body)) if (s.passages.has(l.target)) {
-      let t = l.target;
-      while (s.cont[t]) t = s.cont[t];
-      if (!ends.has(t)) ends.set(t, l.text.trim() === l.target ? "" : l.text.trim());
-    }
     const written = () => {
       const out = [];
       for (const name of s.order) {
@@ -21258,13 +21252,50 @@ const CHATS = (() => {
       }
       return out;
     };
-    const lines = written();
-    return { title: s.title, settings, sheet, lines, hasVar: () => true, open: (seed, vars) => new TweePlay({ s, marks, ends }, seed, vars),
+    const lines = written(), rounds = roundsOf(s, ends), steady = ![...s.passages.values()].some((p) => /\b(?:visited|either|random|previous)\s*\(/i.test(p.body)), c = { s, marks, ends, steady, round: new Set(rounds.flat()) };
+    return { rounds: rounds.map((r) => { const l = r.map((n) => s.origin[n] || n).filter((n, i, all) => !i || n !== all[i - 1]); const [first] = l; return l.length > 1 && first === l.at(-1) ? l : l.concat(first); }), ending: endingIn(s, ends), title: s.title, settings, sheet, lines, hasVar: () => true, open: (seed, vars) => new TweePlay(c, seed, vars),
       digest: textPrint(s.start + "\0" + Array.from(s.passages.keys()).sort().filter((n) => n !== "StoryTitle" && n !== "StoryData").map((n) => n + "\0" + s.passages.get(n).body).join("\0\0")) };
+  }
+  // the passages that StoryEndings lists, each with its ending's title
+  function endsOf(s) {
+    const ends = new Map(), es = s.passages.get("StoryEndings");
+    if (es) for (const l of tweeScanLinks(es.body)) if (s.passages.has(l.target)) {
+      let t = l.target;
+      while (s.cont[t]) t = s.cont[t];
+      if (!ends.has(t)) ends.set(t, l.text.trim() === l.target ? "" : l.text.trim());
+    }
+    return ends;
+  }
+  const writtenIn = (s, p) => tweeExpand(s, p.body, 0).replace(/^[ \t]*\/\/.*$/gm, "");
+  // the infinite loops of s: passages that lead on to each other by themselves, round and round, with no choice, question,
+  // ending or [if] to lead out (Story.rounds in story/loops.go). In a plain Twee story, a single link always leads on by itself
+  function onward(s, ends, name) {
+    if (TWEE_SPECIAL.has(name) || ends.has(name)) return "";
+    let pcs = tweeSplit(writtenIn(s, s.passages.get(name))), text = ""; if (s.joined) pcs = tweeJoinedCut(pcs);
+    for (const pc of pcs) if (pc.kind === "text") text += pc.text; else if (pc.kind === "macro" && ["if", "choice", "textinput"].includes(tweeMacroName(pc.text)[0])) return "";
+    for (const l of text.split("\n")) if (s.chat && ["you", "ask", "ending"].includes(readLine(l.trim(), () => false).k) || tweeEndMark(s, l)) return "";
+    const all = pcs.filter((pc) => pc.kind === "link").map((pc) => tweeLink(pc.text)), l = all.find((x) => tweeDelayLink(x.text) !== null) || (all.length === 1 && (!s.chat || !all[0].text || all[0].text === all[0].target) ? all[0] : null);
+    return l && tweeTargets(l).length === 1 && s.passages.has(l.target) ? l.target : "";
+  }
+  function roundsOf(s, ends) {
+    const done = new Set(), out = [];
+    for (const first of s.order) { const way = []; let n = first; while (n && !done.has(n)) { done.add(n); way.push(n); n = onward(s, ends, n); } if (n && way.includes(n)) out.push(way.slice(way.indexOf(n))); }
+    return out;
+  }
+  // whether an ending can be got to from the start. In a plain Twee story, a passage that leads nowhere is one
+  function endingIn(s, ends) {
+    const seen = new Set([s.start]);
+    for (const n of seen) { const p = s.passages.get(n); if (!p) continue; const b = writtenIn(s, p), to = tweeScanLinks(b); if (ends.has(n) || !s.chat && !to.length || b.split(/<<.*?>>|\n/).some((l) => s.chat && readLine(l.trim(), () => false).k === "ending" || tweeEndMark(s, l))) return true; for (const l of to) seen.add(l.target); }
+    return false;
+  }
+  // for the editor: the infinite loops of a Twee story, by the names of their passages, and whether it can get to an ending
+  function walk(text) {
+    const ours = isChatTwee(text), s = parseTwee(ours ? macros(text) : text), ends = endsOf(s); s.chat = ours; for (const n of s.sheets) { s.passages.delete(n); s.order = s.order.filter((x) => x !== n); }
+    return { rounds: roundsOf(s, ends).map((r) => [...new Set(r.map((n) => s.origin[n] || n))]), ending: endingIn(s, ends) };
   }
   class TweePlay {
     constructor(c, seed, vars) {
-      Object.assign(this, { c, seed: seed >>> 0, vars: {}, visits: {}, prev: "", entered: 0, here: "", answers: [], line: 0, at: null });
+      Object.assign(this, { c, seed: seed >>> 0, vars: {}, visits: {}, prev: "", entered: 0, here: "", answers: [], line: 0, at: null, seen: [] });
       const init = c.s.passages.get("StoryInit");
       if (init) this.render(init, this.vars, null);
       this.counts = new Set(Object.keys(this.vars).filter((n) => typeof this.vars[n] === "number")); // the variables that start as numbers
@@ -21307,12 +21338,22 @@ const CHATS = (() => {
       at.r = r;
       return (this.at = at);
     }
+    // the reader has done something, or a wait has passed: a passage played again after that isn't one of a circle
+    fresh() { this.seen = []; }
+    // whether the passage just entered was played before with nothing changed since, so that it would lead round to itself for ever
+    round() {
+      const { round, steady } = this.c, key = round.has(this.here) ? this.here : steady ? this.here + "\0" + JSON.stringify(Object.entries(this.vars).sort(([a], [b]) => (a > b) - (a < b))) : "";
+      if (key && this.seen.includes(key)) return true;
+      if (key) this.seen = this.seen.concat([key]);
+      return false;
+    }
     next() {
+      if (!this.line && !this.seen.length && !this.answers.length) this.round();
       for (let n = 0; n < HOPS; n++) {
         const at = this.show();
         if (this.line < at.lines.length) return at.lines[this.line++];
         if (at.asked || !at.r.next) return null;
-        this.leave(at.r.next);
+        this.leave(at.r.next); if (this.round()) return undefined;
       }
       throw new Error('passage "' + this.here.slice(0, 60) + '": links that lead on with no line to show');
     }
@@ -21471,6 +21512,7 @@ const CHATS = (() => {
       }
       st.open = null; st.you = false; st.ask = st.mark = "";
       this.read(st, t);
+      if (st.at.fresh && !(t.on && !t.wait)) st.at.fresh(); // (not at a checkpoint, which nobody waits at)
       t.chat = st.chat;
       return t;
     }
@@ -21482,7 +21524,7 @@ const CHATS = (() => {
         t.choices = cs.map((c, i) => ({ text: st.open[i], label: bare(names[i]), pic: pickOf(st.open[i]), reply: shown(c.reply || "") || names[i], own: !!c.reply }));
       };
       for (let n = 0; n < BUDGET; n++) {
-        const raw = st.at.next();
+        const raw = st.at.next(); if (raw === undefined) break; // round in circles
         if (raw === null) {
           const cs = st.at.choices();
           if (!cs.length) { t.end = ""; return; }
@@ -21829,6 +21871,9 @@ const CHATS = (() => {
     return d[x.length][y.length] <= most;
   }
   const meantAs = (w, keys) => { const o = w.toLowerCase(), k = has(OTHER, o) && OTHER[o]; return keys.includes(k) ? k : keys.find((n) => near(w, n) && !(n === "sound" && o.endsWith("ound"))) || ""; };
+  const looped = (l) => $t("Infinite loop: {passages}. No choice, question, ending or [if …] leads out of it.", { passages: l.map((n) => clipped(n)).join(" → ") }), clipped = (n) => (n.length > 60 ? n.slice(0, 60) + "…" : n);
+  // why story can't be published as it is: it goes round for ever somewhere, or never gets to an ending
+  const stops = (story) => [...(story.src.rounds || []).map(looped), ...(story.src.ending === false ? [$t("No ending can be reached from the start. End the story with a line like {line}.", { line: "[ending The end]" })] : [])];
   // text is a Twee file's, or null; story, one opened from it, or null
   function faults(text, story) {
     const keys = KEYS(), decide = DECIDE(), out = [], add = (s) => { if (!out.includes(s)) out.push(s); }, short = (l) => (l.length > 60 ? l.slice(0, 60) + "…" : l);
@@ -21865,6 +21910,7 @@ const CHATS = (() => {
       if (!opens && said > 1) out.push($t("No line opens a chat. If this is to be a chat story, start it with a line like [chat Alice] or [group Neighbours: Alice, Bob]."));
       if (out.length && foreign && format && !ours) out.push($t("The story was written for the story format {format}. In Twine, pick {ours}.", { format: format.slice(0, 60), ours: FORMAT }));
     }
+    if (story) for (const l of story.src.rounds || []) out.push(looped(l));
     if (story) for (const raw of story.src.lines) {
       const me = /^\s*(Me|you|YOU):/.exec(raw);
       if (me && !story.speaks(me[1])) { add($t("{line}  is shown as text. What the reader says starts with “You:”, as in  You: Found it.  It is one button, tapped to go on.", { line: short(raw.trim()) })); continue; }
@@ -21883,7 +21929,7 @@ const CHATS = (() => {
     if (story) for (const [l, chat] of story.strays()) add(chat ? $t("{line}  is in the private chat with {name}, where nobody joins or leaves, so it is left out: that is for groups.", { line: short("[" + l + "]"), name: chat }) : $t("{line}  is before any chat is open, where nobody joins or leaves, so it is left out: that is for groups.", { line: short("[" + l + "]") }));
     return out;
   }
-  return { stories, sniff, faults, Story, twee, ink, readLine, styled, bare, span, chatCode, cutLang, langCode, MAX_SKIP };
+  return { stories, sniff, faults, stops, walk, Story, twee, ink, readLine, styled, bare, span, chatCode, cutLang, langCode, MAX_SKIP };
 })();
 /* ---------- chat stories: the look, as a chat app ----------
    CHATLOOK draws any chats it is given (a chat story's, or a chat game's that has no screens of its own),

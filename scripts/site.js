@@ -49,7 +49,7 @@ function reader(player) {
 window.dropped = filesFromDataTransfer;
 window.readStory = async (list, choose, $t) => { // ($t: the page's own, so that this speaks its language, and what the player itself says of a story too)
   window.$t = $t;
-  const slips = [], bullet = "\\n\\n• ";
+  const slips = [], stops = new Set(), bullet = "\\n\\n• ";
   toast = (s) => { slips.push(s); };
   ask = async (text, buttons) => { if (buttons.length > 1) return choose($t("Which story?"), buttons); slips.push(...text.split(bullet).slice(1)); return buttons[0].value; };
   const kept = await chatGather(list, () => {});
@@ -60,7 +60,7 @@ window.readStory = async (list, choose, $t) => { // ($t: the page's own, so that
   for (const v of s.langs) {
     let S; try { S = v.make(); } catch (e) { throw new Error(v.name + ": " + (e.message || e)); }
     if (!S.chats.length && !S.cast.length) throw new Error($t("{file}: nobody can speak in this story: it needs a [chat Alice] line.", { file: v.name }));
-    title = title || S.title || s.title; told.push({ file: v.name, title: S.title || s.title });
+    for (const l of CHATS.stops(S)) stops.add(l); title = title || S.title || s.title; told.push({ file: v.name, title: S.title || s.title });
     const own = text.find((t) => t.name === v.name).text, says = (twee, ink) => ((new RegExp("^:: *" + twee + "\\\\b[^\\\\n]*\\\\n+(?!::)([^\\\\n]+)", "m").exec(own) || new RegExp("^[ \\\\t]*# *" + ink + " *: *(.+)", "mi").exec(own) || [])[1] || "").trim();
     author = author || says("StoryAuthor", "author"); about = about || says("StorySubtitle", "about");
     for (const n of [...S.tracks, ...S.faces, ...[...own.matchAll(/\\[(?:picture|voice|video|sound)\\s+([^\\[\\]:]+)/g)].map((m) => m[1].trim())]) if (/\\.[a-z][a-z0-9]{1,4}$/i.test(n) && !any.includes(extOf(n)) && !n.includes("$")) odd.add($t("{file} can't be played: pictures are PNG or JPEG, sounds MP3 and videos MP4.", { file: n }));
@@ -71,7 +71,7 @@ window.readStory = async (list, choose, $t) => { // ($t: the page's own, so that
   let icon = files.find((f) => f.name.toLowerCase() === "media/icon.png"); const mark = (n) => /(^|\\/)icon\\.png$/i.test(n) && !/(^|\\/)(\\.|__MACOSX\\/)/.test(n);
   icon = icon ? icon.blob : (list.find((f) => mark(f.path || f.file.name)) || {}).file;
   if (!icon) for (const f of list) if (extOf(f.path || f.file.name) === "zip") { const e = (await listZip(f.file)).find((x) => mark(x.name)); if (e) { icon = await extractZip(e); break; } }
-  return { title, author, about, files, told, skin: chatSkinLock(s.langs), languages: s.langs.length, slips: [...slips, ...odd], missing: [...missing], icon: icon || null };
+  return { title, author, about, files, told, skin: chatSkinLock(s.langs), languages: s.langs.length, slips: [...slips, ...odd], stops: [...stops], missing: [...missing], icon: icon || null };
 };
 })();
 </script>`);
@@ -105,6 +105,9 @@ const ran = csRun; csRun = () => { ran(); tell(); };
 window.looks = LOOKS;
 // the skin that a story locks, "" when the reader can choose. files: [{name, text}]
 window.lockedLook = (files) => { try { const l = CHATS.stories(files).stories.map((s) => chatSkinLock(s.langs)); return l.every((x) => x === l[0]) ? l[0] || "" : ""; } catch (e) { return ""; } };
+// the story's infinite loops and whether it can get to an ending; null for a text that isn't a story. hushStory: nothing of it plays on
+window.walkStory = (text) => { try { return CHATS.walk(text); } catch (e) { return null; } };
+window.hushStory = () => { clearTimeout(G.timer); chatStop(); stopFade(false); setMusic(null, null, {}); };
 window.playStory = async (list, how) => {
   hold = how.hold; if (how.again) { if (how.of !== whose) last = null; whose = how.of; again(); chatStop(); mem.clear(); }
   const was = CS.on, flat = !CHATS.sniff(list[0].name, await list[0].blob.text()); plain = flat && !how.again && !CS.on && E && E.twee ? E.getPlayerData() : null; clearTimeout(G.timer); if (!flat) E = null;

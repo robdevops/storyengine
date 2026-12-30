@@ -15,6 +15,15 @@ On the map, the icons on a passage show what is in it: pictures, videos, voice m
 locations, sounds, music, waits and checkpoints, with the variables it sets (`[$]`) or
 uses (a fork) and who speaks. Rest the pointer on one to read what it is.
 
+Click a line to see which two passages it joins, named at the bottom left; click a name
+to see that passage. A double click on the line opens both. The play button in the top
+bar plays the story from its start.
+
+A red label on a passage is a warning. *Infinite loop* marks passages that lead to each
+other round and round, with no choice, question, ending or `[if]` to get out by. The
+live preview and *Publish* wait until that is mended. *Publish* also needs an ending
+that can be reached from the start.
+
 Open passages can be minimised into a bar below the map. The button at its right end,
 *Minimise all*, puts every open passage and the live preview there; click it again to
 bring them back. With many passages in it, the bar shows only their colours: rest the

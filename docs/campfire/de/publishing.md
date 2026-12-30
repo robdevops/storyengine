@@ -26,6 +26,9 @@ einen Link zum Verschicken, benannt nach dem Titel der Geschichte:
 `campfires.ink/stories/the-gate`. Heißt schon eine andere Geschichte so, kommen ein paar
 Buchstaben dazu.
 
+Solange eine Geschichte eine Endlosschleife hat oder vom Start aus kein Ende erreichbar
+ist, wird sie nicht angenommen: Die Seite nennt die betroffenen Abschnitte.
+
 Wer den Link öffnet, kann die Geschichte gleich dort spielen oder sie als `.zip` für die
 App campfire engine auf Android oder einen Chatbot herunterladen. Hast du
 [eine Android-App](#make-it-an-android-app) daraus gemacht und auch veröffentlicht, gibt es

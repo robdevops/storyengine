@@ -18,6 +18,15 @@ Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, daz
 Variablen, die er setzt (`[$]`) oder nutzt (eine Gabelung), und wer spricht. Halt den
 Mauszeiger auf eines, um zu lesen, was es ist.
 
+Klicke auf eine Linie, und unten links steht, welche beiden Abschnitte sie verbindet;
+ein Klick auf einen Namen zeigt den Abschnitt. Ein Doppelklick auf die Linie öffnet
+beide. Der Abspielknopf in der oberen Leiste spielt die Geschichte von Anfang an.
+
+Ein rotes Schild an einem Abschnitt ist eine Warnung. *Endlosschleife* steht an
+Abschnitten, die immer wieder zueinander führen, ohne dass eine Auswahl, eine Frage, ein
+Ende oder ein `[if]` hinausführt. Vorschau und *Veröffentlichen* warten, bis das behoben
+ist. *Veröffentlichen* braucht außerdem ein Ende, das vom Start aus erreichbar ist.
+
 Offene Abschnitte lassen sich in eine Leiste unter der Karte legen. Die Taste an ihrem
 rechten Ende, *Alle minimieren*, legt alle und die Live-Vorschau dorthin; ein zweiter
 Klick holt sie zurück. Bei vielen Abschnitten zeigt die Leiste nur ihre Farben: Halt den

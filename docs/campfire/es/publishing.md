@@ -25,6 +25,9 @@ completado. Elige un género, revisa el idioma y publica. El enlace para compart
 con el título de la historia: `campfires.ink/stories/the-gate`. Si otra historia ya
 tiene ese nombre, se agregan unas letras.
 
+Una historia con un bucle infinito, o sin un final al que se llegue desde el inicio, no
+se acepta: la página indica los pasajes que hay que corregir.
+
 Quien abra el enlace puede leer la historia ahí mismo, o descargarla como `.zip` para la app
 campfire engine de Android o un bot de chat. Si creaste [una app de
 Android](#make-it-an-android-app) de ella y también la publicaste, puede obtener la app ahí.

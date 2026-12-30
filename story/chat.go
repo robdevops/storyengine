@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/crc32"
 	"math/rand/v2"
@@ -669,8 +670,16 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 				Reply: said})
 		}
 	}
+	defer func() {
+		if f, ok := st.script.(interface{ Fresh() }); ok && (t.Next != EngineGo || t.Delay > 0) { // (not at a checkpoint, which nobody waits at)
+			f.Fresh()
+		}
+	}()
 	for range chatBudget {
 		line, ok, err := st.script.Next()
+		if errors.Is(err, errRound) {
+			break
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -1110,7 +1119,7 @@ func (e *ChatEngine) Run(rng *rand.Rand, limit int, _ Vars) (r RunResult) {
 		target, vars = EngineGo, Answered(t)
 		switch {
 		case t.End && t.Place == EngineRanOut:
-			r.Err = malformed("no end of lines", "a chat story read %d lines with no wait or question", chatBudget)
+			r.Err = malformed("no end of lines", "a chat story goes round in circles, or reads %d lines with no wait or question", chatBudget)
 			return r
 		case t.End:
 			r.End = t.Place

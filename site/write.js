@@ -53,16 +53,33 @@ function back(from, to) { if (!from.length) return; const j = JSON.parse(from.po
 // an ending is always black, and has its own colour back when it stops being one
 const BLACK = "#000000", ends = (p) => /\[ending/.test(live(p.text)), tint = (p) => (ends(p) ? BLACK : p.colour);
 const dark = (h) => { const n = parseInt(h.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 145; };
+// the infinite loops, passages that lead on to each other by themselves, round and round, and whether an ending can be got to from the
+// start: by the player's own rule (walk in web/player.html), once it is there. Only what is written counts, not where the cards are
+let walker = null, strolled = null;
+function paths() {
+  if (!walker || !by(start)) return { rounds: [], ending: true };
+  return once("paths", () => { const text = twee.write({ title: "", data: { ...D.data, start: "" }, rest: D.rest, start: by(start).title, passages: P.map((p) => ({ title: p.title, tags: p.tags, meta: null, text: p.text })) }); if (strolled?.text !== text) strolled = { text, ...(walker(text) || { rounds: [], ending: true }) }; return strolled; });
+}
+const loops = () => paths().rounds.map((r) => r.map(named).filter(Boolean));
+const looped = (l) => $t("Infinite loop: {passages}. No choice, question, ending or [if …] leads out of it.", { passages: [...l, l[0]].map((p) => p.title).join(" → ") });
+// why the story can't be published yet, each with the passages to look at
+function halts() {
+  const out = loops().map((l) => [looped(l), l]); if (!by(start)) out.push([$t("The story has no start. Click a passage, then “Start the story here”."), []]);
+  else if (!paths().ending) out.push([$t("No ending can be reached from the start. End the story with a line like {line}.", { line: "[ending The end]" }), [by(start)]]);
+  return out;
+}
 function faults() {
+  const round = new Set(loops().flat());
   const led = new Set([start]), out = new Map(); for (const p of P) for (const l of links(p.text)) { const t = named(l.to); if (t && t !== p) led.add(t.id); }
-  for (const p of P) { const l = links(p.text), f = []; if (Object.keys(slips(p)).length) f.push($t("A slip in the text")); if (!led.has(p.id)) f.push($t("Nothing leads here")); if (l.some((x) => !named(x.to))) f.push($t("Missing passage")); if (!l.length && !ends(p)) f.push($t("Dead end")); if ((live(p.text).match(/\[if /g) || []).length !== (live(p.text).match(/\[end if\]/g) || []).length) f.push($t("[if] has no [end if]")); if (f.length) out.set(p.id, f); }
+  for (const p of P) { const l = links(p.text), f = []; if (round.has(p)) f.push($t("Infinite loop")); if (Object.keys(slips(p)).length) f.push($t("A slip in the text")); if (!led.has(p.id)) f.push($t("Nothing leads here")); if (l.some((x) => !named(x.to))) f.push($t("Missing passage")); if (!l.length && !ends(p)) f.push($t("Dead end")); if ((live(p.text).match(/\[if /g) || []).length !== (live(p.text).match(/\[end if\]/g) || []).length) f.push($t("[if] has no [end if]")); if (f.length) out.set(p.id, f); }
   return out;
 }
 const box = (p) => { const [w, h] = SIZE[p.size]; return { x: p.x, y: p.y, w, h, cx: p.x + w / 2, cy: p.y + h / 2 }; };
 function line(a, b) {
+  const off = twos.has(b.id + " " + a.id) ? 11 : 0; // (two that lead to each other have a line each way, side by side)
   a = box(a); b = box(b); const dx = b.cx - a.cx, dy = b.cy - a.cy;
-  if (Math.abs(dy) > Math.min(a.h, b.h) * .8) { const s = Math.sign(dy), x1 = a.cx + Math.max(-a.w * .3, Math.min(a.w * .3, dx * .3)), y1 = dy > 0 ? a.y + a.h : a.y, x2 = b.cx - Math.max(-b.w * .3, Math.min(b.w * .3, dx * .3)), y2 = dy > 0 ? b.y - 4 : b.y + b.h + 4, k = Math.max(30, Math.abs(y2 - y1) * .5) * s; return `M${x1} ${y1}C${x1} ${y1 + k} ${x2} ${y2 - k} ${x2} ${y2}`; }
-  const s = Math.sign(dx) || 1, x1 = dx > 0 ? a.x + a.w : a.x, x2 = dx > 0 ? b.x - 4 : b.x + b.w + 4, k = Math.max(30, Math.abs(x2 - x1) * .5) * s; return `M${x1} ${a.cy}C${x1 + k} ${a.cy} ${x2 - k} ${b.cy} ${x2} ${b.cy}`;
+  if (Math.abs(dy) > Math.min(a.h, b.h) * .8) { const s = Math.sign(dy), x1 = a.cx + Math.max(-a.w * .3, Math.min(a.w * .3, dx * .3)) + off * s, y1 = dy > 0 ? a.y + a.h : a.y, x2 = b.cx - Math.max(-b.w * .3, Math.min(b.w * .3, dx * .3)) + off * s, y2 = dy > 0 ? b.y - 4 : b.y + b.h + 4, k = Math.max(30, Math.abs(y2 - y1) * .5) * s; return `M${x1} ${y1}C${x1} ${y1 + k} ${x2} ${y2 - k} ${x2} ${y2}`; }
+  const s = Math.sign(dx) || 1, x1 = dx > 0 ? a.x + a.w : a.x, x2 = dx > 0 ? b.x - 4 : b.x + b.w + 4, k = Math.max(30, Math.abs(x2 - x1) * .5) * s; const y1 = a.cy + off * s, y2 = b.cy + off * s; return `M${x1} ${y1}C${x1 + k} ${y1} ${x2 - k} ${y2} ${x2} ${y2}`;
 }
 // one passage can be joined to another picked next; two only while neither leads to the other
 const leads = (a, b) => links(a.text).some((l) => named(l.to) === b), canJoin = () => { const [a, b] = [...sel].map(by); return sel.size === 1 || (sel.size === 2 && !leads(a, b) && !leads(b, a)); };
@@ -71,7 +88,8 @@ const joins = () => P.flatMap((p) => [...new Set(links(p.text).map((l) => named(
 let found = null; const once = (k, f) => (found ? (found[k] ??= f()) : f());
 // a long story has only the passages and lines in and around view on the page, or every move of the map would be slow; far off they are plain blocks.
 // drawn: the part of the map the page has now; lines: the two passages of each line on it; pairs: those of all lines; card: a passage's HTML
-const MANY = 150, FAR = .3; let drawn = null, lines = [], pairs = [], card = null;
+// twos: each line's two passages by number; way: the line that is picked, of which the names are shown
+const MANY = 150, FAR = .3; let twos = new Set(), way = null, drawn = null, lines = [], pairs = [], card = null;
 function fill() {
   const M = $("map"), W = M.clientWidth / view.z, H = M.clientHeight / view.z, x = -view.x / view.z, y = -view.y / view.z, all = P.length <= MANY, far = !all && view.z < FAR; if (!card) return;
   if (drawn && (drawn.all ? all : !all && drawn.far === far && x >= drawn.x && y >= drawn.y && x + W <= drawn.x2 && y + H <= drawn.y2 && drawn.w < W * 4)) return;
@@ -79,13 +97,13 @@ function fill() {
   const at = !all && document.activeElement?.closest?.(".card")?.dataset.id; $("world").classList.toggle("far", far);
   $("cards").innerHTML = P.filter((p) => { const b = box(p); return seen(b.x, b.y, b.x + b.w, b.y + b.h); }).map(far ? block : card).join(""); if (at) $("cards").querySelector(`[data-id="${at}"]`)?.focus({ preventScroll: true });
   lines = pairs.filter(([p, q]) => { const a = box(p), b = box(q); return seen(Math.min(a.x, b.x) - 60, Math.min(a.y, b.y) - 60, Math.max(a.x + a.w, b.x + b.w) + 60, Math.max(a.y + a.h, b.y + b.h) + 60); });
-  $("lines").innerHTML = lines.map(([p, q]) => `<path d="${line(p, q)}" marker-end="url(#tip)" class="${sel.has(p.id) ? "hot" : ""}"/>`).join("");
+  const d1 = lines.map(([p, q]) => line(p, q)); $("lines").innerHTML = lines.map(([p, q], n) => `<path d="${d1[n]}" marker-end="url(#tip)" class="${sel.has(p.id) || (way && way[0] === p.id && way[1] === q.id) ? "hot" : ""}"/>`).join(""); $("linehits").innerHTML = d1.map((x) => `<path d="${x}"/>`).join("");
 }
 const block = (p) => { const { w, h } = box(p); return `<div class="card${sel.has(p.id) ? " sel" : ""}${run.at === p.id ? " now" : ""}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.title)}" title="${esc(p.title)}" style="left:${p.x}px;top:${p.y}px;width:${w}px;height:${h}px;--c:${tint(p)}"></div>`; };
 // passages that are dragged: only their own cards and lines move
 function moveCards(moved) {
-  const ids = new Set(moved.map((q) => q.id)), paths = $("lines").children; for (const c of $("cards").children) if (ids.has(+c.dataset.id)) { const q = by(+c.dataset.id); c.style.left = q.x + "px"; c.style.top = q.y + "px"; }
-  lines.forEach(([a, b], n) => { if (ids.has(a.id) || ids.has(b.id)) paths[n].setAttribute("d", line(a, b)); });
+  const ids = new Set(moved.map((q) => q.id)), paths = $("lines").children, hits = $("linehits").children; for (const c of $("cards").children) if (ids.has(+c.dataset.id)) { const q = by(+c.dataset.id); c.style.left = q.x + "px"; c.style.top = q.y + "px"; }
+  lines.forEach(([a, b], n) => { if (ids.has(a.id) || ids.has(b.id)) { const d = line(a, b); paths[n].setAttribute("d", d); hits[n].setAttribute("d", d); } });
 }
 function draw() { found = {}; try { redraw(); } finally { found = null; } }
 function redraw() {
@@ -95,7 +113,7 @@ function redraw() {
     let rows = 1, used = 0; for (const [x, , own] of tags) { const wide = own || Math.min(w - 18, [...x].reduce((n, c) => n + (c > "\u2e80" ? 12 : 6.6), 0) + 17); if (used && used + wide > w - 18) { rows++; used = 0; } used += wide; } const n = Math.max(0, Math.floor((h - 50 - 22 * rows) / 17.5)); // (the words give way to the labels)
     const words = (prose ? plainly(t) : t.split("\n").filter((l) => /^\w[^:[]*: *[^[]/.test(l) || /^\[ending/.test(l)).map((l) => l.replace(/^(You:[^^]*)\^.*/, "$1").replace(/^[^:]*: */, "").replace(/^\[picture [^:\]]+:? */, "").replace(/\]$/, "")).map(bare).join("\n")) || $t("Empty. Double click to write.");
     return `<div class="card${sel.has(p.id) ? " sel" : ""}${run.at === p.id ? " now" : ""}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.title)}"${is ? ` aria-description="${isSay}"` : ""} style="left:${p.x}px;top:${p.y}px;width:${w}px;height:${h}px;--c:${tint(p)};--t:${dark(tint(p)) ? "#fff" : "#17203a"}"><h3>${is ? `<i title="${isSay}">${svg(is)}</i>` : ""}${p.id === start ? `<i class="start-mark" title="${esc($t("Start"))}">${svg("home")}</i>` : ""}${/\[ending/.test(t) ? `<i class="end-mark" title="${esc($t("Ending"))}">${svg("flag")}</i>` : ""}<span>${esc(p.title)}</span></h3>${n ? `<p style="--n:${n}${rows > 1 ? ";padding-bottom:0" : ""}"><span>${esc(words)}</span></p>` : ""}<footer>${tags.map((x) => x[1]).join("")}</footer></div>`; };
-  pairs = joins(); drawn = null; place(); const n = bad.size, words = P.reduce((s, p) => s + wordsIn(p), 0);
+  pairs = joins(); twos = new Set(pairs.map(([p, q]) => p.id + " " + q.id)); if (way && (sel.size || !twos.has(way.join(" ")))) way = null; drawn = null; place(); const n = bad.size, words = P.reduce((s, p) => s + wordsIn(p), 0);
   counted = { passages: $t("{n} passage|{n} passages", { n: P.length }), words: $t("{n} words|{n} words", { n: words }), check: n ? $t("{n} to check", { n }) : $t("Nothing to check") }; tell(); later(); $("bUndo").disabled = !past.length; $("bRedo").disabled = !next.length;
   const names = P.map((p) => `<option value="${esc(p.title)}">`).join(""); if (names !== listing) $("names").innerHTML = listing = names;
 }
@@ -103,7 +121,7 @@ let counted = null, listing = "", barred = ""; // what the story holds and where
 function tell() {
   const bad = readOnly || !!trouble, at = rec && stored ? cloud?.of(rec.id) : "", icon = bad ? "diskbad" : { ok: "clouddisk", wait: "cloudwait", ask: "cloudbad", bad: "cloudbad" }[at] || "disk", one = sel.size === 1 && by([...sel][0]);
   $("kept").classList.toggle("bad", bad); $("state").classList.toggle("bad", bad); face($("kept"), icon, kept()); counts();
-  const says = bad ? kept() : one ? one.title : ""; if (says !== $("at").textContent) { $("at").textContent = says; fitTray(); }
+  const ends2 = !bad && !one && way ? way.map(by) : [], says = bad ? kept() : one ? one.title : ends2.map((p) => p.title).join(" → "); if (says !== $("at").textContent || !!ends2.length !== !!$("at").children.length) { $("at").textContent = says; if (ends2.length) $("at").innerHTML = ends2.map((p) => `<button type="button" data-go="${p.id}">${esc(p.title)}</button>`).join(" → "); fitTray(); }
 }
 function place() {
   fill(); there(); $("world").style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; $("map").style.backgroundPosition = `${view.x}px ${view.y}px`; $("map").style.backgroundSize = `${26 * view.z}px ${26 * view.z}px`; $("map").style.setProperty("--one", 1 / view.z + "px"); $("map").style.setProperty("--dots", Math.round(Math.max(0, Math.min(1, (view.z - .2) / .5)) * 100) + "%"); /* (far off, the dots would run together into a darker ground) */
@@ -456,7 +474,7 @@ function remove(ids) { if (ids.length >= P.length) { toast($t("A story needs a p
    run: at, the passage it is in; from, the one it was started from, 0 for the story's start; who, the chat that is open;
    vars, what the story remembers there; forced, what the writer set by hand */
 const run = { at: 0, from: 0, who: "", lang: "", vars: {}, forced: {}, last: "", busy: false, again: false, night: false, loud: false };
-const player = new Promise((done) => { const f = $("frame"), look = () => { const w = f.contentWindow; if (w && w.playStory) { w.$t = $t; done(w); } }; f.addEventListener("load", look); look(); });
+const player = new Promise((done) => { const f = $("frame"), look = () => { const w = f.contentWindow; if (w && w.playStory) { w.$t = $t; walker = w.walkStory; done(w); } }; f.addEventListener("load", look); look(); });
 // the story's text as the preview plays it: started from a passage, in the chat that would be open there, and with what was set by hand
 function preview() {
   run.lang = tongue(); const tr = run.lang && rec.tr[run.lang], pool = tr && translate.poolOf(tr), said = tr ? translate.naming(tr) : (n) => n;
@@ -471,6 +489,7 @@ let due = 0;
 const replay = () => { clearTimeout(due); due = setTimeout(show, 400); };
 async function show(force) {
   if (run.busy) { replay(); return; } if (!P.length || document.body.classList.contains("fold") && !slim.matches && !force) return; if (run.from && !by(run.from)) run.from = 0;
+  const round = loops()[0]; if (round) { clearTimeout(due); run.last = ""; $("sorry").textContent = looped(round); $("sorry").hidden = false; (await player).hushStory(); return; } // (and nothing plays until it is mended)
   const text = preview(), again = run.again; if (text === run.last && !force && !again) return; run.last = text; run.again = false; run.busy = true;
   try { const w = await player; await w.playStory([{ name: "story_" + (run.lang || D.lang) + ".twee", blob: new Blob([text]) }, ...[...media].map(([n, blob]) => ({ name: "media/" + n, blob }))], { again, skip: $("skip").checked, hold: $("survive").checked, of: rec.id, night: run.night, loud: run.loud }); $("sorry").hidden = true; }
   catch (e) { $("sorry").textContent = String(e.message || e).replace(/^story_\w*\.twee: /, ""); $("sorry").hidden = false; } finally { run.busy = false; }
@@ -540,13 +559,17 @@ function varPanel() {
 }
 $("bVars").onclick = varPanel; $("side").addEventListener("click", (e) => { const b = e.target.closest("[data-to]"); if (b) { $("side").hidden = true; openIt(+b.dataset.to); } });
 /* the map */
-const TWICE = 400; let drag = null, tap = {}; const free = (e) => e.target.closest(".float,#warn,#tray");
-map.addEventListener("pointerdown", (e) => { if (free(e)) return; const c = e.button === 0 && e.target.closest(".card"), p = c && by(+c.dataset.id), idle = e.button !== 0 || !$("menu").hidden || !$("pop").hidden; $("pop").hidden = true; if (document.activeElement && document.activeElement.closest(".edit")) document.activeElement.blur();
-  if (e.pointerType !== "touch" && !p && !idle && !e.ctrlKey && !e.metaKey && tap.empty && e.timeStamp - tap.at < TWICE && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8) { tap = {}; const M = map.getBoundingClientRect(); going.to = null; zoom(e.shiftKey ? 2 / 3 : 1.5, e.clientX - M.left, e.clientY - M.top); return; } // (twice on the empty map)
-  if (e.pointerType === "touch") { finger(e, p); if (drag && !p && idle) drag.moved = true; return; } if (joining && p) { joined(p); return; }
+const TWICE = 400; let drag = null, tap = {}; const free = (e) => e.target.closest(".float,#warn,#tray,#state button"), lineAt = (e) => { const h = !joining && view.z >= .12 && e.button === 0 && e.target.closest("#linehits path"), l = h && lines[[...$("linehits").children].indexOf(h)]; return l ? l.map((p) => p.id) : null; };
+// twice on a line opens the passages at both its ends
+const both2 = (l) => { for (const n of l) openIt(n); };
+$("state").onclick = (e) => { const p = by(+e.target.closest("[data-go]")?.dataset.go); if (p) { [view.x, view.y] = centred(p); place(); } };
+map.addEventListener("pointerdown", (e) => { if (free(e)) return; const hit = lineAt(e) /* (before what follows draws the lines anew) */, c = e.button === 0 && e.target.closest(".card"), p = c && by(+c.dataset.id), idle = e.button !== 0 || !$("menu").hidden || !$("pop").hidden; $("pop").hidden = true; if (document.activeElement && document.activeElement.closest(".edit")) document.activeElement.blur();
+  const l = !p && !idle && hit; if (l && e.pointerType !== "touch" && tap.line === l.join(" ") && e.timeStamp - tap.at < 450) { tap = {}; both2(l); return; }
+  if (e.pointerType !== "touch" && !p && !l && !idle && !e.ctrlKey && !e.metaKey && tap.empty && e.timeStamp - tap.at < TWICE && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8) { tap = {}; const M = map.getBoundingClientRect(); going.to = null; zoom(e.shiftKey ? 2 / 3 : 1.5, e.clientX - M.left, e.clientY - M.top); return; } // (twice on the empty map)
+  if (e.pointerType === "touch") { finger(e, p, l); if (drag && !p && idle) drag.moved = true; return; } if (joining && p) { joined(p); return; }
   if (p) { if (e.ctrlKey || e.metaKey) { sel.has(p.id) ? sel.delete(p.id) : sel.add(p.id); } else if (!sel.has(p.id)) sel = new Set([p.id]); open = 0; }
-  const twice = p && tap.id === p.id && e.timeStamp - tap.at < 450; tap = { id: p ? p.id : 0, at: e.timeStamp, empty: !p && e.button === 0, x: e.clientX, y: e.clientY }; if (twice) { tap = {}; twiceOn(p, e); return; } // (the card is drawn anew at each click, so the browser sees no double one)
-  drag = { x: e.clientX, y: e.clientY, p, was: p ? [...sel].map((i) => ({ q: by(i), x: by(i).x, y: by(i).y })) : { ...view }, moved: !p && idle }; map.setPointerCapture(e.pointerId); draw(); }); // (a press that only closes a menu, or of another button, leaves the passages as they are)
+  const twice = p && tap.id === p.id && e.timeStamp - tap.at < 450; tap = { id: p ? p.id : 0, at: e.timeStamp, line: l && l.join(" "), empty: !p && !l && e.button === 0, x: e.clientX, y: e.clientY }; if (twice) { tap = {}; twiceOn(p, e); return; } // (the card is drawn anew at each click, so the browser sees no double one)
+  drag = { x: e.clientX, y: e.clientY, p, line: l, was: p ? [...sel].map((i) => ({ q: by(i), x: by(i).x, y: by(i).y })) : { ...view }, moved: !p && idle }; map.setPointerCapture(e.pointerId); draw(); }); // (a press that only closes a menu, or of another button, leaves the passages as they are)
 map.addEventListener("mousedown", (e) => { if (e.detail > 1 && !free(e)) e.preventDefault(); }); // (or a double click selects words nearby)
 // the click that a tap sends once the finger is off isn't for a window or button the tap has just brought there; after one that picks a passage, it is for nothing
 let lifted = { at: -1e4 }; addEventListener("pointerdown", () => { lifted = { at: -1e4 }; }, true);
@@ -554,15 +577,15 @@ for (const k of ["mousedown", "mouseup", "click", "dblclick"]) addEventListener(
 // touch: a finger moves the map, or the passages that are selected; two zoom it. Held on any passage, it then moves that one, with the
 // others selected if it is one of them; lifted without a move, it adds the passage to those selected or takes it out
 const fingers = new Map(); let pinch = null, holding = 0; const spread = () => { const [a, b] = [...fingers.values()], M = map.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2 - M.left, y: (a.y + b.y) / 2 - M.top }; };
-function finger(e, p) {
+function finger(e, p, l) {
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); map.setPointerCapture(e.pointerId); clearTimeout(holding); if (fingers.size > 1) { drag = null; pinch = fingers.size === 2 ? { ...spread(), least: least(), was: { ...view } } : null; draw(); return; }
-  const twice = p && !joining && tap.id === p.id && e.timeStamp - tap.at < 450; tap = joining ? {} : { id: p ? p.id : 0, at: e.timeStamp }; if (twice) { twiceOn(p, e); return; }
-  const on = p && !joining && sel.has(p.id) ? p : null, d = drag = { x: e.clientX, y: e.clientY, p: on, hit: p, was: on ? [...sel].map(by).filter(Boolean).map((q) => ({ q, x: q.x, y: q.y })) : { ...view }, moved: false };
+  const soon = !joining && e.timeStamp - tap.at < 450, twice = p && soon && tap.id === p.id; if (l && soon && tap.line === l.join(" ")) { tap = {}; drag = null; both2(l); return; } tap = joining ? {} : { id: p ? p.id : 0, at: e.timeStamp, line: l && l.join(" ") }; if (twice) { twiceOn(p, e); return; }
+  const on = p && !joining && sel.has(p.id) ? p : null, d = drag = { x: e.clientX, y: e.clientY, p: on, hit: p, line: l, was: on ? [...sel].map(by).filter(Boolean).map((q) => ({ q, x: q.x, y: q.y })) : { ...view }, moved: false };
   if (p && !joining) holding = setTimeout(() => { if (drag !== d || d.moved) return; d.held = true; d.p = p; tap = {}; d.had = sel.has(p.id); sel.add(p.id); open = 0; navigator.vibrate?.(12); draw(); }, 450);
 }
 map.addEventListener("pointermove", (e) => { if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && fingers.size === 2) { const n = spread(), z = Math.max(pinch.least, Math.min(2, pinch.was.z * n.d / pinch.d)), k = z / pinch.was.z; view = { z, x: n.x - (pinch.x - pinch.was.x) * k, y: n.y - (pinch.y - pinch.was.y) * k }; place(); return; } } if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < (drag.held ? 8 : 5)) return; if (!drag.moved && drag.held) { if (!drag.had) { sel = new Set([drag.p.id]); draw(); } drag.was = [...sel].map(by).filter(Boolean).map((q) => ({ q, x: q.x, y: q.y })); } if (!drag.moved && drag.p) step(); drag.moved = true; clearTimeout(holding);
   if (drag.p) { for (const { q, x, y } of drag.was) { q.x = x + dx / view.z; q.y = y + dy / view.z; } moveCards(drag.was.map((w) => w.q)); $("bar").hidden = true; } else { map.classList.add("pan"); view.x = drag.was.x + dx; view.y = drag.was.y + dy; place(); } });
-const drop = (e) => { clearTimeout(holding); if (fingers.delete(e.pointerId)) { pinch = null; const d = drag; lifted = { at: e.timeStamp }; if (d && e.type === "pointercancel") d.moved = true; if (d && d.hit) { drag = null; map.classList.remove("pan"); if (!d.moved && joining) { lifted.pick = true; joined(d.hit); return; } if (!d.moved && !d.held) { sel = new Set([d.hit.id]); open = 0; } if (d.held && !d.moved && d.had) sel.delete(d.hit.id); draw(); return; } } if (!drag) return; if (drag.p && !drag.moved && !joining && !e.ctrlKey && !e.metaKey && sel.size > 1) sel = new Set([drag.p.id]); if (!drag.p && !drag.moved && !joining && !$("side").hidden) { if ($("side").contains(document.activeElement)) document.activeElement.blur(); /* (what was typed there counts) */ $("side").hidden = true; } else if (!drag.p && !drag.moved && !joining) { sel.clear(); open = 0; } drag = null; map.classList.remove("pan"); draw(); }; map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop);
+const drop = (e) => { clearTimeout(holding); if (fingers.delete(e.pointerId)) { pinch = null; const d = drag; lifted = { at: e.timeStamp }; if (d && e.type === "pointercancel") d.moved = true; if (d && d.hit) { drag = null; map.classList.remove("pan"); if (!d.moved && joining) { lifted.pick = true; joined(d.hit); return; } if (!d.moved && !d.held) { sel = new Set([d.hit.id]); open = 0; } if (d.held && !d.moved && d.had) sel.delete(d.hit.id); draw(); return; } } if (!drag) return; if (drag.p && !drag.moved && !joining && !e.ctrlKey && !e.metaKey && sel.size > 1) sel = new Set([drag.p.id]); if (!drag.p && !drag.moved && !joining) way = drag.line || null; if (!drag.p && !drag.moved && !joining && !drag.line && !$("side").hidden) { if ($("side").contains(document.activeElement)) document.activeElement.blur(); /* (what was typed there counts) */ $("side").hidden = true; } else if (!drag.p && !drag.moved && !joining) { sel.clear(); open = 0; } drag = null; map.classList.remove("pan"); draw(); }; map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop);
 map.addEventListener("contextmenu", (e) => { if (!free(e)) e.preventDefault(); });
 map.addEventListener("wheel", (e) => { if (e.target.closest(".edit,#side,#join,#tray")) return; e.preventDefault(); const M = map.getBoundingClientRect(); if (e.ctrlKey || e.metaKey) zoom(Math.exp(-e.deltaY * .008), e.clientX - M.left, e.clientY - M.top); else { view.x -= e.deltaX; view.y -= e.deltaY; place(); } }, { passive: false });
 // The arrow keys go to the next passage that way, as the map lies, and the space bar to the one the first choice leads to. With Shift (or
@@ -655,6 +678,7 @@ function keys(e) {
   const near = cmd && { "+": "zIn", "=": "zIn", "-": "zOut", _: "zOut", 0: "zFit" }[e.code === "Digit0" ? 0 : k]; if (near) { e.preventDefault(); $(near).click(); return; }
   if (!go) return; e.preventDefault(); if (e.repeat && k !== "z" && k !== "y") return; $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", false); noTongues(); go();
 }
+player.then(() => { if (P.length) draw(); }); // (now the loops can be told)
 addEventListener("keydown", keys); { const f = () => $("frame").contentWindow.addEventListener("keydown", keys); $("frame").addEventListener("load", f); player.then(f); }
 $("menu").addEventListener("keydown", (e) => { const all = [...$("menu").querySelectorAll("button")], i = all.indexOf(document.activeElement), to = { ArrowDown: all[i + 1] || all[0], ArrowUp: all[i - 1] || all.at(-1) }[e.key]; if (to && !e.ctrlKey && !e.metaKey) { e.preventDefault(); to.focus(); } });
 // Tab goes from one open passage's text to the next, as they lie from the left, and with Shift the other way. From a button in one it goes on as usual
@@ -674,6 +698,8 @@ const noTongues = () => { $("tongues").hidden = true; $("bLang").setAttribute("a
 $("kept").onclick = () => tried(stories); slim.addEventListener("change", replay);
 const shutAll = () => { $("menu").hidden = true; noTongues(); $("side").hidden = true; $("pop").hidden = true; };
 const tab = (play) => { document.body.classList.toggle("play", play); $("tPlay").classList.toggle("on", play); $("tMap").classList.toggle("on", !play); if (!play) place(); }; $("tMap").onclick = () => tab(false); $("tPlay").onclick = () => { tab(true); replay(); };
+// plays the story from its start, in the preview, which comes back for it
+$("bPlay").onclick = () => { if (!by(start)) { toast($t("The story has no start. Click a passage, then “Start the story here”.")); return; } if (slim.matches) tab(true); else if (!playing()) paned(true); begin(); };
 $("fold").onclick = $("shut").onclick = () => paned(document.body.classList.contains("fold")); $("down").onclick = () => paned(false, true);
 
 /* the story: kept in this browser as it is written (shelf.js), exported, imported, opened.
@@ -701,7 +727,7 @@ function understood(text) {
 // and put on the map
 function lay(text) {
   const s = understood(text); D = { ...D, title: s.title, rest: s.rest, data: s.data }; P = s.passages; id = P.length; ({ start, folk, extra } = s);
-  for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = null; tucked = null; open = joining = 0; sel = new Set(); own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, last: "" });
+  for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = null; tucked = null; open = joining = 0; sel = new Set(); way = null; own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, last: "" });
   if (s.placed < P.length) tidy(); past = []; next = []; lastKind = ""; own_clear();
 }
 const own_clear = () => own.clear();
@@ -1118,10 +1144,13 @@ addEventListener("drop", (e) => { const l = [...(e.dataTransfer?.files || [])]; 
 
 /* on to the pages that publish it or make an app of it, which read it from the shelf and write the address and the keys back */
 async function handOver(to, sureOf) {
+  if (to === "publish" && halted()) return;
   const slip = worth(); if (slip && !sureOf) { const s = side(to === "app" ? $t("Make an Android app") : $t("Publish"), `<div class="stack">${slip}<button class="go" id="goOn" style="min-height:44px">${$t("Continue anyway")}</button></div>`); $("goOn").onclick = () => handOver(to, true); return s; }
   await tried(async () => { if (!stored) await touched(); await save(); if (readOnly) throw new Error($t("This story is open in another tab. Go on from there.")); if (trouble) throw new Error(trouble); location.href = `../${to}/#story=${rec.id}`; });
 }
-if ($("bPub")) $("bPub").onclick = async () => { if (await account.need()) await handOver("publish"); };
+// what keeps the story from being published is said instead, with the passages to mend
+function halted() { const l = halts(); if (l.length) side($t("Publish"), `<div class="stack"><p style="margin:0">${$t("The story can't be published yet:")}</p>${l.map(([why, at]) => `<div class="worth"><b>${esc(why)}</b>${at.map((p) => `<button type="button" data-to="${p.id}"><b>${esc(p.title)}</b></button>`).join("")}</div>`).join("")}</div>`); return l.length > 0; }
+if ($("bPub")) $("bPub").onclick = async () => { await player; if (!halted() && await account.need()) await handOver("publish"); };
 
 // a keyboard on the screen takes its room from the page, so that what is typed stays in sight (Safari lays it over the page)
 // a keyboard on the screen covers the page's end in some browsers, others make the page shorter: either way the page ends above it. With

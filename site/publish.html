@@ -188,7 +188,7 @@ const setStory = takeStory(() => { now.story = null; changed(); }, async (s) => 
   if (s && now.auto && s.title !== now.auto) { now.auto = ""; now.update = null; picture.own = false; typed.clear(); } // (another story than the one that went out here)
   if (s) { now.story = s.files; now.told = s.told; now.icon = s.icon; now.known = { title: s.title, about: s.about }; fillKnown(); await setIcon(); }
   appNote(); ready();
-});
+}, true);
 
 $("publish").addEventListener("click", async () => {
   const id = now.update ? now.update.id : "", { me } = account, said = { ...library.said($), author: me.name };
