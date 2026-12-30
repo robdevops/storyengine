@@ -40,6 +40,9 @@ func upright(text string) string {
 // the rules the bots read Markdown by.
 func spans(rs []rune, wrap func(mark, inner string) string) string {
 	var b strings.Builder
+	if len(rs) > 5000 { // (its time grows with the square of the length)
+		return string(rs)
+	}
 next:
 	for i := 0; i < len(rs); {
 		for _, mark := range []string{"**", "__", "~~", "*", "_"} {

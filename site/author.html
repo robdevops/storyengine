@@ -62,7 +62,7 @@ function head(a) {
   shown = a.at; who = a.at; history.replaceState(null, "", `${account.ROOT}by/${encodeURIComponent(a.at)}`);
   $("name").textContent = a.name; document.title = `${a.name}: campfires`; const list = (x) => (x ? [].concat(JSON.parse(x)) : []), web = (to) => { try { return to.startsWith("https://") && new URL(to); } catch (e) { return null; } };
   const out = (text, to) => { const l = linkTo(text, to); l.target = "_blank"; l.rel = "noopener noreferrer nofollow ugc me"; return l; };
-  $("links").replaceChildren(...list(a.links).filter((x) => web(x.to)).map((x) => out(x.label || web(x.to).host, x.to)));
+  $("links").replaceChildren(...list(a.links).filter((x) => web(x.to)).flatMap((x) => { const { host } = web(x.to), l = out(x.label || host, x.to); if (x.label && x.label !== host) l.append(" ", el("small", `(${host})`)); return [l]; }));
   const rows = list(a.support).map((x) => {
     const row = el("div"), to = web(x.to), text = el("span"); if (to) text.append(x.label ? `${x.label}: ` : "", el("b", to.host)); else text.append(x.label ? `${x.label}: ` : "", el("code", x.to));
     let go; if (to) { go = out($t("Donate"), x.to); go.className = "btn2"; } else { go = el("button", $t("Copy")); go.type = "button"; go.addEventListener("click", async () => { try { await navigator.clipboard.writeText(x.to); go.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(text.lastChild); } }); }

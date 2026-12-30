@@ -124,19 +124,32 @@ fällig waren, als die Seite geschlossen war.
   schon nach 10 Sekunden), und eine angehaltene Seite schickt keine Mitteilungen. Bei einer
   Chat-Geschichte sagt es eine kurze Meldung, wenn du zurück bist. Die App betrifft das
   nicht: Sie übergibt ihre Mitteilungen dem Handy im Voraus.
-- **Bei geschlossener Seite** zeigt der Browser keine: Wartezeiten laufen weiter, und die
-  Zeilen sind da, wenn du sie wieder öffnest. In einem Tab, der nicht zu sehen ist,
-  bremst der Browser die Zeitmessung, darum kann eine zu spät kommen. Aus einer Mitteilung
-  heraus antworten kannst du nicht.
-- **Chrome auf Android** zeigt Mitteilungen einer Seite nur über einen Service Worker,
-  [der vorerst abgeschaltet ist](../../../web/README.md#install-it): Der Schalter dafür
-  sagt es.
+- **Bei geschlossener Seite** kommen sie auf campfires.ink trotzdem, in Chrome auf
+  Android und in den meisten Browsern am Computer: Die Website weckt den Browser zur
+  richtigen Zeit und erfährt weder die Geschichte noch den Text. Eine Seite, die
+  woanders liegt, zeigt keine: Wartezeiten laufen weiter, und die Zeilen sind da, wenn
+  du sie wieder öffnest. In einem Tab, der nicht zu sehen ist, bremst der Browser die
+  Zeitmessung, darum kann eine zu spät kommen. Aus einer Mitteilung heraus antworten
+  kannst du nicht.
+- **Chrome auf Android** zeigt Mitteilungen einer Seite nur über einen Service Worker:
+  Auf deiner eigenen Website leg
+  [`sw.js`](../../../web/README.md#notifications-and-no-connection) neben den Player.
 
 ## Meine Bibliothek
 
+Der Startbildschirm hat vier Tabs:
+
+- *Du* zeigt jede Geschichte, die du geöffnet hast, die letzte zuerst.
+- *Top* zeigt die Geschichten auf campfires.ink, deren Enden am häufigsten erreicht
+  werden. Frühe Enden zählen nicht. Dafür teilt der Player der Bibliothek mit, welche
+  Geschichte es war und wie viele Entscheidungen getroffen wurden, sonst nichts.
+- *Neu* zeigt die neuesten. Ohne Verbindung sagen es beide und bieten *Erneut versuchen*
+  an; zieh die Liste herunter, um sie neu zu laden.
+- *Import* öffnet deine eigenen Dateien oder eine Geschichte über ihren Link.
+
 *Meine Bibliothek*, unter der Liste der Chats und im Menü eines Spiels, zeigt jede
 Geschichte, die du geöffnet hast, die letzte zuerst. Tipp eine an, um dort weiterzumachen,
-wo du aufgehört hast. Mit *Öffnen …* wählst du die Dateien einer anderen; auf den
+wo du aufgehört hast. Mit *Öffnen …* unter *Import* wählst du die Dateien einer anderen; auf den
 Bildschirm ziehen geht auch.
 
 - Die Dateien jeder Geschichte bleiben in diesem Browser oder in der App, bis du sie mit

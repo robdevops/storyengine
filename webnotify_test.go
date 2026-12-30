@@ -61,7 +61,7 @@ func webCode(t *testing.T, starts []string) string {
 
 // notifyParts are the player's shared notifications, and notifyStubs what
 // they use of the page.
-var notifyParts = []string{"const NT = ", "function notifyMode(", "const PWA = ", "const canNotify = ", "const notifyOn = ", "const chimeOn = ", "const chimes = ", "function setNotifyMode(", "const notifyFailed = ", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
+var notifyParts = []string{"const NT = ", "function notifyMode(", "const canNotify = ", "const notifyOn = ", "const chimeOn = ", "const chimes = ", "function setNotifyMode(", "const notifyFailed = ", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
 
 const notifyStubs = `
 const APP = null, ownPage = null, prefs = { sound: true }, CS = { on: false }, G = { gameId: "made up", app: null, title: null }, appNotifyRow = () => false, savePrefs = () => {}, notifyIcon = () => undefined, decodeEntities = (s) => s, oneLine = (s) => s, toast = () => {};

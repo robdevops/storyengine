@@ -21,7 +21,7 @@ const read = (f) => fs.readFileSync(path.join(HERE, f), "utf8");
 async function open(extra = {}) {
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: [{ type: "ESModule", path: path.join(HERE, "worker.js"), contents: read("worker.js") }, { type: "ESModule", path: path.join(HERE, "out/page.js"), contents: read("out/page.js").replace(/^export const (WORDS|OPENS) = .*$/gm, (x, k) => `export const ${k} = ${JSON.stringify((extra[k.toLowerCase()]) || {})};`) },
-      { type: "Data", path: path.join(HERE, "out/player.bin"), contents: fs.readFileSync(path.join(HERE, "out/player.bin")) }, { type: "Data", path: path.join(HERE, "out/open.bin"), contents: fs.readFileSync(path.join(HERE, "out/open.bin")) }], modulesRoot: HERE,
+      { type: "Data", path: path.join(HERE, "out/player.bin"), contents: fs.readFileSync(path.join(HERE, "out/player.bin")) }, { type: "Data", path: path.join(HERE, "out/open.bin"), contents: fs.readFileSync(path.join(HERE, "out/open.bin")) }, { type: "Data", path: path.join(HERE, "out/sw.bin"), contents: fs.readFileSync(path.join(HERE, "out/sw.bin")) }], modulesRoot: HERE,
     compatibilityDate: "2026-12-01", d1Databases: ["DB"], r2Buckets: ["FILES"],
     durableObjects: { BELLS: { className: "Bell", useSQLite: true } }, outboundService: extra.outside || (() => new Response(null, { status: 500 })),
     bindings: { SITE: "https://site.test", SALT: "0123456789abcdef0123456789abcdef", ADMIN_KEY: await library.fingerprint(owner), ...extra.vars },
@@ -35,7 +35,7 @@ async function open(extra = {}) {
   for (const [key, name] of [[alice, "Alice"], [bob, "Bob"]]) for (const q of ["INSERT INTO keys (name, key) VALUES (?, ?)", "INSERT INTO names (name, key, made) VALUES (LOWER(?), ?, 5)"]) await db.prepare(q).bind(name, await library.fingerprint(key)).run();
   return { mf, db, files, go, from: (n, at = `10.0.0.${n}`) => { ip = at; }, keys: async () => (await files.list()).objects.map((o) => o.key), row: (id) => db.prepare("SELECT * FROM stories WHERE id = ?").bind(id).first() };
 }
-const enc = new TextEncoder(), JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const enc = new TextEncoder(), JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xc0, 0, 11, 8, 1, 144, 1, 144, 1, 0x01, 17, 0]);
 const story = (o = {}) => ({ title: "The gate", author: "Alice", about: "Who left it open?", genre: "mystery", tags: ["Snow", " #ghosts, ", "snow", ""], langs: ["en"], files: [{ name: "gate_en.twee", data: enc.encode(":: Start\n[chat Alice]\nAlice: " + (o.words || "Hello.") + "\n") }], cover: JPEG, ...o.said });
 const where = ({ sha, ...r }) => r; // (what publishing says, without the version's mark)
 const says = (re) => (e) => { assert.match(e.message, re); return true; };
@@ -56,6 +56,7 @@ test("publish, read, update, delete", async (t) => {
   assert.equal((await L.go(`${AT}/${id}/story.zip`, { headers: { "if-none-match": zip.headers.get("etag") } })).status, 304);
   assert.equal((await L.go(`${AT}/${id}/story.zip`, { headers: { "sec-fetch-site": "none" } })).status, 302);
   assert.equal((await L.go(`${AT}/${id}`)).headers.get("location"), `${AT}/${id}/`);
+  const sw = await L.go(`${AT}/${id}/play/sw.js`), its = await sw.text(); assert.equal(sw.status, 200); assert.match(sw.headers.get("content-type"), /^text\/javascript/); assert.ok(its.includes('const PUSH = "/api/push";') && its.includes("notificationclick")); assert.equal((await L.go(`${AT}/nothing/play/sw.js`)).status, 404);
   assert.equal((await L.go(`${AT}/${id}/play`)).headers.get("location"), `${AT}/${id}/play/`); assert.equal((await L.go(`${AT}/${id}/play/story.zip`)).status, 200);
   assert.deepEqual(new Uint8Array(await (await L.go(`${AT}/${id}/cover`)).arrayBuffer()), JPEG);
   const again = await library.publish(AT, alice, { ...story({ words: "Hello again." }), id, cover: null }); assert.equal(again.id, id);
@@ -304,6 +305,29 @@ test("searching the list", async (t) => {
   await L.db.prepare("UPDATE hits SET n = 1000 WHERE what = 'search'").run(); assert.equal((await L.go(`${AT}/api/stories?q=another`)).status, 429); assert.equal((await L.go(`${AT}/api/stories`)).status, 200);
 });
 
+test("ranked by the endings readers get to", async (t) => {
+  const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose()); let from = 0;
+  const put = async (title, said = {}) => { L.from(++from); return (await library.publish(AT, alice, story({ said: { title, ...said } }))).id; };
+  const top = async (q = "") => { await L.mf.getCaches().then((c) => c.default.delete(`${AT}/api/stories?order=top`)); return (await L.go(`${AT}/api/stories?order=top${q}`)).json(); }, ids = async () => (await top()).stories.map((s) => s.id);
+  const end = async (n, id, picks, origin = "https://site.test") => { L.from(n); const r = await L.go(`${AT}/api/ending`, { method: "POST", body: JSON.stringify({ story: id, picks }), headers: { origin } }); assert.equal(r.headers.get("access-control-allow-origin"), origin === "https://localhost" ? origin : "https://site.test"); await r.text(); return r.status; }, ends = async (id) => (await L.row(id)).ends;
+  const gate = await put("The gate"), well = await put("The well"), mill = await put("The mill"), quiet = await put("The cellar", { unlisted: true });
+  assert.deepEqual(await ids(), [mill, well, gate]); // (none has any: the newest first)
+  for (const n of [1, 2, 3]) assert.equal(await end(n, gate, 10, n > 1 ? AT : "https://localhost"), 200); await end(1, well, 4); assert.deepEqual(await ids(), [gate, well, mill]); assert.equal((await top()).stories[0].ends, undefined);
+  // an early ending counts nothing, and those that turn out to be early don't either
+  for (const n of [4, 5, 6, 7]) await end(n, well, 2); assert.equal(await ends(well), 5); for (const n of [8, 9]) await end(n, well, 20); assert.equal(await ends(well), 2); assert.deepEqual(await ids(), [gate, well, mill]);
+  // an address counts once a day, with the longest way it went
+  await end(4, well, 18); await end(4, well, 18); await end(4, well, 3); assert.equal(await ends(well), 3); const rows = async () => (await L.db.prepare("SELECT picks, n FROM ends WHERE story = ? AND n > 0 ORDER BY picks").bind(well).all()).results.map((r) => [r.picks, r.n]); assert.deepEqual(await rows(), [[2, 3], [4, 1], [18, 1], [20, 2]]);
+  await Promise.all([1, 2, 3, 4].map(() => end(10, well, 1e9))); assert.equal((await rows()).pop().join(), "1000,1");
+  // only from the player, and for a story that is there; nothing else is taken
+  assert.equal(await end(1, gate, 5, "https://elsewhere.test"), 403); assert.equal(await end(1, "no-such-story", 5), 404); for (const bad of [0, -3, 1.5, "9", null]) assert.equal(await end(1, gate, bad), 400); assert.equal(await end(1, { a: 1 }, 5), 400);
+  assert.equal(await end(1, quiet, 5), 200); assert.ok(!(await ids()).includes(quiet)); await L.db.prepare("UPDATE hits SET n = 200 WHERE what = 'ending'").run(); assert.equal(await end(1, mill, 5), 429);
+  // no version is made of it; what is counted goes with the story
+  assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM versions").first()).n, 0); await admin({ do: "delete", id: gate }); const w = await L.mf.getWorker(); await w.scheduled({ cron: "17 16 * * *" }); assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM ends WHERE story = ? OR n = 0").bind(gate).first()).n, 0); assert.equal(await ends(gate), 0); assert.ok(await ends(well) > 0);
+  // page by page
+  await L.db.batch(Array.from({ length: 130 }, (_, n) => L.db.prepare("INSERT INTO stories (id, key, status, listed, title, genre, words, made, changed, signed, ends) VALUES (?1, 'k', 'live', 1, 'Many', 'drama', 'many', ?3, ?2, 1, ?4)").bind(`many-${n}`, 5 + n % 3, 900 + n, n % 4)));
+  const all = [], sizes = []; for (let after = ""; after !== undefined;) { L.from(50); const x = await top("&q=many&after=" + after); all.push(...x.stories.map((s) => s.id)); sizes.push(x.stories.length); after = x.after; } assert.deepEqual(sizes, [60, 60, 10]); assert.equal(new Set(all).size, 130);
+});
+
 test("stories listed without waiting for the owner", async (t) => {
   const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose());
   const list = async () => { await L.mf.getCaches().then((c) => c.default.delete(`${AT}/api/stories`)); return (await (await L.go(`${AT}/api/stories`)).json()).stories.map((s) => s.id); };
@@ -362,6 +386,21 @@ test("the daily cleaning", async (t) => {
   assert.equal((await L.row(id)).status, "deleted"); assert.equal((await L.row(id)).listed, -1); assert.notEqual((await library.publish(AT, alice, story())).id, id); assert.equal((await library.publish(AT, bob, story())).id, id);
 });
 
+test("takes only what a story is made of", async (t) => {
+  const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose()); let n = 0;
+  const send = async (zip) => { await L.db.prepare("DELETE FROM hits").run(); return library.publish(AT, alice, { ...story({ said: { title: "Gate " + ++n } }), files: undefined, zip }); }, text = { name: "gate_en.twee", data: enc.encode(":: Start\n[chat Alice]\nAlice: Hello.\n") }, f = (name, ...data) => ({ name, data: new Uint8Array(data) }), has = (...files) => apkbuild.pack([text, ...files]);
+  const good = has(f("skin.css", 97), f("gate_en.fix.de.json", 123), f("media/a b é.png", 0x89, 80, 78, 71, ...Array(70000).fill(7)), f("media/a.JPG", 0xff, 0xd8, 0xff, 0), f("media/faces/a.png", 0x89, 80, 78, 71), f("media/png.jpg", 0x89, 80, 78, 71), f("media/\u{1f469}\u200d\u{1f52c}.png", 0x89, 80, 78, 71), f("media/a.mp3", 73, 68, 51), f("media/a.mp4", 0, 0, 0, 9, 102, 116, 121, 112), f("media/a.woff2", 119, 79, 70, 50), f("media/a.ttf", 0, 1, 0, 0), f("icon.png", 0x89, 80, 78, 71)), { id } = await send(good);
+  assert.deepEqual(new Uint8Array(await (await L.go(`${AT}/${id}/story.zip`)).arrayBuffer()), good);
+  const png = [0x89, 80, 78, 71];
+  for (const [name, ...data] of [["READ ME.html", 60], ["media/a.svg", 60], ["a.js", 1], ["The gate.exe", 77, 90], ["../a.png", ...png], ["media/../a.png", ...png], ["/a.png", ...png], ["media/b/../a.png", ...png], ["b/a.png", ...png], ["media\\a.png", ...png], ["C:a.png", ...png], [".a.png", ...png], ["a\u202egnp.png", ...png], ["a\n.png", ...png], ["media/a.png", 60, 115, 118, 103], ["b.twee", 77, 90, 1], ["b.txt", 80, 0, 1], ["GATE_en.twee", 1]])
+    await assert.rejects(send(has(f(name, ...data))), /The library can't take this file/, name);
+  const cut = (g) => { const z = new Uint8Array(good); return g(z) || z; }, end = good.length - 22;
+  for (const [what, z] of [["no zip", enc.encode("This is no zip at all, only words.")], ["before", new Uint8Array([1, ...good])], ["after", new Uint8Array([...good, 1])], ["cut", good.slice(0, -1)], ["empty", apkbuild.pack([])], ["packed", cut((b) => { b[8] = 8; })], ["another name in the list", cut((b) => { b[good.lastIndexOf(80, end - 1) + 46 + 0] ^= 0; const at = new DataView(b.buffer).getUint32(end + 16, true); b[at + 46] = 104; })], ["another place", cut((b) => { const at = new DataView(b.buffer).getUint32(end + 16, true); b[at + 42] = 9; })], ["a count", cut((b) => { b[end + 8]--; })]])
+    await assert.rejects(send(z), /The library can't take this file|damaged/, what);
+  assert.deepEqual((await L.keys()).filter((k) => !k.startsWith(id + "/")), []); // (nothing refused stays)
+  const huge = new Uint8Array(JPEG); huge[13] = 62; for (const cover of [huge, new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 2])]) await assert.rejects(library.publish(AT, alice, { ...story(), cover }), /picture can't be used/);
+});
+
 test("pushes at the times asked for", async (t) => {
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]), rung = []; let status = 201;
   const outside = async (req) => { rung.push({ url: req.url, h: Object.fromEntries(req.headers), size: (await req.arrayBuffer()).byteLength }); return new Response(null, { status }); };
@@ -369,6 +408,7 @@ test("pushes at the times asked for", async (t) => {
   const to = "https://fcm.googleapis.com/fcm/send/abc", nap = (ms) => new Promise((d) => setTimeout(d, ms));
   const ask = async (o, origin = "https://site.test") => (await L.go(`${AT}/api/push`, { method: "POST", body: JSON.stringify(o), headers: { origin } })).status;
   const { key } = await (await L.go(`${AT}/api/push`)).json(); assert.equal(Buffer.from(key, "base64url").length, 65);
+  assert.equal(await ask({ to, wait: [] }, AT), 200); // (a published story's own page)
   assert.equal(await ask({ to, wait: [600, 100] }), 200); await nap(1500); assert.equal(rung.length, 2);
   const { url, h, size } = rung[0], [, jwt, k] = /^vapid t=([^,]+), k=(.+)$/.exec(h.authorization), [a, b, c] = jwt.split("."), claims = JSON.parse(Buffer.from(b, "base64url"));
   assert.equal(url, to); assert.equal(size, 0); assert.equal(k, key); assert.equal(h.ttl, "86400"); assert.equal(claims.aud, "https://fcm.googleapis.com"); assert.equal(claims.sub, "https://site.test"); assert.ok(claims.exp > Date.now() / 1000 && claims.exp < Date.now() / 1000 + 86400);
@@ -437,7 +477,7 @@ test("a story with its Android app", async (t) => {
 test("for the campfire engine app", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const { id } = await library.publish(AT, alice, story()), from = { headers: { origin: "https://localhost", "sec-fetch-site": "cross-site" } };
-  const said = await L.go(`${AT}/${id}/story.json`, from); assert.deepEqual(await said.json(), { id, title: "The gate", author: "Alice", adult: false }); assert.equal(said.headers.get("access-control-allow-origin"), "https://localhost");
+  const said = await L.go(`${AT}/${id}/story.json`, from); assert.deepEqual(await said.json(), { id, title: "The gate", author: "Alice", adult: false, changed: (await L.row(id)).changed }); assert.equal(said.headers.get("access-control-allow-origin"), "https://localhost");
   const zip = await L.go(`${AT}/${id}/story.zip`, from); assert.equal(zip.status, 200); assert.equal(zip.headers.get("access-control-allow-origin"), "https://localhost"); await zip.arrayBuffer();
   const ours = await L.go(`${AT}/${id}/story.zip`, { headers: { origin: "https://site.test", "sec-fetch-site": "same-site" } }); assert.equal(ours.status, 200); assert.equal(ours.headers.get("access-control-allow-origin"), "https://site.test"); assert.equal(ours.headers.get("cross-origin-resource-policy"), "cross-origin"); await ours.arrayBuffer(); // (the editor)
   const other = await L.go(`${AT}/${id}/story.zip`, { headers: { origin: "https://elsewhere.test", "sec-fetch-site": "cross-site" } }); assert.equal(other.status, 302); assert.equal(other.headers.get("access-control-allow-origin"), null);

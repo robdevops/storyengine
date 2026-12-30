@@ -18,9 +18,9 @@ const rows = () => [...document.querySelectorAll("#libList li")].map((li) => (li
 const keys = () => dbRun("files", "readonly", (st) => st.getAllKeys());
 const go = async (n) => { document.querySelectorAll("#libList .go")[n].click(); await until(() => !loading); };
 const lamp = ":: StoryTitle\nLamp\n\n:: Start\n[chat Alice]\nAlice: Is it dark?\n* [[Yes->Dark]]\n* [[No->Light]]\n\n:: Dark\nAlice: Then wait there.\n[wait 1d]\nAlice: Morning.\n\n:: Light\nAlice: Good.\n", pond = ":: StoryTitle\nPond\n\n:: Start\n[chat Bob]\nBob: The ducks left.\n";
-await boot(); out.push("empty: " + $("#lib").hidden + " " + $("#welcome").hidden);
+await boot(); out.push("empty: " + $("#lib").hidden + " " + $("#welcome").hidden + " " + LT.at);
 await handleInput([file("lamp.twee", lamp)]); await sleep(9000); csAnswer(0); await sleep(9000); const place = said().join();
-showStart(); out.push(rows() + " | " + $("#libName").textContent + " | " + $("#libOpen").textContent + " | " + $("#welcome").hidden);
+showStart(); out.push(rows() + " | " + $("#tab-you").textContent + " | " + $("#libOpen").textContent + " | " + $("#welcome").hidden);
 await handleInput([file("pond.twee", pond)]); await sleep(9000); showStart(); out.push(rows());
 await go(1); out.push(CS.S.title + " " + (said().join() === place) + " " + $("#start").hidden + " " + (await kvGet("now") === G.gameId));
 showStart(); out.push(rows()); const id = G.gameId;
@@ -42,8 +42,8 @@ return out;`
 	var got []string
 	webPage(t, "", script, &got)
 	want := []string{
-		"empty: true false",
-		"on Lamp | My library | Open… | true",
+		"empty: true false import",
+		"on Lamp | You | Open… | true",
 		"on Pond, - Lamp",
 		"Lamp true true true",
 		"on Lamp, - Pond",

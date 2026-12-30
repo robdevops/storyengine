@@ -10,6 +10,7 @@
 -- One whose "keys" were made before they had "name": ALTER TABLE keys ADD COLUMN name TEXT NOT NULL DEFAULT '';
 -- One whose "keys" were made before they had "links": ALTER TABLE keys ADD COLUMN links TEXT; ALTER TABLE keys ADD COLUMN support TEXT; and each key needs its name in "names" (library/README.md).
 -- One whose "keys" were made before they had "alone": ALTER TABLE keys ADD COLUMN alone INTEGER NOT NULL DEFAULT 0;
+-- One made before there was "ends": ALTER TABLE stories ADD COLUMN ends INTEGER NOT NULL DEFAULT 0; then the table and the index of that name.
 -- One made before there was "versions": first that table, then the new worker.js, then the trigger, as an older worker.js deletes the files it would name.
 CREATE TABLE IF NOT EXISTS stories (
   id TEXT PRIMARY KEY,
@@ -26,10 +27,14 @@ CREATE TABLE IF NOT EXISTS stories (
   unlisted INTEGER NOT NULL DEFAULT 0, -- its author wants it found by its link alone: never in the index, approved or not
   support TEXT,                      -- JSON: where its author takes donations, a list of {label, to}, or the only one, "to" an https link or a wallet's address
   adult INTEGER NOT NULL DEFAULT 0,  -- the owner marked it as adult: its genre stays that, whatever an update says
-  words TEXT NOT NULL DEFAULT ''     -- the title and the tags as they are searched: small letters, no accents
+  words TEXT NOT NULL DEFAULT '',    -- the title and the tags as they are searched: small letters, no accents
+  ends INTEGER NOT NULL DEFAULT 0    -- how often readers got to an ending that isn't an early one: what Top goes by (ending, in worker.js)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS stories_once ON stories (key, made);
 CREATE INDEX IF NOT EXISTS stories_index ON stories (listed, status, changed);
+CREATE INDEX IF NOT EXISTS stories_top ON stories (ends, changed, id);
+-- counters of the endings that readers of a story got to, by how many choices they had made
+CREATE TABLE IF NOT EXISTS ends (story TEXT NOT NULL, picks INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (story, picks)) WITHOUT ROWID;
 -- How a story was before, for its author to go back to (sift, in worker.js, says which are kept). file: in the bucket like that of a story,
 -- and one file can be in several of these, as new words alone make one too. since, until: when it was what readers saw
 CREATE TABLE IF NOT EXISTS versions (
@@ -72,5 +77,5 @@ CREATE INDEX IF NOT EXISTS testers_key ON testers (key);
 -- the notes that came by them. id: made by the player. body: JSON, the note and the message it is on. done: when the author was done with it; a month later it goes
 CREATE TABLE IF NOT EXISTS jots (tester TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, made INTEGER NOT NULL, changed INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (tester, id));
 CREATE TABLE IF NOT EXISTS reports (id TEXT NOT NULL, who TEXT NOT NULL, reason TEXT NOT NULL, words TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, who));
--- how often an address did something today (who: a salted hash that changes every day)
+-- how often an address did something today; "end ID": the most choices it made on the way to an ending of that story (who: a salted hash that changes every day)
 CREATE TABLE IF NOT EXISTS hits (day INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who, what));

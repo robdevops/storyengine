@@ -288,15 +288,15 @@ tracks (in an `.apk` they are in `res/raw/`):
   in the apps that read Twee, so a line opening with `//italic//` markup
   is dropped too.
 
-- Notifications only while the page is open: a closed page shows none (waits
+- Notifications only while the page is open, but at campfires.ink, where they
+  come with it closed too: elsewhere a closed page shows none (waits
   keep counting, and the lines are there when it is reopened), so a scene-engine
   game's reminders after an ending, days apart in the app, come only while the
   page stays open in the background. A hidden tab's timers are slowed by the
   browser (Chrome runs them at most once a minute after a while), so a
   notification can come late. There are no buttons to answer from a
   notification. Chrome on Android shows a page's notifications only through a
-  service worker, so there it has none while that is switched off ([Install
-  it](../../../web/README.md#install-it)), and its switch for them says so.
+  [service worker](../../../web/README.md#notifications-and-no-connection).
 - Avatars need image files whose names match the style's `avatar` value;
   Android packages often keep them in compiled resources, which are not
   read.

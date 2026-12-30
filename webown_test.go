@@ -41,6 +41,7 @@ func ownPlayer(t *testing.T) []byte {
 func TestStoryOnlyLeavesNoReader(t *testing.T) {
 	page := string(ownPlayer(t))
 	page = regexp.MustCompile(`"d09G[A-Za-z0-9+/=]+"`).ReplaceAllString(page, `""`) // (the fonts)
+	page = strings.Replace(page, "/nightly-android/campfire-engine.apk", "", 1)     // (where the Android app is)
 	for _, re := range []string{
 		`(?i)\bapks?\b`, `(?i)\bipa\b`, `\.obb\b`, `(?i)android package`, `iPhone`, `Unity`, `MonoGame`, `engine\.js`, `AndroidManifest`, `Info\.plist`,
 		`classes\\?d?\*?\\?\.dex`, `(?i)il2cpp`, `libassemblies`, `global-metadata`, `resources\.arsc`, `waypoints_XX`, `(?i)game's package`, `runClassicScript`, `unLZ4`, `dvmRun`, `parseNge`, `STORY-ONLY`, `\bGAMES\b`,
@@ -364,7 +365,7 @@ func TestStoryOnlyLibrary(t *testing.T) {
 func TestStoryOnlyListed(t *testing.T) {
 	const wait = `const wait = async (f) => { for (let n = 0; n < 200; n++) { const x = f(); if (x) return x; await new Promise((r) => setTimeout(r, 50)); } throw new Error("waited: " + f); };`
 	story := zipOf(t, map[string]string{"gate_en.twee": ":: StoryTitle\nThe gate\n\n:: Start\n[chat Alice]\nAlice: Shut it?\n[[Yes|Shut]]\n\n:: Shut\nAlice: Thanks.\n[ending Shut: Done.]\n"})
-	page, site := string(ownPlayer(t)), ""
+	page, site, worker := string(ownPlayer(t)), "", false
 	library := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/the-gate/play/":
@@ -373,6 +374,9 @@ func TestStoryOnlyListed(t *testing.T) {
   await wait(() => [...document.querySelectorAll("iframe")].some((f) => f.src.endsWith("/play/keep.html"))); await new Promise((r) => setTimeout(r, 1000)); sessionStorage.back = 1;
   (await wait(() => [...document.querySelectorAll("button")].find((x) => x.offsetParent && x.textContent === "My library"))).click();
 })().catch((e) => ({ error: String(e.stack) })).then((x) => x && fetch("`+site+`/result", { method: "POST", mode: "no-cors", body: JSON.stringify(x) }));</script>`)
+		case "/the-gate/play/sw.js":
+			worker = true
+			w.Header().Set("Content-Type", "text/javascript")
 		case "/the-gate/play/story.zip":
 			io.WriteString(w, story)
 		default:
@@ -401,14 +405,14 @@ func TestStoryOnlyListed(t *testing.T) {
 			listed = string(b)
 		case "/play/":
 			b, _ := os.ReadFile(filepath.Join(out, "play/index.html"))
-			io.WriteString(w, string(b)+`<script>(async () => { `+wait+`
+			io.WriteString(w, pageRules.ReplaceAllString(string(b), "")+`<script>(async () => { `+wait+`
   const go = await wait(() => document.querySelector("#libList .go")); await fetch("/listed", { method: "POST", body: [...document.querySelectorAll("#libList b")].map((b) => b.textContent) + " " + document.getElementById("welcome").hidden + location.hash }); go.click();
 })();</script>`)
 		default:
 			files.ServeHTTP(w, r)
 		}
 	}), &got)
-	if got.Error != "" || !got.Back || listed != "The gate true" {
-		t.Errorf("got %+v, listed %q", got, listed)
+	if got.Error != "" || !got.Back || listed != "The gate true" || !worker {
+		t.Errorf("got %+v, listed %q, its worker asked for: %v", got, listed, worker)
 	}
 }

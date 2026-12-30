@@ -347,7 +347,7 @@ func TestExportedPageOpens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b) > 440000 {
+	if len(b) > 460000 {
 		t.Errorf("the page is %d bytes without a story: put its size in pageSize in site/write.js too", len(b))
 	}
 	story := base64.StdEncoding.EncodeToString(zip)

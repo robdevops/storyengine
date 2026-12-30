@@ -1,4 +1,4 @@
-/* Lets the player open without a connection once it has been installed or visited, and shows its notifications where
+/* Lets the player open without a connection once it has been visited, and shows its notifications where
    a page can't (Chrome on Android). It stands beside the player, which registers it and puts itself in the cache
    (keepPage in player.html). It keeps no story and no progress: those are in the browser's own storage.
 
@@ -28,7 +28,7 @@ globalThis.addEventListener("fetch", (event) => {
 });
 
 // What is to come, by story: {tag: {page, icon, list: [{at, title, body, chat, loud, shown}]}}.
-const AHEAD = "campfire-ahead", SOON = 30000; // (a push can come a little early)
+const AHEAD = "campfire-ahead " + globalThis.registration.scope, SOON = 30000; // (a push can come a little early; stories published at one address have a worker each)
 const ahead = async () => { const r = await (await caches.open(AHEAD)).match("ahead"); return r ? r.json() : {}; };
 const keep = async (all) => (await caches.open(AHEAD)).put("ahead", new Response(JSON.stringify(all)));
 let turn = Promise.resolve(); // one thing after another, as the page can be hidden and back at once
@@ -70,7 +70,7 @@ globalThis.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil((async () => {
     const { page: from, chat } = event.notification.data || {}, all = await globalThis.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const c = all.find((x) => x.url === from) || all[0];
+    const c = all.find((x) => x.url === from) || all.find((x) => x.url.startsWith(globalThis.registration.scope));
     if (!c) return globalThis.clients.openWindow(from || "./");
     c.postMessage({ campfire: "tap", chat });
     return c.focus();

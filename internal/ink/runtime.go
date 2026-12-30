@@ -694,8 +694,11 @@ func (s *State) Continue() (string, error) {
 }
 
 // maxSteps is the most steps a Continue takes, so that a story that goes
-// round in circles ends in an error.
-const maxSteps = 1_000_000
+// round in circles ends in an error, and maxOut the most pieces a line has.
+const (
+	maxSteps = 100_000
+	maxOut   = 5000
+)
 
 // continueInternal is ContinueInternal; it reports whether a runtime
 // error other than running out stopped the play.
@@ -724,6 +727,9 @@ func (s *State) continueInternal() (text string, failed bool) {
 		for n := 0; ; n++ {
 			if n == maxSteps {
 				fail("no line in %d steps: a loop with no way out", maxSteps)
+			}
+			if len(s.c.out) > maxOut {
+				fail("a line with no end")
 			}
 			s.step()
 			if !s.c.canContinue() {

@@ -62,7 +62,7 @@ func testSite(t *testing.T, library string, names ...string) {
 		for _, m := range regexp.MustCompile(`(?:href|src)="([^"]*)"`).FindAllStringSubmatch(page, all) {
 			link := m[1]
 			file, frag, _ := strings.Cut(link, "#")
-			file, _, _ = strings.Cut(file, "?v=") // (the version of a script or style)
+			file, _, _ = strings.Cut(file, "?") // (the version of a script or style, or the look of a story)
 			if repo, ok := strings.CutPrefix(file, "https://github.com/robdevops/storyengine/blob/main/"); ok {
 				doc, err := os.ReadFile(repo)
 				if err != nil || frag != "" && !strings.Contains(headings(string(doc)), "\n"+frag+"\n") {

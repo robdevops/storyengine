@@ -500,7 +500,7 @@ const begin = (p) => { run.from = p && p.id !== start ? p.id : 0; run.forced = {
 const force = (k, v) => { run.forced[k] = v; show(true); };
 function facts() {
   if ($("facts").contains(document.activeElement) && document.activeElement.type !== "checkbox") return; const all = [...vars().values()];
-  $("facts").innerHTML = all.slice(0, 8).map((v) => { const x = run.forced[v.name] ?? run.vars[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}> ${esc(v.name)}` : `${esc(v.name)} <input data-v="${v.name}" data-kind="${v.kind}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join("");
+  $("facts").innerHTML = all.slice(0, 8).map((v) => { const x = run.forced[v.name] ?? run.vars[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}> ${esc(v.name)}` : `${esc(v.name)} <input data-v="${v.name}" data-kind="${esc(v.kind)}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join("");
 }
 $("facts").onchange = (e) => { const i = e.target, k = i.dataset.v; if (!k) return; if (i.type === "checkbox") force(k, i.checked); else if (i.dataset.kind === "number") { const n = parseFloat(i.value); if (Number.isFinite(n)) force(k, n); } else force(k, i.value); };
 try { $("debug").open = localStorage.getItem("campfires-debug") !== "shut"; } catch (e) { /* no storage: open */ }
@@ -721,7 +721,7 @@ function understood(text) {
   const own = data.editor || {}, list = (v) => (Array.isArray(v) ? v : []), word = (v) => typeof v === "string" && !!v.trim(); delete data[OF]; let placed = 0;
   const passages = s.passages.map((p, n) => { const { position, size, colour, ...meta } = p.meta, m = /^(-?[\d.]+),(-?[\d.]+)$/.exec(String(position || "")), at = m && isFinite(m[1]) && isFinite(m[2]) && m, [w, h] = String(size || "").split(",").map(Number); if (at) placed++; return { id: n + 1, title: p.title, tags: p.tags, meta, x: at ? at[1] * SCALE : 0, y: at ? at[2] * SCALE : 0, size: w > 150 ? h > 150 ? "Large" : "Wide" : h > 150 ? "Tall" : "Small", colour: /^#[0-9a-f]{6}$/i.test(colour) && colour !== BLACK ? String(colour) : COLOURS[0], text: p.text }; });
   if (plain) { delete data.format; delete data["format-version"]; }
-  return { title: s.title || "My story", rest: s.rest, passages, placed, start: s.passages.findIndex((p) => p.title === s.start) + 1, folk: new Map(list(own.folk).filter(word).map((n) => [low(n), { name: n }])), extra: new Map(list(own.vars).filter((v) => Array.isArray(v) && /^[A-Za-z_]\w*$/.test(v[0])).map(([n, kind]) => [String(n), word(kind) ? kind : ""])),
+  return { title: s.title || "My story", rest: s.rest, passages, placed, start: s.passages.findIndex((p) => p.title === s.start) + 1, folk: new Map(list(own.folk).filter(word).map((n) => [low(n), { name: n }])), extra: new Map(list(own.vars).filter((v) => Array.isArray(v) && /^[A-Za-z_]\w*$/.test(v[0])).map(([n, kind]) => [String(n), Object.hasOwn(KINDS, String(kind)) ? kind : ""])),
     data: { ...data, ifid: word(data.ifid) ? data.ifid : crypto.randomUUID().toUpperCase(), ...(plain ? {} : { format: "campfire", "format-version": ours && data["format-version"] || "1.0.0" }) } };
 }
 // and put on the map
@@ -803,7 +803,7 @@ async function asPage(zip, title, look) {
   for (let at = 0; at < zip.size; at += step) parts.push(await new Promise((done, bad) => { const f = new FileReader(); f.onload = () => done(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = () => bad(f.error); f.readAsDataURL(zip.slice(at, at + step)); }));
   return new Blob([top, ...parts, rest], { type: "text/html" });
 }
-const pageSize = () => (low(setting("lock skin")) === "on" ? 3e5 : 4.4e5) + (weight() - spare()) * 4 / 3; // (the player, with one skin or all, and the files it uses as text)
+const pageSize = () => (low(setting("lock skin")) === "on" ? 3.2e5 : 4.6e5) + (weight() - spare()) * 4 / 3; // (the player, with one skin or all, and the files it uses as text)
 const exportPage = () => {
   const go = () => tried(async () => { const text = whole(), file = rec.out || rec.web ? rec.file : naming(), folder = await shelf.lean({ ...rec, text, file, others: othersOf(file) }, media); await saveAs("page", plainName(D.title) + ".html", async () => asPage(await packed(folder), D.title, await lockedLook(folder))); });
   if (pageSize() > 3e8) toast($t("Its pictures, sounds and videos are too much for one page. Publish the story, or export the project.")); else if (pageSize() > 2e7) sure($t("Export a page of about {size}?", { size: big(pageSize()) }), $t("It has to load as a whole before the story starts, and a phone can run out of memory. A published story fetches each video when it is needed."), go, $t("Export")); else go();

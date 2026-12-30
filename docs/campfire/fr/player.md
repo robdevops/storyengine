@@ -127,19 +127,32 @@ lignes arrivées pendant que la page était fermée.
   notifie rien. Dans une histoire par messages, un court message le signale au retour.
   L’appli mobile n’est pas concernée : elle confie ses notifications au téléphone à
   l’avance.
-- **Quand la page est fermée**, le navigateur n’en affiche aucune : les attentes continuent,
-  et les lignes sont là à la réouverture. Le navigateur ralentit les minuteries d’un onglet
-  masqué, donc une notification peut arriver en retard. Elles n’ont pas de bouton pour
-  répondre.
-- **Chrome sur Android** n’affiche les notifications d’une page que par un service worker,
-  [désactivé pour l’instant](../../../web/README.md#install-it) : le réglage correspondant
-  le dit.
+- **Quand la page est fermée**, elles arrivent quand même sur campfires.ink, dans Chrome
+  sur Android et dans la plupart des navigateurs d’ordinateur : le site réveille le
+  navigateur à l’heure dite, sans connaître ni l’histoire ni le texte. Une page hébergée
+  ailleurs n’en affiche aucune : les attentes continuent, et les lignes sont là à la
+  réouverture. Le navigateur ralentit les minuteries d’un onglet masqué, donc une
+  notification peut arriver en retard. Elles n’ont pas de bouton pour répondre.
+- **Chrome sur Android** n’affiche les notifications d’une page que par un service
+  worker : sur votre propre site, placez
+  [`sw.js`](../../../web/README.md#notifications-and-no-connection) à côté du lecteur.
 
 ## Ma bibliothèque
 
+L’écran d’accueil a quatre onglets :
+
+- *Toi* montre toutes les histoires que vous avez ouvertes, la dernière en premier.
+- *Top* montre les histoires de campfires.ink dont les fins sont le plus souvent
+  atteintes. Les fins précoces ne comptent pas. Pour cela, le lecteur indique à la
+  bibliothèque de quelle histoire il s’agit et combien de choix ont été faits, rien
+  d’autre.
+- *Nouveau* montre les plus récentes. Sans connexion, les deux le signalent et proposent
+  *Recharger* ; tirez la liste vers le bas pour la recharger.
+- *Importer* ouvre vos propres fichiers, ou une histoire à partir de son lien.
+
 *Ma bibliothèque*, sous la liste des discussions et dans le menu d’un jeu, liste toutes les
 histoires que vous avez ouvertes, la dernière en premier. Touchez-en une pour reprendre où
-vous en étiez. *Ouvrir…* permet de choisir les fichiers d’une autre ; les déposer sur
+vous en étiez. *Ouvrir…*, sous *Importer*, permet de choisir les fichiers d’une autre ; les déposer sur
 l’écran marche aussi.
 
 - Les fichiers de chaque histoire restent dans ce navigateur, ou dans l’appli, jusqu’à ce

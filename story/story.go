@@ -993,7 +993,15 @@ func displayName(arg string) string {
 // expand is body with each <<display Name>> replaced by passage Name's
 // body, itself expanded, as if written there; one naming no passage, or
 // nested past maxDisplay, by nothing.
+//
+// No more than 1,000 are shown, and 1 MB: passages that show each other
+// could grow without end.
 func (s *Story) expand(body string, depth int) string {
+	n, size := 0, 0
+	return s.expandUpTo(body, depth, &n, &size)
+}
+
+func (s *Story) expandUpTo(body string, depth int, n, size *int) string {
 	if !strings.Contains(body, "display") {
 		return body
 	}
@@ -1002,21 +1010,30 @@ func (s *Story) expand(body string, depth int) string {
 		if p == nil || depth >= maxDisplay {
 			return ""
 		}
-		return s.expand(p.Body, depth+1)
+		*n++
+		if *n > 1000 {
+			return ""
+		}
+		*size += len(p.Body)
+		if *size > 1e6 {
+			return ""
+		}
+		return s.expandUpTo(p.Body, depth+1, n, size)
 	})
 }
 
 // displayed is the passages body shows with <<display>>, at any depth.
 func (s *Story) displayed(body string, depth int) []string {
 	var out []string
-	if depth >= maxDisplay || !strings.Contains(body, "display") {
-		return nil
-	}
-	for _, m := range displayMacro.FindAllStringSubmatch(body, -1) {
-		if p := s.Passages[displayName(m[1])]; p != nil && !slices.Contains(out, p.Name) {
-			out = append(out, p.Name)
-			out = append(out, s.displayed(p.Body, depth+1)...)
+	for ; depth < maxDisplay && body != ""; depth++ {
+		var next strings.Builder // what the passages first shown at this depth hold
+		for _, m := range displayMacro.FindAllStringSubmatch(body, -1) {
+			if p := s.Passages[displayName(m[1])]; p != nil && !slices.Contains(out, p.Name) {
+				out = append(out, p.Name)
+				next.WriteString(p.Body + "\n")
+			}
 		}
+		body = next.String()
 	}
 	return out
 }

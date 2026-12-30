@@ -44,13 +44,14 @@ const shelf = (() => {
   const folder = async (rec, media) => [{ name: rec.file, blob: new Blob([rec.text], { type: "text/plain" }) }, ...Object.entries(rec.others || {}).map(([name, text]) => ({ name, blob: new Blob([text]) })), ...[...(media || await files(rec.id))].map(([n, blob]) => ({ name: "media/" + n, blob }))];
 
   /* a zip, read: [{name, blob()}] */
+  const counted = (most) => { let n = 0; return new TransformStream({ transform(b, to) { if ((n += b.length) > most) throw new Error($t("This isn't a zip file.")); to.enqueue(b); } }); }; // (no more is unpacked than the zip says there is)
   async function unzip(file) { // (only the parts that are asked for: an app or a project can be large)
     const part = async (from, to) => new DataView(await file.slice(from, to).arrayBuffer()), t = await part(Math.max(0, file.size - 65557), file.size), out = []; let end = t.byteLength - 22;
     while (end >= 0 && t.getUint32(end, true) !== 0x06054b50) end--; if (end < 0) throw new Error($t("This isn't a zip file."));
     const top = t.getUint32(end + 16, true), v = await part(top, top + t.getUint32(end + 12, true));
     for (let n = t.getUint16(end + 10, true), at = 0; n--;) {
-      const len = v.getUint16(at + 28, true), size = v.getUint32(at + 20, true), l = v.getUint32(at + 42, true), how = v.getUint16(at + 10, true), name = new TextDecoder().decode(new Uint8Array(v.buffer, at + 46, len)); at += 46 + len + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
-      const blob = async () => { const h = await part(l, l + 30), from = l + 30 + h.getUint16(26, true) + h.getUint16(28, true), data = new Blob([await file.slice(from, from + size).arrayBuffer()]); return how ? new Response(data.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob() : data; };
+      const len = v.getUint16(at + 28, true), size = v.getUint32(at + 20, true), l = v.getUint32(at + 42, true), how = v.getUint16(at + 10, true), full = v.getUint32(at + 24, true), name = new TextDecoder().decode(new Uint8Array(v.buffer, at + 46, len)); at += 46 + len + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+      const blob = async () => { const h = await part(l, l + 30), from = l + 30 + h.getUint16(26, true) + h.getUint16(28, true), data = new Blob([await file.slice(from, from + size).arrayBuffer()]); return how ? new Response(data.stream().pipeThrough(new DecompressionStream("deflate-raw")).pipeThrough(counted(full))).blob() : data; };
       if (!name.endsWith("/") && !/(^|\/)(\.|__MACOSX\/)/.test(name)) out.push({ name, blob });
     }
     return out;

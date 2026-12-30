@@ -126,17 +126,29 @@ anything while the page is in view, and lines that came due while the page was c
   later can do so after 10 seconds), and a paused page notifies of nothing. In a
   chat story a toast says so when the reader is back. The mobile app
   isn't affected: it hands its notifications to the phone ahead of time.
-- **With the page closed** the browser shows none: waits keep counting, and the
-  lines are there when it is opened again. A hidden tab's timers are slowed by
+- **With the page closed** they still come at campfires.ink, in Chrome on Android and in
+  most browsers on a computer: the site wakes the browser at the right time, and isn't
+  told the story or the words. A page kept elsewhere shows none: waits keep counting,
+  and the lines are there when it is opened again. A hidden tab's timers are slowed by
   the browser, so one can come late. There are no buttons to answer from one.
-- **Chrome on Android** shows a page's notifications only through a service
-  worker, [switched off for now](../../web/README.md#install-it): the
-  switch for them says so.
+- **Chrome on Android** shows a page's notifications only through a service worker: on a
+  site of your own, put [`sw.js`](../../web/README.md#notifications-and-no-connection)
+  beside the player.
 
 ## My library
 
+The start screen has four tabs:
+
+- *You* has every story you have opened, the last one first.
+- *Top* has the stories on campfires.ink whose endings are reached most. Endings that
+  come early don't count. For this the player tells the library which story it was and
+  how many choices were made, and nothing else.
+- *New* has the latest ones. With no connection, both say so and offer *Retry*; pulling
+  the list down loads it again.
+- *Import* opens your own files, or a story from its link.
+
 *My library*, under the list of chats and in a game's menu, lists every story
-you have opened, the last one first. Tap one to go on where you left it. *Open…*
+you have opened, the last one first. Tap one to go on where you left it. *Open…* under *Import*
 picks the files of another; dropping them on the screen works too.
 
 - Each story's files stay in this browser, or in the app, until you delete it

@@ -1,10 +1,11 @@
 /* The stories library: a Cloudflare Worker at stories.campfires.ink (library/README.md).
 
      GET  /ID/             the story's page: play it here, or get it as an Android app or a zip
-     GET  /ID/play/        the story, played in the story-only player
+     GET  /ID/play/        the story, played in the story-only player, and /ID/play/sw.js, its service worker
      GET  /ID/story.zip    its files, for those pages, the site's editor and the Android app (mobile/app.js)
      GET  /ID/story.json   what it is, for the Android app
      GET  /ID/cover        its picture
+     POST /api/ending      {story, picks}: a reader got to an ending, after so many choices
      GET  /ID/report       a form to report it, and POST to send that
      GET  /.well-known/assetlinks.json  tells Android which app opens the links
      GET  /open.js         the script of a story's page (library/open.js)
@@ -31,6 +32,7 @@
 import { BEFORE, HASHES, GENRES, TAGS, FLAME, LINKS, WORDS, OPENS, speak } from "./out/page.js";
 import REST from "./out/player.bin";
 import OPEN from "./out/open.bin";
+import SW from "./out/sw.bin";
 
 // The pages here are in the reader's language, as their browser asks for it. $t and $n are the site's (site/words.js), and
 // scripts/words.js finds their texts here, and what refuse says: write each as one "literal"
@@ -41,7 +43,7 @@ function language(req) {
 }
 
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
-const LIMITS = { publish: 10, author: 100, look: 1000, report: 10, push: 500, search: 1000, passkey: 100, lend: 30, name: 1000, draft: 5000, jot: 2000, tests: 5000 }, EVERYONE = 100; // a day: from one address, and stories published in all
+const LIMITS = { publish: 10, author: 100, look: 1000, report: 10, push: 500, search: 1000, passkey: 100, lend: 30, name: 1000, draft: 5000, jot: 2000, tests: 5000, ending: 200 }, EVERYONE = 100; // a day: from one address, and stories published in all
 const WEEK = 7 * 864e5, YEAR = 365 * 864e5, YEARS = 3 * YEAR, LEAST = 3, GONE_FOR = 90 * 864e5; // which older versions of a story are kept (sift), and for how long those of a deleted one
 const DRAFTS = 1e8, DRAFTS_ALL = 6e9, STORY = MAX + 2e5, MOST = 1000, BITS = 5000, SENT = 1e9; // what one author's drafts can take, all drafts together, one of them, how many an author has, how many files they have, and the bytes an address can send in a day
 const TESTERS = 50, JOTS_LINK = 200, JOTS = 1000, JOTS_ALL = 5000, JOT_DONE = 30 * 864e5; // tester links of a story, notes on a story that its author isn't done with, all notes one author has, and for how long one that is done stays
@@ -86,7 +88,7 @@ async function freeId(title, taken) {
 const SAFE = { "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "x-frame-options": "DENY", "cross-origin-opener-policy": "same-origin", "strict-transport-security": "max-age=31536000" };
 const PLAIN = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 // the player can run its own code only, and reach nothing but this address
-const player = (env) => `default-src 'none'; script-src ${HASHES}; style-src 'unsafe-inline' blob:; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-src 'self' ${env.SITE}; frame-ancestors 'self'`; // (the site's: site/keep.html)
+const player = (env) => `default-src 'none'; script-src ${HASHES}; style-src 'unsafe-inline' blob:; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src 'self' blob: data:; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'self' ${env.SITE}; frame-ancestors 'self'`; // (the site's: site/keep.html)
 
 function page(lang, status, title, body) {
   return new Response(`<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
@@ -197,7 +199,7 @@ async function shown(m, more, known) {
   let cover = null;
   if (m.cover) {
     cover = unbase(String(more.cover || ""));
-    if (cover.length > COVER || await sha(cover) !== m.cover || !(cover[0] === 0xff && cover[1] === 0xd8 && cover[2] === 0xff)) refuse(400, "The picture can't be used.");
+    if (cover.length > COVER || await sha(cover) !== m.cover || !(cover[0] === 0xff && cover[1] === 0xd8 && cover[2] === 0xff) || !sides(cover).every((n) => n > 0 && n <= 1200)) refuse(400, "The picture can't be used.");
   }
   return { title, author, about, genre: m.genre, tags, unlisted: m.unlisted === true || m.genre === "adult" ? 1 : 0, support: supportOf(m.support), cover };
 }
@@ -232,6 +234,51 @@ async function publish(req, env) {
   return { id };
 }
 
+// What a story's zip can hold, and how each kind of file begins. Anyone can write a program that signs and sends, so the zip is
+// taken only as pack in site/apk.js makes it: file after file, nothing packed (so no small zip that grows without end), nothing
+// between them or after them, no name twice, no folder but media and those in it, and no web pages, scripts or programs.
+const PIC = /^(?:\x89PNG|\xff\xd8\xff)/; // (a PNG called .jpg is common, and shown all the same)
+const KINDS = { twee: "", tw: "", txt: "", json: "", css: "", png: PIC, jpg: PIC, jpeg: PIC, mp3: /^(?:ID3|\xff[\xe0-\xff])/, mp4: /^[^]{4}ftyp/, woff: /^wOFF/, woff2: /^wOF2/, ttf: /^(?:true|\0\x01\0\0)/, otf: /^(?:OTTO|\0\x01\0\0)/ };
+const FILE = /^(?:media\/(?:(?!\.)(?:\u200d|[^\/\\:*?"<>|\p{Cc}\p{Cf}\p{Zl}\p{Zp}]){1,100}\/){0,5})?(?!\.)(?:\u200d|[^\/\\:*?"<>|\p{Cc}\p{Cf}\p{Zl}\p{Zp}]){1,200}\.([a-z0-9]{2,5})$/iu;
+// Looks at a zip of so many bytes as it goes by, all of which goes on whatever it is: its sum tells first whether it came whole. stream: what it goes through; bad: the name of the first file that can't be, or "" for the zip itself
+function looked(size) {
+  const utf = new TextDecoder("utf-8", { fatal: true }), files = new Map(), look = {}; let at = 0, skip = 0, have = new Uint8Array(0), dir = -1;
+  const no = (name = "") => { look.bad = name.replace(/[\p{Cc}\p{Cf}]/gu, "").slice(0, 100); throw new Error("not a story: " + look.bad); }, latin = (b) => String.fromCharCode(...b);
+  // one file's beginning: how many of the bytes at hand it takes, 0 when there are too few yet
+  const file = (b, v) => {
+    if (b.length < 4) return 0; if (v.getUint32(0, true) !== 0x04034b50) { dir = at; return 0; } if (b.length < 30) return 0;
+    const crc = v.getUint32(14, true), n = v.getUint32(22, true), name_ = v.getUint16(26, true), pad = v.getUint16(28, true), head = 30 + name_ + pad; if (name_ > 900 || pad > 3 || files.size >= 5000) no(); if (b.length < head + Math.min(n, 16)) return 0;
+    let name; try { name = utf.decode(b.subarray(30, 30 + name_)); } catch (e) { no(); } const kind = (FILE.exec(name) || [])[1], low = name.toLowerCase(), first = latin(b.subarray(head, head + Math.min(n, 16)));
+    if (!kind || !Object.hasOwn(KINDS, kind.toLowerCase()) || files.has(low)) no(name); const begin = KINDS[kind.toLowerCase()]; if (n && (begin ? !begin.test(first) : /\0|^MZ/.test(first))) no(name);
+    if (v.getUint16(6, true) & ~0x800 || v.getUint16(8, true) || v.getUint32(18, true) !== n || b.subarray(30 + name_, head).some(Boolean) || at + head + n > size) no(name);
+    files.set(low, { name, at, n, crc }); skip = n; return head;
+  };
+  // the list at the end says the same of the same files, and nothing comes after it
+  const list = (b, v) => {
+    let p = 0; for (const f of files.values()) {
+      if (p + 46 > b.length || v.getUint32(p, true) !== 0x02014b50) no(); const l = v.getUint16(p + 28, true), name = latin(b.subarray(p + 46, p + 46 + l)); if (name !== latin(new TextEncoder().encode(f.name))) no(f.name);
+      if (v.getUint16(p + 10, true) || v.getUint32(p + 16, true) !== f.crc || v.getUint32(p + 20, true) !== f.n || v.getUint32(p + 24, true) !== f.n || v.getUint16(p + 30, true) || v.getUint16(p + 32, true) || v.getUint32(p + 38, true) || v.getUint32(p + 42, true) !== f.at) no(f.name); p += 46 + l;
+    }
+    if (!files.size || p + 22 !== b.length || v.getUint32(p, true) !== 0x06054b50 || v.getUint32(p + 4, true) || v.getUint16(p + 8, true) !== files.size || v.getUint16(p + 10, true) !== files.size || v.getUint32(p + 12, true) !== p || v.getUint32(p + 16, true) !== dir || v.getUint16(p + 20, true)) no();
+  };
+  look.stream = new TransformStream({
+    transform(chunk, to) {
+      to.enqueue(chunk); if (look.bad !== undefined) return;
+      try { let b = chunk; while (b.length) {
+        if (skip) { const n = Math.min(skip, b.length); skip -= n; at += n; b = b.subarray(n); continue; }
+        if (have.length) { const all = new Uint8Array(have.length + b.length); all.set(have); all.set(b, have.length); b = all; have = new Uint8Array(0); }
+        const n = dir < 0 ? file(b, new DataView(b.buffer, b.byteOffset, b.byteLength)) : 0; if (!n) { if (b.length > 2e6) no(); have = b.slice(); break; } at += n; b = b.subarray(n);
+      } } catch (e) { if (look.bad === undefined) throw e; }
+    },
+    flush() { if (look.bad === undefined) try { if (dir < 0) no(); list(have, new DataView(have.buffer, have.byteOffset, have.byteLength)); } catch (e) { if (look.bad === undefined) throw e; } },
+  });
+  return look;
+}
+// The sides of a JPEG, as its frame says: a small file can claim a picture that fills the memory of a phone.
+function sides(b) {
+  for (let p = 2; p + 9 < b.length && b[p] === 0xff;) { const k = b[p + 1]; if (k >= 0xc0 && k <= 0xc2) return [b[p + 5] << 8 | b[p + 6], b[p + 7] << 8 | b[p + 8]]; if (k === 0xda || k === 0xd9) break; p += 2 + (b[p + 2] << 8 | b[p + 3]); }
+  return [0, 0];
+}
 async function upload(req, env, id) {
   // no signature here: only the file that a signed request named fits, and it has five tries
   if (+req.headers.get("content-length") > MAX) refuse(413, "The story is too large.");
@@ -239,7 +286,10 @@ async function upload(req, env, id) {
   if (!up) refuse(404, "Nothing waits for this upload. Publish again.");
   if (+req.headers.get("content-length") !== up.size || !req.body) refuse(400, "The upload was cut off. Publish once more.");
   const at = `${id}/${up.signed}`;
-  try { await env.FILES.put(at, req.body, { sha256: up.sha, httpMetadata: { contentType: "application/zip" } }); } catch (e) { console.log("upload: " + e.message); refuse(400, "The upload was damaged on its way. Publish once more."); }
+  // (looked through on its way in, so that nothing but a story's own files is ever handed out from here)
+  const zip = looked(up.size), room_ = new FixedLengthStream(up.size), through = req.body.pipeThrough(zip.stream).pipeTo(room_.writable).catch(() => {});
+  try { await env.FILES.put(at, room_.readable, { sha256: up.sha, httpMetadata: { contentType: "application/zip" } }); await through; } catch (e) { console.log("upload: " + e.message); refuse(400, "The upload was damaged on its way. Publish once more."); }
+  if (zip.bad !== undefined) { await env.DB.prepare("DELETE FROM uploads WHERE id = ? AND sha = ? AND signed = ?").bind(id, up.sha, up.signed).run(); await unused(env, [{ id, file: up.signed }]); refuse(400, "The library can't take this file: {file}. A story is its text, PNG or JPEG pictures, MP3 sounds, MP4 videos, fonts and a skin.css.", { file: zip.bad || "story.zip" }); }
   const old = await story(env, id), trusted = old ? (await keyRow(env, old.key)).trusted : 0;
   // an update leaves the index until the owner has seen it, unless they trust this author. With AUTO_APPROVE it stays, and
   // a new story joins at once, both as ones the owner hasn't seen (2); what was taken down (-1) stays out, deleted and sent again too
@@ -486,25 +536,44 @@ async function admin(req, env) {
 const SHOWN = "listed > 0 AND unlisted = 0 AND genre <> 'adult' AND status = 'live'";
 // The stories in the list, the newest first, PAGE at a time: ?q= words that are all in a title or the tags, ?genre=, ?lang=, and
 // ?after= the last one of the page before. ?by= an author's name, or one they had before: only theirs, and how they are shown on
-// their page. Those for adults are never in it.
+// their page. ?order=top: those with the most endings that aren't early ones first (ending). Those for adults are never in it.
 async function index(req, env, ctx) {
   const url = new URL(req.url), ask = (k) => url.searchParams.get(k) || "", words = [...new Set(plain(line(ask("q"), 100)).split(/[\s,#]+/).filter(Boolean))].slice(0, 10), genre = GENRES.includes(ask("genre")) ? ask("genre") : "", lang = /^[a-z]{2,3}$/.test(ask("lang")) ? ask("lang") : "", by = markOf(line(ask("by"), 100));
-  const [, changed, id] = /^(\d{1,15})~([A-Za-z0-9-]{1,80})$/.exec(ask("after")) || [], at = new URL("/api/stories", url);
-  for (const [k, v] of [["q", words.join(" ")], ["genre", genre], ["lang", lang], ["by", by], ["after", id ? `${changed}~${id}` : ""]]) if (v) at.searchParams.set(k, v);
+  const top = ask("order") === "top", [, ends, changed, id] = (top ? /^(\d{1,15})~(\d{1,15})~([A-Za-z0-9-]{1,80})$/ : /^()(\d{1,15})~([A-Za-z0-9-]{1,80})$/).exec(ask("after")) || [], at = new URL("/api/stories", url);
+  for (const [k, v] of [["q", words.join(" ")], ["genre", genre], ["lang", lang], ["by", by], ["order", top ? "top" : ""], ["after", id ? `${top ? ends + "~" : ""}${changed}~${id}` : ""]]) if (v) at.searchParams.set(k, v);
   const head = { ...SAFE, "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "public, max-age=60" };
   const kept = await caches.default.match(at.href); if (kept) return new Response(kept.body, { headers: head }); // (what Cloudflare kept says four hours to the browser)
-  if (at.search) await countAddress(req, env, "search", LIMITS.search);
-  const first = !words.length && !genre && !lang && !id && !by;
+  if (at.search && at.search !== "?order=top") await countAddress(req, env, "search", LIMITS.search);
+  const first = !top && !words.length && !genre && !lang && !id && !by;
   const them = by && await env.DB.prepare("SELECT k.key, k.name, k.links, k.support FROM names n JOIN keys k ON k.key = n.key WHERE n.name = ? AND k.blocked = 0").bind(by).first();
-  const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, cover IS NOT NULL AS cover FROM stories WHERE ${SHOWN} ${by ? "AND key = ?" : ""} ${genre ? "AND genre = ?" : ""} ${lang ? "AND (char(32) || langs || char(32) LIKE ? OR char(32) || langs LIKE ?)" : ""}
-    ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? "AND (changed, id) < (?, ?)" : ""} ORDER BY changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(by ? [them ? them.key : ""] : []), ...(genre ? [genre] : []), ...(lang ? [`% ${lang} %`, `% ${lang}-%`] : []), ...words, ...(id ? [+changed, id] : [])).all();
-  const out = { stories: results.slice(0, PAGE).map((s) => ({ ...s, by: markOf(s.author) })) }, last = out.stories.at(-1); if (results.length > PAGE) out.after = `${last.changed}~${last.id}`;
+  const { results } = await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, changed, ends, cover IS NOT NULL AS cover FROM stories WHERE ${SHOWN} ${by ? "AND key = ?" : ""} ${genre ? "AND genre = ?" : ""} ${lang ? "AND (char(32) || langs || char(32) LIKE ? OR char(32) || langs LIKE ?)" : ""}
+    ${words.map(() => "AND instr(words, ?) > 0").join(" ")} ${id ? `AND (${top ? "ends, " : ""}changed, id) < (${top ? "?, " : ""}?, ?)` : ""} ORDER BY ${top ? "ends DESC, " : ""}changed DESC, id DESC LIMIT ${PAGE + 1}`).bind(...(by ? [them ? them.key : ""] : []), ...(genre ? [genre] : []), ...(lang ? [`% ${lang} %`, `% ${lang}-%`] : []), ...words, ...(id ? [...(top ? [+ends] : []), +changed, id] : [])).all();
+  const out = { stories: results.slice(0, PAGE).map(({ ends: n, ...s }) => ({ ...s, by: markOf(s.author) })) }, last = results[PAGE - 1]; if (results.length > PAGE) out.after = `${top ? last.ends + "~" : ""}${last.changed}~${last.id}`;
   if (by) out.author = them ? { name: them.name, at: markOf(them.name), links: them.links, support: them.support } : null;
   if (first) out.genres = (await env.DB.prepare(`SELECT DISTINCT genre FROM stories WHERE ${SHOWN}`).all()).results.map((x) => x.genre); // (to choose from)
   if (first) out.langs = [...new Set((await env.DB.prepare(`SELECT DISTINCT langs FROM stories WHERE ${SHOWN}`).all()).results.flatMap((x) => x.langs.toLowerCase().split(" ")).map((l) => l.split("-")[0]).filter(Boolean))]; // (es-419 is found under es)
   const r = new Response(JSON.stringify(out), { headers: head });
   ctx.waitUntil(caches.default.put(at.href, r.clone()));
   return r;
+}
+
+// A reader got to an ending of a story, after so many choices: the player says no more than that (web/player.html, csEndTell).
+// An address counts once a day for a story, with the longest way it went. What a story is ranked by are the endings that
+// aren't early ones: a quarter of its readers went some way or further, and an ending counts from half of that way on.
+async function ending(req, env) {
+  if (![env.SITE, APP, new URL(req.url).origin].includes(req.headers.get("origin"))) refuse(403, "This is for the player at campfires.ink.");
+  let r; try { r = JSON.parse(await body(req, 500)); } catch (e) { if (e instanceof Refused) throw e; refuse(400, "This request is damaged."); }
+  const s = r && typeof r.story === "string" && Number.isSafeInteger(r.picks) && r.picks > 0 ? await story(env, r.story) : refuse(400, "This request is damaged.");
+  if (!s || s.status !== "live") refuse(404, "There is nothing here.");
+  await countAddress(req, env, "ending", LIMITS.ending);
+  const picks = Math.min(r.picks, 1000), day = Math.floor(Date.now() / DAY), from = await who(req, env, 4), what = "end " + s.id, run = (q, ...x) => env.DB.prepare(q).bind(...x);
+  await env.DB.batch([ // (all of it or nothing, so that no two of an address count twice)
+    run("UPDATE ends SET n = n - 1 WHERE story = ?1 AND picks = (SELECT n FROM hits WHERE day = ?2 AND who = ?3 AND what = ?4 AND n < ?5)", s.id, day, from, what, picks),
+    run("INSERT INTO ends SELECT ?1, ?5, 1 WHERE NOT EXISTS (SELECT 1 FROM hits WHERE day = ?2 AND who = ?3 AND what = ?4 AND n >= ?5) ON CONFLICT DO UPDATE SET n = n + 1", s.id, day, from, what, picks),
+    run("INSERT INTO hits VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO UPDATE SET n = MAX(n, ?4)", day, from, what, picks),
+    run(`UPDATE stories SET ends = (SELECT COALESCE(SUM(n), 0) FROM ends WHERE story = ?1 AND picks * 2 >=
+      (SELECT MAX(picks) FROM (SELECT picks, SUM(n) OVER (ORDER BY picks DESC) AS past FROM ends WHERE story = ?1) WHERE past * 4 >= (SELECT SUM(n) FROM ends WHERE story = ?1))) WHERE id = ?1`, s.id)]);
+  return {};
 }
 
 // A story's own page, where its link leads: what it is, and the ways to play it.
@@ -569,7 +638,7 @@ async function report(req, env, s, lang) {
 }
 
 async function read(req, env, ctx, url, lang) {
-  const $t = TALK[lang], m = /^\/([A-Za-z0-9-]{1,80})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(play|(?:play\/)?(?:story\.zip|report)|play\/|story\.json|cover)?)?$/.exec(url.pathname);
+  const $t = TALK[lang], m = /^\/([A-Za-z0-9-]{1,80})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(play|(?:play\/)?(?:story\.zip|report)|play\/|play\/sw\.js|story\.json|cover)?)?$/.exec(url.pathname);
   // (the campfire engine app's page is at this address on the phone)
   // (and the site's editor opens a published story again)
   const from = req.headers.get("origin"), known = from === APP || from === env.SITE, cors = { vary: "origin, sec-fetch-site", ...(known && { "access-control-allow-origin": from }) };
@@ -590,7 +659,8 @@ async function read(req, env, ctx, url, lang) {
     const c = await env.DB.prepare("SELECT cover FROM stories WHERE id = ?").bind(id).first();
     return c.cover ? new Response(new Uint8Array(c.cover), { headers: { ...SAFE, "content-type": "image/jpeg", "content-security-policy": PLAIN, "cross-origin-resource-policy": "cross-origin", "cache-control": "public, max-age=300" } }) : gone(env, lang);
   }
-  if (what === "story.json") return new Response(JSON.stringify({ id, title: s.title, author: s.author, adult: s.genre === "adult" }), { headers: { ...SAFE, ...cors, "content-type": "application/json", "cache-control": "no-store" } });
+  if (what === "story.json") return new Response(JSON.stringify({ id, title: s.title, author: s.author, adult: s.genre === "adult", changed: s.changed }), { headers: { ...SAFE, ...cors, "content-type": "application/json", "cache-control": "no-store" } });
+  if (what === "sw.js") return new Response(SW, { headers: { ...SAFE, "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" } });
   if (what === "story.zip") {
     // for this address's own pages, the site and the app, so that the library is no place to host files for others
     const site = req.headers.get("sec-fetch-site");
@@ -620,7 +690,7 @@ function pushKey(env) {
 }
 async function push(req, env) {
   if (req.method === "GET") return { key: pushKey(env).key };
-  if (req.headers.get("origin") !== env.SITE) refuse(403, "This is for the player at campfires.ink.");
+  if (![env.SITE, new URL(req.url).origin].includes(req.headers.get("origin"))) refuse(403, "This is for the player at campfires.ink.");
   let r; try { r = JSON.parse(await body(req, 5e3)); } catch (e) { if (e instanceof Refused) throw e; refuse(400, "This request is damaged."); }
   const to = r && typeof r.to === "string" && URL.canParse(r.to) ? new URL(r.to) : null, now = Date.now();
   if (!to || to.protocol !== "https:" || to.port || to.username || !PUSHERS.test(to.hostname)) refuse(400, "This isn't an address to push to.");
@@ -784,12 +854,12 @@ async function bit(req, env, key, name) {
   return {};
 }
 
-const API = { "/api/jot": ["POST", jot], "/api/draft": ["POST", draft], "/api/name": ["POST", free], "/api/passkey": ["POST", unlock], "/api/device": ["POST", take], "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };
+const API = { "/api/ending": ["POST", ending], "/api/jot": ["POST", jot], "/api/draft": ["POST", draft], "/api/name": ["POST", free], "/api/passkey": ["POST", unlock], "/api/device": ["POST", take], "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), api = url.pathname.startsWith("/api/"), lang = language(req);
-    const cors = { ...SAFE, "access-control-allow-origin": env.SITE, "access-control-allow-methods": "GET, POST, PUT", "access-control-allow-headers": "content-type", "access-control-max-age": "86400", vary: "origin" };
+    const cors = { ...SAFE, "access-control-allow-origin": url.pathname === "/api/ending" && req.headers.get("origin") === APP ? APP : env.SITE, "access-control-allow-methods": "GET, POST, PUT", "access-control-allow-headers": "content-type", "access-control-max-age": "86400", vary: "origin" };
     const json = (status, x) => new Response(JSON.stringify(x), { status, headers: { ...cors, "content-type": "application/json", "cache-control": "no-store" } });
     try {
       if (url.pathname === "/" || url.pathname === "/index.html") return Response.redirect(env.SITE + "/stories/", 302);
@@ -837,6 +907,7 @@ export default {
     const past = await env.DB.prepare("SELECT v.id, json_group_array(json_object('until', until, 'since', since)) AS all_, s.status = 'deleted' AND s.changed < ? AS over FROM versions v JOIN stories s ON s.id = v.id GROUP BY v.id").bind(Date.now() - GONE_FOR).all();
     await discard(env, past.results.flatMap((v) => { const all = JSON.parse(v.all_).map((x) => ({ ...x, id: v.id })); return v.over ? all : spare(all, Date.now()); }));
     await env.DB.prepare("DELETE FROM reports WHERE id IN (SELECT id FROM stories WHERE status = 'deleted') AND id NOT IN (SELECT id FROM versions)").run();
+    await env.DB.batch([env.DB.prepare("DELETE FROM ends WHERE n = 0 OR story IN (SELECT id FROM stories WHERE status = 'deleted' AND id NOT IN (SELECT id FROM versions))"), env.DB.prepare("UPDATE stories SET ends = 0 WHERE ends > 0 AND id NOT IN (SELECT story FROM ends)")]);
     // notes the author is long done with, and tester links of no use any more
     for (const [q, ...with_] of [["DELETE FROM jots WHERE done > 0 AND done < ?", Date.now() - JOT_DONE], ["DELETE FROM testers WHERE story NOT IN (SELECT id FROM stories WHERE status <> 'deleted' UNION SELECT id FROM versions)"], ["DELETE FROM jots WHERE tester NOT IN (SELECT id FROM testers)"], ["DELETE FROM testers WHERE ended > 0 AND id NOT IN (SELECT tester FROM jots)"]]) await env.DB.prepare(q).bind(...with_).run();
     // drafts that were deleted long ago, and files that belong to none

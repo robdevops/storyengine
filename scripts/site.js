@@ -168,11 +168,12 @@ async function unpack() {
 
 // A page that can run its own code only, and send to nowhere but this site and the library: for the pages where an author
 // chooses a key file, the reader inside them, and those that show what others wrote. (GitHub Pages sends no headers.)
-function lock(html, library) {
+// play: for the player where stories are opened: it can also fetch what a reader pastes the address of.
+function lock(html, library, play = false) {
   const mine = [...html.matchAll(/<script(?: type="module")?>([^]*?)<\/script>/g)].map((m) => ` 'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'`).join("");
   const top = '<meta charset="utf-8">\n';
   if (html.split(top).length !== 2) throw new Error("a page doesn't begin as it did");
-  return html.replace(top, () => `${top}<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'${mine}; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:${library ? " " + library : ""}; media-src data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data:${library ? " " + library : ""}; frame-src 'self'; base-uri 'none'; form-action 'none'">\n`);
+  return html.replace(top, () => `${top}<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src${play ? "" : " 'self'"}${mine}; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:${library ? " " + library : ""}; media-src ${play ? "'self' " : ""}data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data:${play ? " https:" : ""}${library ? " " + library : ""}; worker-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">\n`);
 }
 
 function build(out, base, library) {
@@ -180,6 +181,7 @@ function build(out, base, library) {
   const put = (name, data) => { const f = path.join(out, name); if (name.endsWith(".html")) pages.push(f); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
   const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8"), whole = read("web/player.html");
   const player = cut(whole).replace('content="og.png"', `content="${HOME}og.png"`);
+  const AT = '\nlet LIBRARY = "";'; if (player.split(AT).length !== 2) throw new Error("web/player.html has no LIBRARY, or more than one"); const online = player.replace(AT, () => `\nlet LIBRARY = ${JSON.stringify(library || "")};`); // (the start page's Top and New)
   const icon = /<link rel="icon"[^>]*>/.exec(whole), font = /\n  ChatFig: \["300 900", "([^"]+)"/.exec(whole);
   if (!icon || !font) throw new Error("web/player.html has no icon, or no Figtree, where they were");
   const home = read("site/index.html"), flame = /<svg viewBox="24 [^]*?<\/svg>/.exec(home)[0];
@@ -204,12 +206,12 @@ function build(out, base, library) {
   put("figtree-license.txt", read("web/OFL.txt"));
   put("og.png", fs.readFileSync(path.join(ROOT, "web/og.png")));
   for (const [name, story] of [["play"], ["starter", "starter"], ["example", "testdata/between-floors"]]) {
-    put(name + "/index.html", story ? inPhone(player) : player);
+    // (the starter, which the home page shows, leads on to the library at its end)
+    put(name + "/index.html", lock(story ? inPhone(name === "starter" ? online.replace("\n<title>", '\n<meta name="campfire-more" content="../play/">\n<title>') : player) : online, library, true));
     if (story) put(name + "/story.zip", zipOf(path.join(ROOT, story)));
   }
-  // what makes play/ an app that can be installed, and opens without a connection (keepPage in the player)
+  // play/'s service worker: notifications, and it opens without a connection (keepPage in the player)
   put("play/sw.js", fs.readFileSync(path.join(ROOT, "web/sw.js"), "utf8").replace('const PUSH = ""', `const PUSH = ${JSON.stringify(library && library + "/api/push")}`));
-  for (const f of ["player.webmanifest", "icon-192.png", "icon-512.png"]) put("play/" + f, fs.readFileSync(path.join(ROOT, "web", f)));
   put("campfire.js", format(whole));
   // a page names the scripts and styles it was made with, so that a browser that has kept an older one doesn't mix the two
   for (const f of new Set(pages)) {

@@ -30,6 +30,7 @@ func TestWebPhone(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(site, "play", "index.html")); err != nil || bytes.Contains(b, []byte(`el("phglass"`)) {
 		t.Errorf("the player for the reader's own stories has a phone around it: %v", err)
 	}
+	page = pageRules.ReplaceAll(page, nil)
 	const bad = `
 .phone { display: none !important; opacity: 0 !important; transform: scale(0) !important; animation: gone 1s forwards; --wide: 1px }
 .phone-screen { visibility: hidden !important; clip-path: circle(0) !important; z-index: -5 !important }

@@ -93,7 +93,39 @@ button { font: inherit; color: inherit; }
 #startMsg { min-height: 1.4em; white-space: pre-line; font-size: 14px; }
 #startMsg.err { color: #ff9a9e; }
 .fine { font-size: 12px !important; }
-#libList { list-style: none; margin: 12px 0 16px; padding: 0; max-height: 60vh; max-height: 60dvh; overflow: auto; }
+.card.tabs { padding: 16px 12px 12px; }
+.card.tabs h1 { font-size: 17px; margin: 0 10px 10px; }
+#libTabs { display: flex; gap: 2px; border-bottom: 1px solid #2d3549; }
+#libTabs button { flex: 1; min-width: 0; min-height: 44px; padding: 0 4px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+#libTabs button[aria-selected=true] { color: var(--fg); border-color: #ff9d4d; }
+.card.tabs .pane { height: 62vh; height: min(62dvh, 540px); margin: 0 -4px; padding: 4px; overflow: auto; overscroll-behavior-y: contain; }
+.card.tabs #startMsg:empty { min-height: 0; }
+.card.tabs #startMsg { margin: 8px 10px 0; }
+#start :focus-visible { outline: 3px solid #5b8cff; outline-offset: -3px; }
+#libPull { display: flex; align-items: center; justify-content: center; height: 0; overflow: hidden; }
+#libPull svg { width: 22px; height: 22px; color: var(--muted); }
+.busy #libPull { height: 44px; }
+.busy #libPull svg { animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .busy #libPull svg { animation: none; } }
+#netMsg, #libNone { padding: 24px 12px 8px; text-align: center; }
+#netMore { display: block; margin: 10px auto; }
+#netAgain { border: 0; background: none; padding: 12px; color: #8fb0ff; text-decoration: underline; cursor: pointer; }
+.netdo { display: flex; justify-content: center; }
+#linkForm { margin: 18px 0 8px; text-align: left; }
+#linkForm label { display: block; margin-bottom: 6px; font-size: 14px; color: var(--muted); }
+#linkForm div { display: flex; gap: 8px; }
+#linkUrl { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: #0f131c; border: 1px solid #39415a; border-radius: 10px; padding: 10px 12px; }
+#libList, #netList { list-style: none; margin: 6px 0 0; padding: 0; }
+#netList button { display: flex; gap: 12px; width: 100%; padding: 10px 8px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }
+#netList button:hover { background: var(--panel2); }
+#netList img, #netList i { flex: none; width: 56px; height: 56px; border-radius: 13px; object-fit: cover; }
+#netList i { display: flex; align-items: center; justify-content: center; background: linear-gradient(#1b2850, #4a4a78); }
+#netList i svg { width: 30px; height: 30px; }
+#netList span { flex: 1; min-width: 0; }
+#netList b { display: block; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+#netList small { display: block; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+#netList .about { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 3px; color: #c4cbdc; }
 #libList li { display: flex; align-items: center; border-radius: 12px; }
 #libList li + li { margin-top: 4px; }
 #libList li:hover, #libList li.on { background: var(--panel2); }
@@ -1535,13 +1567,20 @@ body.scn #chat, body.scn #live { display: block; }
 
 <div id="start" hidden>
   <div class="card">
-    <div id="lib" hidden>
-      <h1 id="libName"></h1>
-      <ul id="libList"></ul>
-      <div class="btns"><label class="btn primary" for="pickFiles" id="libOpen"></label><label class="btn" for="pickFolder" id="libFolder"></label></div>
-    </div>
-    <div id="welcome">
     <h1>campfire engine</h1>
+    <div id="libTabs" role="tablist" hidden><button id="tab-you" role="tab" aria-controls="lib"></button><button id="tab-top" role="tab" aria-controls="libNet"></button><button id="tab-new" role="tab" aria-controls="libNet"></button><button id="tab-import" role="tab" aria-controls="welcome"></button></div>
+    <div id="lib" class="pane" role="tabpanel" aria-labelledby="tab-you" hidden>
+      <p id="libNone"></p>
+      <ul id="libList"></ul>
+    </div>
+    <div id="libNet" class="pane" role="tabpanel" hidden>
+      <div id="libPull" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 6.2A8 8 0 1 0 20 12M20 3v5h-5"/></svg></div>
+      <p id="netMsg" role="status"></p>
+      <div class="netdo"><button id="netAgain"></button></div>
+      <ul id="netList"></ul>
+      <button class="btn" id="netMore"></button>
+    </div>
+    <div id="welcome" class="pane" role="tabpanel" aria-labelledby="tab-import">
 <!-- [GAMES -->
     <p>Plays a chat-style story game from the game's own package. Drop in the game's Android package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b> or <b>.apkm</b>), or a <b>.zip</b> of its split APKs, or its iPhone package (<b>.ipa</b>). Or drop a story of your own: a Twee file (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>), or a chat story, from Twine or Inky, with its folder of pictures and sounds.</p>
     <div class="drop" id="drop">
@@ -1549,17 +1588,15 @@ body.scn #chat, body.scn #live { display: block; }
       <p>The package's story, for each language <code>XX</code>: a Twee story, <code>StoryData_XX.txt</code>, or <code>engine.js</code> with <code>waypoints_XX.json</code> and <code>categories_XX.json</code>. Used if present: the strings files, <code>styles.json</code>, fonts, music, images, and the app's own code and resources, for its look. A story file of your own ending <code>_XX</code> is that language's. A game made with MonoGame runs from its own program, <code>libassemblies</code>, and its <code>Content</code> folder; a fan translation of one (<code>.json</code>) is dropped with the package or added later.</p>
 <!-- GAMES] -->
 <!-- [STORY-ONLY
-    <p>Plays an interactive story: a Twee file (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>), or a chat story from Twine or Inky, with its folder of pictures and sounds.</p>
     <div class="drop" id="drop">
-      <strong>Drop a story here</strong>
-      <p>Its files, its folder, or a <b>.zip</b> of the folder. A file ending <code>_XX</code> is the story in language <code>XX</code>.</p>
+      <p id="importHow">Open a chat story from Twine or Inky, or a Twee file, with its pictures and sounds.</p>
 STORY-ONLY] -->
       <div class="btns">
 <!-- [GAMES -->
         <label class="btn primary" for="pickArchive">Choose .apk / .ipa / .zip</label>
 <!-- GAMES] -->
-        <label class="btn" for="pickFiles">Choose story files</label>
-        <label class="btn" for="pickFolder">Choose a story folder</label>
+        <label class="btn" for="pickFiles" id="libOpen">Choose story files</label>
+        <label class="btn" for="pickFolder" id="libFolder">Choose a story folder</label>
       </div>
 <!-- [GAMES -->
       <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks,.apkm,.obb,.ipa,.json" multiple hidden>
@@ -1567,10 +1604,11 @@ STORY-ONLY] -->
       <input type="file" id="pickFiles" accept=".twee,.tw,.txt,.json,.ink,.html,.zip,.png,.jpg,.jpeg,.mp3,.mp4,.woff2,.woff,.ttf,.otf,.css" multiple hidden>
       <input type="file" id="pickFolder" webkitdirectory hidden>
     </div>
+    <form id="linkForm" hidden><label for="linkUrl" id="linkLabel"></label><div><input id="linkUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"><button class="btn primary" id="linkGo"></button></div></form>
+    <p class="fine" id="startFine">Everything stays in this browser: the files are kept in its storage so the story reopens without dropping them again.</p>
     </div>
     <div id="startMsg" role="status"></div>
     <div class="btns" id="startBack" hidden><button class="btn" id="backToGame">Back to the story</button></div>
-    <p class="fine" id="startFine">Everything stays in this browser: the files are kept in its storage so the story reopens without dropping them again.</p>
   </div>
 </div>
 
@@ -1892,13 +1930,14 @@ async function zipRaw(entry) {
 // A deflated entry's bytes unpacked, as a stream.
 async function inflated(entry) {
   if (typeof DecompressionStream !== 'function') throw new Error('this browser cannot unzip (no DecompressionStream): open it in a current one');
-  return (await zipRaw(entry)).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  let n = 0; // (no more than the archive says there is: a small file can be made to unpack without end)
+  return (await zipRaw(entry)).stream().pipeThrough(new DecompressionStream('deflate-raw')).pipeThrough(new TransformStream({ transform(b, to) { if ((n += b.length) > entry.uncomp) throw new Error('damaged archive entry: ' + entry.name); to.enqueue(b); } }));
 }
 async function extractZip(entry) {
   const type = MIME[extOf(entry.name)] || 'application/octet-stream';
   if (entry.method === 0) { const raw = await zipRaw(entry); return raw.slice(0, raw.size, type); }
   if (entry.method === 8) {
-    const b = await new Response(await inflated(entry)).blob();
+    let b; try { b = await new Response(await inflated(entry)).blob(); } catch (e) { throw /no DecompressionStream/.test(e.message) ? e : new Error('damaged archive entry: ' + entry.name); }
     return b.slice(0, b.size, type);
   }
   throw new Error('unsupported compression (' + entry.method + ') for ' + entry.name);
@@ -3119,6 +3158,8 @@ async function dbRun(store, mode, fn) {
 // The library: every story opened here is kept until the reader deletes it, its files as "GAMEID\0NAME", and in kv the list
 // of them ("lib", as LIB.list) and which one opens by itself the next time ("now").
 const LIB = { list: [] };
+// (what the library says of a published story stays with it: pub, its id there, and ver, the version kept)
+const libPub = (x) => (x.pub ? { pub: x.pub, ver: x.ver } : {});
 const libRange = (id) => IDBKeyRange.bound(id + '\0', id + '\0\uffff');
 const libSort = (l) => l.sort((a, b) => b.at - a.at);
 // Changes the list, as another tab might have too, and whatever else is to change with it.
@@ -3156,14 +3197,14 @@ async function loadStoredFiles(id) {
   const now = id || await kvGet('now'), old = now === undefined, files = new Map();
   const keys = old && await dbRun('files', 'readonly', (st) => st.getAllKeys()), all = now === '' ? [] : await dbRun('files', 'readonly', (st) => (old ? st.getAll() : st.getAll(libRange(now))));
   (all || []).forEach((f, i) => { if (f && f.name && f.blob && !(old && String(keys[i]).includes('\0'))) files.set(f.name, f); });
-  files.old = old;
+  files.old = old; if (now) files.id = now;
   return files;
 }
 // The story just opened from what is kept: it comes first in the list.
 async function libSeen(files) {
   try {
     if (files.old) return await storeFiles(files);
-    const id = G.gameId; await libChange((l) => l.map((x) => (x.id === id ? libEntry({ size: x.size }) : x)), (st, kv) => kv.put(id, 'now'));
+    const id = G.gameId; await libChange((l) => l.map((x) => (x.id === id ? libEntry({ size: x.size, ...libPub(x) }) : x)), (st, kv) => kv.put(id, 'now'));
   } catch (e) { console.warn('library:', e && e.message); }
 }
 const kvGet = (k) => dbRun('kv', 'readonly', (st) => st.get(k));
@@ -3679,6 +3720,8 @@ function tweeSets(s) {
   if (!out.length) throw new Error('an empty set');
   return out;
 }
+// The items of a list, those of the lists in it included, counted up to 1,001.
+function tweeItems(l, n) { for (const x of l) { if (++n > 1000) break; if (Array.isArray(x)) n = tweeItems(x, n); } return n; }
 function tweeApply(a, e) {
   let x = tweeEval(a.value, e);
   const was = { t: "var", name: a.name, temp: a.temp };
@@ -3687,6 +3730,8 @@ function tweeApply(a, e) {
     x = a.op === 'unshift' ? [x].concat(old) : old.concat([x]);
   }
   if (/^[-+*\/]=$/.test(a.op)) x = tweeEval({ t: "bin", op: a.op[0], l: was, r: { t: "lit", v: x } }, e);
+  if (typeof x === 'string' && x.length > 10000) x = [...x].slice(0, 10000).join(''); // (a value put into itself again and again would fill the memory: as Set.apply)
+  if (Array.isArray(x) && tweeItems(x, 0) > 1000) return;
   (a.temp ? e.temp : e.vars)[a.name] = x;
 }
 
@@ -3906,11 +3951,13 @@ function tweeDisplayName(arg) {
   if (arg.length >= 2 && (arg[0] === "\x22" || arg[0] === "\x27") && arg[arg.length - 1] === arg[0]) arg = arg.slice(1, -1);
   return arg.trim();
 }
-function tweeExpand(story, body, depth) {
+// (no more than 1,000 of them and 1 MB, as story.expand: passages that show each other could grow without end)
+function tweeExpand(story, body, depth, count = { n: 0, size: 0 }) {
   if (!body.includes('display')) return body;
   return body.replace(TWEE_DISPLAY, (m, arg) => {
     const p = story.passages.get(tweeDisplayName(arg));
-    return !p || depth >= 8 ? '' : tweeExpand(story, p.body, depth + 1);
+    if (!p || depth >= 8 || ++count.n > 1000 || (count.size += p.body.length) > 1e6) return '';
+    return tweeExpand(story, p.body, depth + 1, count);
   });
 }
 // With joined choices, a passage is played up to the end of its first line with a link outside any
@@ -3973,6 +4020,7 @@ function parseTwee(text) {
     for (let n = 0; n < lines.length; n++) {
       let line = lines[n].replace(/\r$/, '');
       if (n === 0) line = stripBom(line);
+      if (line.length > 20000 && line.split(/<<|\[\[/).length > 2000) throw new Error("line " + (n + 1) + " is too long to read"); // (each << and [[ is looked for to its end)
       if (line.startsWith("::")) {
         flush();
         let name = line.slice(2).trim(), fixed = false;
@@ -14173,12 +14221,9 @@ function notifyMode() {
 // whether a message that comes, and a notification, makes a sound: not until the reader turns it on, but in a chat story with a message sound of its own
 const chimeOn = () => (typeof prefs.chime === "boolean" ? prefs.chime : !!(CS.on && CS.skin.own && CS.skin.own.sounds.message));
 const chimes = () => prefs.sound && chimeOn();
-// The player as a browser's app, with its service worker (web/sw.js): switched off for now
-const PWA = false;
-// (Chrome on Android, and the browsers made from it, show a page's notifications only through a service worker)
 const ownPage = (() => { let z = document.getElementById("ownStory"); try { z ||= window.parent !== window && window.parent.campfireLook ? window.parent.document.getElementById("ownStory") : null; } catch (e) { /* another site's page around this one */ } return z; })(); // the story inside this page (the editor's Export web page), or in the page of the phone around it
-// (a page opened from a file can't keep the permission)
-const canNotify = () => 'Notification' in window && !(ownPage && window.origin === "null") && (PWA || !/Android.*Chrome/.test(navigator.userAgent));
+// (a page opened from a file can't keep the permission; Chrome on Android, and the browsers made from it, show a page's notifications only through a service worker)
+const canNotify = () => 'Notification' in window && !(ownPage && window.origin === "null") && (!!NT.worker || !/Android.*Chrome/.test(navigator.userAgent));
 // whether they are on and the browser lets this page show them, for the player's own switch
 const notifyOn = () => notifyMode() !== 'off' && (!!APP || (canNotify() && Notification.permission === 'granted'));
 // Notifications are on from the start, so the browser is asked at the first tap in a story, as the app asks Android (mobile/app.js).
@@ -14256,26 +14301,17 @@ function workerShow(title, o, open) {
   w.showNotification(title, { ...o, tag, data: { page: location.href } }).then(() => { if (shut.on) drop(); }, (e) => { NT.open = null; if (!NT.warned) { NT.warned = true; notifyFailed(e); } });
 }
 
-/* ---------- on the home screen, and without a connection ---------- */
-// The player as an app of the browser's: with sw.js and player.webmanifest beside it on a web server it can be installed,
-// and opens without a connection. Not for a page that is one story, or in the mobile app. Without those files nothing happens.
-// Switched off for now (PWA, above): a browser that has it from before drops it, and keeps its stories and progress.
-async function dropPage() {
-  try {
-    const r = await navigator.serviceWorker.getRegistration(), w = r && (r.active || r.waiting || r.installing);
-    if (!w || w.scriptURL !== new URL("sw.js", location.href).href) return;
-    await r.unregister(); for (const c of ["campfire-page", "campfire-ahead"]) await caches.delete(c);
-  } catch (e) { /* none here */ }
-}
+/* ---------- its service worker, for notifications and without a connection ---------- */
+// With sw.js beside it on a web server the page has notifications in every browser, and opens without a connection. It isn't
+// offered as an app to install. Not for a page with its story inside, or in the mobile app. Without that file nothing happens.
 async function keepPage() {
-  if (APP || !window.isSecureContext || !/^http/.test(location.protocol) || !("serviceWorker" in navigator)) return;
-  if (!PWA) return dropPage();
+  if (APP || ownPage || !window.isSecureContext || !/^http/.test(location.protocol) || !("serviceWorker" in navigator)) return;
   let w;
   try { w = await navigator.serviceWorker.register("sw.js"); } catch (e) { return; } // (no such file here)
   NT.worker = w;
   navigator.serviceWorker.addEventListener("message", (e) => { if (!e.data || e.data.campfire !== "tap") return; const open = NT.tap; NT.tap = null; if (open) open(); else if (e.data.chat && G.started) gameGo(e.data.chat); });
   navigator.serviceWorker.ready.then((r) => { const c = new MessageChannel(); c.port1.onmessage = (e) => { NT.push = e.data === true; notifyBack(); }; r.active.postMessage({ campfire: "push" }, [c.port2]); });
-  for (const [rel, href] of [["manifest", "player.webmanifest"], ["apple-touch-icon", "icon-192.png"]]) { const l = el("link"); l.rel = rel; l.href = href; document.head.appendChild(l); }
+  if (G.home) return; // (a published story comes from the library each time)
   const here = location.origin + location.pathname;
   try { const c = await caches.open("campfire-page"); if (!(await c.match(here))) await c.add(here); } catch (e) { /* no room, or no network */ }
 }
@@ -14296,7 +14332,6 @@ function keepSaves() {
   if (asks && prefs.keptAsk) return;
   st.persisted().then((yes) => { if (yes) return; if (asks) { prefs.keptAsk = true; savePrefs(); } return st.persist(); }).catch(() => {});
 }
-window.addEventListener("appinstalled", keepSaves);
 // a line {who, text} as a notification has it
 const notifyNote = (x) => ({ title: oneLine(x.who || (G.app && G.app.skin && G.app.skin.label) || G.title || "Story"), body: notifyText(x.text) });
 // whether an engine's node n is a message to notify of: a text come in, not a picture alone
@@ -19156,7 +19191,8 @@ const fullRow = () => (APP ? [{ label: chatSay("full", "Full screen"), get on() 
 if (APP && prefs.full) APP.full(true);
 // In the mobile app: a link to its newer build, while there is one. It is looked for as the app opens or comes back, and with the settings.
 let appNew = "";
-const updateRow = () => (appNew ? [{ label: chatSay("updateApp", "Update app"), act() { location.href = appNew; } }] : []); // (the phone's browser downloads it; this page stays)
+const updateRow = () => (appNew ? [{ label: chatSay("updateApp", "Update app"), act() { location.href = appNew; } }] // (the phone's browser downloads it; this page stays)
+  : !APP && /Android/.test(navigator.userAgent) && (G.home || LIBRARY) ? [{ label: chatSay("getApp", "Get the app"), act() { (window.top === window ? window : window.top).location.href = "https://github.com/robdevops/storyengine/releases/download/nightly-android/campfire-engine.apk"; } }] : []); // (on the site, for who plays there on an Android phone)
 async function updateLook(then) { if (!APP || !APP.update) return; const at = await APP.update(); if (at !== appNew) { appNew = at; if (then) then(); } }
 updateLook(); document.addEventListener("visibilitychange", () => { if (!document.hidden) updateLook(); });
 /* [GAMES */
@@ -20380,7 +20416,7 @@ const INKPLAY = (() => {
   // what an author's ink can't have, and what to call it
   const NOT = { "~ret": "function", "->->": "tunnel", thread: "thread", turn: "turns", listInt: "list", range: "list", lrnd: "list",
     "?": "list", "!?": "list", "^": "list", LIST_INVERT: "list", LIST_ALL: "list", LIST_MIN: "list", LIST_MAX: "list", LIST_COUNT: "list", LIST_VALUE: "list", POW: "float", FLOOR: "float", CEILING: "float", INT: "float", FLOAT: "float" };
-  const DECL = "global decl", MAX_STEPS = 1e6;
+  const DECL = "global decl", MAX_STEPS = 1e5, MAX_OUT = 5000;
   const INT = 0, FLOAT = 1, STR = 2, DIVERT = 3, VOID = 4;
   class InkError extends Error {}
   const fail = (m) => { throw new InkError(m); };
@@ -20601,6 +20637,7 @@ const INKPLAY = (() => {
         let snap = null;
         for (let n = 0; ; n++) {
           if (n === MAX_STEPS) fail("no line in " + MAX_STEPS + " steps: a loop with no way out");
+          if (this.s.out.length > MAX_OUT) fail("a line with no end");
           this.step();
           if (!this.more) this.followDefault();
           if (!this.s.out.some((it) => it.k === "str")) {
@@ -20752,7 +20789,7 @@ const INKPLAY = (() => {
         case "srnd": s.seed = this.int(); s.random = 0; s.ev.push({ t: VOID }); break;
         case "seq": { // which part of a shuffle to show: each comes once before any comes again
           const n = this.int(), count = this.int();
-          if (n <= 0 || count < 0 || !s.box) fail("a shuffle of " + n + " parts, shown " + count + " times");
+          if (n <= 0 || n > 10000 || count < 0 || !s.box) fail("a shuffle of " + n + " parts, shown " + count + " times");
           let hash = Math.trunc(count / n) + s.seed;
           for (let i = 0; i < s.box.path.length; i++) hash += s.box.path.charCodeAt(i);
           const rand = netRandom(hash), left = Array.from({ length: n }, (x, k) => k);
@@ -20893,6 +20930,29 @@ const CHATWORDS = (() => {
     restartYes: ["Start again", "Neu starten", "Recommencer", "Reiniciar", "Ricomincia", "Recomeçar", "Opnieuw starten", "Zacznij od nowa", "Börja om", "Baştan başla", "Начать заново", "Почати спочатку", "やり直す", "다시 시작", "重新开始"],
     cancel: ["Cancel", "Abbrechen", "Annuler", "Cancelar", "Annulla", "Cancelar", "Annuleren", "Anuluj", "Avbryt", "Vazgeç", "Отмена", "Скасувати", "キャンセル", "취소", "取消"],
     other: ["My library", "Meine Bibliothek", "Ma bibliothèque", "Mi biblioteca", "La mia libreria", "Minha biblioteca", "Mijn bibliotheek", "Moja biblioteka", "Mitt bibliotek", "Kitaplığım", "Моя библиотека", "Моя бібліотека", "マイライブラリ", "내 서재", "我的书库"],
+    // (its tabs)
+    tabYou: ["You", "Du", "Toi", "Tú", "Tu", "Você", "Jij", "Ty", "Du", "Sen", "Моё", "Моє", "マイページ", "내 이야기", "我的"],
+    tabTop: ["Top", "Top", "Top", "Top", "Top", "Top", "Top", "Top", "Topp", "En iyiler", "Топ", "Топ", "人気", "인기", "热门"],
+    tabNew: ["New", "Neu", "Nouveau", "Nuevo", "Novità", "Novas", "Nieuw", "Nowe", "Nytt", "Yeni", "Новое", "Нове", "新着", "최신", "最新"],
+    tabImport: ["Import", "Import", "Importer", "Importar", "Importa", "Importar", "Importeren", "Import", "Importera", "İçe aktar", "Импорт", "Імпорт", "インポート", "가져오기", "导入"],
+    getting: ["Loading …", "Wird geladen …", "Chargement…", "Cargando…", "Caricamento…", "Carregando…", "Laden…", "Ładowanie…", "Laddar …", "Yükleniyor…", "Загрузка…", "Завантаження…", "読み込み中…", "불러오는 중…", "加载中…"],
+    reloadList: ["Refresh", "Aktualisieren", "Actualiser", "Actualizar", "Aggiorna", "Atualizar", "Vernieuwen", "Odśwież", "Uppdatera", "Yenile", "Обновить", "Оновити", "更新", "새로고침", "刷新"],
+    retryList: ["Retry", "Erneut versuchen", "Recharger", "Reintentar", "Riprova", "Tentar de novo", "Opnieuw proberen", "Spróbuj ponownie", "Försök igen", "Yeniden dene", "Повторить", "Спробувати ще раз", "再試行", "다시 시도", "重试"],
+    noReach: ["campfires.ink can’t be reached. Check your connection.", "campfires.ink ist nicht erreichbar. Prüfe deine Verbindung.", "Impossible de joindre campfires.ink. Vérifie ta connexion.", "No se puede conectar con campfires.ink. Revisa tu conexión.", "campfires.ink non è raggiungibile. Controlla la connessione.", "Não deu para acessar campfires.ink. Verifique sua conexão.", "campfires.ink is niet bereikbaar. Controleer je verbinding.", "Nie można połączyć się z campfires.ink. Sprawdź połączenie.", "Det går inte att nå campfires.ink. Kontrollera anslutningen.", "campfires.ink adresine ulaşılamıyor. Bağlantını kontrol et.", "Нет связи с campfires.ink. Проверь подключение.", "Немає зв’язку з campfires.ink. Перевір з’єднання.", "campfires.ink に接続できません。通信環境を確認してください。", "campfires.ink에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.", "无法连接 campfires.ink。请检查网络连接。"],
+    noneListed: ["No stories here yet.", "Hier gibt es noch keine Geschichten.", "Aucune histoire ici pour l’instant.", "Todavía no hay historias aquí.", "Qui non ci sono ancora storie.", "Ainda não há histórias aqui.", "Hier zijn nog geen verhalen.", "Nie ma tu jeszcze żadnych historii.", "Här finns inga berättelser än.", "Burada henüz hikâye yok.", "Здесь пока нет историй.", "Тут поки немає історій.", "まだ物語がありません。", "아직 이야기가 없어요.", "这里还没有故事。"],
+    noneKept: ["The stories you open are listed here, and your place in each is kept.", "Hier stehen die Geschichten, die du öffnest. Deine Stelle bleibt jeweils gespeichert.", "Les histoires que tu ouvres s’affichent ici, et ta progression est conservée.", "Aquí aparecen las historias que abres, y tu progreso se guarda.", "Qui trovi le storie che apri, con i tuoi progressi salvati.", "As histórias que você abre aparecem aqui, com seu progresso salvo.", "Hier staan de verhalen die je opent. Je voortgang blijft bewaard.", "Tu znajdziesz otwarte historie wraz z zapisanymi postępami.", "Här visas berättelserna du öppnar, och din plats i dem sparas.", "Açtığın hikâyeler burada listelenir ve kaldığın yer saklanır.", "Здесь появятся открытые истории, и прогресс в них сохранится.", "Тут з’являться відкриті історії, і прогрес у них збережеться.", "開いた物語がここに並び、進行状況も保存されます。", "연 이야기가 여기에 모이고, 진행 상황도 저장돼요.", "你打开的故事会列在这里，进度也会保留。"],
+    importHow: ["Open a chat story from Twine or Inky, or a Twee file, with its pictures and sounds.", "Öffne eine Chatgeschichte aus Twine oder Inky oder eine Twee-Datei, samt Bildern und Tönen.", "Ouvre une histoire de Twine ou d’Inky, ou un fichier Twee, avec ses images et ses sons.", "Abre una historia de Twine o Inky, o un archivo Twee, con sus imágenes y sonidos.", "Apri una storia di Twine o Inky, o un file Twee, con le sue immagini e i suoi suoni.", "Abra uma história do Twine ou do Inky, ou um arquivo Twee, com suas imagens e sons.", "Open een chatverhaal uit Twine of Inky, of een Twee-bestand, met de afbeeldingen en geluiden.", "Otwórz historię z Twine lub Inky albo plik Twee, razem z obrazami i dźwiękami.", "Öppna en berättelse från Twine eller Inky, eller en Twee-fil, med bilder och ljud.", "Twine veya Inky ile yapılmış bir hikâyeyi ya da bir Twee dosyasını, resimleri ve sesleriyle birlikte aç.", "Открой историю из Twine или Inky либо файл Twee вместе с картинками и звуками.", "Відкрий історію з Twine чи Inky або файл Twee разом із зображеннями та звуками.", "Twine や Inky で作った物語、または Twee ファイルを、画像や音声と一緒に開けます。", "Twine이나 Inky로 만든 이야기 또는 Twee 파일을 그림, 소리와 함께 열어 보세요.", "打开用 Twine 或 Inky 制作的故事，或 Twee 文件，连同图片和声音。"],
+    keptHere: ["What you open stays on this device.", "Was du öffnest, bleibt auf diesem Gerät.", "Ce que tu ouvres reste sur cet appareil.", "Lo que abres se queda en este dispositivo.", "Ciò che apri resta su questo dispositivo.", "O que você abre fica neste aparelho.", "Wat je opent, blijft op dit apparaat.", "To, co otwierasz, zostaje na tym urządzeniu.", "Det du öppnar stannar på den här enheten.", "Açtıkların bu cihazda kalır.", "Всё, что ты открываешь, остаётся на этом устройстве.", "Усе, що ти відкриваєш, лишається на цьому пристрої.", "開いたものはこの端末にだけ保存されます。", "연 파일은 이 기기에만 저장돼요.", "你打开的内容只保存在这台设备上。"],
+    pasteLink: ["Or paste a link to a story", "Oder füge einen Link zu einer Geschichte ein", "Ou colle le lien d’une histoire", "O pega el enlace de una historia", "Oppure incolla il link di una storia", "Ou cole o link de uma história", "Of plak een link naar een verhaal", "Albo wklej link do historii", "Eller klistra in en länk till en berättelse", "Ya da bir hikâyenin bağlantısını yapıştır", "Или вставь ссылку на историю", "Або встав посилання на історію", "物語のリンクを貼り付ける", "또는 이야기 링크 붙여넣기", "或粘贴故事链接"],
+    noFetch: ["Nothing could be loaded from this link: there is no connection, or that site doesn’t allow it. Download the file there, then open it here.", "Von diesem Link ließ sich nichts laden: Es gibt keine Verbindung, oder die Website erlaubt es nicht. Lade die Datei dort herunter und öffne sie dann hier.", "Rien n’a pu être chargé depuis ce lien : pas de connexion, ou ce site ne le permet pas. Télécharge le fichier là-bas, puis ouvre-le ici.", "No se pudo cargar nada desde este enlace: no hay conexión o el sitio no lo permite. Descarga el archivo allí y luego ábrelo aquí.", "Non è stato possibile caricare nulla da questo link: manca la connessione o il sito non lo consente. Scarica il file da lì, poi aprilo qui.", "Não deu para carregar nada deste link: sem conexão, ou o site não permite. Baixe o arquivo lá e depois abra aqui.", "Van deze link kon niets worden geladen: er is geen verbinding of die site staat het niet toe. Download het bestand daar en open het hier.", "Nie udało się nic wczytać z tego linku: brak połączenia albo ta strona na to nie pozwala. Pobierz tam plik, a potem otwórz go tutaj.", "Inget kunde laddas från länken: anslutningen saknas eller så tillåter inte webbplatsen det. Ladda ner filen där och öppna den sedan här.", "Bu linkten bir şey yüklenemedi: bağlantı yok ya da o site izin vermiyor. Dosyayı oradan indir, sonra burada aç.", "По этой ссылке ничего не загрузилось: нет подключения или сайт этого не позволяет. Скачай файл там, а потом открой его здесь.", "За цим посиланням нічого не завантажилося: немає з’єднання або сайт цього не дозволяє. Завантаж файл там, а потім відкрий його тут.", "このリンクからは読み込めませんでした。接続がないか、サイトが許可していません。ファイルをダウンロードしてから、ここで開いてください。", "이 링크에서 불러오지 못했어요. 연결이 없거나 그 사이트가 허용하지 않아요. 파일을 내려받은 다음 여기에서 열어 주세요.", "无法从此链接加载：没有网络连接，或该网站不允许。请先在那里下载文件，再在这里打开。"],
+    stoppedLast: ["The last story stopped the player twice, so it wasn’t opened by itself.", "Die letzte Geschichte hat den Player zweimal angehalten und wurde deshalb nicht von selbst geöffnet.", "La dernière histoire a bloqué le lecteur deux fois ; elle n’a donc pas été rouverte toute seule.", "La última historia bloqueó el reproductor dos veces, así que no se abrió sola.", "L’ultima storia ha bloccato il lettore due volte, quindi non è stata riaperta da sola.", "A última história travou o player duas vezes, por isso não foi aberta sozinha.", "Het laatste verhaal liet de speler twee keer vastlopen en is daarom niet vanzelf geopend.", "Ostatnia historia dwa razy zawiesiła odtwarzacz, więc nie otworzyła się sama.", "Den senaste berättelsen låste spelaren två gånger, så den öppnades inte av sig själv.", "Son hikâye oynatıcıyı iki kez dondurdu, bu yüzden kendiliğinden açılmadı.", "Последняя история дважды подвесила плеер, поэтому сама не открылась.", "Остання історія двічі підвісила програвач, тому сама не відкрилася.", "前回の物語でプレーヤーが2回止まったため、自動では開きませんでした。", "지난 이야기에서 플레이어가 두 번 멈춰서 자동으로 열지 않았어요.", "上次的故事让播放器卡住了两次，因此没有自动打开。"],
+    noStory: ["There is no story at this link. It was taken down, or the link is wrong.", "Unter diesem Link gibt es keine Geschichte. Sie wurde entfernt, oder der Link ist falsch.", "Il n’y a aucune histoire à ce lien. Elle a été retirée, ou le lien est incorrect.", "No hay ninguna historia en este enlace. La retiraron o el enlace es incorrecto.", "A questo link non c’è nessuna storia. È stata rimossa o il link è sbagliato.", "Não há nenhuma história neste link. Ela foi removida ou o link está errado.", "Er staat geen verhaal op deze link. Het is verwijderd of de link klopt niet.", "Pod tym linkiem nie ma historii. Została usunięta albo link jest błędny.", "Det finns ingen berättelse på den här länken. Den har tagits bort eller så är länken fel.", "Bu bağlantıda hikâye yok. Kaldırılmış ya da bağlantı yanlış.", "По этой ссылке нет истории. Её убрали, или ссылка неверна.", "За цим посиланням немає історії. Її прибрали, або посилання хибне.", "このリンクに物語はありません。削除されたか、リンクが間違っています。", "이 링크에는 이야기가 없어요. 삭제되었거나 링크가 잘못되었어요.", "此链接没有故事。它已被移除，或链接有误。"],
+    adultAsk: ["This story is for adults: it can be sexual or very violent.", "Diese Geschichte ist für Erwachsene: Sie kann sexuell oder sehr gewalttätig sein.", "Cette histoire est réservée aux adultes : elle contient des scènes sexuelles ou très violentes.", "Esta historia es para adultos: puede ser sexual o muy violenta.", "Questa storia è per adulti: può essere a sfondo sessuale o molto violenta.", "Esta história é para adultos: pode ser sexual ou muito violenta.", "Dit verhaal is voor volwassenen: het kan seksueel of zeer gewelddadig zijn.", "Ta historia jest dla dorosłych: może zawierać seks lub dużo przemocy.", "Den här berättelsen är för vuxna: den kan vara sexuell eller mycket våldsam.", "Bu hikâye yetişkinler içindir: cinsellik veya aşırı şiddet içerebilir.", "Эта история для взрослых: в ней могут быть секс или жестокое насилие.", "Ця історія для дорослих: у ній можуть бути секс або жорстоке насильство.", "この物語は成人向けです。性的または非常に暴力的な内容を含むことがあります。", "성인용 이야기예요. 성적이거나 매우 폭력적인 내용이 있을 수 있어요.", "这个故事仅限成人：可能含有性或非常暴力的内容。"],
+    adultYes: ["I am 18 or older", "Ich bin 18 oder älter", "J’ai 18 ans ou plus", "Tengo 18 años o más", "Ho almeno 18 anni", "Tenho 18 anos ou mais", "Ik ben 18 of ouder", "Mam co najmniej 18 lat", "Jag är 18 eller äldre", "18 yaşında veya daha büyüğüm", "Мне уже есть 18", "Мені вже є 18", "18歳以上です", "18세 이상이에요", "我已满18岁"],
+    moreList: ["More", "Mehr", "Plus", "Más", "Altro", "Mais", "Meer", "Więcej", "Mer", "Daha fazla", "Ещё", "Ще", "もっと見る", "더 보기", "更多"],
+    openingIt: ["Opening the story …", "Die Geschichte wird geöffnet …", "Ouverture de l’histoire…", "Abriendo la historia…", "Apertura della storia…", "Abrindo a história…", "Het verhaal wordt geopend…", "Otwieranie historii…", "Öppnar berättelsen …", "Hikâye açılıyor…", "История открывается…", "Історія відкривається…", "物語を開いています…", "이야기를 여는 중…", "正在打开故事…"],
+    moreStories: ["More stories", "Mehr Geschichten", "Plus d’histoires", "Más historias", "Altre storie", "Mais histórias", "Meer verhalen", "Więcej historii", "Fler berättelser", "Daha fazla hikâye", "Другие истории", "Інші історії", "ほかの物語", "다른 이야기", "更多故事"],
+    getApp: ["Get the app", "App holen", "Obtenir l’appli", "Obtener la app", "Scarica l’app", "Baixar o app", "App downloaden", "Pobierz aplikację", "Hämta appen", "Uygulamayı indir", "Скачать приложение", "Завантажити застосунок", "アプリを入手", "앱 받기", "获取应用"],
     openMore: ["Open…", "Öffnen …", "Ouvrir…", "Abrir…", "Apri…", "Abrir…", "Openen…", "Otwórz…", "Öppna…", "Aç…", "Открыть…", "Відкрити…", "開く…", "열기…", "打开…"],
     openFolder: ["Open a folder…", "Ordner öffnen …", "Ouvrir un dossier…", "Abrir una carpeta…", "Apri una cartella…", "Abrir uma pasta…", "Map openen…", "Otwórz folder…", "Öppna en mapp…", "Klasör aç…", "Открыть папку…", "Відкрити теку…", "フォルダを開く…", "폴더 열기…", "打开文件夹…"],
     openNow: ["Open now", "Gerade offen", "Ouverte", "Abierta", "Aperta", "Aberta", "Nu open", "Otwarta", "Öppen nu", "Şu an açık", "Открыта", "Відкрита", "開いています", "열려 있음", "已打开"],
@@ -21090,8 +21150,9 @@ const CHATS = (() => {
     flush(); return out;
   }
   const HAS_MARK = /[*_~]/;
-  const bare = (t) => (HAS_MARK.test(t) ? spans([...t], (m, s) => s, (s) => s) : t);
-  const styled = (t, esc) => (HAS_MARK.test(t) ? spans([...t], (m, s) => { const g = m === "~~" ? "s" : m === "**" || m === "__" ? "b" : "i"; return `<${g}>${s}</${g}>`; }, esc) : esc(t));
+  const HAS = (t) => HAS_MARK.test(t) && t.length <= 5000; // (a longer one is shown as it is: chatstyle.go)
+  const bare = (t) => (HAS(t) ? spans([...t], (m, s) => s, (s) => s) : t);
+  const styled = (t, esc) => (HAS(t) ? spans([...t], (m, s) => { const g = m === "~~" ? "s" : m === "**" || m === "__" ? "b" : "i"; return `<${g}>${s}</${g}>`; }, esc) : esc(t));
 
   const FACE = /^(.*\S)\s+(\S+\.(?:png|jpe?g))$/i; // whose a [profile] line is, and the picture after the name
   // A line of the reader's own, "You: I'm awake.", unless someone in the story has that name: one button that says it, tapped to
@@ -21450,6 +21511,7 @@ const CHATS = (() => {
   // The settings of a story's look, which chatSkinRead reads.
   const SKIN = /^(?:(?:lock )?skin|skin name|mode|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|layout|(?:light|dark) .+)$/;
 
+  const bag = (...o) => Object.assign(Object.create(null), ...o); // (by names of the story's: one can be called constructor)
   /* A story to play, of a source. A play st is {at: the script, path, open, you: whether that is a line of the reader's own and not the script's choices, ask, mark, chat, last, told, groups,
      passed: the checkpoints passed since the last choice, answer or going back}; play() takes a step and reads on to where it stops. */
   class Story {
@@ -21483,7 +21545,7 @@ const CHATS = (() => {
     // vars: what the variables are to be from the start, for the editor's preview, in a Twee story
     start(seed, vars) {
       const start = vars || {}, at = this.src.open(seed, start); at.trace = this.trace;
-      return { at, seed, start, path: [], open: null, you: false, ask: "", mark: "", chat: "", last: "", spoke: {}, told: false, groups: {}, passed: 0 };
+      return { at, seed, start, path: [], open: null, you: false, ask: "", mark: "", chat: "", last: "", spoke: {}, told: false, groups: bag(), passed: 0 };
     }
     // play takes step: {} at the start, {c: a choice, from 0}, {a: an answer} or {g: 1}, on past a wait or a checkpoint;
     // {k: 1} is that too, just gone back to a checkpoint: the path has its label, m, and st.passed, n, with it. The turn it gives:
@@ -21539,7 +21601,7 @@ const CHATS = (() => {
           case "joined": case "left": {
             const g = st.groups[st.chat];
             if (!g) { if (this.stray) this.stray(e.text, st.chat); break; } // nobody joins or leaves a private chat
-            st.groups = Object.assign({}, st.groups, { [st.chat]: e.k === "left" ? g.filter((x) => x !== e.name) : this.inChat(st, e.name) ? g : g.concat([e.name]) });
+            st.groups = bag(st.groups, { [st.chat]: e.k === "left" ? g.filter((x) => x !== e.name) : this.inChat(st, e.name) ? g : g.concat([e.name]) });
             add({ k: e.k, text: e.text, name: e.name, people: st.groups[st.chat].slice() });
             break;
           }
@@ -21584,11 +21646,13 @@ const CHATS = (() => {
     strays() {
       if (!this.src.lines.some((l) => { const k = readLine(l, (n) => this.speaks(n), this.chats).k; return k === "joined" || k === "left"; })) return [];
       const out = new Map(), taken = new Map(), times = (o) => taken.get(o) || 0;
+      const until = performance.now() + 300; // (the page waits meanwhile)
       this.stray = (text, chat) => out.set(text + "\n" + chat, [text, chat]);
       try {
         for (let n = 0; n < 40; n++) {
           const st = this.start(n, {}); let step = {};
           for (let k = 0; k < 1000; k++) {
+            if (performance.now() > until) { n = 40; break; }
             const t = this.turn(st, step, st.path = []);
             if (t.end !== null) break;
             if (t.choices) { const o = st.open; let b = 0; for (let i = 1; i < o.length; i++) if (times(o[i]) < times(o[b])) b = i; taken.set(o[b], times(o[b]) + 1); step = { c: b }; } else step = t.input ? { a: "1" } : { g: 1 };
@@ -21601,7 +21665,7 @@ const CHATS = (() => {
     inChat(st, name) { return Object.values(st.groups).some((g) => g.includes(name)); }
     enterChat(st, e, add) {
       st.told = st.told && st.chat === e.text; st.chat = e.text;
-      if (e.k === "group" && (e.people || !st.groups[e.text])) st.groups = Object.assign({}, st.groups, { [e.text]: (e.people || []).slice() });
+      if (e.k === "group" && (e.people || !st.groups[e.text])) st.groups = bag(st.groups, { [e.text]: (e.people || []).slice() });
       const g = st.groups[e.text];
       if (!g) st.last = e.text; else if (!g.includes(st.last)) st.last = "";
       add({ k: "open", people: g ? g.slice() : null });
@@ -22425,7 +22489,7 @@ const CHATLOOK = (() => {
       const say = Q.input != null ? plain(Q.input) || word("typeIt") : word("ownWay");
       h = `${Q.question ? `<h2 class="kq">${esc(Q.question)}</h2>` : ""}${options(Q)}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : word("ownWords"))}"><button aria-label="${esc(word("send"))}">${PLANE}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
     } else if (Q && chatOf(Q.chat)) { const n = unread(Q.chat); h = `<button class="kopt" data-open="${esc(Q.chat)}"><span>${esc(word("waitsIn", { name: chatOf(Q.chat).title }))}</span>${n ? `<span class="kbad num" aria-label="${esc(word("unread", { n }))}">${n}</span>` : ""}</button>`; }
-    else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${[rich(M.end.text), M.end.of > 1 ? word("found", { n: M.end.found, of: M.end.of }) : ""].filter(Boolean).join(" ")}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">${esc(word("backTo", { place: t }))}</button>`).join("")}<button class="pri" data-again>${esc(word("again"))}</button></div>`;
+    else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${[rich(M.end.text), M.end.of > 1 ? word("found", { n: M.end.found, of: M.end.of }) : ""].filter(Boolean).join(" ")}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">${esc(word("backTo", { place: t }))}</button>`).join("")}<button class="pri" data-again>${esc(word("again"))}</button>${M.more ? `<button data-more>${esc(word("moreStories"))}</button>` : ""}</div>`;
     else if (M.wait) h = waitCard(M.wait);
     const box = ID("csTray"), mine = !!(c && Q && Q.chat === open), done = !!(Q || M.end || M.over);
     if (h === tray && !(done && box.classList.contains("kkeep"))) return;
@@ -22595,6 +22659,7 @@ const CHATLOOK = (() => {
     else if ("zoom" in d) b.closest("dialog").zoom();
     else if (d.mark) M.mark(+d.mark);
     else if ("again" in d) M.again();
+    else if ("more" in d) M.more();
     else if (d.tab) { tab = d.tab; drawRows(); ID("csTabs").querySelector(`[data-tab=${tab}]`).focus(); }
     else if (b.id === "csHome") { q = ID("csQ").value = ""; ID("csQ").classList.add("koff"); ID("csFind").setAttribute("aria-expanded", "false"); tab = "all"; drawRows(); root.querySelector(".kscr").scrollTop = 0; }
     else if (d.foot) M.foot[+d.foot][1]();
@@ -22665,14 +22730,15 @@ const CHAT_MEDIA = { picture: ["png", "jpg", "jpeg"], sound: ["mp3"], voice: ["m
 
 // The files of the author's chat story among those dropped, by the names they are kept as; null if none is one. Of
 // several stories, the reader is asked which. A .zip or a folder can hold the story with its media.
-async function chatGather(list, progress) {
+async function chatGather(list, progress, told = true) { // (told: whether slips are told, as to its author)
   let all = [];
   for (const it of list) {
     const path = it.path || it.file.name, e = extOf(path);
     if (e === "zip") {
-      const entries = await listZip(it.file);
+      const entries = await listZip(it.file), sum = (k) => entries.reduce((n, en) => n + en[k], 0);
+      if (entries.length > 5000 || (sum("uncomp") > 5e8 && sum("uncomp") > sum("comp") * 20)) return null;
       if (entries.some((en) => en.name === "AndroidManifest.xml" || en.name === "Info.plist" || /^Payload\//.test(en.name) || (extOf(en.name) !== "zip" && PACKAGE.includes(extOf(en.name))))) return null; // GAMES
-      for (const en of entries) if (!/[\\/]$/.test(en.name)) all.push({ path: stemOf(path) + "/" + en.name, size: en.uncomp, get: () => extractZip(en) });
+      for (const en of entries) if (!/[\\/]$/.test(en.name) && !(en.uncomp > 1e7 && en.uncomp > en.comp * 100)) all.push({ path: stemOf(path) + "/" + en.name, size: en.uncomp, get: () => extractZip(en) });
     } else if (PACKAGE.includes(e)) return null;
     else all.push({ path, size: it.file.size, get: copyOf(it.file) });
   }
@@ -22691,7 +22757,7 @@ async function chatGather(list, progress) {
     for (const s of r.stories) found.push({ dir, fs, s });
   }
   // what its author perhaps meant, told as the story is dropped, but not to a reader of a page or app with its own story
-  const doubt = async (l) => { if (l.length && (!G.only || (G.tw && G.tw.trial)) && !(APP && APP.only)) await ask("A slip or two, perhaps:\n\n" + l.slice(0, 6).map((x) => "• " + x).join("\n\n") + (l.length > 6 ? "\n\n" + $t("… and {n} more", { n: l.length - 6 }) : ""), [{ label: "Play", value: 1 }]); };
+  const doubt = async (l) => { if (told && l.length && (!G.only || (G.tw && G.tw.trial)) && !(APP && APP.only)) await ask("A slip or two, perhaps:\n\n" + l.slice(0, 6).map((x) => "• " + x).join("\n\n") + (l.length > 6 ? "\n\n" + $t("… and {n} more", { n: l.length - 6 }) : ""), [{ label: "Play", value: 1 }]); };
   if (!found.length) {
     const twee = all.filter((f) => TWEE.includes(extOf(f.path)) && f.text);
     if (!twee.length) for (const f of all) { // a story in a form only its editor reads
@@ -22703,7 +22769,7 @@ async function chatGather(list, progress) {
     if (all.length === 1 && twee.length) await doubt(CHATS.faults(twee[0].text, null));
     // a translation or media for the story that is open
     if (!CS.on || !all.length || !all.every((f) => /\.fix\.[a-z0-9-]+\.json$/i.test(f.path) || Object.values(CHAT_MEDIA).flat().includes(extOf(f.path)))) return null;
-    const files = new Map(CS.files); for (const f of all) { const n = baseName(f.path), in1 = /(?:^|\/)media\/(.+)$/i.exec(f.path); await keep(files, extOf(n) === "json" ? "cst/" + n : "cst/media/" + (in1 ? in1[1] : n), f); } return files;
+    const files = new Map(CS.files); files.id = CS.id; for (const f of all) { const n = baseName(f.path), in1 = /(?:^|\/)media\/(.+)$/i.exec(f.path); await keep(files, extOf(n) === "json" ? "cst/" + n : "cst/media/" + (in1 ? in1[1] : n), f); } return files;
   }
   const titled = (x) => { try { return x.s.langs[0].make().title || x.s.title; } catch (e) { return x.s.title; } };
   let x = found[0]; if (found.length > 1) x = found[await ask(chatGuess("whichStory"), found.map((y, i) => ({ label: titled(y), value: i })))];
@@ -22751,7 +22817,7 @@ async function startChat(files, stored) {
   const text = []; for (const [n, f] of files) if (n.startsWith("cst/") && !n.startsWith("cst/media/")) text.push({ name: n.slice(4), text: await f.blob.text() });
   const { stories, notes } = CHATS.stories(text), s = stories[0]; if (!s) throw new Error("There is no chat story in these files.");
   let title = s.title; try { title = s.langs[0].make().title || title; } catch (e) { /* told below */ }
-  const id = G.tw ? G.tw.id : "chat:" + fnv(s.id + "\0" + title).toString(36) + (G.place ? "@" + G.place : ownPage ? "@" + ownPage.dataset.id : ""); // (many pages can share an address: a game site's, or that of all files)
+  const id = G.tw ? G.tw.id : files.id || "chat:" + fnv(s.id + "\0" + title).toString(36) + (G.place || files.pub ? "@" + (G.place || files.pub) : ownPage ? "@" + ownPage.dataset.id : ""); // (many pages can share an address: a game site's, or that of all files)
   let v = s.langs.find((l) => l.code === (prefs.lang[id] || "-"));
   if (!v && s.langs.length > 1) {
     const mine = (navigator.languages || [navigator.language || "en"]).map((l) => CHATS.langCode(String(l)) || CHATS.langCode(String(l).split("-")[0]));
@@ -22793,13 +22859,14 @@ function csMedia(name) {
 const csDelays = () => { const p = prefs.delays && prefs.delays[G.gameId]; return p == null ? !CS.S.skip : p; };
 
 /* the play */
-function csClean() { Object.assign(CS, { log: {}, chats: [], at: "", next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, who: new Map(), wait: null, end: null, shown: false, last: "", said: 0, pend: [] }); }
+const csBy = (...o) => Object.assign(Object.create(null), ...o); // (by chat: one can be called constructor)
+function csClean() { Object.assign(CS, { log: csBy(), chats: [], at: "", next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: csBy(), who: new Map(), wait: null, end: null, shown: false, last: "", said: 0, pend: [] }); }
 // K is what is kept: seed, start (the variables set from the start: the editor's preview only), path, n (lines of the last turn shown), at (when the
 // last of them was, or the answer), read (messages seen, by chat), own (answers in the reader's own words, by number), lone (a link
 // alone was a button when it was kept; not in older ones; 2 since stories have no clock).
 function csBegin(vars) {
   const S = CS.S; csClean();
-  CS.K = { v: 1, digest: S.digest, lang: CS.code, seed: crypto.getRandomValues(new Uint32Array(1))[0], start: vars || {}, path: [], n: 0, at: Date.now(), read: {}, own: {}, open: null, lone: 2 };
+  CS.K = { v: 1, digest: S.digest, lang: CS.code, seed: crypto.getRandomValues(new Uint32Array(1))[0], start: vars || {}, path: [], n: 0, at: Date.now(), read: csBy(), own: {}, open: null, lone: 2 };
   CS.st = S.start(CS.K.seed, CS.K.start); CS.K.start = CS.st.start; csTurn(S.play(CS.st, {}));
 }
 function csRestore(K) {
@@ -22821,7 +22888,7 @@ function csRestore(K) {
 // What is kept by the name of a chat or an ending, moved to those of another language: they come in the same order in each.
 function csRename(names, ends) {
   if (ends.length === CS.S.ends.length && ends.some((n, i) => n !== CS.S.ends[i])) try { const f = JSON.parse(lsGet("ends:" + CS.id) || "[]"); lsSet("ends:" + CS.id, JSON.stringify([...new Set(f.map((n) => (ends.includes(n) ? CS.S.ends[ends.indexOf(n)] : n)))])); } catch (e) { /* none kept */ }
-  const K = CS.K, read = {}; if (names.every((n, i) => !CS.chats[i] || CS.chats[i].id === n)) return;
+  const K = CS.K, read = csBy(); if (names.every((n, i) => !CS.chats[i] || CS.chats[i].id === n)) return;
   names.forEach((n, i) => { const c = CS.chats[i]; if (c && n in K.read) read[c.id] = K.read[n]; }); K.read = read;
   const c = CS.chats[names.indexOf(K.open)]; K.open = c ? c.id : null;
 }
@@ -22831,6 +22898,7 @@ function csTurn(t) { CS.T = t; csMark(t); CS.K.n = 0; CS.K.path = CS.st.path; CS
 // One step on: whether the story could take it. An error in it is told, not an ending: a question stays open for another
 // answer, and else the play stops where it is, to try the step again after a reload.
 function csStep(step) {
+  if (!G.only) stillAlive(1000);
   try { csTurn(CS.S.play(CS.st, step)); return true; }
   catch (e) { const stuck = word("stuck", { error: e.message }); if (CS.T.on) CS.T = { ...CS.T, end: "", on: false, broken: true, stuck }; else toast(stuck); return false; }
 }
@@ -22901,8 +22969,8 @@ function csRun() {
     if (K.n < t.events.length) {
       const x = t.events[K.n], [gap, typing] = csPace(x), due = K.at + gap + typing;
       if (now < K.at + gap) { later(K.at + gap); break; }
-      if (now < due) { if (CS.typing[x.chat] !== x.who) { CS.typing = { [x.chat]: x.who }; CHATLOOK.draw(); } later(due); break; }
-      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (m && m.who && !m.me) notifyLate(due); if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "sound") { if (live) csSound(x.file); continue; } if (x.k === "open" || (x.k === "profile" && !m)) { CHATLOOK.draw(); continue; }
+      if (now < due) { if (CS.typing[x.chat] !== x.who) { CS.typing = csBy({ [x.chat]: x.who }); CHATLOOK.draw(); } later(due); break; }
+      CS.typing = csBy(); K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (m && m.who && !m.me) notifyLate(due); if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "sound") { if (live) csSound(x.file); continue; } if (x.k === "open" || (x.k === "profile" && !m)) { CHATLOOK.draw(); continue; }
       if (m) { CHATLOOK.came(x.to ?? x.chat, m, live); if (m.who && !m.me && document.hidden) { const c = csChat(x.chat); told.push({ chat: x.chat, who: c.title, text: (c.group ? m.who + ": " : "") + CHATLOOK.brief(m) }); } }
     } else if (t.on) {
       if (t.wait !== null) {
@@ -22923,8 +22991,16 @@ function csEnd(t) {
   if (!t.broken && !f.includes(t.end)) { f.push(t.end); lsSet("ends:" + CS.id, JSON.stringify(f)); }
   const of = Math.max(CS.S.ends.length, f.length);
   CS.end = { title: t.end, stuck: t.stuck, text: CS.last, found: Math.min(f.length, of), of, marks: CS.marks.map((m) => m.label) };
-  if (t.broken && !t.stuck) toast(word("circles"), true);
+  if (t.broken && !t.stuck) toast(word("circles"), true); if (!t.broken) csEndTell();
 }
+// Tells the stories library that a reader got to an ending of a published story, and after how many choices, which its Top
+// goes by (ending, in library/worker.js): nothing else, and only when it is further than before in this browser.
+async function csEndTell() {
+  const id = G.home ? G.place : !G.only && !APP?.only ? (LIB.list.find((x) => x.id === G.gameId) || {}).pub : "", at = G.home ? "" : LIBRARY; if (!id || !(G.home || at) || CS.tester || (G.home && new URLSearchParams(location.search).get("test"))) return;
+  const picks = Math.max(1, CS.st.path.filter((p) => !("g" in p) && !("k" in p)).length), key = "told:" + id; if (picks <= +(lsGet(key) || 0)) return;
+  try { const r = await fetch(at + "/api/ending", { method: "POST", body: JSON.stringify({ story: id, picks }), keepalive: true }); if (r.ok && picks > +(lsGet(key) || 0)) lsSet(key, String(picks)); } catch (e) { /* no connection: the next time it is opened */ }
+}
+addEventListener("online", () => { if (CS.on && CS.end && !CS.T.broken) csEndTell(); });
 // The reminders of a question left open: its line in the chat, shown once, and a notification for each time.
 function csRemind() {
   clearTimeout(CS.reminder); const K = CS.K, t = CS.T, at = CS.S.reminders, text = CS.S.waiting(CS.st); if (!CS.on || t.end !== null || !(t.choices || t.input) || !text) return;
@@ -22944,7 +23020,7 @@ function csAnswer(i, words) {
   if (t.choices && words) K.own[CS.said] = words; const m = csSaid(t, step, words); K.at = Date.now(); csSave(); CHATLOOK.came(t.chat, m, true); CHATLOOK.ask(); csRun();
 }
 function csAgain(path) {
-  const S = CS.S, K = CS.K, read = {}; csHush();
+  const S = CS.S, K = CS.K, read = csBy(); csHush();
   if (!path) csBegin(null);
   else {
     csClean(); let T = null; const own = K.own; K.own = {};
@@ -23026,6 +23102,7 @@ const CSM = {
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   get testing() { return CS.testing; }, noted: (m) => CS.noted.has(csNoteKey(m)), note: csNote,
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
+  get more() { return G.more && (() => { location.href = G.more; }); },
   get foot() { return [...(G.tw ? G.tw.foot : []), ...(G.place ? [[word("report"), reportStory]] : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...(G.home ? [[word("other"), () => { top.location.href = G.home + "/play/#library"; }]] : (APP && APP.only) || G.only ? [] : [[word("other"), () => showStart()]])]; },
   settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: [
     CS.langs.length > 1 ? [{ label: word("language"), value: csLangName(CS.code), page: { title: word("language"), groups: () => [CS.langs.map((l) => ({ label: csLangName(l), picked: l === CS.code, pick: () => csLang(l) }))] } }] : [],
@@ -23084,7 +23161,7 @@ function csNoteOpen(n) {
 const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : (CHATWORDS.chinese && LOOKS[k].zh) || LOOKS[k].name);
 // The look chosen for a game: the reader's, unless the story locks its own, or else the one the story starts with.
 function csLook() {
-  const p = !(CS.on && CS.skin.lock) && prefs.look && prefs.look[G.gameId]; return p && LOOKS[p] ? { id: p, own: null } : CS.on ? { id: CS.skin.id, own: CS.skin.own } : { id: LOOK_DEFAULT, own: null };
+  const p = !(CS.on && CS.skin.lock) && prefs.look && prefs.look[G.gameId]; return p && LOOKS[p] ? { id: p, own: null } : G.ask && LOOKS[G.ask] && !(CS.on && CS.skin.lock) ? { id: G.ask, own: null } : CS.on ? { id: CS.skin.id, own: CS.skin.own } : { id: LOOK_DEFAULT, own: null };
 }
 // The settings of a chat story, or of another game shown with these screens: o.delays {on, set} for its waits, o.music
 // if it has music, o.sound(): its sound was turned off or on, o.own its own skin, o.more its own rows.
@@ -23184,6 +23261,7 @@ const UPM = {
    ====================================================================== */
 function startMsg(text, err) { const m = $('#startMsg'); m.textContent = text || ''; m.classList.toggle('err', !!err); }
 function showStart(msg, err) {
+  if (!LT.at || $("#start").hidden) LT.at = LIB.list.length ? "you" : LIBRARY ? "top" : "import";
   closeMenu(); libLeave();
   clearTimeout(G.timer); // pause the chat while the start screen is open; "Back to the story" resumes it
   $('#app').hidden = true;
@@ -23193,7 +23271,12 @@ function showStart(msg, err) {
   scnLoopsSync(); netShow(); uniShow(); // GAMES
   libShow(); startMsg(msg, err);
 }
-// The library's screen: its stories, or the first page's words while it has none. A page or app made with its own story has no library.
+// The library's screen has four tabs: the stories opened here (You), two lists of those published at campfires.ink (Top, New), and
+// what opens one of your own (Import). A page or app made with its own story has no library.
+// LIBRARY: the address of the stories library (library/worker.js). Without one, as in a player of your own, there is no Top or New.
+let LIBRARY = ""; // (filled in by scripts/site.js)
+if (APP && APP.library) LIBRARY = APP.library;
+const LT = { at: "", top: null, new: null }; // the tab shown, and the lists as they came: {list, after, busy, bad}
 const libOwn = () => !!(G.only || (APP && APP.only));
 const libOn = () => CS.on || NET.on || UC.on || !!E; // (whether a story is open)
 const libWord = (k, o) => (libOn() && (CS.on || !CHATWORDS.english) ? word(k, o) : fillWords(chatGuess(k), o));
@@ -23204,10 +23287,16 @@ function libTitle() {
   return oneLine(title || name || String(G.gameId).replace(/^\w+:/, "")).slice(0, 80);
 }
 function libShow() {
-  const on = !libOwn() && LIB.list.length > 0, list = $("#libList"), here = libOn() && G.gameId, say = libSay(), day = (t) => { try { return new Intl.DateTimeFormat(say, { dateStyle: "medium" }).format(t); } catch (e) { return new Date(t).toLocaleDateString(); } };
-  $("#lib").hidden = !on; $("#welcome").hidden = $("#startFine").hidden = on; if (!on) return;
+  const on = !libOwn(), list = $("#libList"), here = libOn() && G.gameId, say = libSay(), day = (t) => { try { return new Intl.DateTimeFormat(say, { dateStyle: "medium" }).format(t); } catch (e) { return new Date(t).toLocaleDateString(); } };
+  $("#libTabs").hidden = $("#linkForm").hidden = !on; $("#start .card").classList.toggle("tabs", on); $("#lib").hidden = !on || LT.at !== "you"; $("#welcome").hidden = on && LT.at !== "import"; if (!on) { $("#libNet").hidden = true; return; }
+  for (const t of ["you", "top", "new", "import"]) { const b = $("#tab-" + t), is = t === LT.at; b.textContent = libWord("tab" + t[0].toUpperCase() + t.slice(1)); b.setAttribute("aria-selected", is); b.tabIndex = is ? 0 : -1; b.hidden = !LIBRARY && (t === "top" || t === "new"); }
+  $("#libTabs").setAttribute("aria-label", libWord("other")); $("#libNone").textContent = LIB.list.length ? "" : libWord("noneKept"); $("#libNone").hidden = LIB.list.length > 0;
+  $("#linkLabel").textContent = libWord("pasteLink"); $("#linkGo").textContent = libWord("openScene"); $("#startFine").textContent = libWord("keptHere");
+/* [STORY-ONLY
+  $("#importHow").textContent = libWord("importHow");
+STORY-ONLY] */
   const size = (n) => { const mb = n / 1048576, u = mb < 1000 ? "megabyte" : "gigabyte"; try { return new Intl.NumberFormat(say, { style: "unit", unit: u, maximumFractionDigits: mb < 10 || mb >= 1000 ? 1 : 0 }).format(mb < 1000 ? mb : mb / 1024); } catch (e) { return Math.ceil(mb) + " MB"; } };
-  $("#libName").textContent = libWord("other"); $("#libOpen").textContent = libWord("openMore"); $("#libFolder").textContent = libWord("openFolder");
+  $("#libOpen").textContent = libWord("openMore"); $("#libFolder").textContent = libWord("openFolder");
   if (here) $("#backToGame").textContent = libWord("backTo", { place: libTitle() });
   list.textContent = "";
   for (const s of LIB.list) {
@@ -23219,13 +23308,49 @@ function libShow() {
     bin.title = libWord("remove"); bin.setAttribute("aria-label", libWord("remove") + ": " + s.title); bin.addEventListener("click", () => libDrop(s));
     li.append(go, bin); list.append(li);
   }
+  netDraw();
+}
+function libTab(t) { if (LT.at === t && LT[t]) return netLoad(t, true); LT.at = t; startMsg(""); libShow(); for (const p of document.querySelectorAll("#start .pane")) p.scrollTop = 0; } // (the open one tapped again: from the top, and fresh)
+// A list of the stories library, as Top and New show it: fresh, looked for once more; more, the stories after those shown.
+async function netLoad(t, fresh, more) {
+  const had = LT[t] || { list: [] }, x = LT[t] = { ...had, busy: true, bad: false }; netDraw();
+  try {
+    const ask = new URLSearchParams({ ...(t === "top" && { order: "top" }), ...(more && { after: had.after }) }), stop = new AbortController(), slow = setTimeout(() => stop.abort(), 20000);
+    const r = await fetch(LIBRARY + "/api/stories?" + ask, { cache: fresh ? "reload" : "default", signal: stop.signal }), got = r.ok && await r.json(); clearTimeout(slow); if (!got || !Array.isArray(got.stories)) throw new Error("stories: " + r.status);
+    const list = more ? had.list : [], ids = new Set(list.map((s) => s.id)); x.list = [...list, ...got.stories.filter((s) => !ids.has(s.id))]; x.after = got.after;
+  } catch (e) { console.warn("library:", e && e.message); if (more) toast(libWord("noReach")); else x.bad = true; }
+  x.busy = false; if (LT[t] === x) netDraw();
+}
+function netDraw() {
+  const t = LT.at, x = LT[t], on = !libOwn() && !!LIBRARY && (t === "top" || t === "new"), box = $("#libNet"), list = $("#netList"); box.hidden = !on; if (!on) return;
+  box.setAttribute("aria-labelledby", "tab-" + t); if (!x) { netLoad(t); return; }
+  box.classList.toggle("busy", x.busy); $("#netMsg").textContent = x.busy ? (x.list.length ? "" : libWord("getting")) : x.bad ? libWord("noReach") : x.list.length ? "" : libWord("noneListed"); $("#netMsg").hidden = !$("#netMsg").textContent;
+  const again = $("#netAgain"); again.textContent = libWord(x.bad ? "retryList" : "reloadList"); again.hidden = x.busy || (!x.bad && x.list.length > 0); $("#netMore").textContent = libWord("moreList"); $("#netMore").hidden = !x.after || x.bad; $("#netMore").disabled = x.busy;
+  if (list.of === x.list) return; list.of = x.list; list.textContent = "";
+  for (const s of x.list) {
+    const li = el("li"), go = el("button"), words = el("span"), langs = String(s.langs || "").split(" ").filter(Boolean).map(csLangName).join(", "); let pic;
+    if (s.cover) { pic = el("img"); pic.src = `${LIBRARY}/${s.id}/cover?${s.changed}`; pic.alt = ""; pic.loading = "lazy"; } else { pic = el("i"); pic.innerHTML = '<svg viewBox="0 0 24 24" fill="#ff9d4d" aria-hidden="true"><path d="M12.500 2c.7 3.600 5.500 5.900 5.500 11.600A6 6 0 0 1 12 20a6 6 0 0 1-6-6.300c0-2.700 1.500-4.300 2.500-5.700.4 1.500 1 2.200 1.900 2.700C10.200 7.300 10.700 4.300 12.500 2z"/></svg>'; }
+    words.append(el("b", null, s.title), el("small", null, [s.author, langs].filter(Boolean).join(" · "))); if (s.about) words.append(el("small", "about", s.about));
+    go.append(pic, words); go.addEventListener("click", () => openLink(s.id)); li.append(go); list.append(li);
+  }
+}
+// Pulled down from the top by a finger, the list is looked for once more.
+function bindPull(box) {
+  const bar = $("#libPull"), icon = bar.firstElementChild, FAR = 64; let from = null, far = 0;
+  const end = (go) => { if (from === null) return; from = null; bar.style.height = icon.style.transform = ""; if (go && far >= FAR) netLoad(LT.at, true); far = 0; };
+  box.addEventListener("touchstart", (e) => { from = e.touches.length === 1 && box.scrollTop <= 0 && !(LT[LT.at] || {}).busy ? e.touches[0] : null; far = 0; }, { passive: true });
+  box.addEventListener("touchmove", (e) => {
+    if (from === null) return; const down = e.touches[0].clientY - from.clientY, side = Math.abs(e.touches[0].clientX - from.clientX); if (!far && (down < 6 || side > down)) { if (down < 0 || side > 6) from = null; return; }
+    if (e.cancelable) e.preventDefault(); far = Math.max(0.1, Math.min(90, down * 0.5)); bar.style.height = far + "px"; icon.style.transform = `rotate(${far * 4}deg)`; icon.style.color = far >= FAR ? "#ff9d4d" : "";
+  }, { passive: false });
+  box.addEventListener("touchend", () => { icon.style.color = ""; end(true); }); box.addEventListener("touchcancel", () => { icon.style.color = ""; end(false); });
 }
 // What another page did to the list meanwhile, seen when this one is looked at again.
 if (!APP) for (const k of ["visibilitychange", "pageshow"]) window.addEventListener(k, async () => { if (document.hidden || libOwn() || loading) return; try { LIB.list = libSort(await kvGet("lib") || []); libShow(); } catch (e) { /* no storage */ } });
 // Opens a story of the library; true if it is open.
 async function libGo(id) {
   if (libOn() && G.gameId === id) { if (!$("#start").hidden) $("#backToGame").click(); return true; }
-  const s = LIB.list.find((x) => x.id === id); if (s && s.link) { location.href = s.link; return false; } // (played at an address of its own)
+  const s = LIB.list.find((x) => x.id === id); if (s && s.link) { (window.top === window ? window : window.top).location.href = s.link; return false; } // (played at an address of its own)
   await handleInput(id); return G.gameId === id && $("#start").hidden;
 }
 async function libDrop(s) {
@@ -23277,23 +23402,27 @@ document.addEventListener('visibilitychange', tabSeen);
 window.addEventListener('focus', tabSeen); // (two windows side by side)
 // A tab opened behind the one being played doesn't take the game from it (its opening deletes the mark, then sets it).
 window.addEventListener('storage', (e) => { if (e.key === LS + 'tab:' + G.gameId && !e.oldValue && e.newValue && document.hasFocus() && $('#start').hidden) lsSet('tab:' + G.gameId, TAB); });
-async function handleInput(list) { // (the files dropped or picked, or the id of a story in the library)
+// (the files dropped or picked, or the id of a story in the library; pub: a published story's, whose place here is its own,
+// so that no other of the same name can take it)
+async function handleInput(list, pub = "") {
   if (loading) return;
   if (!list.length) return;
   const kept = typeof list === 'string' && list; if (!kept) G.from = baseName(list[0].path || list[0].file.name || ''); if (!kept)
   if (G.tw && !(list = list.filter((it) => Object.values(CHAT_MEDIA).flat().includes(extOf(it.file.name)))).length) { startMsg("None of these files is a picture, a sound, a video, a font or a style sheet.", true); return; } // (its story is in the page)
   loading = true; libLeave();
   const was = openFiles();
-  startMsg('Reading files …');
+  startMsg(libWord("openingIt"));
   try {
     if (kept) {
       const files = await loadStoredFiles(kept); if (!files.size) throw new Error('This story is no longer here. Open its files again.');
       musicEl.pause(); await startGame(files, true); await libSeen(files); startMsg(''); return;
     }
-    const chat = await chatGather(list, (t) => startMsg(t));
+    const chat = await chatGather(list, (t) => startMsg(t), !pub);
+    if (chat && pub) { const x = LIB.list.find((y) => y.pub === pub); if (x) chat.id = x.id; else chat.pub = pub; }
     if (chat) { startMsg('Starting …'); await startGame(chat, false); startMsg(''); return; }
     list = list.filter((it) => !it.folder); // (of a folder dropped, only a chat story is read)
-    const cands = await gather(list, (t) => startMsg(t));
+    let cands = await gather(list, (t) => startMsg(t));
+    if (pub) cands = cands.filter((c) => /^storydata(?:_.+)?\.txt$/.test(c.name)); // (what anyone can publish is a story, never a game with a program)
 /* [GAMES */
     if (cands.length && NET.on && cands.every((c) => c.cls === 'fix')) { // (translations for the game that is open)
       const l = []; for (const c of cands) l.push({ path: c.path, blob: await c.get() });
@@ -23312,6 +23441,12 @@ STORY-ONLY] */
     const files = await selectFiles(cands, (t) => startMsg(t));
     const v = validate(files);
     if (v.missing.length) throw new Error('Some required files are missing:\n• ' + v.missing.join('\n• '));
+/* [GAMES */
+    if (files.has('engine.js')) { // (its program runs in this page, beside the other stories)
+      const mark = 'engine:' + fnv(await files.get('engine.js').blob.text()).toString(36);
+      if (!lsGet(mark)) { if (!await confirmBox('This game has a program of its own, which can read your other stories here. Open it only if you trust where it came from.', 'Open it')) { startMsg(''); return; } lsSet(mark, '1'); }
+    }
+/* GAMES] */
     musicEl.pause();
     startMsg('Starting …');
     await startGame(files, false);
@@ -23347,6 +23482,10 @@ function bindStart() {
       handleInput(list);
     });
   }
+  const tabs = ["you", "top", "new", "import"]; for (const t of tabs) $("#tab-" + t).addEventListener("click", () => libTab(t));
+  $("#libTabs").addEventListener("keydown", (e) => { const way = { ArrowRight: 1, ArrowLeft: tabs.length - 1 }[e.key]; if (!way) return; e.preventDefault(); let to = tabs.indexOf(LT.at); do to = (to + way) % tabs.length; while ($("#tab-" + tabs[to]).hidden); libTab(tabs[to]); $("#tab-" + tabs[to]).focus(); });
+  $("#netAgain").addEventListener("click", () => netLoad(LT.at, true)); $("#netMore").addEventListener("click", () => netLoad(LT.at, false, true)); bindPull($("#libNet"));
+  $("#linkForm").addEventListener("submit", (e) => { e.preventDefault(); const at = $("#linkUrl").value.trim(); if (at) openUrl(at); });
   $('#backToGame').addEventListener('click', () => {
     if (NET.on) { $('#start').hidden = true; netShow(); } else if (UC.on) { $('#start').hidden = true; uniShow(); } else // GAMES
     if (CS.on) { $('#start').hidden = true; csShow(); } else if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); }
@@ -23567,17 +23706,35 @@ function appBack() {
   return false;
 }
 if (APP) APP.back = appBack;
-// A link to a published story, opened in the app: its files are fetched (mobile/app.js) and taken as if they were dropped.
-// The story that was open stays when that fails.
+// A published story, picked in Top or New or by its link: its files are fetched and taken as if they were dropped, unless this
+// very version is here already. The story that was open stays when that fails.
+let opening = 0;
 async function openLink(id) {
-  const tell = (text, bad) => { if ($("#start").hidden) toast(text, true); else startMsg(text, bad); };
+  const tell = (text, bad) => { if ($("#start").hidden) toast(text, true); else startMsg(text, bad); }, kept = LIB.list.find((x) => x.pub === id), turn = ++opening;
+  const from = async (what) => { let r; try { r = await fetch(`${LIBRARY}/${id}/${what}`); } catch (e) { throw new Error(libWord("noReach")); } if (!r.ok) throw new Error(libWord(r.status === 404 ? "noStory" : "noReach")); return r; };
   try {
-    tell("Getting the story …"); const s = await APP.published(id);
-    if (s.adult && !await confirmBox("This story is for adults: it can be sexual or very violent.", "I am 18 or older", "Cancel")) { startMsg(""); return false; }
-    const file = await s.file(); while (loading) await new Promise((r) => setTimeout(r, 50));
-    const was = openFiles(); await handleInput([{ file }]); if (openFiles() !== was) return true;
-    throw new Error($("#startMsg").textContent || "The story couldn't be opened.");
-  } catch (e) { startMsg(""); toast(e.message || String(e), true); return false; }
+    tell(libWord("openingIt")); let s; try { s = await (await from("story.json")).json(); } catch (e) { if (!kept) throw e; } // (without a connection the one kept is played)
+    if (turn !== opening) return false; if (kept && (!s || kept.ver === s.changed)) return await libGo(kept.id);
+    if (s.adult && !await confirmBox(libWord("adultAsk"), libWord("adultYes"), libWord("cancel"))) { startMsg(""); return false; }
+    const file = new File([await (await from("story.zip")).blob()], id + ".zip"); while (loading) await new Promise((r) => setTimeout(r, 50));
+    if (turn !== opening) return false; const was = openFiles(); await handleInput([{ file }], id); if (openFiles() === was) throw new Error($("#startMsg").textContent || libWord("noStory"));
+    await libChange((l) => l.map((x) => (x.id === G.gameId ? { ...x, pub: id, ver: s.changed } : x))).catch(() => {}); return true;
+  } catch (e) { if (turn === opening) tell(e.message || String(e), true); return false; }
+}
+// A link pasted: to a published story, or to a file anywhere that its site lets other pages read.
+const linkId = (url) => (/^(?:https?:\/\/(?:www\.)?campfires\.ink\/(?:[\w-]+\/)?stories|https?:\/\/stories\.campfires\.ink|campfire:\/\/story)\/([A-Za-z0-9-]{1,80})(?:\/(?:play\/?|story\.zip)?)?(?:[?#]|$)/.exec(url) || [])[1] || "";
+async function openUrl(text) {
+  const url = /^[a-z]+:\/\//i.test(text) ? text : "https://" + text, id = LIBRARY && linkId(url); if (id) return openLink(id);
+  if (loading) return; const turn = ++opening; startMsg(libWord("openingIt")); let file;
+  try {
+    const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); const blob = await r.blob(), type = String(r.headers.get("content-type")); let name = baseName(new URL(url).pathname); try { name = decodeURIComponent(name); } catch (e) { /* as it is */ }
+    if (!/\.(?:zip|twee|tw|txt|json|html?)$/i.test(name)
+/* [GAMES */
+    && !/\.(?:apk|xapk|apks|apkm|ipa)$/i.test(name)
+/* GAMES] */
+    ) name = (name || "story") + (/zip/.test(type) ? ".zip" : /html/.test(type) ? ".html" : /json/.test(type) ? ".json" : ".twee"); file = new File([blob], name);
+  } catch (e) { if (turn === opening) startMsg(libWord("noFetch"), true); return; }
+  if (turn === opening) await handleInput([{ file, path: file.name }]);
 }
 // The zip in a page, as base64: read in parts, which takes less memory.
 function unpackOwn(z) {
@@ -23586,12 +23743,18 @@ function unpackOwn(z) {
   return new Blob(parts);
 }
 async function boot() { await bootStory(); tabSeen(); if (APP) { APP.opened(libTap); APP.linked(openLink); } } // (a tap that started the app waits for the story)
+// A story can have a part that never ends, and the story last read opens by itself: so that it can't close the player for
+// good, a mark is kept while one opens or goes on, and after two starts that came to nothing the library is shown instead.
+let aliveTimer = 0;
+addEventListener("pagehide", () => lsDel("opening")); // (closed by the reader, so it still answered)
+function stillAlive(ms, n) { if (n || !lsGet("opening")) lsSet("opening", String(n || 1)); clearTimeout(aliveTimer); aliveTimer = setTimeout(() => lsDel("opening"), ms); }
 async function bootStory() {
   // (reloaded with a screen of the app's open: back past the history entry its opening added)
   try { if (history.state && history.state.skScreen) history.back(); } catch (e) { /* no history here */ }
   bindStart();
   let files = null;
   if (APP) { // the app's default story, if it has one, and then no other
+    try { LIB.list = libSort(await kvGet("lib") || []); } catch (e) { /* no storage */ } // (for a link to a story already here)
     try { await APP.ready; const id = await APP.link(); if (id && await openLink(id)) return; } catch (e) { console.error(e); }
     try { const f = await APP.story(); if (f) { APP.only = true; const files = await chatGather([{ file: f }], () => {}); if (!files) throw new Error("There is no chat story in this app's folder."); await startGame(files, true); return; } }
     catch (e) { showStart(e.message, true); return; }
@@ -23605,7 +23768,9 @@ async function bootStory() {
     // in the stories library (library/worker.js) many stories share an address: each keeps its own place
     const lib = document.querySelector('meta[name="campfire-story"]'); if (lib) G.place = lib.content;
     const home = document.querySelector('meta[name="campfire-site"]'); if (home) G.home = home.content;
-    try { G.only = true; const files = await chatGather([{ file: new File([own], "story.zip") }], () => {}); if (!files) throw new Error("There is no chat story in story.zip."); await startGame(files, true); libLink(); if (G.home) csTester(new URLSearchParams(location.search).get("test")); }
+    const more = document.querySelector('meta[name="campfire-more"]'); if (more) G.more = more.content; // (the site's own story leads on to the others at its end)
+    G.ask = new URLSearchParams(location.search).get("look"); // the look it starts with, unless the reader chose one
+    try { G.only = true; const files = await chatGather([{ file: new File([own], "story.zip") }], () => {}); if (!files) throw new Error("There is no chat story in story.zip."); await startGame(files, true); libLink(); if (G.home) keepPage(); if (G.home) csTester(new URLSearchParams(location.search).get("test")); }
     catch (e) { showStart(e.message, true); }
     return;
   }
@@ -23615,6 +23780,7 @@ STORY-ONLY] */
   if (location.hash === "#library") { history.replaceState(null, "", location.pathname + location.search); showStart(""); return; } // (from a published story: libLink)
   try { files = await loadStoredFiles(); } catch (e) { files = null; }
   if (files && files.size) {
+    const tries = +lsGet("opening") || 0; if (tries > 1) { lsSet("opening", "1"); showStart(libWord("stoppedLast"), true); return; } stillAlive(3000, tries + 1); // (next time it has one more try)
     $('#start').hidden = false;
     startMsg('Opening the stored game files …');
     try { await startGame(files, true); await libSeen(files); keepSaves(); notifyBack(); return; }

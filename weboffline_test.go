@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"net/http"
 	"os"
 	"os/exec"
@@ -13,10 +12,13 @@ import (
 	"testing"
 )
 
-// TestWebOffline checks the player as a browser's app, as the site has it:
+// pageRules lets only a page's own script run, so a test that adds one takes it out.
+var pageRules = regexp.MustCompile(`<meta http-equiv="Content-Security-Policy"[^>]*>`)
+
+// TestWebOffline checks the player without a connection, as the site has it:
 // its page opens from what its service worker kept when the network is gone,
-// is the newest one when it isn't, and other pages are left alone. Switched
-// off, as it is for now, a browser that had it drops it.
+// is the newest one when it isn't, and other pages are left alone. Nothing
+// offers it as an app to install.
 func TestWebOffline(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -30,11 +32,8 @@ func TestWebOffline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Count(play, []byte("const PWA = false;")) != 1 {
-		t.Fatal("the player has no switch for it")
-	}
-	play = regexp.MustCompile(`<meta http-equiv="Content-Security-Policy"[^>]*>`).ReplaceAll(play, nil) // (it lets only the page's own script run)
-	var down, off atomic.Bool
+	play = pageRules.ReplaceAll(play, nil)
+	var down atomic.Bool
 	var version atomic.Value
 	version.Store("one")
 	files := http.FileServer(http.Dir(dir))
@@ -47,8 +46,6 @@ func TestWebOffline(t *testing.T) {
 		case p == "/set":
 			if q := r.URL.Query(); q.Has("version") {
 				version.Store(q.Get("version"))
-			} else if q.Has("off") {
-				off.Store(true)
 			} else {
 				down.Store(q.Get("down") == "1")
 			}
@@ -56,17 +53,12 @@ func TestWebOffline(t *testing.T) {
 			panic(http.ErrAbortHandler)
 		case p == "/play/":
 			w.Header().Set("Content-Type", "text/html")
-			page := string(play)
-			if !off.Load() {
-				page = strings.Replace(page, "const PWA = false;", "const PWA = true;", 1)
-			}
-			w.Write([]byte(strings.Replace(page, "<body", `<body data-version="`+version.Load().(string)+`"`, 1)))
+			w.Write([]byte(strings.Replace(string(play), "<body", `<body data-version="`+version.Load().(string)+`"`, 1)))
 		default:
 			files.ServeHTTP(w, r)
 		}
 	}), &got)
-	want := map[string]any{"first": "one", "newer": "two", "offline": "two", "query": "two", "other": "", "scopes": []any{"/play/"}, "links": []any{"player.webmanifest", "icon-192.png"},
-		"off": "two", "left": []any{}, "kept": []any{}, "offLinks": 0.0}
+	want := map[string]any{"first": "one", "newer": "two", "offline": "two", "query": "two", "other": "", "scopes": []any{"/play/"}, "links": []any{}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
@@ -82,10 +74,7 @@ try {
   await fetch("/set?version=two"); out.newer = await open("/play/"); await nap(300);
   await fetch("/set?down=1"); out.offline = await open("/play/?again"); out.query = await open("/play/?a=1#b"); out.other = await open("/starter/");
   out.scopes = (await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname);
-  await fetch("/set?down=0"); await fetch("/set?off=1"); out.off = await open("/play/");
-  for (let i = 0; i < 200 && ((await navigator.serviceWorker.getRegistrations()).length || (await caches.keys()).length); i++) await nap(50);
-  out.left = (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope); out.kept = await caches.keys();
-  out.offLinks = f.contentDocument.querySelectorAll('link[rel="manifest"]').length;
+  await fetch("/set?down=0");
 } catch (e) { out.error = String(e); }
 fetch("/result", { method: "POST", body: JSON.stringify(out) });
 })();</script>`

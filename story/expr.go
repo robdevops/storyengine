@@ -954,6 +954,20 @@ func listSet(part string, toks []token) (Set, error) {
 // Apply does the assignment in v; a temporary variable's is forgotten.
 func (a Set) Apply(v Vars) { a.apply(env{vars: v, temp: Vars{}}) }
 
+// items is n and the items of l, those of the lists in it included,
+// counted up to 1,001.
+func items(l []any, n int) int {
+	for _, x := range l {
+		if n++; n > 1000 {
+			break
+		}
+		if in, ok := x.([]any); ok {
+			n = items(in, n)
+		}
+	}
+	return n
+}
+
 func (a Set) apply(e env) {
 	x := a.value.eval(e)
 	was := varRef{name: a.Name, temp: a.Temp}
@@ -967,6 +981,19 @@ func (a Set) apply(e env) {
 			x = append([]any{x}, l...)
 		} else {
 			x = append(slices.Clone(l), x)
+		}
+	}
+	// a value put into itself again and again would fill the memory
+	switch v := x.(type) {
+	case string:
+		if len(v) > 10000 {
+			if r := []rune(v); len(r) > 10000 {
+				x = string(r[:10000])
+			}
+		}
+	case []any:
+		if items(v, 0) > 1000 {
+			return
 		}
 	}
 	if a.Temp {

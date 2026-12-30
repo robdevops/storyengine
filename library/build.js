@@ -5,6 +5,7 @@
 
    out/player.bin  the player from there on, sent as it is
    out/open.bin    the script of a story's own page (open.js), with what it needs to make an app
+   out/sw.bin      the player's service worker
    out/page.js     what comes before, the genres, the hashes of the player's code for its Content-Security-Policy, and what
                    the library's own pages (WORDS) and open.bin (OPENS) say in each language that has a site/words/LANG.json */
 "use strict";
@@ -23,6 +24,8 @@ const hashes = [...player.matchAll(/<script(?: type="module")?>([^]*?)<\/script>
 if (!hashes.length) throw new Error("web/player.html has no script");
 fs.mkdirSync(path.join(__dirname, "out"), { recursive: true });
 fs.writeFileSync(path.join(__dirname, "out/player.bin"), player.slice(to + end.length));
+const PUSH = 'const PUSH = "";', worker = read("../web/sw.js"); if (worker.split(PUSH).length !== 2) throw new Error("web/sw.js has no place for the server's address");
+fs.writeFileSync(path.join(__dirname, "out/sw.bin"), worker.replace(PUSH, 'const PUSH = "/api/push";'));
 fs.writeFileSync(path.join(__dirname, "out/open.bin"), [talk, ...OPEN].join("\n"));
 // the names of the genres and of the tags that the site offers, as site/library.js marks them for its $t
 const names = [...read("../site/library.js").matchAll(/\$n\("([^"\\]*)"\)/g)].map((m) => m[1]), lost = GENRES.find((g) => !names.some((n) => n.toLowerCase() === g));

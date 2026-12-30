@@ -41,8 +41,10 @@ const apkbuild = (() => {
     return out;
   }
   const stored = (name, data) => ({ name, method: 0, crc: crc(data), full: data.length, data });
-  const through = async (b, s) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
-  const contents = (e) => e.method ? through(e.data, new DecompressionStream("deflate-raw")) : e.data;
+  // (no more is unpacked than the zip says there is)
+  const counted = (most) => { let n = 0; return new TransformStream({ transform(b, to) { if ((n += b.length) > most) throw new Error("damaged zip"); to.enqueue(b); } }); };
+  const through = async (b, s, most = Infinity) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s).pipeThrough(counted(most))).arrayBuffer());
+  const contents = (e) => e.method ? through(e.data, new DecompressionStream("deflate-raw"), e.full) : e.data;
   // {body, dir, end}: Android wants what is stored to start at a multiple of 4 (16384 for its libraries)
   function zip(entries) {
     const body = [], dir = [];
@@ -230,7 +232,7 @@ const apkbuild = (() => {
   // The app that build made, from what is published of it: the ready-made app, the story's zip, and app. page: as for build
   async function remake({ base, story, app, page }) {
     const pic = unzip(story).find((e) => e.name === "icon.png"), block = Uint8Array.from(atob(app.block), (c) => c.charCodeAt(0));
-    if (!pic || hex(await sha(base)) !== app.base) throw new Error($t("The app's parts don't belong together."));
+    if (!pic || pic.full > 4e6 || hex(await sha(base)) !== app.base) throw new Error($t("The app's parts don't belong together."));
     const parts = await assemble({ ...app, base, story, icon: await contents(pic), page });
     if (!await fits(parts, block)) throw new Error($t("The author's signature doesn't fit the app."));
     return join(parts, block);

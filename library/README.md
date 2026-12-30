@@ -62,8 +62,8 @@ phone it fills the screen.
 It can also wake the player at `campfires.ink/play/` for notifications while it
 is closed (`/api/push`). It keeps the push address the reader's browser made up
 and the times to push at, until the last of them, and pushes nothing but the
-wake-up: which story it is, and what comes, stay on the reader's device. This is switched off in the player for now
-([`web/README.md`](../web/README.md#install-it)).
+wake-up: which story it is, and what comes, stay on the reader's device
+([`web/README.md`](../web/README.md#notifications-and-no-connection)).
 
 An author's account is their publishing key: there is no email and no password. Their
 browser makes the key at the sign up, with a passkey for it, and only then asks for their
@@ -133,9 +133,17 @@ is locked with the author's own key, so one passkey opens them all.
   *New*, as with an update; *Unlisted* alone changes nothing they approved.
 - A story its author ticked *Unlisted* for is never in the list, approved or not.
 - Three reports hide a story the owner hasn't approved, until they look.
+- When a reader gets to an ending, the player says how many choices they had
+  made (`POST /api/ending`), and nothing else. The library keeps counters of
+  that (`ends`), one a day from an address for a story. `?order=top` lists the
+  stories with the most endings, leaving out early ones: those that come after
+  less than half the choices of the longer ways its readers go.
 - An author can add up to five links or wallets' addresses for donations, each with a
   label. The story's page shows them under *Support the author*: an `https` link with the name of the site it
   leads to, anything else as text to copy.
+- A story's zip is looked through as it comes in, and refused unless it is as
+  `site/apk.js` packs it and holds nothing but story texts, pictures, sounds,
+  videos, fonts and a `skin.css`, each what its name says.
 - One story is up to 25 MB, and the library stops taking stories at 9 GB,
   below the 10 GB that R2 keeps for nothing. An address can publish 10 times
   a day, and everyone but trusted authors together 100 times.

@@ -51,11 +51,6 @@
   // and campfire://story/ID, from the button on a story's page.
   const LIBRARY = "https://stories.campfires.ink";
   const idOf = (url) => (/^(?:https:\/\/campfires\.ink\/stories|https:\/\/stories\.campfires\.ink|campfire:\/\/story)\/([A-Za-z0-9-]{1,80})\/?(?:[?#]|$)/.exec(url || "") || [])[1] || "";
-  const from = async (id, what) => {
-    let r; try { r = await fetch(`${LIBRARY}/${id}/${what}`); } catch (e) { throw new Error("The story can't be reached. Check your connection, then open the link once more."); }
-    if (!r.ok) throw new Error(r.status === 404 ? "There is no story at this link. It was taken down, or the link is wrong." : "The stories library had a problem. Wait a little, then open the link once more.");
-    return r;
-  };
 
   // Whether a newer build of this app is out: the address of its .apk, or "". GitHub's release of the nightly app says its
   // number, "Build 1018" (.github/workflows/nightly.yml), and ours is the app's version. An app with an id of its own has no builds there.
@@ -70,10 +65,10 @@
 
   let first = ""; // the link that link() gave: Android tells of it once more, as soon as linked() listens
   window.STORY_APP = {
+    library: LIBRARY,
     // the link the app was started with: once, as the page can be loaded again
     link: async () => { const url = ((await call("App", "getLaunchUrl")) || {}).url || ""; if (sessionStorage.getItem("link") === url) return ""; sessionStorage.setItem("link", url); const id = idOf(url); if (id) first = url; return id; },
     linked: (f) => C.addListener("App", "appUrlOpen", ({ url }) => { if (first && url === first) { first = ""; return; } const id = idOf(url); if (id) f(id); }),
-    published: async (id) => ({ ...await (await from(id, "story.json")).json(), file: async () => new File([await (await from(id, "story.zip")).blob()], id + ".zip") }),
     full: (on) => call("SystemBars", on ? "hide" : "show", { bar: "StatusBar" }), // the phone's status bar
     update: () => { if (!told || Date.now() - asked > 600000) { asked = Date.now(); told = newer().catch(() => { told = null; return ""; }); } return told; },
     ready, leave, ahead: show, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)

@@ -122,18 +122,31 @@ llegaron con la página cerrada.
   pueden hacerlo a los 10 segundos), y una página pausada no notifica nada. En una historia
   de chat, un aviso lo dice cuando el lector vuelve. A la app para teléfonos no le afecta:
   le entrega sus notificaciones al teléfono con anticipación.
-- **Con la página cerrada**, el navegador no muestra ninguna: las esperas siguen corriendo,
-  y las líneas están ahí al abrirla de nuevo. El navegador hace más lentos los
-  temporizadores de una pestaña oculta, así que alguna puede llegar tarde. No hay botones
-  para responder desde una notificación.
+- **Con la página cerrada**, en campfires.ink llegan igual, en Chrome para Android y en
+  casi todos los navegadores de computadora: el sitio despierta al navegador a la hora
+  justa, y no sabe ni qué historia es ni qué dice. Una página alojada en otro lugar no
+  muestra ninguna: las esperas siguen corriendo, y las líneas están ahí al abrirla de
+  nuevo. El navegador hace más lentos los temporizadores de una pestaña oculta, así que
+  alguna puede llegar tarde. No hay botones para responder desde una notificación.
 - **Chrome en Android** solo muestra las notificaciones de una página por medio de un
-  service worker, [desactivado por ahora](../../../web/README.md#install-it): el interruptor
-  de las notificaciones lo dice.
+  service worker: en tu propio sitio, pon
+  [`sw.js`](../../../web/README.md#notifications-and-no-connection) junto al
+  reproductor.
 
 ## Mi biblioteca
 
+La pantalla de inicio tiene cuatro pestañas:
+
+- *Tú* muestra todas las historias que abriste, la última primero.
+- *Top* muestra las historias de campfires.ink a cuyos finales se llega con más
+  frecuencia. Los finales tempranos no cuentan. Para eso, el reproductor le dice a la
+  biblioteca qué historia era y cuántas decisiones se tomaron, y nada más.
+- *Nuevo* muestra las últimas. Sin conexión, las dos lo dicen y ofrecen *Reintentar*;
+  tira de la lista hacia abajo para cargarla de nuevo.
+- *Importar* abre tus propios archivos, o una historia desde su enlace.
+
 *Mi biblioteca*, debajo de la lista de chats y en el menú de un juego, muestra todas las
-historias que abriste, la última primero. Toca una para seguir donde la dejaste. *Abrir…*
+historias que abriste, la última primero. Toca una para seguir donde la dejaste. *Abrir…*, en *Importar*,
 elige los archivos de otra; también puedes soltarlos en la pantalla.
 
 - Los archivos de cada historia quedan en este navegador, o en la app, hasta que la eliminas

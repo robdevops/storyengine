@@ -29,46 +29,40 @@ sub_filter 'content="og.png"' 'content="$scheme://$host/og.png"';
 
 `robots.txt` lets the sites' preview fetchers in; they don't index.
 
-### Install it
+### Notifications and no connection
 
-This is switched off for now, at campfires.ink too: `PWA` in `player.html`
-turns it on. While it is off the player registers nothing, and a browser that
-had it installed drops its copy and keeps its stories and progress. Chrome on
-Android then shows no notifications from the page. The rest of this section
-is how it works when switched on.
+On a web server with `https`, put `sw.js` beside the player. It works in the
+background; nothing is installed, and without it all else works the same.
 
-On a web server with `https`, a browser can install the player like an
-app, with an icon on the home screen and no address bar, and it opens
-without a connection. Put `sw.js`, `player.webmanifest`, `icon-192.png`
-and `icon-512.png` beside it; without them nothing changes.
-
-- **Where.** The app opens the folder the files are in, so the player has
-  to be what the server sends for that folder. <https://campfires.ink/play/>
-  is set up so.
-- **How.** Chrome on Android: menu, *Add to Home screen*, *Install*. Safari
-  on iPhone: *Share*, *Add to Home Screen*. Chrome or Edge on a computer:
-  the icon in the address bar.
-- **On an iPhone** the installed app keeps its own storage, apart from
-  Safari's: drop the story again there, and start in the app rather than
-  move to it halfway.
-- **New versions.** With a connection the page always comes from the server.
-  The copy kept in the browser opens when there is none, or when the server
-  takes longer than four seconds.
+- **Notifications.** Chrome on Android shows a page's notifications only
+  through it.
+- **While the player is closed** they come only at <https://campfires.ink/play/>
+  and for the stories published there, whose `sw.js` has a server to wake it.
+  When the player is hidden or closed, what is to come is kept on the device,
+  and the server is given only the browser's push address and the times. Its
+  push is empty: the words come from the device. Back in the player, the rest
+  is called off. An iPhone allows none of this. Elsewhere the player has to be
+  open, if only in the background.
+- **No connection.** With one the page always comes from the server. The copy
+  kept in the browser opens when there is none, or when the server takes
+  longer than four seconds.
 - **Saves.** The player asks the browser not to clear stories and progress
-  when it runs short of room, when a story is dropped and when the app is
-  installed. Chrome and Safari decide without a question, more readily for
-  an installed app; Firefox asks the reader, once. Clearing the site's data
-  still deletes them.
-- **Notifications while it is closed** come only at
-  <https://campfires.ink/play/>, whose `sw.js` has a server to wake it. When
-  the player is hidden or closed, what is to come is kept on the device, and
-  the server is given only the browser's push address and the times. Its push
-  is empty: the words come from the device. Back in the player, the rest is
-  called off. On an iPhone it takes the installed app and iOS 16.4 or later.
-  Elsewhere the player has to be open, if only in the background.
+  when it runs short of room, when a story is dropped. Chrome and Safari
+  decide without a question; Firefox asks the reader, once. Clearing the
+  site's data still deletes them.
 
-A page that opens on its own `story.zip`, one made in Twine and the Android
-app use none of this.
+### What a story file can't do
+
+A story can come from anyone, so the player takes nothing in one on trust. A
+published story is only ever read as a story. A game's package, whose program
+runs in the page, is opened from your own files, and asks first. Zips that
+unpack to more than they say, passages and values that grow without end and
+other traps end in an error, and a story that stopped the player twice isn't
+opened by itself again. The pages of campfires.ink also run no script but their
+own.
+
+A page that opens on its own `story.zip` away from campfires.ink, one made in
+Twine and the Android app don't use `sw.js`.
 
 For a site of your own, change these at the top of `player.html`: the
 browser tab's icon (`rel="icon"`), the page's name (`<title>`), and the

@@ -41,7 +41,7 @@ func (s *State) randomIn() int {
 // parts. Each part comes once before any comes again.
 func (s *State) shuffled() int {
 	n, count := s.popInt("a shuffle's length"), s.popInt("a shuffle's count")
-	if n <= 0 || count < 0 || s.c.cont == nil {
+	if n <= 0 || n > 10000 || count < 0 || s.c.cont == nil {
 		fail("a shuffle of %d parts, shown %d times", n, count)
 	}
 	hash := count/n + s.c.seed

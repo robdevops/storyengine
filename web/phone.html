@@ -509,7 +509,7 @@ body:has(>#ph)>:not(#ph) {display:none!important}
     };
     // an empty style sheet for a story's own rules (skinSheet)
     window.campfireSheet = () => { const old = document.getElementById("phSheet"); if (old) old.remove(); return document.head.appendChild(Object.assign(document.createElement("style"), { id: "phSheet" })); };
-    f.title = document.title; f.allow = "autoplay; fullscreen; clipboard-write"; if (own) f.srcdoc = text + "<script>" + [...document.scripts].pop().textContent + "<\/script><\/body><\/html>"; else { const test = new URLSearchParams(location.search).get("test"); f.src = location.pathname + "?phone" + (test ? "&test=" + encodeURIComponent(test) : ""); } /* (a tester link: csTester) */ glass.append(f);
+    f.title = document.title; f.allow = "autoplay; fullscreen; clipboard-write"; if (own) f.srcdoc = text + "<script>" + [...document.scripts].pop().textContent + "<\/script><\/body><\/html>"; else { const to = new URLSearchParams("phone"), asked = new URLSearchParams(location.search); for (const k of ["test", "look"]) if (asked.get(k)) to.set(k, asked.get(k)); f.src = location.pathname + "?" + to; } /* (a tester link: csTester; a look: csLook) */ glass.append(f);
     f.addEventListener("load", () => {
       f.contentWindow.focus(); const t = f.contentDocument.querySelector("title"), tell = () => { document.title = f.contentDocument.title; };
       if (t) new MutationObserver(tell).observe(t, { childList: true, characterData: true, subtree: true }); tell();

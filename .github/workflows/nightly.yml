@@ -28,7 +28,7 @@ jobs:
       CGO_ENABLED: "0"
       GH_TOKEN: ${{ github.token }}
       BIN: storyengine
-      FILES: "LICENSE internal/ink/LICENSE README.md web/player.html web/sw.js web/player.webmanifest web/icon-192.png web/icon-512.png stories/relay.twee"
+      FILES: "LICENSE internal/ink/LICENSE README.md web/player.html web/sw.js stories/relay.twee"
     steps:
       - uses: actions/checkout@v5
         with:

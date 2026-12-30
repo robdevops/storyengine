@@ -62,6 +62,7 @@ globalThis.caches = { open: async (n) => ({ match: async (k) => { const v = stor
 globalThis.fetch = async (u, o) => { if (!o) return new Response(JSON.stringify({ key: "k" })); sent.push(o.body); return new Response("{}"); };
 globalThis.clients = { matchAll: async () => [{ url: "https://a.test/", postMessage: (m) => told.push(m.chat), focus: async () => { told.push("https://a.test/"); } }] };
 globalThis.registration = {
+  scope: "https://a.test/",
   pushManager: { getSubscription: async () => sub, subscribe: async () => (sub = { endpoint: "https://fcm.test/1" }) },
   showNotification: async (title, o) => { const i = up.findIndex((n) => n.tag === o.tag); if (i >= 0) up.splice(i, 1); up.push({ title, tag: o.tag, close() { up.splice(up.indexOf(this), 1); } }); shown.push([title, o.body, o.tag, (o.renotify ? "heard " : "quiet ") + o.silent, ...(o.renotify ? [o.data.chat] : [])].join("/")); },
   getNotifications: async ({ tag }) => up.filter((n) => n.tag === tag),
