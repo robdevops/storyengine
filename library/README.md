@@ -112,8 +112,8 @@ versions; the old name stays theirs, and its address leads to the new one. A few
 that could pass for the site's own can't be had (`TAKEN` in `worker.js`), nor can a word
 that mixes alphabets. The owner can still give one by hand, with a row in `names` and
 the name in `keys`. Beside the name a key has the links of the author's page
-(`keys.links`) and their donation links (`keys.support`), shown with every story that has
-none of its own.
+(`keys.links`) and their donation links (`keys.support`), shown with every story but those
+whose `support` is `[]`.
 
 A library from before there were names needs a row in `keys` and in `names` for each
 key that has stories: the Worker doesn't look at the author of a story for it.
@@ -145,8 +145,9 @@ is locked with the author's own key, so one passkey opens them all.
   stories with the most endings, leaving out early ones: those that come after
   less than half the choices of the longer ways its readers go.
 - An author can add up to five links or wallets' addresses for donations, each with a
-  label. The story's page shows them under *Support the author*: an `https` link with the name of the site it
-  leads to, anything else as text to copy.
+  label. Their stories' pages show them under *Support the story author*: an `https` link
+  with its whole address, anything else as text to copy. A story published with `support`
+  false goes without.
 - A story's zip is looked through as it comes in, and refused unless it is as
   `site/apk.js` packs it and holds nothing but story texts, pictures, sounds,
   videos, fonts and a `skin.css`, each what its name says.

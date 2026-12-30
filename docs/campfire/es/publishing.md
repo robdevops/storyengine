@@ -17,13 +17,14 @@ se abre con doble clic.
 
 ## Publícala en campfires.ink
 
-Presiona *Publicar* en [el editor](editor.md) y tu historia va contigo. O abre
-[campfires.ink/publish](https://campfires.ink/es/publish/) y suelta ahí la carpeta de tu
-historia, o un `.zip`, un archivo `.twee`, una página web exportada o nuestra [app de
-Android](#make-it-an-android-app) de ella. Lo que la historia dice de sí misma aparece
-completado. Elige un género, revisa el idioma y publica. El enlace para compartir está listo enseguida,
-con el título de la historia: `campfires.ink/stories/the-gate`. Si otra historia ya
-tiene ese nombre, se agregan unas letras.
+Presiona *Publicar en campfires.ink* en el menú [del editor](editor.md) y tu historia va
+contigo. O abre [campfires.ink/publish](https://campfires.ink/es/publish/) y suelta ahí
+la carpeta de tu historia, o un `.zip`, un archivo `.twee`, una página web exportada o
+nuestra [app de Android](#make-it-an-android-app) de ella. Lo que la historia dice de sí
+misma aparece completado. Elige un género, revisa el idioma y publica. El enlace para
+compartir está listo enseguida, con el título de la historia:
+`campfires.ink/stories/the-gate`. Si otra historia ya tiene ese nombre, se agregan unas
+letras.
 
 Una historia con un bucle infinito, o sin un final al que se llegue desde el inicio, no
 se acepta: la página indica los pasajes que hay que corregir.
@@ -44,8 +45,7 @@ las páginas. Con *Iniciar sesión* vuelves a entrar.
 
 No hay dos autores con el mismo nombre. Para cambiar el tuyo, abre *Configuración* en
 ese menú: el nuevo aparece en todas tus historias, y los enlaces a tu página con el
-anterior siguen funcionando. Ahí también puedes poner enlaces, como el de tu sitio web,
-y donaciones.
+anterior siguen funcionando. Ahí también puedes poner enlaces, como el de tu sitio web.
 
 *Perfil*, en el menú, abre tu página, `campfires.ink/by/tu-nombre`, que puedes enviar a
 cualquiera. Los demás ven tu nombre, tus enlaces y tus historias. Solo tú ves las
@@ -101,12 +101,12 @@ tu propia copia. Una historia eliminada se puede recuperar durante 90 días. Par
 recuperar una versión, o para eliminar definitivamente las anteriores, necesitas tu
 llave de acceso.
 
-En *Aceptar donaciones* hay lugar para un enlace (como tu página en un sitio de
-donaciones) o la dirección de tu billetera, y una etiqueta que dice qué es. La página
-de la historia lo muestra en *Apoyar al autor*. Revisa la dirección dos veces: el dinero
-enviado a una equivocada no se puede recuperar. Con *Agregar otra opción* puedes poner
-hasta cinco. Lo que pongas en *Configuración* se muestra con cada historia que no tenga
-los suyos.
+En tu página, *Configurar donaciones* tiene lugar para un enlace (como tu página en un
+sitio de donaciones) o la dirección de tu billetera, y una etiqueta que dice qué es.
+Revisa la dirección dos veces: el dinero enviado a una equivocada no se puede recuperar.
+Con *Agregar otra opción* puedes poner hasta cinco. Tu página los muestra en *Apoyar al
+autor de la historia*, igual que la página de cada historia. Si una historia no debe
+llevarlos, desmarca *Incluir mis enlaces de donación* al publicarla o en *Editar*.
 
 <a id="put-it-online"></a>
 

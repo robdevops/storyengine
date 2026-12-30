@@ -65,21 +65,13 @@
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
 <div class="icon"><img id="coverNow" alt="The picture"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a picture</label></span><span class="soft">Any square picture. It is optional: an update then keeps the one it has.</span></div>
-<details id="gifts" class="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
-<p class="soft">Shown on the story's page under <em>Support the author</em>. Anyone can see it. The money never passes through campfires.</p>
-<p class="soft">When this is empty, the ones of your profile are shown.</p>
-<div class="gift"><label class="field" for="support">A link, or a wallet's address</label>
-<input type="text" id="support" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
-<label class="field" for="supportLabel">Label: the site's name, or the kind of wallet and its network</label>
-<input type="text" id="supportLabel" maxlength="40" autocomplete="off"></div>
-<button type="button" class="words" id="moreGifts">Add another</button>
-</details>
 <div class="said bad" id="coverSaid" role="status"></div></li>
 
 <li id="stepOut"><h2 style="font-size:26px" id="last">Publish it</h2>
 <p class="first" id="outFirst" hidden></p>
 <fieldset><legend hidden>Before you publish</legend>
 <div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
+<label class="way"><input type="checkbox" id="gifts" checked><span>Include my donation links. <span class="soft">Readers find them on the story's page, under <em>Support the story author</em>. You set them up on <a href="../by/">your page</a>.</span></span></label>
 <label class="way"><input type="checkbox" id="own"><span>I made this story, or have the right to publish all that is in it: words, pictures and sounds.</span></label>
 <label class="way"><input type="checkbox" id="rules"><span>It keeps to <a href="#what">the rules</a>.</span></label></fieldset>
 <p style="margin-top:18px"><button type="button" class="big" id="publish" disabled>Publish</button></p>
@@ -141,15 +133,10 @@ const changed = () => { $("done").hidden = true; say("made", ""); ready(); }, pi
 /* the info: what is known of it fills the fields that nobody has typed in */
 const FIELDS = ["title", "about", "genre", "lang", "tags", "unlisted", "gifts"], typed = new Set();
 const HOLD = (id) => ($(id).type === "checkbox" ? "checked" : "value");
-let giftsWere = []; // the donations as they were last filled in
 // all: over what was typed too. (Of Unlisted, its author's own tick is kept, not the one a story for adults has)
 function fillInfo(put, all = false) {
-  const mine = !all && typed.has("gifts") && library.gifts($), was = FIELDS.filter((id) => id !== "gifts" && !all && typed.has(id)).map((id) => [id, id === "unlisted" && $(id).disabled ? !!$(id).dataset.was : $(id)[HOLD(id)]]); put(); if (all) typed.clear();
+  const was = FIELDS.filter((id) => !all && typed.has(id)).map((id) => [id, id === "unlisted" && $(id).disabled ? !!$(id).dataset.was : $(id)[HOLD(id)]]); put(); if (all) typed.clear();
   for (const [id, v] of was) $(id)[HOLD(id)] = v;
-  // donations: what was added and taken away since is done to those the story has, so that none is lost unseen
-  const own = library.gifts($), has = (list, x) => list.some((y) => y.to === x.to && y.label === x.label);
-  if (mine) library.setGifts($, JSON.stringify(JSON.stringify(own) === JSON.stringify(giftsWere) ? mine : [...own.filter((x) => has(mine, x) || !has(giftsWere, x)), ...mine.filter((x) => !has(giftsWere, x) && !has(own, x))]));
-  giftsWere = own;
 }
 // from the story's files, and from the editor. now.known: {title, about, genre, tags, unlisted, support}, and what the files are called says the language. Of an update, from the library
 function fillKnown(all = false) {
@@ -181,7 +168,7 @@ $("lend").addEventListener("click", async () => { await account.device(); await 
 $("risk").addEventListener("click", async () => { try { await account.risk(); } catch (e) { say("accountSaid", e.message, [], true); } });
 addEventListener("focus", () => { if (account.me && now.safe !== true && !now.busy && !document.querySelector("dialog[open]")) listed(); }); // (it was perhaps added in the settings)
 
-library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($); library.giftHelp($);
+library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($);
 for (const id of ["title", "about", "genre", "lang", "tags", "unlisted", "gifts", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
 
 const setStory = takeStory(() => { now.story = null; changed(); }, async (s) => {
@@ -199,7 +186,7 @@ $("publish").addEventListener("click", async () => {
     const r = await library.publish(AT, me, { ...said, langs: library.langsWith($("lang").value, library.langsOf(now.told.map((t) => t.file))), files, id: id || undefined, cover: picture.data }), link = `${HOME}stories/${r.id}`;
     account.published(); say("made", ""); $("doneTitle").textContent = id ? $t("The update is out") : $t("Your story is out"); $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("doneMine").href = account.pageOf(me.at);
     $("doneSaid").textContent = [!r.hidden && $t("Whoever opens the link can play it there or download it as a .zip."), library.found(r)].filter(Boolean).join(" ");
-    await shelve({ web: r.id, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.length ? JSON.stringify(said.support) : null }, by: said.author, webTitle: shelved && shelved.title, webFile: shelved && shelved.file, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() });
+    await shelve({ web: r.id, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: library.noGifts(said.support) }, by: said.author, webTitle: shelved && shelved.title, webFile: shelved && shelved.file, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() });
     typed.clear(); if (!asked()) now.auto = now.known.title; await mine(r.id).catch(() => {}); // (so that the next press updates this story)
     $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" }); $("copy").textContent = $t("Copy the link");
   } catch (e) { say("made", e.message || String(e), [], true); }

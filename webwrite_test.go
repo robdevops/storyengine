@@ -397,7 +397,13 @@ func TestWriteLinks(t *testing.T) {
   { const ids = () => wins.map((w) => by(w.id).title).join("+"), back = (n) => win(n.id).el.querySelector(".wback"), hall = named("Hall"), lamp = named("Lamp"), side = () => { const w = wins.at(-1); return [w.side, w.el.offsetLeft, w.el.offsetWidth].join(); };
     close(); openIt(lamp.id); openIt(gate.id); await nap(300); const slot = side(), old = whole(); got.back = [back(gate).ariaLabel, back(gate).disabled]; dbl("Hall]]"); got.back.push(ids(), side() === slot, back(hall).disabled, tray.length, at() === was);
     { const t = win(hall.id).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); document.execCommand("insertText", false, "\n[[Climb|Attic]]"); const n = t.value.indexOf("Attic") + 1; t.setSelectionRange(n, n); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); }
-    const attic = named("Attic"); got.back.push(ids(), hall.text.includes("Climb")); back(attic).click(); got.back.push(ids(), side() === slot); openIt(attic.id); back(hall).click(); got.back.push(ids(), back(gate).disabled);
+    const attic = named("Attic"); // (with Ctrl, Back opens a window and leaves this one)
+    back(attic).dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); got.apart = [ids(), back(hall).disabled]; shut(hall.id); use(attic.id);
+    got.back.push(ids(), hall.text.includes("Climb")); back(attic).click(); got.back.push(ids(), side() === slot); openIt(attic.id); back(hall).click(); got.back.push(ids(), back(gate).disabled);
+    // what links here: a passage in the list takes this one's place, and Back returns. With Ctrl it gets a window
+    { while (wins.length) shut(wins[0].id); openIt(hall.id); const q = (of) => win(hall.id).el.querySelector(of), list = () => [...q(".pinto").querySelectorAll("button")]; q(".winto").click(); got.into = [q(".pinto").hidden, list().map((b) => b.textContent).join("; "), list().length === P.filter((p) => links(p.text).some((l) => named(l.to) === hall)).length];
+      q(".winto").click(); got.into.push(q(".pinto").hidden); q(".winto").click(); list()[0].click(); got.into.push(ids(), back(gate).disabled); back(gate).click(); got.into.push(ids()); q(".winto").click(); list()[0].dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); got.into.push(ids());
+      while (wins.length) shut(wins[0].id); openIt(attic.id); }
     // one that is deleted, or open elsewhere, is passed over, and a window opened anew begins anew
     close(); openIt(gate.id); dbl("Hall]]"); openIt(gate.id); got.back.push(back(hall).disabled); shut(gate.id); got.back.push(back(hall).disabled); lower(hall.id); openIt(hall.id); got.back.push(back(hall).disabled);
     // so does a double click on the map, for the window one was last in; with Ctrl or ⌘ there's one more
@@ -421,6 +427,7 @@ func TestWriteLinks(t *testing.T) {
 	want := []string{
 		"open true,false,true,true,true,true,true,true,true,true,3",
 		"back Back,true,Lamp+Hall,true,false,0,true,Lamp+Attic,true,Lamp+Hall,true,Lamp+Attic+Gate,true,true,false,true",
+		"apart Lamp+Attic+Hall,false", "into false,GateGo in,true,true,Gate,false,Hall,Hall+Gate",
 		"map2 Gate,true,Gate+Lamp,Lamp+Hall,false,true,true,0,Lamp+Hall,true,Lamp+Gate",
 		"tab Attic,false,false,true,Hall,false,false,zz,true,true",
 		"names Link,false",
@@ -822,10 +829,10 @@ func TestWriteShortcuts(t *testing.T) {
   HTMLElement.prototype.setPointerCapture = () => {}; const at = { bubbles: true, pointerId: 9, pointerType: "mouse", button: 0, clientX: map.getBoundingClientRect().left + 30, clientY: map.getBoundingClientRect().bottom - 90 }, click = (more) => { for (const k of ["pointerdown", "pointerup"]) map.dispatchEvent(new PointerEvent(k, { ...at, ...more })); };
   await rest(500); const z = view.z; click(); click(); out.push(view.z > z); await rest(500); out.push(wins.length); click({ shiftKey: true }); click({ shiftKey: true }); out.push(Math.abs(view.z - z) < .001); await rest(500); out.push(wins.length); click(); await rest(500); out.push("up " + wins.length + ", down " + tray.length);
   // Minimise all puts them in the bar and brings them back as they stood, with what Back goes to; one opened meanwhile ends that
-  // the live preview is a window too: furthest right, the others make room for it, and it's minimised, closed and brought back like them
-  { const v = $("live"), l = [], edge = () => Math.max(...wins.map((w) => w.el.offsetLeft + w.el.offsetWidth)), chips = () => [...$("tray").querySelectorAll("[data-up]")].map((b) => (b.dataset.up === "live" ? "live" : "passage")).join("+"), had = !document.body.classList.contains("fold");
-    paned(true); while (wins.length) shut(wins[0].id); openIt(P[1].id); openIt(P[0].id); for (const w of row) w.side = RIGHT; layout(); l.push(v.offsetLeft + v.offsetWidth === map.clientWidth - GAP, edge() === v.offsetLeft - GAP); $("down").click(); l.push(v.offsetWidth, edge() === map.clientWidth - GAP, chips()); $("tray").querySelector("[data-up=live]").click(); l.push(edge() === v.offsetLeft - GAP, "[" + chips() + "]");
-    canvas(); l.push(v.offsetWidth, chips(), $("tray").lastChild.getAttribute("aria-label")); canvas(); l.push(v.offsetWidth > 300, wins.length); $("shut").click(); l.push(v.offsetWidth, "[" + chips() + "]"); $("fold").click(); l.push(v.offsetWidth > 300); $("down").click(); $("tray").querySelector("[data-x=live]").click(); l.push(v.offsetWidth, "[" + chips() + "]"); paned(had); out.push("preview " + l.join(" ")); }
+  // the live preview is a window too: furthest right, and the others make room for it. It can be closed, but not minimised
+  { const v = $("live"), l = [], edge = () => Math.max(...wins.map((w) => w.el.offsetLeft + w.el.offsetWidth)), chips = () => $("tray").querySelectorAll("[data-up]").length, had = !document.body.classList.contains("fold");
+    paned(true); while (wins.length) shut(wins[0].id); openIt(P[1].id); openIt(P[0].id); for (const w of row) w.side = RIGHT; layout(); l.push(v.offsetLeft + v.offsetWidth === map.clientWidth - GAP, edge() === v.offsetLeft - GAP); $("shut").click(); l.push(v.offsetWidth, edge() === map.clientWidth - GAP, chips()); paned(true); l.push(edge() === v.offsetLeft - GAP);
+    canvas(); l.push(v.offsetWidth > 300, wins.length, chips(), $("tray").lastChild.getAttribute("aria-label")); canvas(); l.push(v.offsetWidth > 300, wins.length); $("shut").click(); $("bPlay").click(); l.push(v.offsetWidth > 300); paned(had); out.push("preview " + l.join(" ")); }
   { const bare = () => $("tray").querySelector("[data-bare]"), at = () => row.map((w) => w.id + "/" + w.side + "/" + w.past).join() + ":" + open; openIt(P[1].id); win(P[0].id)?.past.push(P[2].id); use(P[0].id); const was = at(), l = []; bare().click(); l.push(wins.length, tray.length, bare().getAttribute("aria-label")); bare().click(); l.push(at() === was, tray.length, bare().getAttribute("aria-label"));
     bare().click(); openIt(P[0].id); l.push(wins.length, bare().getAttribute("aria-label")); bare().click(); $("tray").querySelector("[data-x='" + P[0].id + "']").click(); l.push("left " + tray.length); lower(P[1].id); tucked = null; bare().click(); l.push("back " + wins.length);
     // the button stands last, after all that is minimised; with little room only their colours, by name in the tip
@@ -852,7 +859,7 @@ func TestWriteShortcuts(t *testing.T) {
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,true,true,false,false,false,false,false,shut,0,true,Pictures and sounds,map true,false,true,true,true,1,true,1,up 1, down 0,preview true true 0 true live true [] 0 passage+passage+live Restore all true 2 0 [] true 0 [],canvas 0 2 Restore all true 0 Minimise all 1 Minimise all left 1 back 1 in all 10 with the button at 9  dots 38 true true true true true false,left 1,true,true,shut,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,shut,false,shut"; got.Error != "" || got.Out != want {
+	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,true,true,false,false,false,false,false,shut,0,true,Pictures and sounds,map true,false,true,true,true,1,true,1,up 1, down 0,preview true true 0 true 0 true true 0 2 Restore all true 2 true,canvas 0 2 Restore all true 0 Minimise all 1 Minimise all left 1 back 1 in all 10 with the button at 9  dots 38 true true true true true false,left 1,true,true,shut,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,shut,false,shut"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }
@@ -991,7 +998,7 @@ func TestWriteHold(t *testing.T) {
   const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 350) throw new Error("waited for " + f + " " + $("sorry").textContent); await new Promise((r) => setTimeout(r, 20)); } };
   await until(() => run.at); const got = [], doc = () => $("frame").contentWindow.document, said = (of) => doc().querySelector(of).textContent.match(/Count \d+/g)?.pop(), hold = $("survive"), quiet = () => new Promise((r) => setTimeout(r, 400));
   const next = async (of, n) => { try { await until(() => said(of) === "Count " + n); await quiet(); await until(() => !run.busy && said(of)); } catch (e) { /* told below */ } got.push(said(of)); };
-  got.push(hold.checked); $("skip").checked = true;
+  got.push(lit("survive"), lit("skip"));
   await load(...blank(), true); const p = by(start), box = "#csMsgs"; step(); p.text = "[set n + 1]\n[chat Alice]\nAlice: Count $n\n[[On|End]]\n[[Off|End]]"; remake(p); named("End").text = "[ending Done: Bye.]"; draw(); await save();
   begin(); await next(box, 1); begin(); await quiet(); await next(box, 1);
   hold.click(); await quiet(); await next(box, 1); begin(); await next(box, 2); p.text += "\n// a note"; draw(); await save(); await quiet(); await next(box, 2);
@@ -1004,7 +1011,7 @@ func TestWriteHold(t *testing.T) {
 `
 	var got []any
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := []any{false, "Count 1", "Count 1", "Count 1", "Count 2", "Count 2", "Count 3", "Count 4", "Count 1", false, "Count 1", "Count 2", "Count 3"}; !reflect.DeepEqual(got, want) {
+	if want := []any{false, true, "Count 1", "Count 1", "Count 1", "Count 2", "Count 2", "Count 3", "Count 4", "Count 1", false, "Count 1", "Count 2", "Count 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }

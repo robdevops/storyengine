@@ -15,9 +15,9 @@ double click.
 
 ## Publish it on campfires.ink
 
-Press *Publish* in [the editor](editor.md), and your story goes along. Or open
-[campfires.ink/publish](https://campfires.ink/publish/) and drop your story's folder on
-it, or a `.zip`, `.twee` file, exported web page or our [Android
+Press *Publish to campfires.ink* in the menu of [the editor](editor.md), and your story
+goes along. Or open [campfires.ink/publish](https://campfires.ink/publish/) and drop
+your story's folder on it, or a `.zip`, `.twee` file, exported web page or our [Android
 app](#make-it-an-android-app) of it. What the story says of itself is filled in. Pick a
 genre, check the language and publish. A link to send is ready at once, named after the
 story's title: `campfires.ink/stories/the-gate`. If another story has that name, a few
@@ -40,8 +40,8 @@ needs a recent system and browser. You stay logged in until you press *Log out* 
 menu at the top right of every page, where *Log in* brings you back.
 
 No two authors share a name. To change yours, open *Settings* in that menu: the new name
-goes on all your stories, and links to your page under the old one still work. *Settings*
-also has room for links, to your website say, and for donations.
+goes on all your stories, and links to your page under the old one still work.
+*Settings* also has room for links, to your website say.
 
 *Profile* in the menu opens your page, `campfires.ink/by/your-name`, a link to send to
 anyone. Others see your name, your links and your stories. Only you see the stories that
@@ -90,12 +90,12 @@ when the library is full do older versions make way for new stories, so keep a c
 your own too. A story you deleted can be brought back for 90 days. To bring one back, or
 to delete the older versions for good, you need your passkey.
 
-Under *Accept donations* there is room for a link (your page on a donation site,
-say) or a wallet's address, and a label that says what it is. The story's page
-then shows it under *Support the author*. Check the address twice: money sent to
-a wrong one can't be brought back. *Add another* makes room for
-more, up to five in all. What you fill in there under *Settings* is shown with every
-story that has none of its own.
+On your page, *Set up donations* has room for a link (your page on a donation site, say)
+or a wallet's address, and a label that says what it is. Check the address twice: money
+sent to a wrong one can't be brought back. *Add another* makes room for more, up to five
+in all. Your page shows them under *Support the story author*, and so does the page of
+every story. A story that should do without them has a box for that on its *Edit* page
+and when you publish: untick *Include my donation links*.
 
 ## Put it online
 

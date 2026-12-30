@@ -9,9 +9,11 @@ Startgeschichte, die du gleich ändern kannst. Die Zeilen selbst erklärt
 [Deine erste Geschichte in zehn Minuten](first-story.md).
 Alle Seiten stehen in der [Übersicht](README.md).
 
-*Testen*, ein Bereich unter dem Handy, der sich zuklappen lässt, ist zum Ausprobieren da:
-Setz die Variablen der Geschichte von Hand, überspring das Warten und lass dir auf der
-Karte den Abschnitt zeigen, der gerade läuft.
+*Testen*, ein Bereich unter dem Handy, der sich zuklappen lässt, zeigt die Variablen der
+Geschichte, die sich dort auch von Hand setzen lassen. Auch die Tasten über dem Handy
+sind zum Ausprobieren da: Die erste überspringt das Warten, mit der zweiten bleiben die
+Variablen bei einem Neustart erhalten, und die Ortsmarke zeigt auf der Karte den
+Abschnitt, der gerade läuft.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, dazu die
@@ -19,8 +21,9 @@ Variablen, die er setzt (`[$]`) oder nutzt (eine Gabelung), und wer spricht. Hal
 Mauszeiger auf eines, um zu lesen, was es ist.
 
 Klicke auf eine Linie, und unten links steht, welche beiden Abschnitte sie verbindet;
-ein Klick auf einen Namen zeigt den Abschnitt. Ein Doppelklick auf die Linie öffnet
-beide. Der Abspielknopf in der oberen Leiste spielt die Geschichte von Anfang an.
+ein Klick auf einen Namen hebt den Abschnitt auf der Karte hervor. Ein Doppelklick auf
+die Linie öffnet beide. Der Abspielknopf in der oberen Leiste spielt die Geschichte von
+Anfang an.
 
 Ein rotes Schild an einem Abschnitt ist eine Warnung. *Endlosschleife* steht an
 Abschnitten, die immer wieder zueinander führen, ohne dass eine Auswahl, eine Frage, ein
@@ -28,9 +31,9 @@ Ende oder ein `[if]` hinausführt. Vorschau und *Veröffentlichen* warten, bis d
 ist. *Veröffentlichen* braucht außerdem ein Ende, das vom Start aus erreichbar ist.
 
 Offene Abschnitte lassen sich in eine Leiste unter der Karte legen. Die Taste an ihrem
-rechten Ende, *Alle minimieren*, legt alle und die Live-Vorschau dorthin; ein zweiter
-Klick holt sie zurück. Bei vielen Abschnitten zeigt die Leiste nur ihre Farben: Halt den
-Mauszeiger auf eine, um den Namen zu lesen.
+rechten Ende, *Alle minimieren*, legt alle dorthin; ein zweiter Klick holt sie zurück.
+Bei vielen Abschnitten zeigt die Leiste nur ihre Farben: Halt den Mauszeiger auf eine,
+um den Namen zu lesen.
 
 In einer langen Geschichte gehst du mit den beiden Pfeilen mit Kreis in der oberen
 Leiste an ihrer Hauptlinie entlang: zum nächsten oder vorigen Abschnitt, durch den jeder
@@ -46,13 +49,15 @@ der Karte vergrößert sie, mit der Umschalttaste verkleinert er sie.
 Doppelklick auf einen Abschnitt auf der Karte oder im Text auf den Namen, zu dem ein
 Link führt, und dieser Abschnitt öffnet sich an Stelle des jetzigen; *Zurück* über dem
 Text führt zum vorigen. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich in
-einem eigenen Fenster. In den *Einstellungen*, im Menü deines Kontos, lässt sich beides
-tauschen. Die Karte bleibt, wo sie ist. *Auf der Karte zeigen* über dem Text bewegt die
-Karte zum Abschnitt. *Verbinden* fügt einen Link zu einem weiteren Abschnitt ein oder
-ändert den, in dem der Cursor steht: Tipp ein paar Buchstaben eines Namens und drück
-Tab, um den obersten Treffer zu übernehmen. Unter dem Text schreibt *Antwort* → *Eine
-Antwort, dann die nächste Zeile* eine `You:`-Zeile: einen einzelnen Knopf, der keinen
-neuen Abschnitt braucht.
+einem eigenen Fenster; das gilt auch für *Zurück*. *Abschnittsfenster wiederverwenden*,
+im Menü mit dem Zahnrad oben rechts, tauscht beides. Dort sind auch die Sprache und die
+Hilfe. Die Karte bleibt, wo sie ist. *Auf der Karte zeigen* über dem Text bewegt die
+Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link zu diesem:
+Klick auf einen, um hinzugehen. *Verbinden* fügt einen Link zu einem weiteren Abschnitt
+ein oder ändert den, in dem der Cursor steht: Tipp ein paar Buchstaben eines Namens und
+drück Tab, um den obersten Treffer zu übernehmen. Unter dem Text schreibt *Antwort* →
+*Eine Antwort, dann die nächste Zeile* eine `You:`-Zeile: einen einzelnen Knopf, der
+keinen neuen Abschnitt braucht.
 
 Die Rechtschreibprüfung deines Browsers unterstreicht unbekannte Wörter, in der Sprache
 der Geschichte. Auch Namen und Befehle markiert sie.

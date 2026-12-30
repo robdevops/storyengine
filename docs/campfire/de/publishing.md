@@ -17,12 +17,13 @@ sich per Doppelklick öffnet.
 
 ## Auf campfires.ink veröffentlichen
 
-Klick in [dem Editor](editor.md) auf *Veröffentlichen*, und deine Geschichte kommt mit.
-Oder öffne [campfires.ink/publish](https://campfires.ink/de/publish/) und zieh den
-Ordner deiner Geschichte auf die Seite, eine `.zip` oder `.twee`-Datei, eine exportierte
-Webseite oder unsere [Android-App](#make-it-an-android-app) davon. Was die Geschichte
-über sich verrät, ist ausgefüllt. Wähle ein Genre, prüf die Sprache und veröffentliche. Sofort gibt es
-einen Link zum Verschicken, benannt nach dem Titel der Geschichte:
+Klick im Menü [des Editors](editor.md) auf *Auf campfires.ink veröffentlichen*, und
+deine Geschichte kommt mit. Oder öffne
+[campfires.ink/publish](https://campfires.ink/de/publish/) und zieh den Ordner deiner
+Geschichte auf die Seite, eine `.zip` oder `.twee`-Datei, eine exportierte Webseite oder
+unsere [Android-App](#make-it-an-android-app) davon. Was die Geschichte über sich
+verrät, ist ausgefüllt. Wähle ein Genre, prüf die Sprache und veröffentliche. Sofort
+gibt es einen Link zum Verschicken, benannt nach dem Titel der Geschichte:
 `campfires.ink/stories/the-gate`. Heißt schon eine andere Geschichte so, kommen ein paar
 Buchstaben dazu.
 
@@ -45,8 +46,7 @@ auf jeder Seite auf *Abmelden* klickst. Mit *Anmelden* kommst du dort wieder hin
 
 Jeden Namen gibt es nur einmal. Deinen änderst du in diesem Menü unter *Einstellungen*:
 Der neue steht dann bei allen deinen Geschichten, und Links zu deiner Seite unter dem
-alten funktionieren weiter. Dort ist auch Platz für Links, etwa zu deiner Website, und
-für Spenden.
+alten funktionieren weiter. Dort ist auch Platz für Links, etwa zu deiner Website.
 
 *Profil* im Menü öffnet deine Seite, `campfires.ink/by/dein-name`, die du allen schicken
 kannst. Andere sehen deinen Namen, deine Links und deine Geschichten. Nur du siehst die
@@ -103,12 +103,13 @@ ist, machen ältere Versionen neuen Geschichten Platz. Behalte also auch selbst 
 Kopie. Eine gelöschte Geschichte lässt sich 90 Tage lang zurückholen. Zum Zurückholen
 und zum endgültigen Löschen älterer Versionen brauchst du deinen Passkey.
 
-Unter *Spenden annehmen* ist Platz für einen Link (etwa zu deiner Seite auf einer
-Spendenplattform) oder die Adresse einer Wallet, mit einer Beschriftung, die sagt, was
-es ist. Die Seite der Geschichte zeigt es dann unter *Geschichte unterstützen*. Prüf die
-Adresse zweimal: Geld an eine falsche lässt sich nicht zurückholen. Mit *Weitere
-hinzufügen* passen bis zu fünf hinein. Was du dort in den *Einstellungen* einträgst,
-steht bei jeder Geschichte ohne eigene Angaben.
+Auf deiner Seite ist unter *Spenden einrichten* Platz für einen Link (etwa zu deiner
+Seite auf einer Spendenplattform) oder die Adresse einer Wallet, mit einer Beschriftung,
+die sagt, was es ist. Prüf die Adresse zweimal: Geld an eine falsche lässt sich nicht
+zurückholen. Mit *Weitere hinzufügen* passen bis zu fünf hinein. Deine Seite zeigt sie
+unter *Geschichte unterstützen*, und die Seite jeder Geschichte auch. Soll eine
+Geschichte ohne sie auskommen, nimm beim Veröffentlichen oder unter *Bearbeiten* das
+Häkchen bei *Meine Spendenlinks anzeigen* weg.
 
 <a id="put-it-online"></a>
 

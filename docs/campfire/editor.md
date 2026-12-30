@@ -8,16 +8,18 @@ type, and buttons for every kind of line. It opens with the starter story, ready
 change. The lines themselves are in [Your first story in ten minutes](first-story.md).
 All the pages are in the [index](README.md).
 
-*Debug*, a section below the phone that folds away, is for trying things out: set the
-story's variables by hand, skip its waits, and show on the map the passage that plays.
+*Debug*, a section below the phone that folds away, shows the story's variables and lets
+you set them by hand. The buttons above the phone help with trying things out too: the
+first skips the waits, the second lets the variables survive a restart, and the pin
+shows on the map the passage that plays.
 
 On the map, the icons on a passage show what is in it: pictures, videos, voice memos,
 locations, sounds, music, waits and checkpoints, with the variables it sets (`[$]`) or
 uses (a fork) and who speaks. Rest the pointer on one to read what it is.
 
 Click a line to see which two passages it joins, named at the bottom left; click a name
-to see that passage. A double click on the line opens both. The play button in the top
-bar plays the story from its start.
+and that passage is highlighted on the map. A double click on the line opens both. The
+play button in the top bar plays the story from its start.
 
 A red label on a passage is a warning. *Infinite loop* marks passages that lead to each
 other round and round, with no choice, question, ending or `[if]` to get out by. The
@@ -25,9 +27,9 @@ live preview and *Publish* wait until that is mended. *Publish* also needs an en
 that can be reached from the start.
 
 Open passages can be minimised into a bar below the map. The button at its right end,
-*Minimise all*, puts every open passage and the live preview there; click it again to
-bring them back. With many passages in it, the bar shows only their colours: rest the
-pointer on one to read its name.
+*Minimise all*, puts every open passage there; click it again to bring them back. With
+many passages in it, the bar shows only their colours: rest the pointer on one to read
+its name.
 
 In a long story, the two arrows with a circle in the top bar step along its main line:
 to the next or the previous passage that every route to the furthest point goes through,
@@ -41,12 +43,14 @@ double click on the empty map zooms in, and with Shift it zooms out.
 
 Double-click a passage on the map, or the name a link leads to in a passage's text, and
 it opens in place of the passage you are in; *Back*, above the text, returns to the one
-before. Hold Ctrl, or ⌘ on a Mac, to open it in a window of its own instead. *Settings*,
-in the menu of your account, can swap the two. The map stays where it is. *Show on the
-map*, above the text, moves the map to the passage. *Link* makes a link to another
-passage, or changes the one the cursor is in: type a few letters of a name and press Tab
-to fill in the topmost match. A button under the text, *Choice* → *One reply, then the
-next line*, writes a `You:` line: a single button that needs no new passage.
+before. Hold Ctrl, or ⌘ on a Mac, and it opens in a window of its own; that goes for
+*Back* too. *Reuse passage windows*, under the gear at the top right, swaps the two. The
+language and the help are there as well. The map stays where it is. *Show on the map*,
+above the text, moves the map to the passage. *What links here* lists the passages that
+lead to this one: click one to go there. *Link* makes a link to another passage, or
+changes the one the cursor is in: type a few letters of a name and press Tab to fill in
+the topmost match. A button under the text, *Choice* → *One reply, then the next line*,
+writes a `You:` line: a single button that needs no new passage.
 
 Your browser's spell checker underlines words it doesn't know, in the story's language.
 It marks names and commands too.

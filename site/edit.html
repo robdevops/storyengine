@@ -43,17 +43,9 @@
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
 <div class="icon"><img id="coverNow" alt="The picture"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a picture</label></span><span class="soft">Any square picture. It is optional: an update then keeps the one it has.</span></div>
-<details id="gifts" class="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
-<p class="soft">Shown on the story's page under <em>Support the author</em>. Anyone can see it. The money never passes through campfires.</p>
-<p class="soft">When this is empty, the ones of your profile are shown.</p>
-<div class="gift"><label class="field" for="support">A link, or a wallet's address</label>
-<input type="text" id="support" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
-<label class="field" for="supportLabel">Label: the site's name, or the kind of wallet and its network</label>
-<input type="text" id="supportLabel" maxlength="40" autocomplete="off"></div>
-<button type="button" class="words" id="moreGifts">Add another</button>
-</details>
 <div class="said bad" id="coverSaid" role="status"></div>
-<div style="margin-top:22px"><div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div></div>
+<div style="margin-top:22px;display:grid;gap:12px"><div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
+<label class="way"><input type="checkbox" id="gifts" checked><span>Include my donation links. <span class="soft">Readers find them on the story's page, under <em>Support the story author</em>. You set them up on <a href="../by/">your page</a>.</span></span></label></div>
 <div class="both" style="margin-top:24px"><button class="big" id="save">Save</button></div>
 <div class="said" id="made" role="status"></div>
 </form></div>
@@ -78,7 +70,7 @@
 const { AT } = account, id = location.hash.slice(1);
 let story = null, busy = false, touched = false; // touched: something is typed that isn't saved
 const ready = () => { library.grown($); $("save").disabled = busy || !$("title").value.trim() || !$("genre").value || !$("lang").value; }, picture = pictureField(() => { touched = true; say("made", ""); ready(); });
-library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($); library.giftHelp($); $("form").addEventListener("input", () => { touched = true; say("made", ""); ready(); }); $("enter").addEventListener("click", () => account.need()); $("coverNow").addEventListener("error", () => picture.clear());
+library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($); $("form").addEventListener("input", () => { touched = true; say("made", ""); ready(); }); $("enter").addEventListener("click", () => account.need()); $("coverNow").addEventListener("error", () => picture.clear());
 // what else can be done with it, with words beside the icons
 function tools(s) {
   const at = $("story"), row = $("tools"), words = (b) => { b.append(el("span", b.dataset.tip)); delete b.dataset.tip; return b; }; at.dataset.story = s.id; $("which").textContent = s.title; for (const e of at.querySelectorAll(".older,.noted")) e.remove();
@@ -96,7 +88,7 @@ $("form").addEventListener("submit", async (e) => {
   try {
     const r = await library.edit(AT, account.me, { ...said, langs: library.langsWith($("lang").value, (story.langs || "").split(" ")), id, cover: picture.data }); say("made", [$t("The changes are saved"), library.found(r)].filter(Boolean).join(". ")); picture.data = null; touched = false;
     // what the editor has of this story, so that it goes out the same the next time
-    for (const rec of (await shelf.list().catch(() => [])).filter((x) => x.web === id)) await shelf.put({ ...rec, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: said.support.length ? JSON.stringify(said.support) : null } }).catch(() => {});
+    for (const rec of (await shelf.list().catch(() => [])).filter((x) => x.web === id)) await shelf.put({ ...rec, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: library.noGifts(said.support) } }).catch(() => {});
   } catch (x) { say("made", x.message || String(x), [], true); }
   busy = false; ready();
 });

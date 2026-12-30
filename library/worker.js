@@ -157,7 +157,9 @@ function appOf(a) {
 }
 // Where an author takes donations, as JSON: a list, or the only one by itself.
 const GIFTS = 10; // (the pages stop at 5, but join those typed before the key was opened with those the story has)
+// (none at all, for a story that is to show none, not even those of all its author's)
 function supportOf(x) {
+  if (x === false) return "[]";
   const all = [].concat(x ?? []); if (all.length > GIFTS) refuse(400, "This request is damaged.");
   const good = all.map(giftOf).filter(Boolean); return good.length ? JSON.stringify(good.length > 1 ? good : good[0]) : null;
 }
@@ -348,7 +350,7 @@ function named(x) {
   return TAKEN.includes(mark) ? refuse(409, OTHERS) : { name, mark };
 }
 async function profile(env, m, key) {
-  const known = await keyRow(env, key), { name, mark } = known.name && m.name === known.name ? { name: known.name, mark: markOf(known.name) } : named(m.name), links = m.links === undefined ? known.links ?? null : linksOf(m.links), support = m.support === undefined ? known.support ?? null : supportOf(m.support); if (known.blocked) refuse(403, "This key can't publish here any more.");
+  const known = await keyRow(env, key), { name, mark } = known.name && (m.name === undefined || m.name === known.name) ? { name: known.name, mark: markOf(known.name) } : named(m.name), links = m.links === undefined ? known.links ?? null : linksOf(m.links), support = m.support === undefined ? known.support ?? null : supportOf(m.support); if (known.blocked) refuse(403, "This key can't publish here any more.");
   const run = (sql, ...with_) => env.DB.prepare(sql).bind(key, name, mark, ...with_), all = `id IN (SELECT id FROM stories WHERE key = ?1) AND author <> ?2 AND ${HAVE}`;
   const r = await env.DB.batch([own(env, key, mark),
     run(`INSERT INTO keys (key, name, links, support) SELECT ?1, ?2, ?4, ?5 WHERE ${HAVE} ON CONFLICT (key) DO UPDATE SET (name, links, support) = (?2, ?4, ?5) WHERE blocked = 0`, links, support),
@@ -369,7 +371,7 @@ const meOf = ({ name, links, support }, w) => ({ ...waysOf(w), name, at: markOf(
 const FILES_OF = "SELECT DISTINCT id, file, size FROM versions v WHERE NOT EXISTS (SELECT 1 FROM stories s WHERE s.id = v.id AND s.file = v.file)"; // (those no story has now)
 const USED = `(SELECT COALESCE(SUM(size), 0) FROM stories) + (SELECT COALESCE(SUM(size), 0) FROM (${FILES_OF})) + (SELECT COALESCE(SUM(size), 0) FROM bits WHERE ready = 1)`;
 // what readers see now is no older version, also when it was one
-const OLDER = "NOT EXISTS (SELECT 1 FROM stories s WHERE s.id = v.id AND s.file = v.file AND (s.title, s.author, s.about, s.tags) = (v.title, v.author, v.about, v.tags) AND (s.genre = v.genre OR s.adult = 1) AND s.support IS v.support AND s.cover IS v.cover)";
+const OLDER = "NOT EXISTS (SELECT 1 FROM stories s WHERE s.id = v.id AND s.file = v.file AND (s.title, s.author, s.about, s.tags) = (v.title, v.author, v.about, v.tags) AND (s.genre = v.genre OR s.adult = 1) AND s.cover IS v.cover)";
 // takes these away for good, with the files nothing else has. until: when each was replaced
 // (however many they are, in a few requests, as Cloudflare counts those)
 async function discard(env, list) {
@@ -416,13 +418,14 @@ async function versions(env, m, key, s) {
   const id = s.id;
   if (m.do === "versions") return { versions: (await env.DB.prepare(`SELECT until, since, title, size FROM versions v WHERE id = ? AND ${OLDER} ORDER BY until DESC`).bind(id).all()).results };
   const known = await keyRow(env, key); if (known.blocked) refuse(403, "This key can't publish here any more.");
-  // (a deleted story comes back as unlisted or as hidden as it was when it was deleted, whichever version is chosen)
+  // (whether it is unlisted and shows donation links stays as it is, and a deleted story comes back as it was in that when it was deleted, whichever version is chosen)
   if (m.do === "clear") { await discard(env, await versionsOf(env, id)); return {}; }
   if (m.at <= s.signed) refuse(409, "A newer request was here already. Load the page again.");
   const it = await env.DB.prepare("SELECT file FROM versions WHERE id = ? AND until = ?").bind(id, Number(m.until)).first(), none = () => refuse(409, "This version isn't there any more. Load the page again.");
   if (!it || !await env.FILES.head(`${id}/${it.file}`)) none();
-  const r = await env.DB.prepare(`UPDATE stories SET (file, sha, size, title, author, about, langs, genre, tags, words, cover, app, support) = (SELECT file, sha, size, title, COALESCE(${CALLED}, author), about, langs, CASE WHEN stories.adult = 1 THEN 'adult' ELSE genre END, tags, words, cover, app, support FROM versions WHERE id = ?1 AND until = ?2),
+  const r = await env.DB.prepare(`UPDATE stories SET (file, sha, size, title, author, about, langs, genre, tags, words, cover, app) = (SELECT file, sha, size, title, COALESCE(${CALLED}, author), about, langs, CASE WHEN stories.adult = 1 THEN 'adult' ELSE genre END, tags, words, cover, app FROM versions WHERE id = ?1 AND until = ?2),
       unlisted = CASE status WHEN 'deleted' THEN (SELECT unlisted FROM versions WHERE id = ?1 ORDER BY until DESC LIMIT 1) ELSE unlisted END,
+      support = CASE status WHEN 'deleted' THEN (SELECT support FROM versions WHERE id = ?1 ORDER BY until DESC LIMIT 1) ELSE support END,
       listed = CASE WHEN ?5 = 1 AND listed > 0 THEN listed WHEN ?6 = 1 AND (listed > 0 OR status = 'deleted' AND listed = 0) THEN 2 ELSE MIN(listed, 0) END, status = CASE status WHEN 'deleted' THEN (SELECT status FROM versions WHERE id = ?1 ORDER BY until DESC LIMIT 1) ELSE status END, changed = MAX(?7, changed + 1), signed = ?4
       WHERE id = ?1 AND key = ?3 AND signed < ?4 AND status IN ('live', 'hidden', 'deleted') AND EXISTS (SELECT 1 FROM versions WHERE id = ?1 AND until = ?2)`).bind(id, Number(m.until), key, m.at, known.trusted, env.AUTO_APPROVE === "yes" ? 1 : 0, Date.now()).run();
   if (!r.meta.changes) none();
@@ -600,7 +603,7 @@ const APP = "https://localhost";
 const CHAIN = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>';
 const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3m-3.5 3.5L12 3l3.5 3.5M8 9.5H6v11h12v-11h-2"/></svg>';
 async function landing(req, env, url, s, id, lang) {
-  const support = s.support || (await keyRow(env, s.key)).support; // (the story's own, or else those of all its author's)
+  const support = s.support === "[]" ? null : (await keyRow(env, s.key)).support || s.support; // (its author's, unless the story goes without, "[]". One from before that has its own keeps them until its author has some)
   const $t = TALK[lang], site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || $t("A chat story by {author}", { author: s.author })), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null, gifts = support ? [].concat(JSON.parse(support)) : [], isLink = (g) => g.to.startsWith("https://");
   // on Android the Campfires app can open the story itself; without it, this page comes back with ?app=none
   const live = !url.pathname.includes("~"); // (not a look at one that is hidden)
@@ -609,10 +612,11 @@ async function landing(req, env, url, s, id, lang) {
   const ours = !/Android/.test(agent) ? "" : none ? `<li><div><h2>${$t("The Campfires app didn't open")}</h2><p>${$t("It isn't on this phone, or it is an old version. Install the newest one, then open this page again.")}</p></div><a class="btn" href="${engine}">${$t("Get Campfires")}</a></li>`
     : `<li><div><h2>${$t("Open it in the Campfires app")}</h2><p>${$t("If you have it on this phone, the story is kept there with your others.")}</p></div><a class="btn" href="${esc(`intent://story/${id}#Intent;scheme=campfire;package=org.robstevens.campfire;S.browser_fallback_url=${encodeURIComponent(`${url.origin}/${id}/?app=none`)};end`)}">${$t("Open the app")}</a></li>`;
   const tag = (k, v) => `<meta property="og:${k}" content="${v}">`, name = (g) => g && $t(g[0].toUpperCase() + g.slice(1)), said = (x) => (lang !== "en" && TAGS.includes(x) ? name(x) : x); // (as in site/library.js, which marks them)
-  // a place for donations: what it is, and its button
+  // a place for donations: what it is, with its whole address, as the page's name there says whose it is, and its button
+  const whole = (u) => (u.host + u.pathname + u.search + u.hash).replace(/\/$/, "");
   const gift = (g, i) => {
-    const to = isLink(g) && new URL(g.to), place = to && `<b>${esc(to.host)}</b>`, what = to ? g.label ? $t("{label}, at {place}", { label: esc(g.label), place }) : $t("At {place}", { place }) : `${esc(g.label)}:<br><code>${esc(g.to)}</code>`;
-    return `<div>${i ? "" : `<h2>${$t("Support the author")}</h2>`}<p id="gift${i}">${what}</p></div>${to ? `<a class="btn" href="${esc(to.href)}" target="_blank" rel="noopener noreferrer nofollow ugc" aria-describedby="gift${i}">${$t("Donate")}</a>` : `<button class="btn copy" type="button" aria-describedby="gift${i}">${$t("Copy")}</button>`}`;
+    const to = isLink(g) && new URL(g.to), place = to && `<b>${esc(whole(to))}</b>`, what = to ? g.label ? $t("{label}, at {place}", { label: esc(g.label), place }) : $t("At {place}", { place }) : `${esc(g.label)}:<br><code>${esc(g.to)}</code>`;
+    return `<div>${i ? "" : `<h2>${$t("Support the story author")}</h2>`}<p id="gift${i}">${what}</p></div>${to ? `<a class="btn" href="${esc(to.href)}" target="_blank" rel="noopener noreferrer nofollow ugc" aria-describedby="gift${i}">${$t("Donate")}</a>` : `<button class="btn copy" type="button" aria-describedby="gift${i}">${$t("Copy")}</button>`}`;
   };
   const body = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${t}</title>${live ? homeOf(req, env, s, id) : ""}<meta name="description" content="${about}">
 ${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${at}/${id}/cover` : `${site}/og.png`)}<meta name="twitter:card" content="summary">
@@ -636,7 +640,7 @@ code{font:15px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all
 ${s.about ? `<p class="about">${esc(s.about)}</p>` : ""}<p class="tags">${[name(s.genre), ...s.tags.split(",").filter(Boolean).map(said)].map(esc).join(" · ")}</p>
 <p class="do">${add ? `<a class="btn play" id="install" ${isSafari(req) ? 'href="#how" role="button"' : `href="${site}/play/?story=${id}&amp;install"`}>${$t("Install web app")}</a>` : ""}<a class="btn ${add ? "also" : "play"}" href="play/">${$t("Play in browser")}</a>${live ? `<button class="btn also link" type="button" id="link" data-link="${site}/stories/${id}" title="${$t("Copy the link")}" aria-label="${$t("Copy the link")}">${CHAIN}</button>` : ""}</p><p id="shared" role="status"></p></header>
 ${live && isSafari(req) ? `<dialog id="how" aria-labelledby="howTitle"><h2 id="howTitle">${$t("Put this story on your Home Screen")}</h2><ol class="ios"><li>${$t("Tap {icon} Share in Safari. On some iPhones it is in the ••• menu.", { icon: SHARE })}</li><li>${$t("Choose “Add to Home Screen”.")}</li><li>${$t("Tap “Add”.")}</li></ol><ol class="mac" hidden><li>${$t("Open Safari's File menu.")}</li><li>${$t("Choose “Add to Dock”.")}</li></ol><p>${$t("The story then has its own icon, and can tell you when a message comes. It starts from the beginning there.")}</p><p><button class="btn" type="button" id="howDone">${$t("Close")}</button></p></dialog>` : ""}
-<main><ul class="ways">${app ? `<li id="app" data-app="${esc(JSON.stringify(app))}" data-file="${nameOf(app.name) || "app"}"><div><h2>${$t("Get it as an Android app")}</h2><p>${$t("For Android 8 or later. It plays without a connection, and tells you when a message comes.")}</p></div><button class="btn" id="get" type="button">${$t("Get the app")}</button><p class="said" id="said" role="status"></p></li>` : ""}${ours}${gifts.length ? `<li id="support">${gifts.map(gift).join("")}<p class="said">${$t("It goes to the author. campfires has no part in it.")}</p></li>` : ""}</ul>
+<main><ul class="ways">${app ? `<li id="app" data-app="${esc(JSON.stringify(app))}" data-file="${nameOf(app.name) || "app"}"><div><h2>${$t("Get it as an Android app")}</h2><p>${$t("For Android 8 or later. It plays without a connection, and tells you when a message comes.")}</p></div><button class="btn" id="get" type="button">${$t("Get the app")}</button><p class="said" id="said" role="status"></p></li>` : ""}${ours}${gifts.length ? `<li id="support">${gifts.map(gift).join("")}<p class="said">${$t("It goes to the story author. campfires has no part in it.")}</p></li>` : ""}</ul>
 <p class="foot"><a href="${site}/stories/">${$t("More stories")}</a><a href="${site}/publish/">${$t("Publish your own")}</a><a href="report">${$t("Report this story")}</a></p></main>
 ${live || app || gifts.some((g) => !isLink(g)) ? `<script src="/open.js${lang === "en" ? "" : "?lang=" + lang}"></script>` : ""}</body></html>`;
   return new Response(body, { headers: { ...SAFE, "x-frame-options": "DENY", "content-type": "text/html; charset=utf-8", vary: "user-agent, accept-language", "cache-control": "private, no-cache",

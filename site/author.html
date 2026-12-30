@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="../make.css">
 <style>
 .links{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:18px;overflow-wrap:anywhere}.links a{color:inherit;min-height:44px;align-content:center}
-.give{display:grid;gap:12px;margin:0 0 40px;max-width:640px}.give[hidden]{display:none}.give>div{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+.give{display:grid;gap:12px;margin-bottom:40px}.give>*{max-width:640px}.give[hidden]{display:none}.give h2{font-size:26px}.give>div{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
 #gone{display:grid;gap:10px;margin-top:44px}#gone[hidden]{display:none}
 .state{font-weight:700}
 </style>
@@ -31,8 +31,17 @@
 <main>
 <section class="band">
 <noscript><p class="said bad">This page needs JavaScript.</p></noscript>
-<p class="soft" id="yours" style="margin-bottom:26px" hidden>This is your page. Everyone sees the name, the links and the stories in the list. The buttons, and the stories that aren't in the list, are only here for you. <a href="../settings/">Change your name and links</a></p>
-<div class="give" id="give" hidden><h2>Support the author</h2></div>
+<p class="soft" id="yours" style="margin-bottom:26px" hidden>This is your page. Visitors see your name, your links and your public stories. Only you see the buttons and your unlisted stories. <a href="../settings/">Change your name and links</a></p>
+<div class="give" id="give" hidden><h2>Support the story author</h2></div>
+<form id="giftForm" style="margin-bottom:40px" hidden><details class="gifts" id="gifts"><summary>Set up donations</summary>
+<p class="soft">Shown here, and on the page of every story you include them with. The money never passes through campfires.</p>
+<div class="gift"><label class="field" for="support">A link, or a wallet's address</label>
+<input type="text" id="support" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
+<label class="field" for="supportLabel">Label: the site's name, or the kind of wallet and its network</label>
+<input type="text" id="supportLabel" maxlength="40" autocomplete="off"></div>
+<button type="button" class="words">Add another</button>
+<div class="icon"><button id="giftSave">Save</button></div></details>
+<div class="said" id="giftSaid" role="status"></div></form>
 <ul class="list" id="list"></ul>
 <div class="said" id="said" role="status"></div>
 <button type="button" id="more" style="margin-top:30px" hidden>More stories</button>
@@ -64,12 +73,18 @@ function head(a) {
   const out = (text, to) => { const l = linkTo(text, to); l.target = "_blank"; l.rel = "noopener noreferrer nofollow ugc me"; return l; };
   $("links").replaceChildren(...list(a.links).filter((x) => web(x.to)).flatMap((x) => { const { host } = web(x.to), l = out(x.label || host, x.to); if (x.label && x.label !== host) l.append(" ", el("small", `(${host})`)); return [l]; }));
   const rows = list(a.support).map((x) => {
-    const row = el("div"), to = web(x.to), text = el("span"); if (to) text.append(x.label ? `${x.label}: ` : "", el("b", to.host)); else text.append(x.label ? `${x.label}: ` : "", el("code", x.to));
+    const row = el("div"), to = web(x.to), text = el("span"); if (to) text.append(x.label ? `${x.label}: ` : "", el("b", (to.host + to.pathname + to.search + to.hash).replace(/\/$/, ""))); else text.append(x.label ? `${x.label}: ` : "", el("code", x.to));
     let go; if (to) { go = out($t("Donate"), x.to); go.className = "btn2"; } else { go = el("button", $t("Copy")); go.type = "button"; go.addEventListener("click", async () => { try { await navigator.clipboard.writeText(x.to); go.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(text.lastChild); } }); }
     row.append(text, go); return row;
   });
   $("give").hidden = !rows.length; $("give").replaceChildren($("give").firstElementChild, ...rows);
 }
+let typed = false; library.giftHelp($); $("giftForm").addEventListener("input", () => { typed = true; say("giftSaid", ""); });
+$("giftForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); const me = account.me, save = $("giftSave"); if (!me) { account.need(); return; } save.disabled = true; say("giftSaid", $t("Saving …"));
+  try { await library.call(AT, "author", me, { do: "profile", support: library.gifts($) }); if (me.by === account.me?.by) { typed = $("gifts").open = false; await mine(); say("giftSaid", $t("Saved.")); } } catch (x) { say("giftSaid", x.message || String(x), [], true); }
+  save.disabled = false;
+});
 const isMine = () => !!account.me && (!who || shown === account.me.at || who === account.me.at || who === account.me.name);
 const nobody = () => { $("name").textContent = $t("Nobody has this name"); say("said", $t("This author isn't here, or not any more.")); };
 
@@ -85,7 +100,8 @@ async function mine(first) {
 const deleted = () => { try { return sessionStorage.getItem("campfires-gone"); } catch (e) { return null; } }; // (what they have just deleted on its Edit page)
 function lastPage(me) { try { const [by, page] = JSON.parse(localStorage.getItem("campfires-page")), x = JSON.parse(page); return by === me.by && x.at === me.at && x.name === me.name && !deleted() ? page : ""; } catch (e) { return ""; } }
 function drawMine(x) {
-  head(x); $("yours").hidden = false; $("more").hidden = true;
+  head(x); $("yours").hidden = $("giftForm").hidden = false; if (!typed) { const was = $("gifts").open; library.setGifts($, x.support); $("gifts").open = was; } // (what is being typed stays)
+  $("more").hidden = true;
   $("list").replaceChildren(...x.stories.map(own)); $("first").hidden = !!x.stories.length; say("said", x.stories.length ? "" : $t("You haven't published a story yet.")); goneRows(x.gone || []);
 }
 function own(s) {
@@ -106,7 +122,7 @@ function goneRows(list) {
 async function theirs(next = false) {
   const ask = new URLSearchParams({ by: who }); if (next) ask.set("after", after);
   const r = await fetch(`${AT}/api/stories?${ask}`), x = await r.json(); if (!r.ok) throw new Error($t(x.text || x.error, x.fill)); if (!x.author) return nobody();
-  if (!next) { shown = x.author.at; if (isMine()) return mine(); head(x.author); $("list").replaceChildren(); $("yours").hidden = $("gone").hidden = $("first").hidden = true; }
+  if (!next) { shown = x.author.at; if (isMine()) return mine(); head(x.author); $("list").replaceChildren(); $("yours").hidden = $("giftForm").hidden = $("gone").hidden = $("first").hidden = true; }
   const some = x.stories.map((s) => card(s)); $("list").append(...some); after = x.after || ""; $("more").hidden = !after; say("said", $("list").children.length ? "" : $t("No stories in the list yet.")); if (next && some.length) some[0].querySelector("a").focus();
 }
 const show = async (next) => {

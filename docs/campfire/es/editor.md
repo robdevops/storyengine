@@ -8,9 +8,10 @@ momento y botones para cada tipo de línea. Se abre con la historia inicial, lis
 cambiarla. Las líneas se explican en [Tu primera historia en diez minutos](first-story.md).
 Todas las páginas están en el [índice](README.md).
 
-*Depurar*, una sección plegable debajo del teléfono, sirve para hacer pruebas: cambiar a
-mano las variables de la historia, saltar las esperas y mostrar en el mapa el pasaje que
-está en marcha.
+*Depurar*, una sección plegable debajo del teléfono, muestra las variables de la
+historia y permite cambiarlas a mano. Los botones de encima del teléfono también son
+para hacer pruebas: el primero salta las esperas, el segundo conserva las variables al
+reiniciar y el marcador muestra en el mapa el pasaje que está en marcha.
 
 En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes
 de voz, ubicaciones, sonidos, música, esperas y puntos de regreso, las variables que
@@ -18,8 +19,8 @@ define (`[$]`) o usa (una bifurcación) y qué personajes hablan. Deja el punter
 uno para leer qué es.
 
 Haz clic en una línea para ver abajo a la izquierda qué dos pasajes une; un clic en un
-nombre te lleva a ese pasaje. Con doble clic en la línea se abren los dos. El botón de
-reproducir de la barra superior muestra la historia desde el inicio.
+nombre resalta ese pasaje en el mapa. Con doble clic en la línea se abren los dos. El
+botón de reproducir de la barra superior muestra la historia desde el inicio.
 
 Una etiqueta roja en un pasaje es una advertencia. *Bucle infinito* señala pasajes que
 llevan de uno a otro sin parar, sin opción, pregunta, final ni `[if]` que permita salir.
@@ -27,9 +28,9 @@ La vista previa y *Publicar* esperan hasta que se corrija. *Publicar* necesita a
 final al que se llegue desde el inicio.
 
 Los pasajes abiertos se pueden minimizar en una barra debajo del mapa. El botón de su
-extremo derecho, *Minimizar todo*, los manda todos ahí, junto con la vista previa en
-vivo; con otro clic vuelven a su lugar. Cuando hay muchos, la barra solo muestra sus
-colores: deja el puntero sobre uno para leer su nombre.
+extremo derecho, *Minimizar todo*, los manda todos ahí; con otro clic vuelven a su
+lugar. Cuando hay muchos, la barra solo muestra sus colores: deja el puntero sobre uno
+para leer su nombre.
 
 En una historia larga, las dos flechas con círculo de la barra superior recorren su
 línea principal: llevan al pasaje siguiente o anterior por el que pasan todos los
@@ -44,9 +45,11 @@ vacío del mapa lo acerca, y con Shift lo aleja.
 
 Haz doble clic en un pasaje del mapa, o en el nombre al que lleva un enlace en el texto,
 y ese pasaje se abre en lugar del actual; *Volver*, encima del texto, regresa al
-anterior. Con Ctrl presionada (⌘ en una Mac), se abre en su propia ventana. En
-*Configuración*, en el menú de tu cuenta, se puede invertir. El mapa no se mueve.
-*Mostrar en el mapa*, encima del texto, lleva el mapa hasta el pasaje. *Conectar* crea
+anterior. Con Ctrl presionada (⌘ en una Mac), se abre en su propia ventana, y lo mismo
+vale para *Volver*. *Reutilizar ventanas de pasajes*, en el menú del engranaje de arriba
+a la derecha, lo invierte. Ahí están también el idioma y la ayuda. El mapa no se mueve.
+*Mostrar en el mapa*, encima del texto, lleva el mapa hasta el pasaje. *Qué lleva aquí*
+muestra los pasajes que enlazan con este: haz clic en uno para ir a él. *Conectar* crea
 un enlace a otro pasaje o cambia el enlace donde está el cursor: escribe unas letras de
 un nombre y presiona Tab para completar la primera coincidencia. Debajo del texto,
 *Opción* → *Una respuesta y sigue la próxima línea* escribe una línea `You:`: un solo

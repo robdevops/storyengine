@@ -9,9 +9,10 @@ l’histoire de départ, prête à modifier. Les lignes elles-mêmes sont dans
 [Votre première histoire en dix minutes](first-story.md). Toutes les pages sont dans
 l’[index](README.md).
 
-*Débogage*, une section repliable sous le téléphone, sert à faire des essais : régler à
-la main les variables de l’histoire, passer ses attentes et voir sur la carte le passage
-en cours.
+*Débogage*, une section repliable sous le téléphone, montre les variables de l’histoire
+et permet de les régler à la main. Les boutons au-dessus du téléphone servent aussi aux
+essais : l’un passe les attentes, le suivant conserve les variables au redémarrage, et
+le repère montre sur la carte le passage en cours.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les
@@ -19,8 +20,8 @@ variables qu’il définit (`[$]`) ou utilise (une fourche) et qui y parle. Lais
 pointeur sur une icône pour lire ce que c’est.
 
 Cliquez sur une ligne pour voir, en bas à gauche, quels passages elle relie ; un clic
-sur un nom affiche ce passage. Un double clic sur la ligne ouvre les deux. Le bouton de
-lecture de la barre du haut joue l’histoire depuis le début.
+sur un nom met ce passage en évidence sur la carte. Un double clic sur la ligne ouvre
+les deux. Le bouton de lecture de la barre du haut joue l’histoire depuis le début.
 
 Une étiquette rouge sur un passage est un avertissement. *Boucle infinie* signale des
 passages qui se renvoient en rond, sans choix, question, fin ni `[if]` pour en sortir.
@@ -28,9 +29,9 @@ L’aperçu et *Publier* attendent que ce soit corrigé. *Publier* demande aussi
 accessible depuis le début.
 
 Les passages ouverts peuvent être réduits dans une barre sous la carte. Le bouton à son
-extrémité droite, *Tout réduire*, les y range tous avec l’aperçu en direct ; un second
-clic les remet en place. Quand ils sont nombreux, la barre n’affiche que leurs couleurs
-: laissez le pointeur sur l’une d’elles pour lire le nom.
+extrémité droite, *Tout réduire*, les y range tous ; un second clic les remet en place.
+Quand ils sont nombreux, la barre n’affiche que leurs couleurs : laissez le pointeur sur
+l’une d’elles pour lire le nom.
 
 Dans une longue histoire, les deux flèches avec un cercle, dans la barre du haut,
 suivent sa ligne principale : elles mènent au passage suivant ou précédent par lequel
@@ -47,12 +48,14 @@ une zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 Double-cliquez sur un passage de la carte ou, dans un texte, sur le nom où mène un
 lien : ce passage s’ouvre à la place de l’actuel, et *Retour*, au-dessus du texte,
 ramène au précédent. Avec Ctrl enfoncée (⌘ sur un Mac), il s’ouvre dans sa propre
-fenêtre. Les *Réglages*, dans le menu de votre compte, permettent d’inverser les deux.
-La carte reste en place. *Voir sur la carte*, au-dessus du texte, amène la carte
-jusqu’au passage. *Relier* crée un lien vers un autre passage, ou change celui où se
-trouve le curseur : tapez quelques lettres d’un nom, puis Tab pour compléter avec la
-proposition du haut. Sous le texte, *Choix* → *Une seule réponse, puis la ligne
-suivante* écrit une ligne `You:` : un seul bouton, sans nouveau passage.
+fenêtre ; cela vaut aussi pour *Retour*. *Réutiliser les fenêtres de passage*, dans le
+menu de l’engrenage en haut à droite, inverse les deux. La langue et l’aide s’y trouvent
+aussi. La carte reste en place. *Voir sur la carte*, au-dessus du texte, amène la carte
+jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un lien vers celui-ci :
+cliquez sur l’un d’eux pour y aller. *Relier* crée un lien vers un autre passage, ou
+change celui où se trouve le curseur : tapez quelques lettres d’un nom, puis Tab pour
+compléter avec la proposition du haut. Sous le texte, *Choix* → *Une seule réponse, puis
+la ligne suivante* écrit une ligne `You:` : un seul bouton, sans nouveau passage.
 
 Le correcteur orthographique du navigateur souligne les mots qu’il ne connaît pas, dans
 la langue de l’histoire. Il marque aussi les noms et les commandes.

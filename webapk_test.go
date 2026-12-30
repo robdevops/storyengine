@@ -534,7 +534,7 @@ func TestAddDevice(t *testing.T) {
   navigator.credentials.create = async () => { const first = crypto.getRandomValues(new Uint8Array(32)).buffer; navigator.credentials.get = async () => ({ rawId: new ArrayBuffer(8), response: { authenticatorData: on() }, getClientExtensionResults: () => ({ prf: { results: { first } } }) }); return { rawId: new ArrayBuffer(8), response: { getAuthenticatorData: on }, getClientExtensionResults: () => ({ prf: { enabled: true, results: { first } } }) }; };
   const idle = async (f) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited: " + f + out); await new Promise((r) => setTimeout(r, 50)); } }, box = () => document.querySelector("dialog.acc"), main = () => box().querySelector("button.main"), done = () => idle(() => !$("deviceGo").disabled && !$("lend").disabled);
   // logged out, the page still has what is kept in this browser
-  await idle(() => !$("outside").hidden); const own = $("editor").elements.window; out.push(["editor", own.value === "", box() === null].join(" ")); own[1].click(); out.push(localStorage.getItem("campfires-window")); own[0].click();
+  await idle(() => !$("outside").hidden); out.push("outside " + (box() === null));
   // a new author: first the passkey, then their name
   $("enter").click(); await idle(box); main().click(); await idle(() => box()?.querySelector("input")); out.push(["nameless", boxes.size, account.me].join(" ")); box().close(); await idle(() => !box()); $("enter").click(); await idle(() => box()?.querySelector("input")); main().click(); await idle(() => box().querySelector(".bad").textContent && !main().disabled); out.push(box().querySelector(".bad").textContent); box().querySelector("input").value = " Alice "; main().click(); await idle(() => !$("inside").hidden); const mine = account.me;
   out.push(["one", boxes.size, account.me.name, box() === null, $("alone").hidden, $("newName").value].join(" ")); const text = (await account.again()).text;
@@ -556,7 +556,7 @@ func TestAddDevice(t *testing.T) {
   $("showKeys").click(); await idle(() => document.querySelector("#fileList a")); const saved = [...document.querySelectorAll("#fileList .mine")]; out.push(saved.map((r) => r.querySelector("span").textContent + " " + r.querySelector("a").download).join(" | "), "same " + (await (await fetch(saved[0].querySelector("a").href)).text() === text));
   over(); window.setTimeout = wait; out.push("over " + $("fileList").children.length + " " + $("showKeys").hidden);
   // the name, the links and the donations
-  await done(); $("newName").value = "Bob"; library.setGifts($, JSON.stringify([{ label: "Mine", to: "https://bob.test/" }]), "links"); $("support").value = "https://pay.test/a"; $("profile").requestSubmit(); await idle(() => $("profileSaid").textContent === "Saved."); out.push([account.me.name, account.me.at, more.links, more.support, document.getElementById("account").textContent].join(" "));
+  await done(); $("newName").value = "Bob"; library.setGifts($, JSON.stringify([{ label: "Mine", to: "https://bob.test/" }]), "links"); $("profile").requestSubmit(); await idle(() => $("profileSaid").textContent === "Saved."); out.push([account.me.name, account.me.at, more.links, more.support === undefined, document.getElementById("account").textContent].join(" "));
   // the link once more, and one that is cut short
   location.hash = "#device=" + secret; await idle(() => !$("deviceGo").parentElement.hidden); $("deviceGo").click(); await done(); out.push($("deviceSaid").textContent);
   $("device").hidden = true; location.hash = "#device=" + secret.slice(1); await new Promise((r) => setTimeout(r, 100)); out.push("short " + $("deviceGo").parentElement.hidden + " " + $("deviceSaid").textContent);
@@ -568,11 +568,11 @@ func TestAddDevice(t *testing.T) {
 		Out   []string
 	}
 	sitePage(t, out, "settings", script, &got)
-	want := []string{"editor true true", "new", "nameless 1 ", "Type a name first.", "one 1 Alice true false Alice", "risk true false", "Show the code false The passkey wasn't used. Press the button once more.", "link true", "Your other device isn't added yet. true",
+	want := []string{"outside true", "nameless 1 ", "Type a name first.", "one 1 Alice true false Alice", "risk true false", "Show the code false The passkey wasn't used. Press the button once more.", "link true", "Your other device isn't added yet. true",
 		"asks true 1 This is the account of Bo. It takes the place of the one that is logged in here now.", "two 2 true true This device opens the account of Bo from now on.", "hash ", "told false", "again true",
 		"NAME, added 1 Jan 2026 | NAME, added 2 Jan 2026. You are logged in with it.", "NAME, added 2 Jan 2026. You are logged in with it.", "last true", "fits true",
 		"Your publishing key alice-campfires-key.txt | The key of the app Mill mill-key.p12 | The key of the app Mill mill-key.p12", "same true", "over 0 false",
-		`Bob bob [{"label":"Mine","to":"https://bob.test/"}] [{"label":"","to":"https://pay.test/a"}] B`,
+		`Bob bob [{"label":"Mine","to":"https://bob.test/"}] true B`,
 		"gone", "short true This link was used already, or it is older than 10 minutes. Make a new one on your other device.", "left over true"}
 	if got.Error != "" || !reflect.DeepEqual(got.Out, want) {
 		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Out, want)
@@ -753,8 +753,8 @@ func TestPublishInfo(t *testing.T) {
 	}
 }
 
-// TestDonations adds and removes places for donations, on both pages that ask
-// for them, and keeps what was typed when a key is opened.
+// TestDonations adds and removes places for donations on an author's page and saves
+// them there, and checks that a story's pages only ask whether to show them.
 func TestDonations(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no Node")
@@ -768,29 +768,34 @@ func TestDonations(t *testing.T) {
 	const script = `
   const got = [], more = document.querySelector("#gifts > button"), rows = () => [...document.querySelectorAll("#gifts .gift")], say = () => got.push(rows().length + " " + more.hidden + " " + $("gifts").open + " " + library.gifts($).map((g) => g.label + "=" + g.to).join());
   library.call = async () => ({ safe: true, name: "Alice", at: "alice", links: null, support: null, passkeys: [], stories: [{ id: "", title: "A", genre: "drama", tags: "", support: null }] }); await login("Alice"); await new Promise((r) => setTimeout(r, 200));
-  say(); $("gifts").open = true; more.click(); got.push(typeof fillInfo !== "function" || document.activeElement === rows()[1].querySelector("input")); $("support").value = "https://pay.test/a"; const [to, label] = rows()[1].querySelectorAll("input"); to.value = " abc "; label.value = "Coin"; say();
+  say(); $("gifts").open = true; { const was = library.call; library.call = async () => ({ ...await was(), support: JSON.stringify({ label: "Late", to: "z" }) }); await mine(); say(); library.call = was; await mine(); } more.click(); got.push(document.activeElement === rows()[1].querySelector("input")); $("support").value = "https://pay.test/a"; const [to, label] = rows()[1].querySelectorAll("input"); to.value = " abc "; label.value = "Coin"; say();
   got.push(rows()[1].querySelectorAll("label")[1].control === label, new Set([...document.querySelectorAll("#gifts input")].map((e) => e.id)).size);
   more.click(); more.click(); more.click(); say(); rows()[2].querySelector("button").click(); say(); rows()[1].querySelector("button").click(); say();
   library.setGifts($, JSON.stringify({ label: "One", to: "x" })); say(); library.setGifts($, JSON.stringify([{ label: "", to: "https://pay.test/b" }, { label: "Two", to: "y" }])); say();
-  if (typeof fillInfo === "function") {
-    const type = (n, to) => { const e = rows()[n].querySelector("input"); e.value = to; e.dispatchEvent(new Event("input", { bubbles: true })); }, has = (...all) => { now.known = { support: JSON.stringify(all.map((to) => ({ label: "", to }))) }; fillKnown(); say(); };
-    typed.clear(); has(); more.click(); rows()[1].querySelector("button").click(); has("a", "b"); // nothing typed: theirs stay
-    typed.clear(); has(); type(0, "c"); has("a", "b"); rows()[1].querySelector("button").click(); has("a", "b"); type(0, "d"); has("a", "b"); typed.clear(); has("a"); // joined, and what was removed or changed stays so
-  }
+  let sent; library.call = async (...a) => { if (a[3].do === "profile") sent = a[3]; return { safe: true, name: "Alice", at: "alice", links: null, support: JSON.stringify(sent.support), stories: [] }; }; $("giftForm").requestSubmit(); await new Promise((r) => setTimeout(r, 100)); got.push(sent.do + " " + ("name" in sent) + " " + sent.support.map((g) => g.to).join() + " " + ("links" in sent));
   library.setGifts($, null); say();
   return { got };
 `
-	same := []any{"1 false false ", true, "2 false true =https://pay.test/a,Coin=abc", true, 4.0, "5 true true =https://pay.test/a,Coin=abc",
-		"4 false true =https://pay.test/a,Coin=abc", "3 false true =https://pay.test/a", "1 false true One=x", "2 false true =https://pay.test/b,Two=y"}
-	for page, more := range map[string][]any{"app": nil, "edit": nil, "settings": nil, "publish": {"1 false false ", "2 false true =a,=b", "1 false false ",
-		"3 false true =a,=b,=c", "2 false true =a,=c", "2 false true =d,=c", "1 false true =a"}} {
-		var got struct {
-			Error string
-			Got   []any
-		}
-		sitePage(t, out, page, siteLogin+script, &got)
-		want := append(append(append([]any{}, same...), more...), "1 false false ")
-		if !reflect.DeepEqual(got.Got, want) {
+	want := []any{"1 false false ", "1 false true Late=z", true, "2 false true =https://pay.test/a,Coin=abc", true, 4.0, "5 true true =https://pay.test/a,Coin=abc",
+		"4 false true =https://pay.test/a,Coin=abc", "3 false true =https://pay.test/a", "1 false true One=x", "2 false true =https://pay.test/b,Two=y",
+		"profile false https://pay.test/b,y false", "1 false false "}
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "by", siteLogin+script, &got)
+	if !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Got, want)
+	}
+	// on, off and as the library says; one with links of its own, from before, counts as on
+	const box = `
+  const got = [], b = $("gifts"), now = () => String(library.said($).support); got.push(b.checked, now()); b.click(); got.push(now(), library.noGifts(false), library.noGifts(null));
+  for (const support of ["[]", null, "[]", JSON.stringify({ label: "One", to: "x" })]) { library.fill($, { title: "A", about: "", genre: "drama", tags: "", langs: "en", support }); got.push(b.checked); }
+  return { got };
+`
+	for _, page := range []string{"app", "edit", "publish"} {
+		sitePage(t, out, page, box, &got)
+		if want := []any{true, "null", "false", "[]", nil, false, true, false, true}; !reflect.DeepEqual(got.Got, want) {
 			t.Errorf("%s: %s\n got %q\nwant %q", page, got.Error, got.Got, want)
 		}
 	}

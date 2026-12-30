@@ -17,13 +17,14 @@ qui s’ouvre d’un double-clic.
 
 ## Publier sur campfires.ink
 
-Cliquez sur *Publier* dans [l’éditeur](editor.md), et votre histoire suit. Ou ouvrez
-[campfires.ink/publish](https://campfires.ink/fr/publish/) et déposez-y le dossier de
-votre histoire, ou un `.zip`, un fichier `.twee`, une page web exportée ou son [appli
-Android](#make-it-an-android-app) créée ici. Ce que l’histoire dit d’elle-même est
-rempli. Choisissez un genre, vérifiez la langue et publiez. Un lien à envoyer est prêt aussitôt, d’après le
-titre de l’histoire : `campfires.ink/stories/the-gate`. Si une autre histoire porte ce
-nom, quelques lettres sont ajoutées.
+Cliquez sur *Publier sur campfires.ink* dans le menu de [l’éditeur](editor.md), et votre
+histoire suit. Ou ouvrez [campfires.ink/publish](https://campfires.ink/fr/publish/) et
+déposez-y le dossier de votre histoire, ou un `.zip`, un fichier `.twee`, une page web
+exportée ou son [appli Android](#make-it-an-android-app) créée ici. Ce que l’histoire
+dit d’elle-même est rempli. Choisissez un genre, vérifiez la langue et publiez. Un lien
+à envoyer est prêt aussitôt, d’après le titre de l’histoire :
+`campfires.ink/stories/the-gate`. Si une autre histoire porte ce nom, quelques lettres
+sont ajoutées.
 
 Une histoire qui contient une boucle infinie, ou dont aucune fin n’est accessible depuis
 le début, est refusée : la page indique les passages à corriger.
@@ -45,7 +46,7 @@ le menu en haut à droite de chaque page, où *Se connecter* vous ramène.
 Deux auteurs ne peuvent pas porter le même nom. Pour changer le vôtre, ouvrez *Réglages*
 dans ce menu : le nouveau apparaît sur toutes vos histoires, et les liens vers votre
 page sous l’ancien marchent toujours. Vous pouvez aussi y mettre des liens, par exemple
-vers votre site, et des dons.
+vers votre site.
 
 *Profil*, dans le menu, ouvre votre page, `campfires.ink/by/votre-nom`, que vous pouvez
 envoyer à tout le monde. Les autres voient votre nom, vos liens et vos histoires. Vous
@@ -102,12 +103,13 @@ place aux nouvelles histoires : gardez donc aussi votre propre copie. Une histoi
 supprimée reste récupérable pendant 90 jours. Pour rétablir une version, ou pour
 supprimer définitivement les précédentes, votre clé d’accès est nécessaire.
 
-Sous *Accepter les dons*, vous pouvez mettre un lien (votre page sur un site de dons,
-par exemple) ou l’adresse d’un portefeuille, avec un libellé qui dit ce que c’est. La
-page de l’histoire l’affiche alors sous *Soutenir cette histoire*. Vérifiez l’adresse
-deux fois : l’argent envoyé à une adresse fausse est perdu. Avec *En ajouter un autre*,
-vous pouvez en mettre jusqu’à cinq. Ce que vous indiquez dans les *Réglages* s’affiche
-avec chaque histoire qui n’a pas les siens.
+Sur votre page, sous *Configurer les dons*, vous pouvez mettre un lien (votre page sur
+un site de dons, par exemple) ou l’adresse d’un portefeuille, avec un libellé qui dit ce
+que c’est. Vérifiez l’adresse deux fois : l’argent envoyé à une adresse fausse est
+perdu. Avec *En ajouter un autre*, vous pouvez en mettre jusqu’à cinq. Votre page les
+affiche sous *Soutenir cette histoire*, et celle de chaque histoire aussi. Pour une
+histoire qui doit s’en passer, décochez *Inclure mes liens de don* à la publication ou
+sous *Modifier*.
 
 <a id="put-it-online"></a>
 

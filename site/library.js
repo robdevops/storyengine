@@ -32,7 +32,7 @@ const library = (() => {
   const getBit = (at, who, name) => call(at, "draft", who, { do: "bit", name }, {}, true);
   // sent: the new stories whose upload has had no answer. They can be out all the same, so sending one once more is an update of it
   const sent = new Map(), forget = (id) => { for (const [k, x] of sent) if (x === id) sent.delete(k); };
-  // story: {id (of an update), title, author, about, genre, tags: [], unlisted, support: [{label, to}], langs, files: [{name, data}], cover (a JPEG)}. With an Android
+  // story: {id (of an update), title, author, about, genre, tags: [], unlisted, support (false: without its author's donation links), langs, files: [{name, data}], cover (a JPEG)}. With an Android
   // app of it, zip and app as apkbuild.build gave them, in place of files.
   async function publish(at, who, { files, zip = apkbuild.pack(files), cover, id, ...said }, more = {}) {
     const sum = await sha(zip), same = id ? "" : JSON.stringify([at, base(who.spki), said.title]);
@@ -71,14 +71,15 @@ const library = (() => {
     if ("open" in box) box.open = !!all.length;
   };
   // all that a page's fields say of how it is shown, and filling them with what a story has
-  const said = ($) => ({ title: $("title").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: tagsOf($("tags").value), unlisted: $("unlisted").checked || $("genre").value === "adult", support: gifts($) });
+  const said = ($) => ({ title: $("title").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: tagsOf($("tags").value), unlisted: $("unlisted").checked || $("genre").value === "adult", support: $("gifts").checked && null });
+  const NONE = "[]", noGifts = (support) => (support === false ? NONE : null); // (as the library keeps it: a story without its author's donation links)
   // a story for adults is always unlisted: its box is ticked for it, and as it was before under another genre
   function grown($) {
     const box = $("unlisted"), is = $("genre").value === "adult"; if (is && !box.disabled) box.dataset.was = box.checked ? "yes" : ""; else if (!is && box.disabled) box.checked = !!box.dataset.was;
     if (is) box.checked = true; box.disabled = is; $("grown").hidden = !is;
   }
   const listed = ($) => { $("unlisted").disabled = $("unlisted").checked = false; }; // (as for a new story)
-  const fill = ($, s) => { $("unlisted").disabled = false; for (const k of ["title", "about", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setLang($, (s.langs || "").split(" ")[0]); setGifts($, s.support); };
+  const fill = ($, s) => { $("unlisted").disabled = false; for (const k of ["title", "about", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setLang($, (s.langs || "").split(" ")[0]); $("gifts").checked = s.support !== NONE; };
   // where readers find it, once it is out
   const found = (r) => r.hidden ? $t("It is taken down for now: its link works once the site's owner has looked at it.") : r.unlisted ? $t("It is unlisted: only people with the link can find it.") : r.listed ? $t("It is in the list of stories too.") : $t("It joins the list of stories here once it has been looked at.");
   // buttons under the tags for those that the last word so far can become, in English or in the page's language. The English one is put in
@@ -95,6 +96,6 @@ const library = (() => {
   }
   const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? $t("Adult (unlisted)") : name(g), g)); };
   const fingerprint = async (who) => sha((typeof who === "string" ? await apkbuild.signer(who) : who).spki);
-  return { send, call, putBit, getBit, publish, edit, fingerprint, GENRES, name, tag, langsOf, languages, fillLangs, setLang, newLang, langsWith, said, fill, gifts, setGifts, giftHelp, found, fillGenres, tagHelp, grown, listed };
+  return { send, call, putBit, getBit, publish, edit, fingerprint, GENRES, name, tag, langsOf, languages, fillLangs, setLang, newLang, langsWith, said, fill, noGifts, gifts, setGifts, giftHelp, found, fillGenres, tagHelp, grown, listed };
 })();
 if (typeof module !== "undefined") module.exports = library; // (for the test)

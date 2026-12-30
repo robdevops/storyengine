@@ -48,13 +48,6 @@
 <label class="field" for="linkLabel">What it is called</label>
 <input type="text" id="linkLabel" maxlength="40" autocomplete="off"></div>
 <button type="button" class="words">Add another</button></details>
-<details class="gifts" id="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
-<p class="soft">Shown on your page, and with every story that has none of its own. The money never passes through campfires.</p>
-<div class="gift"><label class="field" for="support">A link, or a wallet's address</label>
-<input type="text" id="support" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
-<label class="field" for="supportLabel">Label: the site's name, or the kind of wallet and its network</label>
-<input type="text" id="supportLabel" maxlength="40" autocomplete="off"></div>
-<button type="button" class="words">Add another</button></details>
 <div class="icon"><button id="save">Save</button></div>
 <div class="said" id="profileSaid" role="status"></div></form>
 <div class="set" id="devices"><h2>Your devices</h2>
@@ -72,12 +65,6 @@
 <div class="icon"><button type="button" class="plain" id="showKeys">Get the files</button></div>
 <div class="said" id="keySaid" role="status"></div></div>
 </div>
-<hr>
-<form class="set" id="editor"><h2>Editor</h2>
-<p>Double-clicking a passage, or a link to one:</p>
-<div class="choice"><label><input type="radio" name="window" value=""> Replaces the window you are in</label>
-<label><input type="radio" name="window" value="new"> Opens a new window</label></div>
-<p class="soft">Hold Ctrl, or ⌘ on a Mac, while you double-click to do the opposite. This is kept in this browser.</p></form>
 </section>
 </main>
 <footer class="band">
@@ -94,12 +81,12 @@
 <script>
 "use strict";
 const { AT } = account;
-library.giftHelp($); library.giftHelp($, "links");
+library.giftHelp($, "links");
 let was; // was: whose settings are shown
 const busy = (on) => { for (const b of document.querySelectorAll("main button")) b.disabled = on; };
 // what a press does, and where it says why it failed
 const press = (id, said, run) => $(id).addEventListener("click", async () => { busy(true); say(said, ""); try { await run(); } catch (e) { say(said, e.message || String(e), [], true); } busy(false); });
-function fill(x) { $("newName").value = x.name; library.setGifts($, x.links, "links"); library.setGifts($, x.support); $("page").href = account.pageOf(x.at); atRisk(x); }
+function fill(x) { $("newName").value = x.name; library.setGifts($, x.links, "links"); $("page").href = account.pageOf(x.at); atRisk(x); }
 const atRisk = (x) => { $("alone").hidden = !!x.safe && !x.lone; $("risk").parentElement.hidden = !!x.safe; }; // (lone: they went on with one device)
 // the devices alone: what is typed in the form stays
 const devices = async () => { const me = account.me, x = await library.call(AT, "author", me, { do: "me" }); if (me.by !== account.me?.by) return; atRisk(x); await listKeys(); };
@@ -111,12 +98,9 @@ async function look() {
 $("enter").addEventListener("click", () => account.need());
 $("profile").addEventListener("submit", async (e) => {
   e.preventDefault(); const name = $("newName").value.trim(); if (!name) { say("profileSaid", $t("Type a name first."), [], true); $("newName").focus(); return; }
-  busy(true); say("profileSaid", $t("Saving …")); try { const me = account.me, x = await library.call(AT, "author", me, { do: "profile", name, links: library.gifts($, "links"), support: library.gifts($) }); if (me.by === account.me?.by) { fill(x); await account.know(me, x); } say("profileSaid", $t("Saved.")); } catch (x) { say("profileSaid", x.message, [], true); } busy(false);
+  busy(true); say("profileSaid", $t("Saving …")); try { const me = account.me, x = await library.call(AT, "author", me, { do: "profile", name, links: library.gifts($, "links") }); if (me.by === account.me?.by) { fill(x); await account.know(me, x); } say("profileSaid", $t("Saved.")); } catch (x) { say("profileSaid", x.message, [], true); } busy(false);
 });
 $("profile").addEventListener("input", () => say("profileSaid", ""));
-
-/* the editor: what twice on a passage does (site/write.js) */
-{ const all = $("editor").elements.window; let now = ""; try { now = localStorage.getItem("campfires-window") || ""; } catch (e) { /* no storage */ } all.value = now === "new" ? "new" : ""; $("editor").addEventListener("change", () => { try { localStorage.setItem("campfires-window", all.value); } catch (e) { /* as above */ } }); $("editor").addEventListener("submit", (e) => e.preventDefault()); }
 
 /* the devices */
 async function listKeys() {

@@ -98,17 +98,9 @@
 <label class="field" for="tags">Tags, with commas between them. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
-<details id="gifts" class="gifts"><summary>Accept donations <span class="soft">(optional)</span></summary>
-<p class="soft">Shown on the story's page under <em>Support the author</em>. Anyone can see it. The money never passes through campfires.</p>
-<p class="soft">When this is empty, the ones of your profile are shown.</p>
-<div class="gift"><label class="field" for="support">A link, or a wallet's address</label>
-<input type="text" id="support" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
-<label class="field" for="supportLabel">Label: the site's name, or the kind of wallet and its network</label>
-<input type="text" id="supportLabel" maxlength="40" autocomplete="off"></div>
-<button type="button" class="words" id="moreGifts">Add another</button>
-</details>
 <fieldset><legend hidden>Before you publish</legend>
 <div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
+<label class="way"><input type="checkbox" id="gifts" checked><span>Include my donation links. <span class="soft">Readers find them on the story's page, under <em>Support the story author</em>. You set them up on <a href="../by/">your page</a>.</span></span></label>
 <label class="way"><input type="checkbox" id="own"><span>I made this story, or have the right to publish all that is in it: words, pictures and sounds.</span></label>
 <label class="way"><input type="checkbox" id="rules"><span>It keeps to <a href="../publish/#what" target="_blank" rel="noopener">the rules</a>.</span></label></fieldset>
 <p style="margin-top:18px"><button type="button" class="big" id="publish" disabled>Publish</button></p>
@@ -302,7 +294,7 @@ fromEditor(setStory, async (rec) => {
     const had = $("which").value, { me } = account, { app } = web, x = await library.call(AT, "author", me, { do: "mine" }), { stories } = x; if (me.by !== account.me?.by || app !== web.app) return; await account.know(me, x);
     const last = web.out[web.app.app.id], pick = stories.find((s) => s.id === last) || stories.find((s) => s.app === web.app.app.id) || stories.find((s) => s.title === $("title").value.trim());
     web.listed = me.by; web.safe = x.safe; web.mine = stories; $("which").replaceChildren(new Option($t("A new story"), ""), ...stories.map((s) => new Option($t("An update of {title}", { title: s.title }), s.id))); $("whichRow").hidden = !stories.length;
-    $("which").value = pick ? pick.id : ""; if (had && !pick) { library.listed($); library.setGifts($, null); } fill(); // (they were the other story's)
+    $("which").value = pick ? pick.id : ""; if (had && !pick) { library.listed($); $("gifts").checked = true; } fill(); // (they were the other story's)
   }
   function fill() {
     const s = web.mine.find((x) => x.id === $("which").value); const own = library.langsOf(web.told.map((t) => t.file))[0]; if (s) library.fill($, { ...s, langs: (shelved && shelved.web === s.id && library.newLang(shelved)) || s.langs || own }); else if (!$("lang").value) library.setLang($, own); readyWeb();
@@ -315,7 +307,7 @@ fromEditor(setStory, async (rec) => {
   window.webFor = async (made, title, told) => {
     const same = web.app && web.app.app.id === made.app.id;
     web.app = made; web.told = told; web.listed = ""; $("webDone").hidden = true; $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); say("webSaid", "");
-    if (!same) { web.mine = []; $("which").replaceChildren(new Option($t("A new story"), "")); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); library.setLang($, library.langsOf(told.map((t) => t.file))[0]); library.listed($); library.setGifts($, null); }
+    if (!same) { web.mine = []; $("which").replaceChildren(new Option($t("A new story"), "")); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); library.setLang($, library.langsOf(told.map((t) => t.file))[0]); library.listed($); $("gifts").checked = true; }
     if (shelved && !same) { const about = shelved.about || {}; $("about").value = about.about || ""; $("genre").value = about.genre || ""; if (shelved.web) web.out[made.app.id] = shelved.web; }
     readyWeb();
   };
@@ -323,7 +315,7 @@ fromEditor(setStory, async (rec) => {
     if (!await account.need()) return; $("webForm").hidden = false; $("webOpen").hidden = true; $("webOpen").setAttribute("aria-expanded", "true"); $("title").focus(); await list();
   });
   $("retry").addEventListener("click", list);
-  library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($); library.giftHelp($); $("which").addEventListener("change", () => { if (!$("which").value) library.listed($); fill(); });
+  library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($); $("which").addEventListener("change", () => { if (!$("which").value) library.listed($); fill(); });
   for (const id of ["title", "about", "genre", "lang", "tags", "own", "rules"]) $(id).addEventListener("input", readyWeb);
   $("publish").addEventListener("click", async () => {
     const { app, told } = web, { me } = account, id = $("which").value;

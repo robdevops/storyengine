@@ -372,19 +372,25 @@ test("donations", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const put = async (support, id) => library.publish(AT, alice, { ...story({ said: { support } }), id }), { id } = await put({ label: "", to: "" });
   const page = async () => { const r = await L.go(`${AT}/${id}/`); return r.text(); }, kept = async () => (await library.call(AT, "author", alice, { do: "mine" })).stories[0].support;
-  assert.equal(await kept(), null); assert.ok(!(await page()).includes("Support the author"));
+  assert.equal(await kept(), null); assert.ok(!(await page()).includes("Support the story author"));
   await put({ label: "<b>Tips", to: "pay.example/alice?a=1&b=2" }, id);
   assert.deepEqual(JSON.parse(await kept()), { label: "<b>Tips", to: "https://pay.example/alice?a=1&b=2" });
-  let html = await page(); assert.match(html, /Support the author/); assert.match(html, /<b>pay\.example<\/b>/); assert.match(html, /href="https:\/\/pay\.example\/alice\?a=1&#38;b=2"[^>]*rel="noopener/); assert.ok(!html.includes("<b>Tips"));
+  let html = await page(); assert.match(html, /Support the story author/); assert.match(html, /<b>pay\.example\/alice\?a=1&#38;b=2<\/b>/); assert.match(html, /href="https:\/\/pay\.example\/alice\?a=1&#38;b=2"[^>]*rel="noopener/); assert.ok(!html.includes("<b>Tips"));
   L.from(2); await put({ label: "Made-up coin", to: 'abc"><script>123' }, id); html = await page();
   assert.match(html, /Made-up coin:<br><code>abc&#34;&#62;&#60;script&#62;123<\/code>/); assert.match(html, /class="btn copy"/); assert.ok(html.includes('<script src="/open.js">'));
   await put({ label: "Odd", to: "javascript:alert(1)" }, id); assert.ok(!(await page()).includes('href="javascript'));
   for (const [x, re] of [[{ label: "Coin", to: "" }, /no link or wallet/], [{ to: "abc123" }, /the kind of wallet/], [{ label: "a", to: "http://pay.example/" }, /https/], [{ label: "a", to: "https://bank.example@pay.example/" }, /https/], [{ label: "a", to: "x".repeat(301) }, /too long/], [{ label: "a", to: "https://pay.example/" + "é".repeat(60) }, /too long/]]) await assert.rejects(put(x, id), says(re));
   L.from(4); await put([{ label: "Tips", to: "https://pay.example/alice" }, { label: "", to: "" }, { label: "Coin", to: "abc" }, { label: "Chip", to: "def" }], id); html = await page();
-  assert.deepEqual(JSON.parse(await kept()).map((x) => x.to), ["https://pay.example/alice", "abc", "def"]); assert.equal(html.split("Support the author").length, 2); assert.equal(html.split('class="btn copy"').length, 3); assert.match(html, /Tips, at <b>pay\.example<\/b>/); assert.ok(html.includes('<script src="/open.js">'));
+  assert.deepEqual(JSON.parse(await kept()).map((x) => x.to), ["https://pay.example/alice", "abc", "def"]); assert.equal(html.split("Support the story author").length, 2); assert.equal(html.split('class="btn copy"').length, 3); assert.match(html, /Tips, at <b>pay\.example\/alice<\/b>/); assert.ok(html.includes('<script src="/open.js">'));
   await assert.rejects(put([{ label: "Coin", to: "abc" }, { label: "Coin", to: "" }], id), says(/no link or wallet/)); await assert.rejects(put(Array(11).fill({ label: "Coin", to: "abc" }), id), says(/damaged/));
   await put([{ label: "Coin", to: "abc" }], id); assert.deepEqual(JSON.parse(await kept()), { label: "Coin", to: "abc" });
   await put(undefined, id); assert.equal(await kept(), null);
+  // the author's own, shown with every story but the ones that say no
+  await library.call(AT, "author", alice, { do: "profile", name: "Alice", support: [] }); assert.equal((await library.call(AT, "author", alice, { do: "profile", support: [{ label: "Tips", to: "https://pay.example/alice" }] })).name, "Alice"); assert.ok((await page()).includes("pay.example/alice"));
+  await put(false, id); assert.equal(await kept(), "[]"); assert.ok(!(await page()).includes("Support the story author"));
+  await put(null, id); assert.equal(await kept(), null); assert.ok((await page()).includes("Support the story author"));
+  // an older version doesn't bring back what the story said of them then
+  await put(false, id); const { versions: [v] } = await library.call(AT, "author", alice, { do: "versions", id }); await library.call(AT, "author", alice, { do: "restore", id, until: v.until }); assert.equal(await kept(), "[]");
   L.from(5); await put({ label: "Coin", to: "abc" }, id); await library.call(AT, "author", alice, { do: "delete", id }); assert.equal((await L.row(id)).support, null);
 });
 
@@ -605,9 +611,9 @@ test("a new author's name, and how their page and stories show them", async (t) 
   assert.deepEqual(await be("Carol"), me); // (a name alone leaves them)
   const { id: at } = await library.publish(AT, carol, story()), page = async () => (await L.go(`${AT}/${at}/`)).text(), by = async () => (await (await L.go(`${AT}/api/stories?by=carol`)).json()).author;
   assert.deepEqual(await by(), { name: "Carol", at: "carol", links: me.links, support: me.support });
-  // her donations are on every story that has none of its own
-  assert.match(await page(), /by <a href="https:\/\/site\.test\/by\/carol">Carol<\/a>/); assert.match(await page(), /Coin:<br><code>abc/); await library.publish(AT, carol, { ...story({ said: { support: { label: "Chip", to: "def" } } }), id: at }); assert.match(await page(), /Chip:<br><code>def/); assert.doesNotMatch(await page(), /Coin/);
-  await call({ ...all, links: [], support: [], name: "Кэрол" }); assert.match(await page(), new RegExp(`/by/${encodeURIComponent("кэрол")}">Кэрол</a>`));
+  // her donations are on every story, also on one from before that has its own, which it shows only while she has none
+  assert.match(await page(), /by <a href="https:\/\/site\.test\/by\/carol">Carol<\/a>/); assert.match(await page(), /Coin:<br><code>abc/); await library.publish(AT, carol, { ...story({ said: { support: { label: "Chip", to: "def" } } }), id: at }); assert.match(await page(), /Coin:<br><code>abc/); assert.doesNotMatch(await page(), /Chip/);
+  await call({ ...all, links: [], support: [], name: "Кэрол" }); assert.match(await page(), /Chip:<br><code>def/); assert.match(await page(), new RegExp(`/by/${encodeURIComponent("кэрол")}">Кэрол</a>`));
 });
 
 test("which older versions are kept", () => {
@@ -664,7 +670,7 @@ test("the pages are in the reader's language", async (t) => {
   const { id } = await library.publish(AT, alice, { ...story(), tags: ["snow", "sports", "send"], support: { to: "https://give.test/a" } }), at = `${AT}/${id}/`;
   const get = async (url, l, how = {}) => { const r = await L.go(url, { ...how, headers: { ...how.headers, ...(l && { "accept-language": l }) } }); return { r, html: await r.text() }; };
   const { r, html } = await get(at, "de-AT,de;q=0.9,en;q=0.8"); assert.match(html, /<html lang="de">/); assert.match(html, />HIER</); assert.match(html, /VON <a [^>]+>Alice</); assert.match(html, /RÄTSEL · snow · SPORT · send</); // (only the tags that the site offers have a name)
-  assert.match(html, /BEI <b>give\.test<\/b>/);
+  assert.match(html, /BEI <b>give\.test\/a<\/b>/);
   assert.match(html, /More stories/); // (what has no translation is English)
   assert.match(r.headers.get("vary"), /accept-language/); assert.match(r.headers.get("cache-control"), /private/);
   for (const [l, lang, says] of [["", "en", "Play in browser"], ["en-AU,de;q=0.7", "en", "Play in browser"], ["de;q=0.3, ru;q=0.8", "ru", "ТУТ"], ["it,de;q=0.5", "de", "HIER"], ["fr", "en", "Play in browser"], ["de;q=0", "en", "Play in browser"], ["constructor,__proto__,;q=x", "en", "Play in browser"]]) { const { html } = await get(at, l); assert.match(html, new RegExp(`<html lang="${lang}">[^]*>${says}<`), l); }
