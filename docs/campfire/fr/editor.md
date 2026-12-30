@@ -26,8 +26,22 @@ Elles partent du passage sélectionné, sinon du milieu de la carte.
 
 Les touches fléchées du clavier mènent au passage suivant dans leur direction, et la
 barre d’espace à celui où conduit le tout premier choix. Échap ferme le passage où vous
-êtes. Avec la touche Maj, Ctrl ou Commande enfoncée, les flèches déplacent la carte ;
-si aucun passage n’est sélectionné, elles la déplacent même sans cette touche.
+êtes. Avec la touche Maj enfoncée, les flèches déplacent la carte ; si aucun passage
+n’est sélectionné, elles la déplacent même sans cette touche. Un double clic sur une
+zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
+
+| Raccourci | Sur un Mac | Effet |
+|---|---|---|
+| Ctrl+C | ⌘C | Ouvre les personnages |
+| Ctrl+V | ⌘V | Ouvre les variables |
+| Ctrl+M | ⌃M | Ouvre les images, les sons et les vidéos |
+| Ctrl+F | ⌘F | Ouvre le menu |
+| N | N | Crée un nouveau passage |
+| Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Va au point commun précédent ou suivant |
+| Tab, Maj+Tab | Tab, ⇧Tab | Va au passage ouvert suivant ou précédent |
+| Ctrl+Z | ⌘Z | Annuler |
+| Ctrl+Y ou Ctrl+Maj+Z | ⇧⌘Z | Rétablir |
+| Ctrl+P ou Maj+P | ⌘P ou ⇧P | Affiche ou masque l’aperçu |
 
 Chaque nouveau passage prend la couleur suivante de la palette. *Couleur* lui en donne
 une autre. Les fins sont toujours noires, et le noir leur est réservé.

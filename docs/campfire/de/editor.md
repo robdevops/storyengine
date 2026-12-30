@@ -26,8 +26,22 @@ beim ausgewählten Abschnitt, sonst in der Mitte der Karte.
 
 Die Pfeiltasten der Tastatur springen zum nächsten Abschnitt in ihrer Richtung, die
 Leertaste zu dem, zu dem die erste Auswahl führt. Escape schließt den Abschnitt, in dem
-du bist. Mit gedrückter Umschalt-, Strg- oder Befehlstaste bewegen die Pfeile die Karte;
-ist kein Abschnitt ausgewählt, tun sie das ohnehin.
+du bist. Mit gedrückter Umschalttaste bewegen die Pfeile die Karte; ist kein Abschnitt
+ausgewählt, tun sie das ohnehin. Ein Doppelklick auf eine leere Stelle der Karte
+vergrößert sie, mit der Umschalttaste verkleinert er sie.
+
+| Tasten | Auf dem Mac | Was sie tun |
+|---|---|---|
+| Strg+C | ⌘C | Öffnet die Figuren |
+| Strg+V | ⌘V | Öffnet die Variablen |
+| Strg+M | ⌃M | Öffnet die Bilder, Töne und Videos |
+| Strg+F | ⌘F | Öffnet das Menü |
+| N | N | Legt einen neuen Abschnitt an |
+| Strg+←, Strg+→ | ⌘←, ⌘→ | Zum vorigen oder nächsten gemeinsamen Punkt |
+| Tab, Umschalt+Tab | Tab, ⇧Tab | Zum nächsten oder vorigen offenen Abschnitt |
+| Strg+Z | ⌘Z | Rückgängig |
+| Strg+Y oder Strg+Umschalt+Z | ⇧⌘Z | Wiederholen |
+| Strg+P oder Umschalt+P | ⌘P oder ⇧P | Blendet die Vorschau ein oder aus |
 
 Jeder neue Abschnitt bekommt die nächste Farbe der Palette. Mit *Farbe* gibst du ihm eine
 andere. Enden sind immer schwarz, und Schwarz ist nur für sie.

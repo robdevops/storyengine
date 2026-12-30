@@ -671,7 +671,7 @@ func TestWriteArrows(t *testing.T) {
   // a short press moves it a little, a long one further, and once the key is up it stays where it is
   const a = await go("short", ["ArrowRight"], 0), b = await go("long", ["ArrowRight"], 700); out.push(a > 20 && a < 200, b > a * 2); const at = view.x; await rest(100); out.push(at === view.x);
   // with Command a press alone moves it a little, as no key let go is told, and repeats keep it going
-  { const was = view.x; key("keydown", "ArrowRight", document.body, { shiftKey: false, metaKey: true }); await stopped(); const one = was - view.x; for (let n = 0; n < 5; n++) { key("keydown", "ArrowRight", document.body, { shiftKey: false, metaKey: true, repeat: true }); await rest(60); } await stopped(); out.push(one > 20 && one < 250, was - view.x > one * 2); }
+  { const was = view.y; key("keydown", "ArrowDown", document.body, { shiftKey: false, metaKey: true }); await stopped(); const one = was - view.y; for (let n = 0; n < 5; n++) { key("keydown", "ArrowDown", document.body, { shiftKey: false, metaKey: true, repeat: true }); await rest(60); } await stopped(); out.push(one > 20 && one < 250, was - view.y > one * 2); }
   // not with another key, in a passage's text, or behind a question
   await go("option", ["ArrowRight"], 100, document.body, { altKey: true }); openIt(P[0].id); await go("text", ["ArrowRight"], 100, win(P[0].id).text); $("sure").showModal(); await go("asked", ["ArrowRight"], 100); $("sure").close();
   // nor on after the window lost the keyboard
@@ -690,14 +690,57 @@ func TestWriteArrows(t *testing.T) {
   // Escape closes the passage they write in and leaves it selected, then lets go of it, and without one the arrows move the map
   openIt(named("Gate").id); openIt(named("Hall").id); out.push("open " + wins.length); { const n = $("at").getBoundingClientRect(); out.push(wins.every((w) => { const r = w.el.getBoundingClientRect(); return r.right <= n.left || r.left >= n.right; })); } win(named("Hall").id).text.focus(); out.push(esc1(), esc1());
   await go("free", ["ArrowRight"], 200, document.body, plain); out.push(now() + "none");
-  await go("control", ["ArrowRight"], 200, document.body, { shiftKey: false, ctrlKey: true });
+  await go("control", ["ArrowDown"], 200, document.body, { shiftKey: false, ctrlKey: true });
   // what a search finds: down and up go through it, a press shows one on the map, and Enter opens it
   shutAll(); wins.slice().forEach((w) => away(w.id)); search(); $("look").value = "here"; $("look").oninput(); const hit = (k) => { key("keydown", k, document.activeElement, plain); return document.activeElement.querySelector?.("b")?.textContent || document.activeElement.id; };
   $("look").focus(); out.push(hit("ArrowDown"), hit("ArrowDown"), hit("ArrowUp"), hit("ArrowUp"), hit("ArrowDown"), hit("ArrowDown")); document.activeElement.click(); out.push(now() + wins.length); hit("ArrowDown"); hit("Enter"); out.push(now() + wins.length, document.activeElement === win(named("Pit").id)?.text);
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,true,true,option ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Attic,true,true,true,Gate,true,Hall,true,Pit,true,Pit,true,open 2,true,Hall and one, and one,free -=,none,control -=,Gate,Hall,Gate,look,Gate,Hall,Hall0,Pit1,true"; got.Error != "" || got.Out != want {
+	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,true,true,option ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Attic,true,true,true,Gate,true,Hall,true,Pit,true,Pit,true,open 2,true,Hall and one, and one,free -=,none,control =-,Gate,Hall,Gate,look,Gate,Hall,Hall0,Pit1,true"; got.Error != "" || got.Out != want {
+		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
+	}
+}
+
+// TestWriteShortcuts presses the shortcuts: with Control, or by themselves. In a
+// text, copy, paste and undo stay the text's own. A double click zooms.
+func TestWriteShortcuts(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  while (!run.at) await new Promise((r) => setTimeout(r, 20));
+  const out = [], rest = (ms) => new Promise((r) => setTimeout(r, ms)), press = (key, more = { ctrlKey: true }, on = document.body) => { const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }); on.dispatchEvent(e); return e.defaultPrevented; };
+  const head = () => ($("side").hidden ? "shut" : $("side").querySelector("h2")?.textContent), off = () => shutAll();
+  for (const k of ["c", "v", "m"]) { out.push(press(k), head()); off(); }
+  out.push(press("f"), !$("menu").hidden && $("menu").contains(document.activeElement)); const first = document.activeElement; press("ArrowDown", {}, first); out.push(document.activeElement === $("menu").querySelectorAll("button")[1]); off();
+  // another alphabet's letter counts by its key
+  out.push(press("\u0441", { ctrlKey: true, code: "KeyC" }), head()); off();
+  const n = P.length; press("n", {}); press("n"); out.push(P.length - n); press("z"); out.push(P.length - n); press("Z", { ctrlKey: true, shiftKey: true }); out.push(P.length - n); press("z"); press("z"); press("y"); out.push(P.length - n); press("z");
+  const folded = () => document.body.classList.contains("fold"); press("P", { shiftKey: true }); out.push(folded()); press("p"); out.push(folded());
+  sel = new Set([start]); open = 0; draw(); press("ArrowRight"); out.push(sel.has(start)); press("ArrowLeft"); out.push(sel.has(start));
+  // in a text
+  openIt(P[0].id); const t = win(P[0].id).text, had = P.length; t.focus(); out.push(press("c", undefined, t), press("v", undefined, t), press("n", {}, t), press("P", { shiftKey: true }, t), press("ArrowLeft", undefined, t), head(), P.length - had); out.push(press("m", undefined, t), head()); off();
+  // twice on the empty map: closer, and with Shift away again. The open passage stays, but once puts it in the bar below
+  HTMLElement.prototype.setPointerCapture = () => {}; const at = { bubbles: true, pointerId: 9, pointerType: "mouse", button: 0, clientX: map.getBoundingClientRect().left + 30, clientY: map.getBoundingClientRect().bottom - 90 }, click = (more) => { for (const k of ["pointerdown", "pointerup"]) map.dispatchEvent(new PointerEvent(k, { ...at, ...more })); };
+  await rest(500); const z = view.z; click(); click(); out.push(view.z > z); await rest(500); out.push(wins.length); click({ shiftKey: true }); click({ shiftKey: true }); out.push(Math.abs(view.z - z) < .001); await rest(500); out.push(wins.length); click(); await rest(500); out.push(wins.length + " up and " + tray.length);
+  // who goes back into the passage at once keeps it, and the preview's shortcut leaves them in its text
+  openIt(P[0].id); click(); openIt(P[0].id); await rest(500); const w = win(P[0].id).text; w.focus(); press("p", undefined, w); out.push("left " + wins.length, document.activeElement === w); press("p", undefined, w);
+  // a selection left in it doesn't hold the shortcut back, and a panel closes the menu
+  w.select(); w.blur(); press("f"); out.push(press("c"), head(), $("menu").hidden); off();
+  // Tab goes round the open passages, from the map to the first of them, and stays the browser's own on a button
+  const [one, two] = P; wins.slice().forEach((w) => away(w.id)); document.activeElement?.blur(); out.push(press("Tab", {})); openIt(one.id); openIt(two.id); const text = () => row.findIndex((w) => w.text === document.activeElement), tabs = (more = {}) => { press("Tab", more, document.activeElement); return text() + (open === row[text()]?.id ? "ok" : "no"); };
+  document.activeElement?.blur(); out.push(tabs(), tabs(), tabs(), tabs({ shiftKey: true }), tabs({ shiftKey: true }), press("Tab", {}, row[0].el.querySelector(".min"))); away(two.id); win(one.id).text.focus(); out.push(press("Tab", {}, document.activeElement));
+  // from the preview too; and nothing behind a question
+  const inner = $("frame").contentWindow; out.push(press("c", undefined, inner.document.body), head()); off(); $("sure").showModal(); out.push(press("c"), head()); $("sure").close();
+  return { out: out.join() };`
+	var got struct{ Error, Out string }
+	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
+	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,0 up and 1,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }

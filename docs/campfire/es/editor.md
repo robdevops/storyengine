@@ -24,8 +24,22 @@ seleccionado o, si no hay ninguno, del centro del mapa.
 
 Las teclas de flecha del teclado llevan al siguiente pasaje en esa dirección, y la barra
 espaciadora, al pasaje al que lleva la primera opción. Escape cierra el pasaje en el que
-estás. Con la tecla Shift, Ctrl o Comando presionada, las flechas mueven el mapa; si no
-hay ningún pasaje seleccionado, lo mueven incluso sin ella.
+estás. Con la tecla Shift presionada, las flechas mueven el mapa; si no hay ningún
+pasaje seleccionado, lo mueven incluso sin ella. Un doble clic en un espacio vacío del
+mapa lo acerca, y con Shift lo aleja.
+
+| Atajo | En una Mac | Qué hace |
+|---|---|---|
+| Ctrl+C | ⌘C | Abre los personajes |
+| Ctrl+V | ⌘V | Abre las variables |
+| Ctrl+M | ⌃M | Abre las imágenes, los sonidos y los videos |
+| Ctrl+F | ⌘F | Abre el menú |
+| N | N | Crea un pasaje nuevo |
+| Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Va al punto común anterior o siguiente |
+| Tab, Shift+Tab | Tab, ⇧Tab | Va al siguiente pasaje abierto o al anterior |
+| Ctrl+Z | ⌘Z | Deshacer |
+| Ctrl+Y o Ctrl+Shift+Z | ⇧⌘Z | Rehacer |
+| Ctrl+P o Shift+P | ⌘P o ⇧P | Muestra u oculta la vista previa |
 
 Cada pasaje nuevo toma el siguiente color de la paleta. *Color* le da otro. Los finales
 siempre son negros, y el negro es solo para ellos.

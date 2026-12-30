@@ -22,9 +22,22 @@ and where two or more ways meet. They go on from the passage selected, or else f
 middle of the map.
 
 The arrow keys on a keyboard go to the next passage that way, and the space bar to the
-one that the first choice leads to. Escape closes the passage you are in. Hold Shift,
-Control or Command to move the map with the arrows; with no passage selected they move
-it anyway.
+one that the first choice leads to. Escape closes the passage you are in. Hold Shift to
+move the map with the arrows; with no passage selected they move it anyway. A double
+click on the empty map zooms in, and with Shift it zooms out.
+
+| Shortcut | On a Mac | What it does |
+|---|---|---|
+| Ctrl+C | ⌘C | Opens the characters |
+| Ctrl+V | ⌘V | Opens the variables |
+| Ctrl+M | ⌃M | Opens the pictures, sounds and videos |
+| Ctrl+F | ⌘F | Opens the menu |
+| N | N | Makes a new passage |
+| Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Go to the previous or the next common point |
+| Tab, Shift+Tab | Tab, ⇧Tab | Go to the next or the previous open passage |
+| Ctrl+Z | ⌘Z | Undo |
+| Ctrl+Y or Ctrl+Shift+Z | ⇧⌘Z | Redo |
+| Ctrl+P or Shift+P | ⌘P or ⇧P | Shows or hides the live preview |
 
 Each new passage takes the next colour of the palette. *Colour* gives it another.
 Endings are always black, and black is only for them.
