@@ -103,7 +103,8 @@ finales siempre son negros, y el negro es solo para ellos.
   historia: una página tiene que cargarse completa antes de que la historia empiece.
 - Las imágenes, los sonidos y los videos que la historia no usa solo van en el zip del
   proyecto, con un aviso de su tamaño. La página web, la app y la historia publicada no
-  los incluyen.
+  los incluyen. *Eliminar multimedia sin usar*, en el panel de imágenes y sonidos, los
+  borra.
 
 ## Notas de los lectores de prueba
 
@@ -160,4 +161,5 @@ espacio que queda arriba, así que los botones debajo del texto siguen a la vist
 tema](looks.md#a-theme-file) lleva a otra historia.
 
 *Información*, en el menú, tiene el título de la historia, su idioma y sus
-[ajustes](chat-format.md#settings): recordatorios, música, el estado ocupado y más.
+[ajustes](chat-format.md#settings): recordatorios, el estado ocupado y más. La música de toda
+la historia se elige en el panel de imágenes y sonidos.

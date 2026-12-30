@@ -99,7 +99,7 @@ another. Endings are always black, and black is only for them.
   story starts.
 - Only the project zip has the pictures, sounds and videos that nothing in the story
   uses, with a warning of their size. A web page, an app and a published story leave
-  them out.
+  them out. *Delete unused media*, in the panel of pictures and sounds, removes them.
 
 ## Notes from test readers
 
@@ -156,4 +156,5 @@ buttons under the text stay in view.
 file](looks.md#a-theme-file) takes to another story.
 
 *Info*, in the menu, has the story's title and language, and its
-[settings](chat-format.md#settings): reminders, music, the busy line and more.
+[settings](chat-format.md#settings): reminders, the busy line and more. Music under
+the whole story is chosen in the panel of pictures and sounds.

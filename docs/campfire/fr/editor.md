@@ -109,7 +109,8 @@ en donne une autre. Les fins sont toujours noires, et le noir leur est réservé
   charger en entier avant que l’histoire commence.
 - Les images, sons et vidéos que l’histoire n’utilise pas ne sont que dans le zip du
   projet, avec un avertissement sur leur taille. La page web, l’appli et l’histoire
-  publiée ne les contiennent pas.
+  publiée ne les contiennent pas. *Supprimer les médias inutilisés*, dans le panneau des
+  images et sons, les efface.
 
 ## Les notes de test
 
@@ -169,4 +170,5 @@ boutons sous le texte restent visibles.
 thème](looks.md#a-theme-file) permet de reprendre dans une autre histoire.
 
 *Infos*, dans le menu, contient le titre et la langue de l’histoire, ainsi que ses
-[réglages](chat-format.md#settings) : rappels, musique, statut occupé, etc.
+[réglages](chat-format.md#settings) : rappels, statut occupé, etc. La musique de toute l’histoire
+se choisit dans le panneau des images et sons.

@@ -107,9 +107,10 @@ du ihm eine andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
   und Tönen. Sie öffnet sich per Doppelklick, ohne Verbindung, und läuft auf jedem
   Webspace und jeder Spieleseite. Das Menü zeigt ihre Größe. Bei viel Video veröffentliche
   die Geschichte lieber: Eine Seite muss vollständig laden, bevor die Geschichte beginnt.
-- Bilder, Töne und Videos, die in der Geschichte nirgends vorkommen, sind nur in der
-  zip des Projekts, mit einer Warnung, wie groß sie sind. Webseite, App und
-  veröffentlichte Geschichte enthalten sie nicht.
+- Bilder, Töne und Videos, die in der Geschichte nirgends vorkommen, sind nur in der zip
+  des Projekts, mit einer Warnung, wie groß sie sind. Webseite, App und veröffentlichte
+  Geschichte enthalten sie nicht. *Ungenutzte Medien löschen* bei den Bildern und Tönen
+  entfernt sie.
 
 ## Notizen vom Testlesen
 
@@ -169,4 +170,5 @@ unter dem Text zu sehen bleiben.
 Design-Datei](looks.md#a-theme-file) bringt sie in eine andere Geschichte.
 
 *Infos* im Menü enthält Titel und Sprache der Geschichte und ihre
-[Einstellungen](chat-format.md#settings): Erinnerungen, Musik, „beschäftigt“ und mehr.
+[Einstellungen](chat-format.md#settings): Erinnerungen, „beschäftigt“ und mehr. Musik für die
+ganze Geschichte wählst du bei den Bildern und Tönen.
