@@ -12,9 +12,13 @@ All the pages are in the [index](README.md).
 story's variables by hand, skip its waits, and show on the map the passage that plays.
 
 On the map, the icons on a passage show what is in it: pictures, videos, voice
-memos, locations, sounds, music and waits, with the variables it sets (a floppy disk)
-or uses (a fork) and who speaks. Rest the pointer on one to read what it is. *Show canvas*, at the right end of the
-bar below, puts every open passage in that bar. Click it again to bring them back.
+memos, locations, sounds, music and waits, with the variables it sets (`[$]`)
+or uses (a fork) and who speaks. Rest the pointer on one to read what it is.
+
+Open passages can be minimised into a bar below the map. The button in its middle,
+*Minimise all*, puts every open passage there; click it again to bring them back. With
+many passages in it, the bar shows only their colours: rest the pointer on one to read
+its name.
 
 In a long story, the two arrows with a circle in the top bar step along its main line:
 to the next or the previous passage that every route to the furthest point goes through,
@@ -28,12 +32,12 @@ click on the empty map zooms in, and with Shift it zooms out.
 
 Double-click a passage on the map, or the name a link leads to in a passage's text, and
 it opens in place of the passage you are in; *Back*, above the text, returns to the one
-before. Hold Ctrl, or ⌘ on a Mac, to open it beside this one instead. The map stays
-where it is. *Show on the map*, above the text, moves the map to the passage. *Link*
-makes a link to another passage, or changes the one the cursor is in: type a few letters
-of a name and press Tab to fill in the topmost match. A button under the text, *Choice*
-→ *One reply, then the next line*, writes a `You:` line: a single button that needs no
-new passage.
+before. Hold Ctrl, or ⌘ on a Mac, to open it in a window of its own instead. *Settings*,
+in the menu of your account, can swap the two. The map stays where it is. *Show on the
+map*, above the text, moves the map to the passage. *Link* makes a link to another
+passage, or changes the one the cursor is in: type a few letters of a name and press Tab
+to fill in the topmost match. A button under the text, *Choice* → *One reply, then the
+next line*, writes a `You:` line: a single button that needs no new passage.
 
 | Shortcut | On a Mac | What it does |
 |---|---|---|
@@ -78,7 +82,7 @@ another. Endings are always black, and black is only for them.
   account has it as it is here; press it to stop syncing that story, or to start again.
   On your other devices the story is in *My stories* too. If you changed it on two
   devices before they could sync, the editor asks which version to keep, or both. The
-  icon at the bottom left shows where the open story is kept: a disk for this browser
+  icon at the top left shows where the open story is kept: a disk for this browser
   only, a cloud with a disk for your account too.
 - A story deleted on one device goes from all of them, and can be brought back for 30
   days, under *Deleted* in *My stories*. An account holds up to 100 MB, one story up to

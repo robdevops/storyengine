@@ -430,8 +430,10 @@ func TestAddDevice(t *testing.T) {
   library.send = async (url, how) => { sent.push(how.body); if (url.endsWith("/name")) return {}; const { id } = JSON.parse(how.body), box = url.endsWith("/device") ? lent.get(id) : boxes.get(id)?.box; lent.delete(id); if (!box) throw new Error("gone"); return { box, pass: "p", name }; };
   navigator.credentials.create = async () => { const first = crypto.getRandomValues(new Uint8Array(32)).buffer; navigator.credentials.get = async () => ({ rawId: new ArrayBuffer(8), response: { authenticatorData: on() }, getClientExtensionResults: () => ({ prf: { results: { first } } }) }); return { rawId: new ArrayBuffer(8), response: { getAuthenticatorData: on }, getClientExtensionResults: () => ({ prf: { enabled: true, results: { first } } }) }; };
   const idle = async (f) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited: " + f + out); await new Promise((r) => setTimeout(r, 50)); } }, box = () => document.querySelector("dialog.acc"), main = () => box().querySelector("button.main"), done = () => idle(() => !$("deviceGo").disabled && !$("lend").disabled);
+  // logged out, the page still has what is kept in this browser
+  await idle(() => !$("outside").hidden); const own = $("editor").elements.window; out.push(["editor", own.value === "", box() === null].join(" ")); own[1].click(); out.push(localStorage.getItem("campfires-window")); own[0].click();
   // a new author: first the passkey, then their name
-  await idle(box); main().click(); await idle(() => box()?.querySelector("input")); out.push(["nameless", boxes.size, account.me].join(" ")); box().close(); await idle(() => !box()); $("enter").click(); await idle(() => box()?.querySelector("input")); main().click(); await idle(() => box().querySelector(".bad").textContent && !main().disabled); out.push(box().querySelector(".bad").textContent); box().querySelector("input").value = " Alice "; main().click(); await idle(() => !$("inside").hidden); const mine = account.me;
+  $("enter").click(); await idle(box); main().click(); await idle(() => box()?.querySelector("input")); out.push(["nameless", boxes.size, account.me].join(" ")); box().close(); await idle(() => !box()); $("enter").click(); await idle(() => box()?.querySelector("input")); main().click(); await idle(() => box().querySelector(".bad").textContent && !main().disabled); out.push(box().querySelector(".bad").textContent); box().querySelector("input").value = " Alice "; main().click(); await idle(() => !$("inside").hidden); const mine = account.me;
   out.push(["one", boxes.size, account.me.name, box() === null, $("alone").hidden, $("newName").value].join(" ")); const text = (await account.again()).text;
   // going on with this one device
   $("risk").click(); await idle(() => $("risk").parentElement.hidden && !$("risk").disabled); out.push(["risk", alone, $("alone").hidden].join(" "));
@@ -463,7 +465,7 @@ func TestAddDevice(t *testing.T) {
 		Out   []string
 	}
 	sitePage(t, out, "settings", script, &got)
-	want := []string{"nameless 1 ", "Type a name first.", "one 1 Alice true false Alice", "risk true false", "Show the code false The passkey wasn't used. Press the button once more.", "link true", "Your other device isn't added yet. true",
+	want := []string{"editor true true", "new", "nameless 1 ", "Type a name first.", "one 1 Alice true false Alice", "risk true false", "Show the code false The passkey wasn't used. Press the button once more.", "link true", "Your other device isn't added yet. true",
 		"asks true 1 This is the account of Bo. It takes the place of the one that is logged in here now.", "two 2 true true This device opens the account of Bo from now on.", "hash ", "told false", "again true",
 		"NAME, added 1 Jan 2026 | NAME, added 2 Jan 2026. You are logged in with it.", "NAME, added 2 Jan 2026. You are logged in with it.", "last true", "fits true",
 		"Your publishing key alice-campfires-key.txt | The key of the app Mill mill-key.txt | The key of the app Mill mill-key.txt", "same true", "over 0 false",

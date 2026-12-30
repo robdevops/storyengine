@@ -13,10 +13,13 @@ mano las variables de la historia, saltar las esperas y mostrar en el mapa el pa
 está en marcha.
 
 En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes de
-voz, ubicaciones, sonidos, música y esperas, las variables que define (un disquete) o usa
+voz, ubicaciones, sonidos, música y esperas, las variables que define (`[$]`) o usa
 (una bifurcación) y qué personajes hablan. Deja el puntero sobre uno para leer qué es.
-*Mostrar el mapa*, a la derecha de la barra de abajo, manda a esa barra todos los pasajes
-abiertos. Con otro clic vuelven a su lugar.
+
+Los pasajes abiertos se pueden minimizar en una barra debajo del mapa. El botón del
+centro, *Minimizar todo*, los manda todos ahí; con otro clic vuelven a su lugar. Cuando
+hay muchos, la barra solo muestra sus colores: deja el puntero sobre uno para leer su
+nombre.
 
 En una historia larga, las dos flechas con círculo de la barra superior recorren su
 línea principal: llevan al pasaje siguiente o anterior por el que pasan todos los
@@ -31,7 +34,8 @@ mapa lo acerca, y con Shift lo aleja.
 
 Haz doble clic en un pasaje del mapa, o en el nombre al que lleva un enlace en el texto,
 y ese pasaje se abre en lugar del actual; *Volver*, encima del texto, regresa al
-anterior. Con Ctrl presionada (⌘ en una Mac), se abre al lado. El mapa no se mueve.
+anterior. Con Ctrl presionada (⌘ en una Mac), se abre en su propia ventana. En
+*Configuración*, en el menú de tu cuenta, se puede invertir. El mapa no se mueve.
 *Mostrar en el mapa*, encima del texto, lleva el mapa hasta el pasaje. *Conectar* crea
 un enlace a otro pasaje o cambia el enlace donde está el cursor: escribe unas letras de
 un nombre y presiona Tab para completar la primera coincidencia. Debajo del texto,
@@ -82,7 +86,7 @@ finales siempre son negros, y el negro es solo para ellos.
   historia o para volver a hacerlo. En tus otros dispositivos la historia también
   aparece en *Mis historias*. Si la cambiaste en dos dispositivos antes de que se
   sincronizaran, el editor pregunta qué versión conservar, o si las dos. El ícono de
-  abajo a la izquierda muestra dónde está guardada la historia abierta: un disquete,
+  arriba a la izquierda muestra dónde está guardada la historia abierta: un disquete,
   solo en este navegador; una nube con un disquete, también en tu cuenta.
 - Una historia eliminada en un dispositivo se borra de todos, y se puede recuperar
   durante 30 días, en *Eliminadas*, dentro de *Mis historias*. Una cuenta guarda hasta

@@ -15,9 +15,13 @@ Karte den Abschnitt zeigen, der gerade läuft.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik und Wartezeiten, dazu die Variablen, die er
-setzt (eine Diskette) oder nutzt (eine Gabelung), und wer spricht. Halt den Mauszeiger
-auf eines, um zu lesen, was es ist. *Karte zeigen*, rechts in der Leiste unter der Karte,
-legt alle offenen Abschnitte in diese Leiste. Ein zweiter Klick holt sie zurück.
+setzt (`[$]`) oder nutzt (eine Gabelung), und wer spricht. Halt den Mauszeiger
+auf eines, um zu lesen, was es ist.
+
+Offene Abschnitte lassen sich in eine Leiste unter der Karte legen. Die Taste in ihrer
+Mitte, *Alle minimieren*, legt alle dorthin; ein zweiter Klick holt sie zurück. Bei
+vielen Abschnitten zeigt die Leiste nur ihre Farben: Halt den Mauszeiger auf eine, um
+den Namen zu lesen.
 
 In einer langen Geschichte gehst du mit den beiden Pfeilen mit Kreis in der oberen
 Leiste an ihrer Hauptlinie entlang: zum nächsten oder vorigen Abschnitt, durch den jeder
@@ -32,8 +36,9 @@ vergrößert sie, mit der Umschalttaste verkleinert er sie.
 
 Doppelklick auf einen Abschnitt auf der Karte oder im Text auf den Namen, zu dem ein
 Link führt, und dieser Abschnitt öffnet sich an Stelle des jetzigen; *Zurück* über dem
-Text führt zum vorigen. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich
-daneben. Die Karte bleibt, wo sie ist. *Auf der Karte zeigen* über dem Text bewegt die
+Text führt zum vorigen. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich in
+einem eigenen Fenster. In den *Einstellungen*, im Menü deines Kontos, lässt sich beides
+tauschen. Die Karte bleibt, wo sie ist. *Auf der Karte zeigen* über dem Text bewegt die
 Karte zum Abschnitt. *Verbinden* fügt einen Link zu einem weiteren Abschnitt ein oder
 ändert den, in dem der Cursor steht: Tipp ein paar Buchstaben eines Namens und drück
 Tab, um den obersten Treffer zu übernehmen. Unter dem Text schreibt *Antwort* → *Eine
@@ -86,7 +91,7 @@ du ihm eine andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
   um die Synchronisierung dieser Geschichte aus- oder wieder einzuschalten. Auf deinen
   anderen Geräten steht die Geschichte auch unter *Meine Geschichten*. Hast du sie auf
   zwei Geräten geändert, bevor sie sich abgleichen konnten, fragt der Editor, welche
-  Fassung bleibt, oder ob beide bleiben. Das Symbol unten links zeigt, wo die offene
+  Fassung bleibt, oder ob beide bleiben. Das Symbol oben links zeigt, wo die offene
   Geschichte liegt: eine Diskette heißt nur in diesem Browser, eine Wolke mit Diskette
   auch in deinem Konto.
 - Löschst du eine Geschichte auf einem Gerät, verschwindet sie von allen. 30 Tage lang

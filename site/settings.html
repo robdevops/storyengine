@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="../make.css">
 <style>
-.set{max-width:640px;margin:0 0 56px}.set[hidden]{display:none}.set h2{font-size:28px}.set>button,.set>.icon{margin-top:18px}
+#outside{margin:0 0 40px}.set{max-width:640px;margin:0 0 56px}.set[hidden]{display:none}.set h2{font-size:28px}.set>button,.set>.icon{margin-top:18px}hr{border:0;border-top:1px solid var(--line);margin:0 0 40px}.choice{display:grid;gap:4px;margin:10px 0}.choice label{display:flex;align-items:center;gap:10px;min-height:40px;font-weight:600;cursor:pointer}.choice input{width:20px;height:20px;accent-color:var(--fire)}
 </style>
 </head>
 <body>
@@ -71,6 +71,12 @@
 <div class="icon"><button type="button" class="plain" id="showKeys">Get the files</button></div>
 <div class="said" id="keySaid" role="status"></div></div>
 </div>
+<hr>
+<form class="set" id="editor"><h2>Editor</h2>
+<p>Double-clicking a passage, or a link to one:</p>
+<div class="choice"><label><input type="radio" name="window" value=""> Replaces the window you are in</label>
+<label><input type="radio" name="window" value="new"> Opens a new window</label></div>
+<p class="soft">Hold Ctrl, or ⌘ on a Mac, while you double-click to do the opposite. This is kept in this browser.</p></form>
 </section>
 </main>
 <footer class="band">
@@ -88,7 +94,7 @@
 "use strict";
 const { AT } = account;
 library.giftHelp($); library.giftHelp($, "links");
-let was, asked = false; // was: whose settings are shown
+let was; // was: whose settings are shown
 const busy = (on) => { for (const b of document.querySelectorAll("main button")) b.disabled = on; };
 // what a press does, and where it says why it failed
 const press = (id, said, run) => $(id).addEventListener("click", async () => { busy(true); say(said, ""); try { await run(); } catch (e) { say(said, e.message || String(e), [], true); } busy(false); });
@@ -107,6 +113,9 @@ $("profile").addEventListener("submit", async (e) => {
   busy(true); say("profileSaid", $t("Saving …")); try { const me = account.me, x = await library.call(AT, "author", me, { do: "profile", name, links: library.gifts($, "links"), support: library.gifts($) }); if (me.by === account.me?.by) { fill(x); await account.know(me, x); } say("profileSaid", $t("Saved.")); } catch (x) { say("profileSaid", x.message, [], true); } busy(false);
 });
 $("profile").addEventListener("input", () => say("profileSaid", ""));
+
+/* the editor: what twice on a passage does (site/write.js) */
+{ const all = $("editor").elements.window; let now = ""; try { now = localStorage.getItem("campfires-window") || ""; } catch (e) { /* no storage */ } all.value = now === "new" ? "new" : ""; $("editor").addEventListener("change", () => { try { localStorage.setItem("campfires-window", all.value); } catch (e) { /* as above */ } }); $("editor").addEventListener("submit", (e) => e.preventDefault()); }
 
 /* the devices */
 async function listKeys() {
@@ -154,7 +163,7 @@ press("deviceGo", "deviceSaid", async () => {
   if (!brought.it && Number(pass.split(".")[1]) < Date.now()) over(); brought.it ||= await passkey.make(AT, brought).catch((e) => { if (e.status === 409 && Number(pass.split(".")[1]) < Date.now()) over(); throw e; }); await account.enter(brought.it); brought = null; $("deviceGo").parentElement.hidden = true; say("deviceSaid", $t("This device opens the account of {name} from now on.", { name }));
 });
 addEventListener("hashchange", arrive); const coming = arrive();
-account.on((me) => { const now = me ? me.by : ""; if (now !== was) { was = now; look(); if (!me && !coming && !asked) account.need(); asked = true; } }); // (logging out here asks nothing)
+account.on((me) => { const now = me ? me.by : ""; if (now !== was) { was = now; look(); } });
 </script>
 </body>
 </html>

@@ -136,7 +136,7 @@ const account = (() => {
   function show() {
     const link = (words, to) => { const a = el("a", "", words); a.href = to; return a; }, then = (go) => () => { shut(); button.focus(); go(); };
     const icon = (name, e) => { e.insertAdjacentHTML("afterbegin", svg(ICONS[name])); return e; }, face = () => { const b = el("b"), i = el("i", "", initial()); i.setAttribute("aria-hidden", "true"); b.append(i, el("span", "", me.name)); return b; };
-    menu.replaceChildren(...(me ? [face(), icon("person", link($t("Profile"), pageOf(me.at))), icon("dials", link($t("Settings"), ROOT + "settings/")), icon("leave", press($t("Log out"), then(goodbye)))] : [icon("plus", press($t("Sign up"), then(() => ask(signUp)))), icon("enter", press($t("Log in"), then(() => ask(logIn))))]));
+    menu.replaceChildren(...(me ? [face(), icon("person", link($t("Profile"), pageOf(me.at))), icon("dials", link($t("Settings"), ROOT + "settings/")), icon("leave", press($t("Log out"), then(goodbye)))] : [icon("plus", press($t("Sign up"), then(() => ask(signUp)))), icon("enter", press($t("Log in"), then(() => ask(logIn)))), icon("dials", link($t("Settings"), ROOT + "settings/"))]));
     menu.hidden = false; button.setAttribute("aria-expanded", "true"); const r = button.getBoundingClientRect(); menu.style.top = `${r.bottom + scrollY + 6}px`; menu.style.left = `${Math.max(8, Math.min(r.right - menu.offsetWidth, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`; menu.querySelector("a,button").focus({ focusVisible: false });
   }
   addEventListener("pointerdown", (e) => { if (!menu.hidden && !menu.contains(e.target) && !button.contains(e.target)) shut(); }); addEventListener("resize", shut);

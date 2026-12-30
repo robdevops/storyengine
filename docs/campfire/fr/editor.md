@@ -15,9 +15,13 @@ en cours.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques et attentes, avec les variables qu’il définit
-(une disquette) ou utilise (une fourche) et qui y parle. Laissez le pointeur sur une icône
-pour lire ce que c’est. *Afficher la carte*, à droite dans la barre du bas, y range tous
-les passages ouverts. Un second clic les remet en place.
+(`[$]`) ou utilise (une fourche) et qui y parle. Laissez le pointeur sur une icône
+pour lire ce que c’est.
+
+Les passages ouverts peuvent être réduits dans une barre sous la carte. Le bouton du
+milieu, *Tout réduire*, les y range tous ; un second clic les remet en place. Quand ils
+sont nombreux, la barre n’affiche que leurs couleurs : laissez le pointeur sur l’une
+d’elles pour lire le nom.
 
 Dans une longue histoire, les deux flèches avec un cercle, dans la barre du haut,
 suivent sa ligne principale : elles mènent au passage suivant ou précédent par lequel
@@ -32,12 +36,13 @@ zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 
 Double-cliquez sur un passage de la carte ou, dans un texte, sur le nom où mène un
 lien : ce passage s’ouvre à la place de l’actuel, et *Retour*, au-dessus du texte,
-ramène au précédent. Avec Ctrl enfoncée (⌘ sur un Mac), il s’ouvre à côté. La carte
-reste en place. *Voir sur la carte*, au-dessus du texte, amène la carte jusqu’au
-passage. *Relier* crée un lien vers un autre passage, ou change celui où se trouve le
-curseur : tapez quelques lettres d’un nom, puis Tab pour compléter avec la proposition
-du haut. Sous le texte, *Choix* → *Une seule réponse, puis la ligne suivante* écrit une
-ligne `You:` : un seul bouton, sans nouveau passage.
+ramène au précédent. Avec Ctrl enfoncée (⌘ sur un Mac), il s’ouvre dans sa propre
+fenêtre. Les *Réglages*, dans le menu de votre compte, permettent d’inverser les deux.
+La carte reste en place. *Voir sur la carte*, au-dessus du texte, amène la carte
+jusqu’au passage. *Relier* crée un lien vers un autre passage, ou change celui où se
+trouve le curseur : tapez quelques lettres d’un nom, puis Tab pour compléter avec la
+proposition du haut. Sous le texte, *Choix* → *Une seule réponse, puis la ligne
+suivante* écrit une ligne `You:` : un seul bouton, sans nouveau passage.
 
 | Raccourci | Sur un Mac | Effet |
 |---|---|---|
@@ -85,7 +90,7 @@ en donne une autre. Les fins sont toujours noires, et le noir leur est réservé
   pour ne plus synchroniser cette histoire, ou pour recommencer. Sur vos autres
   appareils, l’histoire est aussi dans *Mes histoires*. Si vous l’avez modifiée sur deux
   appareils avant qu’ils se synchronisent, l’éditeur demande quelle version garder, ou
-  les deux. L’icône en bas à gauche montre où se trouve l’histoire ouverte : une
+  les deux. L’icône en haut à gauche montre où se trouve l’histoire ouverte : une
   disquette, dans ce navigateur seulement ; un nuage avec une disquette, dans votre
   compte aussi.
 - Une histoire supprimée sur un appareil disparaît de tous, et vous pouvez la rétablir
