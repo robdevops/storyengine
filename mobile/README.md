@@ -74,7 +74,8 @@ every build installs over the last. It needs two secrets in the repo:
 
 ### The app builder's base
 
-`mobile/base.sh` builds `mobile/base.apk`, which the app builder
+`mobile/base.sh` builds `mobile/base.apk`, and `mobile/base.aab`, the same
+as an app bundle for Google Play, which the app builder
 ([`site/app.html`](../site/app.html)) starts from. The browser puts the
 author's story, name, icon and id into it, and signs it with a key made there
 for that author ([`site/apk.js`](../site/apk.js)). The base is unsigned and

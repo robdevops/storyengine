@@ -5,6 +5,7 @@
 
    base and icon (a PNG) are Uint8Arrays, files is [{name, data}], the story's folder. keyFile is the text that an
    earlier build gave, for an update of that app; without it the app is a new one, with a key and an id of its own.
+   With the app come its story and app, and from them bundle() makes the .aab that Google Play takes.
    page, if given, takes the text of the player's page in the app and gives what to put in its place. */
 "use strict";
 // without the page's words (site/words.js), as in Node, on the owner's page and on a published story's, the texts are said in English
@@ -123,6 +124,40 @@ const apkbuild = (() => {
     return out;
   }
 
+  // --- the same two files in an app bundle (.aab), which has them as Protocol Buffers. fields: what is done with each field
+  // that holds others or a text, by its number (Android's Resources.proto): a function, or the fields within; the rest stays
+  const varint = (n) => { const out = []; for (; n > 127; n = Math.floor(n / 128)) out.push(n % 128 | 128); return new Uint8Array([...out, n]); };
+  const field = (n, b) => cat([varint(8 * n + 2), varint(b.length), b]);
+  function proto(b, fields, seen) {
+    const out = []; let at = 0;
+    const read = () => { let n = 0, m = 1, x; do { x = b[at++]; n += (x & 127) * m; m *= 128; } while (x & 128); return n; };
+    while (at < b.length) {
+      const from = at, tag = read(), n = tag >>> 3, kind = tag & 7;
+      if (kind === 0) { const v = read(); if (seen) seen[n] = v; } else if (kind === 1) at += 8; else if (kind === 5) at += 4;
+      else if (kind === 2) {
+        const size = read(), was = b.subarray(at, at + size), f = fields[n]; at += size;
+        if (f) { out.push(field(n, typeof f === "function" ? f(was) : proto(was, f))); continue; }
+      } else at = Infinity;
+      if (at > b.length) throw new Error("damaged app bundle");
+      out.push(b.subarray(from, at));
+    }
+    return cat(out);
+  }
+  const texts = (swap) => (b) => enc.encode(swap(dec.decode(b))), item = (text) => ({ 2: { 1: text }, 3: { 1: text } });
+  function protoManifest(b, swap, version) {
+    let found = false; const text = texts(swap);
+    const attribute = (a) => {
+      const seen = {}, out = proto(a, { 3: text, 6: item(text) }, seen);
+      if (seen[5] !== 0x0101021b) return out; // versionCode
+      found = true; const v = varint(version);
+      return proto(out, { 3: () => enc.encode(String(version)), 6: () => field(7, cat([varint(8 * 6), v])) });
+    };
+    const element = { 4: attribute }, node = { 1: element }; element[5] = node;
+    const out = proto(b, node); if (!found) throw new Error("no version in the app bundle");
+    return out;
+  }
+  const protoResources = (b, swap) => { const text = texts(swap); const type = { 3: { 6: { 2: { 4: item(text) } } } }; return proto(b, { 2: { 3: type, 2: text } }); };
+
   // --- the author's key, and a certificate that says it is its own
   const der = (tag, ...parts) => {
     const b = cat(parts), n = b.length;
@@ -192,7 +227,22 @@ const apkbuild = (() => {
     return block.length > at + 32 && sum.every((x, i) => block[at + i] === x);
   }
 
-  const pack = (files) => { const z = zip(files.map((f) => stored(f.name, f.data))); return cat([z.body, z.dir, z.end]); };
+  // An app bundle is signed as a .jar is: a list of its files' sums, a list of that list's, and the key's signature of it
+  async function jar(entries, { cert, sign }) {
+    const oid = (...b) => der(6, [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, ...b]), sha256 = der(0x30, der(6, [0x60, 0x86, 0x48, 1, 0x65, 3, 4, 2, 1]), [5, 0]);
+    const lines = (...ls) => ls.map((l) => l.replace(/^.{70}|.{69}/g, (x, at) => (at + x.length < l.length ? x + "\r\n " : x)) + "\r\n").join("") + "\r\n", sum = async (b) => base64(await sha(b));
+    const parts = await Promise.all(entries.map(async (e) => { const p = lines("Name: " + e.name, "SHA-256-Digest: " + await sum(await contents(e))); return [p, lines("Name: " + e.name, "SHA-256-Digest: " + await sum(enc.encode(p)))]; }));
+    const top = lines("Manifest-Version: 1.0", "Created-By: campfires"), list = enc.encode(top + parts.map((p) => p[0]).join(""));
+    const signed = enc.encode(lines("Signature-Version: 1.0", "Created-By: campfires", "SHA-256-Digest-Manifest: " + await sum(list), "SHA-256-Digest-Manifest-Main-Attributes: " + await sum(enc.encode(top))) + parts.map((p) => p[1]).join(""));
+    // the certificate's number and who made it: the second and fourth of the parts in its first part
+    const inside = (b, at) => { const l = b[at + 1]; return l < 128 ? [at + 2, l] : [at + 2 + (l & 127), b.subarray(at + 2, at + 2 + (l & 127)).reduce((n, x) => n * 256 + x, 0)]; };
+    const of = []; for (let at = inside(cert, inside(cert, 0)[0])[0]; of.length < 4;) { const [from, n] = inside(cert, at); of.push(cert.subarray(at, from + n)); at = from + n; }
+    const one = der(2, [1]), block = der(0x30, oid(7, 2), der(0xa0, der(0x30, one, der(0x31, sha256), der(0x30, oid(7, 1)), der(0xa0, cert),
+      der(0x31, der(0x30, one, der(0x30, of[3], of[1]), sha256, der(0x30, oid(1, 0x01), [5, 0]), der(4, await sign(signed)))))));
+    return [stored("META-INF/MANIFEST.MF", list), stored("META-INF/UPLOAD.SF", signed), stored("META-INF/UPLOAD.RSA", block), ...entries];
+  }
+
+  const whole = (z) => cat([z.body, z.dir, z.end]), pack = (files) => whole(zip(files.map((f) => stored(f.name, f.data))));
   const idOf = async (name, spki) => `story.${name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^\d+/, "").slice(0, 40) || "chat"}.k${[...(await sha(spki)).subarray(0, 5)].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
   // The page's rule names its script by hash (scripts/applock.js), so a changed page needs a new hash.
   async function relock(html) {
@@ -202,22 +252,25 @@ const apkbuild = (() => {
   }
   // The app's parts, unsigned. The same is made of the same, byte for byte: a reader's browser makes the app of a published
   // story anew (remake), and the author's signature fits it. story: the zip of its files; page: as for build
-  async function assemble({ base, story, id, name, icon, version, page }) {
+  const assemble = async (o) => zip(await changed(o));
+  // the ready-made app's files with the author's put in: of the .apk, or of the .aab, where they stand elsewhere (aab)
+  async function changed({ base, story, id, name, icon, version, page }, aab = false) {
     const swap = (s) => (s === WAS.name ? name : s === WAS.id || s.startsWith(WAS.id + ".") ? id + s.slice(WAS.id.length) : s);
     const entries = unzip(base), change = {
-      "AndroidManifest.xml": (b) => manifest(b, swap, version),
-      "resources.arsc": (b) => resources(b, swap, id),
+      ...(aab ? { "manifest/AndroidManifest.xml": (b) => protoManifest(b, swap, version), "resources.pb": (b) => protoResources(b, swap) }
+        : { "AndroidManifest.xml": (b) => manifest(b, swap, version), "resources.arsc": (b) => resources(b, swap, id) }),
       "assets/capacitor.config.json": (b) => enc.encode(JSON.stringify({ ...JSON.parse(dec.decode(b)), appId: id, appName: name })),
       "assets/public/default.zip": () => story,
       [WAS.icon]: () => icon,
       ...(page ? { "assets/public/index.html": async (b) => enc.encode(await relock(page(dec.decode(b)))) } : {}),
     };
-    for (const [n, f] of Object.entries(change)) {
+    for (const [at, f] of Object.entries(change)) {
+      const n = (aab ? "base/" : "") + at;
       const i = entries.findIndex((e) => e.name === n);
       if (i < 0) throw new Error("The ready-made app has no " + n);
       entries[i] = stored(n, await f(await contents(entries[i])));
     }
-    return zip(entries);
+    return entries;
   }
   const base64 = (b) => { let s = ""; for (let at = 0; at < b.length; at += 8192) s += String.fromCharCode(...b.subarray(at, at + 8192)); return btoa(s); };
   const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -235,6 +288,12 @@ const apkbuild = (() => {
     const all = pack([...files.filter((f) => f.name !== "icon.png"), { name: "icon.png", data: icon }]), parts = await assemble({ base, story: all, id, name, icon, version, page }), block = await sign(parts, key);
     return { id, apk: join(parts, block), keyFile: old ? rewriteKey(keyFile, old.story, story) : writeKey(made, id, name, story), zip: all, app: { id, name, version, skin: skin || "", base: hex(await sha(base)), block: base64(block) } };
   }
+  // The app that build made (its zip and app) as an app bundle, for Google Play. base: the ready-made one (.aab); keyFile: the
+  // one build gave, whose key Google Play then knows the author by; page: as for build
+  async function bundle({ base, story, app, keyFile, page }) {
+    const icon = await contents(unzip(story).find((e) => e.name === "icon.png"));
+    return whole(zip(await jar(await changed({ ...app, base, story, icon, page }, true), await signer(readKey(keyFile)))));
+  }
   // The app that build made, from what is published of it: the ready-made app, the story's zip, and app. page: as for build
   async function remake({ base, story, app, page }) {
     const pic = unzip(story).find((e) => e.name === "icon.png"), block = Uint8Array.from(atob(app.block), (c) => c.charCodeAt(0));
@@ -248,6 +307,6 @@ const apkbuild = (() => {
     name = line(name); const k = await newKey(name), text = writeKey(k, await idOf(name, (await signer(k)).spki), name);
     return `${$t("The key of {name} in the stories library of campfires.ink", { name })}\n\n${$t("Keep this file safe, and to yourself. The library takes a change only with one of your passkeys as well,\nso this file alone changes nothing there.")}\n` + text.slice(text.indexOf("\n\nApp: ") + 1);
   }
-  return { build, readKey, line, makeKey, signer: (text) => signer(readKey(text)), pack, remake };
+  return { build, bundle, readKey, line, makeKey, signer: (text) => signer(readKey(text)), pack, remake };
 })();
 if (typeof module !== "undefined") module.exports = apkbuild; // (for the test)

@@ -93,7 +93,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: appbase
-          path: mobile/base.apk
+          path: |
+            mobile/base.apk
+            mobile/base.aab
           if-no-files-found: error
           retention-days: 3
   # The site (scripts/site.js), and in it the Twine story format, whose address authors

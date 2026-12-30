@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -323,6 +324,108 @@ const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0,
 	}
 	if !certs[0].Equal(certs[1]) || certs[0].Equal(certs[2]) || certs[0].Subject.CommonName != name {
 		t.Errorf("the certificates: %s, %s, %s", certs[0].Subject, certs[1].Subject, certs[2].Subject)
+	}
+}
+
+// pb is a field of a Protocol Buffers message: a number, or the bytes of parts.
+func pb(n int, parts ...any) string {
+	if v, ok := parts[0].(int); ok {
+		return string(binary.AppendUvarint(binary.AppendUvarint(nil, uint64(n*8)), uint64(v)))
+	}
+	b := ""
+	for _, p := range parts {
+		b += p.(string)
+	}
+	return string(binary.AppendUvarint(binary.AppendUvarint(nil, uint64(n*8+2)), uint64(len(b)))) + b
+}
+
+// aabParts are the manifest and the resources of an app bundle.
+func aabParts(id, name string, version int) (manifest, resources string) {
+	manifest = pb(1, pb(3, "manifest"), pb(4, pb(2, "versionCode"), pb(3, strconv.Itoa(version)), pb(5, 0x0101021b), pb(6, pb(7, pb(6, version)))), pb(4, pb(2, "package"), pb(3, id)),
+		pb(5, pb(1, pb(3, "provider"), pb(4, pb(2, "authorities"), pb(3, id+".start"), pb(6, pb(2, pb(1, id+".start")))), pb(4, pb(2, "name"), pb(3, "ink.campfires.app.Main")), pb(4, pb(2, "flag"), pb(6, pb(7, pb(8, 1)))))), pb(5, pb(2, "campfire story name")))
+	text := func(s string) string { return pb(6, pb(1, pb(1, "")), pb(2, pb(4, pb(2, pb(1, s))))) }
+	resources = pb(1, "campfire story name") + pb(2, pb(1, pb(1, 127)), pb(2, id), pb(3, pb(2, "string"), pb(3, pb(2, "app_name"), text(name)), pb(3, pb(2, "other"), text("Other")))) + "\x1d\x01\x02\x03\x04"
+	return
+}
+
+// aabBase is a small stand-in for the ready-made app bundle.
+func aabBase(t *testing.T) string {
+	t.Helper()
+	manifest, resources := aabParts("ink.campfires.story", "campfire story name", 7)
+	return zipOf(t, map[string]string{"BundleConfig.pb": "config", "base/manifest/AndroidManifest.xml": manifest, "base/resources.pb": resources, "base/dex/classes.dex": strings.Repeat("The same. ", 3000),
+		"base/assets/public/default.zip": "x", "base/assets/capacitor.config.json": `{"appId":"x","appName":"y"}`, "base/res/drawable-nodpi-v4/icon.png": "old icon", "base/assets/public/index.html": "page",
+		"base/root/" + strings.Repeat("a-long-name/", 13) + "end": "long"})
+}
+
+// TestAppBundle makes the .aab of an author's app from a small stand-in for
+// the ready-made one: it has the app's name, id, version, icon and story, and
+// is signed as a .jar is with the app's key.
+func TestAppBundle(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no Node")
+	}
+	const name = "Ömlaut & <Bob> 夜 🔥"
+	in, _ := json.Marshal(map[string]any{"apk": apkBase(t, "x", ""), "aab": []byte(aabBase(t)), "name": name})
+	cmd := exec.Command(node, "-e", `
+const a = require("./site/apk.js"), i = JSON.parse(require("fs").readFileSync(0, "utf8")), of = (s) => new Uint8Array(Buffer.from(s, "base64")), b64 = (b) => Buffer.from(b).toString("base64"), enc = new TextEncoder();
+(async () => {
+  const r = await a.build({ base: of(i.apk), files: [{ name: "gate_en.twee", data: enc.encode("Hi.") }], name: i.name, icon: enc.encode("new icon") });
+  const aab = await a.bundle({ base: of(i.aab), story: r.zip, app: r.app, keyFile: r.keyFile, page: (p) => p + " cut" });
+  console.log(JSON.stringify({ apk: b64(r.apk), aab: b64(aab), zip: b64(r.zip), id: r.id, version: r.app.version }));
+})();`)
+	cmd.Stdin = bytes.NewReader(in)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("%v: %s", err, stderr.String())
+	}
+	var got struct {
+		Apk, Aab, Zip []byte
+		ID            string
+		Version       int
+	}
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	files := zipFiles(t, got.Aab)
+	manifest, resources := aabParts(got.ID, name, got.Version)
+	for n, want := range map[string]string{"base/manifest/AndroidManifest.xml": manifest, "base/resources.pb": resources, "base/res/drawable-nodpi-v4/icon.png": "new icon", "base/assets/public/default.zip": string(got.Zip),
+		"base/assets/public/index.html": "page cut", "BundleConfig.pb": "config", "base/dex/classes.dex": strings.Repeat("The same. ", 3000)} {
+		if string(files[n]) != want {
+			t.Errorf("%s isn't as it should be: %.200q", n, files[n])
+		}
+	}
+	// the signature: each file's sum in the list, the list's sum in what is signed, and that signed with the app's key
+	list, signed, block, cert := files["META-INF/MANIFEST.MF"], files["META-INF/UPLOAD.SF"], files["META-INF/UPLOAD.RSA"], apkSigned(t, got.Apk)
+	sum := func(b []byte) string { s := sha256.Sum256(b); return base64.StdEncoding.EncodeToString(s[:]) }
+	for _, l := range strings.Split(string(list), "\r\n") {
+		if len(l) > 70 {
+			t.Errorf("a line of %d bytes", len(l))
+		}
+	}
+	whole := strings.ReplaceAll(string(list), "\r\n ", "")
+	for n, b := range files {
+		if !strings.HasPrefix(n, "META-INF/") && !strings.Contains(whole, "\r\nName: "+n+"\r\nSHA-256-Digest: "+sum(b)+"\r\n\r\n") {
+			t.Errorf("%s isn't in the list", n)
+		}
+	}
+	if !strings.Contains(string(signed), "SHA-256-Digest-Manifest: "+sum(list)+"\r\n") {
+		t.Error("the list's sum is wrong")
+	}
+	h := sha256.Sum256(signed)
+	if !bytes.Contains(block, cert.Raw) || rsa.VerifyPKCS1v15(cert.PublicKey.(*rsa.PublicKey), crypto.SHA256, h[:], block[len(block)-384:]) != nil {
+		t.Error("it isn't signed with the app's key")
+	}
+	if tool, err := exec.LookPath("jarsigner"); err == nil { // (where there is a JDK)
+		f := filepath.Join(t.TempDir(), "a.aab")
+		if err := os.WriteFile(f, got.Aab, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := exec.Command(tool, "-J-Duser.language=en", "-verify", f).CombinedOutput(); !strings.Contains(string(b), "jar verified.") {
+			t.Errorf("jarsigner: %s", b)
+		}
 	}
 }
 
@@ -782,6 +885,9 @@ func TestAppPage(t *testing.T) {
 	if err := os.WriteFile(base, apkBase(t, "x", ""), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "base.aab"), []byte(aabBase(t)), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if b, err := exec.Command("node", "scripts/site.js", out, base).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, b)
 	}
@@ -792,9 +898,11 @@ func TestAppPage(t *testing.T) {
   const make = async () => { await new Promise((r) => { const o = new MutationObserver(() => { if (!now.busy && !$("make").disabled) { o.disconnect(); r(); } }); o.observe($("make"), { attributes: true }); $("make").click(); }); if (text("made")) throw new Error(text("made")); };
   const key = async () => (await fetch($("saveKey").href)).text(), id = (k) => apkbuild.readKey(k).id;
   await setStory([f("gate/gate_en.twee", twee("The gate"))]);
-  await make(); const first = await key(); got.held = !$("saveApp").href && !$("wait").hidden;
+  await make(); const first = await key(); got.held = !$("saveApp").href && !$("wait").hidden && $("aabMake").disabled;
   $("saveKey").click(); got.free = $("saveApp").href.startsWith("blob:") && $("wait").hidden;
-  $("name").value = "Our gate"; changed(); await make(); got.again = id(await key()) === id(first) && !$("doneKey").hidden && !!$("saveApp").href;
+  const wait = async (f) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); };
+  $("aabMake").click(); await wait(() => !$("saveAab").hidden); got.store = $("saveAab").download + " " + text("aabSaid"); got.jar = new TextDecoder().decode((await (await fetch($("saveAab").href)).arrayBuffer()).slice(0, 60)).includes("META-INF/MANIFEST.MF");
+  $("name").value = "Our gate"; changed(); await make(); got.gone = $("saveAab").hidden && !$("aabMake").hidden && !$("aabMake").disabled && !text("aabSaid"); got.again = id(await key()) === id(first) && !$("doneKey").hidden && !!$("saveApp").href;
   await setStory([f("b/bell_en.twee", twee("The bell"))]); await make(); got.other = id(await key()) !== id(first) && !$("saveApp").href;
   document.querySelector("[value=update]").click(); got.lost = text("iconLost") !== "";
   now.key = first; changed(); got.file = text("placeLost");
@@ -816,7 +924,8 @@ func TestAppPage(t *testing.T) {
 `
 	var got struct {
 		Error, File, Title, Kept, Icon, Race    string
-		Next                                    string
+		Next, Store                             string
+		Jar, Gone                               bool
 		Anew                                    bool
 		Locked, Open                            string
 		Again, Other, Lost, Up, Zip, Held, Free bool
@@ -828,6 +937,9 @@ func TestAppPage(t *testing.T) {
 	}
 	if !got.Held || !got.Free {
 		t.Errorf("the app waits for its key file: %v; and is there once that is saved: %v", got.Held, got.Free)
+	}
+	if !strings.HasPrefix(got.Store, "the-gate.aab the-gate.aab, ") || !got.Jar || !got.Gone {
+		t.Errorf("the bundle for Google Play: %q, signed: %v, away with the next app: %v", got.Store, got.Jar, got.Gone)
 	}
 	if !got.Again || !got.Other {
 		t.Errorf("the same story made again has the same app: %v; another story has another: %v", got.Again, got.Other)

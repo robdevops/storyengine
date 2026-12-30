@@ -71,6 +71,11 @@
 <div class="done" id="done" hidden>
 <div id="doneKey"><div id="keyNew"><h3>First, save the key file</h3><p>Keep it somewhere safe and private. If you lose it, you can't update this app: your readers would have to remove it and lose their place.</p></div><!-- library --><div id="keyKept"><h3>Save the key file</h3><p>The key is in your account for the next update. Save the file now too, in case you ever lose your passkeys. This page doesn't offer it again: later, get it from <a href="../settings/">your settings</a>.</p></div><!-- /library --><div id="keyAgain"><h3>Save the key file again</h3><p>It now has this version's title and file name. Keep it in place of the one before, once your readers have this app.</p></div><a class="btn" id="saveKey">Save the key file</a><!-- library --><div id="keep" hidden><p class="soft" id="keepWords"></p><div class="btns"><button type="button" id="keepUse">Keep it in my account</button></div><div class="said" id="keepSaid" role="status"></div></div><!-- /library --></div>
 <div><h3 id="doneApp">Then save the app</h3><p id="size" class="soft"></p><p id="wait" class="soft">Save the key file first.</p><a class="btn" id="saveApp" role="link">Save the app</a></div>
+<div id="play"><h3>Also a file for Google Play? <span class="soft">(optional)</span></h3>
+<p class="soft">Google Play takes new apps only as an .aab file, which phones can't open. You need a developer account there. It costs a fee, and Google checks who you are. Make each update with the same key file.</p>
+<p class="soft">Unless you give Google your own key there, it signs the store's app with another. So that app can't be installed over the .apk you gave readers, nor the other way round: they would have to remove the app and lose their place.</p>
+<p><button type="button" class="btn" id="aabMake">Make the .aab</button><a class="btn" id="saveAab" hidden>Save the .aab</a></p>
+<div class="said" id="aabSaid" role="status"></div></div>
 <!-- library --><div id="web"><h3>Also publish it to the web? <span class="soft">(optional)</span></h3>
 <p class="soft">You get a link to send. Whoever opens it can play the story right there, get this app, or download the story for their own player.</p>
 <p class="soft" id="webWait">Save the key file first.</p>
@@ -120,7 +125,7 @@
 <div><h3>Install it</h3><p>Send the <code>.apk</code> file to an Android phone and open it there. It needs Android 8 or later. The phone asks once whether to allow apps from where you opened it, and can warn that it doesn't know the developer. That is normal for an app from outside a store.</p></div>
 <div><h3>Share it</h3><p><!-- library -->Send the link, if you published it to the web too. Or send the same file to your readers, or put it on a web page or on <a href="https://itch.io">itch.io</a>. Never share the key file.<!-- /library --><!-- alone -->Send the same file to your readers, or put it on a web page or on <a href="https://itch.io">itch.io</a>. Never share the key file.<!-- /alone --></p></div>
 <div><h3>Update it</h3><p>Change your story, open this page again, choose <em>An update</em>, and give the key file and the icon. The new app installs over the old one and keeps your readers' place, as long as the story's title and file name stay the same.</p></div>
-<div><h3>Google Play and iPhone</h3><p>People install this app from the file you give them. The Google Play Store doesn't take it, as new apps there need another format (.aab). iPhones can't open it: for those, <a href="../#share">share your story as a web page</a>.</p></div>
+<div><h3>Google Play and iPhone</h3><p>People install this app from the file you give them. For Google Play, press <em>Make the .aab</em> after you have made the app, and upload that file there. iPhones can't open either: for those, <a href="../#share">share your story as a web page</a>.</p></div>
 </div>
 </section>
 </main>
@@ -194,9 +199,23 @@ function useKey(text) {
   changed();
 }
 
-let base = null; // the ready-made app, fetched once
+let base = null, last = null; // the ready-made app, fetched once; the app made last, for its .aab
+async function readyMade(kind) {
+  const r = await fetch(HOME + "app/base" + kind).catch(() => null);
+  if (!r || !r.ok) throw new Error($t("The ready-made app couldn't be downloaded. Check your connection, then press the button once more."));
+  return bytes(r);
+}
+const sizeOf = (file, b) => $t("{file}, {size} MB", { file, size: (b.length / 1e6).toLocaleString(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
+$("aabMake").addEventListener("click", async () => {
+  const it = last; $("aabMake").disabled = true; say("aabSaid", $t("Making the app …"));
+  try {
+    const b = await apkbuild.bundle({ ...it, base: await readyMade(".aab") }); if (it !== last) return;
+    save($("saveAab"), b, "application/octet-stream", it.file + ".aab"); $("aabMake").hidden = true; $("saveAab").hidden = false; say("aabSaid", sizeOf(it.file + ".aab", b));
+  } catch (e) { if (it === last) say("aabSaid", e.message || String(e), [], true); }
+  if (it === last) $("aabMake").disabled = false;
+});
 // the app waits for its key file to be saved, as there is no other copy of the key
-function lockApp(yes) { const a = $("saveApp"); if (yes) { a.dataset.href = a.href; a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } else { if (!a.href) a.href = a.dataset.href; a.removeAttribute("aria-disabled"); } $("wait").hidden = !yes; if ($("web")) { $("webOpen").disabled = yes; $("webWait").hidden = !yes; } }
+function lockApp(yes) { const a = $("saveApp"); if (yes) { a.dataset.href = a.href; a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } else { if (!a.href) a.href = a.dataset.href; a.removeAttribute("aria-disabled"); } $("wait").hidden = !yes; $("aabMake").disabled = yes; if ($("web")) { $("webOpen").disabled = yes; $("webWait").hidden = !yes; } }
 $("saveKey").addEventListener("click", () => { if (!update()) now.made.saved = true; lockApp(false); });
 $("make").addEventListener("click", async () => {
   const name = $("name").value.trim(), up = update(), { turn, story, title, told, skin, icon, key } = now;
@@ -204,19 +223,16 @@ $("make").addEventListener("click", async () => {
   const was = old && apkbuild.readKey(old).story, first = (was && told.find((t) => t.file === was.file)) || told[0];
   now.busy = true; changed(); say("made", $t("Making the app …"));
   try {
-    if (!base) {
-      const r = await fetch(HOME + "app/base.apk").catch(() => null);
-      if (!r || !r.ok) throw new Error($t("The ready-made app couldn't be downloaded. Check your connection, then press the button once more."));
-      base = await bytes(r);
-    }
-    const files = []; for (const f of story) files.push({ name: f.name, data: await bytes(f.blob) });
-    const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: first, skin, page: skin ? (p) => oneSkin(p, skin) : null });
+    if (!base) base = await readyMade(".apk");
+    const page = skin ? (p) => oneSkin(p, skin) : null, files = []; for (const f of story) files.push({ name: f.name, data: await bytes(f.blob) });
+    const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: first, skin, page });
     const same = () => { if (turn !== now.turn || name !== $("name").value.trim() || icon !== now.icon || up !== update() || (up && key !== now.key)) throw new Error($t("Something was changed meanwhile. Make the app again.")); }; same();
     const file = fileName(name) || "app";
     save($("saveApp"), r.apk, "application/vnd.android.package-archive", file + ".apk");
     const newKey = r.keyFile !== old; if (!up && newKey) now.made = { title, key: r.keyFile, saved: false };
     if (!up || newKey) save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt");
-    $("doneKey").hidden = up && !newKey; $("keyNew").hidden = up; $("keyAgain").hidden = !up; $("doneApp").textContent = up ? $t("Save the app") : $t("Then save the app"); lockApp(!up && !now.made.saved); $("saveKey").hidden = false;  $("size").textContent = $t("{file}, {size} MB", { file: file + ".apk", size: (r.apk.length / 1e6).toLocaleString(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
+    $("doneKey").hidden = up && !newKey; $("keyNew").hidden = up; $("keyAgain").hidden = !up; $("doneApp").textContent = up ? $t("Save the app") : $t("Then save the app"); lockApp(!up && !now.made.saved); $("saveKey").hidden = false;  $("size").textContent = sizeOf(file + ".apk", r.apk);
+    last = { story: r.zip, app: r.app, keyFile: r.keyFile, page, file }; $("aabMake").hidden = false; $("saveAab").hidden = true; say("aabSaid", "");
     await shelve({ app: r.keyFile }); if (window.keepFor) { await keepFor(r.keyFile, up, !up || newKey); same(); } if (window.webFor) await webFor(r, title, told);
     say("made", ""); $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" });
   } catch (e) { say("made", e.message || String(e), [], true); }

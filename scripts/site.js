@@ -201,7 +201,7 @@ function build(out, base, library) {
   if (library) put("play/keep.html", lock(page(read("site/keep.html")), library)); // (in a hidden frame of a published story: web/player.html, libLink)
   if (library) put(".well-known/assetlinks.json", read("site/assetlinks.json")); // (with it, Android opens the links in the Campfires app)
   put("reader.html", lock(reader(player), library));
-  if (base) put("app/base.apk", fs.readFileSync(base));
+  if (base) for (const kind of [".apk", ".aab"]) { const f = base.replace(/\.apk$/, kind); if (fs.existsSync(f)) put("app/base" + kind, fs.readFileSync(f)); } // (the bundle stands beside it: mobile/base.sh)
   put("figtree.woff2", Buffer.from(font[1], "base64"));
   put("figtree-license.txt", read("web/OFL.txt"));
   put("og.png", fs.readFileSync(path.join(ROOT, "web/og.png")));
