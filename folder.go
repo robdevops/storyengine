@@ -570,6 +570,9 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 			fmt.Fprintln(out, n)
 		}
 	}
+	if len(vs) == 0 && isPackage(label) { // one left out for another copy of its game, say
+		reportSigner(label, nil, each, out)
+	}
 	if refused {
 		return 1
 	}
@@ -608,6 +611,13 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	})
 	if n := slimLeftOutNote(vs[0].archive, needs); n != "" { // shown at every level, as the copy should be remade
 		shown(out, "%s\n", n)
+	}
+	pkgs := []string{} // the packages the stories are from
+	for _, v := range vs {
+		if v.archive != "" && !slices.Contains(pkgs, v.archive) {
+			pkgs = append(pkgs, v.archive)
+			reportSigner(v.archive, sts, each, out)
+		}
 	}
 	if shareTitle(ids, sts) {
 		how := "the title most of them have"

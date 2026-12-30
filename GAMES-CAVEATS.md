@@ -57,6 +57,14 @@ of its own, and all their languages share that title: the story list,
 them too. Their other languages keep their apps' own names where each
 language is shown on its own, in `check` and `playthrough`.
 
+### Makers' certificates (`series.go`, `makers`)
+
+`storyengine check` tells official Android packages of the supported
+games by the certificates their makers sign them with. The table has, for
+each maker, how its apps' package ids start, its games' titles, for an app
+under another id, and the certificates' SHA-256 digests. CLAUDE.md lists
+the same certificates; a test compares the two.
+
 ### Long-wait factor (`internal/inkchat/clock.go`, `longWaitFactor`)
 
 Bury Me, My Love's long waits, those over five minutes (`longWait`),

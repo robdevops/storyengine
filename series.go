@@ -48,6 +48,36 @@ var knownGames = []known{
 	{otherHeading, "2017-10-26", []string{"Bury Me, My Love", "emma"}},
 }
 
+// makers are the makers of the supported games, with the certificates of
+// their official Android apps, which "storyengine check" compares a
+// package's with (signer.go). CLAUDE.md lists them too: keep both in step.
+var makers = []maker{
+	{
+		apps: []string{"com.threeminutegames."},
+		titles: []string{
+			"Lifeline", "Lifeline: Silent Night", "Lifeline: Halfway to Infinity", "Lifeline: Beside You in Time",
+			"Lifeline 2: Bloodline", "Lifeline 2", "Lifeline: Crisis Line", "Lifeline: Flatline", "Lifeline: Whiteout",
+		},
+		certs: []string{
+			"a4dd76ae38372ec5f5c8e41db7d9bbd398d31135a0c93b8ef22ea5eaf17367d2",
+			"94d52eb8f9bd9537167a34f820bb79ca59a48a46122a267679c8d86133bc272f",
+		},
+	},
+	{
+		apps:   []string{"com.plug_in_digital."},
+		titles: []string{"Bury Me, My Love"},
+		certs:  []string{"e9c1cab7c3dc4310c9ed920cbefce5301086c84aa99c70527b17914a6ec70be8"},
+	},
+	{
+		apps:   []string{"com.everbytestudio.interactive.text.", "com.headupgames."},
+		titles: []string{"Duskwood", "Anybody Out There: Dead City", "Dead City"},
+		certs: []string{
+			"60fe9e2da91fe7058ff16f76bd8f3d9ea3368cdc7bb873e5b24470ae53b50c15",
+			"f1a04da42d194cec5cf801b2fde424e6f8e9dc5f0f69f04fbc258a55b548a9b0",
+		},
+	},
+}
+
 // fullTitles are the first keys of the games of knownGames whose apps
 // name them shorter: each is the game's full English title, which its
 // English story takes in place of its app's name (appTitle), and which

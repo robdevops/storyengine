@@ -142,6 +142,27 @@ since versions differ in small ways. The driver prints only hashes and
 counts, never story text, and pins its number formatting to one
 culture.
 
+### Certificates of the official Android apps
+
+`storyengine check` warns when a game's Android package isn't signed
+with one of its maker's certificates, or was changed since. These are
+their SHA-256 digests; `makers` in `series.go` holds the same list, so
+change both together. For a new game, take the certificate from a copy
+the owner installed from the store, never from a download site.
+
+```
+Lifeline series
+a4dd76ae38372ec5f5c8e41db7d9bbd398d31135a0c93b8ef22ea5eaf17367d2
+94d52eb8f9bd9537167a34f820bb79ca59a48a46122a267679c8d86133bc272f
+
+Bury me
+e9c1cab7c3dc4310c9ed920cbefce5301086c84aa99c70527b17914a6ec70be8
+
+Everbyte
+60fe9e2da91fe7058ff16f76bd8f3d9ea3368cdc7bb873e5b24470ae53b50c15
+f1a04da42d194cec5cf801b2fde424e6f8e9dc5f0f69f04fbc258a55b548a9b0
+```
+
 ## Stop only what the owner names
 
 When the owner says "stop", "hold that" or the like, stop only the

@@ -69,7 +69,14 @@ It reports:
   language, `fixes cn: 3 applied, 1 skipped (0 changed source, 1 unknown
   id, 0 code mismatch, 0 other)`, and without it the same line only if
   fixes were skipped; a fix file that can't be read is a warning, and
-  the story is read without it. It prints no text of the fixes.
+  the story is read without it. It prints no text of the fixes;
+- for an Android package of a supported game, a warning if it is not an
+  official copy: if it isn't signed with the certificate of the game's
+  maker, or anything in it was changed since. The story is still played.
+  A [slim copy](slim-packages.md) has no signature, so a note says that
+  only the full package can be checked. `-vv` also says when a package is
+  official, and when that isn't known, as storyengine has no certificate
+  of its maker. An iPhone package isn't checked for this.
 
 The bot also checks each story file when it starts, and writes how many
 problems it has to `storyengine.log`. Folders and packages are only
