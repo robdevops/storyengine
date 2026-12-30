@@ -13,8 +13,8 @@ story's variables by hand, skip its waits, and show on the map the passage that 
 
 On the map, the icons on a passage show what is in it: pictures, videos, voice
 memos, locations, sounds, music and waits, with the variables it sets (a floppy disk)
-or uses (a fork) and who speaks. Rest the pointer on one to read what it is. A click on
-the empty map puts every open passage in the bar below it.
+or uses (a fork) and who speaks. Rest the pointer on one to read what it is. *Show canvas*, at the right end of the
+bar below, puts every open passage in that bar. Click it again to bring them back.
 
 In a long story, the two arrows with a circle in the top bar step along its main line:
 to the next or the previous passage that every route to the furthest point goes through,
@@ -26,10 +26,14 @@ one that the first choice leads to. Escape closes the passage you are in. Hold S
 move the map with the arrows; with no passage selected they move it anyway. A double
 click on the empty map zooms in, and with Shift it zooms out.
 
-In a passage's text, double-click the name a link leads to, and that passage opens; the
-map stays where it is. *Show on the map*, above the text, moves the map to the passage.
-*Link* makes a link to another passage, or changes the one the cursor is in: type a few
-letters of a name and press Tab to fill in the topmost match.
+Double-click a passage on the map, or the name a link leads to in a passage's text, and
+it opens in place of the passage you are in; *Back*, above the text, returns to the one
+before. Hold Ctrl, or ⌘ on a Mac, to open it beside this one instead. The map stays
+where it is. *Show on the map*, above the text, moves the map to the passage. *Link*
+makes a link to another passage, or changes the one the cursor is in: type a few letters
+of a name and press Tab to fill in the topmost match. A button under the text, *Choice*
+→ *One reply, then the next line*, writes a `You:` line: a single button that needs no
+new passage.
 
 | Shortcut | On a Mac | What it does |
 |---|---|---|

@@ -67,7 +67,7 @@ function editor() {
   };
   const MENU = [
     ["message", "Message", "@: {Are you awake?}"],
-    ["choice", "Choice", [["link", "Choice", "[[{What they answer}]]"], ["linkTo", "Choice, to a passage of another name", "[[{What they answer}|Next passage]]"], ["linkPicture", "Picture to choose", "[[picture {gate.png}: Our gate|Next passage]]"], ["ask", "Typed answer", "[ask name {What's your name?}]"]]],
+    ["choice", "Choice", [["link", "Choice", "[[{What they answer}]]"], ["linkTo", "Choice, to a passage of another name", "[[{What they answer}|Next passage]]"], ["you", "One reply, then the next line", "You: {I'm here.}"], ["linkPicture", "Picture to choose", "[[picture {gate.png}: Our gate|Next passage]]"], ["ask", "Typed answer", "[ask name {What's your name?}]"]]],
     ["media", "Media", [["picture", "Picture", "@: [picture {photo.png}: Look!]"], ["video", "Video", "@: [video {garden.mp4}]"], ["voice", "Voice message", "@: [voice {hello.mp3}]"], ["location", "Location", "@: [location {North gate}]"], 0,
       ["sound", "Sound effect", "[sound {door.mp3}]"], ["music", "Music", "[music {rain.mp3}]"], ["musicOnce", "Music, once", "[music {rain.mp3} once]"], ["musicOff", "Music off", "[music off]"]]],
     ["wait", "Wait", [["waitFor", "Wait", "[wait {10s}]"], ["status", "Asleep, busy, away for a while", "[@ is {asleep} 8h]"], ["offline", "Offline, with no wait", "[@ is {offline}]"], 0,
@@ -81,7 +81,7 @@ function editor() {
     ["more", "More", [["checkpoint", "Checkpoint", "[checkpoint {The greenhouse}]"], ["note", "Comment, not shown to readers", "// {reminder}"], 0, ["theme", "Theme (in a passage named StorySettings)", "skin: {bubblegum}"]]],
   ];
   const speaker = (doc, to) => {
-    for (let n = to; n >= 0; n--) { const m = /^\s*(?:\[chat ([^\]]+)\]\s*$|([^:[\]/]{1,40}):(?=\s|$))/.exec(doc.getLine(n)); if (m) return (m[1] || m[2]).trim(); }
+    for (let n = to; n >= 0; n--) { const m = /^\s*(?:\[chat ([^\]]+)\]\s*$|([^:[\]/]{1,40}):(?=\s|$))/.exec(doc.getLine(n)); if (m && (m[2] || "").trim() !== "You") return (m[1] || m[2]).trim(); }
     return "Alice";
   };
   // the part of a line to write over is selected a little later, as Twine puts the text in only after this

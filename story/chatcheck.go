@@ -33,6 +33,7 @@ func (e *ChatEngine) Check(each bool) []string {
 	}
 	others := map[string]*unknown{} // names before a colon that nobody has
 	var order []string
+	var offers []ChatLine // the pictures of the reader's own lines
 	files := map[string]bool{}
 	if m := e.conf.Music; m != "" && !chatMusic(m) {
 		out = append(out, fmt.Sprintf("music: %q isn't an MP3 file's name, like rain.mp3: the story starts with no music", clip(m)))
@@ -63,6 +64,18 @@ func (e *ChatEngine) Check(each bool) []string {
 				files[key] = true
 				if why := e.Media(ev.kind, ev.file); why != "" {
 					report(l, "[%s %s]: %s", ev.kind, clip(ev.file), why)
+				}
+			}
+		case "you":
+			said := withReply(ev.text, "").Text
+			if raw := chatTrim(l.Text); said == "" && !(strings.Contains(raw, Unknown) && strings.Contains(raw, "[picture ")) { // (one in a variable)
+				report(l, "%s: the reader can send words, a picture (PNG or JPEG) or a location, so the line is left out", clip(shownLine(chatTrim(l.Text))))
+			}
+			if _, _, ok := pickOf(said); ok {
+				offers = append(offers, ChatLine{Where: l.Where, Text: said})
+			} else if Bracketed(ev.text) {
+				if why := e.badKeyword(ev.text[1 : len(ev.text)-1]); why != "" {
+					report(l, "%s: %s", clip(shownLine(ev.text)), why)
 				}
 			}
 		case "wait", "skip":
@@ -109,7 +122,7 @@ func (e *ChatEngine) Check(each bool) []string {
 		}
 	}
 	out = append(out, e.strays()...)
-	for _, l := range e.src.Offers() {
+	for _, l := range append(offers, e.src.Offers()...) {
 		file, _, ok := pickOf(l.Text)
 		if key := "picture " + file; ok && e.Media != nil && !files[key] && !strings.Contains(file, Unknown) {
 			files[key] = true
@@ -126,8 +139,8 @@ func (e *ChatEngine) Check(each bool) []string {
 			}
 		}
 		switch {
-		case name == "Me":
-			report(u.at, "\"Me\" is no one who can speak (%s), so it is shown as text. What the reader says is a choice they tap, [[Found it.|Torch]] (in ink, * [Found it.] -> torch); a single one is one button", times(u.n))
+		case name == "Me" || strings.EqualFold(name, chatYou):
+			report(u.at, "%q is no one who can speak (%s), so it is shown as text. What the reader says starts with \"You:\", as in You: Found it. It is one button, tapped to go on", clip(name), times(u.n))
 		case like != "":
 			report(u.at, "%q is no one who can speak (%s): shown as text. Did you mean %q?", clip(name), times(u.n), like)
 		case u.n > 1 || u.media:
@@ -392,6 +405,20 @@ func near(a, b string) bool {
 	}
 	return d[len(x)][len(y)] <= most
 }
+
+var chatYouIn = regexp.MustCompile(`(?m)^\s*\[(?:chat You\s*|You joined|group [^:\]]+:(?:[^\]]*,)?\s*You\s*(?:,[^\]]*)?)\]\s*$`)
+
+// leadingMacros are those a line starts with, like an <<if>> around it.
+var leadingMacros = regexp.MustCompile(`^(?:\s*<<.*?>>)+`)
+
+// ChatYou reports whether line starts with "You:", the word for the reader, in
+// English in every language. NamesYou: in src, a chat story, it is
+// a character's name.
+func ChatYou(line string) bool {
+	m := chatNamed.FindStringSubmatch(strings.TrimSpace(leadingMacros.ReplaceAllString(line, "")))
+	return m != nil && strings.TrimSpace(m[1]) == chatYou
+}
+func NamesYou(src []byte) bool { return chatYouIn.Match(src) }
 
 // ChatCode is what of a chat story's line, or of a piece of one, a
 // translation keeps: its keyword, file, variable and length. words is

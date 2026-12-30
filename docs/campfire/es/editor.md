@@ -14,8 +14,9 @@ está en marcha.
 
 En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes de
 voz, ubicaciones, sonidos, música y esperas, las variables que define (un disquete) o usa
-(una bifurcación) y qué personajes hablan. Deja el puntero sobre uno para leer qué es. Un
-clic en un espacio vacío del mapa manda todos los pasajes abiertos a la barra de abajo.
+(una bifurcación) y qué personajes hablan. Deja el puntero sobre uno para leer qué es.
+*Mostrar el mapa*, a la derecha de la barra de abajo, manda a esa barra todos los pasajes
+abiertos. Con otro clic vuelven a su lugar.
 
 En una historia larga, las dos flechas con círculo de la barra superior recorren su
 línea principal: llevan al pasaje siguiente o anterior por el que pasan todos los
@@ -28,10 +29,14 @@ estás. Con la tecla Shift presionada, las flechas mueven el mapa; si no hay nin
 pasaje seleccionado, lo mueven incluso sin ella. Un doble clic en un espacio vacío del
 mapa lo acerca, y con Shift lo aleja.
 
-En el texto de un pasaje, haz doble clic en el nombre al que lleva un enlace y se abre ese
-pasaje; el mapa no se mueve. *Mostrar en el mapa*, encima del texto, lleva el mapa hasta
-el pasaje. *Conectar* crea un enlace a otro pasaje o cambia el enlace donde está el cursor:
-escribe unas letras de un nombre y presiona Tab para completar la primera coincidencia.
+Haz doble clic en un pasaje del mapa, o en el nombre al que lleva un enlace en el texto,
+y ese pasaje se abre en lugar del actual; *Volver*, encima del texto, regresa al
+anterior. Con Ctrl presionada (⌘ en una Mac), se abre al lado. El mapa no se mueve.
+*Mostrar en el mapa*, encima del texto, lleva el mapa hasta el pasaje. *Conectar* crea
+un enlace a otro pasaje o cambia el enlace donde está el cursor: escribe unas letras de
+un nombre y presiona Tab para completar la primera coincidencia. Debajo del texto,
+*Opción* → *Una respuesta y sigue la próxima línea* escribe una línea `You:`: un solo
+botón que no necesita otro pasaje.
 
 | Atajo | En una Mac | Qué hace |
 |---|---|---|

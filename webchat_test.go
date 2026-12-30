@@ -450,6 +450,15 @@ func TestWebChatPlays(t *testing.T) {
 	busy("reader", "", "[chat Alice] / Alice: Hi / [[Yo|More]]\n\n:: More / [wait 130m]")
 	busy("names", "", "[chat Alice] / Alice: / Alice: <<if $met>>Hi again<</if>> / Alice:Hello / Alice:[picture gate.png] / Me:Yo / Note: / At last: / 10:30 / https://example.com / Alice: [[On|Two]] / [[Off|Two]]")
 	files["names_en.json"] = `{"inkVersion":21,"root":[["^[chat Alice]","\n","^Alice: ","\n","^Alice:Hello","\n","^Me:Yo","\n","^10:30","\n","end",null],"done",null],"listDefs":{}}`
+	busy("you", "", "[chat Alice] / Alice: Awake? / You: Yes^Yes, I'm *up*. / You: [picture me.png: My tent] / You: [voice hum.mp3] / You: [wait 5s] / You: [picture me.gif] / You: [shrugs] / You: / Alice: Good. / [checkpoint The tent] / You: [location North gate] / [day Tuesday] / You: Hm. / you: No. / [[Look|Two]] / [[Sleep|Two]]")
+	busy("younamed", "", "[group Friends: You, Alice] / You: Hi. / [[Look|Two]]")
+	files["you_en.json"] = `{"inkVersion":21,"root":[["^[chat Alice]","\n","^You: Hi","\n","^Alice: Hello","\n","^You: Bye^Bye now","\n","end",null],"done",null],"listDefs":{}}`
+	// "You:" is kept by a translation, unless someone in the story has that name
+	files["you_en.json.fix.de.json"] = `{"lang":"de","kind":"translation","fixes":[` + fixLine("T:#1", "You: Hi", "Du: Hallo") + "," + fixLine("T:#3", "You: Bye^Bye now", "You: Tja^Tja dann") + "]}"
+	files["called_en.twee"] = ":: Start\n[group Friends: You, Alice]\nYou: Hi.\nAlice: Hello.\n[ending Done]\n"
+	files["called_en.twee.fix.de.json"] = `{"lang":"de","kind":"translation","fixes":[` + fixLine("T:Start#0", "[group Friends: You, Alice]", "[group Freunde: Du, Alice]") + "," + fixLine("T:Start#1", "You: Hi.", "Du: Hallo.") + "]}"
+	files["uncalled_en.twee"] = ":: Start\n[chat Alice]\nAlice: Hi.\nYou: Hi.\nYou: Bye.\n<<if 1 is 1>>You: Off.<</if>>\n[ending Done]\n"
+	files["uncalled_en.twee.fix.de.json"] = `{"lang":"de","kind":"translation","fixes":[` + fixLine("T:Start#2", "You: Hi.", "Du: Hallo.") + "," + fixLine("T:Start#3", "You: Bye.", "You: Tja.") + "," + fixLine("T:Start#4", "<<if 1 is 1>>You: Off.<</if>>", "<<if 1 is 1>>Du: Los.<</if>>") + "]}"
 	busy("short", "", "[chat Alice] / Alice: Hi / [wait 29s]")
 	busy("own", "busy: own only", "[chat Alice] / Alice: Hi / [wait 130m]")
 	busy("every", "busy: every delay", "[chat Alice] / Alice: Hi / [wait 7s]")
@@ -515,6 +524,28 @@ func TestWebChatPlays(t *testing.T) {
 	files["window_de.json.fix.fr.json"] = `{"kind":"translation","fixes":[` + fixLine("T:#1", "Alice: Who shut the window?", "Alice: Qui a fermé la fenêtre ?") + "," + fixLine("T:named#3", "Bob: A young cat, then.", "Bob: Un jeune chat.") + "]}"
 	writeFiles(t, dir, files)
 	rows := sameChats(t, dir, 12)
+	for name, want := range map[string][]string{"you_en.json": {"Hi", "Tja dann"}, "called_en.twee": {"Du", "Hallo."}, "uncalled_en.twee": {"Hi.", "Tja.", "Off."}} {
+		vs, _ := looseVariants(dir, []string{name, name + ".fix.de.json"})
+		for _, v := range vs {
+			if !strings.HasSuffix(strings.ToLower(v.id), "de") {
+				continue
+			}
+			st, err := readVariant(v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := strings.Join(chatRows(t, st, 1), "\n")
+			for _, w := range want {
+				if !strings.Contains(got, w) {
+					t.Errorf("%s in German lacks %q: %q", name, w, got)
+				}
+			}
+			want = nil
+		}
+		if want != nil {
+			t.Errorf("%s has no German", name)
+		}
+	}
 	for _, demo := range []string{"between-floors", "between-floors-ink"} {
 		rows += sameChats(t, filepath.Join("testdata", demo), 12)
 	}

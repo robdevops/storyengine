@@ -76,6 +76,7 @@ Alice: Ne raccroche pas.
 | Ligne | Ce qu’elle fait |
 |---|---|
 | `Alice: Tu dors ?` | Un message. Un nom est celui d’un personnage seulement si une ligne `chat`, `group` ou `joined`, n’importe où dans l’histoire, le contient ; devant tout autre nom, la ligne est du texte. L’espace après le deux-points est facultatif, et une ligne où rien ne le suit, par exemple si sa variable est vide, n’est pas envoyée |
+| `You: J’ai la lampe.` | Un message de la personne qui lit : un seul bouton avec ces mots. Une fois touché, l’histoire continue à la ligne suivante. `You: Oui^Oui, je l’ai.` affiche les mots avant le `^` et envoie ceux qui le suivent. Une image, `You: [picture me.png]`, ou un lieu conviennent aussi, mais ni un message vocal ni une vidéo. Si une ligne `chat`, `group` ou `joined` nomme un personnage appelé You, le message est de lui |
 | `[picture gate.png]`, `[picture gate.png: Regarde !]` | Une image et sa légende. Elle vient de la dernière personne qui a parlé ou, après un nom (`Bob: [picture gate.png]`), de celle-ci ; de même pour les trois suivantes. |
 | `[voice steps.mp3]`, `[voice steps.mp3: J’entends des pas]` | Un message vocal et ses paroles. Le lecteur les affiche en dessous |
 | `[video fox.mp4]` | Une vidéo ; elle peut avoir une légende, comme une image |
@@ -119,14 +120,15 @@ Alice: Ne raccroche pas.
 - **Les mots qui commencent une ligne** (`picture`, `chat`, `ending`) sont en anglais dans
   toutes les langues, et en minuscules. Un statut accepte n’importe quelle langue :
   `[plus de réseau 5m]`.
-- **Les choix** sont ceux du format : les liens de Twee, les `*` et `+` d’ink. Celui qu’on
-  prend est envoyé comme message de la personne qui lit, et c’est sa seule façon de parler :
-  aucune ligne n’est écrite à sa place. En Twee, `[[Rentrer^Je rentre, il est
-  tard.|Maison]]` affiche les mots avant le `^` et envoie ceux qui le suivent. Les crochets
-  d’une réponse écrite deviennent des parenthèses.
-- **Un choix unique est aussi un bouton.** `[[Je reste en ligne|Portail]]`, seul lien du passage,
-  attend qu’on le touche, comme un `* [Je reste en ligne] -> portail` isolé en ink. Un lien sans
-  texte propre, `[[Portail]]`, continue directement s’il est le seul, comme `-> portail`.
+- **Les choix** sont ceux du format : les liens de Twee, les `*` et `+` d’ink. Celui
+  qu’on prend est envoyé comme message de la personne qui lit. En Twee, `[[Rentrer^Je
+  rentre, il est tard.|Maison]]` affiche les mots avant le `^` et envoie ceux qui le
+  suivent. Les crochets d’une réponse écrite deviennent des parenthèses.
+- **Un choix unique est aussi un bouton.** `[[Je reste en ligne|Portail]]`, seul lien du
+  passage, attend qu’on le touche, comme un `* [Je reste en ligne] -> portail` isolé en
+  ink. Un lien sans texte propre, `[[Portail]]`, continue directement s’il est le seul,
+  comme `-> portail`. Pour continuer dans le même passage, à la ligne suivante, écrivez
+  `You: Je reste en ligne`.
 - **Un choix en image :** `[[picture gate.png|Portail]]` en Twee, `* [picture
   gate.png] -> portail` en ink, ou `picture gate.png: Notre portail` avec une légende.
 - **Un arrêt sans ligne `[ending]`** ne compte comme une fin que si l’histoire n’a aucune

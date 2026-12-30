@@ -16,8 +16,8 @@ en cours.
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques et attentes, avec les variables qu’il définit
 (une disquette) ou utilise (une fourche) et qui y parle. Laissez le pointeur sur une icône
-pour lire ce que c’est. Un clic sur une zone vide de la carte range tous les passages
-ouverts dans la barre du bas.
+pour lire ce que c’est. *Afficher la carte*, à droite dans la barre du bas, y range tous
+les passages ouverts. Un second clic les remet en place.
 
 Dans une longue histoire, les deux flèches avec un cercle, dans la barre du haut,
 suivent sa ligne principale : elles mènent au passage suivant ou précédent par lequel
@@ -30,11 +30,14 @@ barre d’espace à celui où conduit le tout premier choix. Échap ferme le pas
 n’est sélectionné, elles la déplacent même sans cette touche. Un double clic sur une
 zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 
-Dans le texte d’un passage, double-cliquez sur le nom où mène un lien : ce passage
-s’ouvre, et la carte reste en place. *Voir sur la carte*, au-dessus du texte, amène la
-carte jusqu’au passage. *Relier* crée un lien vers un autre passage, ou change celui où se
-trouve le curseur : tapez quelques lettres d’un nom, puis Tab pour compléter avec la
-proposition du haut.
+Double-cliquez sur un passage de la carte ou, dans un texte, sur le nom où mène un
+lien : ce passage s’ouvre à la place de l’actuel, et *Retour*, au-dessus du texte,
+ramène au précédent. Avec Ctrl enfoncée (⌘ sur un Mac), il s’ouvre à côté. La carte
+reste en place. *Voir sur la carte*, au-dessus du texte, amène la carte jusqu’au
+passage. *Relier* crée un lien vers un autre passage, ou change celui où se trouve le
+curseur : tapez quelques lettres d’un nom, puis Tab pour compléter avec la proposition
+du haut. Sous le texte, *Choix* → *Une seule réponse, puis la ligne suivante* écrit une
+ligne `You:` : un seul bouton, sans nouveau passage.
 
 | Raccourci | Sur un Mac | Effet |
 |---|---|---|
@@ -73,7 +76,7 @@ en donne une autre. Les fins sont toujours noires, et le noir leur est réservé
   la perte des données du navigateur. Publiée à nouveau, une histoire garde son lien. Si
   vous avez publié une version plus récente depuis un autre ordinateur, c’est elle qui
   s’ouvre. Si ce navigateur a aussi des modifications non publiées, vous choisissez, et
-  rien n’est perdu : la version de la bibliothèque s’ouvre à côté de la vôtre, qui reste
+  rien n’est perdu : la version de la bibliothèque s’ouvre à côté de la vôtre, qui reste
   dans *Mes histoires*.
 - Tant que vous êtes connecté, chaque histoire de *Mes histoires* est aussi gardée dans
   votre compte, peu après chaque modification. Votre navigateur la chiffre d’abord avec

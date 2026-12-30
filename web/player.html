@@ -21108,12 +21108,22 @@ const CHATS = (() => {
   const styled = (t, esc) => (HAS_MARK.test(t) ? spans([...t], (m, s) => { const g = m === "~~" ? "s" : m === "**" || m === "__" ? "b" : "i"; return `<${g}>${s}</${g}>`; }, esc) : esc(t));
 
   const FACE = /^(.*\S)\s+(\S+\.(?:png|jpe?g))$/i; // whose a [profile] line is, and the picture after the name
-  // A line, read, by who can speak and the chats there are: {k: a bracket line's word, or say, joined, left, status; who, text, file, name, people, wait, waits, clock}.
+  // A line of the reader's own, "You: I'm awake.", unless someone in the story has that name: one button that says it, tapped to
+  // carry on below it. youSay is it as a link has its text: "" for a voice message, a video or the like, which a reader can't send.
+  const YOU = "You";
+  function youSay(line) {
+    if (!tweeBracketed(line)) return line;
+    const e = readLine(line, () => true);
+    if (e.k === "location") return "📍 " + e.text; if (e.k === "picture") return pickOf(inner(line).trim()) ? inner(line).trim() : "";
+    return e.k === "say" || e.k === "status" ? line : "";
+  }
+  const youLink = (text) => tweeLink(text + "|");
+  // A line, read, by who can speak and the chats there are: {k: a bracket line's word, or say, joined, left, status, you; who, text, file, name, people, wait, waits, clock}.
   function readLine(line, cast, chats = []) {
     line = line.trim();
     let who = "";
     const m = TWEE_NAMED.exec(line);
-    if (m) { const n = m[1].trim(); if (cast(n)) { who = n; line = m[2].trim(); } }
+    if (m) { const n = m[1].trim(); if (cast(n)) { who = n; line = m[2].trim(); } else if (n === YOU) return { k: "you", text: youSay(m[2].trim()) }; }
     const say = { k: "say", who, text: line };
     if (!tweeBracketed(line)) return say;
     const inside = inner(line).trim(), [word, more] = cut(inside, " "), rest = more.trim();
@@ -21426,7 +21436,7 @@ const CHATS = (() => {
   // The settings of a story's look, which chatSkinRead reads.
   const SKIN = /^(?:(?:lock )?skin|skin name|mode|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|layout|(?:light|dark) .+)$/;
 
-  /* A story to play, of a source. A play st is {at: the script, path, open, ask, mark, chat, last, told, groups, day,
+  /* A story to play, of a source. A play st is {at: the script, path, open, you: whether that is a line of the reader's own and not the script's choices, ask, mark, chat, last, told, groups, day,
      dawn: the day the next step opens with, begun: a message was shown, clock: the story's own, in seconds from its first midnight,
      passed: the checkpoints passed since the last choice, answer or going back}; play() takes a step and reads on to where it stops. */
   class Story {
@@ -21460,7 +21470,7 @@ const CHATS = (() => {
     speaks(n) { return this.cast.includes(n); }
     start(seed, kept) {
       const start = keptOf(this.kept, kept || {}), at = this.src.open(seed, start); at.trace = this.trace; // (as brought in: replay plays the first passage again)
-      return { at, seed, start, path: [], open: null, ask: "", mark: "", chat: "", last: "", spoke: {}, told: false, groups: {}, day: "", dawn: "", begun: false, clock: 0, passed: 0 };
+      return { at, seed, start, path: [], open: null, you: false, ask: "", mark: "", chat: "", last: "", spoke: {}, told: false, groups: {}, day: "", dawn: "", begun: false, clock: 0, passed: 0 };
     }
     // play takes step: {} at the start, {c: a choice, from 0}, {a: an answer} or {g: 1}, on past a wait or a checkpoint;
     // {k: variables} is that too, just gone back to a checkpoint with what the story kept since: the path has its label, m, and st.passed, n, with them. The turn it gives:
@@ -21477,7 +21487,7 @@ const CHATS = (() => {
         if (!st.open || !(step.c in st.open)) throw new Error("the story has changed");
         said = st.open[step.c];
         st.path.push(Object.assign({ c: step.c, t: said }, st.open.filter((t) => t === said).length > 1 && { o: st.open.length })); st.passed = 0; // (o: how many, if another has that text too)
-        st.at.choose(step.c);
+        if (!st.you) st.at.choose(step.c);
       } else if (has(step, "a")) {
         if (!st.ask) throw new Error("the story has changed");
         st.path.push({ a: step.a }); st.passed = 0; st.at.set(st.ask, step.a.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\n/g, " "));
@@ -21489,27 +21499,31 @@ const CHATS = (() => {
         st.passed = has(step, "k") ? 0 : st.passed + 1;
       }
       if (st.dawn) { st.day = st.dawn; t.events.push(Object.assign({ k: "day", text: st.day, chat: st.chat, clock: st.clock }, this.trace && { from: st.at.origin() })); }
-      st.open = null; st.ask = st.mark = st.dawn = "";
+      st.open = null; st.you = false; st.ask = st.mark = st.dawn = "";
       this.read(st, t);
       t.kept = st.at.kept(this.kept); t.chat = st.chat; t.clock = st.clock;
       return t;
     }
     read(st, t) {
       const add = (e) => { e.chat = st.chat; e.clock = st.clock; if (this.trace) e.from = st.at.origin(); t.events.push(e); };
+      const offer = (cs) => {
+        st.open = cs.map((c) => shown(c.text));
+        const names = labels(st.open);
+        t.choices = cs.map((c, i) => ({ text: st.open[i], label: bare(names[i]), pic: pickOf(st.open[i]), reply: shown(c.reply || "") || names[i], own: !!c.reply }));
+      };
       for (let n = 0; n < BUDGET; n++) {
         const raw = st.at.next();
         if (raw === null) {
           const cs = st.at.choices();
           if (!cs.length) { t.end = ""; return; }
-          st.open = cs.map((c) => shown(c.text)); if (this.trace) t.from = st.at.origin(true);
-          const names = labels(st.open);
-          t.choices = cs.map((c, i) => ({ text: st.open[i], label: bare(names[i]), pic: pickOf(st.open[i]), reply: shown(c.reply) || names[i], own: !!c.reply }));
-          return;
+          if (this.trace) t.from = st.at.origin(true);
+          offer(cs); return;
         }
         const e = readLine(shown(raw), (x) => this.speaks(x) || this.inChat(st, x), this.chats);
         st.clock += Math.trunc((e.wait || 0) / 1000);
         switch (e.k) {
           case "say": case "picture": case "voice": case "video": case "location": if (e.k !== "say" || e.text) this.message(st, e, add); break; // (a name alone says nothing)
+          case "you": { const c = youLink(e.text); if (!c.text) break; if (this.trace) t.from = st.at.origin(); offer([c]); st.you = true; return; }
           case "chat": case "group": this.enterChat(st, e, add); break;
           case "joined": case "left": {
             const g = st.groups[st.chat];
@@ -21621,7 +21635,7 @@ const CHATS = (() => {
       let st = this.start(seed, start), t = this.play(st, {}), exact = true, lone = false, hits = 0;
       if (each) each(t, null);
       const go = (step, put) => { t = this.play(st, step); if (each) each(t, step, put); };
-      const on = () => { for (let n = 0; n < BUDGET && st.open && st.at.lone && st.at.lone(); n++) { lone = true; if (!bare) break; go({ c: 0 }, true); } return t.on; };
+      const on = () => { for (let n = 0; n < BUDGET && st.open && !st.you && st.at.lone && st.at.lone(); n++) { lone = true; if (!bare) break; go({ c: 0 }, true); } return t.on; };
       const reach = () => { for (let n = 0; n < BUDGET && on(); n++) go({ g: 1 }); return !t.on && t.end === null; };
       try {
         path.forEach((p, i) => {
@@ -21663,6 +21677,8 @@ const CHATS = (() => {
     } catch (e) { return /\.json$/i.test(name) && isInk(text) && /"\^\[(?:chat|group) /.test(text) ? "ink" : ""; }
   }
 
+  // Whether a line starts with "You:", the word for the reader, in English in every language; and whether it is someone's name in a story
+  const isYou = (line) => { const m = TWEE_NAMED.exec(line.replace(/^(?:\s*<<.*?>>)+/, "").trim()); return !!m && m[1].trim() === YOU; }, namesYou = (text) => /^\s*\[(?:chat You\s*|You joined|group [^:\]]+:(?:[^\]]*,)?\s*You\s*(?:,[^\]]*)?)\]\s*$/m.test(text);
   // What of a line, or a piece of one, a translation keeps: its word, file, variable and length; and whether it says anything.
   function chatCode(line) {
     line = line.trim();
@@ -21753,13 +21769,13 @@ const CHATS = (() => {
     return { out, seen };
   }
   function translateTwee(text, of, fixes) {
-    const doc = tweeDoc(text), from = of === text ? doc : tweeDoc(of), words = shownVars(tweeDoc(macros(text))), vars = known(text);
+    const doc = tweeDoc(text), from = of === text ? doc : tweeDoc(of), words = shownVars(tweeDoc(macros(text))), vars = known(text), named = namesYou(text);
     const { out, seen } = usable(fixes, (p, n) => { const l = from.lines.get(p); return l && n < l.length ? from.src[l[n]].trim() : undefined; });
     for (const [p, n, t, id] of out) {
       const ls = doc.lines.get(p);
       if (seen.has(id) || (TWEE_SPECIAL.has(p) && p !== "StoryTitle") || !ls || ls.length !== from.lines.get(p).length) continue;
       const line = doc.src[ls[n]], was = line.trim();
-      if (/[\r\n\x02-\x06\x1f]/.test(t) || t.startsWith("::") || t.startsWith("//") || chatCode(logic(t, vars))[0] !== chatCode(logic(was, vars))[0] || !codeFits(lineCode(logic(was, vars), words), lineCode(logic(t, vars), words))) continue;
+      if (/[\r\n\x02-\x06\x1f]/.test(t) || t.startsWith("::") || t.startsWith("//") || (!named && isYou(t) !== isYou(was)) || chatCode(logic(t, vars))[0] !== chatCode(logic(was, vars))[0] || !codeFits(lineCode(logic(was, vars), words), lineCode(logic(t, vars), words))) continue;
       doc.src[ls[n]] = line.replace(was, () => t); seen.add(id);
     }
     return doc.src.join("\n");
@@ -21773,12 +21789,12 @@ const CHATS = (() => {
   function translateInk(doc, of, fixes) {
     const to = inkKnots(doc), from = of === doc ? to : inkKnots(of);
     const { out, seen } = usable(fixes, (k, n) => { const l = from.get(k); return l && n < l.length ? pieceText(l[n]).trim() : undefined; });
-    const edits = [];
+    const edits = [], named = [...to.values()].some((l) => l.some((p) => namesYou(pieceText(p))));
     for (const [k, n, t, id] of out) {
       const ls = to.get(k);
       if (seen.has(id) || !ls || ls.length !== from.get(k).length) continue;
       const was = pieceText(ls[n]), [kept, says] = chatCode(was);
-      if (!says || ls[n].value || chatCode(t)[0] !== kept || /[\r\n\0]/.test(t)) continue;
+      if (!says || ls[n].value || chatCode(t)[0] !== kept || (!named && isYou(t) !== isYou(was)) || /[\r\n\0]/.test(t)) continue;
       edits.push([ls[n], "^" + was.replace(was.trim(), () => t)]); seen.add(id);
     }
     for (const [p, t] of edits) p.at[p.i] = t;
@@ -21896,8 +21912,11 @@ const CHATS = (() => {
       if (out.length && foreign && format && !ours) out.push($t("The story was written for the story format {format}. In Twine, pick {ours}.", { format: format.slice(0, 60), ours: FORMAT }));
     }
     if (story) for (const raw of story.src.lines) {
-      if (/^\s*Me:/.test(raw) && !story.speaks("Me")) { add($t("{line}  is shown as text: what the reader says is a choice they tap. Write [[Found it.|Torch]], one button (in ink, * [Found it.] -> torch).", { line: short(raw.trim()) })); continue; }
-      const l = raw.trim(), m = TWEE_NAMED.exec(l), at = m && story.speaks(m[1].trim()) ? m[2].trim() : l;
+      const me = /^\s*(Me|you|YOU):/.exec(raw);
+      if (me && !story.speaks(me[1])) { add($t("{line}  is shown as text. What the reader says starts with “You:”, as in  You: Found it.  It is one button, tapped to go on.", { line: short(raw.trim()) })); continue; }
+      const own1 = readLine(raw, (n) => story.speaks(n)), yours = own1.k === "you";
+      if (yours && !youLink(own1.text).text) { if (!/\[picture .*[$\x01]/.test(raw)) add($t("{line}  is left out: the reader can send words, a picture (PNG or JPEG) or a location.", { line: short(raw.trim()) })); continue; }
+      const l = yours ? own1.text : raw.trim(), m = TWEE_NAMED.exec(l), at = m && story.speaks(m[1].trim()) ? m[2].trim() : l;
       if (!tweeBracketed(at) || at.startsWith("[[")) continue;
       const e = readLine(l, (n) => story.speaks(n), story.chats), [w, rest] = cut(inner(at).trim(), " ");
       if ((e.k !== "status" && e.k !== "say") || story.cast.some((n) => n.split(" ")[0] === w)) continue;

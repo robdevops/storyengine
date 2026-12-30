@@ -83,7 +83,7 @@ func TestWritePage(t *testing.T) {
 		"Alice", false, true, "alice.png", "skin: paper\nlight mine: ff0000", true, 3.0,
 		true, "gate-x", "drama", false, 1.0, true, false, "The gate",
 		40.0, 0.0, 1.0, 40.0, 0.0, 1.0, 40.0, 40.0, 2.0, 0.0, 1.0, 2.0, 50.0, 2.0,
-		0.0, false, true, "trueink1", 0.0,
+		0.0, false, true, "trueink1", 1.0,
 		false, true, true, false, true, true, "Alice: One.\n[checkpoint The gate]\n[Alice is asleep 8h]\nAlice: Two.", true, false, true, 0.0, 0.0, true, true, "none", 0.0, true, 0.0, 1.0, false, false, -300.0, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Fatalf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
@@ -284,7 +284,7 @@ func TestWritePageExport(t *testing.T) {
   const own = whole(), name = rec.file, back = async (f) => { await load(...blank(), true); let e = ""; await bring(f).catch((x) => { e = x.message; }); return e || [whole() === own, rec.file === name, [...media.keys()].join()].join(); };
   const app = (files) => new File([apkbuild.pack(files)], "gate.apk"), inApp = [{ name: "AndroidManifest.xml", data: new Uint8Array(9) }, { name: "assets/public/default.zip", data: b }];
   got.push(await back(new File([text], "gate.html")), await back(app(inApp)), await back(new File([own], name)), await back(app(inApp.slice(0, 1))), await back(new File(["<p>Hello</p>"], "gate.html"))); await load(r, m, true);
-  // the empty map puts every open passage in the bar; the labels are icons
+  // a click on the empty map leaves the open passages; the labels are icons
   map.setPointerCapture = () => {}; step(); by(start).text += "\n[wait 5s]\n[if seen]\nAlice: Hi.\n[end if]"; remake(by(start)); map.style.width = "1600px"; await new Promise((r) => setTimeout(r, 150)); for (const q of P.slice(0, 2)) openIt(q.id); const had = wins.length; for (const k of ["down", "up"]) map.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, pointerId: 7, isPrimary: true, clientX: 5, clientY: 5 }));
   got.push(had, wins.length, tray.length, [...$("cards").querySelector("[data-id=\"" + start + "\"] footer").children].map((x) => x.title || x.textContent).join());
   $("bStory").click(); got.push([...$("menu").querySelectorAll("button[data-t]")].every((x) => x.querySelector("svg path")) && !$("menu").querySelector("[data-t=langs]") && $("bLang").getAttribute("aria-label").includes("English")); $("menu").hidden = true;
@@ -301,6 +301,8 @@ func TestWritePageExport(t *testing.T) {
   got.push(await back(new File(["<tw-storydata></tw-storydata>"], "gate.html")));
   // over the size a phone can hold it asks first; far over it, it refuses
   file = null; const size = (n) => { media.set("big.mp4", { size: n }); exportPage(); }; size(2e7); got.push($("sure").open, $("sureYes").textContent); $("sure").close(); size(9e8); got.push($("sure").open, $("toast").textContent.includes("too much for one page"), file); media.delete("big.mp4");
+  // the bar below the map goes with the story it was for
+  openIt(P[0].id); const bar = !$("tray").hidden; await load(...blank(), true); got.push(bar, $("tray").hidden);
   return { got };
 `
 	var got struct {
@@ -309,7 +311,7 @@ func TestWritePageExport(t *testing.T) {
 	}
 	sitePage(t, out, "write", script, &got)
 	if want := []any{false, false, "A <b> & {{ID}}", true, true, "alice.png", "true,true,alice.png", "true,true,alice.png", "true,true,", "gate.apk isn't a story app: only an app made on this site's app page can be opened here.", "gate.html has no story in it: only a web page exported from the editor can be opened here.",
-		2.0, 0.0, 2.0, "Image,Wait,Uses seen", true, "false,false,true", true, false, true, "4 aLtruetrue aLbRtruetrue aLcLbRtruetrue aLcLdRbRtruetrue aLbR aMbRtrue bMaRtrue aMbRtrue bLaMtrue bLaMtrue in the middle M true aLcR", "gate.html is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", true, "Export", false, true, nil}; !reflect.DeepEqual(got.Got, want) {
+		2.0, 2.0, 0.0, "Image,Wait,Uses seen", true, "false,false,false", true, false, true, "4 aLtruetrue aLbRtruetrue aLcLbRtruetrue aLcLdRbRtruetrue aLbR aMbRtrue bMaRtrue aMbRtrue bLaMtrue bLaMtrue in the middle M true aLcR", "gate.html is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", true, "Export", false, true, nil, true, true}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }
@@ -375,10 +377,20 @@ func TestWriteLinks(t *testing.T) {
 	const script = `
   const nap = (n) => new Promise((r) => setTimeout(r, n)), got = {}; while (!run.at) await nap(20);
   await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\n[[Go in|Hall]]\n[[Again|Gate]]\n\n:: Hall {\"position\":\"900,700\"}\nAlice: Dark.\n\n:: Lamp\nAlice: Lit.\n"], "gate_en.twee"));
-  const close = () => { for (const w of [...wins]) away(w.id); }, gate = named("Gate"), at = () => [view.x, view.y, view.z].join(), dbl = (to) => { const t = win(gate.id).text; t.focus(); const n = t.value.indexOf(to) + 1; t.setSelectionRange(n, n); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); };
-  openIt(gate.id); await nap(50); const had = whole(), was = at(); dbl("Hall]]"); await nap(300); got.open = [$("join").hidden, !!joining, !!win(named("Hall").id), open === named("Hall").id, at() === was, whole() === had];
+  const close = () => { for (const w of [...wins]) away(w.id); }, gate = named("Gate"), at = () => [view.x, view.y, view.z].join(), dbl = (to, more) => { const t = win(gate.id).text; t.focus(); const n = t.value.indexOf(to) + 1; t.setSelectionRange(n, n); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, ...more })); };
+  openIt(gate.id); await nap(50); const had = whole(), was = at(); dbl("Hall]]", { ctrlKey: true }); await nap(300); got.open = [$("join").hidden, !!joining, !!win(named("Hall").id), open === named("Hall").id, at() === was, whole() === had];
   dbl("Gate]]"); got.open.push(open === gate.id, whole() === had);
-  { const t = win(gate.id).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); document.execCommand("insertText", false, "\n[[Up|Attic]]"); dbl("Attic]]"); got.open.push(!!named("Attic"), open === named("Attic")?.id); }
+  { const t = win(gate.id).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); document.execCommand("insertText", false, "\n[[Up|Attic]]"); dbl("Attic]]", { metaKey: true }); got.open.push(!!named("Attic"), open === named("Attic")?.id, wins.length); }
+  // without Ctrl or ⌘ it takes this one's place, and the button back goes the way it came
+  { const ids = () => wins.map((w) => by(w.id).title).join("+"), back = (n) => win(n.id).el.querySelector(".wback"), hall = named("Hall"), lamp = named("Lamp"), side = () => { const w = wins.at(-1); return [w.side, w.el.offsetLeft, w.el.offsetWidth].join(); };
+    close(); openIt(lamp.id); openIt(gate.id); await nap(300); const slot = side(), old = whole(); got.back = [back(gate).ariaLabel, back(gate).disabled]; dbl("Hall]]"); got.back.push(ids(), side() === slot, back(hall).disabled, tray.length, at() === was);
+    { const t = win(hall.id).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); document.execCommand("insertText", false, "\n[[Climb|Attic]]"); const n = t.value.indexOf("Attic") + 1; t.setSelectionRange(n, n); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); }
+    const attic = named("Attic"); got.back.push(ids(), hall.text.includes("Climb")); back(attic).click(); got.back.push(ids(), side() === slot); openIt(attic.id); back(hall).click(); got.back.push(ids(), back(gate).disabled);
+    // one that is deleted, or open elsewhere, is passed over, and a window opened anew begins anew
+    close(); openIt(gate.id); dbl("Hall]]"); openIt(gate.id); got.back.push(back(hall).disabled); shut(gate.id); got.back.push(back(hall).disabled); lower(hall.id); openIt(hall.id); got.back.push(back(hall).disabled);
+    // so does a double click on the map, for the window one was last in; with Ctrl or ⌘ there's one more
+    map.setPointerCapture = () => {}; const card = (p, more) => { for (const k of ["down", "up", "down", "up"]) (k === "up" ? map : document.querySelector(".card[data-id='" + p.id + "']")).dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", ...more })); };
+    close(); card(gate); got.map2 = [ids(), back(gate).disabled]; card(lamp, { metaKey: true }); got.map2.push(ids()); use(gate.id); card(hall); got.map2.push(ids(), back(hall).disabled, open === hall.id, [...sel].join() === hall.id + "", tray.length); card(lamp); got.map2.push(ids(), open === lamp.id); back(hall).click(); got.map2.push(ids()); }
   close(); openIt(gate.id); win(gate.id).el.querySelector(".wjoin").click(); const box = $("joinTo"), key = (k, more) => { const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...more }); box.dispatchEvent(e); return e.defaultPrevented; };
   got.tab = [box.value, key("Tab")]; box.value = "LL"; got.tab.push(key("Tab", { shiftKey: true }), key("Tab"), box.value, key("Tab")); box.value = "zz"; got.tab.push(key("Tab"), box.value); box.value = "la"; key("Tab"); key("Enter"); got.tab.push(links(gate.text).some((l) => l.to === "Lamp"), $("join").hidden);
   got.names = [win(gate.id).el.querySelector(".wjoin").ariaLabel, !!$("joinGo")];
@@ -395,12 +407,48 @@ func TestWriteLinks(t *testing.T) {
 	}
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
 	want := []string{
-		"open true,false,true,true,true,true,true,true,true,true",
+		"open true,false,true,true,true,true,true,true,true,true,3",
+		"back Back,true,Lamp+Hall,true,false,0,true,Lamp+Attic,true,Lamp+Hall,true,Lamp+Attic+Gate,true,true,false,true",
+		"map2 Gate,true,Gate+Lamp,Lamp+Hall,false,true,true,0,Lamp+Hall,true,Lamp+Gate",
 		"tab Attic,false,false,true,Hall,false,false,zz,true,true",
 		"names Link,false",
 		"map Show on the map,false,true,true,true,true,false,true,false",
 		"small true,true,true",
 	}
+	if got.Error != "" || !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Got, want)
+	}
+}
+
+// TestWriteYou writes lines the reader says, "You: …": no character is made of
+// the word, each is coloured as a choice, and Enter gives the next line to the
+// one who spoke last.
+func TestWriteYou(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const nap = (n) => new Promise((r) => setTimeout(r, n)), got = {}; while (!run.at) await nap(20);
+  await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\nYou: Yes^Yes, hello."], "gate_en.twee"));
+  const gate = named("Gate"); openIt(gate.id); const w = win(gate.id), t = w.text; t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+  got.who = [people(gate.text).map((c) => c[0] || c.name || c).join("+"), cast().map((c) => c.name || c[0] || c).join("+"), !!w.el.querySelector("pre .l")];
+  t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); got.enter = [t.value.split("\n").at(-1)];
+  got.slip = [Object.keys(slips(gate, "[chat Alice]\nAlice: Hi.\nYou: [voice hum.mp3]", -1)).join(), Object.keys(slips(gate, "[chat Alice]\nAlice: Hi.\nYou: Hm.", -1)).join()];
+  // nobody can be added by that name, and many such lines don't slow the typing
+  $("bCast").click(); $("castName").value = "You"; $("castNew").requestSubmit(); got.add = [cast().length, folk.size];
+  for (let n = 0; n < 600; n++) P.push({ ...gate, id: 1000 + n, title: "P" + n, text: "You: One.\nYou: Two.\nYou: Three.\nYou: Four.\nYou: Five." }); const from = performance.now(); cast(); got.fast = [performance.now() - from < 200];
+  return { got: Object.entries(got).map(([k, v]) => k + " " + v.join()) };
+`
+	var got struct {
+		Error string
+		Got   []string
+	}
+	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
+	want := []string{"who Alice,Alice,true", "enter Alice: ", "slip 2,", "add 1,0", "fast true"}
 	if got.Error != "" || !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Got, want)
 	}
@@ -743,9 +791,12 @@ func TestWriteShortcuts(t *testing.T) {
   sel = new Set([start]); open = 0; draw(); press("ArrowRight"); out.push(sel.has(start)); press("ArrowLeft"); out.push(sel.has(start));
   // in a text
   openIt(P[0].id); const t = win(P[0].id).text, had = P.length; t.focus(); out.push(press("c", undefined, t), press("v", undefined, t), press("n", {}, t), press("P", { shiftKey: true }, t), press("ArrowLeft", undefined, t), head(), P.length - had); out.push(press("m", undefined, t), head()); off();
-  // twice on the empty map: closer, and with Shift away again. The open passage stays, but once puts it in the bar below
+  // twice on the empty map: closer, and with Shift away again. The open passage stays
   HTMLElement.prototype.setPointerCapture = () => {}; const at = { bubbles: true, pointerId: 9, pointerType: "mouse", button: 0, clientX: map.getBoundingClientRect().left + 30, clientY: map.getBoundingClientRect().bottom - 90 }, click = (more) => { for (const k of ["pointerdown", "pointerup"]) map.dispatchEvent(new PointerEvent(k, { ...at, ...more })); };
-  await rest(500); const z = view.z; click(); click(); out.push(view.z > z); await rest(500); out.push(wins.length); click({ shiftKey: true }); click({ shiftKey: true }); out.push(Math.abs(view.z - z) < .001); await rest(500); out.push(wins.length); click(); await rest(500); out.push(wins.length + " up and " + tray.length);
+  await rest(500); const z = view.z; click(); click(); out.push(view.z > z); await rest(500); out.push(wins.length); click({ shiftKey: true }); click({ shiftKey: true }); out.push(Math.abs(view.z - z) < .001); await rest(500); out.push(wins.length); click(); await rest(500); out.push("up " + wins.length + ", down " + tray.length);
+  // Show canvas puts them in the bar and brings them back as they stood, with what Back goes to; one opened meanwhile ends that
+  { const bare = () => $("tray").querySelector("[data-bare]"), at = () => row.map((w) => w.id + "/" + w.side + "/" + w.past).join() + ":" + open; openIt(P[1].id); win(P[0].id)?.past.push(P[2].id); use(P[0].id); const was = at(), l = []; bare().click(); l.push(wins.length, tray.length, bare().getAttribute("aria-pressed")); bare().click(); l.push(at() === was, tray.length, bare().getAttribute("aria-pressed"));
+    bare().click(); openIt(P[0].id); l.push(wins.length, bare().getAttribute("aria-pressed")); bare().click(); $("tray").querySelector("[data-x='" + P[0].id + "']").click(); l.push(bare().disabled, tray.length); openIt(P[0].id); tray = []; draw(); out.push("canvas " + l.join(" ")); }
   // who goes back into the passage at once keeps it, and the preview's shortcut leaves them in its text
   openIt(P[0].id); click(); openIt(P[0].id); await rest(500); const w = win(P[0].id).text; w.focus(); press("p", undefined, w); out.push("left " + wins.length, document.activeElement === w); press("p", undefined, w);
   // a selection left in it doesn't hold the shortcut back, and a panel closes the menu
@@ -765,7 +816,7 @@ func TestWriteShortcuts(t *testing.T) {
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,0 up and 1,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
+	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,up 1, down 0,canvas 0 2 true true 0 false 1 false true 1,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }

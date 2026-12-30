@@ -144,7 +144,7 @@ var (
 
 // chatEvent is a chat story's line, read.
 type chatEvent struct {
-	kind   string // a bracket line's keyword; "say", "joined", "left", "status"
+	kind   string // a bracket line's keyword; "say", "joined", "left", "status"; "you", the reader's own
 	who    string // the speaker; "" for none
 	text   string // the message, caption, place, title, label or status
 	file   string // a picture's, voice message's, video's, music's or sound's
@@ -225,6 +225,33 @@ func pickLabels(texts []string) []string {
 	return out
 }
 
+// chatYou starts a line of the reader's own, "You: I'm awake.", unless
+// someone in the story has that name: one button that says it, tapped to
+// carry on below it.
+const chatYou = "You"
+
+// youSay is a line of the reader's own, as a link has its text: words
+// before a "^" are the button's, "picture me.png" is a picture. It is
+// empty for a voice message or a video, which a reader can't send.
+func youSay(line string) string {
+	if Bracketed(line) {
+		in := strings.TrimSpace(line[1 : len(line)-1])
+		switch ev := readChat(line, func(string) bool { return true }); ev.kind {
+		case "location":
+			return "📍 " + ev.text
+		case "picture":
+			if _, _, ok := pickOf(in); ok {
+				return in
+			}
+			return ""
+		case "say", "status":
+		default:
+			return ""
+		}
+	}
+	return line
+}
+
 // readChat reads a line of a chat story; cast tells who can speak, and
 // chats are the groups that can have a [profile] too.
 func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
@@ -233,6 +260,8 @@ func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
 	if m := chatNamed.FindStringSubmatch(line); m != nil {
 		if name := strings.TrimSpace(m[1]); cast(name) {
 			who, line = name, strings.TrimSpace(m[2])
+		} else if name == chatYou {
+			return chatEvent{kind: "you", text: youSay(strings.TrimSpace(m[2]))}
 		}
 	}
 	say := chatEvent{kind: "say", who: who, text: line}
@@ -401,6 +430,10 @@ func (s *Story) chatEngine(src ChatSource) {
 			add(&e.voices, ev.file)
 		case "video":
 			add(&e.videos, ev.file)
+		case "you":
+			if file, _, ok := pickOf(withReply(ev.text, "").Text); ok {
+				add(&e.pics, file)
+			}
 		case "ending":
 			add(&e.ends, ev.name)
 		case "checkpoint", "day":
@@ -448,6 +481,7 @@ type chatState struct {
 	Path   []chatStep          `json:"path,omitempty"`
 	Script json.RawMessage     `json:"s"`
 	Open   []string            `json:"open,omitempty"`  // the choices on offer
+	You    bool                `json:"you,omitempty"`   // Open is a line of the reader's own, not the script's choices
 	Ask    string              `json:"ask,omitempty"`   // the variable of the question on offer
 	Mark   string              `json:"mark,omitempty"`  // the checkpoint the next Step enters
 	Chat   string              `json:"chat,omitempty"`  // the chat its lines are in
@@ -547,8 +581,10 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 			step.Of = len(st.Open)
 		}
 		st.Path = append(st.Path, step)
-		if err := st.script.Choose(i); err != nil {
-			return Turn{}, nil, err
+		if !st.You {
+			if err := st.script.Choose(i); err != nil {
+				return Turn{}, nil, err
+			}
 		}
 	case st.Ask != "":
 		a, _ := vars[st.Ask].(string)
@@ -591,7 +627,7 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 		st.Day = st.Dawn
 		t.Lines = append(t.Lines, "["+st.Day+"]")
 	}
-	st.Open, st.Ask, st.Mark, st.Dawn = nil, "", "", ""
+	st.Open, st.You, st.Ask, st.Mark, st.Dawn = nil, false, "", "", ""
 	sites, err := e.read(st, &t)
 	if err != nil {
 		return Turn{}, nil, err
@@ -648,6 +684,21 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 		t.Lines = append(t.Lines, text)
 		return len(t.Lines) - 1
 	}
+	offer := func(cs []Link) {
+		for _, c := range cs {
+			st.Open = append(st.Open, shown(c.Text))
+		}
+		labels := pickLabels(st.Open)
+		for i, c := range cs {
+			said := Link{Text: labels[i], Reply: shown(c.Reply)}.Said()
+			labels[i] = bare(labels[i])
+			if file, _, ok := pickOf(st.Open[i]); ok { // shown before the choices, under what its button says
+				t.Pictures = put(t.Pictures, add(labels[i]), file)
+			}
+			t.Choices = append(t.Choices, Link{Text: labels[i], Target: EngineChoice(i), Choice: true,
+				Reply: said})
+		}
+	}
 	for range chatBudget {
 		line, ok, err := st.script.Next()
 		if err != nil {
@@ -659,19 +710,7 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 				t.End, t.Place = true, chatEnd
 				return nil, nil
 			}
-			for _, c := range cs {
-				st.Open = append(st.Open, shown(c.Text))
-			}
-			labels := pickLabels(st.Open)
-			for i, c := range cs {
-				said := Link{Text: labels[i], Reply: shown(c.Reply)}.Said()
-				labels[i] = bare(labels[i])
-				if file, _, ok := pickOf(st.Open[i]); ok { // shown before the choices, under what its button says
-					t.Pictures = put(t.Pictures, add(labels[i]), file)
-				}
-				t.Choices = append(t.Choices, Link{Text: labels[i], Target: EngineChoice(i), Choice: true,
-					Reply: said})
-			}
+			offer(cs)
 			return st.script.Offered(), nil
 		}
 		line = shown(line)
@@ -681,6 +720,12 @@ func (e *ChatEngine) read(st *chatState, t *Turn) (sites []string, err error) {
 		case "say", "picture", "voice", "video", "location":
 			if ev.kind != "say" || ev.text != "" { // (a name alone says nothing)
 				e.message(st, t, ev, add)
+			}
+		case "you":
+			if c := withReply(ev.text, ""); c.Text != "" {
+				offer([]Link{c})
+				st.You = true
+				return nil, nil
 			}
 		case "chat", "group":
 			st.enterChat(ev)

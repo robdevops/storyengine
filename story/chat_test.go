@@ -840,9 +840,63 @@ func TestChatOneReply(t *testing.T) {
 		t.Errorf("%d places with a choice", n)
 	}
 	if got := Check(st); !slices.ContainsFunc(got, func(l string) bool {
-		return strings.Contains(l, "\"Me\" is no one who can speak (1 time)") && strings.Contains(l, "[[Found it.|Torch]]")
+		return strings.Contains(l, "\"Me\" is no one who can speak (1 time)") && strings.Contains(l, "You: Found it.")
 	}) {
 		t.Errorf("check %q", got)
+	}
+}
+
+// A line of the reader's own, "You: …", is one button, tapped to go on to
+// the next line: each its own, after which the passage's links are the
+// choices they were. It carries over to another build of the story.
+func TestChatYouLines(t *testing.T) {
+	src := ":: Start\n[chat Alice]\nAlice: Awake?\nYou: Yes^Yes, I'm *up*.\nYou: [picture me.png: My tent]\nYou: [voice hum.mp3]\nYou:\nAlice: Good.\nYou: [location North gate]\n[[Look|Two]]\n[[Sleep|Two]]\n\n:: Two\nyou: Hm.\nYou: Bye\n[ending Done]\n"
+	st := chatOf(t, src)
+	turns := chatWalk(t, st, "", 0, 0, 0, 1, 0)
+	var got []string
+	for _, tn := range turns {
+		s := strings.Join(tn.Lines, " / ")
+		for i, c := range tn.Choices {
+			s += " <" + c.Text + "=" + c.Said() + ">"
+			if f := tn.Pictures[len(tn.Lines)-1]; i == 0 && f != "" {
+				s += f
+			}
+		}
+		got = append(got, strings.TrimSpace(s))
+	}
+	want := []string{"**Alice:** Awake? <Yes=Yes, I'm *up*.>", "📷 My tent <📷 My tent=📷 My tent>me.png", "**Alice:** Good. <📍 North gate=📍 North gate>",
+		"<Look=Look> <Sleep=Sleep>", "**Alice:** you: Hm. <Bye=Bye>", ""}
+	if !slices.Equal(got, want) || !turns[5].End {
+		t.Errorf("turns %q", got)
+	}
+	if pics, _ := st.Engine.Assets(); !slices.Equal(pics, []string{"me.png"}) {
+		t.Errorf("pictures %q", pics)
+	}
+	next := chatOf(t, strings.Replace(src, "Alice: Good.", "Alice: Very good.", 1))
+	b, exact, _, err := next.Engine.Carry(turns[2].State)
+	if err != nil || !exact {
+		t.Fatalf("carried over: %v, %v", exact, err)
+	}
+	if tn, err := next.Engine.Step(b, EngineChoice(0), nil); err != nil || len(tn.Choices) != 2 {
+		t.Errorf("after it %+v, %v", tn, err)
+	}
+	out := strings.Join(Check(st), "\n")
+	for _, w := range []string{"You: [voice hum.mp3]: the reader can send words", "You:: the reader can send words", "\"you\" is no one who can speak"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("check lacks %q: %s", w, out)
+		}
+	}
+	// someone of that name speaks for themselves
+	named := chatOf(t, ":: Start\n[group Friends: You, Alice]\nYou: Hi.\n[ending Done]\n")
+	if tn := chatWalk(t, named, ""); len(tn) != 1 || !slices.Equal(tn[0].Lines, []string{"**You:** Hi."}) || !tn[0].End {
+		t.Errorf("someone called You: %+v", tn)
+	}
+	out = strings.Join(Check(chatOf(t, ":: Start\n[chat Alice]\nYou: [wait 5s]\nYou: [picture me.gif]\nYou: [pictrue me.png]\nYou: [shrugs]\nYou: [profile Alice: Keeps bees]\nYou: [Alice left]\n[ending Done]\n")), "\n")
+	if strings.Count(out, "the reader can send words") != 4 || strings.Count(out, "Did you mean [picture") != 1 || strings.Count(out, "\n") != 4 {
+		t.Errorf("check: %s", out)
+	}
+	if l := Check(chatOf(t, ":: Start\n[chat Alice]\n[set pic to \"me.png\"]\nYou: [picture $pic]\n[ending Done]\n")); len(l) != 0 {
+		t.Errorf("a picture in a variable: %q", l)
 	}
 }
 

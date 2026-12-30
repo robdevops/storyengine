@@ -74,6 +74,7 @@ Alice: Stay on the line.
 | Line | What it does |
 |---|---|
 | `Alice: Are you awake?` | A message. A name is a speaker's only if a `chat`, `group` or `joined` line anywhere in the story has it; before any other, the line is text. The space after the colon can be left out, and a line with nothing after it, as where its variable is empty, is not posted |
+| `You: I'm awake.` | A message of the reader's own: one button with these words. Once it is tapped, the story goes on with the next line. `You: Yes^Yes, I'm awake.` shows the words before the `^` and posts those after it. It can also be a picture, `You: [picture me.png]`, or a location, but not a voice message or a video. If a `chat`, `group` or `joined` line names someone called You, the line is a message from them |
 | `[picture gate.png]`, `[picture gate.png: Look!]` | A picture, and its caption. From whoever spoke last, or, after a name (`Bob: [picture gate.png]`), from them; so for the next three. |
 | `[voice steps.mp3]`, `[voice steps.mp3: I can hear steps]` | A voice message, and its words. The player shows them under it |
 | `[video fox.mp4]` | A video; it can have a caption, as a picture can |
@@ -116,17 +117,16 @@ Alice: Stay on the line.
 - **The words that start a line** (`picture`, `chat`, `ending`) are
   English in every language, in small letters. A status can be in any:
   `[signal lost 5m]`.
-- **Choices** are the format's own: Twee's links, ink's `*` and `+`.
-  The one picked is posted as the reader's message, and is the only way
-  they speak: no line is written for them. In Twee,
-  `[[Go home^Go home, it's late.|Home]]` shows the words before the `^`
-  and posts those after it. Square brackets in a typed answer become
-  round ones.
+- **Choices** are the format's own: Twee's links, ink's `*` and `+`. The
+  one picked is posted as the reader's message. In Twee, `[[Go home^Go
+  home, it's late.|Home]]` shows the words before the `^` and posts
+  those after it. Square brackets in a typed answer become round ones.
 - **One reply alone is a button too.** `[[I'm right here|Gate]]`, the
-  passage's only link, waits for the reader to tap it, as a lone
-  `* [I'm right here] -> gate` does in ink. A link with no words of its
-  own, `[[Gate]]`, goes straight on when it is the only one, as
-  `-> gate` does.
+  passage's only link, waits for the reader to tap it, as a lone `* [I'm
+  right here] -> gate` does in ink. A link with no words of its own,
+  `[[Gate]]`, goes straight on when it is the only one, as `-> gate`
+  does. To stay in the same passage and carry on below, write
+  `You: I'm right here`.
 - **A choice can be a picture:** `[[picture gate.png|Gate]]` in Twee, `*
   [picture gate.png] -> gate` in ink, or `picture gate.png: Our gate` with a
   caption.

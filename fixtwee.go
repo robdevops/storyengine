@@ -168,7 +168,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 		shownIn = func(b []byte) map[string]bool { return story.ShownVars([]byte(story.ChatMacros(string(b)))) }
 		read = func(l string) string { return story.ChatLogic(l, known) }
 	}
-	shown := shownIn(target.src)
+	shown, named := shownIn(target.src), chat && story.NamesYou(target.src)
 	enStrs, strs := f.readStrs(f.es), f.readStrs(f.ts)
 	var edits []fixEdit
 	seen := map[string]bool{}
@@ -214,7 +214,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 			was, _ := target.line(id.key, id.n)
 			was = read(was)
 			kept, _ := story.ChatCode(was)
-			if now, _ := story.ChatCode(read(text)); !sameLineCode(was, read(text), shown, chat) || chat && now != kept {
+			if now, _ := story.ChatCode(read(text)); !sameLineCode(was, read(text), shown, chat) || chat && (now != kept || !named && story.ChatYou(was) != story.ChatYou(text)) {
 				f.counts.code++
 				continue
 			}

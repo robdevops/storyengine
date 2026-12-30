@@ -78,6 +78,7 @@ Alice: Bleib dran.
 | Zeile | Was sie tut |
 |---|---|
 | `Alice: Bist du wach?` | Eine normale Nachricht. Ein Name gilt nur dann als sprechende Figur, wenn er irgendwo in der Geschichte in einer Zeile mit `chat`, `group` oder `joined` steht; vor jedem anderen ist die Zeile Text. Das Leerzeichen nach dem Doppelpunkt ist freiwillig, und eine Zeile, nach der nichts kommt, etwa weil ihre Variable leer ist, wird weggelassen |
+| `You: Bin wach.` | Eine eigene Nachricht der lesenden Person: ein einzelner Knopf mit diesen Worten. Nach dem Antippen geht die Geschichte mit der nächsten Zeile weiter. `You: Ja^Ja, bin wach.` zeigt den Text vor dem `^` und verschickt den dahinter. Auch ein Bild geht, `You: [picture me.png]`, oder ein Ort, aber keine Sprachnachricht und kein Video. Nennt eine Zeile mit `chat`, `group` oder `joined` eine Figur namens You, ist es deren Nachricht |
 | `[picture gate.png]`, `[picture gate.png: Schau!]` | Ein Bild und seine Bildunterschrift. Es kommt von der Figur, die zuletzt geschrieben hat, oder, nach einem Namen (`Bob: [picture gate.png]`), von dieser; genauso bei den nächsten drei. |
 | `[voice steps.mp3]`, `[voice steps.mp3: Ich höre Schritte]` | Eine Sprachnachricht und ihr Text. Der Player zeigt ihn darunter |
 | `[video fox.mp4]` | Ein Video; es kann eine Bildunterschrift haben wie ein Bild |
@@ -121,15 +122,15 @@ Alice: Bleib dran.
   Höchstens drei laufen zugleich.
 - **Die Wörter am Anfang einer Zeile** (`picture`, `chat`, `ending`) sind in jeder Sprache
   englisch und kleingeschrieben. Ein Status geht in jeder Sprache: `[kein Netz 5m]`.
-- **Antworten** schreibst du wie im jeweiligen Format: als Links in Twee, mit `*` und `+`
-  in ink. Die gewählte erscheint als eigene Nachricht, und nur so spricht, wer liest: Dafür
-  schreibst du keine Zeile. In Twee zeigt `[[Geh heim^Geh heim, es ist spät.|Zuhause]]` den
-  Text vor dem `^` und verschickt den dahinter. Eckige Klammern in einer eingetippten
-  Antwort werden zu runden.
-- **Auch eine einzelne Antwort ist ein Knopf.** `[[Bin am Tor|Tor]]` als einziger Link des
-  Abschnitts wartet, bis man ihn antippt, genau wie ein einzelnes `* [Bin am Tor] -> gate`
-  in ink. Ein Link ohne eigenen Text, `[[Tor]]`, geht direkt weiter, wenn er der einzige
-  ist, wie `-> gate`.
+- **Antworten** schreibst du wie im jeweiligen Format: als Links in Twee, mit `*` und
+  `+` in ink. Die gewählte erscheint als eigene Nachricht. In Twee zeigt `[[Geh heim^Geh
+  heim, es ist spät.|Zuhause]]` den Text vor dem `^` und verschickt den dahinter. Eckige
+  Klammern in einer eingetippten Antwort werden zu runden.
+- **Auch eine einzelne Antwort ist ein Knopf.** `[[Bin am Tor|Tor]]` als einziger Link
+  des Abschnitts wartet, bis man ihn antippt, genau wie ein einzelnes `* [Bin am Tor] ->
+  gate` in ink. Ein Link ohne eigenen Text, `[[Tor]]`, geht direkt weiter, wenn er der
+  einzige ist, wie `-> gate`. Soll es im selben Abschnitt mit der nächsten Zeile
+  weitergehen, schreib `You: Bin am Tor`.
 - **Eine Antwort kann ein Bild sein:** `[[picture gate.png|Tor]]` in Twee, `*
   [picture gate.png] -> gate` in ink, oder `picture gate.png: Unser Tor` mit
   Bildunterschrift.

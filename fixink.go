@@ -381,7 +381,21 @@ func (f *fixSet) applyInk(fixes []fix) {
 			en = nil // an English file that can't be read has no ids
 		}
 	}
-	code := inkCode(story.ChatCode)
+	named := false // whether someone in the story is called You
+	for _, k := range target {
+		for n := range k.texts {
+			if s, ok := k.text(n); ok && story.NamesYou([]byte(s)) {
+				named = true
+			}
+		}
+	}
+	code := inkCode(func(line string) (string, bool) {
+		c, words := story.ChatCode(line)
+		if !named && story.ChatYou(line) {
+			c = "You " + c
+		}
+		return c, words
+	})
 	if !f.own() {
 		code = inkDirectives(en).Code
 	}

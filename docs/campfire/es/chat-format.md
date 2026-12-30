@@ -75,6 +75,7 @@ Alice: No cuelgues.
 | Línea | Qué hace |
 |---|---|
 | `Alice: ¿Duermes?` | Un mensaje. Un nombre es de alguien que habla solo si está en una línea `chat`, `group` o `joined` de la historia, esté donde esté; con cualquier otro, la línea es texto. El espacio después de los dos puntos se puede omitir, y una línea sin nada después, como cuando su variable está vacía, no se envía |
+| `You: Tengo la linterna.` | Un mensaje propio del lector: un solo botón con esas palabras. Cuando lo toca, la historia sigue con la próxima línea. `You: Sí^Sí, la llevo aquí.` muestra lo que está antes del `^` y envía lo que está después. También sirve una imagen, `You: [picture me.png]`, o una ubicación, pero no un mensaje de voz ni un video. Si una línea `chat`, `group` o `joined` nombra a alguien llamado You, el mensaje es suyo |
 | `[picture gate.png]`, `[picture gate.png: ¡Mira!]` | Una imagen y su texto. La envía quien habló por última vez o, después de un nombre (`Bob: [picture gate.png]`), esa persona; igual en las tres siguientes. |
 | `[voice steps.mp3]`, `[voice steps.mp3: Oigo pasos]` | Un mensaje de voz y sus palabras. El reproductor las muestra debajo |
 | `[video fox.mp4]` | Un video; puede llevar texto, como una imagen |
@@ -118,15 +119,15 @@ Alice: No cuelgues.
 - **Las palabras que empiezan una línea** (`picture`, `chat`, `ending`) van en inglés en
   todos los idiomas, en minúsculas. Un estado puede estar en cualquiera: `[se perdió la
   señal 5m]`.
-- **Las opciones** son las del formato: los enlaces de Twee, los `*` y `+` de ink. La que se
-  elige aparece como mensaje del lector, y solo así habla: no se escriben líneas para él. En
-  Twee, `[[Ir a casa^Ya es tarde, mejor me voy.|Casa]]` muestra lo que está antes del `^` y
-  envía lo que está después. Los corchetes de una respuesta escrita se convierten en
-  paréntesis.
-- **Una sola respuesta también es un botón.** `[[Sigo aquí|Portón]]`, el único enlace del
-  pasaje, espera a que el lector lo toque, igual que un solo `* [Sigo aquí] -> gate` en ink.
-  Un enlace sin texto propio, `[[Portón]]`, continúa directamente cuando es el único, como
-  `-> gate`.
+- **Las opciones** son las del formato: los enlaces de Twee, los `*` y `+` de ink. La
+  que se elige aparece como mensaje del lector. En Twee, `[[Ir a casa^Ya es tarde, mejor
+  me voy.|Casa]]` muestra lo que está antes del `^` y envía lo que está después. Los
+  corchetes de una respuesta escrita se convierten en paréntesis.
+- **Una sola respuesta también es un botón.** `[[Sigo aquí|Portón]]`, el único enlace
+  del pasaje, espera a que el lector lo toque, igual que un solo `* [Sigo aquí] -> gate`
+  en ink. Un enlace sin texto propio, `[[Portón]]`, continúa directamente cuando es el
+  único, como `-> gate`. Para seguir en el mismo pasaje, con la próxima línea, escribe
+  `You: Sigo aquí`.
 - **Una opción puede ser una imagen:** `[[picture gate.png|Portón]]` en Twee, `* [picture
   gate.png] -> gate` en ink, o `picture gate.png: Nuestro portón` con texto.
 - **Una historia que se acaba sin línea `[ending]`** tiene ahí un final propio solo si no
