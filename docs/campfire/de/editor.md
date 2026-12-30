@@ -32,21 +32,27 @@ vergrößert sie, mit der Umschalttaste verkleinert er sie.
 
 | Tasten | Auf dem Mac | Was sie tun |
 |---|---|---|
+| **Menü** | | |
+| Strg+F | ⌘F | Öffnet das Menü |
+| Strg+L | ⌘L | Öffnet *Meine Geschichten* |
 | Strg+C | ⌘C | Öffnet die Figuren |
 | Strg+V | ⌘V | Öffnet die Variablen |
 | Strg+M | ⌃M | Öffnet die Bilder, Töne und Videos |
-| Strg+F | ⌘F | Öffnet das Menü |
+| Strg+P oder Umschalt+P | ⌘P oder ⇧P | Blendet die Vorschau ein oder aus |
+| Strg+E | ⌘E | Exportiert die Webseite |
+| T | T | Exportiert Twee |
+| **Karte** | | |
 | N | N | Legt einen neuen Abschnitt an |
 | Strg+←, Strg+→ | ⌘←, ⌘→ | Zum vorigen oder nächsten gemeinsamen Punkt |
-| Ctrl+S | ⌘S | Spielt ab dem Abschnitt |
-| Ctrl+J | ⌘J | Verbindet den Abschnitt mit einem weiteren |
-| Ctrl+E | ⌘E | Wechselt im offenen Abschnitt zwischen Name und Text; Enter im Namen führt in den Text |
-| Tab, Umschalt+Tab | Tab, ⇧Tab | Zum nächsten oder vorigen offenen Abschnitt |
 | Strg+Z | ⌘Z | Rückgängig |
 | Strg+Y oder Strg+Umschalt+Z | ⇧⌘Z | Wiederholen |
-| Strg+P oder Umschalt+P | ⌘P oder ⇧P | Blendet die Vorschau ein oder aus |
-| Ctrl++, Ctrl+- | ⌘+, ⌘- | Vergrößern oder verkleinern |
-| Ctrl+0 | ⌘0 | Ganze Geschichte zeigen |
+| Strg++, Strg+- | ⌘+, ⌘- | Vergrößern oder verkleinern |
+| Strg+0 | ⌘0 | Ganze Geschichte zeigen |
+| **Abschnitt** | | |
+| Strg+S | ⌘S | Spielt ab dem Abschnitt |
+| Strg+J | ⌘J | Verbindet den Abschnitt mit einem weiteren |
+| Strg+E | ⌘E | Im offenen Abschnitt: wechselt zwischen Name und Text; Enter im Namen führt in den Text |
+| Tab, Umschalt+Tab | Tab, ⇧Tab | Zum nächsten oder vorigen offenen Abschnitt |
 
 Jeder neue Abschnitt bekommt die nächste Farbe der Palette. Mit *Farbe* gibst du ihm eine
 andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
