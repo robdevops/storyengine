@@ -66,7 +66,7 @@ func TestWritePage(t *testing.T) {
   const press = (at, kind = "touch") => { const e = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: kind }); at.dispatchEvent(e); return e.defaultPrevented; }, click = (at) => at.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   shutAll(); tap = {}; for (let i = 0; i < 2; i++) { touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); } const w = win(named("Open").id), bin = w.el.querySelector(".wdel"), plus = w.el.querySelector(".ins button"); click(bin); got.push($("sure").open); press(bin); click(bin); got.push($("sure").open); $("sure").close(); w.text.focus(); got.push(press(plus), press(plus, "mouse"));
   // the bar adds after the line the cursor is in, also when the last line is a name left alone; a toast over the bar lets a tap through
-  const was = w.text.value; w.text.value = "Alice: One.\nAlice: Two.\nBob: "; w.text.setSelectionRange(3, 3); click(plus); got.push(w.text.value); w.text.value = was; w.text.dispatchEvent(new Event("input")); got.push(getComputedStyle($("toast")).pointerEvents); away(w.id);
+  const was = w.text.value; w.text.value = "Alice: One.\nAlice: Two.\nBob: "; w.text.setSelectionRange(3, 3); const q = (c) => w.el.querySelector(c); click(q(".wflag")); got.push(q(".pflag").offsetWidth > 0); click(q(".wcheck")); click(q('.ins [aria-label="Wait"]')); click(q('[data-m="1"]')); got.push(q(".pflag").hidden, w.text.value); click(q('.ins [aria-label="Variables"]')); const rows = [...w.el.querySelectorAll(".pmedia button")]; got.push(rows.map((x) => x.textContent).join()); click(rows[1]); got.push(q(".pmedia").hidden && !q(".pform").hidden); click(q(".wpal")); got.push(q(".sw").offsetWidth > 0, q(".ppal .note").offsetWidth); w.text.value = "[ending The gate: Shut.]"; w.text.dispatchEvent(new Event("input")); got.push(q(".sw").offsetWidth, q(".ppal .note").offsetWidth > 0, q(".ppal .wrap").offsetWidth > 0); w.text.value = was; w.text.dispatchEvent(new Event("input")); got.push(getComputedStyle($("toast")).pointerEvents); away(w.id);
   // a finger that moves the map while a passage is picked to join to picks none; a tap does, and its click is for nothing
   const lines = () => links(by(p.id).text).length, had2 = lines(); openIt(p.id); join(p); aim(true); touch("down", 7, 300, 300, card("Shut")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(lines() - had2, !!joining); touch("down", 7, 300, 300, card("Shut")); got.push(lines() - had2); touch("up", 7, 300, 300); click(win(p.id).el.querySelector(".wdel")); got.push(lines() - had2, !!joining, $("sure").open); away(p.id);
   // on a touch screen a new height leaves the view alone, and a new width fits the story
@@ -84,7 +84,7 @@ func TestWritePage(t *testing.T) {
 		true, "gate-x", "drama", false, 1.0, true, false, "The gate",
 		40.0, 0.0, 1.0, 40.0, 0.0, 1.0, 40.0, 40.0, 2.0, 0.0, 1.0, 2.0, 50.0, 2.0,
 		0.0, false, true, "trueink1", 0.0,
-		false, true, true, false, "Alice: One.\nAlice: \nAlice: Two.", "none", 0.0, true, 0.0, 1.0, false, false, -300.0, false}; !reflect.DeepEqual(got.Got, want) {
+		false, true, true, false, true, true, "Alice: One.\n[checkpoint The gate]\n[Alice is asleep 8h]\nAlice: Two.", "If,Set variable", true, true, 0.0, 0.0, true, true, "none", 0.0, true, 0.0, 1.0, false, false, -300.0, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Fatalf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 	dir := t.TempDir()
@@ -597,7 +597,7 @@ func TestWriteChats(t *testing.T) {
 	const script = `
   const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 20)); } };
   await until(() => run.at); await load(...blank(), true); const got = [], q = (s) => document.querySelector(".edit " + s), menu = () => q('[aria-label="Switch chat"]').click();
-  openIt(start); got.push([...document.querySelectorAll(".ins button")].slice(0, 2).map((b) => b.ariaLabel).join()); const t = win(start).text; t.setSelectionRange(t.value.length, t.value.length);
+  openIt(start); got.push([...document.querySelectorAll(".ins button")].map((b) => b.ariaLabel).join()); const t = win(start).text; t.setSelectionRange(t.value.length, t.value.length);
   const fresh = (group, name, more) => { menu(); q('[data-chat="new"]').click(); if (group) q('[data-kind="1"]').click(); q('.newchat [name="name"]').value = name; if (more) q('.newchat [name="more"]').value = more; q(".newchat").requestSubmit(); };
   fresh(false, "Zoe"); fresh(true, "Friends"); got.push($("toast").textContent, q(".pchat").hidden); q('[data-in="0"]').click(); q('.newchat [name="more"]').value = "Bob, alice, Carol"; q(".newchat").requestSubmit();
   fresh(false, "friends"); got.push($("toast").textContent); q(".pchat").hidden = true; menu(); got.push([...q(".pchat").querySelectorAll("[data-chat] span")].map((e) => e.textContent).join()); q('[data-chat="1"]').click(); got.push(t.value);
@@ -611,7 +611,7 @@ func TestWriteChats(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "write", script, &got)
-	if want := []any{"Message,Switch chat", "Who is in the group?", false, "Friends is a group already. Pick another name.", "Alice,Friends,Zoe",
+	if want := []any{"Switch chat,Choice,Media,Wait,Variables", "Who is in the group?", false, "Friends is a group already. Pick another name.", "Alice,Friends,Zoe",
 		"[chat Alice]\nAlice: Hello.\n[chat Zoe]\n[group Friends: Alice, Bob, Carol]\n[group Friends]", "Alice,Zoe,Bob,Carol", 4.0, true, true, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}

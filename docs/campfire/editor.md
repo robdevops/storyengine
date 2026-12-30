@@ -50,8 +50,8 @@ click on the empty map zooms in, and with Shift it zooms out.
 | Ctrl+E | ⌘E | In an open passage: switch between its name and its text; Enter in the name leads to the text |
 | Tab, Shift+Tab | Tab, ⇧Tab | Go to the next or the previous open passage |
 
-Each new passage takes the next colour of the palette. *Colour* gives it another.
-Endings are always black, and black is only for them.
+Each new passage takes the next colour of the palette. *Size and colour* gives it
+another. Endings are always black, and black is only for them.
 
 ## Save a story, and take it elsewhere
 

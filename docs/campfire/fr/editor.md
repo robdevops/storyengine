@@ -54,8 +54,8 @@ zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 | Ctrl+E | ⌘E | Dans un passage ouvert : bascule entre son nom et son texte ; Entrée dans le nom mène au texte |
 | Tab, Maj+Tab | Tab, ⇧Tab | Va au passage ouvert suivant ou précédent |
 
-Chaque nouveau passage prend la couleur suivante de la palette. *Couleur* lui en donne
-une autre. Les fins sont toujours noires, et le noir leur est réservé.
+Chaque nouveau passage prend la couleur suivante de la palette. *Taille et couleur* lui
+en donne une autre. Les fins sont toujours noires, et le noir leur est réservé.
 
 ## Enregistrer une histoire et l’emporter ailleurs
 

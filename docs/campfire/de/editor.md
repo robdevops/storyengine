@@ -54,8 +54,8 @@ vergrößert sie, mit der Umschalttaste verkleinert er sie.
 | Strg+E | ⌘E | Im offenen Abschnitt: wechselt zwischen Name und Text; Enter im Namen führt in den Text |
 | Tab, Umschalt+Tab | Tab, ⇧Tab | Zum nächsten oder vorigen offenen Abschnitt |
 
-Jeder neue Abschnitt bekommt die nächste Farbe der Palette. Mit *Farbe* gibst du ihm eine
-andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
+Jeder neue Abschnitt bekommt die nächste Farbe der Palette. Mit *Größe und Farbe* gibst
+du ihm eine andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
 
 ## Eine Geschichte speichern und mitnehmen
 

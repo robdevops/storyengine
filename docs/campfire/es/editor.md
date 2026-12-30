@@ -52,8 +52,8 @@ mapa lo acerca, y con Shift lo aleja.
 | Ctrl+E | ⌘E | En un pasaje abierto: cambia entre su nombre y su texto; Enter en el nombre lleva al texto |
 | Tab, Shift+Tab | Tab, ⇧Tab | Va al siguiente pasaje abierto o al anterior |
 
-Cada pasaje nuevo toma el siguiente color de la paleta. *Color* le da otro. Los finales
-siempre son negros, y el negro es solo para ellos.
+Cada pasaje nuevo toma el siguiente color de la paleta. *Tamaño y color* le da otro. Los
+finales siempre son negros, y el negro es solo para ellos.
 
 ## Guardar una historia y llevarla a otro lugar
 
