@@ -13,7 +13,7 @@ mano las variables de la historia, saltar las esperas y mostrar en el mapa el pa
 está en marcha.
 
 En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes de
-voz, ubicaciones, sonidos, música y esperas, las variables que define (un marcador) o usa
+voz, ubicaciones, sonidos, música y esperas, las variables que define (un disquete) o usa
 (una bifurcación) y qué personajes hablan. Deja el puntero sobre uno para leer qué es. Un
 clic en un espacio vacío del mapa manda todos los pasajes abiertos a la barra de abajo.
 
@@ -31,11 +31,11 @@ mapa lo acerca, y con Shift lo aleja.
 | Atajo | En una Mac | Qué hace |
 |---|---|---|
 | **Menú** | | |
-| Ctrl+F | ⌘F | Abre el menú |
 | Ctrl+L | ⌘L | Abre *Mis historias* |
 | Ctrl+C | ⌘C | Abre los personajes |
 | Ctrl+V | ⌘V | Abre las variables |
 | Ctrl+M | ⌃M | Abre las imágenes, los sonidos y los videos |
+| Ctrl+F | ⌘F | Abre la búsqueda |
 | Ctrl+P o Shift+P | ⌘P o ⇧P | Muestra u oculta la vista previa |
 | Ctrl+E | ⌘E | Exporta la página web |
 | **Mapa** | | |

@@ -15,7 +15,7 @@ en cours.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques et attentes, avec les variables qu’il définit
-(un signet) ou utilise (une fourche) et qui y parle. Laissez le pointeur sur une icône
+(une disquette) ou utilise (une fourche) et qui y parle. Laissez le pointeur sur une icône
 pour lire ce que c’est. Un clic sur une zone vide de la carte range tous les passages
 ouverts dans la barre du bas.
 
@@ -33,11 +33,11 @@ zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 | Raccourci | Sur un Mac | Effet |
 |---|---|---|
 | **Menu** | | |
-| Ctrl+F | ⌘F | Ouvre le menu |
 | Ctrl+L | ⌘L | Ouvre *Mes histoires* |
 | Ctrl+C | ⌘C | Ouvre les personnages |
 | Ctrl+V | ⌘V | Ouvre les variables |
 | Ctrl+M | ⌃M | Ouvre les images, les sons et les vidéos |
+| Ctrl+F | ⌘F | Ouvre la recherche |
 | Ctrl+P ou Maj+P | ⌘P ou ⇧P | Affiche ou masque l’aperçu |
 | Ctrl+E | ⌘E | Exporte la page web |
 | **Carte** | | |

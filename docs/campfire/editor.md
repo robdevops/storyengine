@@ -12,7 +12,7 @@ All the pages are in the [index](README.md).
 story's variables by hand, skip its waits, and show on the map the passage that plays.
 
 On the map, the icons on a passage show what is in it: pictures, videos, voice
-memos, locations, sounds, music and waits, with the variables it sets (a bookmark)
+memos, locations, sounds, music and waits, with the variables it sets (a floppy disk)
 or uses (a fork) and who speaks. Rest the pointer on one to read what it is. A click on
 the empty map puts every open passage in the bar below it.
 
@@ -29,11 +29,11 @@ click on the empty map zooms in, and with Shift it zooms out.
 | Shortcut | On a Mac | What it does |
 |---|---|---|
 | **Menu** | | |
-| Ctrl+F | ⌘F | Opens the menu |
 | Ctrl+L | ⌘L | Opens *My stories* |
 | Ctrl+C | ⌘C | Opens the characters |
 | Ctrl+V | ⌘V | Opens the variables |
 | Ctrl+M | ⌃M | Opens the pictures, sounds and videos |
+| Ctrl+F | ⌘F | Opens the search |
 | Ctrl+P or Shift+P | ⌘P or ⇧P | Shows or hides the live preview |
 | Ctrl+E | ⌘E | Exports the web page |
 | **Map** | | |

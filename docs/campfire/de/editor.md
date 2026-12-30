@@ -15,7 +15,7 @@ Karte den Abschnitt zeigen, der gerade läuft.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik und Wartezeiten, dazu die Variablen, die er
-setzt (ein Lesezeichen) oder nutzt (eine Gabelung), und wer spricht. Halt den Mauszeiger
+setzt (eine Diskette) oder nutzt (eine Gabelung), und wer spricht. Halt den Mauszeiger
 auf eines, um zu lesen, was es ist. Ein Klick auf eine leere Stelle der Karte legt alle
 offenen Abschnitte in die Leiste darunter.
 
@@ -33,11 +33,11 @@ vergrößert sie, mit der Umschalttaste verkleinert er sie.
 | Tasten | Auf dem Mac | Was sie tun |
 |---|---|---|
 | **Menü** | | |
-| Strg+F | ⌘F | Öffnet das Menü |
 | Strg+L | ⌘L | Öffnet *Meine Geschichten* |
 | Strg+C | ⌘C | Öffnet die Figuren |
 | Strg+V | ⌘V | Öffnet die Variablen |
 | Strg+M | ⌃M | Öffnet die Bilder, Töne und Videos |
+| Strg+F | ⌘F | Öffnet die Suche |
 | Strg+P oder Umschalt+P | ⌘P oder ⇧P | Blendet die Vorschau ein oder aus |
 | Strg+E | ⌘E | Exportiert die Webseite |
 | **Karte** | | |

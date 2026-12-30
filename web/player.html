@@ -21030,6 +21030,7 @@ const CHATWORDS = (() => {
     long(ms) { const n = ms / 60000, h = n >= 90 ? Math.round(n / 6) / 10 : 0; return h ? unit(h, "hour") : n < 1 ? this.get("minute") : unit(Math.round(n), "minute"); },
     unit, time: (h, m) => new Intl.DateTimeFormat(tag, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).format(Date.UTC(2000, 0, 1, h, m)),
     get english() { return L === 0; },
+    get chinese() { return LANGS[L] === "zh"; },
   };
 })();
 const word = (k, o) => CHATWORDS.get(k, o);
@@ -22052,7 +22053,7 @@ const LOOKS = {
   instasham: { name: "InstaSham", bubbles: "round", pictures: "round", key: "50%", text: "ChatFig", title: "ChatFig",
     light: { background: "#ffffff", panel: "#ffffff", text: "#121014", muted: "#6d6870", line: "#dedbe0", button: "#f3f1f4", bubble: "#f0eef1", bubbleText: "#121014", mine: "#93307f", mineText: "#ffffff", accent: "#c03f28", accentText: "#ffffff", active: "#93307f", wait: "#f3f1f4", waitText: "#121014" },
     dark: { background: "#0a090b", panel: "#1a181c", text: "#f1eff2", muted: "#a49fa8", line: "#343037", button: "#262329", bubble: "#29262c", bubbleText: "#f1eff2", mine: "#93307f", mineText: "#ffffff", accent: "#c03f28", accentText: "#ffffff", active: "#ee94d6", wait: "#262329", waitText: "#f1eff2" } },
-  wegossip: { name: "WeGossip", bubbles: "soft", pictures: "square", key: "6px", text: "ChatInt", title: "ChatInt",
+  wegossip: { name: "WeGossip", zh: "伪信", bubbles: "soft", pictures: "square", key: "6px", text: "ChatInt", title: "ChatInt",
     light: { background: "#eceae6", panel: "#f7f7f6", text: "#161716", muted: "#646664", line: "#d6d7d5", button: "#ffffff", bubble: "#ffffff", bubbleText: "#161716", mine: "#bfe3d2", mineText: "#0d211a", accent: "#2a7566", accentText: "#ffffff", active: "#246658", wait: "#ffffff", waitText: "#161716" },
     dark: { background: "#121312", panel: "#1c1d1c", text: "#dfe1df", muted: "#959895", line: "#2f312f", button: "#2a2c2a", bubble: "#2a2c2a", bubbleText: "#dfe1df", mine: "#2d6e5d", mineText: "#f0faf6", accent: "#62bda4", accentText: "#04130a", active: "#6cc7ae", wait: "#2a2c2a", waitText: "#dfe1df" } },
   crapchat: { name: "Crapchat", bubbles: "soft", pictures: "round", key: "50%", text: "ChatFig", title: "ChatFig",
@@ -23061,7 +23062,7 @@ function csNoteRows() {
 function csNoteOpen(n) {
   csNote({ id: 0, k: n.kind, who: n.who, me: n.who === "Me", text: n.text, file: n.file, from: { passage: n.passage, vars: n.variables } });
 }
-const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : LOOKS[k].name);
+const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : (CHATWORDS.chinese && LOOKS[k].zh) || LOOKS[k].name);
 // The look chosen for a game: the reader's, unless the story locks its own, or else the one the story starts with.
 function csLook() {
   const p = !(CS.on && CS.skin.lock) && prefs.look && prefs.look[G.gameId]; return p && LOOKS[p] ? { id: p, own: null } : CS.on ? { id: CS.skin.id, own: CS.skin.own } : { id: LOOK_DEFAULT, own: null };

@@ -74,6 +74,15 @@ func TestWebLooks(t *testing.T) {
 	}
 }
 
+// A look can have a name of its own in Chinese.
+func TestWebLookNames(t *testing.T) {
+	var got []string
+	webChat(t, webCode(t, []string{"const LOOKS = ", "const LOOK_DEFAULT = "})+`const out = []; for (const l of ["en", "ja", "zh"]) { CHATWORDS.use(l); out.push(lookName("wegossip"), lookName("whazzup")); } console.log(JSON.stringify(out));`, &got)
+	if want := []string{"WeGossip", "Whazzup", "WeGossip", "Whazzup", "伪信", "Whazzup"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 // Each look has rules of its own for the parts of the screens, not only
 // colours, and a doodle beside its name; none is left of a look that is
 // gone. All send with the same paper plane, and none letters its choices.

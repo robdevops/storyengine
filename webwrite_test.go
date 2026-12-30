@@ -66,7 +66,7 @@ func TestWritePage(t *testing.T) {
   const press = (at, kind = "touch") => { const e = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: kind }); at.dispatchEvent(e); return e.defaultPrevented; }, click = (at) => at.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   shutAll(); tap = {}; for (let i = 0; i < 2; i++) { touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); } const w = win(named("Open").id), bin = w.el.querySelector(".wdel"), plus = w.el.querySelector(".ins button"); click(bin); got.push($("sure").open); press(bin); click(bin); got.push($("sure").open); $("sure").close(); w.text.focus(); got.push(press(plus), press(plus, "mouse"));
   // the bar adds after the line the cursor is in, also when the last line is a name left alone; a toast over the bar lets a tap through
-  const was = w.text.value; w.text.value = "Alice: One.\nAlice: Two.\nBob: "; w.text.setSelectionRange(3, 3); const q = (c) => w.el.querySelector(c); click(q('.ins [aria-label^="Start"]')); got.push(q(".pmedia").offsetWidth > 0); click(q('[data-m="2"]')); click(q('.ins [aria-label="Wait"]')); click(q('[data-m="1"]')); got.push(q(".pmedia").hidden, w.text.value); click(q('.ins [aria-label="Variables"]')); const rows = [...w.el.querySelectorAll(".pmedia button")]; got.push(rows.map((x) => x.textContent).join()); click(rows[1]); got.push(q(".pmedia").hidden && !q(".pform").hidden); click(q(".wpal")); got.push(q(".sw").offsetWidth > 0, q(".ppal .note").offsetWidth); w.text.value = "[ending The gate: Shut.]"; w.text.dispatchEvent(new Event("input")); got.push(q(".sw").offsetWidth, q(".ppal .note").offsetWidth > 0, q(".ppal .wrap").offsetWidth > 0); w.text.value = was; w.text.dispatchEvent(new Event("input")); got.push(getComputedStyle($("toast")).pointerEvents); away(w.id);
+  const was = w.text.value; w.text.value = "Alice: One.\nAlice: Two.\nBob: "; w.text.setSelectionRange(3, 3); const q = (c) => w.el.querySelector(c); click(q('.ins [aria-label^="Start"]')); got.push(q(".pmedia").offsetWidth > 0); click(q('[data-m="2"]')); click(q('.ins [aria-label="Wait"]')); click(q('[data-m="1"]')); got.push(q(".pmedia").hidden, w.text.value); const rule = (n) => { click(q(".ins [aria-label='" + n + "']")); return !q(".pform").hidden && q(".pform").textContent; }, one = rule("If"), other = rule("Set variable"); got.push(!!one && !!other && one !== other, rule("Set variable")); click(q(".wpal")); got.push(q(".sw").offsetWidth > 0, q(".ppal .note").offsetWidth); w.text.value = "[ending The gate: Shut.]"; w.text.dispatchEvent(new Event("input")); got.push(q(".sw").offsetWidth, q(".ppal .note").offsetWidth > 0, q(".ppal .wrap").offsetWidth > 0); w.text.value = was; w.text.dispatchEvent(new Event("input")); got.push(getComputedStyle($("toast")).pointerEvents); away(w.id);
   // a finger that moves the map while a passage is picked to join to picks none; a tap does, and its click is for nothing
   const lines = () => links(by(p.id).text).length, had2 = lines(); openIt(p.id); join(p); aim(true); touch("down", 7, 300, 300, card("Shut")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(lines() - had2, !!joining); touch("down", 7, 300, 300, card("Shut")); got.push(lines() - had2); touch("up", 7, 300, 300); click(win(p.id).el.querySelector(".wdel")); got.push(lines() - had2, !!joining, $("sure").open); away(p.id);
   // on a touch screen a new height leaves the view alone, and a new width fits the story
@@ -84,7 +84,7 @@ func TestWritePage(t *testing.T) {
 		true, "gate-x", "drama", false, 1.0, true, false, "The gate",
 		40.0, 0.0, 1.0, 40.0, 0.0, 1.0, 40.0, 40.0, 2.0, 0.0, 1.0, 2.0, 50.0, 2.0,
 		0.0, false, true, "trueink1", 0.0,
-		false, true, true, false, true, true, "Alice: One.\n[checkpoint The gate]\n[Alice is asleep 8h]\nAlice: Two.", "If,Set variable", true, true, 0.0, 0.0, true, true, "none", 0.0, true, 0.0, 1.0, false, false, -300.0, false}; !reflect.DeepEqual(got.Got, want) {
+		false, true, true, false, true, true, "Alice: One.\n[checkpoint The gate]\n[Alice is asleep 8h]\nAlice: Two.", true, false, true, 0.0, 0.0, true, true, "none", 0.0, true, 0.0, 1.0, false, false, -300.0, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Fatalf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 	dir := t.TempDir()
@@ -612,7 +612,7 @@ func TestWriteChats(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "write", script, &got)
-	if want := []any{"Switch chat,Choice,Media,Wait,Variables,Start, end and checkpoint", "Who is in the group?", false, "Friends is a group already. Pick another name.", "Alice,Friends,Zoe",
+	if want := []any{"Switch chat,Choice,Media,Wait,If,Set variable,Start, end and checkpoint", "Who is in the group?", false, "Friends is a group already. Pick another name.", "Alice,Friends,Zoe",
 		"[chat Alice]\nAlice: Hello.\n[chat Zoe]\n[group Friends: Alice, Bob, Carol]\n[group Friends]", "Alice,Zoe,Bob,Carol", 4.0, true, true, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
@@ -721,7 +721,7 @@ func TestWriteShortcuts(t *testing.T) {
   const out = [], rest = (ms) => new Promise((r) => setTimeout(r, ms)), press = (key, more = { ctrlKey: true }, on = document.body) => { const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }); on.dispatchEvent(e); return e.defaultPrevented; };
   const head = () => ($("side").hidden ? "shut" : $("side").querySelector("h2")?.textContent), off = () => shutAll();
   for (const k of ["c", "v", "m"]) { out.push(press(k), head()); off(); }
-  out.push(press("f"), !$("menu").hidden && $("menu").contains(document.activeElement)); const first = document.activeElement; press("ArrowDown", {}, first); out.push(document.activeElement === $("menu").querySelectorAll("button")[1]); off();
+  out.push(press("f"), head(), document.activeElement === $("look")); off(); $("bStory").click(); const first = $("menu").querySelector("button"); first.focus(); press("ArrowDown", {}, first); out.push(document.activeElement === $("menu").querySelectorAll("button")[1]); off();
   // another alphabet's letter counts by its key
   out.push(press("\u0441", { ctrlKey: true, code: "KeyC" }), head()); off();
   const n = P.length; press("n", {}); press("n"); out.push(P.length - n); press("z"); out.push(P.length - n); press("Z", { ctrlKey: true, shiftKey: true }); out.push(P.length - n); press("z"); press("z"); press("y"); out.push(P.length - n); press("z");
@@ -735,7 +735,7 @@ func TestWriteShortcuts(t *testing.T) {
   // who goes back into the passage at once keeps it, and the preview's shortcut leaves them in its text
   openIt(P[0].id); click(); openIt(P[0].id); await rest(500); const w = win(P[0].id).text; w.focus(); press("p", undefined, w); out.push("left " + wins.length, document.activeElement === w); press("p", undefined, w);
   // a selection left in it doesn't hold the shortcut back, and a panel closes the menu
-  w.select(); w.blur(); press("f"); out.push(press("c"), head(), $("menu").hidden); off();
+  w.select(); w.blur(); $("bStory").click(); out.push(press("c"), head(), $("menu").hidden); off();
   // Tab goes round the open passages, from the map to the first of them, and stays the browser's own on a button
   const [one, two] = P; wins.slice().forEach((w) => away(w.id)); document.activeElement?.blur(); out.push(press("Tab", {})); openIt(one.id); openIt(two.id); const text = () => row.findIndex((w) => w.text === document.activeElement), tabs = (more = {}) => { press("Tab", more, document.activeElement); return text() + (open === row[text()]?.id ? "ok" : "no"); };
   document.activeElement?.blur(); out.push(tabs(), tabs(), tabs(), tabs({ shiftKey: true }), tabs({ shiftKey: true }), press("Tab", {}, row[0].el.querySelector(".min"))); away(two.id); win(one.id).text.focus(); out.push(press("Tab", {}, document.activeElement));
@@ -751,7 +751,7 @@ func TestWriteShortcuts(t *testing.T) {
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,0 up and 1,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
+	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,0 up and 1,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }

@@ -21,7 +21,7 @@
 - **设置**：点聊天列表上方的齿轮打开，里面有*声音*、*音乐*（故事有音乐时才有）、*通知*、*消息提示音*、*等待时间*、*夜间模式*和*主题*。
 - **夜间模式**：一开始是*自动*：深浅由故事自己的 `mode` 决定，可以跟随故事时钟；没有的话就跟随设备。*开*和*关*让所有故事始终深色或浅色。锁定了主题又设置了 `mode` 的故事没有这一项。
 - **收到消息时没有声音**，通知也是静音的，直到读者打开*消息提示音*。故事自带 `message sound` 时，一开始就是开的；没有的话，用的是一声短促的提示音。
-- **主题**：有*默认*，十个我们自己的主题（*Bubblegum*、*Paper*、*Wildflower*、*Night garden*、*Neon*、*Terminal*、*Riot*、*Brick*、*Orbit* 和 *Walnut*），八个灵感来自大家熟悉的聊天软件（*uMessage*、*Whazzup*、*Bookface*、*InstaSham*、*WeGossip*、*Crapchat*、*Telegrim* 和 *Xitter*），各有自己的布局和背景涂鸦；如果故事的设置，或文件夹、`media` 里的 `skin.css` 定义了主题，还会有故事自带的（[主题](looks.md#a-skin)），故事一开始就用它。读者选的主题会保留。故事可以[锁定主题](looks.md#lock-the-skin)：那样设置里就没有*主题*。[样式表](looks.md#a-style-sheet)只影响聊天部分，也不会从别处加载任何东西；使用样式表时，齿轮会移到聊天外面的右上角。
+- **主题**：有*默认*，十个我们自己的主题（*Bubblegum*、*Paper*、*Wildflower*、*Night garden*、*Neon*、*Terminal*、*Riot*、*Brick*、*Orbit* 和 *Walnut*），八个灵感来自大家熟悉的聊天软件（*uMessage*、*Whazzup*、*Bookface*、*InstaSham*、*伪信*、*Crapchat*、*Telegrim* 和 *Xitter*），各有自己的布局和背景涂鸦；如果故事的设置，或文件夹、`media` 里的 `skin.css` 定义了主题，还会有故事自带的（[主题](looks.md#a-skin)），故事一开始就用它。读者选的主题会保留。故事可以[锁定主题](looks.md#lock-the-skin)：那样设置里就没有*主题*。[样式表](looks.md#a-style-sheet)只影响聊天部分，也不会从别处加载任何东西；使用样式表时，齿轮会移到聊天外面的右上角。
 - **故事文件改了**：如果正在读，会从新文件里仍保留的最后一处继续。
 - **不播放的内容**：`StoryExtras` 和 `StoryAfterEnd`，以及 ink 里[不支持的部分](chat-format.md#files)。
 
