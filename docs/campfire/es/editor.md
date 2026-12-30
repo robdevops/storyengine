@@ -12,9 +12,10 @@ Todas las páginas están en el [índice](README.md).
 mano las variables de la historia, saltar las esperas y mostrar en el mapa el pasaje que
 está en marcha.
 
-En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes de
-voz, ubicaciones, sonidos, música y esperas, las variables que define (`[$]`) o usa
-(una bifurcación) y qué personajes hablan. Deja el puntero sobre uno para leer qué es.
+En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes
+de voz, ubicaciones, sonidos, música, esperas y puntos de regreso, las variables que
+define (`[$]`) o usa (una bifurcación) y qué personajes hablan. Deja el puntero sobre
+uno para leer qué es.
 
 Los pasajes abiertos se pueden minimizar en una barra debajo del mapa. El botón de su
 extremo derecho, *Minimizar todo*, los manda todos ahí, junto con la vista previa en
@@ -161,5 +162,4 @@ espacio que queda arriba, así que los botones debajo del texto siguen a la vist
 tema](looks.md#a-theme-file) lleva a otra historia.
 
 *Información*, en el menú, tiene el título de la historia, su idioma y sus
-[ajustes](chat-format.md#settings): recordatorios, el estado ocupado y más. La música de toda
-la historia se elige en el panel de imágenes y sonidos.
+[ajustes](chat-format.md#settings): recordatorios, el estado ocupado y más.

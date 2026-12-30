@@ -14,9 +14,9 @@ Setz die Variablen der Geschichte von Hand, überspring das Warten und lass dir 
 Karte den Abschnitt zeigen, der gerade läuft.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
-Sprachnachrichten, Standorte, Töne, Musik und Wartezeiten, dazu die Variablen, die er
-setzt (`[$]`) oder nutzt (eine Gabelung), und wer spricht. Halt den Mauszeiger
-auf eines, um zu lesen, was es ist.
+Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, dazu die
+Variablen, die er setzt (`[$]`) oder nutzt (eine Gabelung), und wer spricht. Halt den
+Mauszeiger auf eines, um zu lesen, was es ist.
 
 Offene Abschnitte lassen sich in eine Leiste unter der Karte legen. Die Taste an ihrem
 rechten Ende, *Alle minimieren*, legt alle und die Live-Vorschau dorthin; ein zweiter
@@ -170,5 +170,4 @@ unter dem Text zu sehen bleiben.
 Design-Datei](looks.md#a-theme-file) bringt sie in eine andere Geschichte.
 
 *Infos* im Menü enthält Titel und Sprache der Geschichte und ihre
-[Einstellungen](chat-format.md#settings): Erinnerungen, „beschäftigt“ und mehr. Musik für die
-ganze Geschichte wählst du bei den Bildern und Tönen.
+[Einstellungen](chat-format.md#settings): Erinnerungen, „beschäftigt“ und mehr.

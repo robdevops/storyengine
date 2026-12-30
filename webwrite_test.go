@@ -311,10 +311,8 @@ func TestWritePageExport(t *testing.T) {
   { const files = ["face_happy.png", "song2.mp3", "gate.png", "tom&bob.png", "café.png", "lamp_es-419.png", "icon.png", "big_lamp.png", "spare.png", "spare.mp3"], left = (line) => [...shelf.idle(line, files, "")].map((n) => files.indexOf(n)).join("");
     got.push([left("[picture face_$mood.png]"), left("[music song$n.mp3]"), left("[picture <<if true>>gate<<else>>door<<endif>>.png]"), left("[picture $pic.png]"), left("<<set $p to $a + \"_lamp.png\">>"), left("[picture tom&amp;bob.png]\n[picture caf&#233;.png]\n[picture lamp.png]"), ["90s", "1.5h", "30m1h, 24h", "on", "2H", "30d1s", "30s"].map(reminds).join()].join(" ")); }
   $("toast").textContent = ""; exporting("zip"); await until(() => $("toast").textContent.includes("Warning")); got.push($("toast").textContent.slice($("toast").textContent.indexOf("Warning")));
-  // the music under the whole story is chosen among its MP3 files, and is used from then on
-  filesPanel(); got.push($("fMusic") === null); await keepFile("rain.mp3", new Blob(["x"])); filesPanel(); got.push(idle().has("rain.mp3")); { const e = $("fMusic"); e.value = "rain.mp3"; e.onchange({ target: e }); } got.push(setting("music"), $("fMusic").value, idle().has("rain.mp3"));
   // they are deleted together, after a question that names them
-  filesPanel(); $("fIdle").click(); got.push($("sure").open, $("sureSay").textContent, $("sureMore").textContent.split("\n")[0], media.size); $("sureYes").click(); await until(() => media.size < 7 && !$("fIdle")); got.push([...media.keys()].sort().join());
+  filesPanel(); $("fIdle").click(); got.push($("sure").open, $("sureSay").textContent, $("sureMore").textContent.split("\n")[0], media.size); $("sureYes").click(); await until(() => media.size < 6 && !$("fIdle")); got.push([...media.keys()].sort().join());
   $("bStory").click(); got.push([...$("menu").querySelectorAll("b")].map((b) => b.textContent).join(), $("menu").querySelector("[data-t=pub]") === null); // (a site with no library has nowhere to publish)
   return { got };
 `
@@ -325,7 +323,7 @@ func TestWritePageExport(t *testing.T) {
 	sitePage(t, out, "write", script, &got)
 	if want := []any{false, false, "A <b> & {{ID}}", true, true, "alice.png", "true,true,alice.png", "true,true,alice.png", "true,true,", "gate.apk isn't a story app: only an app made on this site's app page can be opened here.", "gate.html has no story in it: only a web page exported from the editor can be opened here.",
 		2.0, 2.0, 0.0, "Image,Wait,Uses seen", true, "false,false,false", true, false, true, "4 aLtruetrue aLbRtruetrue aLcLbRtruetrue aLcLdRbRtruetrue aLbR aMbRtrue bMaRtrue aMbRtrue bLaMtrue bLaMtrue narrow aLcLbR true", "gate.html is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", true, true, false, true, "Export", false, true, nil, true, true,
-		"b.png,c.png,e.woff2", "12345789 02345789 19 19 0123489 012789 true,true,true,true,false,false,false", "Warning: zip contains 1 KB of unused media", true, true, "rain.mp3", "rain.mp3", false, true, "Delete 3 unused files (1 KB)?", "b.png, c.png, e.woff2", 9.0, "a.png,a_de.png,d.woff2,f.png,rain.mp3,skin.css", "Library,Story,Export", true}; !reflect.DeepEqual(got.Got, want) {
+		"b.png,c.png,e.woff2", "12345789 02345789 19 19 0123489 012789 true,true,true,true,false,false,false", "Warning: zip contains 1 KB of unused media", true, "Delete 3 unused files (1 KB)?", "b.png, c.png, e.woff2", 8.0, "a.png,a_de.png,d.woff2,f.png,skin.css", "Library,Story,Export", true}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }

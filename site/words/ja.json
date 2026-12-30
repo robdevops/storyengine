@@ -525,8 +525,6 @@
  "Reminders of an open question": "未回答の質問のリマインダー",
  "How long after it each one comes: up to 10 times, with commas. Write “off” for none.": "質問からどれくらい後に出すか。カンマ区切りで10個まで。offなら出しません。",
  "Reminders are times like 1h, 24h, each of a minute or more.": "リマインダーは「1h, 24h」のような時間で、それぞれ1分以上にします。",
- "Music under the whole story": "物語全体で流れる音楽",
- "None": "なし",
  "“Alice is busy” at a wait": "待ち時間の「Aliceは取り込み中です」",
  "From 30 seconds": "30秒以上のとき",
  "At every wait": "毎回",

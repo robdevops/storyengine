@@ -525,8 +525,6 @@
  "Reminders of an open question": "未回答问题的提醒",
  "How long after it each one comes: up to 10 times, with commas. Write “off” for none.": "提问后多久提醒：最多 10 个时长，用英文逗号隔开。填 off 则不提醒。",
  "Reminders are times like 1h, 24h, each of a minute or more.": "提醒要写成 1h, 24h 这样的时长，每个至少一分钟。",
- "Music under the whole story": "贯穿整个故事的音乐",
- "None": "无",
  "“Alice is busy” at a wait": "等待时显示“Alice正在忙”",
  "From 30 seconds": "30 秒起",
  "At every wait": "每次等待",

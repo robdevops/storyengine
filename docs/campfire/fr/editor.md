@@ -14,9 +14,9 @@ la main les variables de l’histoire, passer ses attentes et voir sur la carte 
 en cours.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
-messages vocaux, positions, sons, musiques et attentes, avec les variables qu’il définit
-(`[$]`) ou utilise (une fourche) et qui y parle. Laissez le pointeur sur une icône
-pour lire ce que c’est.
+messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les
+variables qu’il définit (`[$]`) ou utilise (une fourche) et qui y parle. Laissez le
+pointeur sur une icône pour lire ce que c’est.
 
 Les passages ouverts peuvent être réduits dans une barre sous la carte. Le bouton à son
 extrémité droite, *Tout réduire*, les y range tous avec l’aperçu en direct ; un second
@@ -170,5 +170,4 @@ boutons sous le texte restent visibles.
 thème](looks.md#a-theme-file) permet de reprendre dans une autre histoire.
 
 *Infos*, dans le menu, contient le titre et la langue de l’histoire, ainsi que ses
-[réglages](chat-format.md#settings) : rappels, statut occupé, etc. La musique de toute l’histoire
-se choisit dans le panneau des images et sons.
+[réglages](chat-format.md#settings) : rappels, statut occupé, etc.

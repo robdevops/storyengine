@@ -11,9 +11,9 @@ All the pages are in the [index](README.md).
 *Debug*, a section below the phone that folds away, is for trying things out: set the
 story's variables by hand, skip its waits, and show on the map the passage that plays.
 
-On the map, the icons on a passage show what is in it: pictures, videos, voice
-memos, locations, sounds, music and waits, with the variables it sets (`[$]`)
-or uses (a fork) and who speaks. Rest the pointer on one to read what it is.
+On the map, the icons on a passage show what is in it: pictures, videos, voice memos,
+locations, sounds, music, waits and checkpoints, with the variables it sets (`[$]`) or
+uses (a fork) and who speaks. Rest the pointer on one to read what it is.
 
 Open passages can be minimised into a bar below the map. The button at its right end,
 *Minimise all*, puts every open passage and the live preview there; click it again to
@@ -156,5 +156,4 @@ buttons under the text stay in view.
 file](looks.md#a-theme-file) takes to another story.
 
 *Info*, in the menu, has the story's title and language, and its
-[settings](chat-format.md#settings): reminders, the busy line and more. Music under
-the whole story is chosen in the panel of pictures and sounds.
+[settings](chat-format.md#settings): reminders, the busy line and more.
