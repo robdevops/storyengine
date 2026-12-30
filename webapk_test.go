@@ -668,6 +668,20 @@ func TestPublishPage(t *testing.T) {
 		"me,mine,versions lamp,clear lamp,restore lamp 1781904600000,mine,versions well,restore well 1781913600000,mine", 0.0, true, true, "alice.test https://alice.test/x"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s the author's page gives %v, want %v", got.Error, got.Got, want)
 	}
+	// what the last visit showed is there before the library answers; another author never sees it, and logging out clears it
+	got.Got = nil
+	sitePage(t, out, "by", siteLogin+`
+  const got = [], wait = () => new Promise((r) => setTimeout(r, 40)), mk = (id) => ({ id, title: "The " + id, about: "", author: "Alice", langs: "en", genre: "drama", tags: "", status: "live", sha: "2", changed: 5 }), names = () => [...document.querySelectorAll("#list [data-story]")].map((l) => l.dataset.story).join("+") + (window.halt ? " early" : "");
+  let live = [mk("lamp")]; library.call = async (to, path, who, m) => { if (m.do === "mine" && window.halt) await window.halt; return { name: who.by, at: who.by.toLowerCase(), passkeys: 1, safe: true, stories: who.by === "Alice" ? live : [mk("well")], gone: [] }; };
+  await login("Alice"); await wait(); got.push(names()); const before = document.querySelector("#list li");
+  live = [mk("lamp"), mk("door")]; let go; window.halt = new Promise((r) => { go = r; }); $("list").replaceChildren(); show(); await wait(); got.push(names()); go(); await wait(); window.halt = null; got.push(names());
+  const same = () => { $("list").replaceChildren(); window.halt = new Promise((r) => { go = r; }); show(); }; same(); await wait(); const li = document.querySelector("#list li"); go(); await wait(); window.halt = null; got.push(li === document.querySelector("#list li"));
+  const kept = localStorage.getItem("campfires-page"); await account.out(); got.push(localStorage.getItem("campfires-page")); localStorage.setItem("campfires-page", kept);
+  who = ""; shown = null; window.halt = new Promise((r) => { go = r; }); await login("Bob"); await wait(); got.push(names()); go(); await wait(); window.halt = null; got.push(names()); return { got };
+`, &got)
+	if want := []any{"lamp", "lamp early", "lamp+door", true, nil, " early", "well"}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s the author's page, kept, gives %v, want %v", got.Error, got.Got, want)
+	}
 	// the owner's page: a story its author calls adult can still be marked, one the owner marked can't
 	got.Got = nil
 	sitePage(t, out, "admin", `

@@ -17,9 +17,10 @@ const account = (() => {
   const others = window.BroadcastChannel ? new BroadcastChannel("campfires-account") : null;
   const read = async () => { const x = await run("readonly", (s) => s.get("me")).catch(() => null); me = x ? passkey.author(x) : null; if (x) stored = true; };
   const ready = read().then(tell);
-  if (others) others.onmessage = () => read().then(tell);
+  const forget = () => { try { localStorage.removeItem("campfires-page"); } catch (e) { /* (nothing is kept there) */ } }; // (author.html: their list, as they last saw it)
+  if (others) others.onmessage = () => read().then(() => { if (!me) forget(); tell(); });
   async function keep(x) {
-    me = x; const { sign, ...kept } = x || {};
+    me = x; const { sign, ...kept } = x || {}; if (!x) forget();
     const done = await run("readwrite", (s) => (x ? s.put(kept, "me") : s.delete("me"))).then(() => true, () => false); if (x && done) stored = true;
     if (!x && !done && stored) dialog($t("Log out"), (d) => d.append(el("p", "bad", $t("This browser still keeps your account. Close its other tabs and log out once more, or clear this site's data in its settings.")))); if (others) others.postMessage(""); tell();
   }

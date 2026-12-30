@@ -771,3 +771,13 @@ test("tester links and their notes", async (t) => {
   await ask({ do: "delete" }); assert.equal(await send(two), 410); await worker.scheduled({ cron: "0 3 * * *" }); assert.deepEqual((await left()).join("and"), "1and1");
   await L.db.prepare("DELETE FROM versions").run(); await worker.scheduled({ cron: "0 3 * * *" }); assert.deepEqual(await left(), [0, 0]);
 });
+
+test("limits of an author's page, by address and by the network around it", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose()); await library.publish(AT, alice, story());
+  const mine = () => library.call(AT, "author", alice, { do: "mine" }), rows = async () => (await L.db.prepare("SELECT what, n FROM hits WHERE what LIKE 'look%' ORDER BY what, n").all()).results.map((r) => `${r.what} ${r.n}`);
+  L.from(0, "2001:db8:5:a::7"); const x = await mine(); assert.deepEqual([x.name, x.at, x.passkeys, x.safe, x.stories.length, x.gone.length], ["Alice", "alice", 1, true, 1, 0]); assert.deepEqual(await rows(), ["look 1", "look near 1"]);
+  assert.equal((await library.call(AT, "author", alice, { do: "me" })).name, "Alice"); assert.deepEqual(await rows(), ["look 2", "look near 2"]);
+  await assert.rejects(library.call(AT, "author", bob, { do: "mine", by: "f".repeat(64) }), says(/logged out|passkey/)); assert.deepEqual(await rows(), ["look 3", "look near 3"]); // (what is refused counts too)
+  await L.db.prepare("UPDATE hits SET n = 1000 WHERE what = 'look'").run(); await assert.rejects(mine(), says(/enough for one day/)); assert.deepEqual(await rows(), ["look 1000", "look near 3"]); // (one address alone doesn't use up its network's)
+  await L.db.prepare("UPDATE hits SET n = 3000 WHERE what = 'look near'").run(); L.from(0, "2001:db8:5:b::7"); await assert.rejects(mine(), says(/enough for one day/)); L.from(0, "2001:db8:6:b::7"); assert.equal((await mine()).stories.length, 1);
+});

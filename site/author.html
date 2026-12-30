@@ -74,10 +74,19 @@ const isMine = () => !!account.me && (!who || shown === account.me.at || who ===
 const nobody = () => { $("name").textContent = $t("Nobody has this name"); say("said", $t("This author isn't here, or not any more.")); };
 
 /* the author's own page: all their stories, with what they can do with them */
-async function mine() {
-  const me = account.me, x = await library.call(AT, "author", me, { do: "mine" }); if (me.by !== account.me?.by) return; await account.know(me, x); head(x); $("yours").hidden = false; $("more").hidden = true;
+async function mine(first) {
+  const me = account.me, old = first === true && !$("list").children.length ? lastPage(me) : ""; // (what the last visit showed is there at once, until the library has answered)
+  if (old) drawMine(JSON.parse(old));
+  const x = await library.call(AT, "author", me, { do: "mine" }), now = JSON.stringify(x); if (me.by !== account.me?.by) return; await account.know(me, x); if (me.by !== account.me?.by) return;
+  try { localStorage.setItem("campfires-page", JSON.stringify([me.by, now])); } catch (e) { /* (then the next visit waits for the library) */ }
+  if (now !== old) drawMine(x);
+  const gone = deleted(); if (gone) { sessionStorage.removeItem("campfires-gone"); say("said", $t("{title} is deleted.", { title: gone })); $("said").scrollIntoView({ block: "nearest" }); }
+}
+const deleted = () => { try { return sessionStorage.getItem("campfires-gone"); } catch (e) { return null; } }; // (what they have just deleted on its Edit page)
+function lastPage(me) { try { const [by, page] = JSON.parse(localStorage.getItem("campfires-page")), x = JSON.parse(page); return by === me.by && x.at === me.at && x.name === me.name && !deleted() ? page : ""; } catch (e) { return ""; } }
+function drawMine(x) {
+  head(x); $("yours").hidden = false; $("more").hidden = true;
   $("list").replaceChildren(...x.stories.map(own)); $("first").hidden = !!x.stories.length; say("said", x.stories.length ? "" : $t("You haven't published a story yet.")); goneRows(x.gone || []);
-  const gone = sessionStorage.getItem("campfires-gone"); if (gone) { sessionStorage.removeItem("campfires-gone"); say("said", $t("{title} is deleted.", { title: gone })); $("said").scrollIntoView({ block: "nearest" }); }
 }
 function own(s) {
   const li = card(s), both = el("div", "", "own"), link = `${HOME}stories/${s.id}`; li.dataset.story = s.id;
@@ -103,7 +112,7 @@ async function theirs(next = false) {
 const show = async (next) => {
   try {
     if (!who && !account.me) { if (!await account.need()) { $("name").textContent = $t("Your page"); say("said", $t("Log in to see your page.")); } return; } // (once they are in, this is asked for again, below)
-    if (!$("list").children.length) say("said", $t("Loading the stories …")); await (isMine() ? mine() : theirs(next === true));
+    if (!$("list").children.length) say("said", $t("Loading the stories …")); await (isMine() ? mine(true) : theirs(next === true));
   } catch (e) { say("said", e instanceof SyntaxError || e instanceof TypeError || !e.message ? $t("The stories can't be loaded right now. Wait a little and reload the page.") : e.message, [], true); }
 };
 $("more").addEventListener("click", () => show(true));

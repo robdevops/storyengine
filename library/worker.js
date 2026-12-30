@@ -134,15 +134,16 @@ async function who(req, env, parts, what = "day " + Math.floor(Date.now() / DAY)
   if (ip.includes(":")) { const [a, b] = ip.split("::"), l = a.split(":").filter(Boolean), r = (b || "").split(":").filter(Boolean); ip = (b === undefined ? l : [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill("0"), ...r]).slice(0, parts).join(":"); }
   return (await mac(env, what + " " + ip)).slice(0, 32);
 }
-async function count(env, from, what, most, by = 1) {
-  const r = await env.DB.prepare("INSERT INTO hits VALUES (?1, ?2, ?3, ?5) ON CONFLICT DO UPDATE SET n = n + ?5 WHERE n < ?4 RETURNING n").bind(Math.floor(Date.now() / DAY), from, what, most, by).first();
+const hit = (env, from, what, most, by = 1) => env.DB.prepare("INSERT INTO hits VALUES (?1, ?2, ?3, ?5) ON CONFLICT DO UPDATE SET n = n + ?5 WHERE n < ?4 RETURNING n").bind(Math.floor(Date.now() / DAY), from, what, most, by);
+const count = async (env, from, ...a) => counted(await hit(env, from, ...a).first(), from);
+function counted(r, from) {
   if (!r) refuse(429, from === "all" ? $n("The library has taken all it can today. It takes stories again tomorrow.") : $n("That is enough for one day. Go on tomorrow."));
 }
 async function countAddress(req, env, what, most, by = 1) {
   const near = await who(req, env, 3), at = await who(req, env, 4);
   await count(env, at, what, most, by); if (near !== at) await count(env, near, what + " near", 3 * most, by);
 }
-const keyRow = (env, key) => env.DB.prepare("SELECT COALESCE(k.blocked, 0) AS blocked, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.name, '') AS name, k.links, k.support FROM (SELECT ? AS key) a LEFT JOIN keys k ON k.key = a.key").bind(key).first();
+const keyAsk = (env, key) => env.DB.prepare("SELECT COALESCE(k.blocked, 0) AS blocked, COALESCE(k.trusted, 0) AS trusted, COALESCE(k.name, '') AS name, k.links, k.support FROM (SELECT ? AS key) a LEFT JOIN keys k ON k.key = a.key").bind(key), keyRow = (env, key) => keyAsk(env, key).first();
 const CALLED = "(SELECT NULLIF(name, '') FROM keys WHERE key = stories.key)"; // its name at that very moment: the author can change it on another device meanwhile
 const story = (env, id) => env.DB.prepare("SELECT id, key, status, listed, title, author, about, langs, genre, tags, sha, file, size, changed, signed, app, unlisted, support, cover IS NOT NULL AS pic FROM stories WHERE id = ?").bind(id).first();
 
@@ -362,7 +363,7 @@ async function free(req, env) {
   await countAddress(req, env, "name", LIMITS.name); if (await owned(env, named(x.name).mark)) refuse(409, OTHERS); return {};
 }
 // what the library has on an author: how they are shown, and whether they have a way back when a device is lost (ways)
-const me = async (env, key) => { const { name, links, support } = await keyRow(env, key); return { ...await ways(env, key), name, at: markOf(name), links, support }; };
+const meOf = ({ name, links, support }, w) => ({ ...waysOf(w), name, at: markOf(name), links, support }), me = async (env, key) => { const [a, w] = await env.DB.batch([keyAsk(env, key), waysAsk(env, key)]); return meOf(a.results[0], w.results[0]); };
 
 // The older versions of a story. The database puts one aside whenever a story changes or is deleted (schema.sql).
 const FILES_OF = "SELECT DISTINCT id, file, size FROM versions v WHERE NOT EXISTS (SELECT 1 FROM stories s WHERE s.id = v.id AND s.file = v.file)"; // (those no story has now)
@@ -441,14 +442,19 @@ async function erase(env, s, down = false) {
   if (down) await discard(env, await versionsOf(env, s.id)); else await sift(env, s.id);
 }
 
+const MINE = `SELECT id, title, author, about, langs, genre, tags, cover IS NOT NULL AS cover, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app, EXISTS (SELECT 1 FROM versions v WHERE v.id = stories.id AND ${OLDER}) AS older FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200`;
+const GONE_OF = "SELECT s.id, s.changed, v.title FROM stories s JOIN versions v ON v.id = s.id AND v.until = (SELECT MAX(until) FROM versions WHERE id = s.id) WHERE s.key = ? AND s.status = 'deleted' ORDER BY s.changed DESC LIMIT 200";
 async function author(req, env) {
   const { m, key, more } = await signed(req, env);
-  const what = ["me", "mine", "passkeys", "apps", "versions"].includes(m.do) ? "look" : ["testers", "done"].includes(m.do) ? "tests" : "author"; await countAddress(req, env, what, LIMITS[what]); // (what changes nothing is asked for at each visit of a page)
-  others(env, key);
-  if (m.do === "lock" && m.app !== true) return lock(env, m, key, await vouched(env, key, m));
-  await holds(env, key, m);
-  if (m.do === "mine") return { ...await me(env, key), stories: (await env.DB.prepare(`SELECT id, title, author, about, langs, genre, tags, cover IS NOT NULL AS cover, status, listed, unlisted, support, changed, sha, json_extract(app, '$.id') AS app, EXISTS (SELECT 1 FROM versions v WHERE v.id = stories.id AND ${OLDER}) AS older FROM stories WHERE key = ? AND status IN ('live', 'hidden') ORDER BY changed DESC LIMIT 200`).bind(key).all()).results,
-    gone: (await env.DB.prepare("SELECT s.id, s.changed, v.title FROM stories s JOIN versions v ON v.id = s.id AND v.until = (SELECT MAX(until) FROM versions WHERE id = s.id) WHERE s.key = ? AND s.status = 'deleted' ORDER BY s.changed DESC LIMIT 200").bind(key).all()).results };
+  const what = ["me", "mine", "passkeys", "apps", "versions"].includes(m.do) ? "look" : ["testers", "done"].includes(m.do) ? "tests" : "author", most = LIMITS[what]; // (what changes nothing is asked for at each visit of a page)
+  if (m.do === "lock" && m.app !== true) { await countAddress(req, env, what, most); others(env, key); return lock(env, m, key, await vouched(env, key, m)); }
+  // The database can be half the world away, so it is asked as few times as can be: first the count of this address with the passkey, then the wider count with what the page shows.
+  const near = await who(req, env, 3), at = await who(req, env, 4), wide = near === at ? [] : [hit(env, near, what + " near", 3 * most)];
+  const [n, box] = await env.DB.batch([hit(env, at, what, most), boxAsk(env, key, m.by)]), row = box.results[0], mine = m.do === "mine" && row && key !== env.ADMIN_KEY; counted(n.results[0], at);
+  const asks = [...wide, ...mine ? [keyAsk(env, key), waysAsk(env, key), env.DB.prepare(MINE).bind(key), env.DB.prepare(GONE_OF).bind(key)] : []], got = asks.length ? (await env.DB.batch(asks)).map((x) => x.results) : [];
+  if (wide.length) counted(got.shift()[0], near);
+  others(env, key); held(m, row);
+  if (mine) return { ...meOf(got[0][0], got[1][0]), stories: got[2], gone: got[3] };
   if (m.do === "me") return me(env, key);
   if (m.do === "lock") return lock(env, m, key, m.by);
   if (m.do === "apps") return { boxes: (await env.DB.prepare("SELECT box FROM boxes WHERE key = ? AND app = 1 ORDER BY made DESC").bind(key).all()).results.map((x) => x.box) };
@@ -760,10 +766,12 @@ async function lock(env, m, key, by) {
 const mark = (id) => sha(enc.encode(id)), each = (l, f) => Promise.all(l.map(f));
 const OTHER = $n("You are logged out: this device was removed from your account."), OLD = $n("Load the page again: it is an older one."); // (from when the key was enough)
 const others = (env, key) => { if (key === env.ADMIN_KEY) refuse(403, "This is the owner's key, which only opens the owner's page. Use a different key."); };
-const holds = async (env, key, m) => { others(env, key); if (typeof m.by !== "string") refuse(400, OLD); if (!await env.DB.prepare("SELECT 1 FROM boxes WHERE id = ? AND key = ? AND app = 0").bind(m.by, key).first()) refuse(401, OTHER); }; // (401: the page logs out)
+const boxAsk = (env, key, by) => env.DB.prepare("SELECT 1 FROM boxes WHERE id = ? AND key = ? AND app = 0").bind(typeof by === "string" ? by : "", key);
+const held = (m, row) => { if (typeof m.by !== "string") refuse(400, OLD); if (!row) refuse(401, OTHER); }, holds = async (env, key, m) => { others(env, key); held(m, await boxAsk(env, key, m.by).first()); }; // (401: the page logs out)
 // how many passkeys open a key, and whether its author has a way back when a device is lost: a second one, or one that is synced (lone: neither).
 // safe: they can publish, as they have one or said that they go on without it (alone)
-const ways = async (env, key) => { const { n, synced, alone } = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(synced) AS synced, (SELECT alone FROM keys WHERE key = ?1) AS alone FROM boxes WHERE key = ?1 AND app = 0").bind(key).first(), lone = n < 2 && synced !== 1; return { passkeys: n, lone, safe: !lone || alone === 1 }; };
+const waysAsk = (env, key) => env.DB.prepare("SELECT COUNT(*) AS n, MAX(synced) AS synced, (SELECT alone FROM keys WHERE key = ?1) AS alone FROM boxes WHERE key = ?1 AND app = 0").bind(key), ways = async (env, key) => waysOf(await waysAsk(env, key).first());
+const waysOf = ({ n, synced, alone }) => { const lone = n < 2 && synced !== 1; return { passkeys: n, lone, safe: !lone || alone === 1 }; };
 const letter = (env, key, maker, till) => mac(env, `device ${key} ${maker} ${till}`), GONE = $n("This link was used already, or it is older than 10 minutes. Make a new one on your other device.");
 // the passkey that lets a new one in: m.by, or the one that made the link which gave m.pass. The first one of a new key needs none, also when it is sent once more
 async function vouched(env, key, m) {
