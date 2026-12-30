@@ -35,8 +35,6 @@ else
   node ../scripts/strip.js ../web/player.html > $page
 fi
 sed "/^<script>\$/e cat $licences" $page > build/www/index.html
-# our own app goes by its name in the page too
-[ "$id" != org.robstevens.campfire ] || sed -i "s/campfire engine/$(printf '%s' "$name" | sed 's/[&/\\]/\\&/g')/g" build/www/index.html
 node ../scripts/applock.js build/www/index.html
 [ "$story" = - ] || jar -c -M -f build/www/default.zip -C "$story" .
 

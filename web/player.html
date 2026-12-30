@@ -6,10 +6,10 @@
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='24 26 60 60'%3E%3Cpath fill='%23E8A33D' d='M55,27C58,38 73,44 73,58C73,69 65,75 54,75C43,75 35,69 35,58C35,51 39,47 42,41C44,45 46,46 48,46C50,40 51,34 55,27Z'/%3E%3Cpath fill='%23F7E3A1' d='M55,49C57,55 63,58 63,65C63,71 59,75 54,75C49,75 45,71 45,65C45,61 48,59 49,56C51,58 52,58 53,58C54,55 54,52 55,49Z'/%3E%3Cpath stroke='%239A6B43' stroke-width='6' stroke-linecap='round' d='M36,74L72,82M72,74L36,82'/%3E%3C/svg%3E">
-<title>campfire engine</title>
+<title>campfires</title>
 <meta name="description" content="Chat stories, played in your browser">
 <meta property="og:type" content="website">
-<meta property="og:title" content="campfire engine">
+<meta property="og:title" content="campfires">
 <meta property="og:description" content="Chat stories, played in your browser">
 <meta property="og:image" content="og.png">
 <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <!-- [GAMES -->
 <!--
-  campfire engine: plays a chat-style story game in the browser from the game's
+  campfires: plays a chat-style story game in the browser from the game's
   own package. Nothing game-specific is built in. Everything (the engine,
   waypoints, choices, styles, strings, fonts, music, images) is read at run
   time from the package the user drops in: an .apk (with its .obb, if any),
@@ -1568,7 +1568,7 @@ body.scn #chat, body.scn #live { display: block; }
 
 <div id="start" hidden>
   <div class="card">
-    <h1>campfire engine</h1>
+    <h1>campfires</h1>
     <div id="libTabs" role="tablist" hidden><button id="tab-you" role="tab" aria-controls="lib"></button><button id="tab-top" role="tab" aria-controls="libNet"></button><button id="tab-new" role="tab" aria-controls="libNet"></button><button id="tab-import" role="tab" aria-controls="welcome"></button></div>
     <div id="lib" class="pane" role="tabpanel" aria-labelledby="tab-you" hidden>
       <p id="libNone"></p>
@@ -2155,7 +2155,7 @@ async function gather(list, progress) {
   async function addArchive(blob, label, depth, pkg) {
     progress('Reading ' + label + ' …');
     const entries = await listZip(blob), view = ipaView(entries.map((en) => en.name));
-    if (await isOnly32(entries)) throw new Error('a 32-bit iPhone app: campfire engine needs a 64-bit one');
+    if (await isOnly32(entries)) throw new Error('a 32-bit iPhone app: campfires needs a 64-bit one');
     const phone = !!view || entries.some((en) => en.name === 'Info.plist'); // (or a slim copy of one)
     const plist = entries.find((en) => /^(?:Payload\/[^/]+\.app\/)?Info\.plist$/.test(en.name)); if (plist) cands.push({ name: 'info.plist', path: 'Info.plist', size: plist.uncomp, cls: 'res', depth: depth + 1, pkg, get: () => extractZip(plist) }); // (its id and version: see packOf)
     for (const en of entries) {
@@ -23138,7 +23138,7 @@ async function startChat(files, stored) {
   Object.assign(CS, { on: true, files, media, S, id, code: v.code, raw: v.raw, langs: s.langs.map((l) => l.code) });
   const there = (n, kind) => { const m = csMedia(n); return !!m && m.kind === kind; };
   CS.skin = chatSkinRead(S.skin, S.title.slice(0, 40), there); CS.notes = [...notes, ...CS.skin.notes, ...(files.has("cst/media/" + SHEET) && !media.has(SHEET) ? [SHEET + ": it is over 256 KB, so the skin is shown without it"] : []), ...S.faces.filter((n) => !there(n, "picture")).map((n) => `[profile ${n}]: no such picture in the media folder`)];
-  document.documentElement.lang = v.code || "en"; document.title = S.title || "campfire engine";
+  document.documentElement.lang = v.code || "en"; document.title = S.title || "campfires";
   S.skip = !csDelays(); if (!G.only) CS.tester = ""; CS.testing = !!CS.tester; S.trace = true; csNotesRead();
   tabTakes(); let kept = null; try { kept = JSON.parse(lsGet("play:" + id) || "null"); } catch (e) { kept = null; }
   try { if (!kept || !csRestore(kept)) csBegin(null); else csRename(names, ends); } catch (e) { csBegin(null); }
@@ -23491,7 +23491,7 @@ function reportStory() { window.open("report", "_blank", "noopener"); }
 const uniPlainOn = () => UC.on && !!UC.plain;
 function uniPlain() {
   UC.plain = { ids: new WeakMap(), n: 0, ask: null, films: new Map(), by: new Map() }; UC.V = {}; UC.frame = null;
-  UC.pics = new UniPictures(UC.b, UC.lang, () => {}); document.title = UC.st.title || "campfire engine"; // (its words: uniStart)
+  UC.pics = new UniPictures(UC.b, UC.lang, () => {}); document.title = UC.st.title || "campfires"; // (its words: uniStart)
 }
 function uniPlainShow() {
   const away = !$("#start").hidden; if (!UC.plain.shown) { if (away) return; UC.plain.shown = true; CHATLOOK.start(UPM, null); } else CHATLOOK.hide(away);

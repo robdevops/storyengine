@@ -73,7 +73,7 @@ its app's folder, `Payload/NAME.app/`, are taken for those in `assets/`,
 drafts and older copies of the story, are left out. A JSON file in it can
 have a comma after its last item. A 32-bit app, one whose executable has
 no 64-bit code, is refused: `a 32-bit iPhone
-app: campfire engine needs a 64-bit one`.
+app: campfires needs a 64-bit one`.
 
 A Unity chat game's plays as its Android package does, with the same look
 ([Unity chat games](unity.md)).

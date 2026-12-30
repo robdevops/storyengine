@@ -18,9 +18,9 @@ function source(page) {
   if (/\{\{STORY_(?:NAME|DATA)\}\}/.test(s)) throw new Error("the player has a name that Twine would replace");
   const swap = (from, to) => { if (s.split(from).length !== 2) throw new Error("the player has not one " + from); s = s.replace(from, () => to); };
   swap("\n<body>\n", "\n<body>\n<div hidden>{{STORY_DATA}}</div>\n");
-  swap("<title>campfire engine</title>", "<title>{{STORY_NAME}}</title>");
+  swap("<title>campfires</title>", "<title>{{STORY_NAME}}</title>");
   const og = (title) => `<meta property="og:title" content="${title}">`;
-  swap(og("campfire engine"), og("{{STORY_NAME}}"));
+  swap(og("campfires"), og("{{STORY_NAME}}"));
   return s.replace(/\n<meta (?:property="og:image|name="twitter:card|name="robots)[^\n]*/g, ""); // (the picture isn't beside a published page)
 }
 
