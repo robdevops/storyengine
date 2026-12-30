@@ -28,6 +28,11 @@ estás. Con la tecla Shift presionada, las flechas mueven el mapa; si no hay nin
 pasaje seleccionado, lo mueven incluso sin ella. Un doble clic en un espacio vacío del
 mapa lo acerca, y con Shift lo aleja.
 
+En el texto de un pasaje, haz doble clic en el nombre al que lleva un enlace y se abre ese
+pasaje; el mapa no se mueve. *Mostrar en el mapa*, encima del texto, lleva el mapa hasta
+el pasaje. *Conectar* crea un enlace a otro pasaje o cambia el enlace donde está el cursor:
+escribe unas letras de un nombre y presiona Tab para completar la primera coincidencia.
+
 | Atajo | En una Mac | Qué hace |
 |---|---|---|
 | **Menú** | | |

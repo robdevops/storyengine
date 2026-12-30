@@ -26,6 +26,11 @@ one that the first choice leads to. Escape closes the passage you are in. Hold S
 move the map with the arrows; with no passage selected they move it anyway. A double
 click on the empty map zooms in, and with Shift it zooms out.
 
+In a passage's text, double-click the name a link leads to, and that passage opens; the
+map stays where it is. *Show on the map*, above the text, moves the map to the passage.
+*Link* makes a link to another passage, or changes the one the cursor is in: type a few
+letters of a name and press Tab to fill in the topmost match.
+
 | Shortcut | On a Mac | What it does |
 |---|---|---|
 | **Menu** | | |
@@ -45,7 +50,7 @@ click on the empty map zooms in, and with Shift it zooms out.
 | Ctrl+0 | ⌘0 | Show the whole story |
 | **Passage** | | |
 | Ctrl+S | ⌘S | Play from the passage |
-| Ctrl+J | ⌘J | Join the passage to another |
+| Ctrl+J | ⌘J | Link the passage to another |
 | Ctrl+E | ⌘E | In an open passage: switch between its name and its text; Enter in the name leads to the text |
 | Tab, Shift+Tab | Tab, ⇧Tab | Go to the next or the previous open passage |
 

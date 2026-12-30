@@ -30,6 +30,12 @@ barre d’espace à celui où conduit le tout premier choix. Échap ferme le pas
 n’est sélectionné, elles la déplacent même sans cette touche. Un double clic sur une
 zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 
+Dans le texte d’un passage, double-cliquez sur le nom où mène un lien : ce passage
+s’ouvre, et la carte reste en place. *Voir sur la carte*, au-dessus du texte, amène la
+carte jusqu’au passage. *Relier* crée un lien vers un autre passage, ou change celui où se
+trouve le curseur : tapez quelques lettres d’un nom, puis Tab pour compléter avec la
+proposition du haut.
+
 | Raccourci | Sur un Mac | Effet |
 |---|---|---|
 | **Menu** | | |

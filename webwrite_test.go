@@ -361,10 +361,10 @@ func TestExportedPageOpens(t *testing.T) {
 	}
 }
 
-// TestWriteOpenTarget double clicks where a choice leads: the box that asks for
-// another passage also opens the one it leads to now, and changes nothing. It
-// offers that only when there is one.
-func TestWriteOpenTarget(t *testing.T) {
+// TestWriteLinks double clicks where a link leads: that passage opens and the
+// map stays. It checks that Tab in the box for a link fills in the first name
+// that matches, and that a passage's button moves the map to it and is off then.
+func TestWriteLinks(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no Node")
 	}
@@ -373,23 +373,36 @@ func TestWriteOpenTarget(t *testing.T) {
 		t.Fatalf("%v: %s", err, b)
 	}
 	const script = `
-  const nap = (n) => new Promise((r) => setTimeout(r, n)), got = [], go = $("joinGo"); while (!run.at) await nap(20);
-  await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\n[[Go in|Hall]]\n[[Again|Gate]]\n\n:: Hall\nAlice: Dark.\n\n:: Lamp\nAlice: Lit.\n"], "gate_en.twee"));
-  const gate = named("Gate"), had = whole(), ask = (to) => { shutAll(); openIt(gate.id); const t = win(gate.id).text; t.focus(); const at = t.value.indexOf(to) + 1; t.setSelectionRange(at, at); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); return !$("join").hidden; };
-  got.push(ask("Hall]]"), go.offsetWidth > 0, go.getAttribute("aria-label"), !!go.querySelector("path")); $("joinTo").value = "Lamp"; go.click(); await nap(80);
-  got.push($("join").hidden, !!joining, !!win(named("Hall").id), open === named("Hall").id, document.activeElement === win(gate.id)?.text, whole() === had);
-  got.push(ask("Gate]]")); go.click(); await nap(80); got.push(open === gate.id, wins.length, whole() === had);
-  join(gate); got.push(go.offsetWidth > 0); joined();
-  ask("Hall]]"); $("joinTo").value = "Lamp"; $("joinTo").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); got.push(gate.text.includes("[[Go in|Lamp]]"));
-  return { got };
+  const nap = (n) => new Promise((r) => setTimeout(r, n)), got = {}; while (!run.at) await nap(20);
+  await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\n[[Go in|Hall]]\n[[Again|Gate]]\n\n:: Hall {\"position\":\"900,700\"}\nAlice: Dark.\n\n:: Lamp\nAlice: Lit.\n"], "gate_en.twee"));
+  const close = () => { for (const w of [...wins]) away(w.id); }, gate = named("Gate"), at = () => [view.x, view.y, view.z].join(), dbl = (to) => { const t = win(gate.id).text; t.focus(); const n = t.value.indexOf(to) + 1; t.setSelectionRange(n, n); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); };
+  openIt(gate.id); await nap(50); const had = whole(), was = at(); dbl("Hall]]"); await nap(300); got.open = [$("join").hidden, !!joining, !!win(named("Hall").id), open === named("Hall").id, at() === was, whole() === had];
+  dbl("Gate]]"); got.open.push(open === gate.id, whole() === had);
+  { const t = win(gate.id).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); document.execCommand("insertText", false, "\n[[Up|Attic]]"); dbl("Attic]]"); got.open.push(!!named("Attic"), open === named("Attic")?.id); }
+  close(); openIt(gate.id); win(gate.id).el.querySelector(".wjoin").click(); const box = $("joinTo"), key = (k, more) => { const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...more }); box.dispatchEvent(e); return e.defaultPrevented; };
+  got.tab = [box.value, key("Tab")]; box.value = "LL"; got.tab.push(key("Tab", { shiftKey: true }), key("Tab"), box.value, key("Tab")); box.value = "zz"; got.tab.push(key("Tab"), box.value); box.value = "la"; key("Tab"); key("Enter"); got.tab.push(links(gate.text).some((l) => l.to === "Lamp"), $("join").hidden);
+  got.names = [win(gate.id).el.querySelector(".wjoin").ariaLabel, !!$("joinGo")];
+  close(); fit(); const hall = named("Hall"); openIt(hall.id); const b = () => win(hall.id).el.querySelector(".wmap"), wait = async () => { for (let n = 0; n < 100 && (going.on || !b().disabled); n++) await nap(20); };
+  got.map = [b().ariaLabel, b().disabled]; b().click(); await wait(); const q = spotOf(hall); got.map.push(b().disabled, Math.abs(q[0] + q[2] * .5 - gap()) < 2, Math.abs(q[1] + q[3] * .5 - map.clientHeight * .5) < 3, open === hall.id);
+  view.x += 40; place(); got.map.push(b().disabled); view.x -= 40; place(); got.map.push(b().disabled); hall.x += 50; draw(); got.map.push(b().disabled);
+  // where the window hides the map, it goes down so that the passage is seen
+  close(); map.style.width = "360px"; map.style.flex = "none"; layout(); await nap(300); openIt(hall.id); b().click(); got.small = [!win(hall.id), tray.includes(hall.id)]; for (let n = 0; n < 100 && going.on; n++) await nap(20); const r = spotOf(hall); got.small.push(Math.abs(r[0] + r[2] * .5 - map.clientWidth * .5) < 3);
+  return { got: Object.entries(got).map(([k, v]) => k + " " + v.join()) };
 `
 	var got struct {
 		Error string
-		Got   []any
+		Got   []string
 	}
-	sitePage(t, out, "write", script, &got)
-	if want := []any{true, true, "Open target", true, true, false, true, true, false, true, true, true, 1.0, true, false, true}; !reflect.DeepEqual(got.Got, want) {
-		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
+	want := []string{
+		"open true,false,true,true,true,true,true,true,true,true",
+		"tab Attic,false,false,true,Hall,false,false,zz,true,true",
+		"names Link,false",
+		"map Show on the map,false,true,true,true,true,false,true,false",
+		"small true,true,true",
+	}
+	if got.Error != "" || !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Got, want)
 	}
 }
 

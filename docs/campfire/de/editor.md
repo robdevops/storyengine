@@ -30,6 +30,12 @@ du bist. Mit gedrückter Umschalttaste bewegen die Pfeile die Karte; ist kein Ab
 ausgewählt, tun sie das ohnehin. Ein Doppelklick auf eine leere Stelle der Karte
 vergrößert sie, mit der Umschalttaste verkleinert er sie.
 
+Doppelklick im Text eines Abschnitts auf den Namen, zu dem ein Link führt, und dieser
+Abschnitt öffnet sich; die Karte bleibt, wo sie ist. *Auf der Karte zeigen* über dem Text
+bewegt die Karte zum Abschnitt. *Verbinden* fügt einen Link zu einem weiteren Abschnitt ein
+oder ändert den, in dem der Cursor steht: Tipp ein paar Buchstaben eines Namens und drück
+Tab, um den obersten Treffer zu übernehmen.
+
 | Tasten | Auf dem Mac | Was sie tun |
 |---|---|---|
 | **Menü** | | |
