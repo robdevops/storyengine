@@ -109,10 +109,11 @@ histoires publiées sont racontées dans des discussions.
 
 ## Côte à côte
 
-Dans une fenêtre large, plusieurs passages peuvent rester ouverts à la fois. Faites-en
-glisser un sur le côté, par son nom ou sa barre d’outils, où vous voulez : relâchez, et
-il se place au plus près, à côté des autres. Si un passage s’y trouve, les deux échangent
-leurs places.
+Dans une fenêtre large, plusieurs passages peuvent rester ouverts à la fois. Ils se
+placent sur les bords pour laisser voir le milieu de la carte tant que la place le
+permet, et se resserrent à partir du troisième. Faites-en glisser un sur le côté, par
+son nom ou sa barre d’outils : relâchez, et il se place au plus près. Si un passage s’y
+trouve, les deux échangent leurs places.
 
 ## Les panneaux
 

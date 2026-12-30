@@ -99,9 +99,10 @@ told in chats.
 
 ## Side by side
 
-On a wide window several passages can be open at once. Drag one sideways by its
-name or its toolbar, to anywhere: let go, and it settles in the nearest place
-beside the others. If a passage is there, the two change places.
+On a wide window several passages can be open at once. They stand at the left and the
+right, so that the middle of the map stays in view while there's room for that, and get
+narrower from the third on. Drag one sideways by its name or its toolbar: let go, and it
+settles in the nearest place. If a passage is there, the two change places.
 
 ## Panels
 

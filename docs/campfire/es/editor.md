@@ -102,9 +102,11 @@ publicadas se cuentan en chats.
 
 ## Uno al lado del otro
 
-En una ventana ancha puedes tener varios pasajes abiertos a la vez. Arrastra uno hacia los
-lados por su nombre o su barra de herramientas, a donde quieras: al soltarlo, se acomoda en
-el lugar más cercano junto a los demás. Si ahí hay otro pasaje, los dos cambian de lugar.
+En una ventana ancha puedes tener varios pasajes abiertos a la vez. Se colocan a la
+izquierda y a la derecha para que se siga viendo el centro del mapa mientras haya
+espacio, y a partir del tercero se hacen más angostos. Arrastra uno hacia los lados por
+su nombre o su barra de herramientas: al soltarlo, se acomoda en el sitio más próximo.
+Si ahí hay otro pasaje, los dos cambian de lugar.
 
 ## Paneles
 

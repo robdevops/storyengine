@@ -291,10 +291,12 @@ func TestWritePageExport(t *testing.T) {
   { const go = (o, button) => { for (const q of P.slice(0, 2)) openIt(q.id); $("menu").hidden = !o; for (const k of ["down", "up"]) map.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, button, pointerId: 7, isPrimary: true, clientX: 5, clientY: 5 })); $("menu").hidden = true; return wins.length; }; got.push([go(true, 0), go(false, 2), go(false, 0)].map((x) => !x).join()); }
   // new passages go round the palette from the newest one's colour; black is for endings
   { const c = P.at(-1).colour, at = COLOURS.indexOf(c), l = COLOURS.map(() => add().colour); got.push(l.every((x, n) => x === COLOURS[(at + 1 + n) % COLOURS.length]), COLOURS.includes(BLACK)); const q = P.at(-1); step(); q.colour = "#123456"; got.push(add().colour === COLOURS[at]); }
-  // a passage's window goes to any of the places beside each other, four here, and stays in the nearest one
-  { for (const w of [...wins]) lower(w.id); const [a, b, c] = P, had = HTMLElement.prototype.setPointerCapture; HTMLElement.prototype.setPointerCapture = () => {}; const at = () => row.map((w) => "abc"[P.indexOf(by(w.id))] + Math.round((w.el.offsetLeft - 14) / (room() - 28 - w.el.offsetWidth) * 3)).join(" ");
-    const drag = (p, to) => { const e = win(p.id).el, go = (k, x) => e.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, isPrimary: true, pointerId: 9, clientX: x, clientY: 9 })), x = e.offsetLeft; go("down", x); go("move", x + 9); go("move", 14 + (to + .3) / 3 * (room() - 28 - e.offsetWidth)); go("up", 0); return at(); };
-    openIt(a.id); const l = [most(), drag(a, 2), drag(a, 1)]; openIt(b.id); l.push(row.length, new Set(row.map((w) => w.at)).size, win(a.id).at); const spot = win(b.id).at; l.push(drag(b, 1) === "b1 a" + spot); l.push(drag(b, 0).startsWith("b0")); drag(a, 3); l.push(loose, at()); HTMLElement.prototype.setPointerCapture = had; got.push(l.join(" then ")); }
+  // passages open at the sides, the third and fourth beside the first two, and leave the middle to the map. Dragged, one goes to the nearest place
+  { for (const w of [...wins]) lower(w.id); while (P.length < 4) add(); const four = P.slice(0, 4), had = HTMLElement.prototype.setPointerCapture; HTMLElement.prototype.setPointerCapture = () => {}; const l = [most()], free = () => { let x = 0, best = 0; for (const w of row) { best = Math.max(best, w.el.offsetLeft - x); x = w.el.offsetLeft + w.el.offsetWidth; } return Math.max(best, room() - x) / room(); };
+    const at = () => row.map((w) => "abcd"[P.indexOf(by(w.id))] + "LRM"[w.side]).join(""), apart = () => row.slice(1).every((w, nth) => w.el.offsetLeft >= row[nth].el.offsetLeft + row[nth].el.offsetWidth + 13);
+    const drag = (p, to) => { const e = win(p.id).el, go = (k, x) => e.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, isPrimary: true, pointerId: 9, clientX: x, clientY: 9 })), x = e.offsetLeft; go("down", x); go("move", x + 9); go("move", to * (room() - e.offsetWidth)); go("up", 0); return at() + apart(); };
+    four.forEach((p, nth) => { p.x = nth % 2 * 900; }); draw(); fit(); for (const p of four) { openIt(p.id); l.push(at() + apart() + (free() > .2)); } lower(four[3].id); lower(four[2].id); layout(); const [a, b] = four;
+    l.push(at(), drag(a, .5), drag(a, 1), drag(a, .5), drag(b, 0), drag(a, .7)); for (const w of [...wins]) lower(w.id); map.style.width = "1200px"; for (const p of four.slice(0, 3)) openIt(p.id); l.push("in the middle", at()[3], apart()); lower(row[2].id); layout(); l.push(at()); map.style.width = "1600px"; HTMLElement.prototype.setPointerCapture = had; got.push(l.join(" ")); }
   got.push(await back(new File(["<tw-storydata></tw-storydata>"], "gate.html")));
   // over the size a phone can hold it asks first; far over it, it refuses
   file = null; const size = (n) => { media.set("big.mp4", { size: n }); exportPage(); }; size(2e7); got.push($("sure").open, $("sureYes").textContent); $("sure").close(); size(9e8); got.push($("sure").open, $("toast").textContent.includes("too much for one page"), file); media.delete("big.mp4");
@@ -306,7 +308,7 @@ func TestWritePageExport(t *testing.T) {
 	}
 	sitePage(t, out, "write", script, &got)
 	if want := []any{false, false, "A <b> & {{ID}}", true, true, "alice.png", "true,true,alice.png", "true,true,alice.png", "true,true,", "gate.apk isn't a story app: only an app made on this site's app page can be opened here.", "gate.html has no story in it: only a web page exported from the editor can be opened here.",
-		2.0, 0.0, 2.0, "Image,Wait,Uses seen", true, "false,false,true", true, false, true, "4 then a2 then a1 then 2 then 2 then 1 then true then true then 0 then b0 a3", "gate.html is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", true, "Export", false, true, nil}; !reflect.DeepEqual(got.Got, want) {
+		2.0, 0.0, 2.0, "Image,Wait,Uses seen", true, "false,false,true", true, false, true, "4 aLtruetrue aLbRtruetrue aLcLbRtruetrue aLcLdRbRtruetrue aLbR aMbRtrue bMaRtrue aMbRtrue bLaMtrue bLaMtrue in the middle M true aLcR", "gate.html is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", true, "Export", false, true, nil}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }
@@ -636,7 +638,8 @@ func TestWritePlain(t *testing.T) {
   press("Lift it"); await until(seen("It is light.")); got.push(P.find((p) => p.id === run.at).title, run.vars.oil);
   write("Lift", named("Lift").text.replace("And warm.", "And cold.")); await until(seen("And cold.")); got.push(seen("The lamp is lit.")(), P.find((p) => p.id === run.at).title);
   force("oil", 7); await until(seen("It is heavy.")); got.push([run.vars.oil, run.vars.wick, run.vars.day].join());
-  begin(named("Leave")); await until(seen("It burns on.")); got.push(seen("The lamp is lit.")());
+  // a card shows the words, not the commands
+  write("Lift", "<<silently>>Not this.<<endsilently>>It was dark: too dark.\n<<if $oil gte 5>>Bob waits.<<endif>>\n<<choice [[Put it down|Leave]]>> | <<choice [[Hang it up|Leave]]>>"); got.push($("cards").querySelector("[data-id=\"" + named("Lift").id + "\"] p").innerText); begin(named("Leave")); await until(seen("It burns on.")); got.push(seen("The lamp is lit.")());
   run.from = 0; run.forced = {}; write("Start", "[chat Bob]\nBob: A chat now.\n[[Go|Leave]]"); await until(() => run.who === "Bob"); got.push(shown());
   write("Start", "Plain again.\n[[Go|Leave]]"); await until(seen("Plain again.")); got.push(shown());
   try { understood(":: StoryData\n" + JSON.stringify({ format: "Harlowe" }) + "\n\n:: Start\nHi.\n"); got.push("read"); } catch (e) { got.push("refused"); }
@@ -647,7 +650,7 @@ func TestWritePlain(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "write", script, &got)
-	if want := []any{true, true, false, "oil wick day", "oil:number:1,wick:words:1,day:number:1", "Lift", 3.0, true, "Lift", "7,a, long,5", false, false, true, "refused"}; !reflect.DeepEqual(got.Got, want) {
+	if want := []any{true, true, false, "oil wick day", "oil:number:1,wick:words:1,day:number:1", "Lift", 3.0, true, "Lift", "7,a, long,5", "It was dark: too dark.\nBob waits.", false, false, true, "refused"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }

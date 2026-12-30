@@ -108,9 +108,11 @@ Geschichten werden als Chat erzählt.
 
 ## Nebeneinander
 
-In einem breiten Fenster können mehrere Abschnitte zugleich offen sein. Zieh einen am
-Namen oder an der Werkzeugleiste zur Seite, wohin du willst: Beim Loslassen rückt er an
-den nächsten Platz neben den anderen. Ist der Platz belegt, tauschen die beiden.
+In einem breiten Fenster können mehrere Abschnitte zugleich offen sein. Sie stehen links
+und rechts, damit die Mitte der Karte sichtbar bleibt, solange der Platz reicht, und
+werden ab dem dritten schmaler. Zieh einen am Namen oder an der Werkzeugleiste zur
+Seite: Beim Loslassen rückt er an den nächsten Platz. Ist der Platz belegt, tauschen die
+beiden.
 
 ## Seitenleiste
 
