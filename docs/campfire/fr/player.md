@@ -117,9 +117,10 @@ lignes arrivées pendant que la page était fermée.
   sans sa mise en forme. Elle est muette, sauf si *Sons des messages* est activé dans les
   réglages. Au départ, il ne l’est que dans une histoire avec un `message
   sound`.
-- **Pour les activer :** *Notifications* dans les réglages, désactivé au départ et réglé
-  histoire par histoire. Le navigateur demande alors son autorisation. En cas de refus, ou
-  si le navigateur n’a pas de notifications, une note le dit et l’histoire continue.
+- **Activées d’emblée**, et réglées histoire par histoire. Au premier toucher dans
+  une histoire, le navigateur demande son autorisation. En cas de refus, ou si le
+  navigateur n’a pas de notifications, une note le dit et l’histoire continue. On les
+  coupe avec *Notifications* dans les réglages.
 - Une fois autorisées, leur activation en montre une aussitôt, pour essayer. Si le
   navigateur refuse de l’afficher, un court message donne sa raison.
 - Un téléphone met une page en pause peu après l’ouverture d’une autre appli (Android 14 et
@@ -136,6 +137,23 @@ lignes arrivées pendant que la page était fermée.
 - **Chrome sur Android** n’affiche les notifications d’une page que par un service
   worker : sur votre propre site, placez
   [`sw.js`](../../../web/README.md#notifications-and-no-connection) à côté du lecteur.
+
+## En appli web
+
+Une appli web a sa propre icône, s’ouvre sans les barres du navigateur et marche sans
+connexion une fois l’histoire chargée. On l’obtient avec *Installer l’appli web* sur la
+page d’une histoire.
+
+- **Sur Android et sur ordinateur**, c’est Campfires, une seule appli pour toutes les
+  histoires. Sur Android, les liens vers les histoires de campfires.ink s’ouvrent alors
+  dedans.
+- **Sur iPhone et iPad**, et dans Safari sur Mac, chaque histoire est une appli web à
+  part, avec son image comme icône. Dans Safari, aucune page ne peut l’installer :
+  touchez *Partager*, puis *Sur l’écran d’accueil* (sur Mac, *Fichier*, puis *Ajouter au
+  Dock*). Sur iPhone et iPad, les notifications n’arrivent que là, à partir d’iOS 16.4 ;
+  une page dans Safari n’en a pas. Les liens s’ouvrent toujours dans le navigateur.
+- **Votre progression n’est pas transférée.** Ce qui a été joué dans le navigateur y reste,
+  et l’histoire reprend du début dans l’appli web.
 
 ## Ma bibliothèque
 

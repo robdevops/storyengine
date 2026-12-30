@@ -20,6 +20,12 @@ Campfires app, which opens such links by itself once Android has checked
 `/.well-known/assetlinks.json`, here and on the site
 ([`mobile/README.md`](../mobile/README.md)).
 
+*Install web app* there works in two ways. In Safari the story is a web app of
+its own (`/ID/app.webmanifest`), and the button shows how to add it. Elsewhere
+it opens the story in the site's player, which installs as one app for all
+stories; Android then opens the site's `/stories/ID` links in it, so that is
+what *Share* gives.
+
 An Android app is made only in the app builder, which asks afterwards whether to
 publish it too. The app isn't stored: the author's browser sends the app's name,
 version and signature, and the reader's browser (`open.js`) puts the ready-made app, the story and the

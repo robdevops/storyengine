@@ -115,9 +115,10 @@ fällig waren, als die Seite geschlossen war.
   ohne ihre Formatierung. Sie ist stumm, außer *Nachrichtentöne* ist in den Einstellungen
   an. Das ist erst so, wenn du es einschaltest, oder bei einer Geschichte mit `message
   sound`.
-- **Einschalten:** *Mitteilungen* in den Einstellungen, bis dahin aus und für jede
-  Geschichte einzeln gemerkt. Dabei fragt der Browser um Erlaubnis. Sagst du Nein oder hat
-  der Browser keine Mitteilungen, sagt es ein Hinweis, und die Geschichte geht weiter.
+- **Von Anfang an eingeschaltet** und für jede Geschichte einzeln gemerkt. Beim ersten
+  Tippen in einer Geschichte fragt der Browser um Erlaubnis. Sagst du Nein oder hat der
+  Browser keine Mitteilungen, sagt es ein Hinweis, und die Geschichte geht weiter.
+  Ausschalten kannst du sie mit *Mitteilungen* in den Einstellungen.
 - Sind sie erlaubt, erscheint beim Einschalten gleich eine zur Probe. Weigert sich der
   Browser, eine zu zeigen, nennt eine kurze Meldung den Grund.
 - Ein Handy hält eine Seite an, kurz nachdem du eine andere App öffnest (ab Android 14
@@ -134,6 +135,22 @@ fällig waren, als die Seite geschlossen war.
 - **Chrome auf Android** zeigt Mitteilungen einer Seite nur über einen Service Worker:
   Auf deiner eigenen Website leg
   [`sw.js`](../../../web/README.md#notifications-and-no-connection) neben den Player.
+
+## Als Web-App
+
+Eine Web-App hat ein eigenes Symbol, öffnet sich ohne die Leisten des Browsers und läuft
+auch ohne Verbindung, sobald eine Geschichte da ist. Du bekommst sie mit *Web-App
+installieren* auf der Seite einer Geschichte.
+
+- **Auf Android und am Computer** ist es Campfires, eine App für alle Geschichten. Auf
+  Android öffnen sich Links zu Geschichten auf campfires.ink dann darin.
+- **Auf dem iPhone und iPad** und in Safari auf dem Mac ist jede Geschichte eine eigene
+  Web-App, mit ihrem Bild als Symbol. In Safari kann keine Seite sie installieren: Tippe
+  auf *Teilen* und dann auf *Zum Home-Bildschirm* (am Mac *Ablage*, dann *Zum Dock
+  hinzufügen*). Auf iPhone und iPad kommen Mitteilungen nur dort, ab iOS 16.4; eine
+  Seite in Safari hat keine. Links öffnen sich immer im Browser.
+- **Dein Stand zieht nicht mit um.** Was du im Browser gespielt hast, bleibt dort, und
+  in der Web-App beginnt die Geschichte von vorn.
 
 ## Meine Bibliothek
 

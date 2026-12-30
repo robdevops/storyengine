@@ -46,7 +46,7 @@ test("publish, read, update, delete", async (t) => {
   const { id, listed } = await library.publish(AT, alice, story());
   assert.equal(id, "the-gate"); assert.equal(listed, false);
   const front = await L.go(`${AT}/${id}/`), says_ = await front.text();
-  assert.match(says_, /<h1>The gate<\/h1>/); assert.match(says_, /href="play\/">Play it here/); assert.match(says_, /href="story\.zip" download/); assert.ok(!says_.includes('id="get"') && !says_.includes("intent:")); // (no app was made)
+  assert.match(says_, /<h1>The gate<\/h1>/); assert.match(says_, /href="play\/">Play in browser/); assert.match(says_, /href="story\.zip" download/); assert.ok(!says_.includes('id="get"') && !says_.includes("intent:")); // (no app was made)
   assert.match(front.headers.get("content-security-policy"), /default-src 'none'/); assert.equal(front.headers.get("x-frame-options"), "DENY");
   const page = await L.go(`${AT}/${id}/play/`), html = await page.text();
   assert.equal(page.status, 200); assert.match(html, /<title>The gate<\/title>/); assert.match(html, new RegExp(`campfire-story" content="${id}"`));
@@ -351,6 +351,21 @@ test("stories listed without waiting for the owner", async (t) => {
   assert.deepEqual(where(await library.publish(AT, bob, story({ said: { title: "Quiet", unlisted: true } }))), { id: "quiet", listed: false, unlisted: true }); assert.deepEqual(await list(), []);
 });
 
+test("a web app of its own", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose()); const { id } = await library.publish(AT, alice, story());
+  const by = async (at, agent) => { const r = await L.go(AT + at, { headers: { "user-agent": agent } }); return { text: await r.text(), type: r.headers.get("content-type"), rules: r.headers.get("content-security-policy") }; };
+  const safari = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Version/26.0 Safari/604.1", chrome = "Mozilla/5.0 (Linux; Android 10; K) Chrome/140.0.0.0 Mobile Safari/537.36", fox = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
+  for (const at of [`/${id}/`, `/${id}/play/`]) {
+    const its = await by(at, safari); assert.ok(its.text.includes(`<link rel="manifest" href="/${id}/app.webmanifest">`) && its.text.includes(`<link rel="apple-touch-icon" href="/${id}/cover?`)); assert.match(its.rules, /manifest-src 'self'/);
+    assert.ok(!(await by(at, chrome)).text.includes('rel="manifest"')); // (there the site's player is one app for all)
+  }
+  const m = await by(`/${id}/app.webmanifest`, safari), app = JSON.parse(m.text); assert.equal(m.type, "application/manifest+json");
+  assert.deepEqual([app.id, app.name, app.start_url, app.scope, app.display], [`/${id}/`, "The gate", `/${id}/play/`, `/${id}/`, "standalone"]); assert.ok(app.icons[0].src.startsWith(`/${id}/cover?`));
+  assert.equal((await L.go(`${AT}/nothing/app.webmanifest`)).status, 404);
+  const page = await by(`/${id}/`, chrome); assert.ok(page.text.includes(`href="https://site.test/play/?story=${id}&amp;install"`) && !page.text.includes("<dialog")); assert.ok(page.text.includes(`data-link="https://site.test/stories/${id}"`));
+  assert.match((await by(`/${id}/`, safari)).text, /<dialog id="how"/); assert.ok(!(await by(`/${id}/`, fox)).text.includes('id="install"'));
+});
+
 test("donations", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const put = async (support, id) => library.publish(AT, alice, { ...story({ said: { support } }), id }), { id } = await put({ label: "", to: "" });
@@ -358,7 +373,7 @@ test("donations", async (t) => {
   assert.equal(await kept(), null); assert.ok(!(await page()).includes("Support the author"));
   await put({ label: "<b>Tips", to: "pay.example/alice?a=1&b=2" }, id);
   assert.deepEqual(JSON.parse(await kept()), { label: "<b>Tips", to: "https://pay.example/alice?a=1&b=2" });
-  let html = await page(); assert.match(html, /Support the author/); assert.match(html, /<b>pay\.example<\/b>/); assert.match(html, /href="https:\/\/pay\.example\/alice\?a=1&#38;b=2"[^>]*rel="noopener/); assert.ok(!html.includes("<b>Tips") && !html.includes("/open.js\"></script>"));
+  let html = await page(); assert.match(html, /Support the author/); assert.match(html, /<b>pay\.example<\/b>/); assert.match(html, /href="https:\/\/pay\.example\/alice\?a=1&#38;b=2"[^>]*rel="noopener/); assert.ok(!html.includes("<b>Tips"));
   L.from(2); await put({ label: "Made-up coin", to: 'abc"><script>123' }, id); html = await page();
   assert.match(html, /Made-up coin:<br><code>abc&#34;&#62;&#60;script&#62;123<\/code>/); assert.match(html, /class="btn copy"/); assert.ok(html.includes('<script src="/open.js">'));
   await put({ label: "Odd", to: "javascript:alert(1)" }, id); assert.ok(!(await page()).includes('href="javascript'));
@@ -641,16 +656,16 @@ test("older versions of a story", async (t) => {
 
 test("the pages are in the reader's language", async (t) => {
   // (invented words, so that the real ones can change)
-  const de = { "Play it here": "HIER", "by {author}": "VON {author}", "Mystery": "RÄTSEL", "Sports": "SPORT", "Send": "LOS", "At {place}": "BEI {place}", "Report this story": "MELDEN", "It is about a real person": "ECHT", "There is no story here": "NICHTS", "This story is for adults": "ERWACHSEN", "Choose a reason.": "WARUM?",
+  const de = { "Play in browser": "HIER", "by {author}": "VON {author}", "Mystery": "RÄTSEL", "Sports": "SPORT", "Send": "LOS", "At {place}": "BEI {place}", "Report this story": "MELDEN", "It is about a real person": "ECHT", "There is no story here": "NICHTS", "This story is for adults": "ERWACHSEN", "Choose a reason.": "WARUM?",
     "The story as a .zip. Open it in the {app}Campfires app{end} on Android, or put it in the stories folder of your {bot}storyengine bot{end}.": "{bot}BOT{end} ODER {app}APP{end}" };
-  const L = await open({ words: { de, ru: { "Play it here": "ТУТ" } }, opens: { de: { "Copied": "KOPIERT" } } }); t.after(() => L.mf.dispose());
+  const L = await open({ words: { de, ru: { "Play in browser": "ТУТ" } }, opens: { de: { "Copied": "KOPIERT" } } }); t.after(() => L.mf.dispose());
   const { id } = await library.publish(AT, alice, { ...story(), tags: ["snow", "sports", "send"], support: { to: "https://give.test/a" } }), at = `${AT}/${id}/`;
   const get = async (url, l, how = {}) => { const r = await L.go(url, { ...how, headers: { ...how.headers, ...(l && { "accept-language": l }) } }); return { r, html: await r.text() }; };
   const { r, html } = await get(at, "de-AT,de;q=0.9,en;q=0.8"); assert.match(html, /<html lang="de">/); assert.match(html, />HIER</); assert.match(html, /VON <a [^>]+>Alice</); assert.match(html, /RÄTSEL · snow · SPORT · send</); // (only the tags that the site offers have a name)
   assert.match(html, /BEI <b>give\.test<\/b>/);
   assert.match(html, /<a href="https:[^"]+readme">BOT<\/a> ODER <a href="https:[^"]+">APP<\/a>/); assert.match(html, /More stories/); // (what has no translation is English)
   assert.match(r.headers.get("vary"), /accept-language/); assert.match(r.headers.get("cache-control"), /private/);
-  for (const [l, lang, says] of [["", "en", "Play it here"], ["en-AU,de;q=0.7", "en", "Play it here"], ["de;q=0.3, ru;q=0.8", "ru", "ТУТ"], ["it,de;q=0.5", "de", "HIER"], ["fr", "en", "Play it here"], ["de;q=0", "en", "Play it here"], ["constructor,__proto__,;q=x", "en", "Play it here"]]) { const { html } = await get(at, l); assert.match(html, new RegExp(`<html lang="${lang}">[^]*>${says}<`), l); }
+  for (const [l, lang, says] of [["", "en", "Play in browser"], ["en-AU,de;q=0.7", "en", "Play in browser"], ["de;q=0.3, ru;q=0.8", "ru", "ТУТ"], ["it,de;q=0.5", "de", "HIER"], ["fr", "en", "Play in browser"], ["de;q=0", "en", "Play in browser"], ["constructor,__proto__,;q=x", "en", "Play in browser"]]) { const { html } = await get(at, l); assert.match(html, new RegExp(`<html lang="${lang}">[^]*>${says}<`), l); }
   assert.match((await get(at + "report", "de")).html, /<h1>MELDEN<\/h1>[^]*value="person" required> ECHT</);
   assert.match((await get(at + "report", "de", { method: "POST", body: "a=1", headers: { origin: AT } })).html, /<html lang="de">[^]*<h1>WARUM\?<\/h1>/);
   const gone = await get(`${AT}/nothing/story.json`, "de"); assert.match(gone.html, /<h1>NICHTS<\/h1>/); assert.match(gone.r.headers.get("vary"), /accept-language/); assert.match(gone.r.headers.get("vary"), /origin/);

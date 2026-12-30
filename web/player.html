@@ -14315,8 +14315,8 @@ function workerShow(title, o, open) {
 }
 
 /* ---------- its service worker, for notifications and without a connection ---------- */
-// With sw.js beside it on a web server the page has notifications in every browser, and opens without a connection. It isn't
-// offered as an app to install. Not for a page with its story inside, or in the mobile app. Without that file nothing happens.
+// With sw.js beside it on a web server the page has notifications in every browser, and opens without a connection. Not for a
+// page with its story inside, or in the mobile app. Without that file nothing happens.
 async function keepPage() {
   if (APP || ownPage || !window.isSecureContext || !/^http/.test(location.protocol) || !("serviceWorker" in navigator)) return;
   let w;
@@ -14324,9 +14324,9 @@ async function keepPage() {
   NT.worker = w;
   navigator.serviceWorker.addEventListener("message", (e) => { if (!e.data || e.data.campfire !== "tap") return; const open = NT.tap; NT.tap = null; if (open) open(); else if (e.data.chat && G.started) gameGo(e.data.chat); });
   navigator.serviceWorker.ready.then((r) => { const c = new MessageChannel(); c.port1.onmessage = (e) => { NT.push = e.data === true; notifyBack(); }; r.active.postMessage({ campfire: "push" }, [c.port2]); });
-  if (G.home) return; // (a published story comes from the library each time)
+  if (G.home && !onHome()) return; // (a published story comes from the library each time; on the home screen it opens without a connection, too)
   const here = location.origin + location.pathname;
-  try { const c = await caches.open("campfire-page"); if (!(await c.match(here))) await c.add(here); } catch (e) { /* no room, or no network */ }
+  try { const c = await caches.open("campfire-page"); for (const at of G.home ? [here, here + "story.zip"] : [here]) if (!(await c.match(at))) await c.add(at); } catch (e) { /* no room, or no network */ }
 }
 // Where sw.js can be woken by a push, it is given what is to come when the page is hidden, and shows that on time even
 // with the page closed or paused. Back on the screen, the rest is dropped.
@@ -14336,6 +14336,21 @@ function notifyAway(list) {
   NT.armed = true; NT.open = NT.here = NT.tap = null; workerTell("ahead", { page: location.href, icon: notifyIcon(), list });
 }
 function notifyBack() { NT.armed = false; if (NT.push && G.started && !document.hidden) workerTell("here"); }
+// Whether the page runs as a web app: from the home screen, without the browser's bars. On Android and computers the site's
+// player is one web app for all stories; on an iPhone or iPad each published story can be one of its own (library/worker.js).
+const onHome = () => !APP && (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true);
+let installer = null; // what the browser gives when it can install the page, which it does at a tap only
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; });
+addEventListener("appinstalled", () => { installer = null; toast(chatSay("installed", "Campfires is installed."), true); keepSaves(); });
+const installNow = () => { const e = installer; installer = null; if (e) e.prompt().catch(() => {}); };
+const installRow = () => (installer && !onHome() ? [{ label: chatSay("install", "Install web app"), act: installNow }] : []);
+// Come from the button on a story's page: the browser wants a tap here, too. Some give no way to do it from a page, only from their menu.
+// (Only Android surely opens the links in it, so only there the question says so.)
+async function installAsk() {
+  if (onHome()) return; for (let n = 0; !installer && n < 20; n++) await new Promise((r) => setTimeout(r, 100));
+  if (!installer) return ask(libWord("installHow"), [{ label: "OK", value: true, cls: "primary" }]);
+  if (await confirmBox(/Android/.test(navigator.userAgent) ? libWord("installAsk") : libWord("installAsk").replace(/([?？]).*/s, "$1"), libWord("installYes"), libWord("cancel"))) installNow();
+}
 // Asks the browser not to clear stories and progress when it runs short of room. Chrome and Safari decide by themselves;
 // Firefox asks the reader, so once only.
 function keepSaves() {
@@ -19436,8 +19451,8 @@ const fullRow = () => (APP ? [{ label: chatSay("full", "Full screen"), get on() 
 if (APP && prefs.full) APP.full(true);
 // In the mobile app: a link to its newer build, while there is one. It is looked for as the app opens or comes back, and with the settings.
 let appNew = "";
-const updateRow = () => (appNew ? [{ label: chatSay("updateApp", "Update app"), act() { location.href = appNew; } }] // (the phone's browser downloads it; this page stays)
-  : !APP && /Android/.test(navigator.userAgent) && (G.home || LIBRARY) ? [{ label: chatSay("getApp", "Get the app"), act() { (window.top === window ? window : window.top).location.href = "https://github.com/robdevops/storyengine/releases/download/nightly-android/campfire-engine.apk"; } }] : []); // (on the site, for who plays there on an Android phone)
+const updateRow = () => [...installRow(), ...(appNew ? [{ label: chatSay("updateApp", "Update app"), act() { location.href = appNew; } }] // (the phone's browser downloads it; this page stays)
+  : !APP && /Android/.test(navigator.userAgent) && (G.home || LIBRARY) ? [{ label: chatSay("getApp", "Get the app"), act() { (window.top === window ? window : window.top).location.href = "https://github.com/robdevops/storyengine/releases/download/nightly-android/campfire-engine.apk"; } }] : [])]; // (on the site, for who plays there on an Android phone)
 async function updateLook(then) { if (!APP || !APP.update) return; const at = await APP.update(); if (at !== appNew) { appNew = at; if (then) then(); } }
 updateLook(); document.addEventListener("visibilitychange", () => { if (!document.hidden) updateLook(); });
 /* [GAMES */
@@ -21205,6 +21220,11 @@ const CHATWORDS = (() => {
     moreList: ["More", "Mehr", "Plus", "Más", "Altro", "Mais", "Meer", "Więcej", "Mer", "Daha fazla", "Ещё", "Ще", "もっと見る", "더 보기", "更多"],
     openingIt: ["Opening the story …", "Die Geschichte wird geöffnet …", "Ouverture de l’histoire…", "Abriendo la historia…", "Apertura della storia…", "Abrindo a história…", "Het verhaal wordt geopend…", "Otwieranie historii…", "Öppnar berättelsen …", "Hikâye açılıyor…", "История открывается…", "Історія відкривається…", "物語を開いています…", "이야기를 여는 중…", "正在打开故事…"],
     moreStories: ["More stories", "Mehr Geschichten", "Plus d’histoires", "Más historias", "Altre storie", "Mais histórias", "Meer verhalen", "Więcej historii", "Fler berättelser", "Daha fazla hikâye", "Другие истории", "Інші історії", "ほかの物語", "다른 이야기", "更多故事"],
+    install: ["Install web app", "Web-App installieren", "Installer l’appli web", "Instalar la app web", "Installa l’app web", "Instalar o app web", "Webapp installeren", "Zainstaluj aplikację webową", "Installera webbappen", "Web uygulamasını yükle", "Установить веб-приложение", "Встановити вебзастосунок", "ウェブアプリをインストール", "웹 앱 설치", "安装网页应用"],
+    installAsk: ["Install Campfires as a web app? Links to stories on campfires.ink then open in it.", "Campfires als Web-App installieren? Links zu Geschichten auf campfires.ink öffnen sich dann darin.", "Installer Campfires comme appli web ? Les liens vers les histoires de campfires.ink s’y ouvriront ensuite.", "¿Instalar Campfires como app web? Los enlaces a historias de campfires.ink se abrirán en ella.", "Installare Campfires come app web? I link alle storie su campfires.ink si apriranno lì.", "Instalar o Campfires como app web? Os links para histórias do campfires.ink vão abrir nele.", "Campfires als webapp installeren? Links naar verhalen op campfires.ink openen voortaan daarin.", "Zainstalować Campfires jako aplikację webową? Linki do historii z campfires.ink będą się w niej otwierać.", "Installera Campfires som webbapp? Länkar till berättelser på campfires.ink öppnas sedan där.", "Campfires web uygulaması olarak yüklensin mi? campfires.ink’teki hikâye bağlantıları artık onda açılır.", "Установить Campfires как веб-приложение? Ссылки на истории с campfires.ink будут открываться в нём.", "Встановити Campfires як вебзастосунок? Посилання на історії з campfires.ink відкриватимуться в ньому.", "Campfiresをウェブアプリとしてインストールしますか？campfires.inkの物語へのリンクがアプリで開くようになります。", "Campfires를 웹 앱으로 설치할까요? campfires.ink의 이야기 링크가 앱에서 열려요.", "要把 Campfires 安装为网页应用吗？之后 campfires.ink 上的故事链接会在其中打开。"],
+    installYes: ["Install", "Installieren", "Installer", "Instalar", "Installa", "Instalar", "Installeren", "Zainstaluj", "Installera", "Yükle", "Установить", "Встановити", "インストール", "설치", "安装"],
+    installHow: ["To install Campfires, open the browser’s menu and choose “Install app” or “Add to Home screen”. If it is installed already, open it from there.", "Um Campfires zu installieren, öffne das Menü des Browsers und wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“. Ist es schon installiert, öffne es von dort.", "Pour installer Campfires, ouvre le menu du navigateur et choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ». Déjà installée ? Ouvre-la de là.", "Para instalar Campfires, abre el menú del navegador y elige «Instalar aplicación» o «Agregar a la pantalla principal». Si ya está instalada, ábrela desde ahí.", "Per installare Campfires, apri il menu del browser e scegli “Installa app” o “Aggiungi a schermata Home”. Se è già installata, aprila da lì.", "Para instalar o Campfires, abra o menu do navegador e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”. Se já estiver instalado, abra por lá.", "Open het menu van de browser en kies ‘App installeren’ of ‘Toevoegen aan startscherm’ om Campfires te installeren. Staat het er al, open het daar.", "Aby zainstalować Campfires, otwórz menu przeglądarki i wybierz „Zainstaluj aplikację” lub „Dodaj do ekranu głównego”. Jeśli jest już zainstalowana, otwórz ją stamtąd.", "Öppna webbläsarens meny och välj ”Installera appen” eller ”Lägg till på startskärmen” för att installera Campfires. Är den redan installerad öppnar du den därifrån.", "Campfires’ı yüklemek için tarayıcının menüsünü açıp “Uygulamayı yükle” veya “Ana ekrana ekle”yi seç. Zaten yüklüyse oradan aç.", "Чтобы установить Campfires, открой меню браузера и выбери «Установить приложение» или «Добавить на главный экран». Если оно уже установлено, открой его оттуда.", "Щоб установити Campfires, відкрий меню браузера й вибери «Установити додаток» або «Додати на головний екран». Якщо його вже встановлено, відкрий його звідти.", "Campfiresをインストールするには、ブラウザのメニューを開き、「アプリをインストール」または「ホーム画面に追加」を選んでください。インストール済みなら、そこから開いてください。", "Campfires를 설치하려면 브라우저 메뉴에서 “앱 설치” 또는 “홈 화면에 추가”를 선택하세요. 이미 설치했다면 거기에서 여세요.", "要安装 Campfires，请打开浏览器菜单，选择“安装应用”或“添加到主屏幕”。如果已经安装，请从那里打开。"],
+    installed: ["Campfires is installed.", "Campfires ist installiert.", "Campfires est installée.", "Campfires está instalada.", "Campfires è installata.", "O Campfires está instalado.", "Campfires is geïnstalleerd.", "Campfires jest zainstalowane.", "Campfires är installerad.", "Campfires yüklendi.", "Campfires установлено.", "Campfires встановлено.", "Campfiresをインストールしました。", "Campfires를 설치했어요.", "Campfires 已安装。"],
     getApp: ["Get the app", "App holen", "Obtenir l’appli", "Obtener la app", "Scarica l’app", "Baixar o app", "App downloaden", "Pobierz aplikację", "Hämta appen", "Uygulamayı indir", "Скачать приложение", "Завантажити застосунок", "アプリを入手", "앱 받기", "获取应用"],
     openMore: ["Open…", "Öffnen …", "Ouvrir…", "Abrir…", "Apri…", "Abrir…", "Openen…", "Otwórz…", "Öppna…", "Aç…", "Открыть…", "Відкрити…", "開く…", "열기…", "打开…"],
     openFolder: ["Open a folder…", "Ordner öffnen …", "Ouvrir un dossier…", "Abrir una carpeta…", "Apri una cartella…", "Abrir uma pasta…", "Map openen…", "Otwórz folder…", "Öppna en mapp…", "Klasör aç…", "Открыть папку…", "Відкрити теку…", "フォルダを開く…", "폴더 열기…", "打开文件夹…"],
@@ -23379,7 +23399,7 @@ const CSM = {
   get testing() { return CS.testing; }, noted: (m) => CS.noted.has(csNoteKey(m)), note: csNote,
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
   get more() { return G.more && (() => { location.href = G.more; }); },
-  get foot() { return [...(G.tw ? G.tw.foot : []), ...(G.place ? [[word("report"), reportStory]] : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...(G.home ? [[word("other"), () => { top.location.href = G.home + "/play/#library"; }]] : (APP && APP.only) || G.only ? [] : [[word("other"), () => showStart()]])]; },
+  get foot() { return [...(G.tw ? G.tw.foot : []), ...(G.place ? [[word("report"), reportStory]] : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...(G.home && onHome() ? [] : G.home ? [[word("other"), () => { top.location.href = G.home + "/play/#library"; }]] : (APP && APP.only) || G.only ? [] : [[word("other"), () => showStart()]])]; },
   settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: [
     CS.langs.length > 1 ? [{ label: word("language"), value: csLangName(CS.code), page: { title: word("language"), groups: () => [CS.langs.map((l) => ({ label: csLangName(l), picked: l === CS.code, pick: () => csLang(l) }))] } }] : [],
     CSM.look.own && CSM.look.own.layout ? CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } })) : [], ...csNoteRows()], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
@@ -23627,7 +23647,8 @@ if (!APP) for (const k of ["visibilitychange", "pageshow"]) window.addEventListe
 // Opens a story of the library; true if it is open.
 async function libGo(id) {
   if (libOn() && G.gameId === id) { if (!$("#start").hidden) $("#backToGame").click(); return true; }
-  const s = LIB.list.find((x) => x.id === id); if (s && s.link) { (window.top === window ? window : window.top).location.href = s.link; return false; } // (played at an address of its own)
+  const s = LIB.list.find((x) => x.id === id); if (s && s.link && LIBRARY && onHome() && linkId(s.link)) return openLink(linkId(s.link)); // (the web app plays it itself)
+  if (s && s.link) { (window.top === window ? window : window.top).location.href = s.link; return false; } // (played at an address of its own)
   await handleInput(id); return G.gameId === id && $("#start").hidden;
 }
 async function libDrop(s) {
@@ -23653,7 +23674,7 @@ const libAhead = () => { const s = LIB.list[0]; return libOwn() || !s || (libOn(
 // A story played from its link is put in the library of the player at the site, which has another address: by a page of it
 // in a hidden frame (site/keep.html). (G.home: the site's address, in the stories library only)
 function libLink() {
-  if (!G.home) return; const f = el("iframe"); f.hidden = true; f.src = G.home + "/play/keep.html";
+  if (!G.home || onHome()) return; const f = el("iframe"); f.hidden = true; f.src = G.home + "/play/keep.html";
   f.onload = () => f.contentWindow.postMessage({ story: G.place, title: libTitle() }, G.home); document.body.append(f);
 }
 STORY-ONLY] */
@@ -24000,11 +24021,11 @@ async function openLink(id) {
   const from = async (what) => { let r; try { r = await fetch(`${LIBRARY}/${id}/${what}`); } catch (e) { throw new Error(libWord("noReach")); } if (!r.ok) throw new Error(libWord(r.status === 404 ? "noStory" : "noReach")); return r; };
   try {
     tell(libWord("openingIt")); let s; try { s = await (await from("story.json")).json(); } catch (e) { if (!kept) throw e; } // (without a connection the one kept is played)
-    if (turn !== opening) return false; if (kept && (!s || kept.ver === s.changed)) return await libGo(kept.id);
+    if (turn !== opening) return false; if (kept && (!s || kept.ver === s.changed)) { if (onHome()) await libChange((l) => l.filter((x) => x.id !== "link:" + id)).catch(() => {}); return await libGo(kept.id); }
     if (s.adult && !await confirmBox(libWord("adultAsk"), libWord("adultYes"), libWord("cancel"))) { startMsg(""); return false; }
     const file = new File([await (await from("story.zip")).blob()], id + ".zip"); while (loading) await new Promise((r) => setTimeout(r, 50));
     if (turn !== opening) return false; const was = openFiles(); await handleInput([{ file }], id); if (openFiles() === was) throw new Error($("#startMsg").textContent || libWord("noStory"));
-    await libChange((l) => l.map((x) => (x.id === G.gameId ? { ...x, pub: id, ver: s.changed } : x))).catch(() => {}); return true;
+    await libChange((l) => l.filter((x) => !onHome() || x.id !== "link:" + id).map((x) => (x.id === G.gameId ? { ...x, pub: id, ver: s.changed } : x))).catch(() => {}); return true;
   } catch (e) { if (turn === opening) tell(e.message || String(e), true); return false; }
 }
 // A link pasted: to a published story, or to a file anywhere that its site lets other pages read.
@@ -24063,6 +24084,12 @@ async function bootStory() {
 STORY-ONLY] */
   keepPage();
   try { LIB.list = libSort(await kvGet('lib') || []); } catch (e) { /* no storage */ }
+  const asked = LIBRARY && new URLSearchParams(location.search).get("story"); // (campfires.ink/stories/ID in the web app, or a story page's Install)
+  if (asked && /^[A-Za-z0-9-]{1,80}$/.test(asked)) {
+    const install = new URLSearchParams(location.search).has("install"); history.replaceState(null, "", location.pathname);
+    try { LIB.list = libSort(await kvGet("lib") || []); } catch (e) { /* no storage */ }
+    showStart(""); await openLink(asked); notifyBack(); if (install) await installAsk(); return;
+  }
   if (location.hash === "#library") { history.replaceState(null, "", location.pathname + location.search); showStart(""); return; } // (from a published story: libLink)
   try { files = await loadStoredFiles(); } catch (e) { files = null; }
   if (files && files.size) {

@@ -654,7 +654,7 @@ func TestPublishPage(t *testing.T) {
   library.call = async (to, path, who, m) => { sent.push([m.do, m.id, m.until].filter(Boolean).join(" ")); if (m.do === "versions") return { versions: old }; if (m.do === "restore" && m.id === "well") { live.push(mk("well", {})); gone = []; } if (m.do === "clear") throw new Error("not by the file"); return { name: "Alice", at: "alice", ...(m.do === "mine" && { passkeys: 1, safe: true, stories: live, gone }) }; };
   let again = 0; account.again = async () => { again++; }; choose = async (words, all) => { got.push(words.slice(0, 23)); return all[1].value; }; const wait = () => new Promise((r) => setTimeout(r, 40)), row = (id) => document.querySelector("[data-story=" + id + "]"), older = (r) => [...r.querySelectorAll("button")].find((b) => b.dataset.tip === "Older versions");
   let link = ""; Object.defineProperty(navigator, "clipboard", { value: { writeText: async (x) => { link = x; } } });
-  await login("Alice"); await wait(); const two = row("lamp").querySelectorAll(".own > *"); two[1].click(); await wait(); got.push([...two].map((b) => b.dataset.tip + " " + (b.hash || "")).join(), link); got.push(location.pathname, $("gone").hidden);
+  await login("Alice"); await wait(); const two = row("lamp").querySelectorAll(".own > *"); two[1].click(); await wait(); got.push([...two].map((b) => b.dataset.tip + " " + (b.hash || "")).join(), link.replace(location.origin, "")); got.push(location.pathname, $("gone").hidden);
   // (the story's own tools, as that page has them)
   { const real = mine, put = () => { for (const s of live) if (s.older && row(s.id)) row(s.id).append(olderButton(s, row(s.id))); }; owned = async () => { await real(); put(); }; put(); }
   older(row("lamp")).click(); await wait(); const list = row("lamp").querySelector(".older"); got.push(list.querySelectorAll(".mine").length, list.textContent.includes("The torch"));
@@ -664,7 +664,7 @@ func TestPublishPage(t *testing.T) {
   const real = fetch; window.fetch = async (url, how) => (how ? real(url, how) : new Response(JSON.stringify({ author: { name: "Alice", at: "alice", links: JSON.stringify([{ label: "", to: "https://alice.test/x" }, { label: "Bad", to: "javascript:1" }]), support: null }, stories: [live[0]] })));
   await account.out(); await wait(); got.push(document.querySelectorAll("#list button:not(.tags button)").length, $("yours").hidden, $("gone").hidden, [...$("links").children].map((a) => a.textContent + " " + a.href).join()); return { got };
 `, &got)
-	if want := []any{"Edit #lamp,Copied ", "https://stories.test/lamp/", "/by/alice", false, 2.0, true, "Delete the older versio", 1.0, "not by the file", true, "Bring this version back", "The torch is back.", true, true,
+	if want := []any{"Edit #lamp,Copied ", "/stories/lamp", "/by/alice", false, 2.0, true, "Delete the older versio", 1.0, "not by the file", true, "Bring this version back", "The torch is back.", true, true,
 		"me,mine,versions lamp,clear lamp,restore lamp 1781904600000,mine,versions well,restore well 1781913600000,mine", 0.0, true, true, "alice.test https://alice.test/x"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s the author's page gives %v, want %v", got.Error, got.Got, want)
 	}

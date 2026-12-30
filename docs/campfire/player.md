@@ -117,9 +117,9 @@ anything while the page is in view, and lines that came due while the page was c
   without its marks. It is silent unless *Message sounds* is on in the settings,
   which it isn't until the reader turns it on, or in a story with a `message
   sound`.
-- **Turning them on:** *Notifications* in the settings, off until then, and kept per
-  story. Choosing it asks for the browser's permission. Refused, or with no
-  notifications in the browser, a note says so and the story goes on.
+- **On from the start**, and kept per story. At your first tap in a story the browser
+  asks for its permission. Refused, or with no notifications in the browser, a note says
+  so and the story goes on. Turn them off with *Notifications* in the settings.
 - Once allowed, turning them on shows one at once, to try them. If the
   browser refuses to show one, a toast gives its reason.
 - A phone pauses a page soon after another app is opened (Android 14 and
@@ -134,6 +134,21 @@ anything while the page is in view, and lines that came due while the page was c
 - **Chrome on Android** shows a page's notifications only through a service worker: on a
   site of your own, put [`sw.js`](../../web/README.md#notifications-and-no-connection)
   beside the player.
+
+## As a web app
+
+A web app has an icon of its own, opens without the browser's bars, and works without a
+connection once a story is there. Get one with *Install web app* on a story's page.
+
+- **On Android and computers** it is Campfires, one app for all stories. On Android,
+  links to stories on campfires.ink then open in it.
+- **On an iPhone or iPad**, and in Safari on a Mac, each story is a web app of its own,
+  with its picture as the icon. Safari lets no page install it: tap *Share*, then *Add
+  to Home Screen* (on a Mac *File*, then *Add to Dock*). On an iPhone or iPad
+  notifications come only there, from iOS 16.4 on; a page in Safari has none. Links
+  always open in the browser.
+- **Your place doesn't move along.** What you played in the browser stays there, and the
+  web app starts the story from the beginning.
 
 ## My library
 

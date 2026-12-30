@@ -6,8 +6,8 @@
 <title>Not found: campfires</title>
 <!-- icon -->
 <script>
-// campfires.ink/stories/ID is a story of the library
-const m = /^\/(?:[a-z]{2}\/)?stories\/([A-Za-z0-9-]{1,80})\/?$/.exec(location.pathname); if (m) location.replace(`LIBRARY/${m[1]}/`);
+// campfires.ink/stories/ID is a story of the library. In the web app, which Android opens these links in, it is played there
+const m = /^\/(?:[a-z]{2}\/)?stories\/([A-Za-z0-9-]{1,80})\/?$/.exec(location.pathname); if (m) location.replace(matchMedia("(display-mode: standalone)").matches ? `/play/?story=${m[1]}` : `LIBRARY/${m[1]}/`);
 // campfires.ink/by/NAME is an author's page
 const by = /^\/((?:[a-z]{2}\/)?)by\/([^/]+)\/?$/.exec(location.pathname); if (by) location.replace(`/${by[1]}by/?${by[2]}`);
 </script>

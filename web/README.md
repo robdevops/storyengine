@@ -32,7 +32,12 @@ sub_filter 'content="og.png"' 'content="$scheme://$host/og.png"';
 ### Notifications and no connection
 
 On a web server with `https`, put `sw.js` beside the player. It works in the
-background; nothing is installed, and without it all else works the same.
+background, and without it all else works the same.
+
+With `player.webmanifest` and the three `icon-*.png` beside it too, and a
+link to them in the page's head, a browser can install the player as a web
+app. <https://campfires.ink/play/> is set up so (`scripts/site.js`), for all
+of campfires.ink; for another address, change `id`, `start_url` and `scope`.
 
 - **Notifications.** Chrome on Android shows a page's notifications only
   through it.
@@ -41,7 +46,8 @@ background; nothing is installed, and without it all else works the same.
   When the player is hidden or closed, what is to come is kept on the device,
   and the server is given only the browser's push address and the times. Its
   push is empty: the words come from the device. Back in the player, the rest
-  is called off. An iPhone allows none of this. Elsewhere the player has to be
+  is called off. An iPhone or iPad allows this only to a web app on the Home Screen.
+  Elsewhere the player has to be
   open, if only in the background.
 - **No connection.** With one the page always comes from the server. The copy
   kept in the browser opens when there is none, or when the server takes

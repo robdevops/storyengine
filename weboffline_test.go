@@ -17,8 +17,8 @@ var pageRules = regexp.MustCompile(`<meta http-equiv="Content-Security-Policy"[^
 
 // TestWebOffline checks the player without a connection, as the site has it:
 // its page opens from what its service worker kept when the network is gone,
-// is the newest one when it isn't, and other pages are left alone. Nothing
-// offers it as an app to install.
+// is the newest one when it isn't, and other pages are left alone. It has
+// what a browser needs to install it as an app.
 func TestWebOffline(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -58,7 +58,7 @@ func TestWebOffline(t *testing.T) {
 			files.ServeHTTP(w, r)
 		}
 	}), &got)
-	want := map[string]any{"first": "one", "newer": "two", "offline": "two", "query": "two", "other": "", "scopes": []any{"/play/"}, "links": []any{}}
+	want := map[string]any{"first": "one", "newer": "two", "offline": "two", "query": "two", "other": "", "scopes": []any{"/play/"}, "links": []any{"player.webmanifest", "icon-192.png"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}

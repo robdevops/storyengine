@@ -113,9 +113,10 @@ llegaron con la página cerrada.
 - El título es quien habla o, si no, el título de la historia, y el texto es la línea sin
   sus marcas. No suena a menos que *Sonidos de mensajes* esté activado en los ajustes: no lo
   está hasta que el lector lo activa, salvo en una historia con `message sound`.
-- **Para activarlas:** *Notificaciones* en los ajustes, desactivado hasta entonces y
-  guardado para cada historia. Al elegirlo, el navegador pide permiso. Si se rechaza, o el
-  navegador no tiene notificaciones, una nota lo dice y la historia continúa.
+- **Activadas desde el principio**, y se guardan para cada historia. Con el primer toque
+  en una historia, el navegador pide permiso. Si se rechaza, o el navegador no tiene
+  notificaciones, una nota lo dice y la historia continúa. Se desactivan con
+  *Notificaciones* en los ajustes.
 - Con el permiso dado, al activarlas se muestra una enseguida, para probar. Si el navegador
   se niega a mostrar una, un aviso da su motivo.
 - Un teléfono pausa una página poco después de abrir otra app (Android 14 y posteriores
@@ -132,6 +133,22 @@ llegaron con la página cerrada.
   service worker: en tu propio sitio, pon
   [`sw.js`](../../../web/README.md#notifications-and-no-connection) junto al
   reproductor.
+
+## Como app web
+
+Una app web tiene su propio ícono, se abre sin las barras del navegador y funciona sin
+conexión cuando la historia ya está ahí. Se obtiene con *Instalar la app web* en la
+página de una historia.
+
+- **En Android y en computadoras** es Campfires, una sola app para todas las historias.
+  En Android, los enlaces a historias de campfires.ink se abren entonces en ella.
+- **En un iPhone o iPad**, y en Safari en una Mac, cada historia es una app web aparte,
+  con su imagen como ícono. En Safari ninguna página puede instalarla: toca *Compartir*
+  y luego *Agregar a Inicio* (en una Mac, *Archivo* y luego *Agregar al Dock*). En un
+  iPhone o iPad las notificaciones llegan solo ahí, desde iOS 16.4; una página en Safari
+  no tiene. Los enlaces se abren siempre en el navegador.
+- **Tu avance no se traslada.** Lo que jugaste en el navegador se queda allí, y en la
+  app web la historia empieza desde el principio.
 
 ## Mi biblioteca
 

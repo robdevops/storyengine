@@ -4,6 +4,19 @@
 (() => {
   for (const copy of document.querySelectorAll(".copy")) { const wallet = copy.previousElementSibling.querySelector("code"); copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(wallet.textContent); copy.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(wallet); } }); }
 })();
+// Share: the phone's own list of apps, or else the link is copied. Install, in Safari: how to do it, as no page can there
+(() => {
+  const share = document.getElementById("share"), said = document.getElementById("shared"), install = document.getElementById("install"), how = document.getElementById("how");
+  if (share) share.addEventListener("click", async () => {
+    const { title, link } = share.dataset;
+    if (navigator.share && /Android|iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)) { try { await navigator.share({ title, url: link }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(link); said.textContent = $t("The link is copied."); } catch (e) { said.textContent = link; getSelection().selectAllChildren(said); }
+  });
+  if (how) {
+    if (/Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1)) { how.querySelector(".ios").hidden = true; how.querySelector(".mac").hidden = false; how.querySelector("h2").textContent = $t("Put this story in your Dock"); }
+    install.addEventListener("click", (e) => { e.preventDefault(); how.showModal(); }); document.getElementById("howDone").addEventListener("click", () => how.close());
+  }
+})();
 (() => {
   const at = document.getElementById("app"); if (!at) return;
   const get = document.getElementById("get"), said = document.getElementById("said"), app = JSON.parse(at.dataset.app);

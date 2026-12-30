@@ -2,6 +2,7 @@
 
      GET  /ID/             the story's page: play it here, or get it as an Android app or a zip
      GET  /ID/play/        the story, played in the story-only player, and /ID/play/sw.js, its service worker
+     GET  /ID/app.webmanifest  for the Home Screen of an iPhone or iPad, where each story is a web app of its own
      GET  /ID/story.zip    its files, for those pages, the site's editor and the Android app (mobile/app.js)
      GET  /ID/story.json   what it is, for the Android app
      GET  /ID/cover        its picture
@@ -88,7 +89,7 @@ async function freeId(title, taken) {
 const SAFE = { "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "x-frame-options": "DENY", "cross-origin-opener-policy": "same-origin", "strict-transport-security": "max-age=31536000" };
 const PLAIN = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 // the player can run its own code only, and reach nothing but this address
-const player = (env) => `default-src 'none'; script-src ${HASHES}; style-src 'unsafe-inline' blob:; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src 'self' blob: data:; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'self' ${env.SITE}; frame-ancestors 'self'`; // (the site's: site/keep.html)
+const player = (env) => `default-src 'none'; script-src ${HASHES}; style-src 'unsafe-inline' blob:; img-src 'self' data: blob: ${env.SITE}; media-src data: blob:; font-src data: blob:; connect-src 'self' blob: data:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'self' ${env.SITE}; frame-ancestors 'self'`; // (the site's: site/keep.html)
 
 function page(lang, status, title, body) {
   return new Response(`<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
@@ -584,12 +585,18 @@ async function ending(req, env) {
   return {};
 }
 
+// Safari, where a web app is added by hand and opens no links, so that each story is one of its own
+const isSafari = (req) => { const a = req.headers.get("user-agent") || ""; return /iPhone|iPad|iPod|Macintosh/.test(a) && !/(?:Chrome|Firefox|Edg)\//.test(a); };
+const homeOf = (req, env, s, id) => (isSafari(req) ? `<link rel="manifest" href="/${id}/app.webmanifest">\n<link rel="apple-touch-icon" href="${s.pic ? `/${id}/cover?${s.changed}` : `${esc(env.SITE)}/play/icon-192.png`}">\n<meta name="apple-mobile-web-app-title" content="${esc(s.title)}">\n` : "");
+
 // A story's own page, where its link leads: what it is, and the ways to play it.
 const APP = "https://localhost";
+const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3m-3.5 3.5L12 3l3.5 3.5M8 9.5H6v11h12v-11h-2"/></svg>';
 async function landing(req, env, url, s, id, lang) {
   const support = s.support || (await keyRow(env, s.key)).support; // (the story's own, or else those of all its author's)
   const $t = TALK[lang], site = esc(env.SITE), at = esc(url.origin), t = esc(s.title), about = esc(s.about || $t("A chat story by {author}", { author: s.author })), agent = req.headers.get("user-agent") || "", apple = /iPhone|iPad|iPod/.test(agent), app = s.app && !apple ? JSON.parse(s.app) : null, gifts = support ? [].concat(JSON.parse(support)) : [], isLink = (g) => g.to.startsWith("https://");
   // on Android the Campfires app can open the story itself; without it, this page comes back with ?app=none
+  const live = !url.pathname.includes("~"); // (not a look at one that is hidden)
   const engine = "https://github.com/robdevops/storyengine/releases/tag/nightly-android", none = url.searchParams.get("app") === "none";
   const ours = !/Android/.test(agent) ? "" : none ? `<li><div><h2>${$t("The Campfires app didn't open")}</h2><p>${$t("It isn't on this phone, or it is an old version. Install the newest one, then open this page again.")}</p></div><a class="btn" href="${engine}">${$t("Get Campfires")}</a></li>`
     : `<li><div><h2>${$t("Open it in the Campfires app")}</h2><p>${$t("If you have it on this phone, the story is kept there with your others.")}</p></div><a class="btn" href="${esc(`intent://story/${id}#Intent;scheme=campfire;package=org.robstevens.campfire;S.browser_fallback_url=${encodeURIComponent(`${url.origin}/${id}/?app=none`)};end`)}">${$t("Open the app")}</a></li>`;
@@ -599,7 +606,7 @@ async function landing(req, env, url, s, id, lang) {
     const to = isLink(g) && new URL(g.to), place = to && `<b>${esc(to.host)}</b>`, what = to ? g.label ? $t("{label}, at {place}", { label: esc(g.label), place }) : $t("At {place}", { place }) : `${esc(g.label)}:<br><code>${esc(g.to)}</code>`;
     return `<div>${i ? "" : `<h2>${$t("Support the author")}</h2>`}<p id="gift${i}">${what}</p></div>${to ? `<a class="btn" href="${esc(to.href)}" target="_blank" rel="noopener noreferrer nofollow ugc" aria-describedby="gift${i}">${$t("Donate")}</a>` : `<button class="btn copy" type="button" aria-describedby="gift${i}">${$t("Copy")}</button>`}`;
   };
-  const body = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${t}</title><meta name="description" content="${about}">
+  const body = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${t}</title>${live ? homeOf(req, env, s, id) : ""}<meta name="description" content="${about}">
 ${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${at}/${id}/cover` : `${site}/og.png`)}<meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,${esc(encodeURIComponent(FLAME.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ')))}">
 <style>@font-face{font-family:Fig;src:url(${site}/figtree.woff2);font-weight:300 900;font-display:swap}
@@ -611,23 +618,25 @@ header{background:linear-gradient(#141e3c,#2b3d6e 62%,#6d6790);color:#f4f6fd;pad
 h1{font-size:clamp(28px,6vw,42px);line-height:1.12;font-weight:800;overflow-wrap:anywhere;text-wrap:balance}.by{color:#d5def3;margin-top:6px}.about{margin-top:20px;font-size:19px;overflow-wrap:anywhere}.tags{color:#c3cdea;font-size:15px;margin-top:10px;overflow-wrap:anywhere}
 main{max-width:46rem;margin:0 auto;padding:28px 20px 60px}h2{font-size:20px;line-height:1.25}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border:0;border-radius:23px;font:700 16px Fig,system-ui,sans-serif;text-decoration:none;cursor:pointer;background:var(--ink);color:light-dark(#fff,#121b35)}
-.btn[disabled]{opacity:.6;cursor:default}.play{background:#ff8f3f;color:#26120a;font-size:19px;min-height:58px;padding:0 34px;border-radius:29px;margin-top:26px}
+.btn[disabled]{opacity:.6;cursor:default}.play{background:#ff8f3f;color:#26120a;font-size:19px;min-height:58px;padding:0 34px;border-radius:29px;margin-top:0}.do{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}.also{background:#ffffff24;color:#f4f6fd;min-height:58px;padding:0 24px;border-radius:29px}#shared{margin-top:10px;overflow-wrap:anywhere}#shared:empty{display:none}
+dialog{margin:auto;max-width:min(28rem,calc(100% - 32px));padding:26px;border:0;border-radius:26px;background:var(--card);color:var(--ink)}dialog::backdrop{background:#0009}dialog ol{margin:16px 0;padding-left:1.4em}dialog li{padding:5px 0}dialog li svg{width:22px;height:22px;vertical-align:-4px}dialog p+p{margin-top:18px}
 .ways{list-style:none;padding:0;border-top:1px solid var(--line)}.ways li{padding:22px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center}.ways p{color:var(--soft);font-size:16px;margin-top:4px}
 code{font:15px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;color:var(--ink)}.said{grid-area:auto/1/auto/-1}.said:empty{display:none}#support{row-gap:14px}.foot{margin-top:26px;color:var(--soft);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 22px}[hidden]{display:none!important}
-@media(max-width:560px){.story img{width:104px;height:104px;border-radius:20px}.story{gap:16px}.play{width:100%}.ways li{grid-template-columns:minmax(0,1fr);justify-items:start}.ways .btn{margin-top:8px}}</style></head>
+@media(max-width:560px){.story img{width:104px;height:104px;border-radius:20px}.story{gap:16px}.play{width:100%}.also{flex:1;padding:0 16px}.ways li{grid-template-columns:minmax(0,1fr);justify-items:start}.ways .btn{margin-top:8px}}</style></head>
 <body><header><p class="site"><a href="${site}/">${FLAME}campfires</a></p>
 <div class="story${s.pic ? "" : " bare"}">${s.pic ? '<img src="cover" alt="" width="148" height="148">' : ""}<div><h1>${t}</h1><p class="by">${$t("by {author}", { author: `<a href="${site}/by/${esc(encodeURIComponent(markOf(s.author)))}">${esc(s.author)}</a>` })}</p></div></div>
 ${s.about ? `<p class="about">${esc(s.about)}</p>` : ""}<p class="tags">${[name(s.genre), ...s.tags.split(",").filter(Boolean).map(said)].map(esc).join(" · ")}</p>
-<p><a class="btn play" href="play/">${$t("Play it here")}</a></p></header>
+<p class="do"><a class="btn play" href="play/">${$t("Play in browser")}</a>${!live ? "" : `${/Firefox\//.test(agent) && !/Android/.test(agent) ? "" : `<a class="btn also" id="install" ${isSafari(req) ? 'href="#how" role="button"' : `href="${site}/play/?story=${id}&amp;install"`}>${$t("Install web app")}</a>`}<button class="btn also" type="button" id="share" data-title="${t}" data-link="${site}/stories/${id}">${$t("Share")}</button>`}</p><p id="shared" role="status"></p></header>
+${live && isSafari(req) ? `<dialog id="how" aria-labelledby="howTitle"><h2 id="howTitle">${$t("Put this story on your Home Screen")}</h2><ol class="ios"><li>${$t("Tap {icon} Share in Safari. On some iPhones it is in the ••• menu.", { icon: SHARE })}</li><li>${$t("Choose “Add to Home Screen”.")}</li><li>${$t("Tap “Add”.")}</li></ol><ol class="mac" hidden><li>${$t("Open Safari's File menu.")}</li><li>${$t("Choose “Add to Dock”.")}</li></ol><p>${$t("The story then has its own icon, and can tell you when a message comes. It starts from the beginning there.")}</p><p><button class="btn" type="button" id="howDone">${$t("Close")}</button></p></dialog>` : ""}
 <main><ul class="ways">
 ${app ? `<li id="app" data-app="${esc(JSON.stringify(app))}" data-file="${nameOf(app.name) || "app"}"><div><h2>${$t("Get it as an Android app")}</h2><p>${$t("For Android 8 or later. It plays without a connection, and tells you when a message comes.")}</p></div><button class="btn" id="get" type="button">${$t("Get the app")}</button><p class="said" id="said" role="status"></p></li>` : ""}
 ${ours}<li><div><h2>${$t("Download it for your own player")}</h2><p>${$t("The story as a .zip. Open it in the {app}Campfires app{end} on Android, or put it in the stories folder of your {bot}storyengine bot{end}.", { app: `<a href="${engine}">`, bot: '<a href="https://github.com/robdevops/storyengine#readme">', end: "</a>" })}</p></div><a class="btn" href="story.zip" download>${$t("Download the .zip")}</a></li>
 ${gifts.length ? `<li id="support">${gifts.map(gift).join("")}<p class="said">${$t("It goes to the author. campfires has no part in it.")}</p></li>` : ""}
 </ul>
 <p class="foot"><a href="${site}/stories/">${$t("More stories")}</a><a href="${site}/publish/">${$t("Publish your own")}</a><a href="report">${$t("Report this story")}</a></p></main>
-${app || gifts.some((g) => !isLink(g)) ? `<script src="/open.js${lang === "en" ? "" : "?lang=" + lang}"></script>` : ""}</body></html>`;
+${live || app || gifts.some((g) => !isLink(g)) ? `<script src="/open.js${lang === "en" ? "" : "?lang=" + lang}"></script>` : ""}</body></html>`;
   return new Response(body, { headers: { ...SAFE, "x-frame-options": "DENY", "content-type": "text/html; charset=utf-8", vary: "user-agent, accept-language", "cache-control": "private, no-cache",
-    "content-security-policy": `default-src 'none'; script-src ${url.origin}/open.js; style-src 'unsafe-inline'; img-src 'self' data:; font-src ${env.SITE}; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` } });
+    "content-security-policy": `default-src 'none'; script-src ${url.origin}/open.js; style-src 'unsafe-inline'; img-src 'self' data: ${env.SITE}; font-src ${env.SITE}; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` } });
 }
 
 async function report(req, env, s, lang) {
@@ -646,7 +655,7 @@ async function report(req, env, s, lang) {
 }
 
 async function read(req, env, ctx, url, lang) {
-  const $t = TALK[lang], m = /^\/([A-Za-z0-9-]{1,80})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(play|(?:play\/)?(?:story\.zip|report)|play\/|play\/sw\.js|story\.json|cover)?)?$/.exec(url.pathname);
+  const $t = TALK[lang], m = /^\/([A-Za-z0-9-]{1,80})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(play|(?:play\/)?(?:story\.zip|report)|play\/|play\/sw\.js|story\.json|cover|app\.webmanifest)?)?$/.exec(url.pathname);
   // (the Campfires app's page is at this address on the phone)
   // (and the site's editor opens a published story again)
   const from = req.headers.get("origin"), known = from === APP || from === env.SITE, cors = { vary: "origin, sec-fetch-site", ...(known && { "access-control-allow-origin": from }) };
@@ -668,6 +677,9 @@ async function read(req, env, ctx, url, lang) {
     return c.cover ? new Response(new Uint8Array(c.cover), { headers: { ...SAFE, "content-type": "image/jpeg", "content-security-policy": PLAIN, "cross-origin-resource-policy": "cross-origin", "cache-control": "public, max-age=300" } }) : gone(env, lang);
   }
   if (what === "story.json") return new Response(JSON.stringify({ id, title: s.title, author: s.author, adult: s.genre === "adult", changed: s.changed }), { headers: { ...SAFE, ...cors, "content-type": "application/json", "cache-control": "no-store" } });
+  // on an iPhone or iPad (and in Safari on a Mac) the story is a web app of its own; elsewhere the site's player is one for all (web/player.webmanifest)
+  if (what === "app.webmanifest") return new Response(JSON.stringify({ id: `/${id}/`, name: s.title, short_name: s.title, start_url: `/${id}/play/`, scope: `/${id}/`, display: "standalone", background_color: "#121B35", theme_color: "#121B35",
+    icons: [s.pic ? { src: `/${id}/cover?${s.changed}`, sizes: "400x400", type: "image/jpeg" } : { src: `${env.SITE}/play/icon-512.png`, sizes: "512x512", type: "image/png" }] }), { headers: { ...SAFE, "content-type": "application/manifest+json", "cache-control": "no-cache" } });
   if (what === "sw.js") return new Response(SW, { headers: { ...SAFE, "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" } });
   if (what === "story.zip") {
     // for this address's own pages, the site and the app, so that the library is no place to host files for others
@@ -681,10 +693,10 @@ async function read(req, env, ctx, url, lang) {
   if (!url.pathname.endsWith("/")) return Response.redirect(`${url.origin}${url.pathname}/${url.search}`, 301);
   if (!what) return landing(req, env, url, s, id, lang);
   const t = esc(s.title), about = esc(s.about || $t("A chat story by {author}", { author: s.author })), tag = (k, v) => `<meta property="og:${k}" content="${v}">\n`;
-  const head = `${BEFORE}<title>${t}</title>\n<meta name="description" content="${about}">\n<meta name="campfire-story" content="${id}">\n${till ? "" : `<meta name="campfire-site" content="${esc(env.SITE)}">\n`}${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${esc(url.origin)}/${id}/cover` : `${esc(env.SITE)}/og.png`)}<meta name="twitter:card" content="summary">\n`;
+  const head = `${BEFORE}<title>${t}</title>\n${till ? "" : homeOf(req, env, s, id)}<meta name="description" content="${about}">\n<meta name="campfire-story" content="${id}">\n${till ? "" : `<meta name="campfire-site" content="${esc(env.SITE)}">\n`}${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${esc(url.origin)}/${id}/cover` : `${esc(env.SITE)}/og.png`)}<meta name="twitter:card" content="summary">\n`;
   const { readable, writable } = new TransformStream();
   ctx.waitUntil((async () => { const w = writable.getWriter(); await w.write(enc.encode(head)); await w.write(new Uint8Array(REST)); await w.close(); })().catch(() => {})); // (a reader can leave before the end)
-  return new Response(readable, { headers: { ...SAFE, "x-frame-options": "SAMEORIGIN", "content-type": "text/html; charset=utf-8", "content-security-policy": player(env), vary: "accept-language", "cache-control": "private, max-age=60" } });
+  return new Response(readable, { headers: { ...SAFE, "x-frame-options": "SAMEORIGIN", "content-type": "text/html; charset=utf-8", "content-security-policy": player(env), vary: "accept-language, user-agent", "cache-control": "private, max-age=60" } });
 }
 
 // Notifications while the player is closed. A phone's browser gives an address to push to; it is kept here with the times

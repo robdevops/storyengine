@@ -173,7 +173,7 @@ function lock(html, library, play = false) {
   const mine = [...html.matchAll(/<script(?: type="module")?>([^]*?)<\/script>/g)].map((m) => ` 'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'`).join("");
   const top = '<meta charset="utf-8">\n';
   if (html.split(top).length !== 2) throw new Error("a page doesn't begin as it did");
-  return html.replace(top, () => `${top}<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src${play ? "" : " 'self'"}${mine}; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:${library ? " " + library : ""}; media-src ${play ? "'self' " : ""}data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data:${play ? " https:" : ""}${library ? " " + library : ""}; worker-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">\n`);
+  return html.replace(top, () => `${top}<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src${play ? "" : " 'self'"}${mine}; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:${library ? " " + library : ""}; media-src ${play ? "'self' " : ""}data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data:${play ? " https:" : ""}${library ? " " + library : ""}; worker-src 'self'; manifest-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">\n`);
 }
 
 function build(out, base, library) {
@@ -207,10 +207,11 @@ function build(out, base, library) {
   put("og.png", fs.readFileSync(path.join(ROOT, "web/og.png")));
   for (const [name, story] of [["play"], ["starter", "starter"], ["example", "testdata/between-floors"]]) {
     // (the starter, which the home page shows, leads on to the library at its end)
-    put(name + "/index.html", lock(story ? inPhone(name === "starter" ? online.replace("\n<title>", '\n<meta name="campfire-more" content="../play/">\n<title>') : player) : online, library, true));
+    put(name + "/index.html", lock(story ? inPhone(name === "starter" ? online.replace("\n<title>", '\n<meta name="campfire-more" content="../play/">\n<title>') : player) : online.replace("\n<title>", '\n<link rel="manifest" href="player.webmanifest">\n<link rel="apple-touch-icon" href="icon-192.png">\n<meta name="theme-color" content="#121B35">\n<title>'), library, true));
     if (story) put(name + "/story.zip", zipOf(path.join(ROOT, story)));
   }
   // play/'s service worker: notifications, and it opens without a connection (keepPage in the player)
+  for (const f of ["player.webmanifest", "icon-192.png", "icon-512.png", "icon-round.png"]) put("play/" + f, fs.readFileSync(path.join(ROOT, "web", f))); // (with them a browser can install it)
   put("play/sw.js", fs.readFileSync(path.join(ROOT, "web/sw.js"), "utf8").replace('const PUSH = ""', `const PUSH = ${JSON.stringify(library && library + "/api/push")}`));
   put("campfire.js", format(whole));
   // a page names the scripts and styles it was made with, so that a browser that has kept an older one doesn't mix the two

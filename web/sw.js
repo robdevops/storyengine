@@ -1,6 +1,7 @@
 /* Lets the player open without a connection once it has been visited, and shows its notifications where
    a page can't (Chrome on Android). It stands beside the player, which registers it and puts itself in the cache
-   (keepPage in player.html). It keeps no story and no progress: those are in the browser's own storage.
+   (keepPage in player.html). It keeps no progress: that is in the browser's own storage, and of stories only a
+   published one that is a web app of its own.
 
    With PUSH, notifications come while the player is closed, too. The page hands over what is to come when it is hidden;
    that stays here, and the server is told only in how long to push, with nothing in the push (library/worker.js). */
@@ -15,15 +16,16 @@ globalThis.addEventListener("activate", (e) => e.waitUntil(globalThis.clients.cl
 async function page(req, url, event) {
   const cache = await caches.open(CACHE), kept = await cache.match(url), net = fetch(req);
   if (!kept) return net;
-  const fresh = net.then(async (r) => { if (r.ok && /^text\/html/.test(r.headers.get("content-type") || "")) await cache.put(url, r.clone()); return r; });
-  event.waitUntil(fresh.catch(() => {}));
+  let put; // (kept beside, so that a big story or a full disk never brings back the old one)
+  const fresh = net.then((r) => { if (r.ok && /^(?:text\/html|application\/zip)/.test(r.headers.get("content-type") || "")) put = cache.put(url, r.clone()); return r; });
+  event.waitUntil(fresh.then(() => put).catch(() => {}));
   const late = new Promise((done) => setTimeout(done, WAIT));
   try { const r = await Promise.race([fresh, late]); return r && r.status < 500 ? r : kept; } catch (e) { return kept; }
 }
 
 globalThis.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (event.request.mode !== "navigate" || event.request.method !== "GET" || url.origin !== location.origin) return;
+  if ((event.request.mode !== "navigate" && !url.pathname.endsWith("/play/story.zip")) || event.request.method !== "GET" || url.origin !== location.origin) return;
   event.respondWith(page(event.request, url.origin + url.pathname, event));
 });
 

@@ -80,7 +80,7 @@ async function mine() {
   const gone = sessionStorage.getItem("campfires-gone"); if (gone) { sessionStorage.removeItem("campfires-gone"); say("said", $t("{title} is deleted.", { title: gone })); $("said").scrollIntoView({ block: "nearest" }); }
 }
 function own(s) {
-  const li = card(s), both = el("div", "", "own"), link = `${AT}/${s.id}/`; li.dataset.story = s.id;
+  const li = card(s), both = el("div", "", "own"), link = `${HOME}stories/${s.id}`; li.dataset.story = s.id;
   const state = s.status === "hidden" ? $t("Taken down for now") : s.unlisted ? $t("Unlisted: only people with the link can find it") : s.listed > 0 ? "" : $t("Not in the list yet"); if (state) li.querySelector(".row>div").append(el("p", state, "soft state"));
   const share = press("share", $t("Copy the link"), $t("Copy the link: {title}", { title: s.title }), async () => {
     try { await navigator.clipboard.writeText(link); iconOn(share, "done", $t("Copied"), $t("Copied")); note(li, ""); setTimeout(() => iconOn(share, "share", $t("Copy the link"), $t("Copy the link: {title}", { title: s.title })), 2500); } catch (e) { note(li, link); getSelection().selectAllChildren(li.querySelector(".noted")); }

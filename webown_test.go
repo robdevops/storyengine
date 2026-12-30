@@ -416,3 +416,85 @@ func TestStoryOnlyListed(t *testing.T) {
 		t.Errorf("got %+v, listed %q, its worker asked for: %v", got, listed, worker)
 	}
 }
+
+// A link to a story opens the story's page in a browser, and plays the story in the site's web app. The page's Install
+// leads to the question that installs that app.
+func TestWebInstall(t *testing.T) {
+	const wait = `const wait = async (f) => { for (let n = 0; n < 200; n++) { const x = f(); if (x) return x; await new Promise((r) => setTimeout(r, 50)); } throw new Error("waited: " + f); };`
+	story := zipOf(t, map[string]string{"gate_en.twee": ":: StoryTitle\nThe gate\n\n:: Start\n[chat Alice]\nAlice: Shut it?\n[[Yes|Shut]]\n\n:: Shut\nAlice: Thanks.\n[ending Shut: Done.]\n"})
+	library := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		switch r.URL.Path {
+		case "/the-gate/story.json":
+			io.WriteString(w, `{"id":"the-gate","title":"The gate","author":"Alice","adult":false,"changed":5}`)
+		case "/the-gate/story.zip":
+			io.WriteString(w, story)
+		case "/the-gate/":
+			w.Header().Set("Content-Type", "text/html")
+			io.WriteString(w, `<script>location.replace(new URL("/app", document.referrer))</script>`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer library.Close()
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY="+library.URL)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const app = `<head><script>{ const m = matchMedia.bind(window); window.matchMedia = (q) => (q.includes("standalone") && sessionStorage.app ? { matches: true } : m(q)); }</script>`
+	files, seen := http.FileServer(http.Dir(out)), []string{}
+	var got struct {
+		Error, Install, App string
+		Asked               bool
+	}
+	chromePage(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page := func(name, more string) {
+			b, _ := os.ReadFile(filepath.Join(out, name))
+			w.Header().Set("Content-Type", "text/html")
+			w.Header().Set("Referrer-Policy", "unsafe-url")
+			io.WriteString(w, strings.Replace(pageRules.ReplaceAllString(string(b), ""), "<head>", app, 1)+more)
+		}
+		seen = append(seen, r.URL.RequestURI())
+		switch r.URL.Path {
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			io.WriteString(w, `<script>location.replace("/stories/the-gate");</script>`)
+		case "/stories/the-gate":
+			page("404.html", "")
+		case "/app":
+			w.Header().Set("Content-Type", "text/html")
+			io.WriteString(w, `<script>location.replace("/play/?story=the-gate&install");</script>`)
+		case "/play/":
+			page("play/index.html", `<script>(async () => { `+wait+`
+  await wait(() => document.querySelector(".krow"));
+  if (sessionStorage.app) { await wait(() => document.querySelector(".krow").textContent.includes("Shut it?")); return { install: sessionStorage.app, asked: true, app: document.querySelector(".krow").textContent + location.search }; }
+  const e = new Event("beforeinstallprompt", { cancelable: true }); let asked = false; e.prompt = async () => { asked = true; }; dispatchEvent(e);
+  const text = (await wait(() => !document.getElementById("modalWrap").hidden && document.getElementById("modalText"))).textContent; [...document.querySelectorAll("#modalBtns button")].pop().click();
+  await wait(() => asked); sessionStorage.app = text; location.href = "/stories/the-gate";
+})().catch((e) => ({ error: String(e.stack) })).then((x) => x && fetch("/result", { method: "POST", body: JSON.stringify(x) }));</script>`)
+		default:
+			files.ServeHTTP(w, r)
+		}
+	}), &got)
+	ways := strings.Join(seen, " ")
+	if got.Error != "" || !strings.HasPrefix(got.Install, "Install Campfires as a web app?") || !got.Asked || !strings.HasPrefix(got.App, "A") || !strings.Contains(got.App, "Shut it?") || strings.Contains(got.App, "?story") ||
+		!strings.Contains(ways, "/play/?story=the-gate&install") || strings.Count(ways, "/play/?story=the-gate") != 2 {
+		t.Errorf("got %+v by %s", got, ways)
+	}
+	var app2 struct {
+		Scope string
+		Start string `json:"start_url"`
+		Icons []struct{ Src string }
+	}
+	b, err := os.ReadFile(filepath.Join(out, "play/player.webmanifest"))
+	if err != nil || json.Unmarshal(b, &app2) != nil || app2.Scope != "/" || app2.Start != "/play/" || len(app2.Icons) != 3 {
+		t.Fatalf("%v: %s", err, b)
+	}
+	for _, i := range app2.Icons {
+		if _, err := os.Stat(filepath.Join(out, "play", i.Src)); err != nil {
+			t.Error(err)
+		}
+	}
+}
