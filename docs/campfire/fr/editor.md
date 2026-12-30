@@ -40,7 +40,6 @@ zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 | Ctrl+M | ⌃M | Ouvre les images, les sons et les vidéos |
 | Ctrl+P ou Maj+P | ⌘P ou ⇧P | Affiche ou masque l’aperçu |
 | Ctrl+E | ⌘E | Exporte la page web |
-| T | T | Exporte en Twee |
 | **Carte** | | |
 | N | N | Crée un nouveau passage |
 | Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Va au point commun précédent ou suivant |

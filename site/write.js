@@ -590,7 +590,7 @@ const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 // from the map they export the story
 const inUse = () => win(+document.activeElement?.closest(".edit")?.dataset.win) || win(open);
 const swap = (or) => { const w = win(+document.activeElement?.closest(".edit")?.dataset.win), name = w?.el.querySelector(".name"); if (!w) menuDo(or); else if (document.activeElement !== w.text) w.text.focus({ preventScroll: true }); else { name.focus({ preventScroll: true }); name.setSelectionRange(name.value.length, name.value.length); } };
-const KEYS = { l: () => menuDo("open"), t: () => swap("twee"), e: () => swap("page"), s: () => { const w = inUse(); if (w) w.el.querySelector(".wplay").click(); else if (sel.size === 1) from(by([...sel][0])); }, j: () => { const w = inUse(); if (joining) return; if (w) w.el.querySelector(".wjoin").click(); else if (canJoin()) both(); }, c: () => $("bCast").click(), v: () => $("bVars").click(), m: () => $("bFiles").click(), f: () => { $("bStory").click(); $("menu").querySelector("button")?.focus(); }, n: () => $("bNew").click(), p: () => { if (matchMedia("(max-width:860px)").matches) tab(!document.body.classList.contains("play")); else { if (document.activeElement === $("frame")) $("frame").blur(); $("fold").click(); } } };
+const KEYS = { l: () => menuDo("open"), t: () => swap(), e: () => swap("page"), s: () => { const w = inUse(); if (w) w.el.querySelector(".wplay").click(); else if (sel.size === 1) from(by([...sel][0])); }, j: () => { const w = inUse(); if (joining) return; if (w) w.el.querySelector(".wjoin").click(); else if (canJoin()) both(); }, c: () => $("bCast").click(), v: () => $("bVars").click(), m: () => $("bFiles").click(), f: () => { $("bStory").click(); $("menu").querySelector("button")?.focus(); }, n: () => $("bNew").click(), p: () => { if (matchMedia("(max-width:860px)").matches) tab(!document.body.classList.contains("play")); else { if (document.activeElement === $("frame")) $("frame").blur(); $("fold").click(); } } };
 // text of the page is selected, to be copied (a field that is no longer in use keeps its selection, which doesn't count)
 const marked = (w) => { const g = w.getSelection(); return !!String(g) && g.anchorNode?.nodeType === Node.TEXT_NODE; };
 function keys(e) {
@@ -599,7 +599,7 @@ function keys(e) {
   if ((typing && (!cmd || (MAC && e.ctrlKey && k !== "t"))) || (MAC && e.metaKey && "mnt".includes(k))) return;
   if (cmd && !typing && k === "z") go = () => (e.shiftKey ? back(next, past) : back(past, next)); else if (e.ctrlKey && !typing && !e.shiftKey && k === "y") go = () => back(next, past);
   else if (cmd && !typing && !e.shiftKey && (k === "arrowleft" || k === "arrowright")) go = () => $(k === "arrowleft" ? "bPrev" : "bNext").click();
-  else if (cmd ? !e.shiftKey && !(typing && (k === "c" || k === "v")) && !(k === "c" && marked(here ? window : $("frame").contentWindow)) : here && (e.shiftKey ? k === "p" : k === "n" || k === "t")) go = Object.hasOwn(KEYS, k) ? KEYS[k] : null;
+  else if (cmd ? !e.shiftKey && !(typing && (k === "c" || k === "v")) && !(k === "c" && marked(here ? window : $("frame").contentWindow)) : here && (e.shiftKey ? k === "p" : k === "n")) go = Object.hasOwn(KEYS, k) && (k !== "t" || document.activeElement?.closest(".edit")) ? KEYS[k] : null;
   // the browser's own keys for its zoom are the map's here, in a text too
   const near = cmd && { "+": "zIn", "=": "zIn", "-": "zOut", _: "zOut", 0: "zFit" }[e.code === "Digit0" ? 0 : k]; if (near) { e.preventDefault(); $(near).click(); return; }
   if (!go) return; e.preventDefault(); if (e.repeat && k !== "z" && k !== "y") return; if (k !== "f") { $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", false); noTongues(); } go();
@@ -822,7 +822,7 @@ function aboutPanel() {
 $("title").onclick = $("bAbout").onclick = aboutPanel;
 const shortcuts = () => {
   const c = (k) => (MAC ? (k === "M" ? "⌃" : "⌘") + k : $t("Ctrl") + "+" + k), l = [
-    [$t("Menu"), [c("F"), $t("Story")], [c("L"), $t("My stories")], [c("C"), $t("Characters")], [c("V"), $t("Variables")], [c("M"), $t("Pictures, sounds and videos")], [c("P"), $t("Live preview")], [c("E"), /* page */ $t("Export web page")], [MAC ? "T, ⌃T" : "T", $t("Export Twee")]],
+    [$t("Menu"), [c("F"), $t("Story")], [c("L"), $t("My stories")], [c("C"), $t("Characters")], [c("V"), $t("Variables")], [c("M"), $t("Pictures, sounds and videos")], [c("P"), $t("Live preview")], [c("E"), /* page */ $t("Export web page")]],
     [$t("Map"), ["N", $t("New passage")], [c("←"), $t("Previous common point")], [c("→"), $t("Next common point")], [c("Z"), $t("Undo")], [MAC ? "⇧⌘Z" : c("Y"), $t("Redo")], [c("+"), $t("Zoom in")], [c("−"), $t("Zoom out")], [c("0"), $t("Show the whole story")]],
     [$t("Passage"), [c("S"), $t("Play from here")], [c("J"), $t("Join")], [c("E"), /* name */ $t("Between name and text")], ["Tab", $t("Next open passage")], [MAC ? "⇧Tab" : "Shift+Tab", $t("Previous open passage")]]];
   return `<table class="keys"><caption>${$t("Shortcut keys")}</caption>${l.map(([name, ...keys]) => `<tbody><tr><th colspan="2" scope="rowgroup">${name}</th></tr>${keys.map(([k, what]) => `<tr><td><kbd>${k}</kbd></td><td>${what}</td></tr>`).join("")}</tbody>`).join("")}</table>`; };

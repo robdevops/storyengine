@@ -40,7 +40,6 @@ vergrößert sie, mit der Umschalttaste verkleinert er sie.
 | Strg+M | ⌃M | Öffnet die Bilder, Töne und Videos |
 | Strg+P oder Umschalt+P | ⌘P oder ⇧P | Blendet die Vorschau ein oder aus |
 | Strg+E | ⌘E | Exportiert die Webseite |
-| T | T | Exportiert Twee |
 | **Karte** | | |
 | N | N | Legt einen neuen Abschnitt an |
 | Strg+←, Strg+→ | ⌘←, ⌘→ | Zum vorigen oder nächsten gemeinsamen Punkt |

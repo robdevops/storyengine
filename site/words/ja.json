@@ -556,7 +556,6 @@
  "[[Say hello|Next passage]]": "[[あいさつする|次のパッセージ]]",
  "On the map, an arrow key goes to the next passage that way, the space bar follows the first choice, and Escape closes the passage. Hold Shift to move the map with the arrows. A double click on the empty map zooms in, and with Shift it zooms out.": "地図では、矢印キーでその方向にある次のパッセージに移動し、スペースキーで最初の選択肢の先に進み、Escキーでパッセージを閉じます。Shiftキーを押しながら矢印キーを押すと、地図が動きます。地図の何もない所をダブルクリックすると拡大し、Shiftキーを押しながらだと縮小します。",
  "Export web page": "Webページを書き出す",
- "Export Twee": "Tweeを書き出す",
  "Between name and text": "名前と本文の切り替え",
  "Menu": "メニュー",
  "Passage": "パッセージ",

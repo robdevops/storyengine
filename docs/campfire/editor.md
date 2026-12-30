@@ -36,7 +36,6 @@ click on the empty map zooms in, and with Shift it zooms out.
 | Ctrl+M | ⌃M | Opens the pictures, sounds and videos |
 | Ctrl+P or Shift+P | ⌘P or ⇧P | Shows or hides the live preview |
 | Ctrl+E | ⌘E | Exports the web page |
-| T | T | Exports Twee |
 | **Map** | | |
 | N | N | Makes a new passage |
 | Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Go to the previous or the next common point |

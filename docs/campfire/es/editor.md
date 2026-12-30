@@ -38,7 +38,6 @@ mapa lo acerca, y con Shift lo aleja.
 | Ctrl+M | ⌃M | Abre las imágenes, los sonidos y los videos |
 | Ctrl+P o Shift+P | ⌘P o ⇧P | Muestra u oculta la vista previa |
 | Ctrl+E | ⌘E | Exporta la página web |
-| T | T | Exporta el archivo Twee |
 | **Mapa** | | |
 | N | N | Crea un pasaje nuevo |
 | Ctrl+←, Ctrl+→ | ⌘←, ⌘→ | Va al punto común anterior o siguiente |

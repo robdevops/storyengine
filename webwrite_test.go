@@ -742,7 +742,7 @@ func TestWriteShortcuts(t *testing.T) {
   const name = win(one.id).el.querySelector(".name"), it = () => (document.activeElement === name ? "name" : document.activeElement === win(one.id).text ? "text" : "none"); for (const k of ["t", "T", "e"]) { press(k, undefined, document.activeElement); out.push(it()); } press("e", undefined, document.activeElement);
   press("e", undefined, document.activeElement); name.select(); document.execCommand("insertText", false, "Renamed"); press("Enter", {}, name); out.push(it(), by(one.id).title); let played = 0; win(one.id).el.querySelector(".wplay").addEventListener("click", () => played++); out.push(press("s", undefined, document.activeElement), played, it(), press("j", undefined, document.activeElement), joining === one.id); joined();
   // from the map, the same letters export the story; T by itself as well, but not in a text
-  const files = [], save = window.showSaveFilePicker; saveAs = (kind) => { files.push(kind); return false; }; const typed = win(one.id).text; out.push(press("t", {}, typed)); typed.blur(); for (const [k, more] of [["t", {}], ["t"], ["e"]]) { const had = files.length; document.activeElement.blur(); press(k, more); for (let n = 0; files.length === had && n < 200; n++) await rest(20); await rest(50); } out.push(files.join("+"), press("l")); await rest(200); out.push(head()); off(); window.showSaveFilePicker = save;
+  const files = [], save = window.showSaveFilePicker; saveAs = (kind) => { files.push(kind); return false; }; const typed = win(one.id).text; typed.blur(); out.push(press("t", {}), press("t")); press("e"); for (let n = 0; !files.length && n < 200; n++) await rest(20); await rest(50); out.push(files.join("+"), press("l")); await rest(200); out.push(head()); off(); window.showSaveFilePicker = save;
   // the browser's zoom is the map's, in a text too
   const was = view.z, field = win(one.id).text; out.push(press("=", undefined, field), view.z > was, press("-", undefined, field), Math.abs(view.z - was) < .001, press("0"), press("=", {}, field)); fit();
   // from the preview too; and nothing behind a question
@@ -750,7 +750,7 @@ func TestWriteShortcuts(t *testing.T) {
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,0 up and 1,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,twee+twee+page,true,My stories,true,true,true,true,true,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
+	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,0 up and 1,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }
