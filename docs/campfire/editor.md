@@ -21,8 +21,10 @@ to the next or the previous passage that every route to the furthest point goes 
 and where two or more ways meet. They go on from the passage selected, or else from the
 middle of the map.
 
-The arrow keys on a keyboard go to the next passage that way. Hold Shift to move the map
-with them.
+The arrow keys on a keyboard go to the next passage that way, and the space bar to the
+one that the first choice leads to. Escape closes the passage you are in. Hold Shift,
+Control or Command to move the map with the arrows; with no passage selected they move
+it anyway.
 
 Each new passage takes the next colour of the palette. *Colour* gives it another.
 Endings are always black, and black is only for them.
@@ -43,7 +45,9 @@ Endings are always black, and black is only for them.
   passkeys open, so nobody else can read it. The cloud beside a story shows whether your
   account has it as it is here; press it to stop syncing that story, or to start again.
   On your other devices the story is in *My stories* too. If you changed it on two
-  devices before they could sync, the editor asks which version to keep, or both.
+  devices before they could sync, the editor asks which version to keep, or both. The
+  icon at the bottom left shows where the open story is kept: a disk for this browser
+  only, a cloud with a disk for your account too.
 - A story deleted on one device goes from all of them, and can be brought back for 30
   days, under *Deleted* in *My stories*. An account holds up to 100 MB, one story up to
   25 MB. When you log out, the editor asks whether your stories should leave that

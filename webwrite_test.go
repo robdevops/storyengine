@@ -653,7 +653,8 @@ func TestWritePlain(t *testing.T) {
 }
 
 // TestWriteArrows presses the arrow keys: they go from passage to passage as
-// the map lies, with Shift they move it, and neither while somebody types.
+// the map lies, with Shift they move it, and neither while somebody types. The
+// space bar follows the first choice, and Escape closes the passage.
 func TestWriteArrows(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no Node")
@@ -669,23 +670,34 @@ func TestWriteArrows(t *testing.T) {
   await go("east", ["ArrowRight"], 200); await go("west", ["ArrowLeft"], 200); await go("south", ["ArrowDown"], 200); await go("north", ["ArrowUp"], 200); await go("both", ["ArrowRight", "ArrowDown"], 200);
   // a short press moves it a little, a long one further, and once the key is up it stays where it is
   const a = await go("short", ["ArrowRight"], 0), b = await go("long", ["ArrowRight"], 700); out.push(a > 20 && a < 200, b > a * 2); const at = view.x; await rest(100); out.push(at === view.x);
+  // with Command a press alone moves it a little, as no key let go is told, and repeats keep it going
+  { const was = view.x; key("keydown", "ArrowRight", document.body, { shiftKey: false, metaKey: true }); await stopped(); const one = was - view.x; for (let n = 0; n < 5; n++) { key("keydown", "ArrowRight", document.body, { shiftKey: false, metaKey: true, repeat: true }); await rest(60); } await stopped(); out.push(one > 20 && one < 250, was - view.x > one * 2); }
   // not with another key, in a passage's text, or behind a question
-  await go("command", ["ArrowRight"], 100, document.body, { metaKey: true }); openIt(P[0].id); await go("text", ["ArrowRight"], 100, win(P[0].id).text); $("sure").showModal(); await go("asked", ["ArrowRight"], 100); $("sure").close();
+  await go("option", ["ArrowRight"], 100, document.body, { altKey: true }); openIt(P[0].id); await go("text", ["ArrowRight"], 100, win(P[0].id).text); $("sure").showModal(); await go("asked", ["ArrowRight"], 100); $("sure").close();
   // nor on after the window lost the keyboard
   key("keydown", "ArrowRight"); await rest(100); dispatchEvent(new Event("blur")); await stopped(); out.push("blur " + held.size);
   // plain: the next passage that way. The one straight ahead comes before a nearer one aside
-  shutAll(); await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n" + Object.entries({ Gate: "0,0", Hall: "600,20", Pit: "300,280", Attic: "0,600", Roof: "1500,600" }).map(([n, at]) => ":: " + n + " {\"position\":\"" + at + "\"}\n" + (n === "Gate" ? "[chat Alice]\n" : "") + "Alice: Here.\n").join("\n")], "gate_en.twee"));
+  shutAll(); await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n" + Object.entries({ Gate: "0,0", Hall: "600,20", Pit: "300,280", Attic: "0,600", Roof: "1500,600" }).map(([n, at]) => ":: " + n + " {\"position\":\"" + at + "\"}\n" + (n === "Gate" ? "[chat Alice]\n" : "") + "Alice: Here.\n" + ({ Gate: "[[Go in|Hall]]\n[[Look up|Roof]]\n", Hall: "[[Pit]]\n" }[n] || "")).join("\n")], "gate_en.twee"));
   sel = new Set([named("Gate").id]); draw(); const plain = { shiftKey: false }, now = () => [...sel].map((n) => by(n).title).join("+"), step = async (k, more) => { key("keydown", "Arrow" + k, document.activeElement, { ...plain, ...more }); await stopped(); return now(); }, seen = () => { const b = box(named(now())), x = view.x + b.x * view.z, y = view.y + b.y * view.z; return x >= 0 && y >= 0 && x + b.w * view.z <= room() && y + b.h * view.z <= map.clientHeight; };
   for (const k of ["Left", "Right", "Down", "Down", "Right", "Left", "Up"]) out.push(await step(k), seen()); out.push(document.activeElement.dataset.id === String(named(now()).id));
   // straight after the map was moved, too
   key("keydown", "ArrowRight"); await rest(150); key("keyup", "Shift"); await step("Down"); out.push(now(), seen()); await step("Up");
-  // one held since Shift was let go changes nothing, nor does one in a text; with none selected it starts from the view's centre
+  // one held since Shift was let go changes nothing
   key("keydown", "ArrowRight"); key("keyup", "Shift"); const last = now(); await step("Left", { repeat: true }); out.push(now() === last);
-  { const b = box(named("Roof")); view = { z: 1, x: map.clientWidth / 2 - b.cx, y: map.clientHeight / 2 - b.cy }; shutAll(); sel = new Set(); document.activeElement.blur(); draw(); } out.push(await step("Up"));
+  // the space bar follows the first choice, from the start when nothing is selected, and stays where there is none. The passage's name stands above the map
+  const esc1 = (on) => { key("keydown", "Escape", on || document.activeElement, plain); return now() + " and " + ["none", "one"][wins.length]; }, space = async () => { key("keydown", " ", document.activeElement, plain); await stopped(); return now(); };
+  shutAll(); sel = new Set(); draw(); out.push($("at").hidden); for (let n = 0; n < 4; n++) out.push(await space(), $("at").textContent === now());
+  // Escape closes the passage they write in and leaves it selected, then lets go of it, and without one the arrows move the map
+  openIt(named("Gate").id); openIt(named("Hall").id); out.push("open " + wins.length); { const n = $("at").getBoundingClientRect(); out.push(wins.every((w) => { const r = w.el.getBoundingClientRect(); return r.right <= n.left || r.left >= n.right; })); } win(named("Hall").id).text.focus(); out.push(esc1(), esc1());
+  await go("free", ["ArrowRight"], 200, document.body, plain); out.push(now() + "none");
+  await go("control", ["ArrowRight"], 200, document.body, { shiftKey: false, ctrlKey: true });
+  // what a search finds: down and up go through it, a press shows one on the map, and Enter opens it
+  shutAll(); wins.slice().forEach((w) => away(w.id)); search(); $("look").value = "here"; $("look").oninput(); const hit = (k) => { key("keydown", k, document.activeElement, plain); return document.activeElement.querySelector?.("b")?.textContent || document.activeElement.id; };
+  $("look").focus(); out.push(hit("ArrowDown"), hit("ArrowDown"), hit("ArrowUp"), hit("ArrowUp"), hit("ArrowDown"), hit("ArrowDown")); document.activeElement.click(); out.push(now() + wins.length); hit("ArrowDown"); hit("Enter"); out.push(now() + wins.length, document.activeElement === win(named("Pit").id)?.text);
   return { out: out.join() };`
 	var got struct{ Error, Out string }
-	sitePage(t, out, "write", script, &got)
-	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,command ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Attic,true,true,Roof"; got.Error != "" || got.Out != want {
+	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
+	if want := "east -=,west +=,south =-,north =+,both --,short ==,long -=,true,true,true,true,true,option ==,text ==,asked ==,blur 0,Gate,true,Hall,true,Pit,true,Attic,true,Roof,true,Attic,true,Gate,true,true,Attic,true,true,true,Gate,true,Hall,true,Pit,true,Pit,true,open 2,true,Hall and one, and one,free -=,none,control -=,Gate,Hall,Gate,look,Gate,Hall,Hall0,Pit1,true"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }

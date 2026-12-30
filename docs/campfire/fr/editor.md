@@ -24,8 +24,10 @@ suivent sa ligne principale : elles mènent au passage suivant ou précédent 
 passent tous les chemins vers le point le plus éloigné, et où plusieurs se rejoignent.
 Elles partent du passage sélectionné, sinon du milieu de la carte.
 
-Les touches fléchées du clavier mènent au passage suivant dans leur direction. Avec la
-touche Maj enfoncée, elles déplacent la carte.
+Les touches fléchées du clavier mènent au passage suivant dans leur direction, et la
+barre d’espace à celui où conduit le tout premier choix. Échap ferme le passage où vous
+êtes. Avec la touche Maj, Ctrl ou Commande enfoncée, les flèches déplacent la carte ;
+si aucun passage n’est sélectionné, elles la déplacent même sans cette touche.
 
 Chaque nouveau passage prend la couleur suivante de la palette. *Couleur* lui en donne
 une autre. Les fins sont toujours noires, et le noir leur est réservé.
@@ -50,7 +52,9 @@ une autre. Les fins sont toujours noires, et le noir leur est réservé.
   pour ne plus synchroniser cette histoire, ou pour recommencer. Sur vos autres
   appareils, l’histoire est aussi dans *Mes histoires*. Si vous l’avez modifiée sur deux
   appareils avant qu’ils se synchronisent, l’éditeur demande quelle version garder, ou
-  les deux.
+  les deux. L’icône en bas à gauche montre où se trouve l’histoire ouverte : une
+  disquette, dans ce navigateur seulement ; un nuage avec une disquette, dans votre
+  compte aussi.
 - Une histoire supprimée sur un appareil disparaît de tous, et vous pouvez la rétablir
   pendant 30 jours, sous *Supprimées* dans *Mes histoires*. Un compte contient jusqu’à
   100 Mo, une histoire jusqu’à 25 Mo. À la déconnexion, l’éditeur demande si vos

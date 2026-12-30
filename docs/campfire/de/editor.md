@@ -24,8 +24,10 @@ Leiste an ihrer Hauptlinie entlang: zum nächsten oder vorigen Abschnitt, durch 
 Weg zum entferntesten Punkt führt und in dem mehrere Wege zusammenlaufen. Los geht es
 beim ausgewählten Abschnitt, sonst in der Mitte der Karte.
 
-Die Pfeiltasten der Tastatur springen zum nächsten Abschnitt in ihrer Richtung. Mit
-gedrückter Umschalttaste bewegen sie die Karte.
+Die Pfeiltasten der Tastatur springen zum nächsten Abschnitt in ihrer Richtung, die
+Leertaste zu dem, zu dem die erste Auswahl führt. Escape schließt den Abschnitt, in dem
+du bist. Mit gedrückter Umschalt-, Strg- oder Befehlstaste bewegen die Pfeile die Karte;
+ist kein Abschnitt ausgewählt, tun sie das ohnehin.
 
 Jeder neue Abschnitt bekommt die nächste Farbe der Palette. Mit *Farbe* gibst du ihm eine
 andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
@@ -45,12 +47,14 @@ andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
   sich neben deiner, und die bleibt unter *Meine Geschichten*.
 - Solange du angemeldet bist, liegt jede Geschichte aus *Meine Geschichten* auch in
   deinem Konto, kurz nach jeder Änderung. Dein Browser verschlüsselt sie vorher mit
-  einem Schlüssel, den nur deine Passkeys öffnen: Außer dir kann sie niemand lesen. Die Wolke
-  neben einer Geschichte zeigt, ob dein Konto denselben Stand hat; tippe darauf, um die
-  Synchronisierung dieser Geschichte aus- oder wieder einzuschalten. Auf deinen anderen
-  Geräten steht die Geschichte auch unter *Meine Geschichten*. Hast du sie auf zwei
-  Geräten geändert, bevor sie sich abgleichen konnten, fragt der Editor, welche Fassung
-  bleibt, oder ob beide bleiben.
+  einem Schlüssel, den nur deine Passkeys öffnen: Außer dir kann sie niemand lesen. Die
+  Wolke neben einer Geschichte zeigt, ob dein Konto denselben Stand hat; tippe darauf,
+  um die Synchronisierung dieser Geschichte aus- oder wieder einzuschalten. Auf deinen
+  anderen Geräten steht die Geschichte auch unter *Meine Geschichten*. Hast du sie auf
+  zwei Geräten geändert, bevor sie sich abgleichen konnten, fragt der Editor, welche
+  Fassung bleibt, oder ob beide bleiben. Das Symbol unten links zeigt, wo die offene
+  Geschichte liegt: eine Diskette heißt nur in diesem Browser, eine Wolke mit Diskette
+  auch in deinem Konto.
 - Löschst du eine Geschichte auf einem Gerät, verschwindet sie von allen. 30 Tage lang
   kannst du sie unter *Gelöscht* in *Meine Geschichten* zurückholen. Ein Konto fasst bis
   zu 100 MB, eine Geschichte bis zu 25 MB. Beim Abmelden fragt der Editor, ob deine

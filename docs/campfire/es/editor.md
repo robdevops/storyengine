@@ -22,8 +22,10 @@ línea principal: llevan al pasaje siguiente o anterior por el que pasan todos l
 caminos hacia el punto más lejano y donde se unen dos o más. Parten del pasaje
 seleccionado o, si no hay ninguno, del centro del mapa.
 
-Las teclas de flecha del teclado llevan al siguiente pasaje en esa dirección. Con la
-tecla Shift presionada, mueven el mapa.
+Las teclas de flecha del teclado llevan al siguiente pasaje en esa dirección, y la barra
+espaciadora, al pasaje al que lleva la primera opción. Escape cierra el pasaje en el que
+estás. Con la tecla Shift, Ctrl o Comando presionada, las flechas mueven el mapa; si no
+hay ningún pasaje seleccionado, lo mueven incluso sin ella.
 
 Cada pasaje nuevo toma el siguiente color de la paleta. *Color* le da otro. Los finales
 siempre son negros, y el negro es solo para ellos.
@@ -45,7 +47,9 @@ siempre son negros, y el negro es solo para ellos.
   muestra si tu cuenta la tiene igual que aquí; presiónala para dejar de sincronizar esa
   historia o para volver a hacerlo. En tus otros dispositivos la historia también
   aparece en *Mis historias*. Si la cambiaste en dos dispositivos antes de que se
-  sincronizaran, el editor pregunta qué versión conservar, o si las dos.
+  sincronizaran, el editor pregunta qué versión conservar, o si las dos. El ícono de
+  abajo a la izquierda muestra dónde está guardada la historia abierta: un disquete,
+  solo en este navegador; una nube con un disquete, también en tu cuenta.
 - Una historia eliminada en un dispositivo se borra de todos, y se puede recuperar
   durante 30 días, en *Eliminadas*, dentro de *Mis historias*. Una cuenta guarda hasta
   100 MB, y cada historia puede tener hasta 25 MB. Al cerrar sesión, el editor pregunta
