@@ -47,14 +47,15 @@ vacío del mapa lo acerca, y con Shift lo aleja.
 Haz doble clic en un pasaje del mapa, o en el nombre al que lleva un enlace en el texto,
 y ese pasaje se abre en lugar del actual; *Volver*, encima del texto, regresa al
 anterior. Con Ctrl presionada (⌘ en una Mac), se abre en su propia ventana, y lo mismo
-vale para *Volver*. *Reutilizar ventanas de pasajes*, en el menú del engranaje de arriba
-a la derecha, lo invierte. Ahí están también el idioma y la ayuda. El mapa no se mueve.
-*Mostrar en el mapa*, encima del texto, lleva el mapa hasta el pasaje. *Qué lleva aquí*
-muestra los pasajes que enlazan con este: haz clic en uno para ir a él. *Conectar* crea
-un enlace a otro pasaje o cambia el enlace donde está el cursor: escribe unas letras de
-un nombre y presiona Tab para completar la primera coincidencia. Debajo del texto,
-*Opción* → *Una respuesta y sigue la próxima línea* escribe una línea `You:`: un solo
-botón que no necesita otro pasaje.
+vale para *Volver* y para abrir un pasaje desde cualquier otro sitio. *Abrir pasajes en
+ventanas nuevas*, en el menú del engranaje de arriba a la derecha, lo invierte. Ahí
+están también el idioma y la ayuda. El mapa no se mueve. *Mostrar en el mapa*, encima
+del texto, lleva el mapa hasta el pasaje. *Qué lleva aquí* muestra los pasajes que
+enlazan con este: haz clic en uno para ir a él. *Conectar* crea un enlace a otro pasaje
+o cambia el enlace donde está el cursor: escribe unas letras de un nombre y presiona Tab
+para completar la primera coincidencia. Debajo del texto, *Opción* → *Una respuesta y
+sigue la próxima línea* escribe una línea `You:`: un solo botón que no necesita otro
+pasaje.
 
 El corrector ortográfico del navegador subraya las palabras que no conoce, en el idioma
 del relato. También marca nombres y comandos.
@@ -163,6 +164,9 @@ Si ahí hay otro pasaje, los dos cambian de lugar.
 El primero se abre a la izquierda, el siguiente a la derecha y así hacia el centro. La
 vista previa en vivo también es una ventana, siempre en el extremo derecho.
 
+Cada ventana es tan alta como su texto, con algo de espacio libre debajo. Si así caben
+dos, se ponen una debajo de otra; cuando se acaba el espacio libre, una pasa a un lado.
+
 ## Paneles
 
 Los cinco botones a la izquierda del engranaje abren y cierran la vista previa,
@@ -179,8 +183,8 @@ Los demás paneles, como *Tema*, también aparecen ahí. Cada uno se cierra con 
 clic en un espacio vacío del mapa los cierra todos menos la vista previa. Otro clic ahí
 minimiza los pasajes abiertos.
 
-Junto a cada pasaje que encuentra la búsqueda hay dos botones: uno lo muestra en el mapa
-y el otro lo abre.
+Haz clic en un pasaje que encuentre la búsqueda y el mapa lo muestra, igual que el botón
+de al lado; con doble clic se abre.
 
 ## En un teléfono o una tablet
 

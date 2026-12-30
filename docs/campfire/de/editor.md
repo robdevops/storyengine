@@ -49,15 +49,16 @@ der Karte vergrößert sie, mit der Umschalttaste verkleinert er sie.
 Doppelklick auf einen Abschnitt auf der Karte oder im Text auf den Namen, zu dem ein
 Link führt, und dieser Abschnitt öffnet sich an Stelle des jetzigen; *Zurück* über dem
 Text führt zum vorigen. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich in
-einem eigenen Fenster; das gilt auch für *Zurück*. *Abschnittsfenster wiederverwenden*,
-im Menü mit dem Zahnrad oben rechts, tauscht beides. Dort sind auch die Sprache und die
-Hilfe. Die Karte bleibt, wo sie ist. *Auf der Karte zeigen* über dem Text bewegt die
-Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link zu diesem:
-Klick auf einen, um hinzugehen. *Verbinden* fügt einen Link zu einem weiteren Abschnitt
-ein oder ändert den, in dem der Cursor steht: Tipp ein paar Buchstaben eines Namens und
-drück Tab, um den obersten Treffer zu übernehmen. Unter dem Text schreibt *Antwort* →
-*Eine Antwort, dann die nächste Zeile* eine `You:`-Zeile: einen einzelnen Knopf, der
-keinen neuen Abschnitt braucht.
+einem eigenen Fenster; das gilt auch für *Zurück* und überall sonst, wo man einen
+Abschnitt öffnet. *Abschnitte in neuen Fenstern öffnen*, im Menü mit dem Zahnrad oben
+rechts, tauscht beides. Dort sind auch die Sprache und die Hilfe. Die Karte bleibt, wo
+sie ist. *Auf der Karte zeigen* über dem Text bewegt die Karte zum Abschnitt. *Was
+hierher führt* zeigt die Abschnitte mit einem Link zu diesem: Klick auf einen, um
+hinzugehen. *Verbinden* fügt einen Link zu einem weiteren Abschnitt ein oder ändert den,
+in dem der Cursor steht: Tipp ein paar Buchstaben eines Namens und drück Tab, um den
+obersten Treffer zu übernehmen. Unter dem Text schreibt *Antwort* → *Eine Antwort, dann
+die nächste Zeile* eine `You:`-Zeile: einen einzelnen Knopf, der keinen neuen Abschnitt
+braucht.
 
 Die Rechtschreibprüfung deines Browsers unterstreicht unbekannte Wörter, in der Sprache
 der Geschichte. Auch Namen und Befehle markiert sie.
@@ -170,6 +171,10 @@ beiden.
 Der erste öffnet sich links, der nächste rechts und so weiter zur Mitte hin. Auch die
 Live-Vorschau ist ein Fenster und steht immer ganz rechts.
 
+Ein Fenster ist so hoch wie sein Text, mit etwas freiem Platz darunter. Passen zwei so
+übereinander, stehen sie untereinander; wird der freie Platz knapp, rückt eins zur
+Seite.
+
 ## Seitenleiste
 
 Die fünf Knöpfe links vom Zahnrad öffnen und schließen die Live-Vorschau, *Figuren*,
@@ -186,8 +191,8 @@ Auch die übrigen Bereiche, etwa *Design*, stehen dort. Jeder schließt sich mit
 ein Klick auf eine leere Stelle der Karte schließt alle außer der Vorschau. Ein weiterer
 Klick dort minimiert die offenen Abschnitte.
 
-Neben jedem Abschnitt, den die Suche findet, sind zwei Knöpfe: Der eine zeigt ihn auf
-der Karte, der andere öffnet ihn.
+Klick auf einen Abschnitt, den die Suche findet, und die Karte zeigt ihn, wie auch der
+Knopf daneben; ein Doppelklick öffnet ihn.
 
 ## Auf dem Handy oder Tablet
 

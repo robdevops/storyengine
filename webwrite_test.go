@@ -784,7 +784,7 @@ func TestWriteArrows(t *testing.T) {
   shutAll(); wins.slice().forEach((w) => away(w.id)); search(); $("look").value = "here"; $("look").oninput(); const hit = (k) => { key("keydown", k, document.activeElement, plain); return document.activeElement.querySelector?.("b")?.textContent || document.activeElement.id; };
   $("look").focus(); out.push(hit("ArrowDown"), hit("ArrowDown"), hit("ArrowUp"), hit("ArrowUp"), hit("ArrowDown"), hit("ArrowDown")); document.activeElement.click(); out.push(now() + wins.length); hit("ArrowDown"); hit("Enter"); out.push(now() + wins.length, document.activeElement === win(named("Pit").id)?.text);
   // its two buttons: one shows it on the map, the other opens it
-  shutAll(); wins.slice().forEach((w) => away(w.id)); const two = (n, k) => { $("hits").children[n].querySelector(k).click(); out.push(now() + wins.length); }; two(0, "[data-show]"); two(1, "[data-open]"); out.push($("hits").querySelectorAll("button").length === 3 * $("hits").children.length);
+  shutAll(); wins.slice().forEach((w) => away(w.id)); const two = (n, k) => { $("hits").children[n].querySelector(k).click(); out.push(now() + wins.length); }; two(0, "[data-show]"); { const b = $("hits").children[1].querySelector("[data-go]"), c = () => b.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); c(); c(); out.push(now() + wins.length); } out.push($("hits").querySelectorAll("button").length === 2 * $("hits").children.length);
   // with Command, or Alt where there is none: up to the start, down to the furthest ending from here, and to the sides the common points and checkpoints
   shutAll(); await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n" + Object.entries({ Gate: "[chat Alice]\nAlice: Here.\n[[Hall]]\n[[Pit]]", Hall: "Alice: Hall.\n[[Attic]]", Attic: "[checkpoint Up here]\nAlice: Attic.\n[[Yard]]", Pit: "Alice: Pit.\n[[Yard]]\n[[Hole]]", Hole: "Alice: Dark.\n[ending Lost]", Yard: "Alice: Out.\n[[Pond]]\n[[Gate]]", Pond: "Alice: Wet.\n[[Road]]", Road: "Alice: Home.\n[ending Home]" }).map(([n, x], i) => ":: " + n + " {\"position\":\"" + i * 400 + ",0\"}\n" + x + "\n").join("\n")], "yard_en.twee"));
   const leap = async (from, k, more) => { if (from) { sel = new Set([named(from).id]); open = 0; draw(); } key("keydown", "Arrow" + k, document.body, { shiftKey: false, ...more }); await stopped(); return now(); }, cmd = { metaKey: true }, alt = { altKey: true };
@@ -1058,6 +1058,47 @@ func TestWritePanels(t *testing.T) {
 		"shut": "pCast,pFiles,pFind", "fold": "false", "narrow": "pVars", "none": "", "two": "Alice+You, the reader,Alice", "alone": ",", "answer": "Alice+You, the reader,Alice"}
 	got := map[string]string{}
 	sitePage(t, out, "write", script, &got, "--window-size=1900,1100")
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+// A passage's window is as tall as its text and some white space, and two of
+// them stand one under the other only while each has that. A drag puts one
+// under another, or beside it. In a search the names come first.
+func TestWriteStack(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Fatal(err)
+	}
+	script := `
+  while (!run.at) await new Promise((r) => setTimeout(r, 20));
+  const got = {}, rest = (ms = 80) => new Promise((r) => setTimeout(r, ms)); HTMLElement.prototype.setPointerCapture = () => {};
+  lay(":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi, the well.\n[[Path]]\n\n:: Path\nAlice: Light.\n[[Well]]\n\n:: Well\nBob: Wet." + "\nBob: Drip.".repeat(60)); draw(); paned(false); map.style.width = "1600px"; map.style.height = "1000px"; await rest(150);
+  const [gate, path, well] = P.map((p) => p.id), at = (n) => { const w = win(n); return w ? [w.el.offsetLeft, w.el.offsetTop, w.el.offsetHeight] : []; };
+  const free = (n) => { const t = win(n).text, was = t.style.cssText; t.style.cssText += ";inset:auto;height:0"; const h = t.scrollHeight; t.style.cssText = was; return t.parentNode.offsetHeight - h; };
+  const under = (a, b) => { const x = at(a), y = at(b); return x[0] === y[0] && y[1] >= x[1] + x[2]; }, spare = (...l) => l.every((n) => free(n) >= 46);
+  openIt(gate); await rest(); got.short = [at(gate)[2] < 600, spare(gate)].join(); openIt(path); await rest(); got.under = [under(gate, path), spare(gate, path), stacks().length].join();
+  // a long text has the whole height, and nothing stands under it
+  openIt(well); await rest(); got.long = [win(well).high, at(well)[1] === at(gate)[1], at(well)[2] > 800, stacks().length, under(gate, path)].join(); shut(well); await rest();
+  // written full, it grows, and the other one goes beside it before a line of white space is lost
+  const t = win(gate).text; t.focus(); let kept = true, moved = 0; for (let k = 1; k < 24; k++) { t.value += "\nAlice: More."; t.dispatchEvent(new Event("input", { bubbles: true })); await rest(20); kept &&= win(gate).high ? spare(gate) : stacks().length === 2; if (!moved && stacks().length === 2) moved = k; } got.grows = [kept, moved > 2, wins.length, spare(path), document.activeElement === t].join();
+  // a drag by the toolbar: under it is no place while there's no white space for it, and it is again when the text is short
+  const drag = async (n, x, y) => { const e = win(n).el, b = e.querySelector(".top"), r = b.getBoundingClientRect(), ev = (type, X, Y) => b.dispatchEvent(new PointerEvent("pointer" + type, { bubbles: true, pointerId: 5, isPrimary: true, button: 0, clientX: X, clientY: Y })), M = map.getBoundingClientRect(), dx = x - e.offsetLeft, dy = y - e.offsetTop; ev("down", r.left, r.top); for (let k = 1; k <= 6; k++) ev("move", r.left + dx * k / 6, r.top + dy * k / 6); ev("up", r.left + dx, r.top + dy); await rest(); };
+  await drag(path, at(gate)[0], 560); got.full = [under(gate, path), stacks().length].join(); t.value = "Alice: Hi."; t.dispatchEvent(new Event("input", { bubbles: true })); await rest(); got.shrinks = [at(gate)[2] < 600, stacks().length].join();
+  await drag(path, at(gate)[0], 460); got.put = [under(gate, path), row.length].join(); await drag(gate, at(path)[0], 480); got.swap = under(path, gate); await drag(gate, at(path)[0] + 700, at(path)[1]); got.out = [stacks().length, at(gate)[1] === at(path)[1]].join();
+  // too low for two: beside each other or in the bar, never without white space
+  await drag(gate, at(path)[0], 480); map.style.height = "640px"; layout(); got.low = [stacks().length === 2 && wins.length === 2, spare(gate, path)].join(); map.style.width = "500px"; layout(); got.phone = [wins.length, wins[0].high].join();
+  // wherever a passage is opened: in the place of the last one, or in a window of its own as the gear menu says, and with Ctrl the other way
+  map.style.width = "1600px"; map.style.height = "1000px"; layout(); while (wins.length) shut(wins[0].id); openIt(gate); await search(); $("look").value = "drip"; $("look").oninput(); const hit = $("hits").querySelector("[data-go]"), key = (more) => hit.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, ...more })), names = () => wins.map((w) => by(w.id).title).sort().join("+");
+  const ways = []; for (const own of ["", "new"]) { localStorage.setItem("campfires-window", own); for (const more of [{}, { ctrlKey: true }, { metaKey: true }]) { while (wins.length) shut(wins[0].id); openIt(gate); key(more); ways.push(names()); } }
+  localStorage.setItem("campfires-window", "new"); while (wins.length) shut(wins[0].id); openIt(gate); sel = new Set([path]); draw(); const pen = $("bar").querySelector("[data-do=edit]"); pen.click(); ways.push(names()); shut(path); sel = new Set([path]); draw(); pen.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); ways.push(names()); localStorage.removeItem("campfires-window"); got.ways = ways.join();
+  $("look").value = "well"; $("look").oninput(); got.found = [...$("hits").querySelectorAll("b")].map((b) => b.textContent).join();
+  return Object.fromEntries(Object.entries(got).map(([k, v]) => [k, String(v)]));`
+	want := map[string]string{"short": "true,true", "under": "true,true,1", "long": "0,true,true,2,true", "grows": "true,true,2,true,true", "full": "false,2", "shrinks": "true,2", "put": "true,2", "swap": "true", "out": "2,true", "low": "true,true", "phone": "1,0", "found": "Well,Path",
+		"ways": "Well,Gate+Well,Gate+Well,Gate+Well,Well,Well,Gate+Path,Path"}
+	got := map[string]string{}
+	sitePage(t, out, "write", script, &got, "--window-size=1900,1200")
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}

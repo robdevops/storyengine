@@ -49,14 +49,15 @@ une zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 Double-cliquez sur un passage de la carte ou, dans un texte, sur le nom où mène un
 lien : ce passage s’ouvre à la place de l’actuel, et *Retour*, au-dessus du texte,
 ramène au précédent. Avec Ctrl enfoncée (⌘ sur un Mac), il s’ouvre dans sa propre
-fenêtre ; cela vaut aussi pour *Retour*. *Réutiliser les fenêtres de passage*, dans le
-menu de l’engrenage en haut à droite, inverse les deux. La langue et l’aide s’y trouvent
-aussi. La carte reste en place. *Voir sur la carte*, au-dessus du texte, amène la carte
-jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un lien vers celui-ci :
-cliquez sur l’un d’eux pour y aller. *Relier* crée un lien vers un autre passage, ou
-change celui où se trouve le curseur : tapez quelques lettres d’un nom, puis Tab pour
-compléter avec la proposition du haut. Sous le texte, *Choix* → *Une seule réponse, puis
-la ligne suivante* écrit une ligne `You:` : un seul bouton, sans nouveau passage.
+fenêtre ; cela vaut aussi pour *Retour* et partout où l’on ouvre un passage. *Ouvrir les
+passages dans de nouvelles fenêtres*, dans le menu de l’engrenage en haut à droite,
+inverse les deux. La langue et l’aide s’y trouvent aussi. La carte reste en place. *Voir
+sur la carte*, au-dessus du texte, amène la carte jusqu’au passage. *Ce qui mène ici*
+montre les passages qui ont un lien vers celui-ci : cliquez sur l’un d’eux pour y aller.
+*Relier* crée un lien vers un autre passage, ou change celui où se trouve le curseur :
+tapez quelques lettres d’un nom, puis Tab pour compléter avec la proposition du haut.
+Sous le texte, *Choix* → *Une seule réponse, puis la ligne suivante* écrit une ligne
+`You:` : un seul bouton, sans nouveau passage.
 
 Le correcteur orthographique du navigateur souligne les mots qu’il ne connaît pas, dans
 la langue de l’histoire. Il marque aussi les noms et les commandes.
@@ -171,6 +172,10 @@ trouve, les deux échangent leurs places.
 Le tout premier s’ouvre à gauche, le suivant à droite, et ainsi de suite vers le milieu.
 L’aperçu en direct est lui aussi une fenêtre, toujours la plus à droite.
 
+Une fenêtre a la hauteur de son texte, avec un peu d’espace libre en dessous. Si deux
+tiennent ainsi, elles se placent l’une sous l’autre ; quand l’espace libre s’épuise,
+l’une se décale sur le côté.
+
 ## Les panneaux
 
 Les cinq boutons à gauche de l’engrenage ouvrent et ferment l’aperçu en direct,
@@ -187,8 +192,8 @@ Les autres panneaux, comme *Thème*, s’affichent là aussi. Chacun se ferme av
 (×), et un clic sur une zone vide de la carte les ferme tous, sauf l’aperçu. Un autre
 clic au même endroit réduit les passages ouverts.
 
-À côté de chaque passage trouvé par la recherche, deux boutons : l’un le montre sur la
-carte, l’autre l’ouvre.
+Cliquez sur un passage trouvé par la recherche et la carte le montre, comme le fait le
+bouton d’à côté ; un double-clic l’ouvre.
 
 ## Sur téléphone ou tablette
 

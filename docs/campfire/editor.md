@@ -45,13 +45,14 @@ double click on the empty map zooms in, and with Shift it zooms out.
 Double-click a passage on the map, or the name a link leads to in a passage's text, and
 it opens in place of the passage you are in; *Back*, above the text, returns to the one
 before. Hold Ctrl, or ⌘ on a Mac, and it opens in a window of its own; that goes for
-*Back* too. *Reuse passage windows*, under the gear at the top right, swaps the two. The
-language and the help are there as well. The map stays where it is. *Show on the map*,
-above the text, moves the map to the passage. *What links here* lists the passages that
-lead to this one: click one to go there. *Link* makes a link to another passage, or
-changes the one the cursor is in: type a few letters of a name and press Tab to fill in
-the topmost match. A button under the text, *Choice* → *One reply, then the next line*,
-writes a `You:` line: a single button that needs no new passage.
+*Back* too, and wherever else a passage is opened. *Passages open in new windows*, under
+the gear at the top right, swaps the two. The language and the help are there as well.
+The map stays where it is. *Show on the map*, above the text, moves the map to the
+passage. *What links here* lists the passages that lead to this one: click one to go
+there. *Link* makes a link to another passage, or changes the one the cursor is in: type
+a few letters of a name and press Tab to fill in the topmost match. A button under the
+text, *Choice* → *One reply, then the next line*, writes a `You:` line: a single button
+that needs no new passage.
 
 Your browser's spell checker underlines words it doesn't know, in the story's language.
 It marks names and commands too.
@@ -157,6 +158,10 @@ settles in the nearest place. If a passage is there, the two change places.
 The first opens on the left, the next on the right, and so on towards the middle. The
 live preview is a window too, always the one furthest right.
 
+A window is as tall as its text, with some white space under it. Where two fit like
+that, they stand one under the other; when the white space runs out, one moves to the
+side.
+
 ## Panels
 
 The five buttons left of the gear open and close the live preview, *Characters*,
@@ -173,8 +178,8 @@ Any other panel, like *Theme*, stands there too. Each closes with its ×, and a 
 an empty spot of the map closes all but the preview. Another click there minimises the
 open passages.
 
-Beside each passage that a search finds are two buttons: one shows it on the map, the
-other opens it.
+Click a passage that a search finds and the map shows it, as the button beside it does;
+double-click it and it opens.
 
 ## On a phone or tablet
 

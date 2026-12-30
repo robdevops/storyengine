@@ -288,7 +288,32 @@ const LEFT = 0, RIGHT = 1, MIDDLE = 2, GAP = 14, LEAST = 300, EASY = 360;
 let row = []; // the open windows from left to right
 // Windows stand at the two sides of the map, each beside the last on its side, so that the middle of the map stays in view. One can be dragged
 // to the middle (row: all of them, from the left)
-const on = (side) => row.filter((w) => w.side === side).length;
+// One is as tall as its text needs with some lines to spare, and those with the same col stand under each other, as long as each keeps some
+const stacks = () => { const l = []; for (const w of row) if (wins.includes(w)) { if (l.length && l.at(-1)[0].col === w.col) l.at(-1).push(w); else l.push([w]); } return l; }, stackOf = (w) => stacks().find((g) => g.includes(w)) || [w];
+const on = (side) => stacks().filter((g) => g[0].side === side).length;
+const SPARES = [48, 72, 200]; let colNext = 1; // the white space under a text: at least, at first, and at most before the window shrinks
+const high = () => map.clientHeight - over() - 78, always = () => map.clientWidth <= 600 || document.body.classList.contains("short");
+// how tall a window is without white space. Its text is measured by the coloured copy that lies under it
+function needs(w) {
+  const pre = w.el.querySelector(".code pre"), code = pre.parentNode, was = w.el.style.cssText, at = pre.scrollTop; if (code.offsetHeight <= 120) { w.el.style.top = w.el.style.height = ""; }
+  const rest = w.el.offsetHeight - code.offsetHeight; w.el.style.cssText = was; pre.style.bottom = pre.style.height = "auto"; const text = pre.offsetHeight; pre.style.bottom = pre.style.height = ""; pre.scrollTop = at; return Math.ceil(rest + Math.max(120 - SPARES[0], text)); }
+const sumOf = (l, spare) => l.reduce((n, w) => n + needs(w) + spare + GAP, -GAP), together = (l, spare = SPARES[0]) => l.length < 2 || !always() && sumOf(l, spare) <= high();
+// the heights in one column; false when they don't fit under each other
+function stand(l) {
+  const H = high(), need = l.map(needs), put = (w, top, h) => { w.el.style.top = h ? top + "px" : ""; w.el.style.height = h ? h + "px" : ""; w.high = h;
+    // its menus at the bottom open upwards, or down where there's more room
+    const foot = w.el.offsetTop + w.el.offsetHeight, up = foot - 60 - over(), down = map.clientHeight - foot - 12, less = !!h && up < 340 && down > up; w.el.classList.toggle("low", !!h); w.el.classList.toggle("down", less); w.el.style.setProperty("--free", (less ? down : up) + "px"); };
+  if (always()) { for (const w of l) put(w, 0, 0); return l.length < 2; }
+  const wish = l.map((w, i) => { const now = w.high ? w.high - need[i] : 0; return need[i] + (now >= SPARES[0] && now <= SPARES[2] ? now : SPARES[1]); }), left = H - GAP * (l.length - 1);
+  if (l.length < 2) { put(l[0], over() + 2, wish[0] < left ? wish[0] : 0); return true; }
+  const least = need.reduce((a, b) => a + b, 0) + SPARES[0] * l.length; if (least > left) return false; const all = wish.reduce((a, b) => a + b, 0), k = all > left ? (left - least) / (all - least) : 1;
+  let top = over() + 2; l.forEach((w, i) => { const m = need[i] + SPARES[0], h = Math.floor(m + (wish[i] - m) * k); put(w, top, h); top += h + GAP; }); return true;
+}
+// the text of a window has changed: when its white space has run out, or there's a lot of it, the windows are measured anew
+let pressing = false, tallest = [0, 0]; for (const [type, on] of [["pointerdown", true], ["pointerup", false], ["pointercancel", false], ["dragend", false]]) addEventListener(type, () => { pressing = on; }, true);
+// a keyboard on the screen has taken some of the height
+function squeezed() { const W = map.clientWidth, H = map.clientHeight; tallest = [W, Math.max(H, tallest[0] === W ? tallest[1] : 0)]; return matchMedia("(pointer:coarse)").matches && H < tallest[1] - 120; }
+function grown(w) { if (pressing) { setTimeout(() => grown(w), 60); return; } if (!wins.includes(w) || always() || w.el.classList.contains("held")) return; const free = w.el.offsetHeight - needs(w), full = !w.high; if (full ? high() - needs(w) > SPARES[1] : free < SPARES[0] || free > SPARES[2]) layout(); }
 const standsAt = (side, i, l, r, wide) => { const W = wide + GAP, R = room(); return side === LEFT ? GAP + i * W : side === RIGHT ? R - (r - i) * W : Math.max(GAP + l * W, Math.min(R - (r + 1) * W, (R - wide) / 2)); };
 let wins = [], tray = [], trayed = "", tucked = null; // open windows, the oldest first; passages in the task bar; the windows that Minimise all put there
 const map = $("map"), win = (n) => wins.find((w) => w.id === n), frameOf = (w) => [w.el.offsetLeft, w.el.offsetTop, w.el.offsetWidth, w.el.offsetHeight];
@@ -338,18 +363,24 @@ function gap() { const f = wins.map(frameOf).sort((a, b) => a[0] - b[0]); let at
 // where the map lies when a passage is centred there; the button for it is off while it is there and can be seen
 const centred = (p) => { const b = box(p); return [clear.x - b.cx * view.z, clear.y - b.cy * view.z]; };
 function there() { for (const w of wins) { const p = by(w.id), b = w.el.querySelector(".wmap"); if (!p || !b) continue; const [x, y] = centred(p); b.disabled = clear.wide && Math.hypot(x - view.x, y - view.y) < 2; } }
+// how wide so many columns are. From the third on they give way to the map, which keeps two fifths of the width; where no more than a strip would be left, they take that too
+function wideOf(n) { const R = room(), fits = Math.min(430, (R - GAP) / n - GAP), least = Math.min(LEAST, fits); return n < 3 || R - n * (least + GAP) < 150 ? fits : Math.max(least, Math.min(fits, R * .6 / n - GAP)); }
 function layout() {
   for (const [b, n] of Object.entries(SHOWS)) $(b).setAttribute("aria-pressed", !$(n).hidden); $("bPlay").setAttribute("aria-pressed", playing());
-  map.style.setProperty("--pane", pane() + "px"); if (!map.clientWidth) return; tile(); const max = most(), R = room(); while (wins.length > max) lower(wins[0].id); row = row.filter((w) => wins.includes(w));
-  // from the third on they give way to the map, which keeps two fifths of the width; where no more than a strip would be left, they take that too
-  const n = row.length, l = on(LEFT), r = on(RIGHT), fits = Math.min(430, (R - GAP) / n - GAP), least = Math.min(LEAST, fits), wide = n < 3 || R - n * (least + GAP) < 150 ? fits : Math.max(least, Math.min(fits, R * .6 / n - GAP));
-  row.forEach((w, nth) => { w.el.style.width = wide + "px"; w.el.style.left = standsAt(w.side, nth - (w.side === RIGHT ? n - r : 0), l, r, wide) + "px"; w.placed = true; });
+  map.style.setProperty("--pane", pane() + "px"); if (!map.clientWidth) return; tile(); const max = most(), R = room(); const tight = squeezed(); while (stacks().length > max) lower((wins.find((w) => w.id !== open) || wins[0]).id); row = row.filter((w) => wins.includes(w));
+  const all = stacks(), n = all.length, l = on(LEFT), r = on(RIGHT), wide = wideOf(n);
+  all.forEach((g, nth) => { for (const w of g) { w.el.style.width = wide + "px"; w.el.style.left = standsAt(w.side, nth - (w.side === RIGHT ? n - r : 0), l, r, wide) + "px"; w.placed = true; } });
+  // a column that has grown too tall: with a keyboard on the screen the one in use has it alone for the while, else the one unused longest goes beside it, or into the bar
+  for (const g of all) { for (const w of g) w.el.classList.remove("wait"); if (stand(g)) continue;
+    if (g.some((w) => w.el.classList.contains("held"))) continue; const busy = tight && (g.find((w) => w.id === open) || wins.findLast((w) => g.includes(w))); if (busy) { for (const w of g) w.el.classList.toggle("wait", w !== busy); stand([busy]); continue; }
+    const old = wins.find((w) => g.includes(w) && w.id !== open) || g[0]; if (n < max) { row.splice(row.indexOf(old), 1); const k = row.indexOf(g.find((w) => w !== old)); row.splice(old.side === RIGHT ? k : k + g.length - 1, 0, old); old.col = colNext++; old.high = 0; } else lower(old.id);
+    layout(); return; }
   gap(); there(); fitTray();
 }
 // a window has come or gone, so the others share the width anew. They are in their new places at once; only their pictures slide, which costs no layout
 function settle(but) {
   const was = row.filter((w) => w.placed && w !== but && wins.includes(w)).map((w) => [w, ...frameOf(w)]); layout();
-  for (const [w, x, , wide] of was) { if (!wins.includes(w)) continue; const [nx, , nw] = frameOf(w), a = x - nx, b = x + wide - nx - nw; if (a * b > 0) slide(w, Math.abs(a) < Math.abs(b) ? a : b); }
+  for (const [w, x, y, wide] of was) { if (!wins.includes(w)) continue; const [nx, ny, nw] = frameOf(w), a = x - nx, b = x + wide - nx - nw; slide(w, a * b > 0 ? (Math.abs(a) < Math.abs(b) ? a : b) : 0, y - ny); }
 }
 const slide = (w, dx, dy = 0) => { if ((dx || dy) && !matchMedia("(prefers-reduced-motion:reduce)").matches) w.el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.2,.8,.3,1)" }); };
 // a window dragged by its title or its toolbar: let go, it slides into the place nearest to it. If a window has that place, the two change places
@@ -358,18 +389,23 @@ function dragging(e, n) {
   let d = null; const grip = (on) => on === e || on.matches(".head,.top,.name"), name = e.querySelector(".name");
   name.addEventListener("mousedown", (m) => { if (name !== document.activeElement && most() > 1) m.preventDefault(); });
   name.addEventListener("click", () => { if (!dragged && name !== document.activeElement) { name.focus(); name.setSelectionRange(name.value.length, name.value.length); } });
-  e.addEventListener("pointerdown", (m) => { if (m.button || !m.isPrimary || most() < 2 || !grip(m.target) || m.target === document.activeElement) return; d = { x: m.clientX, y: m.clientY, left: e.offsetLeft, wide: e.offsetWidth, row: row.map((w) => [w, w.side]), on: false }; });
+  e.addEventListener("pointerdown", (m) => { if (m.button || !m.isPrimary || most() < 2 || !grip(m.target) || m.target === document.activeElement) return; d = { x: m.clientX, y: m.clientY, left: e.offsetLeft, top: e.offsetTop, wide: e.offsetWidth, row: row.map((w) => [w, w.side, w.col, w.el.offsetLeft, w.el.offsetTop]), on: false }; });
+  e.addEventListener("dragstart", (m) => { if (d) m.preventDefault(); }); // (the browser's own drag, of selected text, would end this one)
   e.addEventListener("pointermove", (m) => { if (!d) return; const dx = m.clientX - d.x, dy = m.clientY - d.y; if (!d.on) { if (Math.hypot(dx, dy) < 6) return; d.on = true; e.setPointerCapture(m.pointerId); e.classList.add("held"); }
     // the places: those the windows have, and while there's room for it, one more on each side and the middle
-    const w = win(n), had = d.row.map(([q]) => q), me = had.indexOf(w), count = (s) => d.row.filter((q) => q[1] === s).length, l = count(LEFT), r = count(RIGHT), mine = d.row[me]?.[1]; if (me < 0 || !w) return;
-    const spots = d.row.map(([, s], nth) => [nth, standsAt(s, nth - (s === RIGHT ? had.length - r : 0), l, r, d.wide)]);
-    if (had.length < most()) { if (mine !== LEFT) spots.push(["l", standsAt(LEFT, l, l, r, d.wide)]); if (mine !== RIGHT) spots.push(["r", standsAt(RIGHT, 0, l, r + 1, d.wide)]); if (!count(MIDDLE)) spots.push(["m", standsAt(MIDDLE, 0, l - (mine === LEFT), r - (mine === RIGHT), d.wide)]); }
-    const to = spots.reduce((a, b) => (Math.abs(b[1] - d.left - dx) < Math.abs(a[1] - d.left - dx) ? b : a))[0];
-    if (to !== d.to) { const was = row.map((q) => [q, q.el.offsetLeft]), now = [...had]; d.to = to; for (const [q, s] of d.row) { q.side = s; } // (the others as they stood at the start, so one it only passed over goes back)
-      if (typeof to === "string") { w.side = { l: LEFT, r: RIGHT, m: MIDDLE }[to]; now.splice(me, 1); const at = now.findIndex((q) => (to === "r" ? q.side === RIGHT : q.side !== LEFT)); now.splice(at < 0 ? now.length : at, 0, w); } else { const q = had[to]; now[to] = w; now[me] = q; [w.side, q.side] = [q.side, w.side]; }
-      row = now.filter((q) => wins.includes(q)); layout(); for (const [q, x] of was) if (q !== w) slide(q, x - q.el.offsetLeft); }
-    d.dx = d.left + dx - e.offsetLeft; d.dy = dy; e.style.transform = `translate(${d.dx}px,${dy}px)`; });
-  const drop = () => { if (!d) return; const was = d; d = null; if (!was.on) return; e.style.transform = ""; e.classList.remove("held"); const w = win(n); if (w) slide(w, was.dx, was.dy); dragged = true; setTimeout(() => { dragged = false; }); };
+    const w = win(n), had = d.row.map(([q]) => q), me = had.indexOf(w), count = (s) => new Set(d.row.filter((q) => q[1] === s).map((q) => q[2])).size, l = count(LEFT), r = count(RIGHT), mine = d.row[me]?.[1]; if (me < 0 || !w) return;
+    // changing places, or going under another, only where each still has its white space
+    const alone = d.row.filter((q) => q[2] === d.row[me][2]).length < 2, group = (c) => d.row.filter((q) => q[2] === c).map(([q]) => q), swap = (c, out, into) => together(group(c).map((q) => (q === out ? into : q)));
+    d.can ||= d.row.map(([q, , c], nth) => nth === me || c === d.row[me][2] || swap(c, q, w) && swap(d.row[me][2], w, q)); d.under ||= [...new Set(d.row.map((q) => q[2]))].filter((c) => c !== d.row[me][2] && together([...group(c), w]));
+    const top = over() + 2, spots = d.row.map(([, , , x, y], nth) => [nth, x, y]).filter(([nth]) => d.can[nth]); for (const c of d.under) { const g = d.row.filter((q) => q[2] === c), z = g.at(-1); spots.push(["u" + c, z[3], z[4] + (z[0].high || high()) + GAP]); }
+    if (new Set(d.row.map((q) => q[2])).size + (alone ? 0 : 1) <= most() && (!alone || had.length < most()) && (d.free ??= alone || (() => { // (one more column makes them all narrower, so a stack can stop fitting)
+      const cols_ = stacks().map((g) => g.filter((q) => q !== w)), was = row.map((q) => [q, q.el.style.width]); for (const [q] of was) q.el.style.width = wideOf(cols_.length + 1) + "px"; const ok = cols_.every((g) => together(g)); for (const [q, x] of was) q.el.style.width = x; return ok; })())) { if (mine !== LEFT || !alone) spots.push(["l", standsAt(LEFT, l, l, r, d.wide), top]); if (mine !== RIGHT || !alone) spots.push(["r", standsAt(RIGHT, 0, l, r + 1, d.wide), top]); if (!count(MIDDLE)) spots.push(["m", standsAt(MIDDLE, 0, l - (alone && mine === LEFT), r - (alone && mine === RIGHT), d.wide), top]); }
+    const far = (q) => Math.hypot(q[1] - d.left - dx, (q[2] - d.top - dy) / 2), to = spots.reduce((a, b) => (far(b) < far(a) ? b : a))[0]; // (sideways counts for more)
+    if (to !== d.to) { const was = row.map((q) => [q, q.el.offsetLeft, q.el.offsetTop]), now = [...had]; d.to = to; for (const [q, s, c] of d.row) { q.side = s; q.col = c; } // (the others as they stood at the start, so one it only passed over goes back)
+      if (to[0] === "u") { now.splice(me, 1); const z = now.findLastIndex((q) => "u" + q.col === to); w.side = now[z].side; w.col = now[z].col; now.splice(z + 1, 0, w); } else if (typeof to === "string") { w.col = alone ? w.col : d.col ||= colNext++; w.side = { l: LEFT, r: RIGHT, m: MIDDLE }[to]; now.splice(me, 1); const at = now.findIndex((q) => (to === "r" ? q.side === RIGHT : q.side !== LEFT)); now.splice(at < 0 ? now.length : at, 0, w); } else { const q = had[to]; now[to] = w; now[me] = q; [w.side, q.side, w.col, q.col] = [q.side, w.side, q.col, w.col]; }
+      row = now.filter((q) => wins.includes(q)); layout(); for (const [q, x, y] of was) if (q !== w) slide(q, x - q.el.offsetLeft, y - q.el.offsetTop); }
+    d.dx = d.left + dx - e.offsetLeft; d.dy = d.top + dy - e.offsetTop; e.style.transform = `translate(${d.dx}px,${d.dy}px)`; });
+  const drop = () => { if (!d) return; const was = d; d = null; if (!was.on) return; e.style.transform = ""; e.classList.remove("held"); const w = win(n); if (w) slide(w, was.dx, was.dy); layout(); dragged = true; setTimeout(() => { dragged = false; }); };
   e.addEventListener("pointerup", drop); e.addEventListener("pointercancel", drop);
 }
 // the windows and the task bar follow the story, whoever changed it: another window, undo, the bar over the map
@@ -393,22 +429,26 @@ function fitTray() {
 }
 function use(n) { if (open === n && sel.size === 1 && sel.has(n)) return; open = n; sel = new Set([n]); draw(); }
 function openIt(n) {
-  tucked = null; if (covers()) noPanels(); if (win(n)) { use(n); return; } const p = by(n), from = chipOf(n) || spotOf(p), max = most(); tray = tray.filter((id) => id !== n);
-  while (wins.length > max) lower(wins[0].id); row = row.filter((w) => wins.includes(w)); const full = wins.length === max ? row.indexOf(wins[0]) : -1; if (full >= 0) lower(wins[0].id);
-  // on the left unless more are there than on the right, next to the middle; so they fill up from both edges. No room: the oldest one's place
-  const w = make(p), l = on(LEFT), r = on(RIGHT); if (full >= 0) { w.side = row[full].side; row[full] = w; } else { w.side = l > r ? RIGHT : LEFT; row.splice(w.side === LEFT ? l : row.length - r, 0, w); }
+  tucked = null; if (covers()) noPanels(); if (win(n)) { use(n); if (win(n).el.classList.contains("wait")) layout(); return; } const p = by(n), from = chipOf(n) || spotOf(p), max = most(); tray = tray.filter((id) => id !== n);
+  row = row.filter((w) => wins.includes(w)); const w = make(p); w.el.style.width = (wins.at(-1)?.el.offsetWidth || Math.min(430, room() - 2 * GAP)) + "px"; w.el.style.visibility = "hidden";
+  // under another, the one used last first, where all of a column keep their white space
+  const under = () => { for (const q of [...wins].reverse()) { const g = stackOf(q); if (together([...g, w], SPARES[1])) { w.side = q.side; w.col = q.col; row.splice(row.indexOf(g.at(-1)) + 0x01, 0, w); return true; } } return false; };
+  // else on the left unless more are there than on the right, next to the middle; so they fill up from both edges. No room: the oldest one's place
+  for (;;) { if (under()) break; w.col = colNext++; if (stacks().length < max) { const l = on(LEFT), r = on(RIGHT), many = (s) => row.filter((q) => q.side === s).length; w.side = l > r ? RIGHT : LEFT; row.splice(w.side === LEFT ? many(LEFT) : row.length - many(RIGHT), 0, w); break; }
+    const old = wins[0], own = stackOf(old).length < 2; if (own) { w.side = old.side; row.splice(row.indexOf(old) + 1, 0, w); } lower(old.id); row = row.filter((q) => q === w || wins.includes(q)); if (own) break; }
+  w.el.style.visibility = "";
   wins.push(w); open = n; sel = new Set([n]); draw(); settle(w); place(); fly(p, frameOf(w), from, w.el);
 }
 // a passage takes the place of the one in this window, which remembers those it had, for its button back. One that is open elsewhere is only turned to
 function takeOver(n, to, past) {
   const w = win(n), on = document.activeElement, keyed = on.matches(".wback"); if (!w) return; if (w.el.contains(on)) on.blur(); if (!by(to) || win(to)) { if (by(to)) use(to); return; }
   tucked = null; if (covers()) noPanels(); remake(by(n)); tray = tray.filter((id) => id !== to);
-  const v = Object.assign(make(by(to)), { side: w.side, past }), b = v.el.querySelector(".wback"); row[row.indexOf(w)] = v; wins = [...wins.filter((q) => q !== w), v]; w.el.remove(); open = to; sel = new Set([to]); draw(); layout(); place(); if (keyed) (b.disabled ? v.text : b).focus({ preventScroll: true });
+  const v = Object.assign(make(by(to)), { side: w.side, col: w.col, past }), b = v.el.querySelector(".wback"); row[row.indexOf(w)] = v; wins = [...wins.filter((q) => q !== w), v]; w.el.remove(); open = to; sel = new Set([to]); draw(); layout(); place(); if (keyed) (b.disabled ? v.text : b).focus({ preventScroll: true });
 }
 // whether twice on a passage opens a window of its own: as the gear menu says, and with Ctrl or ⌘ the other way
 const apart = (e) => { let own = false; try { own = localStorage.getItem("campfires-window") === "new"; } catch (x) { /* no storage: in place */ } return own !== (e.ctrlKey || e.metaKey); };
-// twice on a card: it takes the place of the window one was last in, or has a window of its own
-let lately = 0; const twiceOn = (p, e) => { const w = win(lately) || wins.at(-1); if (w && !apart(e)) takeOver(w.id, p.id, [...w.past, w.id]); else openIt(p.id); };
+// a passage opened from anywhere, a card, a panel or a search: it takes the place of the window one was last in, or has a window of its own
+let lately = 0; const twiceOn = (p, e = {}) => { const w = win(lately) || wins.at(-1); if (w && !apart(e)) takeOver(w.id, p.id, [...w.past, w.id]); else openIt(p.id); };
 const before = (w) => w.past.findLastIndex((id) => by(id) && !win(id)); // the last it had that is still in the story and not open elsewhere
 // takes a window off the map: into its card, or into the task bar
 function away(n, down) { const w = win(n), p = by(n), f = w && frameOf(w); if (!w) return; if (!joining) remake(p); wins = wins.filter((q) => q !== w); if (open === n) open = 0; if (down) tray.push(n); w.el.remove(); draw(); if (!down) settle(); fly(p, f, down && chipOf(n) || spotOf(p)); }
@@ -418,14 +458,14 @@ function canvas() {
   if (joining) return; if (!wins.length && !tucked) { for (const n of tray.slice(-most())) openIt(n); return; }
   if (!tucked) { const had = { wins: [...wins], row: row.filter((w) => wins.includes(w)), open }; for (const w of had.wins) lower(w.id); tucked = had; settle(); replay(); sync(); return; }
   const had = tucked; const from = new Map(had.wins.map((w) => [w, chipOf(w.id)])); tucked = null; if (covers()) noPanels();
-  const back = new Map(had.wins.map((w) => [w, Object.assign(make(by(w.id)), { side: w.side, past: w.past })])); wins = [...back.values()].sort((a, b) => (a.id === had.open) - (b.id === had.open)); row = had.row.filter((w) => back.has(w)).map((w) => back.get(w));
+  const back = new Map(had.wins.map((w) => [w, Object.assign(make(by(w.id)), { side: w.side, col: w.col, past: w.past })])); wins = [...back.values()].sort((a, b) => (a.id === had.open) - (b.id === had.open)); row = had.row.filter((w) => back.has(w)).map((w) => back.get(w));
   tray = tray.filter((id) => !win(id)); open = win(had.open) ? had.open : wins.at(-1).id; sel = new Set([open]); draw(); layout(); place(); replay(); for (const [w, v] of back) if (wins.includes(v)) fly(by(v.id), frameOf(v), from.get(w) || spotOf(by(v.id)), v.el);
 }
 $("tray").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if ("bare" in b.dataset) { canvas(); if (!e.detail) $("tray").querySelector("[data-bare]")?.focus(); } else if (b.dataset.up) openIt(+b.dataset.up); else { tray = tray.filter((id) => id !== +b.dataset.x); draw(); } };
 function make(p) {
   const n = p.id, e = document.createElement("section"), q = (c) => e.querySelector(c), me = () => by(n); e.className = "edit float"; e.dataset.win = n;
   e.innerHTML = `<div class="row head"><input class="name" aria-label="${esc($t("Passage name"))}" value="${esc(p.title)}">${ib("minus", $t("Minimise"), 'class="min"')}${ib("x", $t("Close"), 'class="shut"')}</div><div class="top">${ib("back", $t("Back"), 'class="wback"')}${ib("pin", $t("Show on the map"), 'class="wmap"')}${ib("play", $t("Play from here"), 'class="wplay"')}${ib("join", $t("Link"), 'class="wjoin"')}${ib("into", $t("What links here"), 'class="winto" aria-expanded="false"')}${ib("palette", $t("Size and colour"), 'class="wpal"')}${ib("undo", $t("Undo in this passage"), 'class="wundo"')}${ib("redo", $t("Redo in this passage"), 'class="wredo"')}${ib("trash", $t("Delete"), 'class="wdel"')}</div><div class="float pop ppal" hidden>${looks(p)}</div><div class="float pop pinto" hidden></div><div class="code"><pre aria-hidden="true"></pre><textarea class="text" aria-label="${esc($t("The passage"))}" spellcheck="true"></textarea></div><div class="why" role="status" hidden></div><div class="float pop pchat" hidden></div><div class="float pop pnames" hidden></div><div class="float pop pmedia" hidden></div><form class="float pop pform" hidden></form><div class="next" hidden><b>${$t("What happens next?")}</b><button data-next="reply" class="edge">${$t("Add a reply")}</button><button data-next="end" class="edge">${$t("End the story here")}</button></div><div class="ins">${INSERT.map((x, i) => ib(x[1], $t(x[0]), `data-n="${i}"`)).join("")}</div>`; $("state").before(e); dragging(e, n);
-  const t = q(".text"), name = q(".name"), pre = q("pre"), show = () => { q(".next").hidden = !live(t.value).trim() || links(t.value).length > 0 || /\[ending/.test(live(t.value)); const at = document.activeElement === t ? t.value.slice(0, t.selectionStart).split("\n").length - 1 : -5, bad = slips(me(), t.value, at), w = bad[at] || (at < 0 && Object.values(bad)[0]) || ""; pre.innerHTML = paint(t.value, bad); q(".why").textContent = w; q(".why").hidden = !w; pre.scrollTop = t.scrollTop; }; t.value = p.text; show(); t.onscroll = () => { pre.scrollTop = t.scrollTop; }; for (const v of ["keyup", "click", "focus"]) t.addEventListener(v, () => { if (me()) show(); });
+  const t = q(".text"), name = q(".name"), pre = q("pre"), show = () => { q(".next").hidden = !live(t.value).trim() || links(t.value).length > 0 || /\[ending/.test(live(t.value)); const at = document.activeElement === t ? t.value.slice(0, t.selectionStart).split("\n").length - 1 : -5, bad = slips(me(), t.value, at), w = bad[at] || (at < 0 && Object.values(bad)[0]) || ""; pre.innerHTML = paint(t.value, bad); q(".why").textContent = w; q(".why").hidden = !w; pre.scrollTop = t.scrollTop; if (win(n)?.el === e) grown(win(n)); }; t.value = p.text; show(); t.onscroll = () => { pre.scrollTop = t.scrollTop; }; for (const v of ["keyup", "click", "focus"]) t.addEventListener(v, () => { if (me()) show(); });
   const rows = (t) => t.split("\n").length, typed = () => { if (rows(t.value) !== rows(me().text)) lastKind = ""; step("text" + n); me().text = t.value; show(); draw(); replay(); }; t.oninput = () => { twice(); typed(); offer(); }; e.addEventListener("pointerdown", () => { if (!joining) use(n); }); e.addEventListener("focusin", () => { if (!joining) use(n); });
   const next = (what) => { tidyEnd(); t.setSelectionRange(t.value.length, t.value.length); put(what === "end" ? "[ending {Title}: What becomes of them.]" : "[[{What they answer}]]"); };
   q(".next").onclick = (v) => { const b = v.target.closest("[data-next]"); if (b) next(b.dataset.next); }; const ACT = { first: () => { step(); start = n; draw(); begin(); }, end: () => next("end") };
@@ -440,7 +480,7 @@ function make(p) {
   // names complete at the start of a line, so that a slip of the finger isn't a new person
   let pick = 0, found = []; const names = q(".pnames"), shutNames = () => { names.hidden = true; found = []; };
   const offer = () => { const a = t.selectionStart, from = t.value.lastIndexOf("\n", a - 1) + 0x1, w = t.value.slice(from, a), rest = t.value.slice(a).split("\n")[0]; found = w.trim() && !rest.trim() && !/[:[\]]/.test(w) && a === t.selectionEnd ? [...cast(), ...(mine("You") ? [{ name: "You", colour: "#6a7285", pic: "" }] : [])].filter((c) => low(c.name).startsWith(low(w.trimStart()))).slice(0, 6) : []; if (!found.length) { shutNames(); return; } pick = 0; list();
-    let left = from; const walk = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT); let node; while ((node = walk.nextNode()) && left >= node.length) left -= node.length; if (!node) return; const g = document.createRange(); g.setStart(node, left); g.setEnd(node, Math.min(node.length, left + 1)); const b = g.getBoundingClientRect(), E = e.getBoundingClientRect(); names.style.left = b.left - E.left + "px"; names.style.top = Math.min(b.bottom - E.top + 4, e.clientHeight - names.offsetHeight - 60) + "px"; };
+    let left = from; const walk = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT); let node; while ((node = walk.nextNode()) && left >= node.length) left -= node.length; if (!node) return; const g = document.createRange(); g.setStart(node, left); g.setEnd(node, Math.min(node.length, left + 1)); const b = g.getBoundingClientRect(), E = e.getBoundingClientRect(); names.style.left = b.left - E.left + "px"; names.style.top = Math.min(b.bottom - E.top + 4, map.clientHeight - e.offsetTop - names.offsetHeight - 60) + "px"; };
   const list = () => { names.innerHTML = found.map((c, i) => `<button type="button" data-p="${i}" class="${i === pick ? "on" : ""}">${head(c)}${esc(c.name)}</button>`).join(""); names.hidden = false; };
   const take = (i) => { const a = t.selectionStart, from = t.value.lastIndexOf("\n", a - 1) + 0x1; t.setRangeText(found[i].name + ": ", from, a, "end"); shutNames(); t.focus(); typed(); };
   names.onpointerdown = (d) => { const b = d.target.closest("[data-p]"); d.preventDefault(); if (b) take(+b.dataset.p); };
@@ -497,7 +537,7 @@ function make(p) {
     f.onsubmit = (v) => { v.preventDefault(); const n = clean(box.value), old = all.find((x) => low(x) === low(n)), more = clean(f.elements.more.value).split(/[,、，]/).map((x) => x.trim()).filter(Boolean), who = [...new Map([...inIt, ...more].map((x) => [low(x), folks.find((y) => low(y.name) === low(x))?.name || x])).values()];
       const no = (t, at) => { toast(t); at.focus(); }; if (!n) { no(group ? $t("The group needs a name.") : $t("Who is the chat with?"), box); return; } if (old && group !== g.has(low(old))) { no(group ? $t("{name} is a private chat already. Pick another name.", { name: old }) : $t("{name} is a group already. Pick another name.", { name: old }), box); return; } if (group && !old && !who.length) { no($t("Who is in the group?"), f.elements.more); return; }
       if (group && folks.some((x) => low(x.name) === low(n))) { no($t("{name} is a person in this story. Pick another name.", { name: n }), box); return; } c.hidden = true; put(group ? `[group ${old || n}${who.length ? `: ${who.join(", ")}` : ""}]` : `[chat ${old || folks.find((x) => low(x.name) === low(n))?.name || n}]`); }; };
-  dress(e, [n]); return { id: n, side: LEFT, past: [], el: e, text: t, name, show, put, voice, within };
+  dress(e, [n]); return { id: n, side: LEFT, col: 0, high: 0, past: [], el: e, text: t, name, show, put, voice, within };
 }
 function dress(e, ids) {
   const all = (f) => { for (const i of ids) f(by(i)); draw(); };
@@ -605,7 +645,7 @@ function varPanel() {
   s.querySelectorAll("[data-v]").forEach((d) => { const v = all[d.dataset.v], n = d.querySelector(".name"); d.querySelector("[data-put]").onclick = () => writeLine("$" + cleanVar(named2(n)), undefined, "within"); d.querySelector("[data-copy]").onclick = () => copied("$" + cleanVar(named2(n)), n); n.onchange = () => { const x = cleanVar(n.value); if (x === v.name || !fine(x)) { n.value = v.name; return; } step("", [v.name, x]); rename2(v.name, x); done(); }; n.onkeydown = (k) => { if (k.key === "Enter" && !k.isComposing) n.blur(); }; const g = d.querySelector("[data-gone]"); if (g) g.onclick = () => { step(); extra.delete(v.name); done(); }; });
   $("varNew").onsubmit = (e) => { e.preventDefault(); const x = cleanVar($("varName").value); if (!fine(x)) return; step(); extra.set(x, $("varKind").value); done(); $("varName").focus(); };
 }
-shows("bVars", varPanel); $("pVars").addEventListener("click", (e) => { const b = e.target.closest("[data-to]"); if (b) openIt(+b.dataset.to); }); $("side").addEventListener("click", (e) => { const b = e.target.closest("[data-to]"); if (b) { $("side").hidden = true; openIt(+b.dataset.to); } });
+shows("bVars", varPanel); $("pVars").addEventListener("click", (e) => { const b = e.target.closest("[data-to]"), p = b && by(+b.dataset.to); if (p) twiceOn(p, e); }); $("side").addEventListener("click", (e) => { const b = e.target.closest("[data-to]"); if (b) { $("side").hidden = true; openIt(+b.dataset.to); } });
 /* the map */
 const TWICE = 400; let drag = null, tap = {}; const free = (e) => e.target.closest(".float,#warn,#tray,#state button"), lineAt = (e) => { const h = !joining && view.z >= .12 && e.button === 0 && e.target.closest("#linehits path"), l = h && lines[[...$("linehits").children].indexOf(h)]; return l ? l.map((p) => p.id) : null; };
 // twice on a line opens the passages at both its ends
@@ -690,8 +730,8 @@ addEventListener("keydown", steer);
 addEventListener("keyup", (e) => { const k = held.get(e.key); if (k) k.up = true; if (e.key === "Shift" || e.key === "Control" || e.key === "Meta") held.clear(); }); addEventListener("blur", () => held.clear());
 // Enter opens the passage that is selected. (A button clicked with the mouse doesn't keep the keyboard, or Enter would press it again)
 document.addEventListener("click", (e) => { const b = e.detail && e.target.closest("header button,#bar button,#zoom button,#state button,aside button"); if (b) b.blur(); });
-addEventListener("keydown", (e) => { if (e.key !== "Enter" || $("sure").open || open || joining || e.target.closest?.("button,input,textarea,select,a,summary")) return; const c = e.target.closest?.(".card"), n = c ? +c.dataset.id : sel.size === 1 ? [...sel][0] : 0; if (!n) return; e.preventDefault(); openIt(n); const t = win(n).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
-$("bar").onclick = (e) => { const d = e.target.dataset.do, ids = [...sel], p = by(ids.at(-1)), pop = $("pop"); if (!d) return; if (d === "edit") openIt(p.id); if (d === "play") from(p); if (d === "first") { step(); start = p.id; draw(); begin(); } if (d === "end") { step(); p.text = (p.text.trim() ? p.text.trimEnd() + "\n" : "") + "[ending Title: What becomes of them.]"; draw(); replay(); } if (d === "del") ask(ids); if (d === "join") both(); if (d === "looks") { pop.innerHTML = looks(p); pop.classList.toggle("black", ids.every((i) => ends(by(i)))); pop.hidden = false; dress(pop, ids); } };
+addEventListener("keydown", (e) => { if (e.key !== "Enter" || $("sure").open || open || joining || e.target.closest?.("button,input,textarea,select,a,summary")) return; const c = e.target.closest?.(".card"), n = c ? +c.dataset.id : sel.size === 1 ? [...sel][0] : 0; if (!n) return; e.preventDefault(); twiceOn(by(n), e); const t = win(n).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+$("bar").onclick = (e) => { const d = e.target.dataset.do, ids = [...sel], p = by(ids.at(-1)), pop = $("pop"); if (!d) return; if (d === "edit") twiceOn(p, e); if (d === "play") from(p); if (d === "first") { step(); start = p.id; draw(); begin(); } if (d === "end") { step(); p.text = (p.text.trim() ? p.text.trimEnd() + "\n" : "") + "[ending Title: What becomes of them.]"; draw(); replay(); } if (d === "del") ask(ids); if (d === "join") both(); if (d === "looks") { pop.innerHTML = looks(p); pop.classList.toggle("black", ids.every((i) => ends(by(i)))); pop.hidden = false; dress(pop, ids); } };
 // of two passages the one closer to Start first: by choices from it, then by place on the map
 function nearer(a, b) {
   const at = new Map([[start, 0]]), q = [by(start)]; while (q.length) { const p = q.shift(); for (const l of links(p.text)) { const t = named(l.to); if (t && !at.has(t.id)) { at.set(t.id, at.get(p.id) + 1); q.push(t); } } }
@@ -877,10 +917,10 @@ $("bStory").onclick = () => { const m = $("menu"); noTongues(); m.hidden = !m.hi
     + (AT ? part($t("Developers"), it("jots", "note", jots().length ? $t("Test notes ({n}) …", { n: jots().length }) : $t("Test notes …"))) : ""); };
 // the editor in another language is another page, so what is written is kept first; when that fails, the page stays
 // the gear menu: how the editor itself is. Its language list takes the menu's place, and Escape goes back to the button
-{ const g = $("bGear"), menu = $("prefs"), b = $("bLang"), m = $("tongues"), help = $("bHelp"), box = $("reuse"), says = `${$t("Language of the editor")}: ${LANGS[LANG]}`, at = (e) => { const r = g.getBoundingClientRect(); e.style.right = Math.max(12, Math.min(innerWidth - r.right, innerWidth - e.offsetWidth - 12)) + "px"; }, set = (on) => { m.hidden = !on; b.setAttribute("aria-expanded", on); };
+{ const g = $("bGear"), menu = $("prefs"), b = $("bLang"), m = $("tongues"), help = $("bHelp"), box = $("apart"), says = `${$t("Language of the editor")}: ${LANGS[LANG]}`, at = (e) => { const r = g.getBoundingClientRect(); e.style.right = Math.max(12, Math.min(innerWidth - r.right, innerWidth - e.offsetWidth - 12)) + "px"; }, set = (on) => { m.hidden = !on; b.setAttribute("aria-expanded", on); };
   b.innerHTML = `${svg("tongues")}<span>${esc($t("Language"))}</span><b>${LANG[0].toUpperCase() + LANG.slice(1)}</b>`; b.setAttribute("aria-label", says); help.innerHTML = `${svg("help")}<span>${esc($t("Help"))}</span>`;
-  g.onclick = (e) => { const on = menu.hidden; shutAll(); menu.hidden = !on; g.setAttribute("aria-expanded", on); if (on) { try { box.checked = localStorage.getItem("campfires-window") !== "new"; } catch (x) { box.checked = true; } at(menu); if (!e.detail) box.focus(); } };
-  box.onchange = () => { try { localStorage.setItem("campfires-window", box.checked ? "" : "new"); } catch (e) { box.checked = true; /* no storage: in place */ } };
+  g.onclick = (e) => { const on = menu.hidden; shutAll(); menu.hidden = !on; g.setAttribute("aria-expanded", on); if (on) { try { box.checked = localStorage.getItem("campfires-window") === "new"; } catch (x) { box.checked = false; } at(menu); if (!e.detail) box.focus(); } };
+  box.onchange = () => { try { localStorage.setItem("campfires-window", box.checked ? "new" : ""); } catch (e) { box.checked = false; /* no storage: in place */ } };
   m.append(...languageButtons(async (to) => { set(false); await flush(); if (trouble || readOnly && (whole() !== rec.text || JSON.stringify(rec.tr || "") !== toldWas)) { toast(trouble || $t("This story is open in another tab. Go on from there.")); return; } chooseLanguage(to); }));
   b.onclick = () => { noTongues(); set(true); at(m); m.querySelector("[aria-current]")?.focus({ focusVisible: false }); };
   menu.onkeydown = (e) => { const all = [box, b, help], to = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === "Escape") { e.stopPropagation(); noTongues(); g.focus(); } else if (to) { e.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } };
@@ -996,13 +1036,16 @@ new MutationObserver(dim).observe($("cards"), { childList: true }); { const o = 
 function search() {
   side($t("Search"), `<div class="stack"><input id="look" type="search" placeholder="${esc($t("Names, words, files …"))}" aria-label="${esc($t("Search the passages"))}" autocomplete="off" value="${esc(looked)}"><p class="note" id="lookSay" style="margin:0" role="status"></p><div class="hits" id="hits"></div></div>`, "pFind");
   const cut = (t, q) => { const i = t.toLowerCase().indexOf(q); return i < 0 ? "" : (i > 30 ? "…" : "") + esc(t.slice(Math.max(0, i - 30), i)) + `<mark>${esc(t.substr(i, q.length))}</mark>` + esc(t.slice(i + q.length, i + q.length + 50)); };
-  const go = () => { looked = $("look").value; const q = looked.trim().toLowerCase(), f = q ? P.filter((p) => (p.title + "\n" + p.text).toLowerCase().includes(q)) : []; $("lookSay").textContent = q ? f.length ? $t("Found in {n} passage.|Found in {n} passages.", { n: f.length }) : $t("Nothing found.") : "";
-    $("hits").innerHTML = f.map((p) => `<div><button data-go="${p.id}"><b><i style="--c:${tint(p)}"></i>${cut(p.title, q) || esc(p.title)}</b>${p.text.split("\n").filter((l) => l.toLowerCase().includes(q)).slice(0, 3).map((l) => `<small>${cut(l, q)}</small>`).join("")}</button>${ib("pin", $t("Show on the map"), "data-show")}${ib("pen", $t("Open the passage"), "data-open")}</div>`).join(""); dim(); };
-  $("look").oninput = go; $("look").onkeydown = (e) => { if (e.key === "Escape") $("pFind").hidden = true; const all = [...$("hits").querySelectorAll("[data-go]")]; if (e.key === "ArrowDown" && all[0]) { e.preventDefault(); all[0].focus(); } if (e.key === "Enter" && !e.isComposing && all[0]) { e.preventDefault(); into(all[0]); } };
+  const go = () => { looked = $("look").value; const q = looked.trim().toLowerCase(), f = q ? P.filter((p) => (p.title + "\n" + p.text).toLowerCase().includes(q)).sort((a, b) => b.title.toLowerCase().includes(q) - a.title.toLowerCase().includes(q)) : []; // (those with it in their name first)
+    $("lookSay").textContent = q ? f.length ? $t("Found in {n} passage.|Found in {n} passages.", { n: f.length }) : $t("Nothing found.") : "";
+    $("hits").innerHTML = f.map((p) => `<div><button data-go="${p.id}"><b><i style="--c:${tint(p)}"></i>${cut(p.title, q) || esc(p.title)}</b>${p.text.split("\n").filter((l) => l.toLowerCase().includes(q)).slice(0, 3).map((l) => `<small>${cut(l, q)}</small>`).join("")}</button>${ib("pin", $t("Show on the map"), "data-show")}</div>`).join(""); dim(); };
+  $("look").oninput = go; $("look").onkeydown = (e) => { if (e.key === "Escape") $("pFind").hidden = true; const all = [...$("hits").querySelectorAll("[data-go]")]; if (e.key === "ArrowDown" && all[0]) { e.preventDefault(); all[0].focus(); } if (e.key === "Enter" && !e.isComposing && all[0]) { e.preventDefault(); into(all[0], e); } };
   // up and down go through what was found, the space bar shows one on the map as a click does, and Enter opens it too
-  const into = (b) => { const n = +b.dataset.go; b.click(); openIt(n); win(n).text.focus({ preventScroll: true }); };
-  $("hits").onkeydown = (e) => { const b = e.target.closest("[data-go]"), at = (x) => x?.querySelector("[data-go]"), to = b && { ArrowDown: at(b.parentNode.nextElementSibling), ArrowUp: at(b.parentNode.previousElementSibling) || $("look") }; if (!b || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key in to) { e.preventDefault(); to[e.key]?.focus(); } if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) into(b); } };
-  $("hits").onclick = (e) => { const x = e.target.closest("button"), b = x?.parentNode.querySelector("[data-go]"); if (!b) return; if ("open" in x.dataset) { into(b); return; } const p = by(+b.dataset.go), M = $("map").getBoundingClientRect(), q = box(p); if (covers()) noPanels(); view.x = room() / 2 - q.cx * view.z; view.y = M.height / 2 - q.cy * view.z; sel = new Set([p.id]); draw(); };
+  // once on one shows it on the map, twice opens it. Where the panel lies over the map it waits for the second before it goes
+  const show = (p) => { const M = $("map").getBoundingClientRect(), q = box(p); if (covers()) noPanels(); view.x = room() / 2 - q.cx * view.z; view.y = M.height / 2 - q.cy * view.z; sel = new Set([p.id]); draw(); };
+  let once_ = [0, 0], soon = 0; const into = (b, e) => { const p = by(+b.dataset.go); if (!p) return; clearTimeout(soon); once_ = [0, 0]; show(p); twiceOn(p, e); win(p.id).text.focus({ preventScroll: true }); };
+  $("hits").onkeydown = (e) => { const b = e.target.closest("[data-go]"), at = (x) => x?.querySelector("[data-go]"), to = b && { ArrowDown: at(b.parentNode.nextElementSibling), ArrowUp: at(b.parentNode.previousElementSibling) || $("look") }; if (!b || e.altKey || (e.ctrlKey || e.metaKey) && e.key !== "Enter") return; if (e.key in to) { e.preventDefault(); to[e.key]?.focus(); } if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) into(b, e); } };
+  $("hits").onclick = (e) => { const x = e.target.closest("button"), b = x?.parentNode.querySelector("[data-go]"); const p = b && by(+b.dataset.go); if (!p) return; if ("show" in x.dataset) { show(p); return; } if (e.detail && once_[0] === p.id && Date.now() - once_[1] < 400) { into(b, e); return; } once_ = [p.id, Date.now()]; clearTimeout(soon); if (covers() && e.detail) soon = setTimeout(() => { if (by(p.id)) show(p); }, 400); else show(p); };
   go(); $("look").select();
 }
 shows("bFind", search);
@@ -1087,7 +1130,7 @@ const fileOf2 = (n) => n && fileOf(n);
 async function clearTheme() { for (const k of THEMED()) setTo(k, ""); D.rest = D.rest.filter((q) => !q.tags.includes("stylesheet")); const n = fileOf("skin.css"); if (n) await dropMedia(n); }
 // the slips in the whole story, before it goes out; each leads to its passage
 const worth = () => { const all = P.flatMap((p) => Object.entries(slips(p)).map(([n, why]) => [p, p.text.split("\n")[n].trim(), why])), left = Object.keys(rec.tr || {}).map((c) => [c, tally(rec.tr[c])]).filter(([, t]) => t.done < t.n || t.old).map(([c, t]) => `<button type="button" data-tongue="${c}"><b>${esc(tongueName(c))}</b><span>${[t.done < t.n ? $t("{n} line not translated yet. Readers see {language} there.|{n} lines not translated yet. Readers see {language} there.", { n: t.n - t.done, language: esc(tongueName(D.lang)) }) : "", t.old ? $t("{n} line changed in the story since.|{n} lines changed in the story since.", { n: t.old }) : ""].filter(Boolean).join(" ")}</span></button>`).join(""); return (left ? `<div class="worth"><b>${$t("Translations")}</b>${left}</div>` : "") + (all.length ? `<div class="worth"><b>${$t("Worth a look first")}</b>${all.slice(0, 8).map(([p, l, why]) => `<button type="button" data-slip="${p.id}"><b>${esc(p.title)}</b><code>${esc(l)}</code><span>${esc(why)}</span></button>`).join("")}${all.length > 8 ? `<small>${$t("… and {n} more", { n: all.length - 8 })}</small>` : ""}</div>` : ""); };
-$("side").addEventListener("click", (e) => { const b = e.target.closest("[data-slip]"); if (b) { $("side").hidden = true; openIt(+b.dataset.slip); } const l = e.target.closest("[data-tongue]"); if (l) langPanel(l.dataset.tongue); });
+$("side").addEventListener("click", (e) => { const b = e.target.closest("[data-slip]"); if (b) { $("side").hidden = true; const p = by(+b.dataset.slip); if (p) twiceOn(p, e); } const l = e.target.closest("[data-tongue]"); if (l) langPanel(l.dataset.tongue); });
 /* the story in other languages (translate.js): rec.tr, by language. Each goes out as a story file of its own, made anew from the story and the words kept here */
 const TONGUES = "en de fr es it pt nl pl sv tr ru uk ja ko zh".split(" "), OF = "translation-of", tongueName = languageName;
 let toldWas = "", onlyLeft = false; const tongue = () => { const l = $("side").hidden ? "" : $("side").dataset.lang || ""; return rec?.tr?.[l] ? l : ""; };
@@ -1154,7 +1197,7 @@ function jotsPanel() {
   s.onclick = (e) => { const d = e.target.closest("button")?.dataset, x = tests; if (!d || !x || !shown()) return;
     if (d.copy) copy(x.links[+d.copy]); else if (d.end) { const l = x.links[+d.end]; sure($t("Turn off the link for \"{name}\"?", { name: l.name }), $t("No more notes can be sent with it. Those that came are kept."), () => act({ do: "untest", tester: l.id }), $t("Turn off")); }
     else if (d.done) { const n = x.notes[+d.done], top = s.scrollTop; gone.add(jotIs(n)); x.notes = x.notes.filter((o) => o !== n); x.last = n; draw(); paint(); s.scrollTop = top; tried(async () => { try { await testing({ do: "done", tester: n.tester, jot: n.id, changed: n.changed }); } catch (e) { gone.delete(jotIs(n)); testsGet().then(paint, () => {}); throw e; } }); }
-    else if (d.jot) { const n = x.notes[+d.jot], p = jotAt(n); openIt(p.id); const w = win(p.id), from = n.text ? w.text.value.indexOf(n.text) : -1; if (from >= 0) { w.text.focus(); w.text.setSelectionRange(from, from + n.text.length); } } };
+    else if (d.jot) { const n = x.notes[+d.jot], p = jotAt(n); twiceOn(p, e); const w = win(p.id), from = n.text ? w.text.value.indexOf(n.text) : -1; if (from >= 0) { w.text.focus(); w.text.setSelectionRange(from, from + n.text.length); } } };
   const look = async () => { if (!shown()) return; if (!document.hidden) { try { await testsGet(); bad = ""; } catch (e) { bad = e.message || String(e); } paint(); } if (shown() && jotsAgain === paint) { clearTimeout(jotsNext); jotsNext = setTimeout(look, 120000); } };
   jotsAgain = paint; paint(); look(); return s;
 }
