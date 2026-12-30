@@ -90,13 +90,21 @@ finales siempre son negros, y el negro es solo para ellos.
 
 ## Notas de los lectores de prueba
 
-*Notas de prueba*, en el menú, muestra lo que escribieron tus lectores de prueba. Publica la
-historia, como *No listada* si quieres, y mándales el enlace. En los ajustes del
-reproductor, ellos activan *Modo de prueba*, tocan un mensaje para escribirle una nota y
-usan *Exportar notas* para guardar un archivo, que te envían. Importa aquí ese archivo: cada
-nota aparece con su pasaje, el mensaje y las variables tal como estaban en ese momento.
-*Listo* la quita, también de los archivos que ese lector mande después, y *Recuperar la
-última marcada como lista* la trae de vuelta. Las notas nunca forman parte de la historia publicada.
+En *Notas de prueba*, en el menú, invitas a tus lectores de prueba y ves lo que
+escribieron. Publica la historia, como *No listada* si quieres, e inicia sesión. Escribe
+qué lector o grupo lo usará, presiona *Crear un enlace de prueba* y envíalo: cada lector o
+grupo puede tener su propio enlace, hasta 50 por historia.
+
+El enlace abre la historia en el navegador con el *Modo de prueba* activado. Tu lector
+toca un mensaje para escribir una nota y no necesita cuenta. La nota te llega con el
+nombre del enlace, su pasaje, el mensaje y las variables tal como estaban en ese
+momento. Si la escribe sin conexión, se envía después. Tus lectores pueden cambiar o
+eliminar sus notas, en la historia o en *Notas*, en los ajustes del reproductor.
+
+Los pasajes con notas se ven marcados en el mapa. *Listo* quita una nota de la lista, y
+*Recuperar la última marcada como lista* la trae de vuelta; a los 30 días se elimina.
+*Desactivar* termina un enlace y conserva sus notas. Nadie más lee las notas, y
+nunca forman parte de la historia publicada.
 
 ## Historias Twee simples
 

@@ -47,6 +47,15 @@ story is found under the language it is written in, which its author sets, and
 those of its translations. Adult stories are always unlisted, and their page
 asks for the reader's age first, once in each browser.
 
+The author of a live story can make links for test readers, each with a name
+(`testers` in `schema.sql`, up to 50 for a story, 200 open notes each). Such a link,
+`/ID/play/?test=TOKEN`, turns on the player's Test mode. Its reader needs no
+account: the token, 26 random characters, is what lets their notes in
+(`/api/jot`), and it reads nothing back. The notes (`jots`) hold the message
+they are on and the story's variables, and only the author can read them. They
+go 30 days after the author was done with them, and with the story when it is
+gone for good.
+
 On a computer or tablet a story is shown in a phone (`web/phone.html`), on a
 phone it fills the screen.
 

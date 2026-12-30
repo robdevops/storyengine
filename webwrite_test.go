@@ -226,38 +226,39 @@ func TestWriteTranslationKept(t *testing.T) {
 	}
 }
 
-// Test readers' notes, imported: listed by passage, marked on the map, kept
-// with the story but in none of its files, and gone one by one.
+// The editor's Test notes: the author makes links for test readers and turns them
+// off, and the notes that came in are listed by passage, marked on the map, and done with.
 func TestWriteNotes(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no Node")
 	}
 	out := t.TempDir()
-	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, b)
 	}
-	const script = `
+	const script = siteLogin + `
   const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 20)); } };
-  await until(() => run.at); const got = [], side = $("side"), notes = (t) => new File([t], "n.json"), text = ` + "`" + testNotes + "`" + `; await bring(new File([` + "`" + testNotesStory + "`" + `], "gate.twee"));
-  for (const t of ["{}", text.replaceAll("Start", "Elsewhere").replaceAll("Open", "Elsewhere").replaceAll("Alice is asleep", "Hm")]) got.push(await bring(notes(t)).then(() => "", (e) => e.message.split(".").slice(-3)[0]));
-  await bring(notes(text)); await bring(notes(text)); got.push(rec.notes.length, [...side.querySelectorAll("h3")].map((h) => h.textContent).join(), [...document.querySelectorAll(".jot")].map((e) => e.textContent).join(), [...side.querySelector(".jotted").children].slice(0, 3).map((e) => e.textContent).join("; "));
-  rename(named("Open"), "Ajar"); jotsPanel(); got.push(side.querySelectorAll("h3")[1].textContent); side.querySelector('[data-jot="2"]').click(); const w = win(named("Ajar").id); got.push(w.text.value.slice(w.text.selectionStart, w.text.selectionEnd));
-  side.querySelector('[data-done="0"]').click(); await save(); got.push((await shelf.get(rec.id)).notes.length, (await shelf.folder(rec, media)).length);
-  // two later files dropped at once: what is done with stays away, unless worded anew since, and a note worded anew takes its new words
-  const dated = (f) => { const d = JSON.parse(text); d.notes = d.notes.map((n, k) => ({ ...n, at: "2026-01-0" + (k + 1), ...f(n, k) })); return new File([JSON.stringify(d)], "n.json"); }, words = () => rec.notes.map((n) => n.note).join(), drop = async (...l) => { const d = new DataTransfer(); for (const f of l) d.items.add(f); $("toast").textContent = ""; document.body.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: d })); await until(() => $("toast").textContent); };
-  rec.notes = []; await drop(dated(() => ({})), dated((n) => ({ note: "Bob: " + n.note, who: "Bob" }))); got.push(rec.notes.length, $("toast").textContent); rec.notes = rec.notes.slice(0, 3); jotsPanel(); side.querySelector('[data-done="0"]').click(); side.querySelector('[data-done="0"]').click();
-  await drop(dated((n, k) => (k ? { note: k > 1 ? "Newest" : "Newer", edited: "2026-02-01" } : {}))); got.push(words(), $("toast").textContent); await drop(dated(() => ({}))); got.push(words(), $("toast").textContent);
-  got.push(jotAt({ passage: "Start ~1", text: "" })?.title);
-  $("jBack").click(); got.push(words(), Object.keys(rec.done).length); return { got };
+  await until(() => run.at); const got = [], side = $("side"), sent = [], note = (id, passage, text, words, more) => ({ id, tester: "bob", name: "Bob", passage, who: "Alice", kind: "text", text, file: "", lang: "", note: words, variables: [], changed: 5, ...more });
+  let links = [{ id: "bob", name: "Bob", made: 1, notes: 3 }], last = null, notes = [note("c", "Lost", "Gone.", "<i>Hm</i>"), note("b", "Open", "Alice is asleep", "Already?"), note("a", "Start ~1", "Bring 2 lamps.", "Why two?", { variables: [["lamps", "2"]] })];
+  library.call = async (at, path, me, m) => { if (path !== "author" || !/^(?:testers|tester|untest|done)$/.test(m.do)) return {}; if (m.do !== "testers") sent.push([m.do, m.id, m.name || m.tester, m.jot || "", m.back ? "back" : ""].join(" ").trim());
+    if (m.do === "tester") { links = [...links, { id: "new", name: m.name, made: 2, notes: 0 }]; return { id: "new" }; } if (m.do === "untest") links = links.filter((l) => l.id !== m.tester); if (m.do === "done") { if (m.back) { notes = [...notes, last]; last = null; } else { last = notes.find((n) => n.id === m.jot); notes = notes.filter((n) => n !== last); } } return { links, notes, last }; };
+  await bring(new File([":: StoryTitle\nThe gate\n\n:: StoryData\n{\"format\":\"campfire\"}\n\n:: Start\n<<set $lamps to 2>>\n[chat Alice]\nAlice: Bring $lamps lamps.\n[[Right|Open]]\n\n:: Open\n<<set $lamps to 3>>\n[Alice is asleep]\nAlice: Good **night**.\n[ending Dark]\n"], "gate.twee"));
+  jotsPanel(); got.push(!!$("jIn"), !!$("jNew")); await login("Alice"); await until(() => !$("jIn")); got.push(!!$("jNew")); rec.web = "gate"; jotsPanel(); await until(() => side.querySelector(".jotted"));
+  got.push([...side.querySelectorAll("h3")].map((h) => h.textContent).join(), [...document.querySelectorAll(".jot")].map((e) => e.textContent).join(), [...side.querySelector(".jotted").children].slice(0, 4).map((e) => e.textContent).join("; "), side.querySelectorAll(".jotted i").length, side.querySelector("[data-link]").textContent);
+  rename(named("Open"), "Ajar"); jotsPanel(); await until(() => side.querySelector(".jotted")); got.push(side.querySelectorAll("h3")[1].textContent); side.querySelector('[data-jot="1"]').click(); const w = win(named("Ajar").id); got.push(w.text.value.slice(w.text.selectionStart, w.text.selectionEnd));
+  $("jName").value = "Eve"; $("jNew").requestSubmit(); await until(() => side.querySelectorAll(".jlink").length === 2); got.push($("jName").value); $("jName").value = "half"; side.querySelector('[data-done="2"]').click(); await until(() => $("jBack")); got.push(side.querySelectorAll(".jotted").length, $("jName").value); $("jBack").click(); await until(() => !$("jBack")); got.push(side.querySelectorAll(".jotted").length);
+  side.querySelector('[data-end="0"]').click(); [...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent === "Turn off").click(); await until(() => side.querySelectorAll(".jlink").length === 1); got.push(sent.join("|"));
+  await account.out(); await until(() => $("jIn")); got.push(document.querySelectorAll(".jot").length); return { got };
 `
 	var got struct {
 		Error string
 		Got   []any
 	}
-	sitePage(t, out, "write", script, &got)
-	if want := []any{"json has no test notes in it", "None of these notes is on a passage of this story", 3.0, "Start,Open", "2 notes,1 note",
-		"Why two?; Alice Bring 2 lamps.; lamps: 2", "Ajar", "Alice is asleep", 2.0, 1.0, 6.0, "6 notes added.",
-		"Newest,Newer", "1 added, 1 changed.", "Newest,Newer", "No new notes: these are here already, or done.", "Start", "Newest,Newer,Why two?", 1.0}; !reflect.DeepEqual(got.Got, want) {
+	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
+	if want := []any{true, false, false, "Start,Open,No longer in the story", "1 note,1 note", "Why two?; Bob; Alice: Bring 2 lamps.; lamps: 2", 0.0, "https://stories.test/gate/play/?test=bob",
+		"Ajar", "Alice is asleep", "", 2.0, "half", 3.0, "tester gate Eve|done gate bob a|done gate bob a back|untest gate bob", 0.0}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }
@@ -548,7 +549,7 @@ func TestWriteReopen(t *testing.T) {
   // pressed twice while it is fetched
   await shelf.drop(rec.id); rec = null; delete listed.folk; await load(await shelf.get(hers), new Map()); await out("gate", "1", text("Gate", "One.")); slow = 300; asked = 0; await press("gate"); await press("gate"); await quiet(); slow = 0; got.twice = [asked, (await shelf.list()).filter((r) => r.web === "gate").length];
   // a newer version, and no change in this browser: it takes the old one's place
-  const gate = rec.id; rec.notes = [{ passage: "Start", text: "One.", note: "Hm" }]; rec.sum = ""; await save(); await out("gate", "2", text("Gate", "Two.")); got.newer = [await opened("gate"), rec.id === gate, whole().includes("Two."), rec.notes.length, rec.webSha, await all()];
+  const gate = rec.id; rec.sum = ""; await save(); await out("gate", "2", text("Gate", "Two.")); got.newer = [await opened("gate"), rec.id === gate, whole().includes("Two."), rec.webSha, await all()];
   // the zip saved here is no publishing: changes are still asked about. Yours first, then the library's, with yours beside it
   await write("Mine."); rec.dirty = 0; rec.out = Date.now(); await save(); await out("gate", "3", text("Gate", "One.")); await opened("gate"); $("outOld").click(); await until(() => $("side").hidden); got.yours = [rec.id === gate, whole().includes("Mine."), await all()];
   await opened("gate"); $("outNew").click(); await until(() => rec.id !== gate); await quiet(); got.theirs = [whole().includes("Mine."), await all(), readOnly]; await write("Mine."); got.kept = await all();
@@ -571,7 +572,7 @@ func TestWriteReopen(t *testing.T) {
 		"bad":  []any{"There is no passage in it.", true, true, 1.0}, "folk": []any{"Opened. Publish it again to send your changes to the same link.", "Folk", 1.0, 0.0, true},
 		"lost": "There is no such story in the library: the link is wrong, or it was taken down.", "title": []any{"Folk", "Folk"},
 		"again": []any{"It was in this browser already: this is what you had here.", true, false, true}, "lock": false, "twice": []any{1.0, 1.0},
-		"newer":  []any{"The library's newer version is open.", true, true, 1.0, "2", "gate|Gate|Two.,undefined|My story|"},
+		"newer":  []any{"The library's newer version is open.", true, true, "2", "gate|Gate|Two.,undefined|My story|"},
 		"yours":  []any{true, true, "gate|Gate|Two.Mine.,undefined|My story|"},
 		"theirs": []any{false, "gate|Gate|One.,undefined|My story|,|Gate|Two.Mine.", false}, "kept": "gate|Gate|One.Mine.,undefined|My story|,|Gate|Two.Mine.",
 		"tab": []any{true, "gate|Gate|One.Mine.,undefined|My story|,|Gate|Two.Mine."},

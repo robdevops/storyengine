@@ -759,31 +759,28 @@ return out;`
 	}
 }
 
-// testNotes is the file a test reader exports, without its times: written
-// by the player in TestWebNotes, and read by the editor in TestWriteNotes.
-const testNotes = `{"format":"campfire notes","version":1,"story":"The gate","language":"","notes":[` +
-	`{"passage":"Start","chat":"Alice","who":"Alice","kind":"say","text":"Bring 2 lamps.","file":"","variables":{"lamps":2},"note":"Why two?"},` +
-	`{"passage":"Start","chat":"Alice","who":"Me","kind":"say","text":"Right","file":"","variables":{"lamps":2},"note":"Too short"},` +
-	`{"passage":"Open","chat":"Alice","who":"","kind":"sys","text":"Alice is asleep","file":"","variables":{"lamps":3},"note":"Already?"}]}`
+// testLink is what a tester link has after ?test=, in the tests.
+const testLink = "abcdefghjkmnpqrstuvwxyz234"
 
-// testNotesStory is the story they are on.
-const testNotesStory = ":: StoryTitle\nThe gate\n\n:: StoryData\n{\"format\":\"campfire\"}\n\n:: Start\n<<set $lamps to 2>>\n[chat Alice]\nAlice: Bring $lamps lamps.\n[[Right|Open]]\n\n:: Open\n<<set $lamps to 3>>\n[Alice is asleep]\nAlice: Good **night**.\n[ending Dark]\n"
-
-// Test mode: a message tapped takes a note, which stays with its message
-// when the story is opened once more, and all of them go into one file.
+// Test mode, on by a tester link: a message tapped takes a note, which stays
+// with its message when the story is opened once more, and goes to the library;
+// later when there is no connection, and no more once the link was turned off.
 func TestWebNotes(t *testing.T) {
 	const script = `
-await story(` + "`" + testNotesStory + "`" + `); const out = [], all = (q) => [...document.querySelectorAll(q)], row = (l) => { CSM.settings(); all("#panel button").find((b) => b.textContent.startsWith(l)).click(); };
-const tap = (t) => { all("#csMsgs [id^=csm]").find((e) => e.textContent.includes(t)).click(); return document.querySelector("#csNote"); }, write = (t, n) => { tap(t).value = n; document.querySelector("[data-jot='1']").click(); };
-const enter = () => { if (CHATLOOK.at == null) document.querySelector("#csRows [data-open]").click(); };
-enter(); out.push(!!tap("Bring")); row("Test mode"); PANEL.close();
-write("Bring 2", "Why?"); write("Bring 2", "Why two?"); document.querySelector("#csTray [data-pick]").click(); await sleep(9000); write("Right", "Too short"); write("asleep", "Already?"); write("night", "x"); tap("night"); document.querySelector("[data-jot='0']").click();
-out.push(all("[data-noted]").length); await startChat(CS.files, true); await sleep(500); enter(); out.push(all("[data-noted]").length);
-let file = null; URL.createObjectURL = (f) => { file = f; return "#"; }; row("Export notes"); await sleep(500); const d = JSON.parse(await file.text()); out.push(file.name, d.notes.every((n) => !isNaN(Date.parse(n.at)))); for (const n of d.notes) n.at = n.edited = undefined; out.push(JSON.stringify(d));
-PANEL.close(); row("Test mode"); PANEL.close(); tap("night"); out.push(all("[data-noted]").length, document.querySelector("#csSheet").open); return out;`
+G.only = true; G.place = "gate"; const out = [], sent = [], all = (q) => [...document.querySelectorAll(q)], real = fetch; let answer = 200;
+window.fetch = async (u, o) => { if (u !== "/api/jot") return real(u, o); const d = JSON.parse(o.body); if (answer) sent.push(d); if (!answer) throw new TypeError("offline"); return { status: answer }; };
+await story(":: StoryTitle\nThe gate\n\n:: StoryData\n{\"format\":\"campfire\"}\n\n:: Start\n<<set $lamps to 2>>\n[chat Alice]\nAlice: Bring $lamps lamps.\n[[Right|Open]]\n\n:: Open\n<<set $lamps to 3>>\n[Alice is asleep]\nAlice: Good **night**.\n[ending Dark]\n");
+const tap = (t) => { all("#csMsgs [id^=csm]").find((e) => e.textContent.includes(t)).click(); return document.querySelector("#csNote"); }, write = (t, n) => { tap(t).value = n; document.querySelector("[data-jot='1']").click(); }, until = async (f) => { for (let n = 0; !f(); n++) { if (n > 400) throw new Error("waited for " + f); await sleep(100); } };
+const enter = () => { if (CHATLOOK.at == null) document.querySelector("#csRows [data-open]").click(); }, notes = () => sent.filter((d) => d.jot), last = () => { const { jot } = notes().at(-1); return [jot.note || "gone", jot.passage, jot.who, jot.kind, jot.text, JSON.stringify(jot.variables)].join("; "); }, waits = () => csNotesOf(CS.tester).filter((n) => n.wait).length;
+enter(); csTester("no link"); out.push(!!tap("Bring"), CS.testing); const asked = () => all("#modalBtns button").find((b) => b.textContent === "OK");
+const on = csTester("` + testLink + `"); await until(asked); asked().click(); await on; await until(() => sent.length); out.push(CS.testing, sent[0].test === CS.tester && sent[0].story === "gate" && !sent[0].jot);
+write("Bring 2", "Why?"); await until(() => notes().length === 1 && !waits()); out.push(last()); write("Bring 2", "Why two?"); await until(() => notes().length === 2 && !waits()); out.push(notes()[0].jot.id === notes()[1].jot.id);
+answer = 0; document.querySelector("#csTray [data-pick]").click(); await sleep(9000); write("Right", "Too short"); write("asleep", "Already?"); write("night", "x"); tap("night"); document.querySelector("[data-jot='0']").click(); await sleep(500); out.push(all("[data-noted]").length, waits(), notes().length);
+await startChat(CS.files, true); await sleep(500); enter(); out.push(all("[data-noted]").length, CS.testing); answer = 200; await until(() => !waits()); out.push(notes().slice(2).map((d) => d.jot.note || "gone").join(), csNotesOf(CS.tester).length);
+await csTester(CS.tester); answer = 410; write("asleep", "Late"); await until(() => !CS.testing); out.push(all("[data-noted]").length, document.querySelector("#csSheet").open, !!tap("night") && document.querySelector("#csSheet").open); return out;`
 	var got []any
 	webPage(t, "", script, &got)
-	if want := []any{false, 3.0, 3.0, "the-gate-notes.json", true, testNotes, 0.0, false}; !reflect.DeepEqual(got, want) {
+	if want := []any{false, false, true, true, "Why?; Start; Alice; say; Bring 2 lamps.; {\"lamps\":\"2\"}", true, 3.0, 3.0, 2.0, 3.0, true, "Too short,Already?,gone", 3.0, 0.0, false, false}; !reflect.DeepEqual(got, want) {
 		t.Errorf("\n got %v\nwant %v", got, want)
 	}
 }
@@ -795,7 +792,7 @@ func TestWebNotesKept(t *testing.T) {
 	const script = `
 await story(":: StoryTitle\nThe lamps\n\n:: StoryData\n{\"format\":\"campfire\"}\n\n:: Start\n<<set $lamps to 2>>\n[chat Alice]\nAlice: Bring $lamps lamps. <<set $lamps to 3>>\n[picture gate.png]\n[[delay 1s]]\nAlice: Hurry $lamps.\n<<set $lamps to 9>>\nAlice: Go.\n[[Right]]\n[[Wrong]]\n\n:: Right\n[ending A]\n\n:: Wrong\n[ending B]\n");
 const out = [], all = (q) => [...document.querySelectorAll(q)], $s = document.querySelector("#csSheet"), box = () => document.querySelector("#csNote"), row = (l) => all("#panel button").find((b) => b.textContent.startsWith(l)).click();
-if (CHATLOOK.at == null) document.querySelector("#csRows [data-open]").click(); CSM.settings(); row("Test mode"); NAV.go(); await sleep(9000);
+if (CHATLOOK.at == null) document.querySelector("#csRows [data-open]").click(); lsSet("tester:` + testLink + `", "1"); window.fetch = ((real) => (u, o) => (u === "/api/jot" ? Promise.reject(new TypeError("offline")) : real(u, o)))(fetch); csTester("` + testLink + `"); await sleep(9000);
 for (let n = 0; n < 200 && !document.querySelector("#csTray [data-pick]"); n++) await sleep(100);
 const tap = (t) => { all("#csMsgs [id^=csm]").find((e) => e.textContent.includes(t)).click(); }, has = () => CS.jots.map((n) => n.note).join(), nap = () => sleep(9000);
 const at = (type, e, x, y) => e.dispatchEvent(new (type === "click" ? MouseEvent : PointerEvent)(type, { bubbles: true, clientX: x, clientY: y }));

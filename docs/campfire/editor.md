@@ -87,13 +87,21 @@ another. Endings are always black, and black is only for them.
 
 ## Notes from test readers
 
-*Test notes* in the menu shows what your test readers wrote. Publish the story,
-*Unlisted* if you like, and send them its link. In the player's settings they
-turn on *Test mode*, tap a message to write a note on it, and use *Export notes*
-to save a file, which they send you. Import that file here: each note is with
-its passage, the message and the variables as they were then. *Done* removes it,
-also from the files that reader sends later, and *Bring back the last one done*
-undoes that. Notes are never part of the published story.
+*Test notes* in the menu is where you invite test readers and see what they
+wrote. Publish the story, *Unlisted* if you like, and log in. Type who a link is
+for, press *Make a tester link* and send it: each reader or group can have a
+link of their own, up to 50 for a story.
+
+The link opens the story in the browser with *Test mode* on. Your reader taps a
+message to write a note, and needs no account. The note comes to you with the
+reader's link name, its passage, the message and the variables as they were
+then. One written without a connection is sent later. Your readers can change or
+delete their notes, in the story or under *Notes* in the player's settings.
+
+A passage with notes is marked on the map. *Done* removes a note from the list,
+and *Bring back the last one done* undoes that; after 30 days it is deleted.
+*Turn off* ends a link and keeps its notes. Nobody else can read the notes, and
+they are never part of the published story.
 
 ## Plain Twee stories
 

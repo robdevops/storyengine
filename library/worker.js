@@ -41,9 +41,11 @@ function language(req) {
 }
 
 const MAX = 25e6, ALL = 9e9, COVER = 80e3, FRESH = 10 * 60e3, DAY = 864e5;
-const LIMITS = { publish: 10, author: 100, look: 1000, report: 10, push: 500, search: 1000, passkey: 100, lend: 30, name: 1000, draft: 5000 }, EVERYONE = 100; // a day: from one address, and stories published in all
+const LIMITS = { publish: 10, author: 100, look: 1000, report: 10, push: 500, search: 1000, passkey: 100, lend: 30, name: 1000, draft: 5000, jot: 2000, tests: 5000 }, EVERYONE = 100; // a day: from one address, and stories published in all
 const WEEK = 7 * 864e5, YEAR = 365 * 864e5, YEARS = 3 * YEAR, LEAST = 3, GONE_FOR = 90 * 864e5; // which older versions of a story are kept (sift), and for how long those of a deleted one
 const DRAFTS = 1e8, DRAFTS_ALL = 6e9, STORY = MAX + 2e5, MOST = 1000, BITS = 5000, SENT = 1e9; // what one author's drafts can take, all drafts together, one of them, how many an author has, how many files they have, and the bytes an address can send in a day
+const TESTERS = 50, JOTS_LINK = 200, JOTS = 1000, JOTS_ALL = 5000, JOT_DONE = 30 * 864e5; // tester links of a story, notes on a story that its author isn't done with, all notes one author has, and for how long one that is done stays
+const DB_ROOM = 4e8; // a database larger than this takes no more notes (one can be 500 MB)
 const DRAFT_GONE = 30 * 864e5; // for how long a deleted draft can be brought back
 const PICTURES = 3e8; // all covers, in the database
 const PASSKEYS = 10, APPS = 100, NAMES = 10; // that one key can have (names: with those it had before)
@@ -376,12 +378,13 @@ async function erase(env, s, down = false) {
     env.DB.prepare("UPDATE stories SET status = 'deleted', listed = CASE WHEN ?2 = 1 OR listed < 0 THEN -1 ELSE 0 END, title = '', author = '', about = '', langs = '', genre = '', tags = '', words = '', sha = '', file = 0, size = 0, cover = NULL, app = NULL, unlisted = 0, support = NULL, changed = MAX(?3, changed + 1) WHERE id = ?1").bind(s.id, down ? 1 : 0, Date.now()),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(s.id), env.DB.prepare("DELETE FROM reports WHERE id = ?1 AND ?2 = 1").bind(s.id, down ? 1 : 0)]); // (its author can bring it back, and what was said of it with it)
   if (sent.results.length) await env.FILES.delete(sent.results.map((x) => `${s.id}/${x.file}`)); // (the bucket refuses an empty list, though not on a developer's machine)
+  if (down) await env.DB.batch([env.DB.prepare("DELETE FROM jots WHERE tester IN (SELECT id FROM testers WHERE story = ?)").bind(s.id), env.DB.prepare("DELETE FROM testers WHERE story = ?").bind(s.id)]);
   if (down) await discard(env, await versionsOf(env, s.id)); else await sift(env, s.id);
 }
 
 async function author(req, env) {
   const { m, key, more } = await signed(req, env);
-  const what = ["me", "mine", "passkeys", "apps", "versions"].includes(m.do) ? "look" : "author"; await countAddress(req, env, what, LIMITS[what]); // (what changes nothing is asked for at each visit of a page)
+  const what = ["me", "mine", "passkeys", "apps", "versions"].includes(m.do) ? "look" : ["testers", "done"].includes(m.do) ? "tests" : "author"; await countAddress(req, env, what, LIMITS[what]); // (what changes nothing is asked for at each visit of a page)
   others(env, key);
   if (m.do === "lock" && m.app !== true) return lock(env, m, key, await vouched(env, key, m));
   await holds(env, key, m);
@@ -395,15 +398,55 @@ async function author(req, env) {
   if (m.do === "profile") return profile(env, m, key);
   if (m.do === "alone") { await env.DB.prepare("INSERT INTO keys (key, alone) VALUES (?, 1) ON CONFLICT (key) DO UPDATE SET alone = 1").bind(key).run(); return {}; }
   if (m.do === "lend") return lend(req, env, m, key);
-  const past = ["versions", "restore", "clear"].includes(m.do); if (!past && !["edit", "delete"].includes(m.do)) refuse(400, "This request is damaged.");
+  const past = ["versions", "restore", "clear"].includes(m.do); if (!past && !["edit", "delete", "testers", "tester", "untest", "done"].includes(m.do)) refuse(400, "This request is damaged.");
   const s = await story(env, String(m.id));
   if (!s || s.key !== key || s.status === "deleted" && !past) refuse(403, "This key has no such story.");
   if (past) return versions(env, m, key, s);
   if (m.do === "edit") return edit(env, m, more, key, s);
+  if (m.do !== "delete") return tests(env, m, key, s);
   await erase(env, s);
   return {};
 }
 
+// Test mode: an author gives links to their test readers, each with a name of its own. The player (web/player.html, csNote) sends what
+// they write on a message as they write it, and the author's editor lists it (site/write.js, jotsPanel).
+async function tests(env, m, key, s) {
+  if (m.do === "tester") {
+    const name = line(m.name, 60), id = newId(26); if (!name) refuse(400, "Give the link a name first, of the reader or group it is for.");
+    const { meta } = await env.DB.prepare("INSERT INTO testers (key, id, story, made, name) SELECT ?3, ?1, ?2, ?5, ?4 WHERE (SELECT COUNT(*) FROM testers WHERE story = ?2 AND ended = 0) < ?6").bind(id, s.id, key, name, Date.now(), TESTERS).run();
+    if (!meta.changes) refuse(409, $n("This story has {n} tester links already. Turn one off first."), { n: TESTERS });
+    return { id };
+  }
+  if (m.do === "untest") { await env.DB.prepare("UPDATE testers SET ended = ? WHERE id = ? AND story = ? AND key = ? AND ended = 0").bind(Date.now(), String(m.tester), s.id, key).run(); return {}; }
+  if (m.do === "done") { // (as the author saw it: one that its reader changed meanwhile stays)
+    await env.DB.prepare("UPDATE jots SET done = ?1 WHERE tester = ?2 AND id = ?3 AND changed = ?4 AND tester IN (SELECT id FROM testers WHERE story = ?5 AND key = ?6)").bind(m.back === true ? 0 : Date.now(), String(m.tester), String(m.jot), +m.changed || 0, s.id, key).run(); return {};
+  }
+  const JOT = "SELECT j.tester, j.id, j.body, j.changed, t.name FROM jots j JOIN testers t ON t.id = j.tester WHERE t.story = ? AND t.key = ? AND ";
+  const [links, notes, last] = await env.DB.batch([
+    env.DB.prepare("SELECT id, name, made, (SELECT COUNT(*) FROM jots WHERE tester = testers.id) AS notes FROM testers WHERE story = ? AND key = ? AND ended = 0 ORDER BY made").bind(s.id, key),
+    env.DB.prepare(JOT + "j.done = 0 ORDER BY j.made").bind(s.id, key), env.DB.prepare(JOT + "j.done > 0 ORDER BY j.done DESC LIMIT 1").bind(s.id, key)]);
+  const jot = ({ body, ...x }) => ({ ...JSON.parse(body), ...x });
+  return { links: links.results, notes: notes.results.map(jot), last: last.results.map(jot)[0] || null };
+}
+// From a test reader, who has no account: the link is what lets them. Without a note, it only says whether the link works.
+async function jot(req, env) {
+  if (req.headers.get("origin") !== new URL(req.url).origin) refuse(403, "Send it from the page itself.");
+  let m; try { m = JSON.parse(await body(req, 1e5)); } catch (e) { if (e instanceof Refused) throw e; refuse(400, "This request is damaged."); }
+  await countAddress(req, env, "jot", LIMITS.jot); if (!m || typeof m !== "object") refuse(400, "This request is damaged.");
+  const { results: [t], meta: { size_after: size } } = await env.DB.prepare("SELECT t.id, t.story, t.key FROM testers t JOIN stories s ON s.id = t.story AND s.key = t.key AND s.status = 'live' WHERE t.id = ? AND t.story = ? AND t.ended = 0").bind(String(m.test), String(m.story)).all();
+  if (!t) refuse(410, "There is nothing here.");
+  const n = m.jot; if (!n) return {}; if (typeof n !== "object" || !/^[0-9a-f]{32}$/.test(n.id)) refuse(400, "This request is damaged.");
+  if (n.gone) { await env.DB.prepare("DELETE FROM jots WHERE tester = ? AND id = ?").bind(t.id, n.id).run(); return {}; }
+  const text = (v, most) => (typeof v === "string" ? v.replace(/[\p{Cs}\0-\x08\x0b-\x1f]/gu, "").slice(0, most) : ""), variables = []; let room = 4000;
+  for (const [k, v] of Object.entries(n.variables && typeof n.variables === "object" ? n.variables : {}).slice(0, 200)) { const x = [text(k, 100), text(String(v), 200)]; if ((room -= x[0].length + x[1].length) < 0) break; variables.push(x); }
+  const note = text(n.note, 2000).trim(); if (!note) refuse(400, "This request is damaged.");
+  const kept = JSON.stringify({ passage: text(n.passage, 300), who: text(n.who, 200), kind: text(n.kind, 20), text: text(n.text, 2000), file: text(n.file, 300), lang: text(n.lang, 20), note, variables });
+  // (sent once more, as its answer was lost: what the author did with it stays)
+  const { meta } = await env.DB.prepare("INSERT INTO jots (tester, id, body, made, changed) SELECT ?1, ?2, ?3, ?4, ?4 WHERE EXISTS (SELECT 1 FROM jots WHERE tester = ?1 AND id = ?2) OR (?10 AND (SELECT COUNT(*) FROM jots WHERE done = 0 AND tester = ?1) < ?9 AND (SELECT COUNT(*) FROM jots WHERE done = 0 AND tester IN (SELECT id FROM testers WHERE story = ?5 AND ended = 0)) < ?6 AND (SELECT COUNT(*) FROM jots WHERE done = 0 AND tester IN (SELECT id FROM testers WHERE key = ?7)) < ?8) ON CONFLICT (tester, id) DO UPDATE SET done = CASE WHEN body = excluded.body THEN done ELSE 0 END, changed = CASE WHEN body = excluded.body THEN changed ELSE excluded.changed END, body = excluded.body")
+    .bind(t.id, n.id, kept, Date.now(), t.story, JOTS, t.key, JOTS_ALL, JOTS_LINK, (size || 0) < DB_ROOM ? 1 : 0).run();
+  if (!meta.changes) refuse(409, "This can't be done here.");
+  return {};
+}
 const LISTS = { "new": "status = 'live' AND listed <> 1", reported: "status <> 'deleted' AND EXISTS (SELECT 1 FROM reports r WHERE r.id = s.id)", hidden: "status = 'hidden'", listed: "status = 'live' AND listed > 0" };
 async function admin(req, env) {
   const { m, key } = await signed(req, env);
@@ -741,7 +784,7 @@ async function bit(req, env, key, name) {
   return {};
 }
 
-const API = { "/api/draft": ["POST", draft], "/api/name": ["POST", free], "/api/passkey": ["POST", unlock], "/api/device": ["POST", take], "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };
+const API = { "/api/jot": ["POST", jot], "/api/draft": ["POST", draft], "/api/name": ["POST", free], "/api/passkey": ["POST", unlock], "/api/device": ["POST", take], "/api/publish": ["POST", publish], "/api/author": ["POST", author], "/api/admin": ["POST", admin] };
 
 export default {
   async fetch(req, env, ctx) {
@@ -794,6 +837,8 @@ export default {
     const past = await env.DB.prepare("SELECT v.id, json_group_array(json_object('until', until, 'since', since)) AS all_, s.status = 'deleted' AND s.changed < ? AS over FROM versions v JOIN stories s ON s.id = v.id GROUP BY v.id").bind(Date.now() - GONE_FOR).all();
     await discard(env, past.results.flatMap((v) => { const all = JSON.parse(v.all_).map((x) => ({ ...x, id: v.id })); return v.over ? all : spare(all, Date.now()); }));
     await env.DB.prepare("DELETE FROM reports WHERE id IN (SELECT id FROM stories WHERE status = 'deleted') AND id NOT IN (SELECT id FROM versions)").run();
+    // notes the author is long done with, and tester links of no use any more
+    for (const [q, ...with_] of [["DELETE FROM jots WHERE done > 0 AND done < ?", Date.now() - JOT_DONE], ["DELETE FROM testers WHERE story NOT IN (SELECT id FROM stories WHERE status <> 'deleted' UNION SELECT id FROM versions)"], ["DELETE FROM jots WHERE tester NOT IN (SELECT id FROM testers)"], ["DELETE FROM testers WHERE ended > 0 AND id NOT IN (SELECT tester FROM jots)"]]) await env.DB.prepare(q).bind(...with_).run();
     // drafts that were deleted long ago, and files that belong to none
     await env.DB.prepare("UPDATE drafts SET head = char(), files = json_array(), rev = rev + 1 WHERE gone > 0 AND gone < ? AND head <> ''").bind(Date.now() - DRAFT_GONE).run(); 
     await env.DB.prepare("DELETE FROM drafts WHERE head = char() AND changed < ? AND gone < ?").bind(Date.now() - 730 * DAY, Date.now() - 730 * DAY).run(); // (no device still has it)

@@ -95,14 +95,22 @@ du ihm eine andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
 
 ## Notizen vom Testlesen
 
-*Testnotizen* im Menü zeigt, was beim Testlesen notiert wurde. Veröffentliche die
-Geschichte, gern *Nicht gelistet*, und verschick den Link. Wer testliest, schaltet in den
-Einstellungen des Players *Testmodus* ein, tippt Nachrichten an, um etwas dazu zu
-notieren, und speichert mit *Notizen exportieren* eine Datei, die du geschickt bekommst.
-Importier sie hier: Jede Notiz steht bei ihrem Abschnitt, mit der Nachricht und den
-Variablen, wie sie in dem Moment waren. *Erledigt* entfernt sie, auch aus Dateien, die du
-später von derselben Person bekommst, und *Zuletzt Erledigtes zurückholen* macht das
-rückgängig. Notizen gehören nie zur veröffentlichten Geschichte.
+Unter *Testnotizen* im Menü lädst du zum Testlesen ein und siehst, was notiert wurde.
+Veröffentliche die Geschichte, gern *Nicht gelistet*, und melde dich an. Gib ein, für
+wen ein Link ist, drück *Testlink erstellen* und verschick ihn: Jede Person oder Gruppe
+kann einen eigenen Link haben, bis zu 50 pro Geschichte.
+
+Der Link öffnet die Geschichte im Browser mit eingeschaltetem *Testmodus*. Wer
+testliest, tippt Nachrichten an, um etwas dazu zu notieren, und braucht kein Konto.
+Die Notiz kommt zu dir, mit dem Namen des Links, ihrem Abschnitt, der Nachricht und den
+Variablen, wie sie in dem Moment waren. Ohne Verbindung geschrieben, wird sie später
+gesendet. Eigene Notizen lassen sich ändern oder löschen, in der Geschichte oder unter
+*Notizen* in den Einstellungen des Players.
+
+Abschnitte mit Notizen sind auf der Karte markiert. *Erledigt* nimmt eine Notiz aus der
+Liste, und *Zuletzt Erledigtes zurückholen* macht das rückgängig; nach 30 Tagen wird sie
+gelöscht. *Abschalten* beendet einen Link, seine Notizen bleiben. Außer dir
+liest niemand die Notizen, und sie gehören nie zur veröffentlichten Geschichte.
 
 ## Einfache Twee-Geschichten
 

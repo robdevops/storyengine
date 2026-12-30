@@ -65,6 +65,12 @@ CREATE TABLE IF NOT EXISTS lent (key TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE, 
 CREATE TABLE IF NOT EXISTS drafts (key TEXT NOT NULL, id TEXT NOT NULL, rev INTEGER NOT NULL, changed INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0, head TEXT NOT NULL, files TEXT NOT NULL, PRIMARY KEY (key, id));
 -- those files. Their name is the SHA-256 of what is in them, and several drafts of an author can have the same one. ready 0: it is still on its way. In the bucket: drafts/KEY/NAME.MADE
 CREATE TABLE IF NOT EXISTS bits (key TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, made INTEGER NOT NULL, ready INTEGER NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, name));
+-- Test mode: the links an author gave to test readers of a story. id: what is in the link, a secret that nobody guesses. ended: when its author turned it off
+CREATE TABLE IF NOT EXISTS testers (id TEXT PRIMARY KEY, story TEXT NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL, made INTEGER NOT NULL, ended INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS testers_story ON testers (story);
+CREATE INDEX IF NOT EXISTS testers_key ON testers (key);
+-- the notes that came by them. id: made by the player. body: JSON, the note and the message it is on. done: when the author was done with it; a month later it goes
+CREATE TABLE IF NOT EXISTS jots (tester TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, made INTEGER NOT NULL, changed INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (tester, id));
 CREATE TABLE IF NOT EXISTS reports (id TEXT NOT NULL, who TEXT NOT NULL, reason TEXT NOT NULL, words TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, who));
 -- how often an address did something today (who: a salted hash that changes every day)
 CREATE TABLE IF NOT EXISTS hits (day INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who, what));

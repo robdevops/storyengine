@@ -107,11 +107,11 @@ opened, which halves the file.
 In the editor, a story of more than 150 passages has only those in and around
 view on the page (`fill` in `write.js`), and plain blocks when they are far off.
 
-*Test mode*, in the player's settings for a chat story, is how its test
-readers tell the author what they think: `csNote` in `player.html` keeps
-their notes in the browser and exports them as a `.json` file, and
-`addJots` in `write.js` reads that file. `TestWebNotes` and `TestWriteNotes`
-hold the two to one format.
+*Test mode* is how the test readers of a published story tell its author what
+they think. It is on for whoever opens the story by a tester link
+(`csTester` in `player.html`): `csNote` keeps their notes in the browser and
+`csNotesSend` sends them to the stories library, where the editor
+(`jotsPanel` in `site/write.js`) makes the links and lists the notes.
 
 ## A player for your own stories only
 

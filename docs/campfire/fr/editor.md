@@ -96,14 +96,23 @@ en donne une autre. Les fins sont toujours noires, et le noir leur est réservé
 
 ## Les notes de test
 
-*Notes de test*, dans le menu, montre ce qu’ont écrit les personnes qui testent. Publiez
-l’histoire, *Non répertoriée* si vous voulez, et envoyez-leur son lien. Dans les
-réglages du lecteur, elles activent *Mode test*, touchent un message pour y écrire une
-note et utilisent *Exporter les notes* pour enregistrer un fichier, qu’elles vous
-envoient. Importez ce fichier ici : chaque note est avec son passage, le message et les
-variables à ce moment-là. *Terminé* la retire, y compris des fichiers que la même
-personne enverra plus tard, et *Rétablir la dernière note terminée* annule ce retrait.
-Les notes ne font jamais partie de l’histoire publiée.
+*Notes de test*, dans le menu, sert à inviter les personnes qui testent et à voir ce
+qu’elles ont écrit. Publiez l’histoire, *Non répertoriée* si vous voulez, et
+connectez-vous. Indiquez pour qui est le lien, appuyez sur *Créer un lien de test* et
+envoyez-le : chaque personne ou groupe peut avoir son propre lien, jusqu’à 50 par
+histoire.
+
+Le lien ouvre l’histoire dans le navigateur avec le *Mode test* activé. On touche un
+message pour écrire une note, sans avoir besoin de compte. La note vous parvient avec le
+nom du lien, son passage, le message et les variables à ce moment-là. Écrite sans
+connexion, elle est envoyée plus tard. Chacun peut modifier ou supprimer ses notes, dans
+l’histoire ou sous *Notes* dans les réglages du lecteur.
+
+Les passages qui ont des notes sont marqués sur la carte. *Terminé* retire une note de
+la liste, et *Rétablir la dernière note terminée* annule ce retrait ; elle est
+supprimée au bout de 30 jours. *Désactiver* met fin à un lien et garde ses notes.
+Personne d’autre que vous ne peut lire les notes, et elles ne font jamais partie de
+l’histoire publiée.
 
 ## Les histoires Twee ordinaires
 

@@ -677,3 +677,40 @@ test("how much an author's drafts can take", async (t) => {
   // stories that are gone for good don't count
   await L.db.prepare("DELETE FROM drafts").run(); await L.db.prepare("DELETE FROM bits").run(); await L.db.prepare("INSERT INTO drafts SELECT ?, 'x' || value, 1, 5, 5, char(), json_array() FROM generate_series(1, 1000)").bind(key).run().catch(async () => { await L.db.prepare("WITH RECURSIVE c (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 1000) INSERT INTO drafts SELECT ?, 'x' || n, 1, 5, 5, char(), json_array() FROM c").bind(key).run(); }); assert.equal((await do_({ id, files: [{ name: name(9), size: 5 }] })).missing.length, 1);
 });
+
+test("tester links and their notes", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose());
+  const { id } = await library.publish(AT, alice, story({ unlisted: true })), ask = (m, who = alice) => library.call(AT, "author", who, { id, ...m }), list = async () => ask({ do: "testers" });
+  const { id: one } = await ask({ do: "tester", name: "  Bob\n" }), { id: two } = await ask({ do: "tester", name: "Forum" }); assert.match(one, /^[a-z2-9]{26}$/); assert.notEqual(one, two);
+  await assert.rejects(ask({ do: "tester", name: " " }), says(/a name first/));
+  for (const m of [{ do: "testers" }, { do: "tester", name: "x" }, { do: "untest", tester: one }]) await assert.rejects(ask(m, bob), says(/no such story/));
+  const send = async (test, jot, more = {}) => (await L.go(`${AT}/api/jot`, { method: "POST", headers: { origin: AT, ...more.headers }, body: JSON.stringify({ test, story: more.story || id, jot }) })).status;
+  const n = (k, note, o = {}) => ({ id: String(k).repeat(32), passage: "Start", who: "Alice", kind: "say", text: "Hello.", note, variables: { lamps: 2 }, ...o });
+  assert.equal(await send(one), 200); assert.equal(await send("a".repeat(26)), 410); assert.equal(await send(one, null, { story: "other" }), 410); assert.equal(await send(one, null, { headers: { origin: "https://site.test" } }), 403);
+  assert.equal(await send(one, n("a", "Why?")), 200); assert.equal(await send(two, n("a", "Nice", { text: "x".repeat(9000), variables: Object.fromEntries(Array.from({ length: 300 }, (_, i) => ["v" + i, "y".repeat(250)])), more: "no" })), 200);
+  for (const bad of [n("a", " "), n("z", "x"), "x", { note: "x" }]) assert.equal(await send(one, bad), 400);
+  let all = await list(); assert.deepEqual(all.links.map((x) => [x.id, x.name, x.notes]), [[one, "Bob", 1], [two, "Forum", 1]]); assert.equal(all.last, null);
+  assert.deepEqual(all.notes.map((x) => [x.name, x.tester, x.note]), [["Bob", one, "Why?"], ["Forum", two, "Nice"]]); assert.deepEqual(all.notes[0].variables, [["lamps", "2"]]);
+  assert.equal(all.notes[1].text.length, 2000); assert.ok(all.notes[1].variables.length < 30); assert.ok(!("more" in all.notes[1]));
+  // done with, sent once more as it was, then changed by its reader
+  const [first] = all.notes, done = { do: "done", tester: one, jot: first.id, changed: first.changed };
+  await assert.rejects(ask(done, bob), says(/no such story/)); await ask({ ...done, changed: 1 }); assert.equal((await list()).notes.length, 2);
+  await ask(done); all = await list(); assert.equal(all.notes.length, 1); assert.equal(all.last.note, "Why?");
+  await send(one, n("a", "Why?")); assert.equal((await list()).notes.length, 1);
+  await ask({ ...done, back: true }); assert.equal((await list()).notes.length, 2); await ask(done);
+  await send(one, n("a", "Really?")); all = await list(); assert.deepEqual(all.notes.map((x) => x.note), ["Really?", "Nice"]); assert.equal(all.last, null);
+  await send(two, { id: "a".repeat(32), gone: true }); assert.deepEqual((await list()).notes.map((x) => x.note), ["Really?"]);
+  // a link turned off: no more notes by it, and those there stay
+  await ask({ do: "untest", tester: one }); assert.equal(await send(one, n("b", "Late")), 410); all = await list(); assert.deepEqual(all.links.map((x) => x.name), ["Forum"]); assert.deepEqual(all.notes.map((x) => x.name), ["Bob"]);
+  // as many as fit
+  const key = await library.fingerprint(alice); await L.db.prepare("WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 999) INSERT INTO jots SELECT ?, 'n' || x, json_object('note', 'x'), 5, 5, 0 FROM c WHERE x < 200").bind(two).run(); const { id: three } = await ask({ do: "tester", name: "Eve" });
+  assert.equal(await send(two, n("d", "Fits \u0001\n")), 200); assert.equal((await list()).notes.at(-1).note, "Fits"); assert.equal(await send(two, n("c", "One too many")), 409); assert.equal(await send(two, n("d", "Changed")), 200); assert.equal(await send(three, n("c", "Hm")), 200); await L.db.prepare("DELETE FROM testers WHERE id = ?").bind(three).run(); await L.db.prepare("DELETE FROM jots WHERE tester = ?").bind(three).run(); await L.db.prepare("DELETE FROM jots WHERE id LIKE 'n%'").run();
+  await L.db.prepare("WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 49) INSERT INTO testers SELECT 't' || x, ?, ?, 'x', 5, 0 FROM c").bind(id, key).run(); await assert.rejects(ask({ do: "tester", name: "x" }), says(/50 tester links/)); await L.db.prepare("DELETE FROM testers WHERE id LIKE 't%' AND LENGTH(id) < 5").run();
+  // the cleaning: what is long done with, and a link turned off that has no notes left
+  const worker = await L.mf.getWorker(), left = async () => [(await L.db.prepare("SELECT COUNT(*) AS n FROM testers").first()).n, (await L.db.prepare("SELECT COUNT(*) AS n FROM jots").first()).n];
+  await send(two, n("d", "Stays")); await worker.scheduled({ cron: "0 3 * * *" }); assert.deepEqual((await left()).join("and"), "2and2");
+  await L.db.prepare("UPDATE jots SET done = 5 WHERE tester = ?").bind(one).run(); await worker.scheduled({ cron: "0 3 * * *" }); assert.deepEqual((await left()).join("and"), "1and1");
+  // a deleted story takes no notes; brought back, its links work again; taken down for good, they go
+  await ask({ do: "delete" }); assert.equal(await send(two), 410); await worker.scheduled({ cron: "0 3 * * *" }); assert.deepEqual((await left()).join("and"), "1and1");
+  await L.db.prepare("DELETE FROM versions").run(); await worker.scheduled({ cron: "0 3 * * *" }); assert.deepEqual(await left(), [0, 0]);
+});
