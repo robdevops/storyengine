@@ -1160,5 +1160,8 @@
  "Give that file to this page:": "그 파일을 이 페이지에 넣으세요:",
  "Save what you get, and upload it in the Play Console. Only Google can open it.": "만들어진 파일을 저장해서 Play Console에 업로드하세요. Google만 열 수 있어요.",
  "Then the app from Google Play and the .apk you share can update each other. This page does what Google's own tool for it does.": "그러면 Google Play의 앱과 직접 공유한 .apk가 서로 업데이트될 수 있어요. 이 페이지가 Google의 전용 도구와 똑같은 일을 해요.",
- "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Play Console의 암호화 키가 아니에요. 파일 이름은 encryption_public_key.pem이에요."
+ "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Play Console의 암호화 키가 아니에요. 파일 이름은 encryption_public_key.pem이에요.",
+ "Put into the passage": "구절에 넣기",
+ "You, the reader": "나 (독자)",
+ "Panels": "패널"
 }

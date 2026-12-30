@@ -11,6 +11,7 @@ const shelf = (() => {
   const under = (id) => IDBKeyRange.bound([id, ""], [id, "\uffff"]);
   const get = (id) => run(["stories"], "readonly", (t) => t.objectStore("stories").get(id));
   const list = async () => (await run(["stories"], "readonly", (t) => t.objectStore("stories").getAll())).sort((a, b) => b.changed - a.changed);
+  const file = (id, name) => run(["files"], "readonly", (t) => t.objectStore("files").get([id, name]));
   const put = (rec) => run(["stories"], "readwrite", (t) => t.objectStore("stories").put(rec));
   const putFile = (id, name, blob) => run(["files"], "readwrite", (t) => t.objectStore("files").put(blob, [id, name]));
   const dropFile = (id, name) => run(["files"], "readwrite", (t) => t.objectStore("files").delete([id, name]));
@@ -82,5 +83,5 @@ const shelf = (() => {
   }
   // whether the library (s) has another version than the one that r came from or was published as
   const behind = (r, s) => (s.sha && r.webSha ? s.sha !== r.webSha : s.changed > (r.out || 0) + 60000); // (kept before versions were: by the time)
-  return { get, list, put, putFile, dropFile, drop, files, whole, folder, lean, idle, sheetOf, unzip, inside, record, take, keep, fetched, behind };
+  return { get, list, file, put, putFile, dropFile, drop, files, whole, folder, lean, idle, sheetOf, unzip, inside, record, take, keep, fetched, behind };
 })();

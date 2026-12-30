@@ -23,7 +23,7 @@ Mauszeiger auf eines, um zu lesen, was es ist.
 Klicke auf eine Linie, und unten links steht, welche beiden Abschnitte sie verbindet;
 ein Klick auf einen Namen hebt den Abschnitt auf der Karte hervor. Ein Doppelklick auf
 die Linie öffnet beide. Der Abspielknopf in der oberen Leiste spielt die Geschichte von
-Anfang an.
+Anfang an; noch einmal gedrückt, schließt er die Vorschau.
 
 Ein rotes Schild an einem Abschnitt ist eine Warnung. *Endlosschleife* steht an
 Abschnitten, die immer wieder zueinander führen, ohne dass eine Auswahl, eine Frage, ein
@@ -172,9 +172,19 @@ Live-Vorschau ist ein Fenster und steht immer ganz rechts.
 
 ## Seitenleiste
 
-Ein Bereich am rechten Rand, etwa *Design* oder *Suchen*, schließt sich mit dem × oder
-mit einem Klick auf eine leere Stelle der Karte. Ein weiterer Klick dort minimiert die
-offenen Abschnitte.
+Die fünf Knöpfe links vom Zahnrad öffnen und schließen die Live-Vorschau, *Figuren*,
+*Variablen*, *Bilder und Töne* und *Suchen*. Alle können zugleich offen sein: Jeder
+Bereich ist so hoch wie sein Inhalt, und sie ordnen sich am rechten Rand von selbst an,
+untereinander und nebeneinander. Reicht der Platz nicht für alle, schließt sich der
+zuerst geöffnete. Auf dem Handy ist immer nur einer offen.
+
+In *Figuren* und *Variablen* setzt der Knopf mit dem Pfeil den Eintrag in den offenen
+Abschnitt: eine Figur auf eine neue Zeile, bereit für ihre Worte, eine Variable als
+`$name` an die Stelle des Cursors. Der Knopf daneben kopiert den Namen.
+
+Auch die übrigen Bereiche, etwa *Design*, stehen dort. Jeder schließt sich mit seinem ×;
+ein Klick auf eine leere Stelle der Karte schließt alle außer der Vorschau. Ein weiterer
+Klick dort minimiert die offenen Abschnitte.
 
 Neben jedem Abschnitt, den die Suche findet, sind zwei Knöpfe: Der eine zeigt ihn auf
 der Karte, der andere öffnet ihn.

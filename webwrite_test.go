@@ -813,7 +813,7 @@ func TestWriteShortcuts(t *testing.T) {
 	const script = `
   while (!run.at) await new Promise((r) => setTimeout(r, 20));
   const out = [], rest = (ms) => new Promise((r) => setTimeout(r, ms)), press = (key, more = { ctrlKey: true }, on = document.body) => { const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }); on.dispatchEvent(e); return e.defaultPrevented; };
-  const head = () => ($("side").hidden ? "shut" : $("side").querySelector("h2")?.textContent), off = () => shutAll();
+  const head = () => (panels().length ? $(panels().at(-1)).querySelector("h2")?.textContent : "shut"), off = () => shutAll();
   for (const k of ["k", "v", "m"]) { out.push(press(k), head()); off(); }
   out.push(press("f"), head(), document.activeElement === $("look")); off(); $("bStory").click(); const first = $("menu").querySelector("button"); first.focus(); press("ArrowDown", {}, first); out.push(document.activeElement === $("menu").querySelectorAll("button")[1]); off();
   // another alphabet's letter counts by its key
@@ -1013,5 +1013,52 @@ func TestWriteHold(t *testing.T) {
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
 	if want := []any{false, true, "Count 1", "Count 1", "Count 1", "Count 2", "Count 2", "Count 3", "Count 4", "Count 1", false, "Count 1", "Count 2", "Count 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// TestWritePanels opens the panels beside each other: each is as tall as what
+// is in it, none covers another, and their rows put a character or a variable
+// into the passage in use or copy its name.
+func TestWritePanels(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  while (!run.at) await new Promise((r) => setTimeout(r, 20));
+  const got = {}, rest = (ms = 60) => new Promise((r) => setTimeout(r, ms)), rect = (n) => $(n).getBoundingClientRect(), names = () => panels().sort().join(), all = ["bCast", "bVars", "bFiles", "bFind"];
+  const cover = () => { const l = ["live", ...panels()].map(rect).filter((q) => q.width), M = map.getBoundingClientRect(); return l.some((a, i) => a.bottom > M.bottom - 70 || a.left < 0 || l.some((b, j) => j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)); };
+  const snug = (n) => { const s = $(n), last = s.lastElementChild.getBoundingClientRect(); return s.scrollHeight <= s.clientHeight && Math.abs(rect(n).bottom - last.bottom - 16) < 2; };
+  lay(":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\nYou: Hello.\n[set torch]\n[[Go on|Path]]\n\n:: Path\n[if torch]\nAlice: Light.\n[end if]"); extra.set("dog", "words"); P[0].colour = COLOURS[2]; draw(); await rest(); paned(true); openIt(P[0].id);
+  $("bCast").click(); await rest(); got.one = [names(), snug("pCast"), $("bCast").getAttribute("aria-pressed"), $("bPlay").getAttribute("aria-pressed"), cover()].join();
+  for (const b of all.slice(1)) $(b).click(); await rest(200); got.all = [names(), cover(), snug("pCast"), wins.every((w) => w.el.offsetLeft + w.el.offsetWidth <= Math.min(...panels().map((n) => $(n).offsetLeft)))].join();
+  // into the passage: a character on a line of its own, a variable where the cursor is
+  const t = win(P[0].id).text, press = (panel, row, what) => $(panel).querySelectorAll(".person")[row].querySelector("[data-" + what + "]").click(), say = "Alice: Hi."; let at = t.value.indexOf(say) + say.length; t.setSelectionRange(at, at);
+  press("pCast", 0, "put"); got.put = [t.value.includes("Alice: Hi.\nAlice: \n"), document.activeElement === t].join(); press("pVars", 0, "put"); got.within = t.value.includes("\nAlice: $dog\n");
+  let copied = []; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (x) => { copied.push(x); } } }); press("pCast", 0, "copy"); press("pVars", 1, "copy"); await rest(); got.copy = copied.join();
+  // they follow what is written, but nothing half typed in one is lost
+  t.focus(); step(); t.value += "\nBob: Me too."; t.dispatchEvent(new Event("input", { bubbles: true })); await rest(700); got.follow = $("pCast").querySelectorAll(".person").length; $("castName").value = "Car"; t.value += "\nDave: And me."; t.dispatchEvent(new Event("input", { bubbles: true })); await rest(700); got.half = $("castName").value; $("castName").value = "";
+  // the colour of a passage in what a search finds
+  $("look").value = "gate"; $("look").oninput(); got.colour = $("hits").querySelector("i").style.getPropertyValue("--c") === tint(P[0]);
+  // its buttons leave the cursor in the passage, and the wheel scrolls it; what is typed in one moves no other
+  const press2 = (what, type) => !$("pCast").querySelector(what).dispatchEvent(new type[0](type[1], { bubbles: true, cancelable: true })), M = [MouseEvent, "mousedown"]; got.keeps = [press2("[data-put]", M), press2("[data-copy]", M), press2(".name", M), press2(".name", [WheelEvent, "wheel"])].join();
+  { const at = () => ["pCast", "pVars", "pFiles"].map((n) => rect(n).left).join(), was = at(); let same = true; for (const q of ["", "a", "gate", "zz"]) { $("look").value = q; $("look").oninput(); await rest(); same &&= at() === was && panels().length === 4; } got.still = same; }
+  // a name that is still being changed is copied as it is then, and one with an @ goes in as it is
+  { const n = $("pCast").querySelector(".name"), c = $("pCast").querySelector("[data-copy]"); n.focus(); n.select(); document.execCommand("insertText", false, "@lice"); copied = []; c.click(); await rest(); $("pCast").querySelector("[data-put]").click(); got.renamed = [copied.join(), P[0].text.includes("@lice: Hi."), win(P[0].id).text.value.split("\n").includes("@lice: ")].join(); }
+  $("bVars").click(); await rest(); got.shut = names(); $("bPlay").click(); await rest(200); got.play = [playing(), $("bPlay").getAttribute("aria-pressed")].join(); got.fold = cover(); map.style.width = "600px"; layout(); $("bVars").click(); await rest(); got.narrow = names(); map.style.width = ""; layout(); shutAll(); got.none = names();
+  // my stories: each with its own picture, or the fire
+  { const c = document.createElement("canvas"); c.width = c.height = 8; const b = await new Promise((r) => c.toBlob(r)); for (const n of ["One", "Two"]) { const x = shelf.record(":: Start\nAlice: Hi.", "a.twee"); x.title = n; await shelf.keep(x, new Map(n === "One" ? [["icon.png", b]] : [])); } await stories(); await rest(300); got.pics = [...$("mine").querySelectorAll(".shelf")].filter((e) => /^(One|Two)/.test(e.textContent)).map((e) => e.querySelector("b").textContent + " " + e.querySelector(".thumb").firstElementChild?.tagName.toLowerCase()).sort().join(); shutAll(); }
+  // on the map: who speaks, the reader too, as soon as there are two of them
+  const faces = () => [...$("cards").children].map((c) => [...c.querySelectorAll("footer .face")].map((f) => f.getAttribute("aria-label")).join("+")).join(); lay(":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\nYou: Hello.\n[[Path]]\n\n:: Path\nAlice: Light."); draw(); got.two = faces(); P[0].text = "[chat Alice]\nAlice: Hi.\n[[Path]]"; draw(); got.alone = faces(); P[0].text = "[chat Alice]\nAlice: Hi.\n[[Go on|Path]]"; draw(); got.answer = faces();
+  return Object.fromEntries(Object.entries(got).map(([k, v]) => [k, String(v)]));`
+	want := map[string]string{"one": "pCast,true,true,true,false", "all": "pCast,pFiles,pFind,pVars,false,true,true", "put": "true,true", "within": "true", "copy": "Alice,$torch", "follow": "2", "half": "Car", "colour": "true", "keeps": "true,true,false,false", "still": "true", "renamed": "@lice,true,true", "play": "false,false", "pics": "One img,Two svg",
+		"shut": "pCast,pFiles,pFind", "fold": "false", "narrow": "pVars", "none": "", "two": "Alice+You, the reader,Alice", "alone": ",", "answer": "Alice+You, the reader,Alice"}
+	got := map[string]string{}
+	sitePage(t, out, "write", script, &got, "--window-size=1900,1100")
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
 	}
 }

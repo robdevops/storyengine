@@ -20,7 +20,8 @@ uno para leer qué es.
 
 Haz clic en una línea para ver abajo a la izquierda qué dos pasajes une; un clic en un
 nombre resalta ese pasaje en el mapa. Con doble clic en la línea se abren los dos. El
-botón de reproducir de la barra superior muestra la historia desde el inicio.
+botón de reproducir de la barra superior muestra la historia desde el inicio; si
+lo pulsas otra vez, cierra la vista previa.
 
 Una etiqueta roja en un pasaje es una advertencia. *Bucle infinito* señala pasajes que
 llevan de uno a otro sin parar, sin opción, pregunta, final ni `[if]` que permita salir.
@@ -164,8 +165,19 @@ vista previa en vivo también es una ventana, siempre en el extremo derecho.
 
 ## Paneles
 
-Un panel de la derecha, como *Tema* o *Buscar*, se cierra con su × o con un clic en un
-espacio vacío del mapa. Otro clic ahí minimiza los pasajes abiertos.
+Los cinco botones a la izquierda del engranaje abren y cierran la vista previa,
+*Personajes*, *Variables*, *Imágenes y sonidos* y *Buscar*. Pueden estar todos abiertos
+a la vez: cada uno es tan alto como su contenido, y se acomodan solos a la derecha, uno
+debajo de otro y en columnas. Si no caben todos, se cierra el que se abrió primero. En
+un teléfono solo hay uno abierto a la vez.
+
+En *Personajes* y *Variables*, el botón de la flecha inserta ese elemento en el pasaje
+abierto: un personaje en una línea nueva, lista para lo que dice, y una variable como
+`$name` donde está el cursor. El botón de al lado copia el nombre.
+
+Los demás paneles, como *Tema*, también aparecen ahí. Cada uno se cierra con su ×, y un
+clic en un espacio vacío del mapa los cierra todos menos la vista previa. Otro clic ahí
+minimiza los pasajes abiertos.
 
 Junto a cada pasaje que encuentra la búsqueda hay dos botones: uno lo muestra en el mapa
 y el otro lo abre.

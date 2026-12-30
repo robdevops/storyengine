@@ -21,7 +21,8 @@ pointeur sur une icône pour lire ce que c’est.
 
 Cliquez sur une ligne pour voir, en bas à gauche, quels passages elle relie ; un clic
 sur un nom met ce passage en évidence sur la carte. Un double clic sur la ligne ouvre
-les deux. Le bouton de lecture de la barre du haut joue l’histoire depuis le début.
+les deux. Le bouton de lecture de la barre du haut joue l’histoire depuis le début ;
+un second appui ferme l’aperçu.
 
 Une étiquette rouge sur un passage est un avertissement. *Boucle infinie* signale des
 passages qui se renvoient en rond, sans choix, question, fin ni `[if]` pour en sortir.
@@ -172,8 +173,19 @@ L’aperçu en direct est lui aussi une fenêtre, toujours la plus à droite.
 
 ## Les panneaux
 
-Un panneau à droite, comme *Thème* ou *Rechercher*, se ferme avec sa croix (×) ou d’un clic sur
-une zone vide de la carte. Un autre clic au même endroit réduit les passages ouverts.
+Les cinq boutons à gauche de l’engrenage ouvrent et ferment l’aperçu en direct,
+*Personnages*, *Variables*, *Images et sons* et *Rechercher*. Tous peuvent rester
+ouverts ensemble : chacun est aussi haut que son contenu, et ils se rangent d’eux-mêmes
+à droite, les uns sous les autres et en colonnes. Si la place manque, celui qui était
+ouvert avant les autres se ferme. Sur un téléphone, un seul est ouvert à la fois.
+
+Dans *Personnages* et *Variables*, le bouton en forme de flèche insère l’élément dans le
+passage ouvert : un personnage sur une nouvelle ligne, prête pour ses paroles, une
+variable sous la forme `$name` à l’endroit du curseur. Le bouton voisin copie le nom.
+
+Les autres panneaux, comme *Thème*, s’affichent là aussi. Chacun se ferme avec sa croix
+(×), et un clic sur une zone vide de la carte les ferme tous, sauf l’aperçu. Un autre
+clic au même endroit réduit les passages ouverts.
 
 À côté de chaque passage trouvé par la recherche, deux boutons : l’un le montre sur la
 carte, l’autre l’ouvre.

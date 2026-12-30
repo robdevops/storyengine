@@ -19,7 +19,8 @@ uses (a fork) and who speaks. Rest the pointer on one to read what it is.
 
 Click a line to see which two passages it joins, named at the bottom left; click a name
 and that passage is highlighted on the map. A double click on the line opens both. The
-play button in the top bar plays the story from its start.
+play button in the top bar plays the story from its start; pressed again, it closes
+the preview.
 
 A red label on a passage is a warning. *Infinite loop* marks passages that lead to each
 other round and round, with no choice, question, ending or `[if]` to get out by. The
@@ -158,9 +159,19 @@ live preview is a window too, always the one furthest right.
 
 ## Panels
 
-A panel at the right, like *Theme* or *Search*, closes with its ×, or with a
-click on an empty spot of the map. Another click there minimises the open
-passages.
+The five buttons left of the gear open and close the live preview, *Characters*,
+*Variables*, *Pictures and sounds* and *Search*. They can all be open at once: each is
+as tall as what is in it, and they arrange themselves at the right, under each other and
+side by side. With too little room for all of them, the one opened first closes. On a
+phone, one is open at a time.
+
+In *Characters* and *Variables*, the arrow button puts that one into the open passage: a
+character on a new line, ready for their words, and a variable as `$name` at the cursor.
+The button beside it copies the name.
+
+Any other panel, like *Theme*, stands there too. Each closes with its ×, and a click on
+an empty spot of the map closes all but the preview. Another click there minimises the
+open passages.
 
 Beside each passage that a search finds are two buttons: one shows it on the map, the
 other opens it.

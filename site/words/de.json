@@ -1160,5 +1160,8 @@
  "Give that file to this page:": "Gib dieser Seite die Datei:",
  "Save what you get, and upload it in the Play Console. Only Google can open it.": "Speichere, was du bekommst, und lade es in der Play Console hoch. Nur Google kann es öffnen.",
  "Then the app from Google Play and the .apk you share can update each other. This page does what Google's own tool for it does.": "Dann können sich die App aus Google Play und die .apk, die du teilst, gegenseitig aktualisieren. Diese Seite macht dasselbe wie Googles eigenes Werkzeug dafür.",
- "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Das ist nicht der Verschlüsselungsschlüssel aus der Play Console. Seine Datei heißt encryption_public_key.pem."
+ "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Das ist nicht der Verschlüsselungsschlüssel aus der Play Console. Seine Datei heißt encryption_public_key.pem.",
+ "Put into the passage": "In den Abschnitt einfügen",
+ "You, the reader": "Du, die lesende Person",
+ "Panels": "Fenster"
 }
