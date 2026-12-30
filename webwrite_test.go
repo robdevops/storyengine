@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -743,5 +744,28 @@ func TestWriteDrafts(t *testing.T) {
 	want := map[string]any{"out": "out", "first": "ok", "files": 2.0, "locked": true, "pulled": true, "media": 1.0, "asked": "ask", "both": "newtruefalse,samefalsetrue", "kept": 2.0, "back": true, "again": 1.0, "late": "waitok", "stays": true, "newer": "ask1ok", "whole": true, "newest": true, "tabs": "1 closed", "next": "offfalse1ok", "mine": 1.0, "cleared": 1.0, "rows": 1.0}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
+// Every icon that the editor's buttons ask for is there.
+func TestWriteIcons(t *testing.T) {
+	page, err := os.ReadFile("site/write.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := os.ReadFile("site/write.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, icons, _ := strings.Cut(string(code), "const ICON = {")
+	icons, _, _ = strings.Cut(icons, "};")
+	asked := regexp.MustCompile(`data-i="(\w+)"|\bib\("(\w+)"`).FindAllStringSubmatch(string(page)+string(code), -1)
+	if len(asked) < 20 {
+		t.Fatalf("only %d icons found", len(asked))
+	}
+	for _, m := range asked {
+		if name := m[1] + m[2]; !regexp.MustCompile(`[ {,]` + name + `: "M`).MatchString(icons) {
+			t.Errorf("no icon %q", name)
+		}
 	}
 }

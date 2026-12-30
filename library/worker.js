@@ -375,7 +375,7 @@ async function erase(env, s, down = false) {
     env.DB.prepare("SELECT signed AS file FROM uploads WHERE id = ?").bind(s.id),
     env.DB.prepare("UPDATE stories SET status = 'deleted', listed = CASE WHEN ?2 = 1 OR listed < 0 THEN -1 ELSE 0 END, title = '', author = '', about = '', langs = '', genre = '', tags = '', words = '', sha = '', file = 0, size = 0, cover = NULL, app = NULL, unlisted = 0, support = NULL, changed = MAX(?3, changed + 1) WHERE id = ?1").bind(s.id, down ? 1 : 0, Date.now()),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(s.id), env.DB.prepare("DELETE FROM reports WHERE id = ?1 AND ?2 = 1").bind(s.id, down ? 1 : 0)]); // (its author can bring it back, and what was said of it with it)
-  await env.FILES.delete(sent.results.map((x) => `${s.id}/${x.file}`));
+  if (sent.results.length) await env.FILES.delete(sent.results.map((x) => `${s.id}/${x.file}`)); // (the bucket refuses an empty list, though not on a developer's machine)
   if (down) await discard(env, await versionsOf(env, s.id)); else await sift(env, s.id);
 }
 
