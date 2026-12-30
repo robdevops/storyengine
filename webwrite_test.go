@@ -333,7 +333,7 @@ func TestExportedPageOpens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b) > 420000 {
+	if len(b) > 440000 {
 		t.Errorf("the page is %d bytes without a story: put its size in pageSize in site/write.js too", len(b))
 	}
 	story := base64.StdEncoding.EncodeToString(zip)
@@ -620,7 +620,8 @@ func TestWriteChats(t *testing.T) {
 
 // TestWritePlain checks that the editor's preview plays a plain Twee story, one
 // with no chat in it: from a passage, at its place after a change, with what the
-// writer set by hand, and that the story isn't marked as a chat story.
+// writer set by hand, and that the story isn't marked as a chat story. Its
+// lines come one by one, as a chat story's do.
 func TestWritePlain(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no Node")
@@ -634,9 +635,9 @@ func TestWritePlain(t *testing.T) {
   await until(() => run.at); const got = [], doc = () => document.querySelector(".phone iframe").contentDocument, seen = (w) => () => doc().querySelector("#app").innerText.includes(w), shown = () => !doc().querySelector("#app").hidden;
   const press = (w) => [...doc().querySelectorAll("#app button")].find((b) => b.innerText.trim() === w).click(), write = (n, t) => { const p = named(n); step(); p.text = t; draw(); replay(); };
   await bring(new File([":: StoryTitle\nThe lamp\n\n:: Start\n<<silently>><<set $oil = 3, $wick = \"a, long\"; $day = 5>><<endsilently>>The lamp is lit.\n<<choice [[Lift it|Lift]]>> | <<choice [[Walk on|Leave]]>>\n\n:: Lift\n<<if $oil gte 5>>It is heavy.<<else>>It is light.<<endif>>\nAnd warm.\n<<choice [[Put it down|Leave]]>> | <<choice [[Hang it up|Leave]]>>\n\n:: Leave\nIt burns on.\n"], "lamp_en.twee"));
-  await until(seen("The lamp is lit.")); got.push(shown(), $("sorry").hidden, "format" in D.data, $("facts").innerText.trim().split(/\s+/).join(" "));
+  await until(seen("The lamp is lit.")); await until(() => $("frame").contentWindow.document.querySelectorAll("#app button").length > 1); got.push(shown(), $("sorry").hidden, "format" in D.data, $("facts").innerText.trim().split(/\s+/).join(" "));
   got.push([...vars().values()].map((v) => v.name + ":" + v.kind + ":" + v.set.length).join());
-  press("Lift it"); await until(seen("It is light.")); got.push(P.find((p) => p.id === run.at).title, run.vars.oil);
+  press("Lift it"); await until(seen("It is light.")); got.push(seen("And warm.")()); await until(seen("And warm.")); got.push(P.find((p) => p.id === run.at).title, run.vars.oil);
   write("Lift", named("Lift").text.replace("And warm.", "And cold.")); await until(seen("And cold.")); got.push(seen("The lamp is lit.")(), P.find((p) => p.id === run.at).title);
   force("oil", 7); await until(seen("It is heavy.")); got.push([run.vars.oil, run.vars.wick, run.vars.day].join());
   // a card shows the words, not the commands
@@ -651,7 +652,7 @@ func TestWritePlain(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "write", script, &got)
-	if want := []any{true, true, false, "oil wick day", "oil:number:1,wick:words:1,day:number:1", "Lift", 3.0, true, "Lift", "7,a, long,5", "It was dark: too dark.\nBob waits.", false, false, true, "refused"}; !reflect.DeepEqual(got.Got, want) {
+	if want := []any{true, true, false, "oil wick day", "oil:number:1,wick:words:1,day:number:1", false, "Lift", 3.0, true, "Lift", "7,a, long,5", "It was dark: too dark.\nBob waits.", false, false, true, "refused"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }

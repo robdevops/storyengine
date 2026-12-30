@@ -107,7 +107,7 @@ window.playStory = async (list, how) => {
   prefs.sound = prefs.music = how.loud; if (how.loud) G.unlocked = true; prefs.night = how.night ? "on" : "off"; prefs.delays[ID] = !how.skip;
   if (flat) {
     await startGame(new Map(list.map((f, i) => { const name = i ? f.name.slice(6).toLowerCase() : authorTwee(f.name); return [name, { name, path: f.name, blob: f.blob }]; })), true); plain = null; // (Reset progress starts afresh)
-    E.setGameSpeed(how.skip ? "instant" : "normal"); E.retime(); refresh({ full: true }); return;
+    E.setGameSpeed(how.skip ? "chat" : "normal"); E.retime(); refresh({ full: true }); return;
   }
   try { await startChat(new Map(list.map((f) => ["cst/" + f.name, { name: "cst/" + f.name, path: "cst/" + f.name, blob: f.blob }])), true); } catch (e) { if (how.again) chatStop(); throw e; }
   if ((how.again || !was) && CHATLOOK.at == null && CS.chats.length) CHATLOOK.jump(CS.chats[0].id);

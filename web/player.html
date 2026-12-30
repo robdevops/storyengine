@@ -4332,7 +4332,8 @@ function parseStringsXml(text) {
 // setting, else 2 s + 1/30 s a character (a Chinese or Japanese character 100 ms, a Korean syllable
 // two characters' time), with no most; with no line before it (after a choice), the pace's first
 // wait, 2 s by default; after a delay, at once. A delay starts once the line before it is read. A
-// line's <<slow>> or <<fast>> scales the time to read it. (As the bot times them.)
+// line's <<slow>> or <<fast>> scales the time to read it. (As the bot times them.) One more speed, in no
+// menu, is for the editor's preview: 'chat', as a chat story plays with its waits skipped (csPace).
 const TWEE_SPEEDS = ['normal', 'fast', 'instant'];
 const TWEE_PACE_UNIT = 'a character'; // after the time of each character
 const TWEE_PACE = { read: 2000, perChar: 1000 / 30, most: 0, first: 2000, wide: 100 };
@@ -4369,6 +4370,7 @@ function tweeRead(p, pace) {
 }
 function tweeGap(node, p, speed, pace) {
   pace = pace || TWEE_PACE;
+  if (speed === 'chat') return node.type === 'delay' ? Math.min(node.d, CHATS.MAX_SKIP) : node.type === "text" ? csPace({ who: "-", text: String(node.processedValue ?? "") }).reduce((a, b) => a + b) : 0;
   if (node.type === 'delay') return speed === 'normal' ? node.d + (p && p.type === 'text' ? tweeRead(p, pace) : 0) : speed === 'fast' ? Math.min(node.d / 60, 30000) : 0;
   if (node.type === 'text') {
     if (speed === 'instant') return 0;
@@ -4697,7 +4699,7 @@ function newTweeEngine(story, opts) {
     },
     speedNames: () => speeds.slice(),
     getGameSpeed: () => st.speed,
-    setGameSpeed(name) { if (!speeds.includes(name)) return false; st.speed = name; return true; },
+    setGameSpeed(name) { if (!speeds.includes(name) && name !== 'chat') return false; st.speed = name; return true; },
     // Messages on their way are brought forward to the new speed, never delayed further.
     retime() {
       const now = Date.now();
