@@ -18,10 +18,10 @@ messages vocaux, positions, sons, musiques et attentes, avec les variables qu’
 (`[$]`) ou utilise (une fourche) et qui y parle. Laissez le pointeur sur une icône
 pour lire ce que c’est.
 
-Les passages ouverts peuvent être réduits dans une barre sous la carte. Le bouton du
-milieu, *Tout réduire*, les y range tous ; un second clic les remet en place. Quand ils
-sont nombreux, la barre n’affiche que leurs couleurs : laissez le pointeur sur l’une
-d’elles pour lire le nom.
+Les passages ouverts peuvent être réduits dans une barre sous la carte. Le bouton à son
+extrémité droite, *Tout réduire*, les y range tous avec l’aperçu en direct ; un second
+clic les remet en place. Quand ils sont nombreux, la barre n’affiche que leurs couleurs
+: laissez le pointeur sur l’une d’elles pour lire le nom.
 
 Dans une longue histoire, les deux flèches avec un cercle, dans la barre du haut,
 suivent sa ligne principale : elles mènent au passage suivant ou précédent par lequel
@@ -107,6 +107,9 @@ en donne une autre. Les fins sont toujours noires, et le noir leur est réservé
   marche chez tous les hébergeurs web et sur les sites de jeux. Le menu indique sa
   taille. S’il y a beaucoup de vidéo, publiez plutôt l’histoire : une page doit se
   charger en entier avant que l’histoire commence.
+- Les images, sons et vidéos que l’histoire n’utilise pas ne sont que dans le zip du
+  projet, avec un avertissement sur leur taille. La page web, l’appli et l’histoire
+  publiée ne les contiennent pas.
 
 ## Les notes de test
 
@@ -143,6 +146,9 @@ permet, et se resserrent à partir du troisième. Faites-en glisser un sur le c�
 son nom ou sa barre d’outils : relâchez, et il se place au plus près. Si un passage s’y
 trouve, les deux échangent leurs places.
 
+Le tout premier s’ouvre à gauche, le suivant à droite, et ainsi de suite vers le milieu.
+L’aperçu en direct est lui aussi une fenêtre, toujours la plus à droite.
+
 ## Les panneaux
 
 Un panneau à droite, comme *Thème* ou *Rechercher*, se ferme avec sa croix (×) ou d’un clic sur
@@ -161,3 +167,6 @@ boutons sous le texte restent visibles.
 
 *Thème* règle les couleurs, les polices et les sons, qu’[un fichier de
 thème](looks.md#a-theme-file) permet de reprendre dans une autre histoire.
+
+*Infos*, dans le menu, contient le titre et la langue de l’histoire, ainsi que ses
+[réglages](chat-format.md#settings) : rappels, musique, statut occupé, etc.

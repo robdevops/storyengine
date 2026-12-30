@@ -103,7 +103,7 @@ attributes work too, but only the ones here are sure to stay:
 | `.intro` | A card that opens a chat: the face, the name and the bio |
 | `.face` | A profile picture, anywhere |
 | `.typing` | The dots of someone typing |
-| `.choices`, `.question` | What is under the messages, and the heading over the choices |
+| `.choices`, `.question` | What is under the messages, and the heading at the ending |
 | `.choice` | A choice |
 | `.answer` | The field for a typed answer. Where a story has `[ask …]`, keep it in sight |
 | `.wait` | The card of a wait |

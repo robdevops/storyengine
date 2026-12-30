@@ -695,7 +695,8 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.whazzup .kq {font:500 15px/1.35 var(--ktext);background:var(--card);border-radius:12px 12px 0 0;padding:11px 14px}
 #cs.whazzup .kopt:not(.kpk) {background:var(--card);border-radius:0;border-top:1px solid var(--line);color:var(--live)}
 #cs.whazzup .kopt:nth-last-child(1 of .kopt) {border-radius:0 0 12px 12px}
-#cs.whazzup .kopt:first-child:not(.kpk) {border-radius:12px;border:0}
+#cs.whazzup .kopt:first-child:not(.kpk) {border-radius:12px 12px 0 0;border:0}
+#cs.whazzup #csTray .kopt:first-child:only-of-type:not(.kpk) {border-radius:12px}
 #cs.whazzup .kopt:not(.kpk):active {background:var(--key);color:var(--keyink)}
 #cs.whazzup .kpicks {background:var(--card);padding:8px}
 #cs.whazzup .kown {margin-top:8px}
@@ -1398,6 +1399,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.brick .ksys.day span {background:var(--ink);color:var(--bg);padding:1px 10px}
 #cs.brick #csTray {border-top:2px solid var(--ink);padding:0 16px max(14px,env(safe-area-inset-bottom));background:var(--card)}
 #cs.brick #csTray>div {gap:11px;counter-reset:brick}
+#cs.brick #csTray>div>:is(.kopt,.kpicks):first-child {margin-top:14px}
 #cs.brick .kq {font-size:15px;background:var(--ink);color:var(--bg);margin:0 -16px 3px;padding:6px 18px 7px}
 #cs.brick .kopt:not(.kpk) {align-items:stretch;counter-increment:brick;border-radius:0;box-shadow:var(--pix);justify-content:flex-start;text-align:start;min-height:44px;padding:6px 12px 6px 6px;font-weight:600}
 #cs.brick .kopt:not(.kpk)>span {margin-block:auto}
@@ -22422,14 +22424,14 @@ const CHATLOOK = (() => {
     if (!c) h = "";
     else if (Q && Q.chat === open) {
       const say = Q.input != null ? plain(Q.input) || word("typeIt") : word("ownWay");
-      h = `${Q.question || Q.input == null ? `<h2 class="kq">${esc(Q.question || word("ask"))}</h2>` : ""}${options(Q)}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : word("ownWords"))}"><button aria-label="${esc(word("send"))}">${PLANE}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
+      h = `${Q.question ? `<h2 class="kq">${esc(Q.question)}</h2>` : ""}${options(Q)}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : word("ownWords"))}"><button aria-label="${esc(word("send"))}">${PLANE}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
     } else if (Q && chatOf(Q.chat)) { const n = unread(Q.chat); h = `<button class="kopt" data-open="${esc(Q.chat)}"><span>${esc(word("waitsIn", { name: chatOf(Q.chat).title }))}</span>${n ? `<span class="kbad num" aria-label="${esc(word("unread", { n }))}">${n}</span>` : ""}</button>`; }
     else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${[rich(M.end.text), M.end.of > 1 ? word("found", { n: M.end.found, of: M.end.of }) : ""].filter(Boolean).join(" ")}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">${esc(word("backTo", { place: t }))}</button>`).join("")}<button class="pri" data-again>${esc(word("again"))}</button></div>`;
     else if (M.wait) h = waitCard(M.wait);
     const box = ID("csTray"), mine = !!(c && Q && Q.chat === open), done = !!(Q || M.end || M.over);
     if (h === tray && !(done && box.classList.contains("kkeep"))) return;
     measure(); if (done) tall.clear();
-    const kept = c ? tall.get(open) || 0 : 0; tray = h; box.innerHTML = h && `<div>${h}</div>`; box.classList.toggle("kkeep", !!kept); box.style.minHeight = kept ? `min(${kept}px,62%)` : ""; asked = mine ? open : null; measure();
+    const kept = c ? tall.get(open) || 0 : 0; tray = h; box.innerHTML = h && `<div${mine && !Q.question && Q.input == null ? ` role="group" aria-label="${esc(word("ask"))}"` : ""}>${h}</div>`; box.classList.toggle("kkeep", !!kept); box.style.minHeight = kept ? `min(${kept}px,62%)` : ""; asked = mine ? open : null; measure();
     const own = ID("csOwn"); if (own) { own.value = draft; own.oninput = () => { draft = own.value; }; }
     if (stick) ID("csLog").scrollTop = 1e9;
   }

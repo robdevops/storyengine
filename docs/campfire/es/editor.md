@@ -16,10 +16,10 @@ En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos
 voz, ubicaciones, sonidos, música y esperas, las variables que define (`[$]`) o usa
 (una bifurcación) y qué personajes hablan. Deja el puntero sobre uno para leer qué es.
 
-Los pasajes abiertos se pueden minimizar en una barra debajo del mapa. El botón del
-centro, *Minimizar todo*, los manda todos ahí; con otro clic vuelven a su lugar. Cuando
-hay muchos, la barra solo muestra sus colores: deja el puntero sobre uno para leer su
-nombre.
+Los pasajes abiertos se pueden minimizar en una barra debajo del mapa. El botón de su
+extremo derecho, *Minimizar todo*, los manda todos ahí, junto con la vista previa en
+vivo; con otro clic vuelven a su lugar. Cuando hay muchos, la barra solo muestra sus
+colores: deja el puntero sobre uno para leer su nombre.
 
 En una historia larga, las dos flechas con círculo de la barra superior recorren su
 línea principal: llevan al pasaje siguiente o anterior por el que pasan todos los
@@ -101,6 +101,9 @@ finales siempre son negros, y el negro es solo para ellos.
   imágenes y sonidos. Se abre con doble clic, sin conexión, y funciona en cualquier hosting
   o sitio de juegos. El menú muestra su tamaño. Si hay mucho video, mejor publica la
   historia: una página tiene que cargarse completa antes de que la historia empiece.
+- Las imágenes, los sonidos y los videos que la historia no usa solo van en el zip del
+  proyecto, con un aviso de su tamaño. La página web, la app y la historia publicada no
+  los incluyen.
 
 ## Notas de los lectores de prueba
 
@@ -135,6 +138,9 @@ espacio, y a partir del tercero se hacen más angostos. Arrastra uno hacia los l
 su nombre o su barra de herramientas: al soltarlo, se acomoda en el sitio más próximo.
 Si ahí hay otro pasaje, los dos cambian de lugar.
 
+El primero se abre a la izquierda, el siguiente a la derecha y así hacia el centro. La
+vista previa en vivo también es una ventana, siempre en el extremo derecho.
+
 ## Paneles
 
 Un panel de la derecha, como *Tema* o *Buscar*, se cierra con su × o con un clic en un
@@ -152,3 +158,6 @@ espacio que queda arriba, así que los botones debajo del texto siguen a la vist
 
 *Tema* define los colores, las fuentes y los sonidos, que [un archivo de
 tema](looks.md#a-theme-file) lleva a otra historia.
+
+*Información*, en el menú, tiene el título de la historia, su idioma y sus
+[ajustes](chat-format.md#settings): recordatorios, música, el estado ocupado y más.

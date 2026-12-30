@@ -18,10 +18,10 @@ Sprachnachrichten, Standorte, Töne, Musik und Wartezeiten, dazu die Variablen, 
 setzt (`[$]`) oder nutzt (eine Gabelung), und wer spricht. Halt den Mauszeiger
 auf eines, um zu lesen, was es ist.
 
-Offene Abschnitte lassen sich in eine Leiste unter der Karte legen. Die Taste in ihrer
-Mitte, *Alle minimieren*, legt alle dorthin; ein zweiter Klick holt sie zurück. Bei
-vielen Abschnitten zeigt die Leiste nur ihre Farben: Halt den Mauszeiger auf eine, um
-den Namen zu lesen.
+Offene Abschnitte lassen sich in eine Leiste unter der Karte legen. Die Taste an ihrem
+rechten Ende, *Alle minimieren*, legt alle und die Live-Vorschau dorthin; ein zweiter
+Klick holt sie zurück. Bei vielen Abschnitten zeigt die Leiste nur ihre Farben: Halt den
+Mauszeiger auf eine, um den Namen zu lesen.
 
 In einer langen Geschichte gehst du mit den beiden Pfeilen mit Kreis in der oberen
 Leiste an ihrer Hauptlinie entlang: zum nächsten oder vorigen Abschnitt, durch den jeder
@@ -107,6 +107,9 @@ du ihm eine andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
   und Tönen. Sie öffnet sich per Doppelklick, ohne Verbindung, und läuft auf jedem
   Webspace und jeder Spieleseite. Das Menü zeigt ihre Größe. Bei viel Video veröffentliche
   die Geschichte lieber: Eine Seite muss vollständig laden, bevor die Geschichte beginnt.
+- Bilder, Töne und Videos, die in der Geschichte nirgends vorkommen, sind nur in der
+  zip des Projekts, mit einer Warnung, wie groß sie sind. Webseite, App und
+  veröffentlichte Geschichte enthalten sie nicht.
 
 ## Notizen vom Testlesen
 
@@ -142,6 +145,9 @@ werden ab dem dritten schmaler. Zieh einen am Namen oder an der Werkzeugleiste z
 Seite: Beim Loslassen rückt er an den nächsten Platz. Ist der Platz belegt, tauschen die
 beiden.
 
+Der erste öffnet sich links, der nächste rechts und so weiter zur Mitte hin. Auch die
+Live-Vorschau ist ein Fenster und steht immer ganz rechts.
+
 ## Seitenleiste
 
 Ein Bereich am rechten Rand, etwa *Design* oder *Suchen*, schließt sich mit dem × oder
@@ -161,3 +167,6 @@ unter dem Text zu sehen bleiben.
 
 *Design* legt Farben, Schriften und Töne fest, und [eine
 Design-Datei](looks.md#a-theme-file) bringt sie in eine andere Geschichte.
+
+*Infos* im Menü enthält Titel und Sprache der Geschichte und ihre
+[Einstellungen](chat-format.md#settings): Erinnerungen, Musik, „beschäftigt“ und mehr.

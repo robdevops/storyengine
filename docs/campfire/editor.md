@@ -15,10 +15,10 @@ On the map, the icons on a passage show what is in it: pictures, videos, voice
 memos, locations, sounds, music and waits, with the variables it sets (`[$]`)
 or uses (a fork) and who speaks. Rest the pointer on one to read what it is.
 
-Open passages can be minimised into a bar below the map. The button in its middle,
-*Minimise all*, puts every open passage there; click it again to bring them back. With
-many passages in it, the bar shows only their colours: rest the pointer on one to read
-its name.
+Open passages can be minimised into a bar below the map. The button at its right end,
+*Minimise all*, puts every open passage and the live preview there; click it again to
+bring them back. With many passages in it, the bar shows only their colours: rest the
+pointer on one to read its name.
 
 In a long story, the two arrows with a circle in the top bar step along its main line:
 to the next or the previous passage that every route to the furthest point goes through,
@@ -97,6 +97,9 @@ another. Endings are always black, and black is only for them.
   and works on any web host or game site. The menu shows its size. With a lot
   of video, publish the story instead: a page has to load as a whole before the
   story starts.
+- Only the project zip has the pictures, sounds and videos that nothing in the story
+  uses, with a warning of their size. A web page, an app and a published story leave
+  them out.
 
 ## Notes from test readers
 
@@ -130,6 +133,9 @@ right, so that the middle of the map stays in view while there's room for that, 
 narrower from the third on. Drag one sideways by its name or its toolbar: let go, and it
 settles in the nearest place. If a passage is there, the two change places.
 
+The first opens on the left, the next on the right, and so on towards the middle. The
+live preview is a window too, always the one furthest right.
+
 ## Panels
 
 A panel at the right, like *Theme* or *Search*, closes with its ×, or with a
@@ -148,3 +154,6 @@ buttons under the text stay in view.
 
 *Theme* sets the colours, fonts and sounds, which [a theme
 file](looks.md#a-theme-file) takes to another story.
+
+*Info*, in the menu, has the story's title and language, and its
+[settings](chat-format.md#settings): reminders, music, the busy line and more.

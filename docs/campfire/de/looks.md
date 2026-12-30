@@ -105,7 +105,7 @@ Attribute gehen auch, aber nur die hier genannten bleiben sicher:
 | `.intro` | Eine Karte am Anfang eines Chats: Gesicht, Name und Profiltext |
 | `.face` | Ein Profilbild, egal wo |
 | `.typing` | Die Punkte, während jemand schreibt |
-| `.choices`, `.question` | Was unter den Nachrichten steht, und die Überschrift über den Antworten |
+| `.choices`, `.question` | Was unter den Nachrichten steht, und die Überschrift beim Ende |
 | `.choice` | Eine Antwort |
 | `.answer` | Das Feld für eine eingetippte Antwort. Hat eine Geschichte `[ask …]`, lass es sichtbar |
 | `.wait` | Die Karte beim Warten |

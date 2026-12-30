@@ -107,7 +107,7 @@ balises et les attributs marchent aussi, mais seuls ceux d’ici sont garantis 
 | `.intro` | Une carte en haut d’une discussion : le visage, le nom et la bio |
 | `.face` | Une photo de profil, où qu’elle soit |
 | `.typing` | Les points de quelqu’un qui écrit |
-| `.choices`, `.question` | Ce qui est sous les messages, et le titre au-dessus des choix |
+| `.choices`, `.question` | Ce qui est sous les messages, et le titre de la fin |
 | `.choice` | Un choix |
 | `.answer` | Le champ d’une réponse écrite. Si l’histoire a des `[ask …]`, gardez-le visible |
 | `.wait` | La carte d’une attente |

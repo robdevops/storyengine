@@ -126,7 +126,7 @@ const en = ":: StoryTitle\nGate\n\n:: Start\n[chat Alice]\nAlice: Ready?\n[[Yes|
 const de = en.replace("Ready?", "Bereit?").replace("[[Yes|", "[[Ja|").replace("[[No|", "[[Nein|").replace("Keepers", "Wache").replace("Which way?", "Wohin?").replace("[[Left|", "[[Links|").replace("[[Right|", "[[Rechts|").replace("Done.", "Fertig.").replace("Home", "Daheim");
 const files = new Map([["cst/gate_en.twee", { blob: new Blob([en]) }], ["cst/gate_de.twee", { blob: new Blob([de]) }]]), out = [];
 const rows = () => [...document.querySelectorAll("#panel button")].map((b) => b.textContent.trim()), tap = (t) => [...document.querySelectorAll("#panel button")].find((b) => b.textContent.trim().startsWith(t)).click();
-const see = () => out.push([CS.code, document.documentElement.lang, CHATLOOK.at || "", document.querySelector(".kq") ? document.querySelector(".kq").textContent : "", ...said(), ...CS.chats.map((c) => c.id + " " + (CS.K.read[c.id] || 0))]);
+const see = () => out.push([CS.code, document.documentElement.lang, CHATLOOK.at || "", document.querySelector("#csTray .kq") ? document.querySelector("#csTray .kq").textContent : document.querySelector("#csTray [role=group]")?.ariaLabel || "", ...said(), ...CS.chats.map((c) => c.id + " " + (CS.K.read[c.id] || 0))]);
 prefs.lang = {}; await startChat(files, true); await sleep(9000);
 CHATLOOK.jump("Alice"); await sleep(500); csAnswer(1); await sleep(20000); CHATLOOK.jump("Keepers"); await sleep(500); see();
 CSM.settings(); tap("Language"); out.push(rows().slice(-2)); tap("Deutsch"); await sleep(9000); see();

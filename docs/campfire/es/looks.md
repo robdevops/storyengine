@@ -106,7 +106,7 @@ atributos también funcionan, pero solo los que aparecen aquí se mantendrán co
 | `.intro` | Una tarjeta que abre un chat: la foto, el nombre y la descripción |
 | `.face` | Una foto de perfil, en cualquier parte |
 | `.typing` | Los puntos de alguien que está escribiendo |
-| `.choices`, `.question` | Lo que está debajo de los mensajes y el encabezado sobre las opciones |
+| `.choices`, `.question` | Lo que está debajo de los mensajes y el encabezado del final |
 | `.choice` | Una opción |
 | `.answer` | El campo para una respuesta escrita. Si una historia tiene `[ask …]`, déjalo a la vista |
 | `.wait` | La tarjeta de una espera |

@@ -61,7 +61,7 @@ func TestWritePage(t *testing.T) {
   // a passage with nothing in it is deleted at once, any other after a question
   { const count = P.length, q = add(); q.text = " \n"; ask([q.id]); got.push(P.length - count, $("sure").open); const v = add(); v.text = ""; ask([v.id, p.id]); got.push($("sure").open); $("sure").close(); remove([v.id]); }
   // a tap on the empty map closes the panel, with what was typed in it, and leaves the open passages; the next one minimises those
-  { openIt(p.id); $("bTheme").click(); const f = side("Theme", "<input id=typed>").querySelector("#typed"); let kept = ""; f.onchange = () => { kept = f.value; }; f.focus(); document.execCommand("insertText", false, "ink"); const tapMap = () => { touch("down", 7, 3, 4); touch("up", 7, 3, 4); }; tapMap(); got.push($("side").hidden + kept + wins.length); tapMap(); got.push(wins.length); tray = []; draw(); sel = new Set([named("Open").id, named("Shut").id]); }
+  { openIt(p.id); menuDo("theme"); const f = side("Theme", "<input id=typed>").querySelector("#typed"); let kept = ""; f.onchange = () => { kept = f.value; }; f.focus(); document.execCommand("insertText", false, "ink"); const tapMap = () => { touch("down", 7, 3, 4); touch("up", 7, 3, 4); }; tapMap(); got.push($("side").hidden + kept + wins.length); tapMap(); got.push(wins.length); tray = []; draw(); sel = new Set([named("Open").id, named("Shut").id]); }
   // the click after a double tap isn't for the window it opened; a later one is. A tap on a button there keeps the cursor in the text
   const press = (at, kind = "touch") => { const e = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: kind }); at.dispatchEvent(e); return e.defaultPrevented; }, click = (at) => at.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   shutAll(); tap = {}; for (let i = 0; i < 2; i++) { touch("down", 7, 300, 300, card("Open")); touch("up", 7, 300, 300); } const w = win(named("Open").id), bin = w.el.querySelector(".wdel"), plus = w.el.querySelector(".ins button"); click(bin); got.push($("sure").open); press(bin); click(bin); got.push($("sure").open); $("sure").close(); w.text.focus(); got.push(press(plus), press(plus, "mouse"));
@@ -292,17 +292,26 @@ func TestWritePageExport(t *testing.T) {
   { const go = (o, button) => { for (const q of P.slice(0, 2)) openIt(q.id); $("menu").hidden = !o; for (const k of ["down", "up"]) map.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, button, pointerId: 7, isPrimary: true, clientX: 5, clientY: 5 })); $("menu").hidden = true; return wins.length; }; got.push([go(true, 0), go(false, 2), go(false, 0)].map((x) => !x).join()); }
   // new passages go round the palette from the newest one's colour; black is for endings
   { const c = P.at(-1).colour, at = COLOURS.indexOf(c), l = COLOURS.map(() => add().colour); got.push(l.every((x, n) => x === COLOURS[(at + 1 + n) % COLOURS.length]), COLOURS.includes(BLACK)); const q = P.at(-1); step(); q.colour = "#123456"; got.push(add().colour === COLOURS[at]); }
-  // passages open at the sides, the third and fourth beside the first two, and leave the middle to the map. Dragged, one goes to the nearest place
+  // passages open at the left, the right, second from the left, second from the right, and leave the middle to the map. Dragged, one goes to the nearest place
   { for (const w of [...wins]) lower(w.id); while (P.length < 4) add(); const four = P.slice(0, 4), had = HTMLElement.prototype.setPointerCapture; HTMLElement.prototype.setPointerCapture = () => {}; const l = [most()], free = () => { let x = 0, best = 0; for (const w of row) { best = Math.max(best, w.el.offsetLeft - x); x = w.el.offsetLeft + w.el.offsetWidth; } return Math.max(best, room() - x) / room(); };
     const at = () => row.map((w) => "abcd"[P.indexOf(by(w.id))] + "LRM"[w.side]).join(""), apart = () => row.slice(1).every((w, nth) => w.el.offsetLeft >= row[nth].el.offsetLeft + row[nth].el.offsetWidth + 13);
     const drag = (p, to) => { const e = win(p.id).el, go = (k, x) => e.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, isPrimary: true, pointerId: 9, clientX: x, clientY: 9 })), x = e.offsetLeft; go("down", x); go("move", x + 9); go("move", to * (room() - e.offsetWidth)); go("up", 0); return at() + apart(); };
-    four.forEach((p, nth) => { p.x = nth % 2 * 900; }); draw(); fit(); for (const p of four) { openIt(p.id); l.push(at() + apart() + (free() > .2)); } lower(four[3].id); lower(four[2].id); layout(); const [a, b] = four;
-    l.push(at(), drag(a, .5), drag(a, 1), drag(a, .5), drag(b, 0), drag(a, .7)); for (const w of [...wins]) lower(w.id); map.style.width = "1200px"; for (const p of four.slice(0, 3)) openIt(p.id); l.push("in the middle", at()[3], apart()); lower(row[2].id); layout(); l.push(at()); map.style.width = "1600px"; HTMLElement.prototype.setPointerCapture = had; got.push(l.join(" ")); }
+    four.forEach((p, nth) => { p.x = nth * 900; }); draw(); fit(); for (const p of four) { openIt(p.id); l.push(at() + apart() + (free() > .2)); } lower(four[3].id); lower(four[2].id); layout(); const [a, b] = four;
+    l.push(at(), drag(a, .5), drag(a, 1), drag(a, .5), drag(b, 0), drag(a, .7)); for (const w of [...wins]) lower(w.id); map.style.width = "1200px"; for (const p of four.slice(0, 3)) openIt(p.id); l.push("narrow", at(), apart()); map.style.width = "1600px"; HTMLElement.prototype.setPointerCapture = had; got.push(l.join(" ")); }
   got.push(await back(new File(["<tw-storydata></tw-storydata>"], "gate.html")));
   // over the size a phone can hold it asks first; far over it, it refuses
-  file = null; const size = (n) => { media.set("big.mp4", { size: n }); exportPage(); }; size(2e7); got.push($("sure").open, $("sureYes").textContent); $("sure").close(); size(9e8); got.push($("sure").open, $("toast").textContent.includes("too much for one page"), file); media.delete("big.mp4");
+  file = null; const size = (n) => { media.set("big.mp4", { size: n }); exportPage(); }; by(start).text += "\n// [video big.mp4]";
+  size(9e8); got.push(idle().has("big.mp4"), spare() === 9e8); await until(() => file); file = null; by(start).text += "\n[video big.mp4]"; draw(); got.push(idle().has("big.mp4"));
+  size(2e7); got.push($("sure").open, $("sureYes").textContent); $("sure").close(); size(9e8); got.push($("sure").open, $("toast").textContent.includes("too much for one page"), file); media.delete("big.mp4");
   // the bar below the map goes with the story it was for
   openIt(P[0].id); const bar = !$("tray").hidden; await load(...blank(), true); got.push(bar, $("tray").hidden);
+  // what nothing in the story uses is in the project alone, which says so; a comment doesn't use a file, and skin.css, a setting and a file's other language do
+  by(start).text = "[chat Alice]\nAlice: Hi.\n// [picture c.png]\n[picture a.png]"; setTo("text font", "d.woff2"); for (const n of ["a.png", "a_de.png", "b.png", "c.png", "d.woff2", "e.woff2", "f.png"]) await keepFile(n, new Blob(["x"])); await keepFile("skin.css", new Blob([".a{background:url(F.png)}"]));
+  const sent = (l) => l.filter((f) => f.name.startsWith("media/")).map((f) => f.name.slice(6)); { const r = { ...rec, text: whole() }, few = sent(await shelf.lean(r, media)), all = sent(await shelf.folder(r, media)); got.push(all.filter((n) => !few.includes(n)).sort().join()); }
+  { const files = ["face_happy.png", "song2.mp3", "gate.png", "tom&bob.png", "café.png", "lamp_es-419.png", "icon.png", "big_lamp.png", "spare.png", "spare.mp3"], left = (line) => [...shelf.idle(line, files, "")].map((n) => files.indexOf(n)).join("");
+    got.push([left("[picture face_$mood.png]"), left("[music song$n.mp3]"), left("[picture <<if true>>gate<<else>>door<<endif>>.png]"), left("[picture $pic.png]"), left("<<set $p to $a + \"_lamp.png\">>"), left("[picture tom&amp;bob.png]\n[picture caf&#233;.png]\n[picture lamp.png]"), ["90s", "1.5h", "30m1h, 24h", "on", "2H", "30d1s", "30s"].map(reminds).join()].join(" ")); }
+  $("toast").textContent = ""; exporting("zip"); await until(() => $("toast").textContent.includes("Warning")); got.push($("toast").textContent.slice($("toast").textContent.indexOf("Warning")));
+  $("bStory").click(); got.push([...$("menu").querySelectorAll("b")].map((b) => b.textContent).join(), $("menu").querySelector("[data-t=pub]") === null); // (a site with no library has nowhere to publish)
   return { got };
 `
 	var got struct {
@@ -311,7 +320,8 @@ func TestWritePageExport(t *testing.T) {
 	}
 	sitePage(t, out, "write", script, &got)
 	if want := []any{false, false, "A <b> & {{ID}}", true, true, "alice.png", "true,true,alice.png", "true,true,alice.png", "true,true,", "gate.apk isn't a story app: only an app made on this site's app page can be opened here.", "gate.html has no story in it: only a web page exported from the editor can be opened here.",
-		2.0, 2.0, 0.0, "Image,Wait,Uses seen", true, "false,false,false", true, false, true, "4 aLtruetrue aLbRtruetrue aLcLbRtruetrue aLcLdRbRtruetrue aLbR aMbRtrue bMaRtrue aMbRtrue bLaMtrue bLaMtrue in the middle M true aLcR", "gate.html is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", true, "Export", false, true, nil, true, true}; !reflect.DeepEqual(got.Got, want) {
+		2.0, 2.0, 0.0, "Image,Wait,Uses seen", true, "false,false,false", true, false, true, "4 aLtruetrue aLbRtruetrue aLcLbRtruetrue aLcLdRbRtruetrue aLbR aMbRtrue bMaRtrue aMbRtrue bLaMtrue bLaMtrue narrow aLcLbR true", "gate.html is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", true, true, false, true, "Export", false, true, nil, true, true,
+		"b.png,c.png,e.woff2", "12345789 02345789 19 19 0123489 012789 true,true,true,true,false,false,false", "Warning: zip contains 1 KB of unused media", "Library,Story,Export", true}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }
@@ -398,7 +408,7 @@ func TestWriteLinks(t *testing.T) {
   got.map = [b().ariaLabel, b().disabled]; b().click(); await wait(); const q = spotOf(hall); got.map.push(b().disabled, Math.abs(q[0] + q[2] * .5 - gap()) < 2, Math.abs(q[1] + q[3] * .5 - (map.clientHeight + over()) * .5) < 3, open === hall.id);
   view.x += 40; place(); got.map.push(b().disabled); view.x -= 40; place(); got.map.push(b().disabled); hall.x += 50; draw(); got.map.push(b().disabled);
   // where the window hides the map, it goes down so that the passage is seen
-  close(); map.style.width = "360px"; map.style.flex = "none"; layout(); await nap(300); openIt(hall.id); b().click(); got.small = [!win(hall.id), tray.includes(hall.id)]; for (let n = 0; n < 100 && going.on; n++) await nap(20); const r = spotOf(hall); got.small.push(Math.abs(r[0] + r[2] * .5 - map.clientWidth * .5) < 3);
+  close(); paned(false); map.style.width = "360px"; map.style.flex = "none"; layout(); await nap(300); openIt(hall.id); b().click(); got.small = [!win(hall.id), tray.includes(hall.id)]; for (let n = 0; n < 100 && going.on; n++) await nap(20); const r = spotOf(hall); got.small.push(Math.abs(r[0] + r[2] * .5 - map.clientWidth * .5) < 3);
   return { got: Object.entries(got).map(([k, v]) => k + " " + v.join()) };
 `
 	var got struct {
@@ -479,6 +489,7 @@ func TestWriteHops(t *testing.T) {
   { const M = map.getBoundingClientRect(), b = box(named("Attic")); view = { z: 1, x: M.width / 2 - b.cx, y: M.height / 2 - b.cy }; sel = new Set(); draw(); } got.push(go("bNext", 1), mid(), whole() === had);
   // on a phone: from the Play tab, while a choice is aimed, and with a window open, whose map is there once it is closed
   Object.defineProperty(map, "getBoundingClientRect", { value: () => (document.body.classList.contains("play") ? new DOMRect() : new DOMRect(0, 0, 390, 700)) });
+  Object.defineProperty(map, "clientWidth", { get: () => (document.body.classList.contains("play") ? 0 : 390) });
   const there = () => { const b = box(named(now())); return at_(view.x + b.cx * view.z, 195) && at_(view.y + b.cy * view.z, 350); };
   tab(true); from("Gate"); got.push(go("bNext", 1), there(), document.body.classList.contains("play")); openIt(named("Hall").id); got.push(go("bNext", 1), there(), wins.at(-1).id === named("Roof").id);
   return { got };
@@ -567,11 +578,14 @@ func TestWriteLongStory(t *testing.T) {
   // a new name leads on, and is found
   step(); rename(p, "Hall"); draw(); got.push(named("Room 1") === undefined, named("hall") === p, P[0].text.includes("Hall"), faults().size); $("bUndo").click(); got.push(!!named("Room 1"), named("Hall") === undefined);
   // the details of the story have a button of their own
-  $("bAbout").click(); got.push(!!$("aTitle") && !!$("aBy") && !!$("aLang")); $("bStory").click(); got.push(!$("menu").querySelector("[data-t=about]"));
+  $("bStory").click(); $("menu").querySelector("[data-t=about]").click(); got.push(!!$("aTitle") && !!$("aBy") && !!$("aLang")); $("bStory").click(); $("menu").querySelector("[data-t=theme]").click(); for (let n = 0; n < 200 && !$("tName"); n++) await new Promise((r) => setTimeout(r, 20)); got.push(!!$("tName"));
+  // Info has the story's settings, each at its default until it is changed, and only a changed one is written
+  aboutPanel(); { const l = [$("aRemind").value, $("aBusy").value, "[" + (passageOf("StorySettings")?.text || "") + "]"], put = (e, v) => { if (typeof v === "boolean") e.checked = v; else e.value = v; e.onchange({ target: e }); l.push((passageOf("StorySettings")?.text || "").trim().split("\n").join("; ")); };
+    put($("aRemind"), "30m, 2h"); put($("aRemind"), "soon"); put($("aRemind"), "off"); put($("aBusy"), "own only"); put($("side").querySelector("[data-k='skip delays']"), true); put($("aRemind"), ""); put($("aBusy"), ""); put($("side").querySelector("[data-k='skip delays']"), false); got.push(l.join(" | ")); }
   return got;`
 	var got []any
 	sitePage(t, out, "write/", script, &got)
-	want := []any{400.0, true, false, true, true, true, true, false, true, true, 0.0, 2.0, false, true, true, true, 60.0, true, true, true, true, true, true, true, 0.0, true, true, true, true}
+	want := []any{400.0, true, false, true, true, true, true, false, true, true, 0.0, 2.0, false, true, true, true, 60.0, true, true, true, true, true, true, true, 0.0, true, true, true, true, "1h, 24h |  | [] | reminders: 30m, 2h | reminders: 30m, 2h | reminders: off | reminders: off; busy: own only | reminders: off; busy: own only; skip delays: on | busy: own only; skip delays: on | skip delays: on | "}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("\n got %v\nwant %v", got, want)
 	}
@@ -752,9 +766,9 @@ func TestWriteArrows(t *testing.T) {
   key("keydown", "ArrowRight"); key("keyup", "Shift"); const last = now(); await step("Left", { repeat: true }); out.push(now() === last);
   // the space bar follows the first choice, from the start when nothing is selected, and stays where there is none. The passage's name stands above the map
   const esc1 = (on) => { key("keydown", "Escape", on || document.activeElement, plain); return now() + " and " + ["none", "one"][wins.length]; }, space = async () => { key("keydown", " ", document.activeElement, plain); await stopped(); return now(); };
-  shutAll(); sel = new Set(); draw(); out.push($("at").hidden); for (let n = 0; n < 4; n++) out.push(await space(), $("at").textContent === now());
+  shutAll(); sel = new Set(); draw(); out.push(!$("at").textContent); for (let n = 0; n < 4; n++) out.push(await space(), $("at").textContent === now());
   // Escape closes the passage they write in and leaves it selected, then lets go of it, and without one the arrows move the map
-  openIt(named("Gate").id); openIt(named("Hall").id); out.push("open " + wins.length); { const n = $("at").getBoundingClientRect(); out.push(wins.every((w) => { const r = w.el.getBoundingClientRect(); return r.right <= n.left || r.left >= n.right; })); } win(named("Hall").id).text.focus(); out.push(esc1(), esc1());
+  openIt(named("Gate").id); openIt(named("Hall").id); out.push("open " + wins.length); { const n = $("at").getBoundingClientRect(); out.push(wins.every((w) => { const r = w.el.getBoundingClientRect(); return r.bottom <= n.top; })); } win(named("Hall").id).text.focus(); out.push(esc1(), esc1());
   await go("free", ["ArrowRight"], 200, document.body, plain); out.push(now() + "none");
   await go("control", ["ArrowDown"], 200, document.body, { shiftKey: false, ctrlKey: true });
   // what a search finds: down and up go through it, a press shows one on the map, and Enter opens it
@@ -795,9 +809,13 @@ func TestWriteShortcuts(t *testing.T) {
   HTMLElement.prototype.setPointerCapture = () => {}; const at = { bubbles: true, pointerId: 9, pointerType: "mouse", button: 0, clientX: map.getBoundingClientRect().left + 30, clientY: map.getBoundingClientRect().bottom - 90 }, click = (more) => { for (const k of ["pointerdown", "pointerup"]) map.dispatchEvent(new PointerEvent(k, { ...at, ...more })); };
   await rest(500); const z = view.z; click(); click(); out.push(view.z > z); await rest(500); out.push(wins.length); click({ shiftKey: true }); click({ shiftKey: true }); out.push(Math.abs(view.z - z) < .001); await rest(500); out.push(wins.length); click(); await rest(500); out.push("up " + wins.length + ", down " + tray.length);
   // Minimise all puts them in the bar and brings them back as they stood, with what Back goes to; one opened meanwhile ends that
+  // the live preview is a window too: furthest right, the others make room for it, and it's minimised, closed and brought back like them
+  { const v = $("live"), l = [], edge = () => Math.max(...wins.map((w) => w.el.offsetLeft + w.el.offsetWidth)), chips = () => [...$("tray").querySelectorAll("[data-up]")].map((b) => (b.dataset.up === "live" ? "live" : "passage")).join("+"), had = !document.body.classList.contains("fold");
+    paned(true); while (wins.length) shut(wins[0].id); openIt(P[1].id); openIt(P[0].id); for (const w of row) w.side = RIGHT; layout(); l.push(v.offsetLeft + v.offsetWidth === map.clientWidth - GAP, edge() === v.offsetLeft - GAP); $("down").click(); l.push(v.offsetWidth, edge() === map.clientWidth - GAP, chips()); $("tray").querySelector("[data-up=live]").click(); l.push(edge() === v.offsetLeft - GAP, "[" + chips() + "]");
+    canvas(); l.push(v.offsetWidth, chips(), $("tray").lastChild.getAttribute("aria-label")); canvas(); l.push(v.offsetWidth > 300, wins.length); $("shut").click(); l.push(v.offsetWidth, "[" + chips() + "]"); $("fold").click(); l.push(v.offsetWidth > 300); $("down").click(); $("tray").querySelector("[data-x=live]").click(); l.push(v.offsetWidth, "[" + chips() + "]"); paned(had); out.push("preview " + l.join(" ")); }
   { const bare = () => $("tray").querySelector("[data-bare]"), at = () => row.map((w) => w.id + "/" + w.side + "/" + w.past).join() + ":" + open; openIt(P[1].id); win(P[0].id)?.past.push(P[2].id); use(P[0].id); const was = at(), l = []; bare().click(); l.push(wins.length, tray.length, bare().getAttribute("aria-label")); bare().click(); l.push(at() === was, tray.length, bare().getAttribute("aria-label"));
     bare().click(); openIt(P[0].id); l.push(wins.length, bare().getAttribute("aria-label")); bare().click(); $("tray").querySelector("[data-x='" + P[0].id + "']").click(); l.push("left " + tray.length); lower(P[1].id); tucked = null; bare().click(); l.push("back " + wins.length);
-    // one button in the middle, a passage to each side by turns; with little room only their colours, by name in the tip
+    // the button stands last, after all that is minimised; with little room only their colours, by name in the tip
     for (const w of [...wins]) lower(w.id); while (P.length < 9) add(); for (const p of P.slice(0, 9)) { openIt(p.id); lower(p.id); } const all = [...$("tray").children]; l.push("in all " + all.length + " with the button at " + all.indexOf(bare()), $("tray").className); const wide = map.style.width; map.style.width = "420px"; layout(); const box = $("tray").getBoundingClientRect(), dot = $("tray").querySelector("[data-up]"); l.push($("tray").className, dot.offsetWidth, dot.dataset.tip === by(+dot.dataset.up).title, box.right <= $("zoom").getBoundingClientRect().left); map.style.width = wide;
     // which window twice on a passage opens in is as the settings say, and the other way with Ctrl or ⌘
     l.push(apart({}), apart({ metaKey: true })); localStorage.setItem("campfires-window", "new"); l.push(apart({}), apart({ ctrlKey: true })); localStorage.removeItem("campfires-window");
@@ -821,7 +839,7 @@ func TestWriteShortcuts(t *testing.T) {
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,up 1, down 0,canvas 0 2 Restore all true 0 Minimise all 1 Minimise all left 1 back 1 in all 10 with the button at 4  dots 38 true true true true true false,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
+	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,false,false,false,false,false,shut,0,true,Pictures and sounds,true,1,true,1,up 1, down 0,preview true true 0 true live true [] 0 passage+passage+live Restore all true 2 0 [] true 0 [],canvas 0 2 Restore all true 0 Minimise all 1 Minimise all left 1 back 1 in all 10 with the button at 9  dots 38 true true true true true false,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }

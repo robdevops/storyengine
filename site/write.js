@@ -20,7 +20,7 @@ const memo = (f, m = new Map()) => (t) => { let v = m.get(t); if (v === undefine
 // (a line that starts with // is the writer's own note: it is in nothing the reader sees, and no line for the arrows, labels or slips)
 const live = memo((t) => t.replace(/^[ \t]*\/\/.*$/gm, ""));
 const links = memo((t) => [...live(t).matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g)].map((m) => ({ say: m[1].trim(), to: (m[2] || m[1]).trim() })));
-const toast = (t) => { const e = $("toast"); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 3600); };
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, Math.max(3600, t.length * 70)); };
 const pack = (swap) => JSON.stringify({ P, start, folk: [...folk], extra: [...extra], swap }); // (swap: a variable's old and new name, for the translations, which undo leaves as they are)
 // one step for undo; typing in one place counts as one, up to a pause or a new line
 let fresh = true;
@@ -102,24 +102,24 @@ function redraw() {
 let counted = null, listing = "", barred = ""; // what the story holds and where it is kept, and which passage is selected (its card can cut the name short)
 function tell() {
   const bad = readOnly || !!trouble, at = rec && stored ? cloud?.of(rec.id) : "", icon = bad ? "diskbad" : { ok: "clouddisk", wait: "cloudwait", ask: "cloudbad", bad: "cloudbad" }[at] || "disk", one = sel.size === 1 && by([...sel][0]);
-  $("state").classList.toggle("bad", bad); face($("kept"), icon, kept()); $("count").textContent = bad ? kept() : ""; counts();
-  $("at").hidden = !one; $("at").textContent = one ? one.title : "";
+  $("kept").classList.toggle("bad", bad); $("state").classList.toggle("bad", bad); face($("kept"), icon, kept()); counts();
+  const says = bad ? kept() : one ? one.title : ""; if (says !== $("at").textContent) { $("at").textContent = says; fitTray(); }
 }
 function place() {
   fill(); there(); $("world").style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; $("map").style.backgroundPosition = `${view.x}px ${view.y}px`; $("map").style.backgroundSize = `${26 * view.z}px ${26 * view.z}px`; $("map").style.setProperty("--one", 1 / view.z + "px"); $("map").style.setProperty("--dots", Math.round(Math.max(0, Math.min(1, (view.z - .2) / .5)) * 100) + "%"); /* (far off, the dots would run together into a darker ground) */
   const bar = $("bar"), p = sel.size && by([...sel].at(-1)); bar.hidden = !p || !!joining || (sel.size === 1 && !!win(p.id)); if (bar.hidden) { $("pop").hidden = true; return; }
   const many = sel.size > 1, b = [["edit", "pen", $t("Edit"), !many, 1], ["play", "play", $t("Play from here"), !many, 1], ["join", "join", many ? $t("Link these") : $t("Link"), 1, canJoin()], ["looks", "palette", $t("Size and colour"), 1, true], ["first", "home", $t("Start the story here"), !many, p.id !== start], ["end", "flag", $t("End the story here"), !many, !ends(p)], ["del", "trash", $t("Delete"), 1, true]].filter((x) => x[3]);
-  const html = b.map(([k, i, t, , on]) => ib(i, t, `data-do="${k}"${on ? "" : " disabled"}`)).join(""); if (html !== barred) bar.innerHTML = barred = html; const M = $("map").getBoundingClientRect(), q = box(p); bar.style.maxWidth = M.width - 16 + "px"; bar.style.overflowX = "auto";
-  const w = bar.offsetWidth / 2, top = view.y + q.y * view.z - 10, under = top < 60 + over(), x = Math.max(w + 8, Math.min(M.width - w - 8, view.x + q.cx * view.z)), y = under ? view.y + (q.y + q.h) * view.z + 62 : top; bar.style.left = x + "px"; bar.style.top = y + "px";
+  const html = b.map(([k, i, t, , on]) => ib(i, t, `data-do="${k}"${on ? "" : " disabled"}`)).join(""); if (html !== barred) bar.innerHTML = barred = html; const M = $("map").getBoundingClientRect(), q = box(p); bar.style.maxWidth = broad() - 16 + "px"; bar.style.overflowX = "auto";
+  const w = bar.offsetWidth / 2, top = view.y + q.y * view.z - 10, under = top < 60 + over(), x = Math.max(w + 8, Math.min(broad() - w - 8, view.x + q.cx * view.z)), y = under ? view.y + (q.y + q.h) * view.z + 62 : top; bar.style.left = x + "px"; bar.style.top = y + "px";
   $("pop").style.left = Math.max(8, x - 145) + "px"; $("pop").style.top = y + 8 + "px";
 }
 // how much of the map lies under the bar at the top
 const over = () => document.querySelector("header").offsetHeight;
 // where the whole story lies, and how large it can be shown
-function extent() { const M = $("map").getBoundingClientRect(), b = P.map(box), x = Math.min(...b.map((q) => q.x)), y = Math.min(...b.map((q) => q.y)), w = Math.max(...b.map((q) => q.x + q.w)) - x, h = Math.max(...b.map((q) => q.y + q.h)) - y; return { M, x, y, w, h, z: Math.min(1.15, (M.width - 50) / w, (M.height - over() - 120) / h) }; }
-function fit() { const { M, x, y, w, h, z } = extent(); if (!M.width) return; view = { z, x: (M.width - w * z) / 2 - x * z, y: over() + Math.max(24, (M.height - over() - 60 - h * z) / 2) - y * z }; place(); }
+function extent() { const M = $("map").getBoundingClientRect(), b = P.map(box), x = Math.min(...b.map((q) => q.x)), y = Math.min(...b.map((q) => q.y)), w = Math.max(...b.map((q) => q.x + q.w)) - x, h = Math.max(...b.map((q) => q.y + q.h)) - y; return { M, x, y, w, h, z: Math.min(1.15, (broad() - 50) / w, (M.height - over() - 120) / h) }; }
+function fit() { const { M, x, y, w, h, z } = extent(); if (!M.width) return; view = { z, x: (broad() - w * z) / 2 - x * z, y: over() + Math.max(24, (M.height - over() - 60 - h * z) / 2) - y * z }; place(); }
 const least = () => Math.min(.25, Math.max(.02, extent().z)); // (as far off as the whole story needs)
-function zoom(f, cx, cy) { const M = $("map").getBoundingClientRect(); cx ??= M.width / 2; cy ??= (M.height + over()) / 2; const z = Math.max(least(), Math.min(2, view.z * f)); view.x = cx - (cx - view.x) * z / view.z; view.y = cy - (cy - view.y) * z / view.z; view.z = z; place(); }
+function zoom(f, cx, cy) { const M = $("map").getBoundingClientRect(); cx ??= broad() / 2; cy ??= (M.height + over()) / 2; const z = Math.max(least(), Math.min(2, view.z * f)); view.x = cx - (cx - view.x) * z / view.z; view.y = cy - (cy - view.y) * z / view.z; view.z = z; place(); }
 // a new passage takes the palette's next colour, after the newest one that has a colour of the palette
 const nextHue = () => COLOURS[(COLOURS.indexOf(P.findLast((p) => COLOURS.includes(p.colour))?.colour) + 1) % COLOURS.length];
 function add(title, near) { let t = title || "New passage", n = 2; while (named(t)) t = `${title || "New passage"} ${n++}`; const M = $("map").getBoundingClientRect(); let x = near ? near.x + 40 : (gap() - view.x) / view.z - 85, y = near ? near.y + SIZE[near.size][1] + 70 : (M.height / 2 - view.y) / view.z - 56; // (the nearest free place)
@@ -275,7 +275,9 @@ const map = $("map"), win = (n) => wins.find((w) => w.id === n), frameOf = (w) =
 const spotOf = (p) => { const b = box(p); return [view.x + b.x * view.z, view.y + b.y * view.z, b.w * view.z, b.h * view.z]; };
 const chipOf = (n) => { const c = $("tray").querySelector(`[data-up="${n}"]`); if (!c) return null; const a = c.parentNode.getBoundingClientRect(), M = map.getBoundingClientRect(); return [a.left - M.left, a.top - M.top, a.width, a.height]; };
 // the width there is beside an open side panel, and how many windows fit in it
-const room = () => map.clientWidth - (!$("side").hidden && map.clientWidth > 700 ? $("side").offsetWidth + GAP : 0), holds = (w) => Math.floor((room() - GAP) / (w + GAP)), most = () => Math.max(1, Math.min(3, holds(LEAST)), holds(EASY)); // (up to three can be narrow; a wide screen takes more)
+// (the live preview stands furthest right, over the map, unless the window is so narrow that it has the whole of it)
+const slim = matchMedia("(max-width:860px)"), playing = () => !slim.matches && !document.body.classList.contains("fold"), pane = () => (playing() ? $("live").offsetWidth + GAP : 0), broad = () => map.clientWidth - pane(), sided = () => !$("side").hidden && broad() > 700;
+const room = () => broad() - (sided() ? $("side").offsetWidth + GAP : 0), holds = (w) => Math.floor((room() - GAP) / (w + GAP)), most = () => Math.max(1, Math.min(3, holds(LEAST)), holds(EASY)); // (up to three can be narrow; a wide screen takes more)
 // the middle of the widest part of the map that no window covers; clear: the last found, whether it has any width, and the height
 let clear = { x: 0, y: 0, wide: true };
 function gap() { const f = wins.map(frameOf).sort((a, b) => a[0] - b[0]); let at = 0, best = [0, 0]; for (const [x, , w] of [...f, [room(), 0, 0]]) { if (x - at > best[1] - best[0]) best = [at, x]; at = x + w; } const wide = best[1] - best[0] > 150, x = wide ? (best[0] + best[1]) / 2 : room() / 2; clear = { x, y: (map.clientHeight + over()) / 2, wide }; return x; }
@@ -283,14 +285,10 @@ function gap() { const f = wins.map(frameOf).sort((a, b) => a[0] - b[0]); let at
 const centred = (p) => { const b = box(p); return [clear.x - b.cx * view.z, clear.y - b.cy * view.z]; };
 function there() { for (const w of wins) { const p = by(w.id), b = w.el.querySelector(".wmap"); if (!p || !b) continue; const [x, y] = centred(p); b.disabled = clear.wide && Math.hypot(x - view.x, y - view.y) < 2; } }
 function layout() {
-  if (!map.clientWidth) return; const max = most(), R = room(); while (wins.length > max) lower(wins[0].id); row = row.filter((w) => wins.includes(w));
-  // one that was given the middle for want of room goes to a side when there's room again; one dragged there stays
-  for (const w of row) if (w.given && w.side === MIDDLE && R - row.length * (LEAST + GAP) >= R / 4) w.side = on(LEFT) <= on(RIGHT) ? LEFT : RIGHT;
+  map.style.setProperty("--pane", pane() + "px"); if (!map.clientWidth) return; const max = most(), R = room(); while (wins.length > max) lower(wins[0].id); row = row.filter((w) => wins.includes(w));
   // from the third on they give way to the map, which keeps two fifths of the width; where no more than a strip would be left, they take that too
   const n = row.length, l = on(LEFT), r = on(RIGHT), fits = Math.min(430, (R - GAP) / n - GAP), least = Math.min(LEAST, fits), wide = n < 3 || R - n * (least + GAP) < 150 ? fits : Math.max(least, Math.min(fits, R * .6 / n - GAP));
   row.forEach((w, nth) => { w.el.style.width = wide + "px"; w.el.style.left = standsAt(w.side, nth - (w.side === RIGHT ? n - r : 0), l, r, wide) + "px"; w.placed = true; });
-  // where the story is kept, and the name of the passage selected, stand in the first room there is beside them
-  let x = 0; $("state").classList.add("low"); for (const [at, , w] of [...wins.map(frameOf).sort((a, b) => a[0] - b[0]), [R, 0, 0]]) { if (at - x > 150) { $("state").classList.remove("low"); $("state").style.left = x + GAP + "px"; $("state").style.maxWidth = Math.min(420, at - x - 2 * GAP) + "px"; break; } x = Math.max(x, at + w); }
   gap(); there(); fitTray();
 }
 // a window has come or gone, so the others share the width anew. They are in their new places at once; only their pictures slide, which costs no layout
@@ -312,7 +310,7 @@ function dragging(e, n) {
     const spots = d.row.map(([, s], nth) => [nth, standsAt(s, nth - (s === RIGHT ? had.length - r : 0), l, r, d.wide)]);
     if (had.length < most()) { if (mine !== LEFT) spots.push(["l", standsAt(LEFT, l, l, r, d.wide)]); if (mine !== RIGHT) spots.push(["r", standsAt(RIGHT, 0, l, r + 1, d.wide)]); if (!count(MIDDLE)) spots.push(["m", standsAt(MIDDLE, 0, l - (mine === LEFT), r - (mine === RIGHT), d.wide)]); }
     const to = spots.reduce((a, b) => (Math.abs(b[1] - d.left - dx) < Math.abs(a[1] - d.left - dx) ? b : a))[0];
-    if (to !== d.to) { const was = row.map((q) => [q, q.el.offsetLeft]), now = [...had]; d.to = to; for (const [q, s] of d.row) { q.side = s; q.given = false; } // (the others as they stood at the start, so one it only passed over goes back)
+    if (to !== d.to) { const was = row.map((q) => [q, q.el.offsetLeft]), now = [...had]; d.to = to; for (const [q, s] of d.row) { q.side = s; } // (the others as they stood at the start, so one it only passed over goes back)
       if (typeof to === "string") { w.side = { l: LEFT, r: RIGHT, m: MIDDLE }[to]; now.splice(me, 1); const at = now.findIndex((q) => (to === "r" ? q.side === RIGHT : q.side !== LEFT)); now.splice(at < 0 ? now.length : at, 0, w); } else { const q = had[to]; now[to] = w; now[me] = q; [w.side, q.side] = [q.side, w.side]; }
       row = now.filter((q) => wins.includes(q)); layout(); for (const [q, x] of was) if (q !== w) slide(q, x - q.el.offsetLeft); }
     d.dx = d.left + dx - e.offsetLeft; d.dy = dy; e.style.transform = `translate(${d.dx}px,${dy}px)`; });
@@ -327,33 +325,31 @@ function sync() {
     w.el.querySelectorAll("[data-c]").forEach((b) => b.classList.toggle("on", b.dataset.c === p.colour)); w.el.querySelectorAll("[data-s]").forEach((b) => b.classList.toggle("on", b.dataset.s === p.size)); }
   tray = tray.filter(by); const chip = (p) => `<span><button data-up="${p.id}" data-tip="${esc(p.title)}" aria-label="${esc(p.title)}"><i style="--c:${tint(p)}"></i><b>${esc(p.title)}</b></button><button data-x="${p.id}" aria-label="${esc($t("Close {title}", { title: p.title }))}">×</button></span>`;
   if (tucked && !(tucked.wins = tucked.wins.filter((w) => tray.includes(w.id))).length) tucked = null;
-  // it grows to both sides of the button in its middle: a passage goes to the end with fewer, and stays on that side
-  for (const n of flank.keys()) if (!tray.includes(n)) flank.delete(n); for (const n of tray) if (!flank.has(n)) { const l = [...flank.values()].filter((v) => v === LEFT).length; flank.set(n, l < flank.size - l ? LEFT : RIGHT); }
-  const part = (side) => [...flank].filter((x) => x[1] === side).map((x) => chip(by(x[0])));
-  const h = wins.length || tray.length ? part(LEFT).reverse().join("") + ib(wins.length ? "sink" : "rise", wins.length ? $t("Minimise all") : $t("Restore all"), "data-bare") + part(RIGHT).join("") : "";
+  // what is minimised stands left of the button, the live preview last, as on the map
+  const up = wins.length > 0 || playing(), low = laid && !slim.matches, name = esc($t("Live preview"));
+  const h = up || low || tray.length ? tray.map((n) => chip(by(n))).join("") + (low ? `<span><button data-up="live" data-tip="${name}" aria-label="${name}">${svg("phone")}<b>${name}</b></button><button data-x="live" aria-label="${esc($t("Close {title}", { title: $t("Live preview") }))}">×</button></span>` : "") + ib(up ? "sink" : "rise", up ? $t("Minimise all") : $t("Restore all"), "data-bare") : "";
   if (h !== trayed) { $("tray").innerHTML = trayed = h; $("tray").hidden = !h; fitTray(); }
 }
-const flank = new Map(); // which side of the button each passage in the task bar is on
+let laid = false; // whether the live preview is in the task bar
 // the task bar is as wide as what it holds, in the middle, up to the buttons at the right. Then its names give way, and at last there's only each one's colour
 function fitTray() {
-  const t = $("tray"), W = room(), warn = $("warn"); if (t.hidden || !W) return; let end = W - GAP; if (W === map.clientWidth) { end = $("zoom").offsetLeft - GAP; if (!warn.hidden && warn.offsetTop + warn.offsetHeight > $("zoom").offsetTop) end = Math.min(end, warn.offsetLeft - GAP); }
-  const full = end - GAP, wide = () => { t.style.width = "max-content"; return t.offsetWidth; }; t.classList.remove("dots"); let w = wide(); if (w > full && (full - 60) / tray.length < 92) { t.classList.add("dots"); w = wide(); }
-  w = Math.min(w, full); t.style.width = w + "px"; t.style.left = Math.max(GAP, Math.min((W - w) / 2, end - w)) + "px";
+  const t = $("tray"), W = map.clientWidth, warn = $("warn"), s = $("state"); s.hidden = !$("at").textContent || slim.matches && !t.hidden && !s.classList.contains("bad"); if (t.hidden || !W) return; const from = s.hidden || s.offsetTop + s.offsetHeight < t.offsetTop ? GAP : s.offsetLeft + s.offsetWidth + GAP; let end = $("zoom").offsetLeft - GAP; if (!warn.hidden && warn.offsetTop + warn.offsetHeight > $("zoom").offsetTop) end = Math.min(end, warn.offsetLeft - GAP);
+  const full = end - from, wide = () => { t.style.width = "max-content"; return Math.ceil(t.getBoundingClientRect().width); }; t.classList.remove("dots"); let w = wide(); if (w > full && (full - 60) / (t.children.length - 1) < 92) { t.classList.add("dots"); w = wide(); }
+  w = Math.min(w, full); t.style.width = w + "px"; t.style.left = Math.max(from, Math.min((W - w) / 2, end - w)) + "px";
 }
 function use(n) { if (open === n && sel.size === 1 && sel.has(n)) return; open = n; sel = new Set([n]); draw(); }
 function openIt(n) {
-  tucked = null; if (map.clientWidth < 700) $("side").hidden = true; if (win(n)) { use(n); return; } const p = by(n), from = chipOf(n) || spotOf(p), max = most(), near = view.x + box(p).cx * view.z < room() / 2 ? LEFT : RIGHT; tray = tray.filter((id) => id !== n);
+  tucked = null; if (broad() < 700) $("side").hidden = true; if (win(n)) { use(n); return; } const p = by(n), from = chipOf(n) || spotOf(p), max = most(); tray = tray.filter((id) => id !== n);
   while (wins.length > max) lower(wins[0].id); row = row.filter((w) => wins.includes(w)); const full = wins.length === max ? row.indexOf(wins[0]) : -1; if (full >= 0) lower(wins[0].id);
-  // on the side with fewer, or else the one nearer to its card, beside those already there; in the middle once
-  // little of the map would show anyway. No room: the oldest one's place
-  const w = make(p), l = on(LEFT), r = on(RIGHT); if (full >= 0) { w.side = row[full].side; row[full] = w; } else { w.side = l < r ? LEFT : r < l ? RIGHT : l && !on(MIDDLE) && room() - (row.length + 1) * (LEAST + GAP) < room() / 4 ? MIDDLE : near; w.given = w.side === MIDDLE; row.splice(w.side === LEFT ? l : row.length - r, 0, w); }
+  // on the left unless more are there than on the right, next to the middle; so they fill up from both edges. No room: the oldest one's place
+  const w = make(p), l = on(LEFT), r = on(RIGHT); if (full >= 0) { w.side = row[full].side; row[full] = w; } else { w.side = l > r ? RIGHT : LEFT; row.splice(w.side === LEFT ? l : row.length - r, 0, w); }
   wins.push(w); open = n; sel = new Set([n]); draw(); settle(w); place(); fly(p, frameOf(w), from, w.el);
 }
 // a passage takes the place of the one in this window, which remembers those it had, for its button back. One that is open elsewhere is only turned to
 function takeOver(n, to, past) {
   const w = win(n), on = document.activeElement, keyed = on.matches(".wback"); if (!w) return; if (w.el.contains(on)) on.blur(); if (!by(to) || win(to)) { if (by(to)) use(to); return; }
-  tucked = null; if (map.clientWidth < 700) $("side").hidden = true; remake(by(n)); tray = tray.filter((id) => id !== to);
-  const v = Object.assign(make(by(to)), { side: w.side, given: w.given, past }), b = v.el.querySelector(".wback"); row[row.indexOf(w)] = v; wins = [...wins.filter((q) => q !== w), v]; w.el.remove(); open = to; sel = new Set([to]); draw(); layout(); place(); if (keyed) (b.disabled ? v.text : b).focus({ preventScroll: true });
+  tucked = null; if (broad() < 700) $("side").hidden = true; remake(by(n)); tray = tray.filter((id) => id !== to);
+  const v = Object.assign(make(by(to)), { side: w.side, past }), b = v.el.querySelector(".wback"); row[row.indexOf(w)] = v; wins = [...wins.filter((q) => q !== w), v]; w.el.remove(); open = to; sel = new Set([to]); draw(); layout(); place(); if (keyed) (b.disabled ? v.text : b).focus({ preventScroll: true });
 }
 // whether twice on a passage opens a window of its own: as the settings say, and with Ctrl or ⌘ the other way
 const apart = (e) => { let own = false; try { own = localStorage.getItem("campfires-window") === "new"; } catch (x) { /* no storage: in place */ } return own !== (e.ctrlKey || e.metaKey); };
@@ -363,14 +359,15 @@ const before = (w) => w.past.findLastIndex((id) => by(id) && !win(id)); // the l
 // takes a window off the map: into its card, or into the task bar
 function away(n, down) { const w = win(n), p = by(n), f = w && frameOf(w); if (!w) return; if (!joining) remake(p); wins = wins.filter((q) => q !== w); if (open === n) open = 0; if (down) tray.push(n); w.el.remove(); draw(); if (!down) settle(); fly(p, f, down && chipOf(n) || spotOf(p)); }
 const lower = (n) => away(n, true), shut = (n) => { away(n); layout(); replay(); };
-// puts every open passage in the task bar, and again brings those back as they stood, unless one was opened meanwhile; those put there one by one, the newest that fit
+// puts every open passage and the live preview in the task bar, and again brings those back as they stood, unless one was opened meanwhile; those put there one by one, the newest that fit
 function canvas() {
-  if (joining) return; if (!wins.length && !tucked) { for (const n of tray.slice(-most())) openIt(n); return; } if (!tucked) { const had = { wins: [...wins], row: row.filter((w) => wins.includes(w)), open }; for (const w of had.wins) lower(w.id); tucked = had; settle(); replay(); sync(); return; }
-  const had = tucked, from = new Map(had.wins.map((w) => [w, chipOf(w.id)])); tucked = null; if (map.clientWidth < 700) $("side").hidden = true;
-  const back = new Map(had.wins.map((w) => [w, Object.assign(make(by(w.id)), { side: w.side, given: w.given, past: w.past })])); wins = [...back.values()].sort((a, b) => (a.id === had.open) - (b.id === had.open)); row = had.row.filter((w) => back.has(w)).map((w) => back.get(w));
+  if (joining) return; const up = playing(); if (!wins.length && !up && !tucked) { if (laid) paned(true); for (const n of tray.slice(-most())) openIt(n); return; }
+  if (!tucked || up) { const had = { wins: [...wins], row: row.filter((w) => wins.includes(w)), open, up }; for (const w of had.wins) lower(w.id); if (up) paned(false, true); tucked = had; settle(); replay(); sync(); return; }
+  const had = tucked; if (had.up && laid) paned(true); const from = new Map(had.wins.map((w) => [w, chipOf(w.id)])); tucked = null; if (broad() < 700) $("side").hidden = true;
+  const back = new Map(had.wins.map((w) => [w, Object.assign(make(by(w.id)), { side: w.side, past: w.past })])); wins = [...back.values()].sort((a, b) => (a.id === had.open) - (b.id === had.open)); row = had.row.filter((w) => back.has(w)).map((w) => back.get(w));
   tray = tray.filter((id) => !win(id)); open = win(had.open) ? had.open : wins.at(-1).id; sel = new Set([open]); draw(); layout(); place(); replay(); for (const [w, v] of back) if (wins.includes(v)) fly(by(v.id), frameOf(v), from.get(w) || spotOf(by(v.id)), v.el);
 }
-$("tray").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if ("bare" in b.dataset) { canvas(); if (!e.detail) $("tray").querySelector("[data-bare]")?.focus(); } else if (b.dataset.up) openIt(+b.dataset.up); else { tray = tray.filter((id) => id !== +b.dataset.x); draw(); } };
+$("tray").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if ("bare" in b.dataset) { canvas(); if (!e.detail) $("tray").querySelector("[data-bare]")?.focus(); } else if (b.dataset.up === "live") paned(true); else if (b.dataset.x === "live") { laid = false; sync(); } else if (b.dataset.up) openIt(+b.dataset.up); else { tray = tray.filter((id) => id !== +b.dataset.x); draw(); } };
 function make(p) {
   const n = p.id, e = document.createElement("section"), q = (c) => e.querySelector(c), me = () => by(n); e.className = "edit float"; e.dataset.win = n;
   e.innerHTML = `<div class="row head"><input class="name" aria-label="${esc($t("Passage name"))}" value="${esc(p.title)}">${ib("minus", $t("Minimise"), 'class="min"')}${ib("x", $t("Close"), 'class="shut"')}</div><div class="top">${ib("back", $t("Back"), 'class="wback"')}${ib("play", $t("Play from here"), 'class="wplay"')}${ib("join", $t("Link"), 'class="wjoin"')}${ib("map", $t("Show on the map"), 'class="wmap"')}${ib("palette", $t("Size and colour"), 'class="wpal"')}${ib("undo", $t("Undo in this passage"), 'class="wundo"')}${ib("redo", $t("Redo in this passage"), 'class="wredo"')}${ib("trash", $t("Delete"), 'class="wdel"')}</div><div class="float pop ppal" hidden>${looks(p)}</div><div class="code"><pre aria-hidden="true"></pre><textarea class="text" aria-label="${esc($t("The passage"))}" spellcheck="false"></textarea></div><div class="why" role="status" hidden></div><div class="float pop pchat" hidden></div><div class="float pop pnames" hidden></div><div class="float pop pmedia" hidden></div><form class="float pop pform" hidden></form><div class="next" hidden><b>${$t("What happens next?")}</b><button data-next="reply" class="edge">${$t("Add a reply")}</button><button data-next="end" class="edge">${$t("End the story here")}</button></div><div class="ins">${INSERT.map((x, i) => ib(x[1], $t(x[0]), `data-n="${i}"`)).join("")}</div>`; $("state").before(e); dragging(e, n);
@@ -472,7 +469,7 @@ function preview() {
 let due = 0;
 const replay = () => { clearTimeout(due); due = setTimeout(show, 400); };
 async function show(force) {
-  if (run.busy) { replay(); return; } if (!P.length || document.body.classList.contains("fold") && !force) return; if (run.from && !by(run.from)) run.from = 0;
+  if (run.busy) { replay(); return; } if (!P.length || document.body.classList.contains("fold") && !slim.matches && !force) return; if (run.from && !by(run.from)) run.from = 0;
   const text = preview(), again = run.again; if (text === run.last && !force && !again) return; run.last = text; run.again = false; run.busy = true;
   try { const w = await player; await w.playStory([{ name: "story_" + (run.lang || D.lang) + ".twee", blob: new Blob([text]) }, ...[...media].map(([n, blob]) => ({ name: "media/" + n, blob }))], { again, skip: $("skip").checked, night: run.night, loud: run.loud }); $("sorry").hidden = true; }
   catch (e) { $("sorry").textContent = String(e.message || e).replace(/^story_\w*\.twee: /, ""); $("sorry").hidden = false; } finally { run.busy = false; }
@@ -506,7 +503,13 @@ const plainly = (t) => bare(t.replace(/<<silently>>[^]*?<<endsilently>>|<<[^]*?>
 const bare = (t) => spans([...t], (m, x) => x, (x) => x);
 // the preview's switch: lit while the preview is there
 const seen = (on) => { document.body.classList.toggle("fold", !on); $("fold").setAttribute("aria-pressed", on); $("fold").setAttribute("aria-label", on ? $t("Hide preview") : $t("Show preview")); };
-const from = (p) => { tab(true); seen(true); begin(p); };
+// the live preview comes, goes, or goes into the task bar (down); the other windows make room for it, or take its place
+function paned(on, down = false) {
+  const e = $("live"), was = playing(), f = [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight], at = chipOf("live"), look = { colour: "var(--line)" };
+  laid = down && !on; seen(on); if (on && !slim.matches) tucked = null; sync(); settle(); if (wins.length) place(); if (on) replay(); if (slim.matches || on === was) return;
+  if (!on) { if (down) fly(look, f, chipOf("live") || [0, 0, 0, 0]); return; } if (at) fly(look, [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight], at, e);
+}
+const from = (p) => { tab(true); paned(true); begin(p); };
 const clean = (n) => n.replace(/[[\]|:,\n]/g, "").trim().slice(0, 30);
 /* the characters' panel */
 function castPanel() {
@@ -604,7 +607,7 @@ let walked = ""; // the key that is held down for it: one held since one of thos
 addEventListener("keydown", (e) => {
   const pan = e.shiftKey || e.ctrlKey || e.metaKey; if (e.altKey || (pan && !e.shiftKey && !ARROWS[e.key]?.[1])) { held.clear(); return; } // (to the side, those two go to a common point)
   const space = e.key === " " && !e.shiftKey; if (!(ARROWS[e.key] || space) || !map.clientWidth || e.defaultPrevented || e.isComposing || drag || pinch || document.querySelector("dialog[open]") || e.target.closest?.("input,textarea,select,[contenteditable],.edit,#side,.float") || (space && (joining || e.target.closest?.("button,a,summary")))) return;
-  e.preventDefault(); const hidden = wins.length && map.clientWidth < 700; if (space) { if (!hidden) onward(); return; }
+  e.preventDefault(); const hidden = wins.length && broad() < 700; if (space) { if (!hidden) onward(); return; }
   if (!pan && picked()) { if (!e.repeat) walked = e.key; if (walked === e.key && !joining && !hidden) toward(...ARROWS[e.key]); return; }
   walked = ""; going.to = null; const t = performance.now(); if (e.metaKey) held.set(e.key, { from: t, until: t + (e.repeat ? 200 : 100) }); else if (!e.repeat || !held.has(e.key)) held.set(e.key, { from: t }); roll(); // (a Mac tells of no arrow let go while Command is down, so there it lasts from one repeat to the next)
 });
@@ -667,14 +670,14 @@ function leave(e, typing) {
   if (w) { const n = w.id; document.activeElement?.blur(); away(n); sel = new Set([n]); draw(); onCard(n); } else if (!typing && sel.size) { sel.clear(); open = 0; draw(); document.activeElement?.closest?.(".card")?.blur(); }
 }
 const noTongues = () => { $("tongues").hidden = true; $("bLang").setAttribute("aria-expanded", false); };
-$("kept").onclick = () => tried(stories);
+$("kept").onclick = () => tried(stories); slim.addEventListener("change", replay);
 const shutAll = () => { $("menu").hidden = true; noTongues(); $("side").hidden = true; $("pop").hidden = true; };
-const tab = (play) => { document.body.classList.toggle("play", play); $("tPlay").classList.toggle("on", play); $("tMap").classList.toggle("on", !play); if (!play) place(); }; $("tMap").onclick = () => tab(false); $("tPlay").onclick = () => tab(true);
-$("fold").onclick = () => { seen(document.body.classList.contains("fold")); replay(); };
+const tab = (play) => { document.body.classList.toggle("play", play); $("tPlay").classList.toggle("on", play); $("tMap").classList.toggle("on", !play); if (!play) place(); }; $("tMap").onclick = () => tab(false); $("tPlay").onclick = () => { tab(true); replay(); };
+$("fold").onclick = $("shut").onclick = () => paned(document.body.classList.contains("fold")); $("down").onclick = () => paned(false, true);
 
 /* the story: kept in this browser as it is written (shelf.js), exported, imported, opened.
    D: what of it isn't on the map. rec: its record. media: its files, by name */
-let D = { title: "", data: {}, rest: [], lang: "en" }, rec = null, media = new Map(), urls = new Map(), stored = false, mineTo = null, readOnly = false, trouble = "";
+let D = { title: "", data: {}, rest: [], lang: "en" }, rec = null, media = new Map(), sheet = "", urls = new Map(), stored = false, mineTo = null, readOnly = false, trouble = "";
 const PROFILE = /^\s*\[profile ([^:\]]+?)(?: ([^\s:\]]+\.\w+))?( *:[^\]]*)?\]\s*$/, KIND = { picture: /\.(?:png|jpe?g)$/i, sound: /\.mp3$/i, video: /\.mp4$/i, font: /\.(?:woff2?|ttf|otf)$/i, style: /\.css$/i }, STARTER = HOME + "starter/story.zip", DAY = 864e5, FULL = 25e6;
 const plainName = (n) => n.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}._]+/gu, "-").replace(/^[-.]+|[-.]+$/g, "") || "file", fileOf = (n) => [...media.keys()].find((k) => low(k) === low(n));
 const url = (n) => { const k = fileOf(n); if (!k) return ""; if (!urls.has(k)) urls.set(k, URL.createObjectURL(media.get(k))); return urls.get(k); };
@@ -704,7 +707,7 @@ const own_clear = () => own.clear();
 // opens a record: r, with its files m. fresh: it isn't kept yet, and is once something in it changes. (One after another: each has the lock of its story)
 let loading = Promise.resolve(); const load = (...a) => { const l = loading.then(() => opens(...a)); loading = l.catch(() => {}); return l; };
 async function opens(r, m, fresh) {
-  const { text, changed } = r; await flush(); lay(text); trouble = ""; for (const u of urls.values()) URL.revokeObjectURL(u); urls = new Map(); media = m; rec = r; readOnly = true; stored = !fresh; D.lang = /_([a-z]{2,3})\.\w+$/i.exec(r.file)?.[1].toLowerCase() || "en"; $("side").hidden = $("menu").hidden = true;
+  const { text, changed } = r, css = await shelf.sheetOf(m); await flush(); lay(text); trouble = ""; for (const u of urls.values()) URL.revokeObjectURL(u); urls = new Map(); media = m; sheet = css; rec = r; readOnly = true; stored = !fresh; D.lang = /_([a-z]{2,3})\.\w+$/i.exec(r.file)?.[1].toLowerCase() || "en"; $("side").hidden = $("menu").hidden = true;
   await readTold(); toldWas = JSON.stringify(rec.tr || ""); rec.text = whole(); // (read before the lock is asked for: anything written till it is here counts as a change)
   readOnly = true; await mineTo?.(); mineTo = null; readOnly = !await locked("editor:" + r.id);
   if (!fresh && !readOnly) { const [now, files] = await shelf.whole(r.id);
@@ -715,7 +718,7 @@ async function opens(r, m, fresh) {
 // a story is written in one tab at a time. mineTo lets go of it, and is done once it is free. (Waits a little: the page before a reload can still have it)
 const locked = (name) => !navigator.locks || new Promise((go) => { const held = navigator.locks.request(name, { signal: AbortSignal.timeout(700) }, () => new Promise((done) => { mineTo = () => { done(); return held; }; go(true); })); held.catch(() => go(false)); });
 const elsewhere = async (n) => (rec?.id !== n || readOnly) && !!navigator.locks && (await navigator.locks.query()).held.some((l) => l.name === "editor:" + n);
-const titled = () => { $("title").textContent = D.title; document.title = $t("{title}: campfires", { title: D.title }); };
+const titled = () => { document.title = $t("{title}: campfires", { title: D.title }); }; // (the browser's tab alone shows it)
 const naming = () => `${plainName(D.title)}_${D.lang}.twee`;
 const cloud = typeof drafts === "undefined" ? null : drafts; // (a site without a library has no accounts)
 const { record, take: takeZip } = shelf, AT = document.documentElement.dataset.library;
@@ -753,6 +756,7 @@ const packed = async (list) => new Blob([apkbuild.pack(await Promise.all(list.ma
 const exporting = (kind) => tried(async () => {
   $("menu").hidden = true; const text = whole(), file = rec.out || rec.web ? rec.file : naming(), base = plainName(D.title), folder = await shelf.folder({ ...rec, text, file, others: othersOf(file) }, media);
   if (!await saveAs(kind, kind === "twee" ? file : base + ".zip", () => (kind === "twee" ? new Blob([text], { type: "text/plain" }) : packed(folder.map((f) => ({ ...f, name: base + "/" + f.name })))))) return;
+  if (kind === "zip" && spare()) toast($("toast").textContent + " " + $t("Warning: zip contains {size} of unused media", { size: big(spare()) }));
   if (kind === "zip") { rec.file = file; rec.out = Date.now(); rec.dirty = 0; } rec.sum = ""; if (stored || kind === "zip") { await save(); if (!stored && !readOnly) await touched().then(() => { rec.dirty = 0; rec.sum = ""; return save(); }); } warned();
 });
 // one web page with the player, the story and its files in it (page.html, made by scripts/site.js)
@@ -772,19 +776,21 @@ async function asPage(zip, title, look) {
   for (let at = 0; at < zip.size; at += step) parts.push(await new Promise((done, bad) => { const f = new FileReader(); f.onload = () => done(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = () => bad(f.error); f.readAsDataURL(zip.slice(at, at + step)); }));
   return new Blob([top, ...parts, rest], { type: "text/html" });
 }
-const pageSize = () => (low(setting("lock skin")) === "on" ? 3e5 : 4.4e5) + weight() * 4 / 3; // (the player, with one skin or all, and the files as text)
+const pageSize = () => (low(setting("lock skin")) === "on" ? 3e5 : 4.4e5) + (weight() - spare()) * 4 / 3; // (the player, with one skin or all, and the files it uses as text)
 const exportPage = () => {
-  const go = () => tried(async () => { const text = whole(), file = rec.out || rec.web ? rec.file : naming(), folder = await shelf.folder({ ...rec, text, file, others: othersOf(file) }, media); await saveAs("page", plainName(D.title) + ".html", async () => asPage(await packed(folder), D.title, await lockedLook(folder))); });
+  const go = () => tried(async () => { const text = whole(), file = rec.out || rec.web ? rec.file : naming(), folder = await shelf.lean({ ...rec, text, file, others: othersOf(file) }, media); await saveAs("page", plainName(D.title) + ".html", async () => asPage(await packed(folder), D.title, await lockedLook(folder))); });
   if (pageSize() > 3e8) toast($t("Its pictures, sounds and videos are too much for one page. Publish the story, or export the project.")); else if (pageSize() > 2e7) sure($t("Export a page of about {size}?", { size: big(pageSize()) }), $t("It has to load as a whole before the story starts, and a phone can run out of memory. A published story fetches each video when it is needed."), go, $t("Export")); else go();
 };
 async function bring(file) { file = await shelf.inside(file) || file; if (/\.zip$/i.test(file.name)) { const [r, m] = await takeZip(file); await load(r, m, true); } else if (/\.(?:twee|tw)$/i.test(file.name)) await load(record(await file.text(), file.name.replace(/\.tw$/i, ".twee")), new Map(), true); else throw new Error($t("The editor opens projects (.zip), Twee files, and the apps (.apk) and web pages (.html) made with it.")); rec.dirty = 0; rec.text = ""; await save(); rec.dirty = 0; rec.sum = ""; await save(); }
 
 const choosing = (accept, many) => new Promise((done) => { const f = $("pickFile"); f.value = ""; f.accept = accept; f.multiple = !!many; f.onchange = () => done([...f.files]); f.oncancel = () => done([]); f.click(); });
 $("bStory").onclick = () => { const m = $("menu"); noTongues(); m.hidden = !m.hidden; $("bStory").setAttribute("aria-expanded", !m.hidden); const it = (k, icon, words) => `<button data-t="${k}">${svg(icon)}<span>${words}</span></button>`;
+  const part = (name, ...l) => `<b>${name}</b>` + l.join("");
   // (translations are out of sight until their format is settled, but for a story that has some already)
-  m.innerHTML = (Object.keys(rec.tr || {}).length ? it("langs", "tongues", $t("Translations …")) + "<hr>" : "") + it("new", "plus", $t("New story")) + it("open", "books", $t("My stories …"))
-    + "<hr>" + it("in", "folder", $t("Import (zip, Twee, app, web page) …")) + it("zip", "box", $t("Export the project (zip) …")) + it("twee", "code", $t("Export Twee …")) + it("page", "globe", $t("Export web page ({size}) …", { size: big(pageSize()) })) + it("app", "android", $t("Export Android …")) + `<p class="note">${safeSay()}</p>`
-    + (AT ? `<hr><b>${$t("Developers")}</b>` + it("jots", "note", jots().length ? $t("Test notes ({n}) …", { n: jots().length }) : $t("Test notes …")) : ""); };
+  m.innerHTML = part($t("Library"), it("new", "plus", $t("New story")), it("open", "books", $t("My stories …")), it("in", "folder", $t("Import (zip, Twee, app, web page) …")), cloud?.of("") !== "out" && cloud ? "" : `<p class="note">${safeSay()}</p>`)
+    + part($t("Story"), it("about", "tag", `${$t("Info")} …`), it("theme", "palette", `${$t("Theme")} …`), Object.keys(rec.tr || {}).length ? it("langs", "tongues", $t("Translations …")) : "")
+    + part($t("Export"), $("bPub") ? it("pub", "up", $t("Publish to campfires.ink")) : "", it("zip", "box", $t("Export the project (zip) …")), it("twee", "code", $t("Export Twee …")), it("page", "globe", $t("Export web page ({size}) …", { size: big(pageSize()) })), it("app", "android", $t("Export Android …")))
+    + (AT ? part($t("Developers"), it("jots", "note", jots().length ? $t("Test notes ({n}) …", { n: jots().length }) : $t("Test notes …"))) : ""); };
 // the editor in another language is another page, so what is written is kept first; when that fails, the page stays
 { const b = $("bLang"), m = $("tongues"), set = (on) => { m.hidden = !on; b.setAttribute("aria-expanded", on); }, says = `${$t("Language of the editor")}: ${LANGS[LANG]}`;
   b.innerHTML = flagOf(LANG); b.dataset.tip = says; b.setAttribute("aria-label", says);
@@ -793,7 +799,7 @@ $("bStory").onclick = () => { const m = $("menu"); noTongues(); m.hidden = !m.hi
   m.onkeydown = (e) => { const all = [...m.children], to = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === "Escape") { e.stopPropagation(); set(false); b.focus(); } else if (to) { e.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } };
   document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#tongues,#bLang")) set(false); }); }
 $("menu").onclick = (e) => { const t = e.target.closest("button")?.dataset.t; if (t) menuDo(t); };
-const menuDo = (t) => { $("menu").hidden = true; ({ langs: langsPanel, jots: jotsPanel, new: () => tried(async () => { await load(...blank(), true); toast($t("A new story. Change it, and it is saved.")); }), open: () => tried(stories), in: () => tried(async () => { const [f] = await choosing(matchMedia("(pointer:coarse)").matches ? "" : ".zip,.twee,.tw,.apk,.html,.htm"); if (f) await bring(f); }), zip: () => exporting("zip"), twee: () => exporting("twee"), page: () => exportPage(), app: () => handOver("app") })[t](); };
+const menuDo = (t) => { $("menu").hidden = true; ({ pub: () => $("bPub").click(), about: aboutPanel, theme: () => tried(() => themePanel()), langs: langsPanel, jots: jotsPanel, new: () => tried(async () => { await load(...blank(), true); toast($t("A new story. Change it, and it is saved.")); }), open: () => tried(stories), in: () => tried(async () => { const [f] = await choosing(matchMedia("(pointer:coarse)").matches ? "" : ".zip,.twee,.tw,.apk,.html,.htm"); if (f) await bring(f); }), zip: () => exporting("zip"), twee: () => exporting("twee"), page: () => exportPage(), app: () => handOver("app") })[t](); };
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu,#bStory")) $("menu").hidden = true; });
 const safeSay = () => (cloud?.of("") !== "out" && cloud ? $t("Your stories are kept in your account too, locked: nobody else can read them.") : cloud ? $t("Your stories are only in this browser, and clearing its data deletes them. Log in, and they are kept in your account too.") : $t("Your stories are only in this browser. Clearing its data deletes them."));
 async function stories() {
@@ -862,12 +868,22 @@ const sure = (title, more, yes, word = $t("Delete")) => { doomed = []; $("sureYe
 const GENRE = typeof library === "undefined" ? null : library.GENRES;
 const passageOf = (t) => D.rest.find((q) => q.title === t), putRest = (t, text) => { const q = passageOf(t); if (!text.trim()) D.rest = D.rest.filter((x) => x !== q); else if (q) q.text = text; else D.rest.push({ title: t, tags: [], meta: {}, text }); };
 const counts = () => { if ($("tally") && counted) $("tally").textContent = $t("{passages}, {words}. {check}", counted); };
+// what a story's settings say (docs/campfire/chat-format.md, "Settings"), but for those of its theme
+const REMIND = "1h, 24h", SWITCHES = [["skip delays", $n("No wait over 5 seconds")], ["show countdown", $n("Show how long a wait has left")], ["show time away", $n("Show how long the reader was away")]];
+const reminds = (v) => { const l = v.split(",").map((x) => (/^(?:\d+(?:\.\d+)?[smhd])+$/.test(x.trim()) ? [...x.matchAll(/([\d.]+)([smhd])/g)].reduce((n, m) => n + m[1] * { s: 1, m: 60, h: 3600, d: 86400 }[m[2]], 0) : 0)); return /^(?:on|off)$/i.test(v) || new Set(l).size <= 10 && l.every((n) => n >= 60 && n <= 30 * 86400); }; // (as the player reads them)
 function aboutPanel() {
-  const about = rec.about || {}, s = side($t("The story"), `<div class="stack"><label>${$t("Title")}<input id="aTitle" maxlength="80" value="${esc(D.title)}"></label><label>${$t("Written by")}<input id="aBy" maxlength="40" value="${esc(passageOf("StoryAuthor")?.text || "")}"></label><label>${$t("Language")}<select id="aLang">${[...new Set([D.lang, ...WRITTEN])].map((l) => `<option value="${l}"${l === D.lang ? " selected" : ""}>${esc(tongueName(l))}</option>`).join("")}</select></label>${GENRE ? `<label>${$t("Genre")}<select id="aGenre"><option value="">${$t("Not chosen yet")}</option>${GENRE.map((k) => `<option value="${esc(k)}"${k === about.genre ? " selected" : ""}>${esc(k === "adult" ? $t("Adult (unlisted)") : $t(library.name(k)))}</option>`).join("")}</select></label>` : ""}<label>${$t("What the story is about")}<textarea id="aAbout" rows="3" maxlength="500">${esc(about.about || "")}</textarea></label><p class="note" id="tally" style="margin:0;border-top:1px solid var(--line);padding-top:12px"></p></div>`), done = () => { titled(); draw(); replay(); };
+  const music = setting("music"), tunes = [...new Set([...media.keys()].filter((n) => /.\.mp3$/i.test(n)).concat(music || []))], busy = low(setting("busy")).replace(/\s+/g, " "), pick = (v, now, words) => `<option value="${esc(v)}"${now ? " selected" : ""}>${esc(words)}</option>`;
+  const about = rec.about || {}, s = side($t("Info"), `<div class="stack"><label>${$t("Title")}<input id="aTitle" maxlength="80" value="${esc(D.title)}"></label><label>${$t("Written by")}<input id="aBy" maxlength="40" value="${esc(passageOf("StoryAuthor")?.text || "")}"></label><label>${$t("Language")}<select id="aLang">${[...new Set([D.lang, ...WRITTEN])].map((l) => `<option value="${l}"${l === D.lang ? " selected" : ""}>${esc(tongueName(l))}</option>`).join("")}</select></label>${GENRE ? `<label>${$t("Genre")}<select id="aGenre"><option value="">${$t("Not chosen yet")}</option>${GENRE.map((k) => `<option value="${esc(k)}"${k === about.genre ? " selected" : ""}>${esc(k === "adult" ? $t("Adult (unlisted)") : $t(library.name(k)))}</option>`).join("")}</select></label>` : ""}<label>${$t("What the story is about")}<textarea id="aAbout" rows="3" maxlength="500">${esc(about.about || "")}</textarea></label>
+<label>${$t("Reminders of an open question")}<input id="aRemind" maxlength="120" value="${esc(setting("reminders") || REMIND)}"><small>${$t("How long after it each one comes: up to 10 times, with commas. Write “off” for none.")}</small></label>
+<label>${$t("Music under the whole story")}<select id="aMusic">${pick("", !music, $t("None"))}${tunes.map((n) => pick(n, n === music, n)).join("")}</select></label>
+<label>${$t("“Alice is busy” at a wait")}<select id="aBusy">${pick("", !["every delay", "own only"].includes(busy), $t("From 30 seconds"))}${pick("every delay", busy === "every delay", $t("At every wait"))}${pick("own only", busy === "own only", $t("Never"))}</select></label>
+${SWITCHES.map(([k, words]) => `<label class="flip">${$t(words)}<input type="checkbox" role="switch" data-k="${k}"${low(setting(k)) === "on" ? " checked" : ""}></label>`).join("")}<p class="note" id="tally" style="margin:0;border-top:1px solid var(--line);padding-top:12px"></p></div>`), done = () => { titled(); draw(); replay(); };
   $("aTitle").onchange = (e) => { const v = e.target.value.trim(); if (!v) { e.target.value = D.title; return; } D.title = v; done(); }; $("aBy").onchange = (e) => { putRest("StoryAuthor", e.target.value.trim()); done(); }; $("aLang").onchange = (e) => { if (rec.tr?.[e.target.value]) { toast($t("The story has a translation into that language. Remove it first.")); e.target.value = D.lang; return; } D.lang = e.target.value; rec.file = rec.file.replace(/(?:_[a-z]{2,3})?(\.\w+)$/i, `_${D.lang}$1`); touched(); replay(); };
-  const tell = () => { rec.about = { ...rec.about, about: $("aAbout").value.trim(), genre: $("aGenre")?.value || "" }; touched(); }; $("aAbout").onchange = tell; if ($("aGenre")) $("aGenre").onchange = tell; counts(); return s;
+  const tell = () => { rec.about = { ...rec.about, about: $("aAbout").value.trim(), genre: $("aGenre")?.value || "" }; touched(); }; $("aAbout").onchange = tell; if ($("aGenre")) $("aGenre").onchange = tell;
+  const put = (k, v) => { setTo(k, v); done(); }; $("aMusic").onchange = (e) => put("music", e.target.value); $("aBusy").onchange = (e) => put("busy", e.target.value); s.querySelectorAll("[data-k]").forEach((b) => { b.onchange = () => put(b.dataset.k, b.checked ? "on" : ""); });
+  $("aRemind").onchange = (e) => { const v = e.target.value.trim(); if (v && !reminds(v)) { toast($t("Reminders are times like 1h, 24h, each of a minute or more.")); e.target.value = setting("reminders") || REMIND; return; } put("reminders", v === REMIND ? "" : v); if (!v) e.target.value = REMIND; };
+  counts(); return s;
 }
-$("title").onclick = $("bAbout").onclick = aboutPanel;
 const shortcuts = () => {
   const c = (k) => (MAC ? (k === "M" ? "⌃" : "⌘") + k : $t("Ctrl") + "+" + k), l = [
     [$t("Menu"), [c("L"), $t("My stories")], [c("C"), $t("Characters")], [c("V"), $t("Variables")], [c("M"), $t("Pictures, sounds and videos")], [c("F"), $t("Search")], [c("P"), $t("Live preview")], [c("E"), /* page */ $t("Export web page")]],
@@ -889,7 +905,7 @@ function search() {
   // up and down go through what was found, the space bar shows one on the map as a click does, and Enter opens it too
   const into = (b) => { const n = +b.dataset.go; b.click(); openIt(n); win(n).text.focus({ preventScroll: true }); };
   $("hits").onkeydown = (e) => { const b = e.target.closest("[data-go]"), to = b && { ArrowDown: b.nextElementSibling, ArrowUp: b.previousElementSibling || $("look") }; if (!b || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key in to) { e.preventDefault(); to[e.key]?.focus(); } if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) into(b); } };
-  $("hits").onclick = (e) => { const b = e.target.closest("[data-go]"); if (!b) return; const p = by(+b.dataset.go), M = $("map").getBoundingClientRect(), q = box(p), small = M.width < 700; if (small) $("side").hidden = true; view.x = (small ? M.width : M.width - 410) / 2 - q.cx * view.z; view.y = M.height / 2 - q.cy * view.z; sel = new Set([p.id]); draw(); };
+  $("hits").onclick = (e) => { const b = e.target.closest("[data-go]"); if (!b) return; const p = by(+b.dataset.go), M = $("map").getBoundingClientRect(), q = box(p), small = broad() < 700; if (small) $("side").hidden = true; view.x = room() / 2 - q.cx * view.z; view.y = M.height / 2 - q.cy * view.z; sel = new Set([p.id]); draw(); };
   go(); $("look").select();
 }
 $("bFind").onclick = search;
@@ -909,11 +925,11 @@ function meets() {
 function hop(step) {
   tab(false);
   const M = $("map").getBoundingClientRect(), { over, stops } = meets(), nearest = (l, x, y) => l.map((p) => [p, Math.hypot(box(p).cx - x, box(p).cy - y)]).sort((a, b) => a[1] - b[1])[0][0];
-  const here = by(sel.size === 1 ? [...sel][0] : open) || nearest(P, (M.width / 2 - view.x) / view.z, (M.height / 2 - view.y) / view.z), had = over(here.id).find((n) => stops.includes(n)), at = stops.indexOf(had);
+  const here = by(sel.size === 1 ? [...sel][0] : open) || nearest(P, (broad() / 2 - view.x) / view.z, (M.height / 2 - view.y) / view.z), had = over(here.id).find((n) => stops.includes(n)), at = stops.indexOf(had);
   const to = !had ? nearest(stops.map(by), box(here).cx, box(here).cy) : by(stops[step > 0 ? at + 1 : had === here.id ? at - 1 : at]);
   if (!to) { toast(step > 0 ? $t("The story goes no further.") : $t("This is where the story starts.")); return; }
-  const small = M.width < 700, shut = small && wins.length && !aiming; if (small) $("side").hidden = true; // (on a phone a window hides the map, so the passage opens in it)
-  view.x = (small ? M.width / 2 : gap()) - box(to).cx * view.z; view.y = M.height / 2 - box(to).cy * view.z; if (shut) { openIt(to.id); return; } sel = new Set([to.id]); draw();
+  const small = broad() < 700, shut = small && wins.length && !aiming; if (small) $("side").hidden = true; // (on a phone a window hides the map, so the passage opens in it)
+  view.x = (small ? broad() / 2 : gap()) - box(to).cx * view.z; view.y = M.height / 2 - box(to).cy * view.z; if (shut) { openIt(to.id); return; } sel = new Set([to.id]); draw();
 }
 $("bPrev").onclick = () => hop(-1); $("bNext").onclick = () => hop(1);
 /* the theme: settings of the story's own (docs/campfire/looks.md, "A skin"), and its style sheet */
@@ -946,7 +962,7 @@ const styleIn = async () => (fileOf("skin.css") ? await media.get(fileOf("skin.c
 async function themePanel(more) {
   const w = await player, at = low(setting("skin")) || "default", base = w.looks[at] || w.looks.default, css = await styleIn(), pick = (k, l, none) => `<select data-k="${k}"><option value="">${none}</option>${l.map(([v, n]) => `<option value="${esc(v)}"${low(v) === low(setting(k)) ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>`, files = (k) => [...media.keys()].filter((n) => kindIs(n) === k).map((n) => [n, n]);
   const hex = (v) => { v = v.replace("#", ""); return "#" + (v.length === 3 ? v.replace(/./g, "$&$&") : v); }, colour = (m, k) => hex(setting(`${m} ${k}`) || base[m][camel(k)] || "#000000"), rows = (l) => l.map(([k, n]) => `<span>${$t(n)}</span>${["light", "dark"].map((m) => `<input type="color" data-p="${m} ${k}" value="${colour(m, k)}" aria-label="${esc(m === "light" ? $t("{part}, day", { part: $t(n) }) : $t("{part}, night", { part: $t(n) }))}">`).join("")}`).join(""), main = ["mine", "bubble", "background", "accent"], rough = Object.entries(ROUGH).map(([k, n]) => [k, $t(n)]), sum = 'style="font-weight:600;cursor:pointer;padding:8px 0"';
-  const s = side($t("Theme"), `<div class="stack"><label>${$t("Start from")}<select id="tName">${Object.entries(w.looks).map(([k, v]) => `<option value="${k}"${k === at ? " selected" : ""}>${esc(k === "default" ? $t("Default") : (v.zh && document.documentElement.lang.startsWith("zh")) ? v.zh : v.name)}</option>`).join("")}</select></label><div class="cols"><b>${$t("Colours")}</b><small>${$t("Day")}</small><small>${$t("Night")}</small>${rows(PAINT.filter((p) => main.includes(p[0])))}</div><details${more ? " open" : ""}><summary ${sum}>${$t("All colours")}</summary><div class="cols">${rows(PAINT.filter((p) => !main.includes(p[0])))}</div></details><label>${$t("Messages' corners")}${pick("bubbles", rough, $t("The theme's own"))}</label><label>${$t("Faces")}${pick("pictures", rough, $t("The theme's own"))}</label><label>${$t("Font")}${pick("text font", files("font"), $t("The theme's own"))}</label><label>${$t("Font of titles")}${pick("title font", files("font"), $t("The theme's own"))}</label><label>${$t("Message sound")}${pick("message sound", files("sound"), $t("Silent"))}</label><small>${$t("Fonts (WOFF2, TTF) and sounds (MP3) you add under Pictures and sounds can be picked here.")}</small><label>${$t("Day or night")}${pick("mode", [["light", $t("Always day")], ["dark", $t("Always night")], ["time", $t("By the story's clock")]], $t("As the reader has it"))}</label><label class="c"><input type="checkbox" id="tLock"${low(setting("lock skin")) === "on" ? " checked" : ""}> ${$t("Readers can't change the theme")}</label><details id="tMore"${css.trim() ? " open" : ""}><summary ${sum}>${$t("Advanced: CSS")}</summary><textarea class="css" id="css" spellcheck="false" aria-label="CSS">${esc(css.trim() ? css : SHEET)}</textarea></details><div class="wrap"><button class="edge" id="tOut">${$t("Export theme …")}</button><button class="edge" id="tIn">${$t("Import theme …")}</button><button id="tReset">${$t("Reset")}</button></div></div>`);
+  const s = side($t("Theme"), `<div class="stack"><label>${$t("Start from")}<select id="tName">${Object.entries(w.looks).map(([k, v]) => `<option value="${k}"${k === at ? " selected" : ""}>${esc(k === "default" ? $t("Default") : (v.zh && document.documentElement.lang.startsWith("zh")) ? v.zh : v.name)}</option>`).join("")}</select></label><div class="cols"><b>${$t("Colours")}</b><small>${$t("Day")}</small><small>${$t("Night")}</small>${rows(PAINT.filter((p) => main.includes(p[0])))}</div><details${more ? " open" : ""}><summary ${sum}>${$t("All colours")}</summary><div class="cols">${rows(PAINT.filter((p) => !main.includes(p[0])))}</div></details><label>${$t("Messages' corners")}${pick("bubbles", rough, $t("The theme's own"))}</label><label>${$t("Faces")}${pick("pictures", rough, $t("The theme's own"))}</label><label>${$t("Font")}${pick("text font", files("font"), $t("The theme's own"))}</label><label>${$t("Font of titles")}${pick("title font", files("font"), $t("The theme's own"))}</label><label>${$t("Message sound")}${pick("message sound", files("sound"), $t("Silent"))}</label><small>${$t("Fonts (WOFF2, TTF) and sounds (MP3) you add under Pictures and sounds can be picked here.")}</small><label>${$t("Day or night")}${pick("mode", [["light", $t("Always day")], ["dark", $t("Always night")], ["time", $t("By the story's clock")]], $t("As the reader has it"))}</label><label class="flip">${$t("Readers can't change the theme")}<input type="checkbox" role="switch" id="tLock"${low(setting("lock skin")) === "on" ? " checked" : ""}></label><details id="tMore"${css.trim() ? " open" : ""}><summary ${sum}>${$t("Advanced: CSS")}</summary><textarea class="css" id="css" spellcheck="false" aria-label="CSS">${esc(css.trim() ? css : SHEET)}</textarea></details><div class="wrap"><button class="edge" id="tOut">${$t("Export theme …")}</button><button class="edge" id="tIn">${$t("Import theme …")}</button><button id="tReset">${$t("Reset")}</button></div></div>`);
   const done = () => { draw(); replay(); }, anew = async () => { done(); const y = s.scrollTop, o = s.querySelector("details").open; await themePanel(o); s.scrollTop = y; };
   $("tName").onchange = (e) => { setTo("skin", e.target.value === "default" ? "" : e.target.value); anew(); }; $("tLock").onchange = (e) => { setTo("lock skin", e.target.checked ? "on" : ""); done(); }; s.querySelectorAll("[data-k]").forEach((box) => { box.onchange = () => { setTo(box.dataset.k, box.value); done(); }; });
   s.querySelectorAll("[data-p]").forEach((box) => { box.oninput = () => { const [m, ...k] = box.dataset.p.split(" "); setTo(box.dataset.p, box.value === hex(base[m][camel(k.join(" "))] || "") ? "" : box.value.slice(1)); done(); if (run.night !== (m === "dark")) $("lamp").click(); }; });
@@ -957,7 +973,6 @@ async function themePanel(more) {
 }
 const fileOf2 = (n) => n && fileOf(n);
 async function clearTheme() { for (const k of THEMED()) setTo(k, ""); D.rest = D.rest.filter((q) => !q.tags.includes("stylesheet")); const n = fileOf("skin.css"); if (n) await dropMedia(n); }
-$("bTheme").onclick = () => tried(() => themePanel());
 // the slips in the whole story, before it goes out; each leads to its passage
 const worth = () => { const all = P.flatMap((p) => Object.entries(slips(p)).map(([n, why]) => [p, p.text.split("\n")[n].trim(), why])), left = Object.keys(rec.tr || {}).map((c) => [c, tally(rec.tr[c])]).filter(([, t]) => t.done < t.n || t.old).map(([c, t]) => `<button type="button" data-tongue="${c}"><b>${esc(tongueName(c))}</b><span>${[t.done < t.n ? $t("{n} line not translated yet. Readers see {language} there.|{n} lines not translated yet. Readers see {language} there.", { n: t.n - t.done, language: esc(tongueName(D.lang)) }) : "", t.old ? $t("{n} line changed in the story since.|{n} lines changed in the story since.", { n: t.old }) : ""].filter(Boolean).join(" ")}</span></button>`).join(""); return (left ? `<div class="worth"><b>${$t("Translations")}</b>${left}</div>` : "") + (all.length ? `<div class="worth"><b>${$t("Worth a look first")}</b>${all.slice(0, 8).map(([p, l, why]) => `<button type="button" data-slip="${p.id}"><b>${esc(p.title)}</b><code>${esc(l)}</code><span>${esc(why)}</span></button>`).join("")}${all.length > 8 ? `<small>${$t("… and {n} more", { n: all.length - 8 })}</small>` : ""}</div>` : ""); };
 $("side").addEventListener("click", (e) => { const b = e.target.closest("[data-slip]"); if (b) { $("side").hidden = true; openIt(+b.dataset.slip); } const l = e.target.closest("[data-tongue]"); if (l) langPanel(l.dataset.tongue); });
@@ -1071,8 +1086,8 @@ async function shrink(blob, most, square) {
   c.drawImage(b, square ? (b.width - m) / 2 : 0, square ? (b.height - m) / 2 : 0, square ? m : b.width, square ? m : b.height, 0, 0, k.width, k.height); return new Promise((done) => { k.toBlob(done, "image/jpeg", .85); });
 }
 const forget = (n) => { if (urls.has(n)) { URL.revokeObjectURL(urls.get(n)); urls.delete(n); } }, weight = () => [...media.values()].reduce((n, b) => n + b.size, 0), big = (n) => (n < 1e5 ? $t("{n} KB", { n: Math.max(1, round(n / 1e3)) }) : $t("{n} MB", { n: (n / 1e6).toLocaleString(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) }));
-async function keepFile(name, blob) { const old = fileOf(name); if (old) { media.delete(old); forget(old); } media.set(name, blob); run.last = ""; if (readOnly) return name; if (stored) { if (old && old !== name) await shelf.dropFile(rec.id, old); await shelf.putFile(rec.id, name, blob); } await touched(); return name; }
-async function dropMedia(n) { media.delete(n); forget(n); run.last = ""; if (stored && !readOnly) await shelf.dropFile(rec.id, n); await touched(); }
+async function keepFile(name, blob) { const old = fileOf(name); if (old) { media.delete(old); forget(old); } media.set(name, blob); if (low(name) === "skin.css") sheet = await blob.text(); run.last = ""; if (readOnly) return name; if (stored) { if (old && old !== name) await shelf.dropFile(rec.id, old); await shelf.putFile(rec.id, name, blob); } await touched(); return name; }
+async function dropMedia(n) { media.delete(n); if (low(n) === "skin.css") sheet = ""; forget(n); run.last = ""; if (stored && !readOnly) await shelf.dropFile(rec.id, n); await touched(); }
 const MOST = { sound: 2e7, video: 2e7, font: 2097152, style: 262144 };
 // takes files in: the names they have in the story, those that can't be told
 async function addFiles(list) {
@@ -1085,12 +1100,12 @@ async function addFiles(list) {
   } catch (e) { toast(e.message); }
   if (out.length) { draw(); show(true); } return out;
 }
-const kindIs = (n) => Object.keys(KIND).find((k) => KIND[k].test(n)), usedIn = (n) => P.filter((p) => low(live(p.text)).includes(low(n)));
+const kindIs = (n) => Object.keys(KIND).find((k) => KIND[k].test(n)), idle = () => shelf.idle([whole(), JSON.stringify(rec.tr || ""), ...Object.values(rec.others || {})].join("\n"), [...media.keys()], sheet), spare = () => [...idle()].reduce((n, k) => n + media.get(k).size, 0), usedIn = (n) => P.filter((p) => low(live(p.text)).includes(low(n)));
 const LINES = { picture: [[$n("Add as picture"), "picture", "@: [picture FILE]"]], video: [[$n("Add as video"), "film", "@: [video FILE]"]], sound: [[$n("Add as voice memo"), "mic", "@: [voice FILE]"], [$n("Add as sound effect"), "sound", "[sound FILE]"], [$n("Add as music"), "music", "[music FILE]"]] };
 // writes a file's line into the passage in use, after the line the cursor is in
 function writeLine(line, at = win(open) || wins.at(-1)) { if (at) { at.put(line); return; } if (sel.size === 1) { openIt([...sel][0]); win(open).put(line); return; } toast($t("Open the passage it goes into first.")); }
 function filesPanel() {
-  const names = [...media.keys()].sort((a, b) => a.localeCompare(b)), s = side($t("Pictures and sounds"), `<div class="stack"><button class="edge" id="fAdd" style="min-height:44px">${$t("Add files …")}</button><p class="note" style="margin:0">${$t("Or drop them anywhere on this page. On an open passage, the line for it is written too. Large photos are made smaller.")}</p>${names.map((n, i) => { const k = kindIs(n), u = usedIn(n).length, used = k === "font" || k === "style" || u; return `<div class="file" data-f="${i}">${k === "picture" ? `<img class="thumb" src="${url(n)}" alt="">` : `<span class="thumb">${svg({ sound: "sound", video: "film", font: "type", style: "palette" }[k] || "note")}</span>`}<b>${esc(n)}</b>${(LINES[k] || []).map((l, j) => ib(l[1], $t(l[0]), `data-l="${j}"`)).join("")}${ib("trash", $t("Delete"), "data-gone")}<small>${used ? big(media.get(n).size) : $t("{size}. Not used", { size: big(media.get(n).size) })}</small></div>`; }).join("")}<p class="note" style="margin:0">${names.length ? $t("{used} of {most}.", { used: big(weight()), most: big(FULL) }) : ""}</p></div>`);
+  const names = [...media.keys()].sort((a, b) => a.localeCompare(b)), no = idle(), s = side($t("Pictures and sounds"), `<div class="stack"><button class="edge" id="fAdd" style="min-height:44px">${$t("Add files …")}</button><p class="note" style="margin:0">${$t("Or drop them anywhere on this page. On an open passage, the line for it is written too. Large photos are made smaller.")}</p>${names.map((n, i) => { const k = kindIs(n); return `<div class="file" data-f="${i}">${k === "picture" ? `<img class="thumb" src="${url(n)}" alt="">` : `<span class="thumb">${svg({ sound: "sound", video: "film", font: "type", style: "palette" }[k] || "note")}</span>`}<b>${esc(n)}</b>${(LINES[k] || []).map((l, j) => ib(l[1], $t(l[0]), `data-l="${j}"`)).join("")}${ib("trash", $t("Delete"), "data-gone")}<small>${!no.has(n) ? big(media.get(n).size) : $t("{size}. Not used", { size: big(media.get(n).size) })}</small></div>`; }).join("")}<p class="note" style="margin:0">${names.length ? $t("{used} of {most}.", { used: big(weight()), most: big(FULL) }) : ""}</p></div>`);
   $("fAdd").onclick = async () => { await addFiles(await choosing("image/*,audio/mpeg,video/mp4,.mp3,.mp4,.woff2,.woff,.ttf,.otf,.css", true)); filesPanel(); };
   s.querySelectorAll("[data-f]").forEach((d) => { const n = names[d.dataset.f], k = kindIs(n); d.querySelectorAll("[data-l]").forEach((b) => { b.onclick = () => writeLine(LINES[k][b.dataset.l][2].replace("FILE", () => n)); }); d.querySelector("[data-gone]").onclick = () => { const u = usedIn(n); sure($t("Delete {file}?", { file: n }), u.length ? $t("{n} passage has a line for it, which then shows no file. This can't be undone.|{n} passages have a line for it, which then shows no file. This can't be undone.", { n: u.length }) : $t("This can't be undone."), () => tried(async () => { await dropMedia(n); draw(); show(true); filesPanel(); })); }; });
 }
@@ -1125,7 +1140,7 @@ if (window.visualViewport) for (const v of ["resize", "scroll"]) visualViewport.
     place: async (r, m, still) => { await loading; await flush(); const s = rec?.changed + rec?.sum; if (rec?.id !== r.id || !await still() || rec?.id !== r.id || rec.changed + rec.sum !== s || whole() !== rec.text) return false; readOnly = true; try { await shelf.keep(r, m); } catch (e) { readOnly = false; throw e; } await load(await shelf.get(r.id), m); toast($t("The version from your other device is open.")); return true; },
     removed: async (id, still) => { await loading; if (rec?.id !== id) return true; if (still) { await flush(); const s = rec?.changed + rec?.sum; if (rec?.id !== id || !await still() || rec?.id !== id || rec.changed + rec.sum !== s || whole() !== rec.text) return false; } await dropHere(id); return true; } });
   cloud?.on(() => { tell(); warned(); if ($("mine")?.isConnected && !$("side").hidden) shelved(); if (rec && cloud.asked(rec.id) && askedOf !== rec.id + cloud.asked(rec.id).row.rev) which(rec.id); });
-  let wide = 0; new ResizeObserver(() => { const w = map.clientWidth, same = w === wide && matchMedia("(pointer:coarse)").matches; wide = w; layout(); if (!wins.length && !same) fit(); else if (P.length) place(); }).observe(map);
+  let wide = 0; new ResizeObserver(() => { const w = map.clientWidth, same = w === wide && matchMedia("(pointer:coarse)").matches; wide = w; sync(); layout(); if (!wins.length && !same) fit(); else if (P.length) place(); }).observe(map);
   // the bar at the top lets the map be moved through its gap, unless there's none: then it scrolls
   const head = document.querySelector("header"), overflow = new ResizeObserver(() => head.classList.toggle("full", head.scrollWidth > head.clientWidth)); for (const e of [head, ...head.children]) overflow.observe(e);
 })();

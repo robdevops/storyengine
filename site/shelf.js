@@ -24,7 +24,23 @@ const shelf = (() => {
     let rec, keys, blobs; await run(["stories", "files"], "readonly", (t) => { const s = t.objectStore("files"); rec = t.objectStore("stories").get(id); keys = s.getAllKeys(under(id)); blobs = s.getAll(under(id)); });
     return [rec.result, new Map(keys.result.map((k, i) => [k[1], blobs.result[i]]))];
   }
-  // the story as a folder's files, [{name, blob}]: what is exported, published and made an app of
+  /* the files of names that nothing in the story uses, as a set: text is all it has written, sheet its skin.css. A name that is put
+     together while it plays, like face_$mood.png, uses every file it could be; gate_de.png is used where gate.png is, and
+     icon.png is the picture the publish and app pages take */
+  function idle(text, names, sheet) {
+    const own = /"format"\s*:\s*"campfire"/i.test(text) ? text.replace(/^[ \t]*\/\/.*$/gm, "") : text, plain = new DOMParser().parseFromString(own.replace(/</g, "&lt;"), "text/html").documentElement.textContent;
+    const all = [own, plain, sheet].join("\n").toLowerCase(), end = "[^\\[\\]:|\"'\\n]*?\\.(?:png|jpe?g|gif|webp|mp3|mp4|ogg|m4a|wav|woff2?|ttf|otf)(?!\\w)", made = [], safe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    for (const l of all.split("\n")) {
+      if (/\$|<</.test(l)) for (const m of l.replace(/<<.*?>>|\$\w+/g, "\0").matchAll(new RegExp(`([^\\[\\]:|"'\\n\\0]*)\\0(?:[^\\[\\]:|"'\\n]*\\0)?(${end})`, "g"))) made.push([m[1].split(/\s/).pop(), m[2].split("\0").pop()]);
+      for (const m of l.matchAll(new RegExp(`\\+\\s*["'\`](${end})`, "g"))) made.push(["", m[1]]);
+    }
+    const like = made.map(([a, b]) => new RegExp(`^${safe(a.split("/").pop())}.*${safe(b)}$`)), has = (n) => all.includes(n) || all.includes(encodeURI(n).toLowerCase()) || like.some((r) => r.test(n));
+    return new Set(names.filter((n) => { const l = n.toLowerCase(); return l !== "skin.css" && l !== "icon.png" && !has(l) && !has(l.replace(/_(?:[a-z]{2,3}|es-419)(\.\w+)$/, "$1")); }));
+  }
+  const sheetOf = async (m) => { const n = [...m.keys()].find((k) => k.toLowerCase() === "skin.css"); return n ? m.get(n).text() : ""; };
+  // the story as a folder's files that go out to readers, without those it doesn't use
+  async function lean(rec, media) { const m = media || await files(rec.id), no = idle([rec.text, ...Object.values(rec.others || {})].join("\n"), [...m.keys()], await sheetOf(m)); return folder(rec, new Map([...m].filter(([n]) => !no.has(n)))); }
+  // the story as a folder's files, [{name, blob}]: the whole project
   const folder = async (rec, media) => [{ name: rec.file, blob: new Blob([rec.text], { type: "text/plain" }) }, ...Object.entries(rec.others || {}).map(([name, text]) => ({ name, blob: new Blob([text]) })), ...[...(media || await files(rec.id))].map(([n, blob]) => ({ name: "media/" + n, blob }))];
 
   /* a zip, read: [{name, blob()}] */
@@ -65,5 +81,5 @@ const shelf = (() => {
   }
   // whether the library (s) has another version than the one that r came from or was published as
   const behind = (r, s) => (s.sha && r.webSha ? s.sha !== r.webSha : s.changed > (r.out || 0) + 60000); // (kept before versions were: by the time)
-  return { get, list, put, putFile, dropFile, drop, files, whole, folder, unzip, inside, record, take, keep, fetched, behind };
+  return { get, list, put, putFile, dropFile, drop, files, whole, folder, lean, idle, sheetOf, unzip, inside, record, take, keep, fetched, behind };
 })();
