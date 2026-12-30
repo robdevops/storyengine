@@ -470,7 +470,7 @@ test("a key locked by passkeys, and nothing changes without one", async (t) => {
   await lock(alice, second, { by: id }); assert.deepEqual(await mine(second), [2, true]); assert.equal((await library.publish(AT, alice, { ...story({ words: "Two." }), id: at })).id, at);
   // the last one stays, also when two go at the same moment
   const drop = (id, by) => call(alice, { do: "drop", id: mark(id), by }); const both = await Promise.allSettled([drop(id, second), drop(second, id)]); assert.equal(both.filter((r) => r.status === "fulfilled").length, 1);
-  const left = both[0].status === "fulfilled" ? second : id, gone = left === id ? second : id; assert.deepEqual(await mine(left), [1, false]); await assert.rejects(drop(left, left), says(/only passkey/)); await assert.rejects(mine(gone), says(/logged out/)); assert.equal((await ask(gone))[0], 404); await assert.rejects(lock(alice, gone), says(/logged out/));
+  const left = both[0].status === "fulfilled" ? second : id, gone = left === id ? second : id; assert.deepEqual(await mine(left), [1, false]); await assert.rejects(drop(left, left), says(/logged in with this/)); await assert.rejects(mine(gone), says(/logged out/)); assert.equal((await ask(gone))[0], 404); await assert.rejects(lock(alice, gone), says(/logged out/));
   // no more than ten
   for (let n = 1; n < 10; n++) await lock(alice, String(n).repeat(64), { by: left }); await assert.rejects(lock(alice, gone, { by: left }), says(/passkeys already/));
   // the keys of her apps have a place of their own, which only her key opens, and count as no passkey

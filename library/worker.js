@@ -644,7 +644,7 @@ async function vouched(env, key, m) {
 }
 const marked = async (env, key, m) => (await each((await env.DB.prepare("SELECT id FROM boxes WHERE key = ? AND app = 0").bind(key).all()).results, async (p) => ({ ...p, mark: await mark(p.id) }))).find((p) => p.mark === m);
 async function drop(env, m, key) {
-  const it = await marked(env, key, m.id);
+  const it = await marked(env, key, m.id); if (it && it.id === m.by) refuse(409, "You are logged in with this passkey. Remove it on another device.");
   const gone = it && await env.DB.batch([
     env.DB.prepare("DELETE FROM boxes WHERE id = ?1 AND key = ?2 AND app = 0 AND EXISTS (SELECT 1 FROM boxes o WHERE o.key = ?2 AND o.app = 0 AND o.id <> ?1)").bind(it.id, key),
     env.DB.prepare("DELETE FROM uploads WHERE id IN (SELECT id FROM stories WHERE key = ?2) AND NOT EXISTS (SELECT 1 FROM boxes WHERE id = ?1)").bind(it.id, key)]); // (one that it signed could still come)

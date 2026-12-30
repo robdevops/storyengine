@@ -29,9 +29,9 @@
 <noscript><p class="said bad">This page needs JavaScript.</p></noscript>
 <div class="done" id="device" style="margin:0 0 36px" hidden>
 <div><h2 style="font-size:26px">Add this device</h2>
-<p class="soft">Your key comes here from your other device. <span id="deviceHow">A passkey made on this one then opens it, with your fingerprint, face or screen lock.</span></p>
-<p>Go on only if you made this link yourself, just now. Anyone else's link would bring you their key, and they could change or delete what you publish with it.</p></div>
-<div class="btns"><button type="button" id="deviceGo">Get my key</button></div>
+<p class="soft" id="deviceHow">Confirm with your fingerprint, face or screen lock.</p>
+<p>Go on only if you made this link yourself.</p></div>
+<div class="btns"><button type="button" id="deviceGo">Add this device</button></div>
 <div class="said" id="deviceSaid" role="status"></div></div>
 <p id="outside" hidden><button type="button" id="enter">Sign up or log in</button></p>
 <div class="said" id="said" role="status"></div>
@@ -114,10 +114,10 @@ async function listKeys() {
   for (const k of all) {
     const row = document.createElement("div"), text = document.createElement("span"), off = document.createElement("button"), fill = { name: k.name || $t("A passkey"), date: new Intl.DateTimeFormat(LANG === "en" ? "en-GB" : LANG, { dateStyle: "medium" }).format(k.made) };
     row.className = "mine"; text.textContent = k.here ? $t("{name}, added {date}. You are logged in with it.", fill) : $t("{name}, added {date}", fill);
-    off.type = "button"; off.className = "plain"; off.textContent = $t("Remove"); off.setAttribute("aria-label", $t("Remove {name}", { name: text.textContent })); off.hidden = all.length < 2; // (the last one stays: nothing else opens the key)
+    off.type = "button"; off.className = "plain"; off.textContent = $t("Remove"); off.setAttribute("aria-label", $t("Remove {name}", { name: text.textContent })); off.hidden = k.here; // (the one they are logged in with stays, so that one always does)
     off.addEventListener("click", async () => {
-      if (await choose(k.here ? $t("Remove this passkey? It won't open your account any more, and you are logged out here.") : $t("Remove this passkey? It won't open your account any more, and its device is logged out."), [{ label: $t("Keep it"), value: false }, { label: $t("Remove it"), value: true }]) !== true) return;
-      busy(true); say("deviceDone", ""); try { await account.again(); await passkey.drop(AT, account.me, k.id); if (k.here) await account.out(); else await devices(); } catch (e) { say("deviceDone", e.message, [], true); } busy(false);
+      if (await choose($t("Remove this passkey? It won't open your account any more, and its device is logged out."), [{ label: $t("Keep it"), value: false }, { label: $t("Remove it"), value: true }]) !== true) return;
+      busy(true); say("deviceDone", ""); try { await account.again(); await passkey.drop(AT, account.me, k.id); await devices(); } catch (e) { say("deviceDone", e.message, [], true); } busy(false);
     });
     if (k.synced) text.append(document.createElement("br"), $t("Synced to your other devices")); row.append(text, off); $("keyList").append(row);
   }
@@ -139,19 +139,19 @@ press("showKeys", "keySaid", async () => {
 const linked = () => (/^#device=([\w-]{43})$/.exec(location.hash) || [])[1];
 let brought = null; // what came by the link
 function arrive() {
-  if (!location.hash.startsWith("#device=")) return false; brought = null; $("device").hidden = false; $("deviceGo").parentElement.hidden = !passkey.can || !linked(); $("deviceGo").textContent = $t("Get my key"); // (a link can be cut short on its way)
+  if (!location.hash.startsWith("#device=")) return false; brought = null; $("device").hidden = false; $("deviceGo").parentElement.hidden = !passkey.can || !linked(); // (a link can be cut short on its way)
   say("deviceSaid", !passkey.can ? $t("This browser can't make passkeys. Open this page in a newer one.") : linked() ? "" : $t("This link was used already, or it is older than 10 minutes. Make a new one on your other device."), [], !passkey.can || !linked()); $("deviceHow").hidden = !passkey.can; $("device").scrollIntoView({ block: "center" }); return true;
 }
-// (first whose key it is, then the passkey: right after a press, as Safari asks, and pressed again if it fails)
+// (first the key, whose name the passkey gets, then the passkey. It takes a second press if the browser wants one of its own for that, or if it fails,
+// and when this browser is logged in to another account: that is said first)
 press("deviceGo", "deviceSaid", async () => {
   if (!brought) {
-    brought = await passkey.take(AT, linked()); history.replaceState(null, "", location.pathname); $("deviceGo").textContent = $t("Make a passkey here");
-    say("deviceSaid", $t("This is the account of {name}.", { name: brought.name }) + (account.me && account.me.name !== brought.name ? " " + $t("It takes the place of the one that is logged in here now.") : ""));
-  } else {
-    // (the pass that came with it lasts as long as the link did: no passkey is made for one that is over. it: the one made, kept if the log in fails)
-    const { name, pass } = brought, over = () => { brought = null; $("deviceGo").parentElement.hidden = true; throw new Error($t("This link was used already, or it is older than 10 minutes. Make a new one on your other device.")); };
-    if (!brought.it && Number(pass.split(".")[1]) < Date.now()) over(); brought.it ||= await passkey.make(AT, brought).catch((e) => { if (e.status === 409 && Number(pass.split(".")[1]) < Date.now()) over(); throw e; }); await account.enter(brought.it); brought = null; $("deviceGo").parentElement.hidden = true; say("deviceSaid", $t("This device opens the account of {name} from now on.", { name }));
+    brought = await passkey.take(AT, linked()); history.replaceState(null, "", location.pathname);
+    if (account.me && account.me.name !== brought.name) return say("deviceSaid", `${$t("This is the account of {name}.", { name: brought.name })} ${$t("It takes the place of the one that is logged in here now.")}`);
   }
+  // (the pass that came with it lasts as long as the link did: no passkey is made for one that is over. it: the one made, kept if the log in fails)
+  const { name, pass } = brought, over = () => { brought = null; $("deviceGo").parentElement.hidden = true; throw new Error($t("This link was used already, or it is older than 10 minutes. Make a new one on your other device.")); };
+  if (!brought.it && Number(pass.split(".")[1]) < Date.now()) over(); brought.it ||= await passkey.make(AT, brought).catch((e) => { if (e.status === 409 && Number(pass.split(".")[1]) < Date.now()) over(); throw e; }); await account.enter(brought.it); brought = null; $("deviceGo").parentElement.hidden = true; say("deviceSaid", $t("This device opens the account of {name} from now on.", { name }));
 });
 addEventListener("hashchange", arrive); const coming = arrive();
 account.on((me) => { const now = me ? me.by : ""; if (now !== was) { was = now; look(); if (!me && !coming && !asked) account.need(); asked = true; } }); // (logging out here asks nothing)

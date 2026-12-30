@@ -90,16 +90,20 @@ const account = (() => {
   // before each publish: whether it goes on. published: the next one asks again
   const go = async () => risked === me.by || !(await library.call(AT, "author", me, { do: "me" })).lone || second(), published = () => { risked = ""; };
 
-  // Brings the key to another device, by a link that works once. Gives true when that one is seen to be added
+  // Brings the key to another device, by a link that works once. The passkey is asked for as the window opens. Gives true when that device is seen to be added
   const device = () => dialog($t("Add another device"), (d, close) => {
-    const said = speaker(), start = press($t("Show the code"), doing(d, said, async () => {
-      const key = await again(), before = (await library.call(AT, "author", me, { do: "me" })).passkeys, link = `${HOME}settings/#device=${await passkey.lend(AT, key)}`, code = qr.draw(link, $t("QR code of the link")), a = el("a", "", link.replace(/^https?:\/\//, "")); a.href = link;
-      const copy = press($t("Copy the link"), async () => { try { await navigator.clipboard.writeText(link); copy.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(a); } });
-      const look = async (told) => { const { passkeys } = await library.call(AT, "author", me, { do: "me" }); if (passkeys > before) close(true); else if (told) said.textContent = $t("Your other device isn't added yet. Make its passkey there first, then press this again."); };
-      box.replaceChildren(...(code ? [code] : []), el("p", "", $t("Scan this with your other device, or open the link there. It works once, for 10 minutes.")), el("p", "", $t("Whoever opens it gets your key. Use it only for devices of your own.")),
-        el("p", "", $t("Adding a computer? Press {use} there: its browser shows a code to scan with this device, with Bluetooth on for both. Or copy the link and send it to yourself.", { use: `“${$t("Use my passkey")}”` })), el("p", "link", a), el("div", "both", copy, press($t("I've added it"), doing(d, said, () => look(true)), "main")));
-      for (const s of [15, 30, 45, 60, 90, 120, 180, 300, 420, 600]) setTimeout(() => { if (d.isConnected) look().catch(() => {}); }, s * 1000);
-    }), "main"), box = el("div", "stack", el("p", "", $t("Your passkey is asked for first. Then you get a code to scan with the other device, which makes a passkey of its own.")), start); d.append(box, said);
+    const code = typeof qr === "undefined" ? fetch_("qr.js").catch(() => {}) : null; // (the editor has no other use for it)
+    const said = speaker(), run = doing(d, said, async () => {
+      try {
+        const key = await again(), before = (await library.call(AT, "author", me, { do: "me" })).passkeys, link = `${HOME}settings/#device=${await passkey.lend(AT, key)}`, a = el("a", "", link.replace(/^https?:\/\//, "")), shown = el("p", "link", a); a.href = link; await code;
+        const copy = press($t("Copy the link"), async () => { try { await navigator.clipboard.writeText(link); copy.textContent = $t("Copied"); } catch (e) { shown.hidden = false; getSelection().selectAllChildren(a); } });
+        const look = async () => { if ((await library.call(AT, "author", me, { do: "me" })).passkeys > before) close(true); };
+        const drawn = typeof qr === "undefined" ? "" : qr.draw(link, $t("QR code of the link")) || ""; shown.hidden = !!drawn; // (the link itself says nothing to a person)
+        box.replaceChildren(drawn, el("p", "", $t("Scan this with your other device, or open the link there.")), el("p", "", $t("Only for devices of your own: it opens your account.")),
+          shown, el("div", "both", copy, press($t("Done"), doing(d, said, async () => { await look(); if (d.isConnected && d.open) said.textContent = $t("Your other device isn't added yet."); }), "main")));
+        for (const s of [8, 15, 25, 40, 60, 90, 120, 180, 300, 600]) setTimeout(() => { if (d.isConnected) look().catch(() => {}); }, s * 1000);
+      } catch (e) { start.hidden = false; throw e; }
+    }), start = press($t("Show the code"), run, "main"), box = el("div", "stack", el("p", "", $t("Confirm with your fingerprint, face or screen lock.")), start); start.hidden = true; d.append(box, said); run();
   });
 
   // logs out. When their stories are in this browser too (shelf.js), it asks first whether to take them out of it, and says which

@@ -436,9 +436,10 @@ func TestAddDevice(t *testing.T) {
   // going on with this one device
   $("risk").click(); await idle(() => $("risk").parentElement.hidden && !$("risk").disabled); out.push(["risk", alone, $("alone").hidden].join(" "));
   // the code for a second device
-  $("lend").click(); await idle(box); main().click(); await idle(() => box().querySelector("svg.qr path")); const link = box().querySelector(".link a").href, secret = link.split("=")[1]; main().click(); await idle(() => box().querySelector(".bad").textContent); out.push("link " + link.startsWith(HOME + "settings/#device="), box().querySelector(".bad").textContent); box().close(); await done();
-  // that device: first whose key it is, then a passkey of its own
-  await account.out(); location.hash = "#device=" + secret; await idle(() => !$("device").hidden); $("deviceGo").click(); await done(); out.push(["asks", account.me, boxes.size, $("deviceSaid").textContent].join(" ")); $("deviceGo").click(); await done(); await idle(() => !$("inside").hidden);
+  const get = navigator.credentials.get; navigator.credentials.get = async () => { throw new DOMException("", "NotAllowedError"); }; $("lend").click(); await idle(() => box()?.querySelector(".bad").textContent); out.push([main().textContent, main().hidden, box().querySelector(".bad").textContent].join(" ")); box().close(); await done(); navigator.credentials.get = get;
+  $("lend").click(); await idle(() => box()?.querySelector("svg.qr path")); const link = box().querySelector(".link a").href, secret = link.split("=")[1]; out.push("link " + link.startsWith(HOME + "settings/#device=")); main().click(); await idle(() => box().querySelector(".bad").textContent); out.push([box().querySelector(".bad").textContent, box().querySelector(".link").hidden].join(" ")); box().close(); await done();
+  // that device, where another account was logged in: first whose this one is, then a passkey of its own
+  name = "Bo"; location.hash = "#device=" + secret; await idle(() => !$("device").hidden); $("deviceGo").click(); await done(); name = "Alice"; out.push(["asks", account.me.by === mine.by, boxes.size, $("deviceSaid").textContent].join(" ")); $("deviceGo").click(); await done(); await idle(() => !$("inside").hidden);
   out.push(["two", boxes.size, account.me.spki.join() === mine.spki.join(), $("alone").hidden, $("deviceSaid").textContent].join(" "), "hash " + location.hash, "told " + sent.some((x) => x.includes(secret) || x.includes("BEGIN")), "again " + ((await account.again()).text === text));
   const rows = () => [...document.querySelectorAll("#keyList .mine span")].map((x) => x.textContent.replace(/^\w+/, "NAME")).join(" | "); out.push(rows());
   document.querySelector("#keyList button").click(); [...$("askButtons").children].at(-1).click(); await idle(() => document.querySelectorAll("#keyList .mine").length === 1); await done(); out.push(rows(), "last " + document.querySelector("#keyList button").hidden);
@@ -462,8 +463,8 @@ func TestAddDevice(t *testing.T) {
 		Out   []string
 	}
 	sitePage(t, out, "settings", script, &got)
-	want := []string{"nameless 1 ", "Type a name first.", "one 1 Alice true false Alice", "risk true false", "link true", "Your other device isn't added yet. Make its passkey there first, then press this again.",
-		"asks  1 This is the account of Alice.", "two 2 true true This device opens the account of Alice from now on.", "hash ", "told false", "again true",
+	want := []string{"nameless 1 ", "Type a name first.", "one 1 Alice true false Alice", "risk true false", "Show the code false The passkey wasn't used. Press the button once more.", "link true", "Your other device isn't added yet. true",
+		"asks true 1 This is the account of Bo. It takes the place of the one that is logged in here now.", "two 2 true true This device opens the account of Bo from now on.", "hash ", "told false", "again true",
 		"NAME, added 1 Jan 2026 | NAME, added 2 Jan 2026. You are logged in with it.", "NAME, added 2 Jan 2026. You are logged in with it.", "last true", "fits true",
 		"Your publishing key alice-campfires-key.txt | The key of the app Mill mill-key.txt | The key of the app Mill mill-key.txt", "same true", "over 0 false",
 		`Bob bob [{"label":"Mine","to":"https://bob.test/"}] [{"label":"","to":"https://pay.test/a"}] B`,
