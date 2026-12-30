@@ -9,7 +9,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.os.Build;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -59,9 +58,8 @@ public class NoteReceiver extends BroadcastReceiver {
         PendingIntent wake = PendingIntent.getBroadcast(c, 0, new Intent(c, NoteReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         alarms.cancel(wake);
         if (list.length() == 0) return;
-        long at = list.optJSONObject(0).optLong("at");
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake);
-        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake);
+        // (an exact alarm needs a permission that stores give only to clocks and calendars: this one can come late, but never early)
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, list.optJSONObject(0).optLong("at"), wake);
     }
 
     private static void show(Context c, JSONObject n) {

@@ -120,5 +120,6 @@ has neither our app's id nor our key. The `nightly` workflow puts it on the site
 `app.js` is the page's side of these, and `android/` the app's own files. The
 rest of the Android project is made anew by each build, in `build/`.
 
-For a store: `USE_EXACT_ALARM` in the manifest is allowed there only for
-clocks and calendars. Without it notifications can come some minutes late.
+Notifications come at the story's time or up to about an hour later, never before:
+the phone picks the moment, to save its battery. Exact ones would need a
+permission that stores allow only for clocks and calendars.
