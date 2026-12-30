@@ -1149,5 +1149,15 @@
  "The library is full, so this story can't be synced now.": "La biblioteca está llena, así que esta historia no se puede sincronizar ahora.",
  "Nothing waits for this upload.": "Esta carga ya no corresponde a nada.",
  "The upload was cut off.": "La carga se interrumpió.",
- "The upload was damaged on its way.": "La carga se dañó en el camino."
+ "The upload was damaged on its way.": "La carga se dañó en el camino.",
+ "An app's key file is a keystore, which Android Studio and other tools can open too. Its password and its alias are both <x1>campfires</x1>, so whoever has the file can use the key.": "El archivo de clave de una app es un almacén de claves que también abren Android Studio y otras herramientas. La contraseña y el alias son <x1>campfires</x1>, así que quien tenga el archivo puede usar la clave.",
+ "To give Google your own key, get it ready in <x1>your settings</x1>, under <x2>Save my keys</x2>.": "Para darle a Google tu propia clave, prepárala en <x1>tu configuración</x1>, en <x2>Guardar mis claves</x2>.",
+ "Choose the encryption key": "Elegir la clave de cifrado",
+ "Use this key at Google Play too": "Usar esta clave también en Google Play",
+ "Save the key for Google Play": "Guardar la clave para Google Play",
+ "In the Play Console, before the app's first release, choose to use your own signing key, from a Java keystore. Download the encryption key there: encryption_public_key.pem.": "En Play Console, antes del primer lanzamiento de la app, elige usar tu propia clave de firma, de un almacén de claves de Java. Descarga allí la clave de cifrado: encryption_public_key.pem.",
+ "Give that file to this page:": "Dale ese archivo a esta página:",
+ "Save what you get, and upload it in the Play Console. Only Google can open it.": "Guarda lo que recibas y súbelo en Play Console. Solo Google puede abrirlo.",
+ "Then the app from Google Play and the .apk you share can update each other. This page does what Google's own tool for it does.": "Así, la app de Google Play y el .apk que compartes pueden actualizarse entre sí. Esta página hace lo mismo que la herramienta de Google.",
+ "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Esta no es la clave de cifrado de Play Console. Su archivo se llama encryption_public_key.pem."
 }

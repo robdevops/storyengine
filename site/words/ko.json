@@ -1149,5 +1149,15 @@
  "The library is full, so this story can't be synced now.": "서재가 가득 차서 지금은 이 이야기를 동기화할 수 없어요.",
  "Nothing waits for this upload.": "서재에서 받을 준비가 되지 않은 업로드예요.",
  "The upload was cut off.": "업로드가 끊겼어요.",
- "The upload was damaged on its way.": "업로드 중에 파일이 손상됐어요."
+ "The upload was damaged on its way.": "업로드 중에 파일이 손상됐어요.",
+ "An app's key file is a keystore, which Android Studio and other tools can open too. Its password and its alias are both <x1>campfires</x1>, so whoever has the file can use the key.": "앱의 키 파일은 키 저장소라서 Android Studio 같은 다른 도구로도 열 수 있어요. 비밀번호와 별칭은 둘 다 <x1>campfires</x1>예요. 그러니 파일을 가진 사람은 누구나 키를 쓸 수 있어요.",
+ "To give Google your own key, get it ready in <x1>your settings</x1>, under <x2>Save my keys</x2>.": "내 키를 Google에 등록하려면 <x1>설정</x1>의 <x2>내 키 저장</x2>에서 준비하세요.",
+ "Choose the encryption key": "암호화 키 선택",
+ "Use this key at Google Play too": "이 키를 Google Play에서도 쓰기",
+ "Save the key for Google Play": "Google Play용 키 저장",
+ "In the Play Console, before the app's first release, choose to use your own signing key, from a Java keystore. Download the encryption key there: encryption_public_key.pem.": "Play Console에서 앱을 처음 출시하기 전에, Java 키 저장소에 있는 내 서명 키를 쓰도록 선택하세요. 거기서 암호화 키 encryption_public_key.pem을 다운로드하세요.",
+ "Give that file to this page:": "그 파일을 이 페이지에 넣으세요:",
+ "Save what you get, and upload it in the Play Console. Only Google can open it.": "만들어진 파일을 저장해서 Play Console에 업로드하세요. Google만 열 수 있어요.",
+ "Then the app from Google Play and the .apk you share can update each other. This page does what Google's own tool for it does.": "그러면 Google Play의 앱과 직접 공유한 .apk가 서로 업데이트될 수 있어요. 이 페이지가 Google의 전용 도구와 똑같은 일을 해요.",
+ "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Play Console의 암호화 키가 아니에요. 파일 이름은 encryption_public_key.pem이에요."
 }

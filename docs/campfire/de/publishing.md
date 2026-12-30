@@ -156,5 +156,16 @@ einzige Kopie, bis du auf *In meinem Konto aufbewahren* klickst. Behalte auch da
 Symbol, und ändere weder den Titel noch den Dateinamen der Geschichte, sonst beginnen
 nach einem Update alle wieder von vorn.
 
+Die Schlüsseldatei ist ein Keystore (`.p12`), den auch Android Studio und andere
+Werkzeuge öffnen. Passwort und Alias sind beide `campfires`. Ältere Schlüsseldateien,
+die auf `.txt` enden, funktionieren weiterhin.
+
+Für Google Play macht die App-Seite auch eine `.aab`-Datei. Die App aus dem Store und
+deine `.apk` können sich gegenseitig aktualisieren, wenn Google mit dem eigenen
+Schlüssel der App signiert. Gib ihn Google, wenn du die App dort einrichtest: Öffne
+*Diesen Schlüssel auch bei Google Play verwenden*. Damit wird der Schlüssel so
+verschlossen, dass nur Google ihn öffnen kann. Liegt der Schlüssel in deinem Konto,
+findest du das in den Einstellungen unter *Meine Schlüssel speichern*.
+
 Wie du die App stattdessen aus dem Code baust, steht unter
 [Campfires für Android](../../../mobile/README.md).

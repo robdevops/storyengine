@@ -307,6 +307,66 @@ const apkbuild = (() => {
     name = line(name); const k = await newKey(name), text = writeKey(k, await idOf(name, (await signer(k)).spki), name);
     return `${$t("The key of {name} in the stories library of campfires.ink", { name })}\n\n${$t("Keep this file safe, and to yourself. The library takes a change only with one of your passkeys as well,\nso this file alone changes nothing there.")}\n` + text.slice(text.indexOf("\n\nApp: ") + 1);
   }
-  return { build, bundle, readKey, line, makeKey, signer: (text) => signer(readKey(text)), pack, remake };
+  // --- an app's key for other tools
+
+  const rsadsi = (...b) => der(6, [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, ...b]), nist = (...b) => der(6, [0x60, 0x86, 0x48, 0x01, 0x65, 3, 4, ...b]), octets = (b) => der(4, b);
+  const WORD = "campfires", ROUNDS = 10000, wide = (s) => cat([...s].map((c) => [0, c.charCodeAt(0)]));
+  // what proves a keystore's password right and the file whole (RFC 7292, appendix B)
+  async function proof(safe, salt, rounds) {
+    const fill = (b, n) => Uint8Array.from({ length: n }, (_, at) => b[at % b.length]); let sum = cat([new Uint8Array(64).fill(3), fill(salt, 64), fill(cat([wide(WORD), [0, 0]]), 64)]);
+    for (let n = 0; n < rounds; n++) sum = await sha(sum);
+    return new Uint8Array(await subtle.sign("HMAC", await subtle.importKey("raw", sum, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), safe));
+  }
+  const lockOf = async (salt, iterations) => subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, await subtle.importKey("raw", enc.encode(WORD), "PBKDF2", false, ["deriveKey"]), { name: "AES-CBC", length: 256 }, false, ["encrypt", "decrypt"]);
+  // The key file as authors get it: a keystore (PKCS #12) that Android Studio, keytool and apksigner open as well. WORD is its
+  // password, as those tools want one, and the key's name (alias). It keeps nothing secret: the page says so. What a key file
+  // says of the app (App, Id, Story, Title) goes with the key, as its unstructuredName (PKCS #9)
+  async function keystore(keyFile) {
+    const k = readKey(keyFile), random = () => crypto.getRandomValues(new Uint8Array(16)), rounds = der(2, [ROUNDS >> 8, ROUNDS & 255]), none = [5, 0];
+    const salt = random(), iv = random(), hidden = new Uint8Array(await subtle.encrypt({ name: "AES-CBC", iv }, await lockOf(salt, ROUNDS), k.secret));
+    const how = der(0x30, rsadsi(1, 5, 13), der(0x30, der(0x30, rsadsi(1, 5, 12), der(0x30, octets(salt), rounds, der(0x30, rsadsi(2, 9), none))), der(0x30, nist(1, 42), octets(iv))));
+    const attribute = (n, value) => der(0x30, rsadsi(1, 9, n), der(0x31, value)), own = [attribute(20, der(0x1e, wide(WORD))), attribute(21, octets((await sha(k.cert)).subarray(0, 20)))];
+    const about = attribute(2, der(12, enc.encode(keyFile.slice(0, keyFile.indexOf("-----BEGIN")))));
+    const bag = (n, value, ...more) => der(0x30, der(0x30, rsadsi(0x01, 12, 10, 0x01, n), der(0xa0, value), der(0x31, ...own, ...more))), data = (b) => der(0x30, rsadsi(1, 7, 1), der(0xa0, octets(b)));
+    const safe = der(0x30, data(bag(3, der(0x30, rsadsi(1, 9, 22, 1), der(0xa0, octets(k.cert))))), data(bag(2, der(0x30, how, octets(hidden)), about)));
+    const second = random(); return der(0x30, der(2, [3]), data(safe), der(0x30, der(0x30, der(0x30, nist(2, 1), none), octets(await proof(safe, second, ROUNDS))), octets(second), rounds));
+  }
+  // A key file as it was saved, a keystore or the text that it was before: its text
+  async function openKey(b) {
+    if (b[0] !== 0x30) return dec.decode(b);
+    const inside = (x) => { // what a DER value holds
+      const all = []; for (let at = 0; at < x.length;) {
+        let n = x[at + 1], from = at + 2; if (n > 127) { const m = n & 127; if (m > 3) throw 0; n = 0; for (let d = 0; d < m; d++) n = n * 256 + x[from++]; }
+        if (!(from + n <= x.length)) throw 0; all.push(x.subarray(from, at = from + n));
+      }
+      return all;
+    };
+    const at = (x, ...way) => way.reduce((y, n) => { const z = inside(y)[n]; if (!z) throw 0; return z; }, x), num = (x) => { const n = x.reduce((m, d) => m * 256 + d, 0); if (n > 1e5) throw 0; return n; };
+    try {
+      const pfx = at(b, 0), safe = at(pfx, 0x01, 1, 0), mac = at(pfx, 2), sum = at(mac, 0, 1);
+      if (hex(await proof(safe, at(mac, 1), num(at(mac, 2)))) !== hex(sum)) throw 0;
+      const bag = (n) => at(safe, 0, n, 1, 0, 0, 0), key = bag(1), cert = at(bag(0), 1, 0, 1, 0), [how, hidden] = inside(at(key, 1, 0)), way = at(how, 1);
+      const secret = new Uint8Array(await subtle.decrypt({ name: "AES-CBC", iv: at(way, 0x01, 1) }, await lockOf(at(way, 0, 1, 0), num(at(way, 0, 1, 0x01))), hidden));
+      const said = inside(at(key, 2)).find((x) => hex(at(x, 0)) === hex(at(rsadsi(1, 9, 2), 0))), text = dec.decode(at(said, 1, 0)) + pem("PRIVATE KEY", secret) + pem("CERTIFICATE", cert);
+      readKey(text); return text;
+    } catch (e) { throw new Error($t("This isn't a key file that this page made.")); }
+  }
+  // The key for Google Play, locked so that only Google can open it: what its own tool (PEPK, with --rsa-aes-encryption and
+  // --include-cert) makes. theirs: the public key that the Play Console gives for the app. The app's key is wrapped with a new
+  // AES key (RFC 5649), and that one with theirs
+  async function forPlay(keyFile, theirs) {
+    const k = readKey(keyFile), m = /-----BEGIN PUBLIC KEY-----([A-Za-z0-9+/=\s]+)-----END PUBLIC KEY-----/.exec(theirs); let lock;
+    try { lock = await subtle.importKey("spki", Uint8Array.from(atob(m[1].replace(/\s/g, "")), (c) => c.charCodeAt(0)), { name: "RSA-OAEP", hash: "SHA-1" }, false, ["encrypt"]); }
+    catch (e) { throw new Error($t("This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.")); }
+    const raw = crypto.getRandomValues(new Uint8Array(32)), aes = await subtle.importKey("raw", raw, "AES-CBC", false, ["encrypt"]), iv = new Uint8Array(16);
+    const one = async (b) => new Uint8Array(await subtle.encrypt({ name: "AES-CBC", iv }, aes, b)).subarray(0, 16); // (one block by itself)
+    const n = Math.ceil(k.secret.length / 8), out = new Uint8Array(8 * n + 8), v = view(out); out.set([0xa6, 0x59, 0x59, 0xa6]); v.setUint32(4, k.secret.length); out.set(k.secret, 8);
+    for (let j = 0, t = 0; j < 6; j++) for (let i = 8; i <= 8 * n; i += 8) {
+      const b = await one(cat([out.subarray(0, 8), out.subarray(i).subarray(0, 8)])); out.set(b.subarray(8), i); out.set(b.subarray(0, 8)); v.setUint32(4, (v.getUint32(4) ^ ++t) >>> 0);
+    }
+    const sealed = new Uint8Array(await subtle.encrypt({ name: "RSA-OAEP" }, lock, raw)); raw.fill(0);
+    return pack([{ name: "encryptedPrivateKey", data: cat([sealed, out]) }, { name: "certificate.pem", data: enc.encode(pem("CERTIFICATE", k.cert)) }]);
+  }
+  return { build, bundle, keystore, openKey, forPlay, readKey, line, makeKey, signer: (text) => signer(readKey(text)), pack, remake };
 })();
 if (typeof module !== "undefined") module.exports = apkbuild; // (for the test)

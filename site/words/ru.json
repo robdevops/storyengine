@@ -1149,5 +1149,15 @@
  "The library is full, so this story can't be synced now.": "Библиотека заполнена, поэтому сейчас эту историю нельзя синхронизировать.",
  "Nothing waits for this upload.": "Эта загрузка уже не нужна.",
  "The upload was cut off.": "Загрузка прервалась.",
- "The upload was damaged on its way.": "Файл повредился при загрузке."
+ "The upload was damaged on its way.": "Файл повредился при загрузке.",
+ "An app's key file is a keystore, which Android Studio and other tools can open too. Its password and its alias are both <x1>campfires</x1>, so whoever has the file can use the key.": "Файл ключа приложения — это хранилище ключей, которое открывают и Android Studio, и другие инструменты. Пароль и псевдоним у него одинаковые: <x1>campfires</x1>, так что ключом может воспользоваться любой, у кого есть файл.",
+ "To give Google your own key, get it ready in <x1>your settings</x1>, under <x2>Save my keys</x2>.": "Чтобы передать Google свой ключ, подготовьте его в <x1>настройках</x1>, в разделе <x2>Сохранить мои ключи</x2>.",
+ "Choose the encryption key": "Выбрать ключ шифрования",
+ "Use this key at Google Play too": "Использовать этот ключ и в Google Play",
+ "Save the key for Google Play": "Сохранить ключ для Google Play",
+ "In the Play Console, before the app's first release, choose to use your own signing key, from a Java keystore. Download the encryption key there: encryption_public_key.pem.": "В Play Console перед первым выпуском приложения выберите собственный ключ подписи из хранилища ключей Java. Скачайте там ключ шифрования: encryption_public_key.pem.",
+ "Give that file to this page:": "Передайте этот файл странице:",
+ "Save what you get, and upload it in the Play Console. Only Google can open it.": "Сохраните полученный файл и загрузите его в Play Console. Открыть его сможет только Google.",
+ "Then the app from Google Play and the .apk you share can update each other. This page does what Google's own tool for it does.": "Тогда приложение из Google Play и ваш .apk смогут обновлять друг друга. Страница делает то же, что и инструмент Google.",
+ "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Это не ключ шифрования из Play Console. Его файл называется encryption_public_key.pem."
 }

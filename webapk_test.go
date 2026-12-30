@@ -571,7 +571,7 @@ func TestAddDevice(t *testing.T) {
 	want := []string{"editor true true", "new", "nameless 1 ", "Type a name first.", "one 1 Alice true false Alice", "risk true false", "Show the code false The passkey wasn't used. Press the button once more.", "link true", "Your other device isn't added yet. true",
 		"asks true 1 This is the account of Bo. It takes the place of the one that is logged in here now.", "two 2 true true This device opens the account of Bo from now on.", "hash ", "told false", "again true",
 		"NAME, added 1 Jan 2026 | NAME, added 2 Jan 2026. You are logged in with it.", "NAME, added 2 Jan 2026. You are logged in with it.", "last true", "fits true",
-		"Your publishing key alice-campfires-key.txt | The key of the app Mill mill-key.txt | The key of the app Mill mill-key.txt", "same true", "over 0 false",
+		"Your publishing key alice-campfires-key.txt | The key of the app Mill mill-key.p12 | The key of the app Mill mill-key.p12", "same true", "over 0 false",
 		`Bob bob [{"label":"Mine","to":"https://bob.test/"}] [{"label":"","to":"https://pay.test/a"}] B`,
 		"gone", "short true This link was used already, or it is older than 10 minutes. Make a new one on your other device.", "left over true"}
 	if got.Error != "" || !reflect.DeepEqual(got.Out, want) {
@@ -896,7 +896,7 @@ func TestAppPage(t *testing.T) {
   const f = (path, ...data) => ({ file: new File(data, path.split("/").pop()), path, folder: true });
   const text = (id) => $(id).hidden ? "" : $(id).textContent, got = {}, ids = [];
   const make = async () => { await new Promise((r) => { const o = new MutationObserver(() => { if (!now.busy && !$("make").disabled) { o.disconnect(); r(); } }); o.observe($("make"), { attributes: true }); $("make").click(); }); if (text("made")) throw new Error(text("made")); };
-  const key = async () => (await fetch($("saveKey").href)).text(), id = (k) => apkbuild.readKey(k).id;
+  const key = async () => apkbuild.openKey(new Uint8Array(await (await fetch($("saveKey").href)).arrayBuffer())), id = (k) => apkbuild.readKey(k).id;
   await setStory([f("gate/gate_en.twee", twee("The gate"))]);
   await make(); const first = await key(); got.held = !$("saveApp").href && !$("wait").hidden && $("aabMake").disabled;
   $("saveKey").click(); got.free = $("saveApp").href.startsWith("blob:") && $("wait").hidden;
@@ -1012,5 +1012,40 @@ func TestAppKeyKept(t *testing.T) {
 		"up 1 The bell true, offers ", "full true, offers saveKey,keyAgain,keepUse full", "then  It is in your account.", "quiet true, offers keepUse full", "true Something was changed meanwhile. Make the app again.", "new false, offers saveKey,keyNew,keepUse", "No app's key is kept in your account. Choose the key file."}
 	if got.Error != "" || !reflect.DeepEqual(got.Out, want) {
 		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Out, want)
+	}
+}
+
+// TestAppKeyFiles saves an app's key as a keystore and reads it back, and
+// locks it for Google Play as Google's own tool does: the key wrapped with
+// AES (RFC 5649), and that key with Google's.
+func TestAppKeyFiles(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no node")
+	}
+	const script = `
+const a = require("./site/apk.js"), c = require("crypto"), fs = require("fs");
+const no = (p) => p.then(() => "taken", (e) => e.message.slice(0, 16));
+(async () => {
+  const text = await a.makeKey("Älice's gate"), b = await a.keystore(text), bent = b.slice(), was = new TextEncoder().encode(text); bent[700] ^= 4;
+  const { publicKey, privateKey } = c.generateKeyPairSync("rsa", { modulusLength: 4096 }), zip = Buffer.from(await a.forPlay(text, publicKey.export({ type: "spki", format: "pem" })));
+  const at = zip.indexOf("encryptedPrivateKey") + 19 + zip.readUInt16LE(28), size = zip.readUInt32LE(22), sealed = zip.subarray(at, at + size);
+  const raw = c.privateDecrypt({ key: privateKey, padding: c.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha1" }, sealed.subarray(0, 512));
+  const open = c.createDecipheriv("id-aes256-wrap-pad", raw, Buffer.from("a65959a6", "hex")), key = Buffer.concat([open.update(sealed.subarray(512)), open.final()]);
+  const cert = /-----BEGIN CERT[^]*-----\n/.exec(text)[0];
+  fs.writeFileSync(process.argv[1], b);
+  console.log([await a.openKey(b) === text, await a.openKey(was) === text, await no(a.openKey(bent)), await no(a.openKey(b.slice(0, 900))),
+    key.equals(Buffer.from(a.readKey(text).secret)), zip.includes("certificate.pem"), zip.includes(cert), await no(a.forPlay(text, cert))].join(" | "));
+})();`
+	file := filepath.Join(t.TempDir(), "key.p12")
+	b, err := exec.Command("node", "-e", script, file).CombinedOutput()
+	const want = "true | true | This isn't a key | This isn't a key | true | true | true | This isn't the e\n"
+	if err != nil || string(b) != want {
+		t.Fatalf("%v: %s\nwant %s", err, b, want)
+	}
+	if _, err := exec.LookPath("openssl"); err == nil {
+		b, err := exec.Command("openssl", "pkcs12", "-in", file, "-passin", "pass:campfires", "-nodes").CombinedOutput()
+		if err != nil || !strings.Contains(string(b), "friendlyName: campfires") || !strings.Contains(string(b), "BEGIN PRIVATE KEY") {
+			t.Errorf("openssl: %v, %d bytes", err, len(b))
+		}
 	}
 }

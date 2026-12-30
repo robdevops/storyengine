@@ -155,5 +155,16 @@ fichier est la seule copie, jusqu’à ce que vous cliquiez sur *La garder dans 
 compte*. Gardez aussi l’icône, et ne changez ni le titre ni le nom de fichier de
 l’histoire, sinon la lecture reprend du début après une mise à jour.
 
+Le fichier de clé est un keystore (`.p12`), qu’Android Studio et d’autres outils savent
+aussi ouvrir. Son mot de passe et son alias sont tous deux `campfires`. Les anciens
+fichiers de clé, en `.txt`, fonctionnent toujours.
+
+Pour Google Play, la page crée aussi un fichier `.aab`. L’appli de la boutique et votre
+`.apk` peuvent se mettre à jour l’un l’autre si Google signe avec la clé de l’appli.
+Confiez-la-lui quand vous y configurez l’appli : ouvrez *Utiliser aussi cette clé sur
+Google Play*, qui chiffre la clé pour que seul Google puisse l’ouvrir. Si la clé est
+dans votre compte, cette option se trouve dans les réglages, sous *Enregistrer mes
+clés*.
+
 Pour compiler l’appli à partir du code, voyez
 [Campfires pour Android](../../../mobile/README.md).

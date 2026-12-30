@@ -67,6 +67,7 @@
 <div class="set" id="keyFiles"><h2>Save my keys</h2>
 <p class="soft">Your keys as files, to use with other tools and in other places. Keep them to yourself.</p>
 <p class="soft">Your publishing key alone changes nothing here: the library asks for your passkey too. An app's key is all it takes to update that app.</p>
+<p class="soft">An app's key file is a keystore, which Android Studio and other tools can open too. Its password and its alias are both <code>campfires</code>, so whoever has the file can use the key.</p>
 <div id="fileList"></div>
 <div class="icon"><button type="button" class="plain" id="showKeys">Get the files</button></div>
 <div class="said" id="keySaid" role="status"></div></div>
@@ -137,10 +138,12 @@ press("lend", "deviceDone", async () => { const added = await account.device(); 
 function hideKeys() { clearTimeout(hideKeys.t); for (const a of $("fileList").querySelectorAll("a")) URL.revokeObjectURL(a.href); $("fileList").replaceChildren(); $("showKeys").hidden = false; }
 press("showKeys", "keySaid", async () => {
   const { text: key } = await account.again(), me = account.me, apps = (await passkey.apps(AT, me)).map((text) => { const k = apkbuild.readKey(text), title = k.story && k.story.title || k.name; return [text, $t("The key of the app {title}", { title }), k.name]; });
+  const stores = await Promise.all(apps.map(([text]) => apkbuild.keystore(text)));
   if (me.by !== account.me?.by) return; hideKeys(); $("showKeys").hidden = true; hideKeys.t = setTimeout(hideKeys, 3e5);
-  for (const [text, name, file] of [[key, $t("Your publishing key"), `${me.name}-campfires`], ...apps]) {
+  for (const [n, [text, name, file]] of [[key, $t("Your publishing key"), `${me.name}-campfires`], ...apps].entries()) {
     const row = document.createElement("div"), what = document.createElement("span"), a = document.createElement("a"); row.className = "mine"; what.textContent = name;
-    a.className = "btn2"; a.textContent = $t("Save the file"); a.setAttribute("aria-label", `${a.textContent}: ${name}`); save(a, text, "text/plain", `${fileName(file) || "my"}-key.txt`); row.append(what, a); $("fileList").append(row);
+    a.className = "btn2"; a.textContent = $t("Save the file"); a.setAttribute("aria-label", `${a.textContent}: ${name}`); row.append(what, a); $("fileList").append(row); const as = fileName(file) || "my";
+    if (!n) save(a, text, "text/plain", as + "-key.txt"); else { const box = document.createElement("div"); save(a, stores[n - 1], "application/octet-stream", as + "-key.p12"); playKey(box, text, as); row.after(box); }
   }
 });
 

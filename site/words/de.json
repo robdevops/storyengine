@@ -1149,5 +1149,15 @@
  "The library is full, so this story can't be synced now.": "Die Bibliothek ist voll, deshalb geht die Synchronisierung dieser Geschichte gerade nicht.",
  "Nothing waits for this upload.": "Für diesen Upload ist nichts vorgemerkt.",
  "The upload was cut off.": "Der Upload wurde unterbrochen.",
- "The upload was damaged on its way.": "Der Upload wurde unterwegs beschädigt."
+ "The upload was damaged on its way.": "Der Upload wurde unterwegs beschädigt.",
+ "An app's key file is a keystore, which Android Studio and other tools can open too. Its password and its alias are both <x1>campfires</x1>, so whoever has the file can use the key.": "Die Schlüsseldatei einer App ist ein Keystore, den auch Android Studio und andere Werkzeuge öffnen. Passwort und Alias sind beide <x1>campfires</x1>. Wer die Datei hat, kann den Schlüssel also benutzen.",
+ "To give Google your own key, get it ready in <x1>your settings</x1>, under <x2>Save my keys</x2>.": "Willst du Google deinen eigenen Schlüssel geben, bereite ihn in <x1>deinen Einstellungen</x1> unter <x2>Meine Schlüssel speichern</x2> vor.",
+ "Choose the encryption key": "Verschlüsselungsschlüssel wählen",
+ "Use this key at Google Play too": "Diesen Schlüssel auch bei Google Play verwenden",
+ "Save the key for Google Play": "Schlüssel für Google Play speichern",
+ "In the Play Console, before the app's first release, choose to use your own signing key, from a Java keystore. Download the encryption key there: encryption_public_key.pem.": "Wähle in der Play Console vor der ersten Veröffentlichung der App, dass du deinen eigenen Signaturschlüssel aus einem Java-Keystore verwendest. Lade dort den Verschlüsselungsschlüssel herunter: encryption_public_key.pem.",
+ "Give that file to this page:": "Gib dieser Seite die Datei:",
+ "Save what you get, and upload it in the Play Console. Only Google can open it.": "Speichere, was du bekommst, und lade es in der Play Console hoch. Nur Google kann es öffnen.",
+ "Then the app from Google Play and the .apk you share can update each other. This page does what Google's own tool for it does.": "Dann können sich die App aus Google Play und die .apk, die du teilst, gegenseitig aktualisieren. Diese Seite macht dasselbe wie Googles eigenes Werkzeug dafür.",
+ "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Das ist nicht der Verschlüsselungsschlüssel aus der Play Console. Seine Datei heißt encryption_public_key.pem."
 }

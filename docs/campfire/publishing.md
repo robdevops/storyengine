@@ -136,5 +136,15 @@ Later, *Save my keys* in the settings gives it to you. Not logged in? Then the f
 the only copy, until you press *Keep it in my account*. Keep the icon too, and don't
 change the story's title or file name, or readers start again after an update.
 
+The key file is a keystore (`.p12`) that Android Studio and other tools can open too.
+Its password and its alias are both `campfires`. Older key files, which end in `.txt`,
+still work.
+
+For Google Play, the builder also makes an `.aab` file. The store's app and your `.apk`
+can update each other if Google signs with the app's own key. Give it to Google when you
+set the app up there: open *Use this key at Google Play too*, which locks the key so
+that only Google can open it. If the key is in your account, you find this in the
+settings, under *Save my keys*.
+
 To build the app from the code instead, see
 [Campfires for Android](../../mobile/README.md).

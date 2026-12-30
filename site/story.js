@@ -111,3 +111,17 @@ function takeStory(start, done, whole) {
   });
   return take;
 }
+
+/* an app's own key made ready for Google Play, as Google's PEPK tool does it, into box. from: the app's key file; file: what to call it */
+function playKey(box, from, file) {
+  const out = document.createElement("details"), head = document.createElement("summary"), list = document.createElement("ol"), said = document.createElement("div"), pick = document.createElement("input"), a = document.createElement("a");
+  const p = (t) => { const e = document.createElement("p"); e.className = "soft"; e.textContent = t; return e; }, li = (t, ...more) => { const e = document.createElement("li"); e.append(t, ...more); return e; };
+  const label = document.createElement("label"), row = document.createElement("div"), last = document.createElement("div"); row.className = last.className = "icon"; row.style.margin = last.style.margin = "8px 0 14px"; last.append(a); pick.type = "file"; pick.accept = ".pem"; pick.id = `play-${playKey.n = (playKey.n || 0) + 1}`; label.htmlFor = pick.id; label.textContent = $t("Choose the encryption key"); row.append(pick, label);
+  out.className = "gifts"; head.textContent = $t("Use this key at Google Play too"); said.className = "said"; said.setAttribute("role", "status"); a.className = "btn"; a.hidden = true; a.textContent = $t("Save the key for Google Play");
+  pick.addEventListener("change", async () => {
+    const f = pick.files[0]; pick.value = ""; if (!f) return; a.hidden = true; said.textContent = ""; said.classList.remove("bad");
+    try { save(a, await apkbuild.forPlay(from, await f.text()), "application/zip", file + "-key-for-google-play.zip"); a.hidden = false; } catch (e) { said.textContent = e.message || String(e); said.classList.add("bad"); }
+  });
+  list.append(li($t("In the Play Console, before the app's first release, choose to use your own signing key, from a Java keystore. Download the encryption key there: encryption_public_key.pem.")), li($t("Give that file to this page:"), row), li($t("Save what you get, and upload it in the Play Console. Only Google can open it."), last));
+  out.append(head, p($t("Then the app from Google Play and the .apk you share can update each other. This page does what Google's own tool for it does.")), list, said); box.replaceChildren(out); return out;
+}

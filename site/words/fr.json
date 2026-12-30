@@ -1149,5 +1149,15 @@
  "The library is full, so this story can't be synced now.": "La bibliothèque est pleine : cette histoire ne peut pas être synchronisée pour l’instant.",
  "Nothing waits for this upload.": "Cet envoi n’est pas attendu.",
  "The upload was cut off.": "L’envoi a été coupé.",
- "The upload was damaged on its way.": "L’envoi a été endommagé en route."
+ "The upload was damaged on its way.": "L’envoi a été endommagé en route.",
+ "An app's key file is a keystore, which Android Studio and other tools can open too. Its password and its alias are both <x1>campfires</x1>, so whoever has the file can use the key.": "Le fichier de clé d’une appli est un keystore, qu’Android Studio et d’autres outils savent aussi ouvrir. Son mot de passe et son alias sont tous deux <x1>campfires</x1> : quiconque a le fichier peut utiliser la clé.",
+ "To give Google your own key, get it ready in <x1>your settings</x1>, under <x2>Save my keys</x2>.": "Pour confier votre propre clé à Google, préparez-la dans <x1>vos réglages</x1>, sous <x2>Enregistrer mes clés</x2>.",
+ "Choose the encryption key": "Choisir la clé de chiffrement",
+ "Use this key at Google Play too": "Utiliser aussi cette clé sur Google Play",
+ "Save the key for Google Play": "Enregistrer la clé pour Google Play",
+ "In the Play Console, before the app's first release, choose to use your own signing key, from a Java keystore. Download the encryption key there: encryption_public_key.pem.": "Dans la Play Console, avant la première version de l’appli, choisissez d’utiliser votre propre clé de signature, issue d’un keystore Java. Téléchargez-y la clé de chiffrement : encryption_public_key.pem.",
+ "Give that file to this page:": "Donnez ce fichier à cette page :",
+ "Save what you get, and upload it in the Play Console. Only Google can open it.": "Enregistrez ce que vous obtenez et importez-le dans la Play Console. Seul Google peut l’ouvrir.",
+ "Then the app from Google Play and the .apk you share can update each other. This page does what Google's own tool for it does.": "L’appli de Google Play et le .apk que vous partagez peuvent alors se mettre à jour l’un l’autre. Cette page remplace l’outil de Google.",
+ "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Ce n’est pas la clé de chiffrement de la Play Console. Son fichier s’appelle encryption_public_key.pem."
 }

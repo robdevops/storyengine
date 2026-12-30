@@ -151,5 +151,15 @@ es la única copia hasta que presiones *Guardarla en mi cuenta*. Conserva ademá
 ícono, y no cambies el título de la historia ni el nombre del archivo, o los lectores
 empezarán de nuevo después de una actualización.
 
+El archivo de clave es un almacén de claves (`.p12`) que también abren Android Studio y
+otras herramientas. La contraseña y el alias son `campfires`. Los archivos de clave
+anteriores, que terminan en `.txt`, siguen funcionando.
+
+Para Google Play, el creador también hace un archivo `.aab`. La app de la tienda y tu
+`.apk` pueden actualizarse entre sí si Google firma con la clave propia de la app.
+Dásela cuando configures la app allí: abre *Usar esta clave también en Google Play*, que
+cifra la clave para que solo Google pueda abrirla. Si la clave está en tu cuenta,
+encontrarás esa opción en la configuración, en *Guardar mis claves*.
+
 Para compilar la app desde el código, consulta [Campfires para
 Android](../../../mobile/README.md).

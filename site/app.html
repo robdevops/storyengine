@@ -59,7 +59,7 @@
 <fieldset><legend class="soft">Android takes an update only if it is signed with the same key as the app before.</legend>
 <label class="way"><input type="radio" name="way" value="new" checked><span><b>A new app.</b> You get a key file with it, to keep.</span></label>
 <label class="way"><input type="radio" name="way" value="update"><span><b>An update</b> of an app you made here. You need its key<!-- library -->: kept in your account, or its file.<!-- /library --><!-- alone --> file.<!-- /alone --></span></label></fieldset>
-<div class="icon" id="keyRow" hidden><!-- library --><button type="button" id="keyPass" hidden>Get it from my account</button><!-- /library --><span><input type="file" id="key" accept=".txt,text/plain"><label for="key">Choose the key file</label></span></div>
+<div class="icon" id="keyRow" hidden><!-- library --><button type="button" id="keyPass" hidden>Get it from my account</button><!-- /library --><span><input type="file" id="key" accept=".p12,.txt,application/x-pkcs12,text/plain"><label for="key">Choose the key file</label></span></div>
 <!-- library --><label class="field" for="keyWhich" id="keyWhichRow" hidden>Which app?<select id="keyWhich"></select></label>
 <!-- /library --><div class="said" id="keySaid" role="status"></div>
 <div class="said bad" id="iconLost" role="status" hidden><p>The key doesn't hold the app's icon. Choose it again above, or the app gets the campfire.</p></div>
@@ -69,13 +69,14 @@
 <p><button type="button" class="big" id="make" disabled>Make the app</button></p>
 <div class="said" id="made" role="status"></div>
 <div class="done" id="done" hidden>
-<div id="doneKey"><div id="keyNew"><h3>First, save the key file</h3><p>Keep it somewhere safe and private. If you lose it, you can't update this app: your readers would have to remove it and lose their place.</p></div><!-- library --><div id="keyKept"><h3>Save the key file</h3><p>The key is in your account for the next update. Save the file now too, in case you ever lose your passkeys. This page doesn't offer it again: later, get it from <a href="../settings/">your settings</a>.</p></div><!-- /library --><div id="keyAgain"><h3>Save the key file again</h3><p>It now has this version's title and file name. Keep it in place of the one before, once your readers have this app.</p></div><a class="btn" id="saveKey">Save the key file</a><!-- library --><div id="keep" hidden><p class="soft" id="keepWords"></p><div class="btns"><button type="button" id="keepUse">Keep it in my account</button></div><div class="said" id="keepSaid" role="status"></div></div><!-- /library --></div>
+<div id="doneKey"><div id="keyNew"><h3>First, save the key file</h3><p>Keep it somewhere safe and private. If you lose it, you can't update this app: your readers would have to remove it and lose their place.</p></div><!-- library --><div id="keyKept"><h3>Save the key file</h3><p>The key is in your account for the next update. Save the file now too, in case you ever lose your passkeys. This page doesn't offer it again: later, get it from <a href="../settings/">your settings</a>.</p></div><!-- /library --><div id="keyAgain"><h3>Save the key file again</h3><p>It now has this version's title and file name. Keep it in place of the one before, once your readers have this app.</p></div><a class="btn" id="saveKey">Save the key file</a><p class="soft">An app's key file is a keystore, which Android Studio and other tools can open too. Its password and its alias are both <code>campfires</code>, so whoever has the file can use the key.</p><!-- library --><div id="keep" hidden><p class="soft" id="keepWords"></p><div class="btns"><button type="button" id="keepUse">Keep it in my account</button></div><div class="said" id="keepSaid" role="status"></div></div><!-- /library --></div>
 <div><h3 id="doneApp">Then save the app</h3><p id="size" class="soft"></p><p id="wait" class="soft">Save the key file first.</p><a class="btn" id="saveApp" role="link">Save the app</a></div>
 <div id="play"><h3>Also a file for Google Play? <span class="soft">(optional)</span></h3>
 <p class="soft">Google Play takes new apps only as an .aab file, which phones can't open. You need a developer account there. It costs a fee, and Google checks who you are. Make each update with the same key file.</p>
 <p class="soft">Unless you give Google your own key there, it signs the store's app with another. So that app can't be installed over the .apk you gave readers, nor the other way round: they would have to remove the app and lose their place.</p>
 <p><button type="button" class="btn" id="aabMake">Make the .aab</button><a class="btn" id="saveAab" hidden>Save the .aab</a></p>
-<div class="said" id="aabSaid" role="status"></div></div>
+<div class="said" id="aabSaid" role="status"></div>
+<div id="playKey"></div><!-- library --><p class="soft" id="playLater" hidden>To give Google your own key, get it ready in <a href="../settings/">your settings</a>, under <em>Save my keys</em>.</p><!-- /library --></div>
 <!-- library --><div id="web"><h3>Also publish it to the web? <span class="soft">(optional)</span></h3>
 <p class="soft">You get a link to send. Whoever opens it can play the story right there, get this app, or download the story for their own player.</p>
 <p class="soft" id="webWait">Save the key file first.</p>
@@ -187,11 +188,14 @@ $("icon").addEventListener("change", async (e) => {
 for (const r of document.querySelectorAll("[name=way]")) r.addEventListener("change", () => { $("keyRow").hidden = !update(); $("keySaid").hidden = !update(); changed(); });
 $("key").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  useKey(await f.text());
+  const turn = ++useKey.turn; let text, no; try { text = await apkbuild.openKey(await bytes(f)); } catch (x) { no = x; } if (turn !== useKey.turn || !update()) return; // (another was chosen meanwhile)
+  if (no) { now.key = ""; say("keySaid", no.message, [], true); return changed(); }
+  useKey(text, "file");
 });
 // the key of the app that is updated, from its file or by a passkey
-function useKey(text) {
-  now.key = "";
+useKey.turn = 0;
+function useKey(text, from) { // from: "file", or "account"
+  useKey.turn++; now.key = ""; now.from = from;
   try {
     const k = apkbuild.readKey(text); now.key = text; say("keySaid", $t("This is the key of {name}.", { name: k.name }));
     if (!$("name").value.trim() || $("name").dataset.from === "story") { $("name").value = k.name; $("name").dataset.from = ""; }
@@ -230,17 +234,18 @@ $("make").addEventListener("click", async () => {
     const file = fileName(name) || "app";
     save($("saveApp"), r.apk, "application/vnd.android.package-archive", file + ".apk");
     const newKey = r.keyFile !== old; if (!up && newKey) now.made = { title, key: r.keyFile, saved: false };
-    if (!up || newKey) save($("saveKey"), r.keyFile, "text/plain", file + "-key.txt");
+    if (!up || newKey) save($("saveKey"), await apkbuild.keystore(r.keyFile), "application/octet-stream", file + "-key.p12");
     $("doneKey").hidden = up && !newKey; $("keyNew").hidden = up; $("keyAgain").hidden = !up; $("doneApp").textContent = up ? $t("Save the app") : $t("Then save the app"); lockApp(!up && !now.made.saved); $("saveKey").hidden = false;  $("size").textContent = sizeOf(file + ".apk", r.apk);
     last = { story: r.zip, app: r.app, keyFile: r.keyFile, page, file }; $("aabMake").hidden = false; $("saveAab").hidden = true; say("aabSaid", "");
+    playKey($("playKey"), r.keyFile, file); if ($("playLater")) $("playLater").hidden = !($("playKey").hidden = up && now.from !== "file") || !account.me; // (a key from the account is taken out in the settings only)
     await shelve({ app: r.keyFile }); if (window.keepFor) { await keepFor(r.keyFile, up, !up || newKey); same(); } if (window.webFor) await webFor(r, title, told);
-    say("made", ""); $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" });
+    same(); say("made", ""); $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" });
   } catch (e) { say("made", e.message || String(e), [], true); }
   now.busy = false; ready();
 });
 setIcon(flame(), false, true).catch(() => {});
 fromEditor(setStory, async (rec) => {
-  if (rec.app) { now.key = rec.app; document.querySelector("[name=way][value=update]").checked = true; $("keyRow").hidden = $("keySaid").hidden = false; say("keySaid", $t("This is the key of {name}, kept in this browser.", { name: apkbuild.readKey(now.key).name })); }
+  if (rec.app) { now.key = rec.app; now.from = "browser"; document.querySelector("[name=way][value=update]").checked = true; $("keyRow").hidden = $("keySaid").hidden = false; say("keySaid", $t("This is the key of {name}, kept in this browser.", { name: apkbuild.readKey(now.key).name })); }
   ready();
 }).catch((e) => say("story", e.message || String(e), [], true));
 </script>
@@ -275,13 +280,13 @@ fromEditor(setStory, async (rec) => {
     apps = await passkey.apps(AT, me); $("keyWhichRow").hidden = apps.length < 2; if (!apps.length) throw new Error($t("No app's key is kept in your account. Choose the key file."));
     const read = apps.map(apkbuild.readKey), at = read.findIndex((k) => k.story && now.told.some((t) => t.file === k.story.file && apkbuild.line(t.title) === apkbuild.line(k.story.title)));
     $("keyWhich").replaceChildren(...read.map((k, n) => new Option(k.name, n)));
-    if (at >= 0) { $("keyWhich").value = at; useKey(apps[at]); }
+    if (at >= 0) { $("keyWhich").value = at; useKey(apps[at], "account"); }
     else { const none = new Option($t("Choose the app"), "", true, true); none.disabled = true; $("keyWhich").prepend(none); $("keyWhichRow").hidden = false; say("keySaid", $t("None of the apps in your account has this story. Choose which one it is, or its key file."), [], true); }
   });
-  $("keyWhich").addEventListener("change", (e) => useKey(apps[e.target.value]));
+  $("keyWhich").addEventListener("change", (e) => useKey(apps[e.target.value], "account"));
   $("key").addEventListener("change", () => { $("keyWhichRow").hidden = true; });
   for (const r of document.querySelectorAll("[name=way]")) r.addEventListener("change", () => { $("keyWhichRow").hidden = !update() || apps.length < 2; });
-  $("keyPass").hidden = !passkey.can; account.on((me) => { if (!me) { apps = []; $("keyWhichRow").hidden = true; } });
+  $("keyPass").hidden = !passkey.can; account.on((me) => { if (!me) { if (now.from === "account" && now.key) { now.key = now.from = ""; say("keySaid", ""); changed(); } apps = []; $("keyWhichRow").hidden = true; } });
 }
 /* publishing the app that was just made, with its story, to the stories library */
 {
