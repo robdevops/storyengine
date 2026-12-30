@@ -67,13 +67,15 @@ func TestWebPhone(t *testing.T) {
     const g = f().getBoundingClientRect(), s = (x) => getComputedStyle(ph().querySelector(x));
     Object.assign(out, { look: ph().className, wide: g.width, tall: g.height, top: document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2) === f() && document.elementFromPoint(g.right - 30, g.y + 30) === f(),
       seen: ["visibility", "opacity", "transform", "clipPath", "display"].map((k) => (s(".phglass")[k] === s(".phcase")[k] ? s(".phcase")[k] : "differs")).join(", "), inner: f().contentWindow.innerWidth, case: s(".phcase").paddingLeft });
+    const as = (...a) => { window.campfireLook(...a); return ph().className + " " + (ph().querySelectorAll(".phroom > *").length > 0); };
+    out.rooms = [as("xitter", {}, true), as("xitter", {}, true, true), as("walnut", {}, false, true)].join(", ");
   }
   fetch("/result", { method: "POST", body: JSON.stringify(out) });
 });</script>`
 	type got struct {
-		Phone, Played, Top      bool
-		Title, Look, Seen, Case string
-		Wide, Tall, Inner       float64
+		Phone, Played, Top             bool
+		Title, Look, Seen, Case, Rooms string
+		Wide, Tall, Inner              float64
 	}
 	see := func(bad, window string) (g got) {
 		data := story(bad)
@@ -93,6 +95,10 @@ func TestWebPhone(t *testing.T) {
 	g := see("", "1280,900")
 	if !g.Phone || !g.Played || !g.Top || !strings.HasPrefix(g.Look, "plain on") || g.Case != "44px" || g.Wide < 320 || g.Wide > 440 || g.Inner != g.Wide || g.Tall < 500 || !strings.Contains(g.Title, "ield") {
 		t.Errorf("on a computer: %+v", g)
+	}
+	// (a room behind the plain phone makes way for a story's own look, a phone of another kind doesn't)
+	if g.Rooms != "xitter on dark true, plain on dark false, walnut on true" {
+		t.Errorf("the rooms: %s", g.Rooms)
 	}
 	if h := see(bad, "1280,900"); !h.Played || !h.Top || h.Wide != 320 || h.Seen != "visible, 1, none, none, block" {
 		t.Errorf("a story's rules hide or cover the screen: %+v", h)

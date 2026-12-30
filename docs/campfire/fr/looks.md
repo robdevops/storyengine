@@ -133,7 +133,7 @@ pour des règles à elles, et rien d’autre dans le lecteur ne les utilise :
 
 Elles ne peuvent ni cacher ni couvrir l’écran. Sur téléphone, l’écran est seul. Le
 téléphone est au départ celui du `skin` auquel la feuille s’ajoute. Ces habillages ont le
-leur ; les autres partagent un téléphone sombre tout simple :
+leur :
 
 | Habillage | Son téléphone |
 |---|---|
@@ -147,6 +147,22 @@ leur ; les autres partagent un téléphone sombre tout simple :
 | `brick` | Un téléphone des années 90, avec antenne, touches et écran d’une seule couleur |
 | `orbit` | Une plaque de verre sur une arête en titane, au-dessus d’une planète |
 | `walnut` | Une chaîne hi-fi des années 70 en noyer, avec un cadran et deux vumètres |
+
+Les neuf autres ont un téléphone fin à leurs couleurs, devant un décor flou. Avec l’un
+de ces neuf, une histoire qui a ses propres couleurs ou sa propre feuille de style
+reçoit plutôt un téléphone sombre tout simple :
+
+| Habillage | Derrière son téléphone |
+|---|---|
+| `default` | Un campement au bord d’un lac ; la nuit, le feu brûle |
+| `umessage` | Un bureau bien rangé près d’une fenêtre, avec un café glacé et une grande plante |
+| `whazzup` | Une cuisine familiale, avec du thé, des fruits et des dessins sur le frigo |
+| `bookface` | Un salon où un chat dort dans le fauteuil |
+| `instasham` | Un coin arrangé pour les photos, et le désordre à côté |
+| `wegossip` | Une table à thé au-dessus d’une ville chinoise, avec de la pastèque |
+| `crapchat` | Une chambre d’ado, avec le logo de l’habillage en peluche |
+| `telegrim` | Un bureau sous les combles, au-dessus de toits enneigés, avec des avions en papier |
+| `xitter` | Un bureau de rédaction, avec l’oiseau de l’habillage en peluche |
 
 Les couleurs sont disponibles sous la forme `var(--background)`, `var(--bubble-text)`,
 etc., avec un `-` pour chaque espace. Sur un habillage autre que `default`, certaines

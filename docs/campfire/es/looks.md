@@ -131,8 +131,7 @@ reglas aparte, y nada más las usa en el reproductor:
 | `.phone-room` | Lo que está detrás del teléfono |
 
 No pueden ocultar ni cubrir la pantalla. En un teléfono solo está la pantalla. El teléfono
-empieza como el del `skin` sobre el que va la hoja. Estos temas tienen uno propio; los demás
-comparten un teléfono oscuro y sencillo:
+empieza como el del `skin` sobre el que va la hoja. Estos temas tienen uno propio:
 
 | Tema | Su teléfono |
 |---|---|
@@ -146,6 +145,22 @@ comparten un teléfono oscuro y sencillo:
 | `brick` | Un teléfono de los noventa con antena, teclas y pantalla de un solo color |
 | `orbit` | Una lámina de vidrio sobre una columna de titanio, encima de un planeta |
 | `walnut` | Un equipo de sonido de los setenta en nogal, con un dial y dos medidores |
+
+Los otros nueve tienen un teléfono delgado con sus colores delante de una escena
+desenfocada. Con uno de estos nueve, una historia con colores u hoja de estilos propios
+tiene en su lugar un teléfono oscuro y sencillo:
+
+| Tema | Detrás de su teléfono |
+|---|---|
+| `default` | Un campamento junto a un lago; de noche arde la fogata |
+| `umessage` | Un escritorio ordenado junto a la ventana, con un café helado y una planta grande |
+| `whazzup` | Una cocina familiar con té, fruta y dibujos en el refrigerador |
+| `bookface` | Una sala con un gato dormido en el sillón |
+| `instasham` | Un rincón preparado para las fotos y el desorden de al lado |
+| `wegossip` | Una mesa de té con vista a una ciudad china, con sandía |
+| `crapchat` | El cuarto de un adolescente, con el logo del tema en peluche |
+| `telegrim` | Un escritorio en un ático sobre techos nevados, con aviones de papel |
+| `xitter` | Un escritorio de redacción, con el pájaro del tema en peluche |
 
 Los colores están disponibles como `var(--background)`, `var(--bubble-text)` y así, con un
 `-` por cada espacio. Sobre un tema que no sea `default`, algunas reglas necesitan

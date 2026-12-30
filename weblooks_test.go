@@ -131,9 +131,9 @@ func TestWebLookSheets(t *testing.T) {
 }
 
 // TestWebPhones: each phone web/phone.html draws is that of a look of the
-// player, and has both a drawing and rules of its own.
+// player, which all have one, and has both a drawing and rules of its own.
 func TestWebPhones(t *testing.T) {
-	var looks []string
+	var looks, names []string
 	webParts(t, []string{"const LOOKS = "}, `console.log(JSON.stringify(Object.keys(LOOKS)));`, &looks)
 	b, err := os.ReadFile("web/phone.html")
 	if err != nil {
@@ -141,14 +141,16 @@ func TestWebPhones(t *testing.T) {
 	}
 	b = regexp.MustCompile(`(?s)<!--.*?-->`).ReplaceAll(b, nil)
 	drawn, ruled := map[string]bool{}, map[string]bool{"plain": true}
-	for _, m := range regexp.MustCompile(`<template id="ph-(\w+)">`).FindAllSubmatch(b, -1) {
+	for _, m := range regexp.MustCompile(`<template id="ph-(\w+)"(?: data-room)?>`).FindAllSubmatch(b, -1) {
 		drawn[string(m[1])] = true
 	}
 	for _, m := range regexp.MustCompile(`(?m)^#ph\.(\w+)`).FindAllSubmatch(b, -1) {
 		ruled[string(m[1])] = true
 	}
-	if len(drawn) < 10 {
-		t.Errorf("only %d phones", len(drawn))
+	for _, id := range looks {
+		if !drawn[id] {
+			t.Errorf("no phone for the look %s", id)
+		}
 	}
 	for id := range drawn {
 		if !slices.Contains(looks, id) || !ruled[id] {
@@ -158,6 +160,15 @@ func TestWebPhones(t *testing.T) {
 	for id := range ruled {
 		if !drawn[id] && id != "plain" && id != "on" {
 			t.Errorf("rules for the phone %s, which isn't drawn", id)
+		}
+	}
+	// (the player puts its own on the phone, over those of the rules)
+	webParts(t, []string{"const LOOK_VARS = "}, `console.log(JSON.stringify([...Object.values(LOOK_VARS), "r", "rs", "rface", "rkey"]));`, &names)
+	for _, m := range regexp.MustCompile(`(?m)^#ph\.(\w+)(?:\.dark)? \{(.*)`).FindAllSubmatch(b, -1) {
+		for _, v := range regexp.MustCompile(`--(\w+):`).FindAllSubmatch(m[2], -1) {
+			if slices.Contains(names, string(v[1])) {
+				t.Errorf("the phone %s sets --%s, which the player's own takes the place of", m[1], v[1])
+			}
 		}
 	}
 	if regexp.MustCompile(`(?:src|href)="(?:https?:)?//|url\(["']?https?:`).Match(b) {

@@ -22279,7 +22279,7 @@ const CHATLOOK = (() => {
     for (const [k, v] of Object.entries(vars())) root.style.setProperty(k, v);
     for (const [k, v] of Object.entries(LOOK_VARS)) if (k !== v) root.style.setProperty("--" + k.replace(/[A-Z]/g, (x) => "-" + x.toLowerCase()), `var(--${v})`); // (their names for a style sheet)
     const o = M.look.own, log = !!o && o.layout === "log"; ID("csOut").hidden = !(o && (o.sheet || log)); if (root.classList.toggle("log", log) !== (M !== base)) { M = log ? thread(base) : base; if (open != null) open = log ? ALL : null; }
-    if (window.parent !== window) try { window.parent.campfireLook(M.look.id, vars(), dark); } catch (e) { /* no phone around this page (web/phone.html) */ }
+    if (window.parent !== window) try { window.parent.campfireLook(M.look.id, vars(), dark, !!o && !!(o.sheet || Object.keys({ ...o.light, ...o.dark }).length)); } catch (e) { /* no phone around this page (web/phone.html) */ }
     PANEL.draw();
   }
   async function ownSheet() { // the skin's style sheet

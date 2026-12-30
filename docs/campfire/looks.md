@@ -129,7 +129,7 @@ rules of their own, and nothing else in the player uses them:
 
 They can't hide or cover the screen. On a phone there is only the
 screen. The phone starts as that of the `skin` it goes on top of. These
-skins have one of their own; the others share a plain dark phone:
+skins have one of their own:
 
 | Skin | Its phone |
 |---|---|
@@ -143,6 +143,22 @@ skins have one of their own; the others share a plain dark phone:
 | `brick` | A nineties phone with an antenna, keys and a one-colour screen |
 | `orbit` | A sheet of glass on a titanium spine, above a planet |
 | `walnut` | A seventies hi-fi in walnut, with a dial and two meters |
+
+The other nine have a slim phone in their colours, in front of a scene
+out of focus. With one of these, a story with colours or a style sheet
+of its own has a plain dark phone instead:
+
+| Skin | Behind its phone |
+|---|---|
+| `default` | A campsite by a lake; at night the fire burns |
+| `umessage` | A tidy desk by a window, with an iced coffee and a big plant |
+| `whazzup` | A family kitchen with tea, fruit and drawings on the fridge |
+| `bookface` | A living room with a cat asleep in the armchair |
+| `instasham` | A corner staged for photos, and the mess beside it |
+| `wegossip` | A tea table above a Chinese city, with watermelon |
+| `crapchat` | A teenager's room, with the skin's logo as a plush toy |
+| `telegrim` | An attic desk above snowy roofs, with paper planes |
+| `xitter` | A newsroom desk, with the skin's bird as a plush toy |
 
 The colours are there as `var(--background)`, `var(--bubble-text)` and so
 on, with a `-` for each space. Over a skin other than `default`, some

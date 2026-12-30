@@ -130,7 +130,7 @@ sonst nutzt sie nichts im Player:
 
 Sie können den Bildschirm weder verstecken noch verdecken. Auf einem Handy gibt es nur den
 Bildschirm. Das Handy beginnt mit dem des `skin`, über dem es liegt. Diese Designs haben
-ein eigenes; die anderen teilen sich ein schlichtes dunkles Handy:
+ein eigenes:
 
 | Design | Sein Handy |
 |---|---|
@@ -144,6 +144,22 @@ ein eigenes; die anderen teilen sich ein schlichtes dunkles Handy:
 | `brick` | Ein Handy aus den Neunzigern mit Antenne, Tasten und einfarbigem Bildschirm |
 | `orbit` | Eine Glasscheibe auf einem Rücken aus Titan, über einem Planeten |
 | `walnut` | Eine Hi-Fi-Anlage der Siebziger in Nussbaum, mit Drehknopf und zwei Zeigerinstrumenten |
+
+Die übrigen neun haben ein schlankes Handy in ihren Farben vor einer unscharfen Szene. Bei
+diesen neun hat eine Geschichte mit eigenen Farben oder eigenem Stylesheet stattdessen ein
+schlichtes dunkles Handy:
+
+| Design | Hinter seinem Handy |
+|---|---|
+| `default` | Ein Lagerplatz an einem See; nachts brennt das Feuer |
+| `umessage` | Ein aufgeräumter Schreibtisch am Fenster mit Eiskaffee und großer Pflanze |
+| `whazzup` | Eine Familienküche mit Tee, Obst und Kinderzeichnungen am Kühlschrank |
+| `bookface` | Ein Wohnzimmer, in dem eine Katze im Sessel schläft |
+| `instasham` | Eine für Fotos hergerichtete Ecke und das Chaos daneben |
+| `wegossip` | Ein Teetisch über einer chinesischen Stadt, mit Wassermelone |
+| `crapchat` | Ein Jugendzimmer mit dem Logo des Designs als Plüschtier |
+| `telegrim` | Ein Schreibtisch unterm Dach über verschneiten Dächern, mit Papierfliegern |
+| `xitter` | Ein Schreibtisch in einer Redaktion mit dem Vogel des Designs als Plüschtier |
 
 Die Farben gibt es als `var(--background)`, `var(--bubble-text)` und so weiter, mit einem
 `-` für jedes Leerzeichen. Über einem anderen `skin` als `default` brauchen manche Regeln
