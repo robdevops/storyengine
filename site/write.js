@@ -659,6 +659,8 @@ map.addEventListener("pointerdown", (e) => { if (free(e)) return; const hit = li
   const twice = p && tap.id === p.id && e.timeStamp - tap.at < 450; tap = { id: p ? p.id : 0, at: e.timeStamp, line: l && l.join(" "), empty: !p && !l && e.button === 0, x: e.clientX, y: e.clientY }; if (twice) { tap = {}; twiceOn(p, e); return; } // (the card is drawn anew at each click, so the browser sees no double one)
   drag = { x: e.clientX, y: e.clientY, p, line: l, was: p ? [...sel].map((i) => ({ q: by(i), x: by(i).x, y: by(i).y })) : { ...view }, moved: !p && idle }; map.setPointerCapture(e.pointerId); draw(); }); // (a press that only closes a menu, or of another button, leaves the passages as they are)
 map.addEventListener("mousedown", (e) => { if (e.detail > 1 && !free(e)) e.preventDefault(); }); // (or a double click selects words nearby)
+// a drag on the map or by a window's frame selects no text on its way: only one that starts in a text field does
+document.addEventListener("selectstart", (e) => { const t = e.target.closest ? e.target : e.target.parentElement; if (t && t.closest("#map,.edit") && !t.closest("textarea,input,select,pre")) e.preventDefault(); });
 // the click that a tap sends once the finger is off isn't for a window or button the tap has just brought there; after one that picks a passage, it is for nothing
 let lifted = { at: -1e4 }; addEventListener("pointerdown", () => { lifted = { at: -1e4 }; }, true);
 for (const k of ["mousedown", "mouseup", "click", "dblclick"]) addEventListener(k, (e) => { if (e.timeStamp - lifted.at > 700 || !(lifted.pick || !map.contains(e.target) || free(e))) return; e.preventDefault(); e.stopPropagation(); }, true);

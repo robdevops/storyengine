@@ -1094,8 +1094,10 @@ func TestWriteStack(t *testing.T) {
   const ways = []; for (const own of ["", "new"]) { localStorage.setItem("campfires-window", own); for (const more of [{}, { ctrlKey: true }, { metaKey: true }]) { while (wins.length) shut(wins[0].id); openIt(gate); key(more); ways.push(names()); } }
   localStorage.setItem("campfires-window", "new"); while (wins.length) shut(wins[0].id); openIt(gate); sel = new Set([path]); draw(); const pen = $("bar").querySelector("[data-do=edit]"); pen.click(); ways.push(names()); shut(path); sel = new Set([path]); draw(); pen.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); ways.push(names()); localStorage.removeItem("campfires-window"); got.ways = ways.join();
   $("look").value = "well"; $("look").oninput(); got.found = [...$("hits").querySelectorAll("b")].map((b) => b.textContent).join();
+  // a drag on the map, or by a window's frame, selects no text; one in the text does
+  while (wins.length) shut(wins[0].id); openIt(gate); const f = win(gate).el; got.selects = [map, f.querySelector(".top"), f.querySelector(".top").firstChild, win(gate).text].map((n) => n.dispatchEvent(new Event("selectstart", { bubbles: true, cancelable: true }))).join();
   return Object.fromEntries(Object.entries(got).map(([k, v]) => [k, String(v)]));`
-	want := map[string]string{"short": "true,true", "under": "true,true,1", "long": "0,true,true,2,true", "grows": "true,true,2,true,true", "full": "false,2", "shrinks": "true,2", "put": "true,2", "swap": "true", "out": "2,true", "low": "true,true", "phone": "1,0", "found": "Well,Path",
+	want := map[string]string{"selects": "false,false,false,true", "short": "true,true", "under": "true,true,1", "long": "0,true,true,2,true", "grows": "true,true,2,true,true", "full": "false,2", "shrinks": "true,2", "put": "true,2", "swap": "true", "out": "2,true", "low": "true,true", "phone": "1,0", "found": "Well,Path",
 		"ways": "Well,Gate+Well,Gate+Well,Gate+Well,Well,Well,Gate+Path,Path"}
 	got := map[string]string{}
 	sitePage(t, out, "write", script, &got, "--window-size=1900,1200")
