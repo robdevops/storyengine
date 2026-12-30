@@ -240,7 +240,15 @@ async function publish(req, env) {
 const PIC = /^(?:\x89PNG|\xff\xd8\xff)/; // (a PNG called .jpg is common, and shown all the same)
 const KINDS = { twee: "", tw: "", txt: "", json: "", css: "", png: PIC, jpg: PIC, jpeg: PIC, mp3: /^(?:ID3|\xff[\xe0-\xff])/, mp4: /^[^]{4}ftyp/, woff: /^wOFF/, woff2: /^wOF2/, ttf: /^(?:true|\0\x01\0\0)/, otf: /^(?:OTTO|\0\x01\0\0)/ };
 const FILE = /^(?:media\/(?:(?!\.)(?:\u200d|[^\/\\:*?"<>|\p{Cc}\p{Cf}\p{Zl}\p{Zp}]){1,100}\/){0,5})?(?!\.)(?:\u200d|[^\/\\:*?"<>|\p{Cc}\p{Cf}\p{Zl}\p{Zp}]){1,200}\.([a-z0-9]{2,5})$/iu;
-// Looks at a zip of so many bytes as it goes by, all of which goes on whatever it is: its sum tells first whether it came whole. stream: what it goes through; bad: the name of the first file that can't be, or "" for the zip itself
+// Sends a body through while look sees it, in large parts: many small ones cost a Worker more computing time.
+async function pour(body, to, look) {
+  const from = body.getReader({ mode: "byob" }), out = to.getWriter(); let buf = new ArrayBuffer(1 << 18);
+  try {
+    for (;;) { const { value, done } = await from.readAtLeast(buf.byteLength, new Uint8Array(buf)); if (value && value.length) { look.see(value); await out.write(value); } if (done || !value) break; buf = value.buffer; }
+    look.end(); await out.close();
+  } catch (e) { await out.abort(e).catch(() => {}); throw e; }
+}
+// Looks at a zip of so many bytes as it goes by, all of which goes on whatever it is: its sum tells first whether it came whole. see: a part of it, in order; end: that was all; bad: the name of the first file that can't be, or "" for the zip itself
 function looked(size) {
   const utf = new TextDecoder("utf-8", { fatal: true }), files = new Map(), look = {}; let at = 0, skip = 0, have = new Uint8Array(0), dir = -1;
   const no = (name = "") => { look.bad = name.replace(/[\p{Cc}\p{Cf}]/gu, "").slice(0, 100); throw new Error("not a story: " + look.bad); }, latin = (b) => String.fromCharCode(...b);
@@ -261,16 +269,16 @@ function looked(size) {
     }
     if (!files.size || p + 22 !== b.length || v.getUint32(p, true) !== 0x06054b50 || v.getUint32(p + 4, true) || v.getUint16(p + 8, true) !== files.size || v.getUint16(p + 10, true) !== files.size || v.getUint32(p + 12, true) !== p || v.getUint32(p + 16, true) !== dir || v.getUint16(p + 20, true)) no();
   };
-  look.stream = new TransformStream({
-    transform(chunk, to) {
-      to.enqueue(chunk); if (look.bad !== undefined) return;
+  Object.assign(look, {
+    see(chunk) {
+      if (look.bad !== undefined) return;
       try { let b = chunk; while (b.length) {
         if (skip) { const n = Math.min(skip, b.length); skip -= n; at += n; b = b.subarray(n); continue; }
         if (have.length) { const all = new Uint8Array(have.length + b.length); all.set(have); all.set(b, have.length); b = all; have = new Uint8Array(0); }
         const n = dir < 0 ? file(b, new DataView(b.buffer, b.byteOffset, b.byteLength)) : 0; if (!n) { if (b.length > 2e6) no(); have = b.slice(); break; } at += n; b = b.subarray(n);
       } } catch (e) { if (look.bad === undefined) throw e; }
     },
-    flush() { if (look.bad === undefined) try { if (dir < 0) no(); list(have, new DataView(have.buffer, have.byteOffset, have.byteLength)); } catch (e) { if (look.bad === undefined) throw e; } },
+    end() { if (look.bad === undefined) try { if (dir < 0) no(); list(have, new DataView(have.buffer, have.byteOffset, have.byteLength)); } catch (e) { if (look.bad === undefined) throw e; } },
   });
   return look;
 }
@@ -287,7 +295,7 @@ async function upload(req, env, id) {
   if (+req.headers.get("content-length") !== up.size || !req.body) refuse(400, "The upload was cut off. Publish once more.");
   const at = `${id}/${up.signed}`;
   // (looked through on its way in, so that nothing but a story's own files is ever handed out from here)
-  const zip = looked(up.size), room_ = new FixedLengthStream(up.size), through = req.body.pipeThrough(zip.stream).pipeTo(room_.writable).catch(() => {});
+  const zip = looked(up.size), room_ = new FixedLengthStream(up.size), through = pour(req.body, room_.writable, zip).catch(() => {});
   try { await env.FILES.put(at, room_.readable, { sha256: up.sha, httpMetadata: { contentType: "application/zip" } }); await through; } catch (e) { console.log("upload: " + e.message); refuse(400, "The upload was damaged on its way. Publish once more."); }
   if (zip.bad !== undefined) { await env.DB.prepare("DELETE FROM uploads WHERE id = ? AND sha = ? AND signed = ?").bind(id, up.sha, up.signed).run(); await unused(env, [{ id, file: up.signed }]); refuse(400, "The library can't take this file: {file}. A story is its text, PNG or JPEG pictures, MP3 sounds, MP4 videos, fonts and a skin.css.", { file: zip.bad || "story.zip" }); }
   const old = await story(env, id), trusted = old ? (await keyRow(env, old.key)).trusted : 0;
