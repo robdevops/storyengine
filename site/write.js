@@ -147,11 +147,9 @@ function link(a, b) { a.text += (a.text && !a.text.endsWith("\n") ? "\n" : "") +
 function remake(p) { for (const l of links(p.text)) if (!named(l.to)) { add(l.to, p); toast($t("Made the passage \"{title}\"", { title: l.to })); } }
 // the link that a place in the words is in, and where its target begins
 function linkAt(t, at) { for (const m of t.matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g)) if (at >= m.index && at <= m.index + m[0].length) return { at: m.index, end: m.index + m[0].length, say: m[1], to: (m[2] || m[1]).trim(), target: m.index + 2 + (m[2] ? m[1].length + 1 : 0) }; return null; }
-// the box that asks where a passage leads stands over the passage's window if asked from there, and else, or while a passage is picked on the map, in the middle at the top
-let joinAt = 0; function seat() { const e = joinAt && !aiming && win(joinAt)?.el, j = $("join").style, on = e && e.offsetWidth; j.left = on ? e.offsetLeft + e.offsetWidth / 2 + "px" : ""; j.top = on ? e.offsetTop + 8 + "px" : ""; j.width = on ? Math.min(400, e.offsetWidth - 16) + "px" : ""; }
-// asks where a passage leads. l: a link in it that is to lead elsewhere, else one is added; own: whether it is asked from the passage's window
-function join(a, l = null, own = false) { joining = a.id; joinAt = own ? a.id : 0; chosen = l; aim(false); $("join").hidden = false; $("joinSay").textContent = l ? $t("\"{choice}\" leads to", { choice: l.say.trim() }) : $t("Link \"{title}\" to", { title: a.title }); $("joinTo").value = l && named(l.to) ? l.to : ""; $("joinTo").setAttribute("list", "names"); place(); $("joinTo").focus(); $("joinTo").select(); }
-function aim(on) { aiming = on; $("map").classList.toggle("pick", !!joining); $("map").classList.toggle("aim", on); $("joinRow").hidden = $("joinTip").hidden = on; if (on) $("joinSay").textContent = $t("Click the passage it leads to"); seat(); }
+// asks where a passage leads. l: a link in it that is to lead elsewhere, else one is added
+function join(a, l = null) { joining = a.id; chosen = l; aim(false); $("join").hidden = false; $("joinSay").textContent = l ? $t("\"{choice}\" leads to", { choice: l.say.trim() }) : $t("Link \"{title}\" to", { title: a.title }); $("joinTo").value = l && named(l.to) ? l.to : ""; $("joinTo").setAttribute("list", "names"); place(); $("joinTo").focus(); $("joinTo").select(); }
+function aim(on) { aiming = on; $("map").classList.toggle("pick", !!joining); $("map").classList.toggle("aim", on); $("joinRow").hidden = $("joinTip").hidden = on; if (on) $("joinSay").textContent = $t("Click the passage it leads to"); }
 function joined(b) {
   const a = by(joining), l = chosen; joining = 0; chosen = null; aim(false); $("join").hidden = true; let at = -1;
   if (a && b) { step(); if (typeof b === "string") { b = b.replace(/[[\]|]/g, "").trim() || a.title; b = named(b) || add(b, a); }
@@ -294,7 +292,8 @@ let row = []; // the open windows from left to right
 const stacks = () => { const l = []; for (const w of row) if (wins.includes(w)) { if (l.length && l.at(-1)[0].col === w.col) l.at(-1).push(w); else l.push([w]); } return l; }, stackOf = (w) => stacks().find((g) => g.includes(w)) || [w];
 const on = (side) => stacks().filter((g) => g[0].side === side).length;
 const SPARES = [48, 72, 200]; let colNext = 1; // the white space under a text: at least, at first, and at most before the window shrinks
-const high = () => map.clientHeight - over() - 78, always = () => map.clientWidth <= 600 || document.body.classList.contains("short");
+// (what stands along the bottom of the map has this height, and none while a keyboard on the screen hides it)
+const foot = () => (document.body.classList.contains("typed") ? 14 : 76), high = () => map.clientHeight - over() - foot() - 2, always = () => map.clientWidth <= 600 || document.body.classList.contains("short");
 // how tall a window is without white space. Its text is measured by the coloured copy that lies under it
 function needs(w) {
   const pre = w.el.querySelector(".code pre"), code = pre.parentNode, was = w.el.style.cssText, at = pre.scrollTop; if (code.offsetHeight <= 120) { w.el.style.top = w.el.style.height = ""; }
@@ -333,7 +332,7 @@ let cols = [], kept_ = "";
 const DOCKS = { pCast: castPanel, pVars: varPanel, pFiles: filesPanel, pFind: () => $("look").oninput() }, SHOWS = { bCast: "pCast", bVars: "pVars", bFiles: "pFiles", bFind: "pFind" }, SPARE = 460, LOW = 180; let order = ["side", ...Object.keys(DOCKS)], redoing = false, redo = 0;
 const panels = () => order.filter((n) => !$(n).hidden), noPanels = () => { for (const n of order) $(n).hidden = true; };
 function tile() {
-  const up = panels(); if (!up.length) { cols = []; kept_ = ""; return; } const live = $("live"), first = over() + 2, H = map.clientHeight - first - (document.body.classList.contains("short") ? 14 : 76);
+  const up = panels(); if (!up.length) { cols = []; kept_ = ""; return; } const live = $("live"), first = over() + 2, H = map.clientHeight - first - (document.body.classList.contains("short") ? 14 : foot());
   const tall = (n, w) => { const s = $(n); s.style.width = w + "px"; return s.scrollHeight + s.offsetHeight - s.clientHeight; }, likely = (n, w) => Math.max(tall(n, w), n === "pFind" ? 320 : 0); // (a search that has found nothing yet will need more)
   const plan = (names) => { const cols = playing() ? [{ live, w: live.offsetWidth, at: GAP, used: live.offsetHeight, has: [] }] : []; cols.tight = false;
     for (const n of names) {
@@ -369,7 +368,6 @@ function there() { for (const w of wins) { const p = by(w.id), b = w.el.querySel
 // how wide so many columns are. From the third on they give way to the map, which keeps two fifths of the width; where no more than a strip would be left, they take that too
 function wideOf(n) { const R = room(), fits = Math.min(430, (R - GAP) / n - GAP), least = Math.min(LEAST, fits); return n < 3 || R - n * (least + GAP) < 150 ? fits : Math.max(least, Math.min(fits, R * .6 / n - GAP)); }
 function layout() {
-  if (joining) queueMicrotask(seat); // (once the windows stand)
   for (const [b, n] of Object.entries(SHOWS)) $(b).setAttribute("aria-pressed", !$(n).hidden); $("bPlay").setAttribute("aria-pressed", playing());
   sized(); map.style.setProperty("--pane", pane() + "px"); if (!map.clientWidth) return; tile(); const max = most(), R = room(); const tight = squeezed(); while (!LIVE.now && stacks().length > max) lower((wins.find((w) => w.id !== open) || wins[0]).id); row = row.filter((w) => wins.includes(w));
   const all = stacks(), n = all.length, l = on(LEFT), r = on(RIGHT), wide = wideOf(n);
@@ -385,7 +383,7 @@ function layout() {
 // grow in the height there is, while the map keeps room for a passage. It is kept for this browser, and a double click on an edge brings back the usual one
 const LIVE = { usual: 348, least: 278, own: 0, now: 0 }; try { LIVE.own = Number(localStorage.getItem("campfires-preview")) || 0; } catch (e) { /* no storage: the usual one */ }
 function sized(want = LIVE.now || LIVE.own) {
-  const a = $("live"); if (slim.matches || !a.offsetWidth) return; const rest = a.offsetHeight - $("hold").offsetHeight, tall = map.clientHeight - parseFloat(getComputedStyle(a).marginTop) - 76 - rest;
+  const a = $("live"); if (slim.matches || !a.offsetWidth) return; const rest = a.offsetHeight - $("hold").offsetHeight, tall = map.clientHeight - parseFloat(getComputedStyle(a).marginTop) - foot() - rest;
   const most = Math.floor(Math.max(LIVE.usual, Math.min(tall / 2.06 + 24, map.clientWidth - LEAST - 3 * GAP))), w = Math.round(Math.max(LIVE.least, Math.min(most, want || LIVE.usual)));
   document.body.style.setProperty("--live", w + "px"); const g = $("gripX"); g.setAttribute("aria-valuemin", LIVE.least); g.setAttribute("aria-valuemax", most); g.setAttribute("aria-valuenow", w); return w;
 }
@@ -512,7 +510,7 @@ function make(p) {
   t.onblur = () => { if (win(n) && me()) { tidyEnd(); show(); } if (joining || !win(n) || !me()) return; const had = P.length; remake(me()); if (P.length !== had) { draw(); replay(); } };
   name.onchange = () => { const p = me(), v = name.value.replace(/[[\]|]/g, "").trim(); if (!p) return; if (!v || (named(v) && named(v) !== p)) { toast(v ? $t("Another passage has that name.") : $t("A passage needs a name.")); name.value = p.title; return; } step(); const n = rename(p, v); name.value = v; draw(); replay(); if (n) toast($t("{n} link updated.|{n} links updated.", { n })); };
   name.onkeydown = (k) => { if (k.key === "Enter" && !k.isComposing) { k.preventDefault(); t.focus({ preventScroll: true }); } };
-  q(".shut").onclick = () => shut(n); q(".min").onclick = () => { lower(n); settle(); replay(); }; q(".winto").onclick = (k) => intoMenu(!k.detail); q(".wback").onclick = (k) => { const w = win(n), i = before(w); if (i < 0) return; const to = w.past[i], past = w.past.slice(0, i); if (!apart(k)) { takeOver(n, to, past); return; } wins = [...wins.filter((x) => x !== w), w]; openIt(to); win(to).past = past; sync(); }; q(".wundo").onclick = () => backOwn(n); q(".wredo").onclick = () => backOwn(n, true); t.onkeydown = (k) => { const c = k.key.toLowerCase(); if ((k.ctrlKey || k.metaKey) && !k.altKey && (c === "z" || c === "y")) { k.preventDefault(); backOwn(n, c === "y" || k.shiftKey); } }; q(".wplay").onclick = () => { tidyEnd(); remake(me()); draw(); from(me()); }; q(".wdel").onclick = () => ask([n]); q(".wjoin").onclick = () => join(me(), linkAt(t.value, t.selectionStart), true); q(".wmap").onclick = () => { if (!clear.wide) { lower(n); settle(); } while (!clear.wide && wins.length) { lower(wins[0].id); settle(); } const p = by(n); if (p) sail(...centred(p)); }; const flip = (a, b) => { const el = q(a), was = el.hidden; tops(); el.hidden = !was; if (was) el.style.left = Math.max(12, Math.min(q(b).offsetLeft - 8, e.clientWidth - el.offsetWidth - 12)) + "px"; }; q(".wpal").onclick = () => flip(".ppal", ".wpal");
+  q(".shut").onclick = () => shut(n); q(".min").onclick = () => { lower(n); settle(); replay(); }; q(".winto").onclick = (k) => intoMenu(!k.detail); q(".wback").onclick = (k) => { const w = win(n), i = before(w); if (i < 0) return; const to = w.past[i], past = w.past.slice(0, i); if (!apart(k)) { takeOver(n, to, past); return; } wins = [...wins.filter((x) => x !== w), w]; openIt(to); win(to).past = past; sync(); }; q(".wundo").onclick = () => backOwn(n); q(".wredo").onclick = () => backOwn(n, true); t.onkeydown = (k) => { const c = k.key.toLowerCase(); if ((k.ctrlKey || k.metaKey) && !k.altKey && (c === "z" || c === "y")) { k.preventDefault(); backOwn(n, c === "y" || k.shiftKey); } }; q(".wplay").onclick = () => { tidyEnd(); remake(me()); draw(); from(me()); }; q(".wdel").onclick = () => ask([n]); q(".wjoin").onclick = () => join(me(), linkAt(t.value, t.selectionStart)); q(".wmap").onclick = () => { if (!clear.wide) { lower(n); settle(); } while (!clear.wide && wins.length) { lower(wins[0].id); settle(); } const p = by(n); if (p) sail(...centred(p)); }; const flip = (a, b) => { const el = q(a), was = el.hidden; tops(); el.hidden = !was; if (was) el.style.left = Math.max(12, Math.min(q(b).offsetLeft - 8, e.clientWidth - el.offsetWidth - 12)) + "px"; }; q(".wpal").onclick = () => flip(".ppal", ".wpal");
   // the passages that link to this one, from the top of the map down, each with the choices that do. One of them opens as twice on it would
   const intoMenu = (keyed) => {
     const box = q(".pinto"), was = box.hidden; tops(); q(".pchat").hidden = q(".pmedia").hidden = q(".pform").hidden = true; if (!was) return;
@@ -1322,9 +1320,14 @@ const publishing = async () => { await player; if (!halted() && await account.ne
 // a keyboard on the screen takes its room from the page, so that what is typed stays in sight (Safari lays it over the page)
 // a keyboard on the screen covers the page's end in some browsers, others make the page shorter: either way the page ends above it. With
 // little height left (short, tiny) a passage's window gives up what isn't needed to write, so its buttons at the bottom stay in view
-const fits = () => { const v = window.visualViewport, h = v ? v.height * v.scale : innerHeight, over = h < innerHeight - 80, touch = matchMedia("(pointer:coarse)").matches; document.body.style.height = over ? h + "px" : "";
-  document.body.classList.toggle("short", touch && h <= 520); document.body.classList.toggle("tiny", touch && h <= 300); if (over && v.scale < 1.01) scrollTo(0, 0); };
-if (window.visualViewport) for (const v of ["resize", "scroll"]) visualViewport.addEventListener(v, fits); addEventListener("resize", fits); fits();
+// While it is there, what stands along the bottom of the map is hidden, and the windows have its room (typed). Where the page is made shorter,
+// only the lost height tells, and that something is being typed in
+let highest = [0, 0], was = false, still = 0; const fits = () => { const v = window.visualViewport, h = v ? v.height * v.scale : innerHeight, over = h < innerHeight - 80, touch = matchMedia("(pointer:coarse)").matches; document.body.style.height = over ? h + "px" : "";
+  document.body.classList.toggle("short", touch && h <= 520); document.body.classList.toggle("tiny", touch && h <= 300);
+  highest = [innerWidth, Math.max(innerHeight, highest[0] === innerWidth ? highest[1] : 0)]; const types = document.activeElement?.matches("textarea,input:not([type=checkbox],[type=color],[type=range]),iframe"), typed = touch && (over || (types && innerHeight < highest[1] - 120));
+  clearTimeout(still); if (!types) still = setTimeout(() => { highest = [innerWidth, innerHeight]; }, 1000); // (a window made lower by hand has no more than that)
+  if (document.body.classList.toggle("typed", typed) !== was) { was = typed; layout(); } if (over && v.scale < 1.01) scrollTo(0, 0); };
+if (window.visualViewport) for (const v of ["resize", "scroll"]) visualViewport.addEventListener(v, fits); addEventListener("resize", fits); for (const k of ["focusin", "focusout"]) addEventListener(k, () => setTimeout(fits)); fits();
 
 (async () => {
   document.body.classList.remove("fold"); try {

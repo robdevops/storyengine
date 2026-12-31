@@ -198,6 +198,7 @@ También puedes mantener presionado cualquiera y arrastrarlo de una vez; si leva
 sin arrastrar, se suma a la selección. Un dedo
 mueve el mapa y dos lo acercan o alejan. Con el teclado abierto, el pasaje se reduce al
 espacio que queda arriba, así que los botones debajo del texto siguen a la vista.
+Mientras tanto, la barra inferior del mapa se oculta.
 
 ## Tema
 

@@ -409,7 +409,7 @@ func TestWriteLinks(t *testing.T) {
     // so does a double click on the map, for the window one was last in; with Ctrl or ⌘ there's one more
     map.setPointerCapture = () => {}; const card = (p, more) => { for (const k of ["down", "up", "down", "up"]) (k === "up" ? map : document.querySelector(".card[data-id='" + p.id + "']")).dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", ...more })); };
     close(); card(gate); got.map2 = [ids(), back(gate).disabled]; card(lamp, { metaKey: true }); got.map2.push(ids()); use(gate.id); card(hall); got.map2.push(ids(), back(hall).disabled, open === hall.id, [...sel].join() === hall.id + "", tray.length); card(lamp); got.map2.push(ids(), open === lamp.id); back(hall).click(); got.map2.push(ids()); }
-  close(); openIt(gate.id); win(gate.id).el.querySelector(".wjoin").click(); const over1 = $("join").getBoundingClientRect(), its = win(gate.id).el.getBoundingClientRect(); got.over = [over1.left >= its.left, over1.right <= its.right, over1.top >= its.top, over1.bottom <= its.bottom]; const box = $("joinTo"), key = (k, more) => { const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...more }); box.dispatchEvent(e); return e.defaultPrevented; };
+  close(); openIt(gate.id); win(gate.id).el.querySelector(".wjoin").click(); const over1 = $("join").getBoundingClientRect(), its = map.getBoundingClientRect(); got.over = [Math.abs((over1.left + over1.right) / 2 - (its.left + (its.width - pane()) / 2)) < 3]; const box = $("joinTo"), key = (k, more) => { const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...more }); box.dispatchEvent(e); return e.defaultPrevented; };
   got.tab = [box.value, key("Tab")]; box.value = "LL"; got.tab.push(key("Tab", { shiftKey: true }), key("Tab"), box.value, key("Tab")); box.value = "zz"; got.tab.push(key("Tab"), box.value); box.value = "la"; key("Tab"); key("Enter"); got.tab.push(links(gate.text).some((l) => l.to === "Lamp"), $("join").hidden);
   got.names = [win(gate.id).el.querySelector(".wjoin").ariaLabel, !!$("joinGo")];
   close(); fit(); const hall = named("Hall"); openIt(hall.id); const b = () => win(hall.id).el.querySelector(".wmap"), wait = async () => { for (let n = 0; n < 100 && (going.on || !b().disabled); n++) await nap(20); };
@@ -429,7 +429,7 @@ func TestWriteLinks(t *testing.T) {
 		"back Back,true,Lamp+Hall,true,false,0,true,Lamp+Attic,true,Lamp+Hall,true,Lamp+Attic+Gate,true,true,false,true",
 		"apart Lamp+Attic+Hall,false", "into false,GateGo in,true,true,Gate,false,Hall,Hall+Gate",
 		"map2 Gate,true,Gate+Lamp,Lamp+Hall,false,true,true,0,Lamp+Hall,true,Lamp+Gate",
-		"over true,true,true,true",
+		"over true",
 		"tab Attic,false,false,true,Hall,false,false,zz,true,true",
 		"names Link,false",
 		"map Show on the tree map,false,true,true,true,true,false,true,false",
@@ -889,8 +889,15 @@ func TestWriteKeyboard(t *testing.T) {
     Object.defineProperty(visualViewport, "height", { value: left, configurable: true }); visualViewport.dispatchEvent(new Event("resize")); await new Promise((r) => setTimeout(r, 50));
     out.push([bottom(".ins") <= left, bottom(".code") <= e.querySelector(".ins").getBoundingClientRect().top, e.querySelector(".code").clientHeight > 40].join());
   }
-  delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize")); out.push(document.body.style.height + (e.querySelector(".head").offsetHeight > 0)); return { out };`, &got)
-	if want := []string{"true,true,true", "true,true,true", "true,true,true", "true"}; got.Error != "" || !reflect.DeepEqual(got.Out, want) {
+  delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize")); out.push(document.body.style.height + (e.querySelector(".head").offsetHeight > 0));
+  // the bar at the bottom goes while the keyboard is there, and the window has its room; so too where the page itself is made shorter
+  const rest = () => new Promise((r) => setTimeout(r, 80)), bar = () => ["tray", "state", "zoom"].map((n) => $(n).offsetHeight > 0).join() + "," + high() + "," + (map.clientHeight - over()); await rest(); out.push(bar());
+  Object.defineProperty(visualViewport, "height", { value: 560, configurable: true }); visualViewport.dispatchEvent(new Event("resize")); await rest(); out.push(bar());
+  delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize")); await rest(); out.push(bar());
+  const tall = innerHeight; Object.defineProperty(window, "innerHeight", { value: 560, configurable: true }); Object.defineProperty(visualViewport, "height", { value: 560, configurable: true }); dispatchEvent(new Event("resize")); await rest(); out.push($("zoom").offsetHeight + "");
+  document.activeElement.blur(); await rest(); out.push(($("zoom").offsetHeight > 0) + "");
+  await new Promise((r) => setTimeout(r, 1300)); win(P[0].id).text.focus(); await rest(); out.push(($("zoom").offsetHeight > 0) + ""); return { out };`, &got, "--window-size=1180,1000")
+	if want := []string{"true,true,true", "true,true,true", "true,true,true", "true", "true,true,true,660,738", "false,false,false,482,498", "true,true,true,660,738", "0", "true", "true"}; got.Error != "" || !reflect.DeepEqual(got.Out, want) {
 		t.Errorf("%s got %q, want %q", got.Error, got.Out, want)
 	}
 }

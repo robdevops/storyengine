@@ -192,7 +192,7 @@ Tap a passage to select it, then drag to move it; double tap opens it. Or press 
 hold any passage and drag it in one go; lift your finger without dragging, and it is
 selected along with the others. One finger moves the map, two zoom it.
 While the keyboard is open, the passage shrinks to the room above it, so the
-buttons under the text stay in view.
+buttons under the text stay in view, and the map's lower bar is hidden.
 
 ## Theme
 

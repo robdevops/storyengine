@@ -207,7 +207,7 @@ touchez-le deux fois pour l’ouvrir. Ou gardez le doigt sur n’importe quel pa
 faites-le glisser aussitôt ; levez le doigt sans glisser, et il est sélectionné avec les
 autres. Un doigt déplace la carte, deux doigts zooment.
 Quand le clavier est ouvert, le passage se réduit à la place au-dessus, pour que les
-boutons sous le texte restent visibles.
+boutons sous le texte restent visibles. La barre en bas de la carte est alors masquée.
 
 ## Le thème
 

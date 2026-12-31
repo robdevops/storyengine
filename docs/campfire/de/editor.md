@@ -206,7 +206,7 @@ doppelt tippen öffnet ihn. Oder halt einen beliebigen gedrückt und zieh ihn gl
 hebst du den Finger, ohne zu ziehen, wird er zusätzlich zu den anderen ausgewählt. Ein
 Finger bewegt die Karte, zwei zoomen sie.
 Ist die Tastatur offen, schrumpft der Abschnitt auf den Platz darüber, damit die Knöpfe
-unter dem Text zu sehen bleiben.
+unter dem Text zu sehen bleiben. Die Leiste unten auf der Karte ist so lange ausgeblendet.
 
 ## Design
 
