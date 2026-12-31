@@ -32,7 +32,7 @@ class Shown: NSObject, UNUserNotificationCenterDelegate {
 class Notes: CAPPlugin, CAPBridgedPlugin {
     let identifier = "Notes"
     let jsName = "Notes"
-    let pluginMethods = ["set", "checkPermissions", "requestPermissions"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    let pluginMethods: [CAPPluginMethod] = ["set", "checkPermissions", "requestPermissions"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
     private static weak var page: Notes?
     private static var early: String? // the chat of a tap that came before the page
     private let center = UNUserNotificationCenter.current()

@@ -22355,7 +22355,7 @@ const THIRD_PARTY = [ // what is in this page by others: its name and the id of 
   { name: "Bricolage Grotesque", text: "ofl" },
   { name: "Inter", text: "ofl" },
   { name: "ink", text: "inklicence" },
-  { name: "Capacitor", text: "capacitorlicence" }, // (this and the next: in the mobile app only, put in by mobile/build.sh)
+  { name: "Capacitor", text: "capacitorlicence" }, // (this and the next: in the mobile app only, put in by mobile/www.sh; an iPhone has the last alone of these three)
   ...["AndroidX", "Kotlin", "Apache Cordova"].map((name) => ({ name, text: "apachelicence" })),
 ];
 const PANEL = (() => {
@@ -22364,7 +22364,7 @@ const PANEL = (() => {
   // to its copyright and licence, with a button to the licence's text on a page of its own.
   const licence = (id) => { const e = document.getElementById(id); return e ? e.textContent.trim() : ""; };
   function sources() {
-    const l = THIRD_PARTY.filter((x) => licence(x.text)); if (!l.length) return "";
+    const l = THIRD_PARTY.filter((x) => licence(x.text) && (x.text !== "apachelicence" || licence(x.text).includes(x.name + ": "))); if (!l.length) return "";
     const more = (k, t) => `<button data-src="${k}" aria-expanded="${src.has(k)}">${escHtml(t)}${chatIcon("next", 14)}</button>`;
     const about = (x) => { const t = licence(x.text), by = t.split("\n").find((s) => s.startsWith(x.name + ": ")) || "", under = /licensed under the (.+?)\.?$/m.exec(t); return `<p lang="en">${escHtml(by.slice(x.name.length + 2))}${under ? "<br>" + escHtml(under[1]) : ""}</p><button data-src="text:${x.text}:${escHtml(x.name)}">${escHtml(word("licence"))}</button>`; };
     return `<div class="psrc">${more("all", word("thirdParty"))}${src.has("all") ? `<ul>${l.map((x) => `<li>${more(x.name, x.name)}${src.has(x.name) ? about(x) : ""}</li>`).join("")}</ul>` : ""}</div>`;

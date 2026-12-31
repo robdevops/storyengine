@@ -1,6 +1,7 @@
-# Campfires for Android
+# Campfires as an app
 
-The web player as an Android app, with one story in it. It opens on that
+The web player as an Android app, with one story in it, and [for iPhone and
+iPad](#iphone-and-ipad) as an Xcode project. It opens on that
 story; built without one, it opens on the player's file picker.
 
 All the Campfire pages are in the [index](../docs/campfire/README.md).
@@ -9,7 +10,7 @@ The easy way to an app of your own is the [app builder](https://campfires.ink/ap
 it makes one from your story in the browser, with nothing to install. What
 follows is for building it from the code.
 
-## Build
+## Build for Android
 
 It needs Linux, Node 22, a JDK 21 and the Android SDK (platform 36), with
 `ANDROID_HOME` set to the SDK's folder.
@@ -124,3 +125,30 @@ rest of the Android project is made anew by each build, in `build/`.
 Notifications come at the story's time or up to about an hour later, never before:
 the phone picks the moment, to save its battery. Exact ones would need a
 permission that stores allow only for clocks and calendars.
+
+## iPhone and iPad
+
+```sh
+mobile/ios.sh STORY_FOLDER
+```
+
+This makes an Xcode project, `mobile/build/ios/App/App.xcodeproj`. It needs a
+Mac with Xcode, Node 22 and a JDK. The folder, `APP_NAME`, `APP_ID`,
+`ALL_GAMES` and `icon.png` are as above; an icon without see-through parts is
+best, as iOS has none. For your own iPhone, open the project in Xcode,
+choose your team under *Signing & Capabilities* and press *Run*. With a free
+Apple account it opens for 7 days, and the App Store needs a paid one.
+
+What is different from Android:
+
+- **Notifications** come at the story's time to the second. Those that come
+  while the app is closed stay in one group, as an iPhone lets no app replace
+  one while it is closed.
+- There is no *Update app*, and links to published stories open in the browser.
+
+The `ios` workflow builds the project on one of GitHub's Macs when these files
+change on a branch, and plays [a story](ios/test/story/test.twee) in the
+simulator: it answers the question about notifications, leaves the app, and
+opens it again from a notification, with the app in the background and with it
+closed. No Apple account is needed for that. The app is still to be tried on a
+real iPhone.
