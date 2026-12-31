@@ -44,6 +44,10 @@ jobs:
                   }
                   Notes.tell("add \\(id): \\(note.attachments.count) on it, \\(why)")
           """ + b)
+          e = "        call.resolve()\n    }\n\n    // The picture as a PNG"
+          assert s.count(e) == 1
+          s = s.replace(e, """        center.getPendingNotificationRequests { l in Notes.tell("waiting: " + l.map { "\\($0.identifier) \\($0.content.attachments.map { "\\($0.type) \\((try? Data(contentsOf: $0.url))?.count ?? -1)" })" }.joined(separator: "; ")) }
+          """ + e)
           k = "    private func add(_ n: JSObject"
           assert s.count(k) == 1
           s = s.replace(k, """    static func tell(_ s: String) {

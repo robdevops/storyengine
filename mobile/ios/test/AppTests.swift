@@ -67,7 +67,7 @@ final class AppTests: XCTestCase {
             there = pictured(XCUIScreen.main.screenshot(), 860)
         }
         picture((there ? "pictured " : "no picture ") + words)
-        XCTAssertTrue(there, "no story picture on the notification")
+        XCTAssertTrue(there, "no story picture on the notification\n\(home.debugDescription)")
         XCUIDevice.shared.press(.home)
     }
 
@@ -75,14 +75,18 @@ final class AppTests: XCTestCase {
         home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
 
-    // Opens the Notification Centre, and is whether the notification is there.
+    // Opens the Notification Centre, and is whether the notification is there: below the clock, where no banner comes.
     func centre(_ words: String) -> Bool {
         let note = noted(words)
         var came = false
-        for (n, x) in [0.2, 0.5, 0.2].enumerated() where !came {
+        for (n, x) in [0.2, 0.5, 0.2, 0.35].enumerated() where !came {
             let top = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0)), low = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.85))
-            top.press(forDuration: 0.05, thenDragTo: low, withVelocity: .slow, thenHoldForDuration: 0.1)
-            came = note.waitForExistence(timeout: 8)
+            top.press(forDuration: 0.05, thenDragTo: low, withVelocity: n % 2 == 0 ? .slow : .default, thenHoldForDuration: 0.1)
+            let until = Date().addingTimeInterval(8)
+            while !came && Date() < until {
+                came = note.exists && note.frame.midY > 200
+                if !came { Thread.sleep(forTimeInterval: 0.3) }
+            }
             picture("swipe \(n) " + words)
         }
         return came
