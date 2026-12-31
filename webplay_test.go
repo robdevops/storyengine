@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -26,7 +27,18 @@ func webPage(t *testing.T, before, script string, out any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	webPageOf(t, b, before, script, out)
+	webPageOf(t, openPlayer(t, b), before, script, out)
+}
+
+// openPlayer is the player b opening packages that no maker signed too, as
+// the tests' are (refuse_init_test.go).
+func openPlayer(t *testing.T, b []byte) []byte {
+	t.Helper()
+	const on = "\nconst OFFICIAL = true;\n"
+	if !bytes.Contains(b, []byte(on)) {
+		t.Fatal("the player has no OFFICIAL")
+	}
+	return bytes.Replace(b, []byte(on), []byte("\nconst OFFICIAL = false;\n"), 1)
 }
 
 // webPageOf is webPage with the player given.

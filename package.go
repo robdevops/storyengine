@@ -141,11 +141,11 @@ func scanPackage(pkg, name string, report ...func(error)) ([]variant, []string) 
 }
 
 // packageStories is scanPackage without the package's fix files, and
-// the app's id and version (none for a Unity build). A 32-bit iPhone app
-// is not read (isOnly32).
+// the app's id and version (none for a Unity build). A refused package
+// is not read (refusal).
 func packageStories(pkg, name string, report ...func(error)) ([]variant, []string, appMeta) {
-	if isOnly32(pkg) {
-		return nil, []string{pkg + ": " + only32Text}, appMeta{}
+	if why := refusal(pkg); why != "" {
+		return nil, []string{pkg + ": " + why}, appMeta{}
 	}
 	if data := unityZipData(pkg); data != "" { // a Unity build (unity.go)
 		return unityVariants(pkg+"!"+data, name), nil, appMeta{}

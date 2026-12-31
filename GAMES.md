@@ -19,7 +19,13 @@ Another version of the same game will most likely play too:
 | Duskwood | v1.10.25 | v1.10.17 | | de, en, es, fr, it, ja, ko, pl, pt, ru | yes |
 | Emily is Away | | | macOS | en | no |
 
-- **iPhone packages** must be 64-bit. A 32-bit one is refused, such
+- **Only official Android packages are opened**, signed by the game's
+  maker and unchanged. The iPhone versions listed are those storyengine
+  can read, but iPhone packages are refused, except in the web player
+  and the app on Android, for four games no longer sold there: Lifeline
+  2: Bloodline, Lifeline: Crisis Line, Lifeline: Flatline and Lifeline:
+  Whiteout.
+- **iPhone packages** must also be 64-bit. A 32-bit one is refused, such
   as Lifeline v1.10, Lifeline: Silent Night v1.2 and some copies of
   Lifeline 2: Bloodline v1.4.
 - **Languages** are those in the game itself.

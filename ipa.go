@@ -202,10 +202,6 @@ func appView(z *zip.Reader) *zip.Reader {
 // note that one is refused is its path, ": " and this.
 const only32Text = "a 32-bit iPhone app: storyengine needs a 64-bit one"
 
-// isOnly32Note reports whether the note n says a package is refused as a
-// 32-bit iPhone app.
-func isOnly32Note(n string) bool { return strings.HasSuffix(n, ": "+only32Text) }
-
 // isOnly32 reports whether the package at path is an iPhone app, or a
 // slim copy of one, whose executable has 32-bit code only: such an app is
 // not read. One with 64-bit code too is, and one whose executable is not
@@ -252,13 +248,13 @@ func isOnly32(path string) bool {
 	return machocode.Only32(head[:n])
 }
 
-// without32 is the package files pkgs but for those isOnly32 refuses, and
-// a note on each of those.
-func without32(pkgs []string) ([]string, []string) {
+// withoutRefused is the package files pkgs but for those refused (refusal),
+// and a note on each of those.
+func withoutRefused(pkgs []string) ([]string, []string) {
 	var out, notes []string
 	for _, p := range pkgs {
-		if isOnly32(p) {
-			notes = append(notes, p+": "+only32Text)
+		if why := refusal(p); why != "" {
+			notes = append(notes, p+": "+why)
 			continue
 		}
 		out = append(out, p)

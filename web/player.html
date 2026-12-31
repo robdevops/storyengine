@@ -1587,7 +1587,7 @@ body.scn #chat, body.scn #live { display: block; }
     </div>
     <div id="welcome" class="pane" role="tabpanel" aria-labelledby="tab-import">
 <!-- [GAMES -->
-    <p>Plays a chat-style story game from the game's own package. Drop in the game's Android package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b> or <b>.apkm</b>), or a <b>.zip</b> of its split APKs, or its iPhone package (<b>.ipa</b>). Or drop a story of your own: a Twee file (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>), or a chat story, from Twine or Inky, with its folder of pictures and sounds.</p>
+    <p>Plays a chat-style story game from the game's own package. Drop in the game's official Android package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b> or <b>.apkm</b>), or a <b>.zip</b> of its split APKs. Or drop a story of your own: a Twee file (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>), or a chat story, from Twine or Inky, with its folder of pictures and sounds.</p>
     <div class="drop" id="drop">
       <strong>Drop the game's package here</strong>
       <p>The package's story, for each language <code>XX</code>: a Twee story, <code>StoryData_XX.txt</code>, or <code>engine.js</code> with <code>waypoints_XX.json</code> and <code>categories_XX.json</code>. Used if present: the strings files, <code>styles.json</code>, fonts, music, images, and the app's own code and resources, for its look. A story file of your own ending <code>_XX</code> is that language's. A game made with MonoGame runs from its own program, <code>libassemblies</code>, and its <code>Content</code> folder; a fan translation of one (<code>.json</code>) is dropped with the package or added later.</p>
@@ -1598,7 +1598,7 @@ body.scn #chat, body.scn #live { display: block; }
 STORY-ONLY] -->
       <div class="btns">
 <!-- [GAMES -->
-        <label class="btn primary" for="pickArchive">Choose .apk / .ipa / .zip</label>
+        <label class="btn primary" for="pickArchive">Choose .apk / .zip</label>
 <!-- GAMES] -->
         <label class="btn" for="pickFiles" id="libOpen">Choose story files</label>
         <label class="btn" for="pickFolder" id="libFolder">Choose a story folder</label>
@@ -2152,17 +2152,183 @@ function authorTwee(bn) {
 }
 
 /* [GAMES */
+// ----- only official packages are opened, as the bot's (refuse.go): Android ones, signed with a certificate of a
+// supported game's maker and unchanged since. On Android, any copy of a game that is no longer sold there is opened too.
+const OFFICIAL = true;
+const MAKER_CERTS = new Set(["a4dd76ae38372ec5f5c8e41db7d9bbd398d31135a0c93b8ef22ea5eaf17367d2", "94d52eb8f9bd9537167a34f820bb79ca59a48a46122a267679c8d86133bc272f", "e9c1cab7c3dc4310c9ed920cbefce5301086c84aa99c70527b17914a6ec70be8", "60fe9e2da91fe7058ff16f76bd8f3d9ea3368cdc7bb873e5b24470ae53b50c15", "f1a04da42d194cec5cf801b2fde424e6f8e9dc5f0f69f04fbc258a55b548a9b0"]); // (series.go's: keep both in step)
+const MAKER_APPS = new Set(["d85130c25f18087d", "5758ea917c76170e", "9bd72324d8383673", "685d411496cadc38"]), GONE_APPS = new Set(["0078227c3effdb8b", "d14d11fd7a4b841c", "be9879155307df7a", "98f7a3d6b4fbb9e8", "dd155f84fef4d806", "2b4bcf122271caf5", "3b905567ca39ff79", "70ca8d7da64a4fad"]); // (prints of how the app ids start: textPrint)
+const idIn = (id, set) => { id = id.toLowerCase(); for (let n = 8; n <= id.length; n++) if (set.has(textPrint(id.slice(0, n)))) return true; return false; };
+const onAndroid = () => /Android/.test(navigator.userAgent) || (navigator.userAgentData || {}).platform === "Android" || (/^Linux (arm|aarch)/.test(navigator.platform) && navigator.maxTouchPoints > 0); // (a tablet asks for the computer's page)
+// What the archive blob, of these entries, is: "app", a phone's app that is opened, "outer", one that only holds apps, "slim", a slim copy of such a one, or "data", an app's
+// expansion file. It throws if it is refused.
+async function officialKind(blob, entries, name, slim) { // (slim: it is in a slim copy)
+  const no = (why) => { throw Object.assign(new Error(why), { refused: true }); }, has = (n) => entries.find((en) => en.name === n);
+  const plist = entries.find((en) => /^(?:Payload\/[^/]+\.app\/)?Info\.plist$/.test(en.name)), man = has("AndroidManifest.xml"), ext = extOf(name), end = await zipEnd(blob);
+  slim = slim || (!!end && latin(end.tail.subarray(22)).startsWith("storyengine slim revision "));
+  if (!plist && !man && !has("classes.dex") && ext !== "apk") {
+    if (ext === "obb") return "data";
+    if (entries.some((en) => extOf(en.name) === "apk" || UNI_MEDIA.test(en.name))) return slim ? "slim" : "outer";
+    no("not an official copy: it isn't signed");
+  }
+  let id = "";
+  try { if (plist) id = plistText(new Uint8Array(await (await extractZip(plist)).arrayBuffer()), "CFBundleIdentifier"); else if (man) id = readAxml(await (await extractZip(man)).arrayBuffer()).a.package.s || ""; } catch (e) { /* none */ }
+  if (onAndroid() && idIn(id, GONE_APPS)) return "app";
+  if (plist) no("an iPhone package: campfires opens a game's official Android package");
+  if (slim) { if (id ? !idIn(id, MAKER_APPS) : entries.some((en) => en.name.startsWith("assets/"))) no("a slim copy of a game with no known maker"); return "app"; } // (it has no signature: slim makes none of a refused package)
+  if (!(globalThis.crypto && crypto.subtle)) no("whether it is an official copy can't be checked on this page: open campfires at an https address");
+  let why; try { why = await signedWrong(blob, entries, end); } catch (e) { if (!(e instanceof BadSignature || /^(TypeError|DataError|InvalidCharacterError)$/.test(e.name))) no("can't tell whether it is an official copy: " + e.message); why = "its signature is damaged"; }
+  if (why) no("not an official copy: " + why);
+  return "app";
+}
+// Where a zip's end record is, and it with what follows; null if more follows than it says.
+async function zipEnd(blob) {
+  const n = Math.min(blob.size, 22 + 65536), b = await readBytes(blob, blob.size - n, n), d = new DataView(b.buffer);
+  for (let i = n - 22; i >= 0; i--) if (d.getUint32(i, true) === 0x06054b50 && i + 22 + d.getUint16(i + 20, true) === n) return { at: blob.size - n + i, tail: b.slice(i) };
+  return null;
+}
+class BadSignature extends Error {}
+const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+const digestOf = async (hash, b) => new Uint8Array(await crypto.subtle.digest(hash, b));
+// Does f on each of l, eight at a time, and gives the first text it answers with.
+async function eachOf(l, f) {
+  let next = 0, bad = ""; const work = async () => { while (next < l.length && !bad) { const x = next++, y = await f(l[x], x); if (y && !bad) bad = y; } };
+  await Promise.all(Array.from({ length: 8 }, work)); return bad;
+}
+// A piece of DER: its tag, all of it, and what is in it; derAll is the pieces that follow each other in b.
+function derAll(b) {
+  const out = [];
+  for (let o = 0; o < b.length;) {
+    let n = b[o + 1], h = 2; if (n === undefined || n === 128 || n > 132) throw new BadSignature("DER");
+    if (n > 128) { const k = n - 128; n = 0; for (let i = 0; i < k; i++) n = n * 256 + b[o + 2 + i]; h += k; }
+    if (!(o + h + n <= b.length)) throw new BadSignature("DER");
+    out.push({ tag: b[o], all: b.subarray(o, o + h + n), in: b.subarray(o + h, o + h + n) }); o += h + n;
+  }
+  return out;
+}
+const hexOf = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+// A certificate's serial number and issuer, as they stand, and its key.
+function certParts(cert) { const p = derAll(derAll(derAll(cert)[0].in)[0].in); if (p[0].tag === 0xa0) p.shift(); return { serial: p[0].all, issuer: p[2].all, key: p[5].all }; }
+async function rsaFits(cert, hash, pss, sig, b) {
+  const name = pss ? "RSA-PSS" : "RSASSA-PKCS1-v1_5", key = await crypto.subtle.importKey("spki", certParts(cert).key, { name, hash }, false, ["verify"]);
+  return crypto.subtle.verify(pss ? { name, saltLength: hash === "SHA-256" ? 32 : 64 } : { name }, key, sig, b);
+}
+// What is wrong with an APK's signature, "" if nothing is: it is signed with a certificate of MAKER_CERTS, and is as it was then
+// (internal/apksig). Its schemes 2, 3 and 3.1 cover the whole file.
+async function signedWrong(blob, entries, end) {
+  const u32 = (b, o) => { if (o + 4 > b.length) throw new BadSignature("short"); return new DataView(b.buffer, b.byteOffset, b.length).getUint32(o, true); };
+  if (!end) return "its zip has no end, or more after it";
+  const dir = u32(end.tail, 16); if (dir + u32(end.tail, 12) !== end.at) return "its zip isn't laid out as an app's";
+  const foot = dir < 32 ? new Uint8Array(24) : await readBytes(blob, dir - 24, 24);
+  if (latin(foot.subarray(8)) !== "APK Sig Block 42") return jarWrong(blob, entries);
+  const size = u32(foot, 0) + 8; if (u32(foot, 4) || size < 32 || size > 16777216 || size > dir) return "its signing block is damaged";
+  const block = await readBytes(blob, dir - size, size), schemes = new Map(); if (u32(block, 0) + 8 !== size || u32(block, 4)) return "its signing block is damaged";
+  for (let o = 8; o < size - 24;) {
+    const n = u32(block, o); if (u32(block, o + 4) || n < 4 || o + 8 + n > size - 24) return "its signing block is damaged";
+    const id = u32(block, o + 8); if ([0x7109871a, 0xf05368c0, 0x1b93ad61].includes(id)) { if (schemes.has(id)) return "its signing block is damaged"; schemes.set(id, block.subarray(o + 12, o + 8 + n)); }
+    o += 8 + n;
+  }
+  if (!schemes.size) return jarWrong(blob, entries);
+  const take = (r) => { const n = u32(r.b, 0); if (4 + n > r.b.length) throw new BadSignature("short"); const x = r.b.subarray(4, 4 + n); r.b = r.b.subarray(4 + n); return { b: x }; };
+  const pairs = (r) => { const out = new Map(); while (r.b.length) { const p = take(r), id = u32(p.b, 0); p.b = p.b.subarray(4); out.set(id, take(p).b); } return out; };
+  const whole = async (hash) => {
+    const tail = end.tail.slice(), ps = []; new DataView(tail.buffer).setUint32(16, dir - size, true);
+    for (const [src, from, to] of [[blob, 0, dir - size], [blob, dir, end.at], [new Blob([tail]), 0, tail.length]]) for (let o = from; o < to; o += 1048576) ps.push([src, o, Math.min(1048576, to - o)]);
+    const len = hash === "SHA-256" ? 32 : 64, sums = new Uint8Array(5 + ps.length * len); sums[0] = 0x5a; new DataView(sums.buffer).setUint32(1, ps.length, true);
+    await eachOf(ps, async ([src, o, n], i) => { const b = new Uint8Array(5 + n); b[0] = 0xa5; new DataView(b.buffer).setUint32(1, n, true); b.set(await readBytes(src, o, n), 5); sums.set(await digestOf(hash, b), 5 + len * i); });
+    return digestOf(hash, sums);
+  };
+  const algos = { 0x0101: ["SHA-256", true], 0x0102: ["SHA-512", true], 0x0103: ["SHA-256", false], 0x0104: ["SHA-512", false] };
+  let wrong = "it isn't signed by a known maker";
+  for (const id of [0x1b93ad61, 0xf05368c0, 0x7109871a]) {
+    if (!schemes.has(id)) continue;
+    for (const list = take({ b: schemes.get(id) }); list.b.length;) {
+      const s = take(list), signed = take(s).b; if (id !== 0x7109871a) s.b = s.b.subarray(8);
+      const sigs = pairs(take(s)), data = { b: signed }, digests = pairs(take(data)), cert = take(take(data)).b;
+      if (!wrong || !MAKER_CERTS.has(hexOf(await digestOf("SHA-256", cert)))) continue;
+      let fits = false; wrong = "";
+      for (const [a, sig] of sigs) {
+        const how = algos[a]; if (!how || wrong) continue;
+        if (!await rsaFits(cert, how[0], how[1], sig, signed)) wrong = "its signature doesn't fit its certificate";
+        else if (!sameBytes(await whole(how[0]), digests.get(a) || [])) wrong = "it was changed since it was signed";
+        else fits = true;
+      }
+      if (!fits && !wrong) wrong = "its signature is of a kind not known here";
+    }
+  }
+  return wrong;
+}
+// The same of an APK with the older signature alone: META-INF/MANIFEST.MF has a digest of each file, NAME.SF of that list, and NAME.RSA signs it.
+async function jarWrong(blob, entries) {
+  if (latin(await readBytes(blob, 0, 4)) !== "PK\x03\x04") return "something was put in front of it";
+  const files = new Map(); for (const en of entries) { if (files.has(en.name)) return "two of its files have one name"; files.set(en.name, en); }
+  const own = (n) => /^META-INF\/(?:MANIFEST\.MF|[^/]*\.(?:SF|RSA|DSA|EC))$/i.test(n), HASHES = [["sha-512", "SHA-512"], ["sha-384", "SHA-384"], ["sha-256", "SHA-256"], ["sha1", "SHA-1"], ["sha-1", "SHA-1"]];
+  const bytes = async (en) => { if (en.uncomp > 1073741824) throw new Error("a file in it is too large to check here"); return new Uint8Array(await (await extractZip(en)).arrayBuffer()); }, utf = (s) => new TextDecoder().decode(Uint8Array.from(s, (c) => c.charCodeAt(0)));
+  const digest = (part, end) => { for (const [n, hash] of HASHES) if (part.values.has(n + end)) return [hash, Uint8Array.from(atob(part.values.get(n + end)), (c) => c.charCodeAt(0))]; return null; };
+  const fits = async (part, end, b) => { const d = digest(part, end); return !!d && sameBytes(await digestOf(d[0], b), d[1]); };
+  const sections = (b) => { // a list's head, and its parts by the file each names
+    const text = latin(b), out = { head: { values: new Map(), raw: b }, files: new Map() }, line = /([^\r\n]*)(?:\r\n|\r|\n|$)/y; let o = /^[\r\n]*/.exec(text)[0].length;
+    for (let first = true; o < text.length; first = false) {
+      const part = { values: new Map() }, from = o; let last = null;
+      while (o < text.length) {
+        line.lastIndex = o; const l = line.exec(text)[1]; o = line.lastIndex; if (!l) break;
+        if (l[0] === "\x20") { if (last !== null) part.values.set(last, part.values.get(last) + l.slice(1)); else if (!first) throw new BadSignature("list"); continue; }
+        const c = l.indexOf(":"), n = (c < 0 ? l : l.slice(0, c)).toLowerCase(); if ((c < 0 || part.values.has(n)) && !first) throw new BadSignature("list");
+        part.values.set(n, c < 0 ? "" : l.slice(c + 1).replace(/^\x20/, "")); last = n;
+      }
+      part.raw = b.subarray(from, o); if (first) { out.head = part; continue; }
+      if (!part.values.has("name")) { if (part.values.size) throw new BadSignature("list"); continue; }
+      const name = utf(part.values.get("name")); if (out.files.has(name)) throw new BadSignature("list"); out.files.set(name, part);
+    }
+    return out;
+  };
+  let wrong = "it isn't signed";
+  for (const en of entries) {
+    const sigName = /^(META-INF\/[^/]*\.)(?:RSA|DSA|EC)$/i.exec(en.name); if (!sigName) continue;
+    const info = derAll(derAll(await bytes(en))[0].in); if (hexOf(info[0].in) !== "2a864886f70d010702") throw new BadSignature("PKCS7");
+    const data = derAll(derAll(info[1].in)[0].in), signers = derAll(data[data.length - 1].in); if (signers.length !== 1) throw new BadSignature("PKCS7"); /* (one) */
+    const one = derAll(signers[0].in), [issuer, serial] = derAll(one[1].in), certs = data.find((x) => x.tag === 0xa0 && x !== data[2]);
+    const cert = derAll(certs.in).map((x) => x.all).find((x) => { const p = certParts(x); return sameBytes(p.issuer, issuer.all) && sameBytes(p.serial, serial.all); }); if (!cert) throw new BadSignature("PKCS7");
+    if (wrong === "it isn't signed") wrong = "it isn't signed by a known maker";
+    if (!wrong || !MAKER_CERTS.has(hexOf(await digestOf("SHA-256", cert)))) continue;
+    const list = files.get(sigName[1] + "SF") || files.get(sigName[1] + "sf"), manifest = files.get("META-INF/MANIFEST.MF"); if (!list || !manifest) { wrong = "a list of its signature is missing"; continue; }
+    const hash = { "2b0e03021a": "SHA-1", "608648016503040201": "SHA-256", "608648016503040202": "SHA-384", "608648016503040203": "SHA-512" }[hexOf(derAll(one[2].in)[0].in)]; if (!hash) { wrong = "its signature is of a kind not known here"; continue; }
+    const attrs = one[3].tag === 0xa0 ? one[3] : null, sig = one[attrs ? 5 : 4].in, sf = await bytes(list); let signed = sf;
+    if (attrs) { // (what is signed is then these, with the list's digest among them)
+      const d = derAll(attrs.in).map((x) => derAll(x.in)).filter((x) => hexOf(x[0].in) === "2a864886f70d010904"), v = d.length === 1 ? derAll(d[0][1].in) : [];
+      if (v.length !== 1 || !sameBytes(v[0].in, await digestOf(hash, sf))) { wrong = "its list of digests isn't the one that was signed"; continue; }
+      signed = attrs.all.slice(); signed[0] = 0x31;
+    }
+    wrong = await rsaFits(cert, hash, false, sig, signed) ? await jarLists(sf, await bytes(manifest)) : "its signature doesn't fit its certificate";
+  }
+  return wrong;
+  async function jarLists(sf, mf) {
+    const { head, files: parts } = sections(sf), { files: listed } = sections(mf);
+    if ((head.values.get("x-android-apk-signed") || "").split(",").some((x) => /^\s*[23]\s*$/.test(x))) return "its newer signature was taken out";
+    if (!await fits(head, "-digest-manifest", mf)) { // (else each part of it has to fit)
+      for (const [n, l] of listed) if (!parts.has(n) || !await fits(parts.get(n), "-digest", l.raw)) return "its list of files doesn't fit its signature";
+      for (const n of parts.keys()) if (!listed.has(n)) return "files were taken out of it";
+    }
+    const fs = entries.filter((en) => !en.name.endsWith("/") && !own(en.name)); if (fs.some((en) => !listed.has(en.name))) return "files were added to it";
+    for (const n of listed.keys()) if (!files.has(n)) return "files were taken out of it";
+    const one = async (en) => (await fits(listed.get(en.name), "-digest", await bytes(en)) ? "" : "a file of it isn't the one that was signed");
+    const large = fs.filter((en) => en.uncomp > 8e6); // (one at a time: each is held whole)
+    let bad = await eachOf(fs.filter((en) => en.uncomp <= 8e6), one); for (const en of large) if (!bad) bad = await one(en);
+    return bad;
+  }
+}
 async function gather(list, progress) {
   // list: [{file, path}] -> candidates [{name, path, size, cls, get(), pkg}], pkg naming the archive a file is in.
   // Only a game's package is read, and an author's Twee story file.
-  const cands = [];
-  async function addArchive(blob, label, depth, pkg) {
+  const cands = []; let apps = 0, extra = ""; // (official apps read, and an expansion file without one)
+  async function addArchive(blob, label, depth, pkg, sure, slim) { // sure: it is in an app already looked at; slim: in a slim copy
     progress('Reading ' + label + ' …');
     const entries = await listZip(blob), view = ipaView(entries.map((en) => en.name));
+    let outer = false, cut = false; if (OFFICIAL && !sure) { progress(`Checking ${label} …`); const kind = await officialKind(blob, entries, label, slim); cut = kind === "slim"; if (kind === "app") apps++; else if (kind === "data") extra = label; else outer = true; }
     if (await isOnly32(entries)) throw new Error('a 32-bit iPhone app: campfires needs a 64-bit one');
     const phone = !!view || entries.some((en) => en.name === 'Info.plist'); // (or a slim copy of one)
     const plist = entries.find((en) => /^(?:Payload\/[^/]+\.app\/)?Info\.plist$/.test(en.name)); if (plist) cands.push({ name: 'info.plist', path: 'Info.plist', size: plist.uncomp, cls: 'res', depth: depth + 1, pkg, get: () => extractZip(plist) }); // (its id and version: see packOf)
     for (const en of entries) {
+      if (outer && !/^(apk|obb)$/.test(extOf(en.name)) && !UNI_MEDIA.test(en.name)) continue; // (nothing signs it)
       if (view) { if (!view.has(en.name)) continue; en.name = view.get(en.name); }
       const bn = baseName(en.name), ln = bn.toLowerCase(), cls = classify(ln);
       // (the data of a scene engine, under assets/data/: kept by path, see selectFiles)
@@ -2180,7 +2346,7 @@ async function gather(list, progress) {
         continue;
       }
       if (cls === 'archive') {
-        if (depth < 2 && !phone) { try { await addArchive(await extractZip(en), bn, depth + 1, pkg + "/" + en.name); } catch (e) { /* not an archive we can read */ } }
+        if (depth < 2 && !phone) { try { await addArchive(await extractZip(en), bn, depth + 1, pkg + "/" + en.name, !outer, cut); } catch (e) { if (e.refused) throw e; /* else not an archive we can read */ } }
         continue;
       }
       cands.push({ name: ln, path: en.name, size: en.uncomp, cls, phone, depth: depth + 1, pkg, get: () => extractZip(en) });
@@ -2200,6 +2366,7 @@ async function gather(list, progress) {
       own++;
     } else if (e === 'json') cands.push({ name: 'fix~' + cands.length, path: bn, size: f.size, cls: 'fix', depth: 0, pkg: '', get: copyOf(f) });
   }
+  if (extra && !apps) throw new Error(extra + ": an expansion file: drop it with its game's package");
   if (pkgs && own) throw new Error('Drop either a game\'s package or story files of your own, not both.');
   return cands;
 }
@@ -2373,7 +2540,7 @@ async function appCodeOf(all, progress, eng) {
    form of PNG). As internal/nib, internal/assetcar and internal/deepmap,
    which say how each is laid out. What doesn't hold throws.
    ---------------------------------------------------------------------- */
-const latin = (b) => { let s = ""; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return s; };
+const latin = (b) => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, 8192 + i)); return s; };
 const viewOf = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 const utf8 = (b) => new TextDecoder().decode(b);
 
@@ -23097,7 +23264,7 @@ async function chatGather(list, progress, told = true) { // (told: whether slips
     if (e === "zip") {
       const entries = await listZip(it.file), sum = (k) => entries.reduce((n, en) => n + en[k], 0);
       if (entries.length > 5000 || (sum("uncomp") > 5e8 && sum("uncomp") > sum("comp") * 20)) return null;
-      if (entries.some((en) => en.name === "AndroidManifest.xml" || en.name === "Info.plist" || /^Payload\//.test(en.name) || (extOf(en.name) !== "zip" && PACKAGE.includes(extOf(en.name))))) return null; // GAMES
+      if (entries.some((en) => en.name === "AndroidManifest.xml" || (en.name === "Info.plist" && entries.some((x) => x.name.startsWith("assets/"))) || /^Payload\//.test(en.name) || (extOf(en.name) !== "zip" && PACKAGE.includes(extOf(en.name))))) return null; // GAMES
       for (const en of entries) if (!/[\\/]$/.test(en.name) && !(en.uncomp > 1e7 && en.uncomp > en.comp * 100)) all.push({ path: stemOf(path) + "/" + en.name, size: en.uncomp, get: () => extractZip(en) });
     } else if (PACKAGE.includes(e)) return null;
     else all.push({ path, size: it.file.size, get: copyOf(it.file) });
@@ -23828,7 +23995,7 @@ async function handleInput(list, pub = "") {
       await uniVideos(cands); startMsg(''); return;
     }
 /* GAMES] */
-    if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, a .zip of its split APKs, or an .ipa), or a story of your own (.twee, .tw or .txt; from Inky, a .json file with a line like [chat Alice]).'); // GAMES
+    if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, or a .zip of its split APKs), or a story of your own (.twee, .tw or .txt; from Inky, a .json file with a line like [chat Alice]).'); // GAMES
 /* [STORY-ONLY
     if (!cands.length) throw new Error('None of these files is a story. Drop a .twee, .tw or .txt file or, from Inky, a .json file with a line like [chat Alice].');
 STORY-ONLY] */

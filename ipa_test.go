@@ -344,7 +344,7 @@ func TestIPA32Bit(t *testing.T) {
 			vs, notes := packageVariants(pkg)
 			line := pkg + ": a 32-bit iPhone app: storyengine needs a 64-bit one"
 			if !c.refused {
-				if len(vs) == 0 || slices.ContainsFunc(notes, isOnly32Note) {
+				if len(vs) == 0 || slices.ContainsFunc(notes, isRefusedNote) {
 					t.Errorf("%d stories, notes %q", len(vs), notes)
 				}
 				return

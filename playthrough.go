@@ -55,7 +55,7 @@ type trialReport struct {
 	Steps  int        `json:"steps"`
 	Rows   []trialRow `json:"results"`
 	walk   trialBar   // not saved
-	// refused is a note on each 32-bit iPhone app left out (isOnly32), not
+	// refused is a note on each refused package left out (refusal), not
 	// saved.
 	refused []string
 }
@@ -325,9 +325,11 @@ func (r *trialReport) leaf(path string, job func() error) error {
 		b.bar.Stage(b.file+": reading", b.lo, b.lo)
 	}
 	b.leaves++
-	if isPackage(path) && isOnly32(path) {
-		r.refused = append(r.refused, path+": "+only32Text)
-		return nil
+	if isPackage(path) {
+		if why := refusal(path); why != "" {
+			r.refused = append(r.refused, path+": "+why)
+			return nil
+		}
 	}
 	return job()
 }

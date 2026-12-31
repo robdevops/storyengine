@@ -19,7 +19,7 @@ storyengine slim game.apk
 ## What a copy keeps
 
 `storyengine slim [-delete] [PACKAGE|FOLDER] [-o OUT]` writes a slim copy of an
-Android or iPhone game package, or of a Unity build, zipped or in a folder
+[official](game-packages.md#official-packages) Android game package, or of a Unity build, zipped or in a folder
 ([Unity builds](#unity-builds)): a package of the same layout, the same APKs by
 the same names (a zip of split APKs of a Unity build becomes one APK), holding
 only what storyengine reads of it, so that it takes a few MB in place of tens.
@@ -53,7 +53,9 @@ has the build slimmed. It keeps:
   every drawable if the code looks pictures up by name. Without a map,
   the split APKs after the main one are left out.
 
-An iPhone package's copy has the files storyengine takes them for, in
+An iPhone package is
+[refused](game-packages.md#official-packages), as is any that isn't official. A
+copy of one made before has the files storyengine takes them for, in
 `assets/`, with its `Info.plist`, `InfoPlist.strings` files and, where
 the story's code is read, its executable, as `app.macho`. Pictures it
 uses are in `pictures/`; if any is out of the asset catalog, the whole
