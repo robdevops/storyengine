@@ -70,11 +70,6 @@ func counted(op addon.Op) bool {
 	return op.Op == "post" || op.Op == "react"
 }
 
-// inLine reports whether op, which names a post, keeps its place among the
-// chat's posts: an edit, or a delete, whose post's reply keyboard goes
-// with it, so the post with the next one goes first.
-func inLine(op addon.Op) bool { return op.Op == draftEditOp || op.Op == deleteOp }
-
 // every is the time signalbot takes to put back one token.
 func (s *server) every() time.Duration { return time.Minute / time.Duration(s.cfg.Rate) }
 
@@ -140,15 +135,15 @@ func (s *server) roomLocked(chat string, now time.Time) time.Duration {
 	return s.waitLocked(ch, now, heldPosts(ch))
 }
 
-// gateLocked queues op, or holds it, and is its ID: a post goes now if
-// the chat has a token for it and no post held before it, else it is
-// held; an op naming a held post is held behind it, and an edit or delete
-// behind any op held, so it keeps its place among the chat's posts as the bot
+// queueLoud queues op as it is, or holds it, and is its ID: a post goes
+// now if the chat has a token for it and no post held before it, else it
+// is held; an op naming a held post is held behind it, and an edit behind
+// any op held, so it keeps its place among the chat's posts as the bot
 // keeps it. Other ops go at once. s.mu is held.
-func (s *server) gateLocked(op addon.Op) string {
+func (s *server) queueLoud(op addon.Op) string {
 	ch := s.chats[op.Chat]
 	names := strings.HasPrefix(op.Post, heldPrefix) || strings.HasPrefix(op.ReplyTo, heldPrefix)
-	if ch != nil && inLine(op) && !names {
+	if ch != nil && op.Op == draftEditOp && !names {
 		s.flushLocked(op.Chat, ch, s.clock.Now())
 		names = len(ch.Held) > 0
 	}
@@ -192,7 +187,7 @@ func (s *server) flushLocked(chat string, ch *chat, now time.Time) {
 				dropped++
 			}
 			s.renameLocked(ch, h.ID, "")
-		case inLine(h.Op) && h.Op.Post == "": // its post was dropped
+		case h.Op.Op == draftEditOp && h.Op.Post == "": // its post was dropped
 		case !counted(h.Op):
 			s.send(h.Op)
 		case s.waitLocked(ch, now, 0) > 0:
@@ -246,10 +241,6 @@ func (s *server) renameLocked(ch *chat, id, to string) {
 		for _, d := range p.DraftPosts {
 			swap(&d.Post)
 		}
-	}
-	swap(&ch.Filler)
-	for i := range ch.Spent {
-		swap(&ch.Spent[i].Post)
 	}
 	swap(&ch.EndPost)
 	swap(&ch.ListPost)

@@ -941,7 +941,6 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		result := addon.Text(message)
 		if c.Keyboard && len(p.Keys) > 0 {
 			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: message, NoKeyboard: true})
-			s.keysPostedLocked(c.Chat, "")
 			result = addon.Result{}
 		}
 		s.mu.Unlock()
@@ -1143,7 +1142,6 @@ func (s *server) resetStoryLocked(c *addon.Context, ch *chat, name string) addon
 	}
 	if clearKeyboard {
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: message, NoKeyboard: true})
-		s.keysPostedLocked(c.Chat, "")
 		return addon.Result{}
 	}
 	return addon.Text(message)
@@ -2390,69 +2388,6 @@ var (
 	keyboardFiller = statusLine("Reply keyboard updated.")
 )
 
-// deleteOp is the outbox's op that deletes a post sent before (its Post),
-// for a bot that says it can (Server.Deletes).
-const deleteOp = "delete"
-
-// deletes reports whether the bot can delete a post.
-func (s *server) deletes() bool { return s.srv != nil && s.srv.Deletes() }
-
-// fills reports whether op is a filler, sent only for the keyboard.
-func fills(op addon.Op) bool {
-	return len(op.Buttons) == 0 && len(op.Images) == 0 && op.Audio == nil && op.Video == nil &&
-		(op.Text == dialogueFiller || op.Text == choicesFiller || op.Text == keyboardFiller)
-}
-
-// spent is a filler that no longer holds the keyboard, by its post op, and
-// how many posts have come after it.
-type spent struct {
-	Post  string `json:"post"`
-	Since int    `json:"since,omitempty"`
-}
-
-// outOfSight is how many posts push a filler off a reader's screen, so
-// that the chat doesn't jump under their eyes as it is deleted.
-const outOfSight = 20
-
-// scrolledLocked counts a post in chat, and deletes each spent filler it
-// has pushed out of sight. s.mu is held.
-func (s *server) scrolledLocked(chat string) {
-	ch := s.chats[chat]
-	if ch == nil || len(ch.Spent) == 0 {
-		return
-	}
-	var gone []string
-	ch.Spent = slices.DeleteFunc(ch.Spent, func(f spent) bool { return f.Post == "" }) // never sent
-	for i := range ch.Spent {
-		if ch.Spent[i].Since++; ch.Spent[i].Since >= outOfSight {
-			gone = append(gone, ch.Spent[i].Post)
-		}
-	}
-	ch.Spent = slices.DeleteFunc(ch.Spent, func(f spent) bool { return f.Since >= outOfSight })
-	for _, post := range gone { // (never the one holding the keyboard)
-		if s.deletes() {
-			s.queue(addon.Op{Op: deleteOp, Chat: chat, Post: post})
-		}
-	}
-}
-
-// keysPostedLocked marks chat's last filler as spent, now that a later
-// post has set or taken away the reply keyboard, and remembers filler,
-// that post's ID, if it is one itself ("" if not). Telegram's apps drop a
-// keyboard with the message that set it, so the filler holding the
-// keyboard is never deleted. s.mu is held.
-func (s *server) keysPostedLocked(chat, filler string) {
-	ch := s.chats[chat]
-	if ch == nil || !s.deletes() {
-		return
-	}
-	old := ch.Filler
-	ch.Filler = filler
-	if old != "" {
-		ch.Spent = append(ch.Spent, spent{Post: old})
-	}
-}
-
 // awayLocked reports whether p is at a long wait, its lines before it all
 // posted: one that shows a busy line, or would if the story had one.
 // s.mu is held.
@@ -2479,23 +2414,13 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 		}
 		want = slices.Repeat([]string{blankReplyKey}, n)
 	}
-	changed := p.Keyboard && !slices.Equal(p.Keys, want)
-	if !changed && p.Keyboard && len(want) > 0 && len(op.Buttons) == 0 && s.deletes() {
-		// The same keys again, so the filler holding them is spent.
-		ch := s.chats[op.Chat]
-		changed = ch != nil && ch.Filler != "" || fills(op)
-	}
-	if changed {
+	if p.Keyboard && !slices.Equal(p.Keys, want) {
 		if len(op.Buttons) == 0 {
 			op.Keyboard, op.NoKeyboard = want, len(want) == 0
 		} else {
 			// Telegram can't replace a reply keyboard and show inline
 			// buttons in the same message.
-			id := s.queue(addon.Op{Op: "post", Chat: op.Chat, Text: keyboardFiller, Keyboard: want, NoKeyboard: len(want) == 0})
-			s.keysPostedLocked(op.Chat, id)
-			if len(want) == 0 {
-				s.keysPostedLocked(op.Chat, "") // it holds no keyboard
-			}
+			s.queue(addon.Op{Op: "post", Chat: op.Chat, Text: keyboardFiller, Keyboard: want, NoKeyboard: len(want) == 0})
 		}
 		p.Keys = want
 		p.UsedKeys = p.UsedKeys || len(want) > 0
@@ -2505,18 +2430,7 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 	}
 	op.Silent = op.Op == "post" && !p.Loud
 	p.Loud = false
-	id := s.galleryLocked(p.MaxImages, op)
-	if op.Keyboard != nil || op.NoKeyboard {
-		filler := ""
-		if fills(op) {
-			filler = id
-		}
-		s.keysPostedLocked(op.Chat, filler)
-		if op.NoKeyboard {
-			s.keysPostedLocked(op.Chat, "") // it holds no keyboard
-		}
-	}
-	return id
+	return s.galleryLocked(p.MaxImages, op)
 }
 
 // maxPicture is the most a picture posted may hold: the bot's cap.

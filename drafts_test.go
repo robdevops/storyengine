@@ -190,11 +190,11 @@ func TestDraftEditHeld(t *testing.T) {
 	r.s.mu.Lock()
 	ch := r.s.chats[bobChat]
 	r.s.fillLocked(ch, r.clock.Now()).Tokens = 0 // the chat's tokens spent
-	id := r.s.gateLocked(addon.Op{Op: draftEditOp, Chat: bobChat, Post: "p1", Text: "hi"})
+	id := r.s.queueLoud(addon.Op{Op: draftEditOp, Chat: bobChat, Post: "p1", Text: "hi"})
 	sent := len(ch.Held) == 0 && id != ""
 	ch.Held = append(ch.Held, heldOp{Op: addon.Op{Op: "post", Chat: bobChat, Text: "Hi Bob."}, At: r.clock.Now(), ID: heldPrefix + "99"})
-	r.s.gateLocked(addon.Op{Op: draftEditOp, Chat: bobChat, Post: "p1", Text: "hi there"})
-	r.s.gateLocked(addon.Op{Op: draftEditOp, Chat: bobChat, Post: heldPrefix + "99", Text: "Hi Alice."})
+	r.s.queueLoud(addon.Op{Op: draftEditOp, Chat: bobChat, Post: "p1", Text: "hi there"})
+	r.s.queueLoud(addon.Op{Op: draftEditOp, Chat: bobChat, Post: heldPrefix + "99", Text: "Hi Alice."})
 	n := len(ch.Held)
 	r.s.mu.Unlock()
 	if !sent {
