@@ -32,6 +32,35 @@ final class AppTests: XCTestCase {
         XCTFail("nothing came of a tap on: \(words)\n\(app.debugDescription)")
     }
 
+    // Whether the story's picture, the orange square of picture.js, is on a banner: the top of the screen, a pixel a point.
+    // The flame of the app's own icon has far less blue in its orange.
+    func pictured(_ screen: XCUIScreenshot) -> Bool {
+        let w = 400, h = 130, full = screen.image
+        let p = UnsafeMutablePointer<UInt8>.allocate(capacity: w * h * 4)
+        defer { p.deallocate() }
+        p.initialize(repeating: 0, count: w * h * 4)
+        guard let whole = full.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let c = CGContext(data: p, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        let tall = CGFloat(w) * full.size.height / full.size.width
+        c.draw(whole, in: CGRect(x: 0, y: CGFloat(h) - tall, width: CGFloat(w), height: tall))
+        return stride(from: 0, to: w * h * 4, by: 4).filter { p[$0] > 235 && (140...175).contains(p[$0 + 1]) && (60...100).contains(p[$0 + 2]) }.count > 300
+    }
+
+    // Waits for a banner with the story's picture and keeps a screenshot of it, before anything is tapped.
+    func lookFor(_ words: String) {
+        let begun = Date()
+        while Date().timeIntervalSince(begun) < 60 { // (the story's waits are of 40 seconds)
+            if pictured(XCUIScreen.main.screenshot()) {
+                Thread.sleep(forTimeInterval: 0.5) // (it slides in)
+                picture("pictured " + words)
+                return
+            }
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        picture("no picture " + words)
+        XCTFail("no banner with the story's picture")
+    }
+
     // Presses Home until the app has left the screen: it goes with an animation, and a slow simulator can miss the press.
     func leave(_ words: String) {
         XCUIDevice.shared.press(.home)
@@ -114,6 +143,7 @@ final class AppTests: XCTestCase {
         leave("The doors are closing")
         Thread.sleep(forTimeInterval: 3) // (for the player to hand the list over)
         app.terminate()
+        lookFor("The doors are closing")
         open("The doors are closing")
         see("The doors are closing")
         see("Are you on the train") // the story so far is kept

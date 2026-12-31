@@ -8,9 +8,10 @@ momento y botones para cada tipo de línea. Se abre con la historia inicial, lis
 cambiarla. Las líneas se explican en [Tu primera historia en diez minutos](first-story.md).
 Todas las páginas están en el [índice](README.md).
 
-En tu primera visita, cuatro pasos breves te enseñan los botones que necesita una
-historia: *Nuevo pasaje*, *Conectar*, *Vista previa* y *Publicar*. *Ayuda*, en el menú
-del engranaje, los describe y puede volver a mostrarlos. La historia empieza en el
+En tu primera visita, un tutorial interactivo de nueve pasos breves te enseña a abrir un
+pasaje, dónde van su nombre y su texto, qué hacen los botones bajo el texto, y luego
+*Conectar*, *Vista previa* y *Publicar*. Para verlo de nuevo, elige *Mostrar tutorial
+interactivo* en *Ayuda*, en el menú del engranaje. La historia empieza en el
 pasaje que lleva la casa: el primero, hasta que elijas otro con *Empezar la historia
 aquí*.
 

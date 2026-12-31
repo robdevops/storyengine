@@ -9,9 +9,10 @@ l’histoire de départ, prête à modifier. Les lignes elles-mêmes sont dans
 [Votre première histoire en dix minutes](first-story.md). Toutes les pages sont dans
 l’[index](README.md).
 
-À votre première visite, quatre courtes étapes montrent les boutons dont une histoire a
-besoin : *Nouveau passage*, *Relier*, *Aperçu* et *Publier*. *Aide*, dans le menu de
-l’engrenage, les décrit et peut les montrer de nouveau. L’histoire commence par le
+À votre première visite, un tutoriel interactif montre en neuf courtes étapes comment ouvrir un
+passage, où vont son nom et son texte, à quoi servent les boutons sous le texte, puis
+*Relier*, *Aperçu* et *Publier*. Pour le revoir, choisissez *Lancer le tutoriel
+interactif* sous *Aide*, dans le menu de l’engrenage. L’histoire commence par le
 passage qui porte la maison : le tout premier, jusqu’à ce que vous en choisissiez un
 autre avec *Commencer l’histoire ici*.
 

@@ -543,6 +543,14 @@ function canvas() {
   const back = new Map(had.wins.map((w) => [w, Object.assign(make(by(w.id)), { side: w.side, col: w.col, past: w.past })])); wins = [...back.values()].sort((a, b) => (a.id === had.open) - (b.id === had.open)); row = had.row.filter((w) => back.has(w)).map((w) => back.get(w));
   tray = tray.filter((id) => !win(id)); open = win(had.open) ? had.open : wins.at(-1).id; sel = new Set([open]); draw(); layout(); place(); replay(); for (const [w, v] of back) if (wins.includes(v)) fly(by(v.id), frameOf(v), from.get(w) || spotOf(by(v.id)), v.el);
 }
+// how the windows stand, and putting them back so after something moved them
+const stoodAs = () => ({ rec, wins: wins.map((w) => ({ w, id: w.id, side: w.side, col: w.col, past: w.past })), row: row.filter((w) => wins.includes(w)), tray: [...tray], tucked, open, sel });
+function standAgain(s) {
+  if (rec !== s.rec) return; // (another story, or a newer version of it, has come meanwhile)
+  const back = new Map(s.wins.filter((x) => by(x.id)).map(({ w, id, side, col, past }) => [w, Object.assign(wins.includes(w) ? w : make(by(id)), { side, col, past })])), all = [...back.values()];
+  for (const w of wins) if (!all.includes(w)) w.el.remove(); wins = all; row = s.row.filter((w) => back.has(w)).map((w) => back.get(w));
+  tray = s.tray.filter((id) => by(id) && !win(id)); tucked = s.tucked; open = win(s.open) ? s.open : 0; sel = new Set([...s.sel].filter(by)); draw(); layout(); place(); replay();
+}
 $("tray").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if ("bare" in b.dataset) { canvas(); if (!e.detail) $("tray").querySelector("[data-bare]")?.focus(); } else if (b.dataset.up) openIt(+b.dataset.up); else { tray = tray.filter((id) => id !== +b.dataset.x); draw(); } };
 function make(p) {
   const n = p.id, e = document.createElement("section"), q = (c) => e.querySelector(c), me = () => by(n); e.className = "edit float"; e.dataset.win = n;
@@ -1028,7 +1036,7 @@ $("bStory").onclick = () => { const m = $("menu"); noTongues(); m.hidden = !m.hi
   b.onclick = () => { noTongues(); set(true); at(m); m.querySelector("[aria-current]")?.focus({ focusVisible: false }); };
   menu.onkeydown = (e) => { const all = [box, clear2, b, help], to = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === "Escape") { e.stopPropagation(); noTongues(); g.focus(); } else if (to) { e.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } };
   m.onkeydown = (e) => { const all = [...m.children], to = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === "Escape") { e.stopPropagation(); noTongues(); g.focus(); } else if (to) { e.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } };
-  document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#prefs,#tongues,#bGear")) noTongues(); }); }
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#prefs,#tongues,#bGear,#tour")) noTongues(); }); }
 $("menu").onclick = (e) => { const t = e.target.closest("button")?.dataset.t; if (t) menuDo(t); };
 const menuDo = (t) => { $("menu").hidden = true; ({ pub: () => tried(publishing), about: aboutPanel, theme: () => tried(() => themePanel()), langs: langsPanel, jots: jotsPanel, new: () => tried(async () => { await load(...blank(), true); toast($t("A new story. Change it, and it is saved.")); }), open: () => tried(stories), in: () => tried(async () => { const [f] = await choosing(matchMedia("(pointer:coarse)").matches ? "" : ".zip,.twee,.tw,.apk,.html,.htm"); if (f) await bring(f); }), zip: () => exporting("zip"), twee: () => exporting("twee"), page: () => exportPage(), app: () => handOver("app") })[t](); };
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu,#bStory,#tour")) $("menu").hidden = true; });
@@ -1127,24 +1135,34 @@ ${SWITCHES.map(([k, words]) => `<label class="flip">${$t(words)}<input type="che
   $("aRemind").onchange = (e) => { const v = e.target.value.trim(); if (v && !reminds(v)) { toast($t("Reminders are times like 1h, 24h, each of a minute or more.")); e.target.value = setting("reminders") || REMIND; return; } put("reminders", v === REMIND ? "" : v); if (!v) e.target.value = REMIND; };
   counts(); return s;
 }
-// the four buttons a story needs, in the help and shown one after another: by themselves to someone new, or from the help
+// the four buttons a story needs, in the help; the tutorial shows them and how to write in a passage, one after another: by itself to someone new, or from the help
 const LINEOF = "[ending The end]", BASICS = [
-  ["plus", $n("New passage"), $n("A story is made of passages, and this adds one. Double click or double tap a passage to write in it."), () => {}, () => [$("bNew")]],
-  ["join", $n("Link"), $n("Joins two passages with a choice. Click it, then the passage the choice leads to."), () => { if (!open) visit(by(start)); }, () => [win(open)?.el.querySelector(".wjoin"), $("bar").querySelector("[data-do=join]")]],
+  ["plus", $n("New passage"), $n("A story is made of passages, and this button adds one. Double click or double tap a passage to write in it."), () => {}, () => [$("bNew")]],
+  ["join", $n("Link"), $n("Joins two passages with a choice. Click it, then the passage the choice leads to."), () => {}, () => [win(open)?.el.querySelector(".wjoin"), $("bar").querySelector("[data-do=join]")]],
   ["play", $n("Preview"), $n("Plays the story while you write it."), () => {}, () => [$("bPlay"), $("tPlay")]],
   ...(AT ? [["up", $n("Publish"), $n("Puts the story online and gives you its link. It needs an ending first: a line like {line}."), () => { if ($("menu").hidden) $("bStory").click(); }, () => [$("menu").querySelector("[data-t=pub]")]]] : [])];
-const basics = () => `<table class="keys says firsts"><caption>${$t("First steps")}</caption>${BASICS.map(([icon, name, what]) => `<tr><td>${svg(icon)}</td><td><b>${$t(name)}</b><br>${$t(what, { line: `<code>${LINEOF}</code>` })}</td></tr>`).join("")}</table><button id="bTour" class="edge">${$t("Show me where")}</button>`;
+// what each button under a passage's text puts in it, as INSERT has them
+const PUTS = [$n("Carries on in another chat, with one person or a group."), $n("An answer the reader can pick."), $n("A picture, video, sound, place or music."), $n("A pause before the next message."), $n("Lines shown only when a condition is met."), $n("Sets a value for 'If' to check."), $n("The start, an ending, or a point to return to.")];
+const SAYS = "Alice: Are you awake?", TOUR = [
+  ["", BASICS[0][1], $n("A story is made of passages, and this button adds one."), () => {}, BASICS[0][4]],
+  ["", $n("Open a passage"), $n("Double click or double tap a passage to write in it."), (p) => { if (slim.matches) for (const w of [...wins]) lower(w.id); visit(p); }, (p) => [map.querySelector(`.card[data-id="${p.id}"]`)]],
+  ["", $n("Passage name"), $n("Choices lead to the passage by this name. Readers never see it."), (p) => openIt(p.id), (p) => [win(p.id)?.el.querySelector(".name")]],
+  ["", $n("Text"), $n("Write one message per line, after the name of who says it: {line}"), () => {}, (p) => [win(p.id)?.el.querySelector(".code")]],
+  ["", $n("Add to the text"), "", () => {}, (p) => [win(p.id)?.el.querySelector(".ins")]],
+  ...BASICS.slice(0x01),
+  ["", $n("Help"), $n("The guides, the keyboard shortcuts and this tutorial are here, in the gear menu."), () => { $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", "false"); if ($("prefs").hidden) $("bGear").click(); }, () => [$("bHelp")]]];
+const basics = () => `<table class="keys says firsts"><caption>${$t("First steps")}</caption>${BASICS.map(([icon, name, what]) => `<tr><td>${svg(icon)}</td><td><b>${$t(name)}</b><br>${$t(what, { line: `<code>${LINEOF}</code>` })}</td></tr>`).join("")}</table><button id="bTour" class="edge">${$t("Show live tutorial")}</button>`;
 // a ring around each button in turn, with a word on it. What is behind waits until it is over
 function tour() {
-  const d = $("tour"); let n = 0, at = null; const had = sel; noTongues(); $("menu").hidden = true; $("side").hidden = true; tab(false); if (covers()) noPanels();
-  const stand = () => { const seen = (e) => { const r = e?.getBoundingClientRect(); return !!r && r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
-    at = BASICS[n][4]().find(seen) || null; const r = at?.getBoundingClientRect(), t = $("tourTip"), s = $("tourRing"), w = t.offsetWidth, h = t.offsetHeight; s.hidden = !r; t.style.left = t.style.top = ""; if (!r) { t.style.left = (innerWidth - w) / 2 + "px"; t.style.top = (innerHeight - h) / 2 + "px"; return; }
-    Object.assign(s.style, { left: r.x - 6 + "px", top: r.y - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" }); const under = r.bottom + 18 + h < innerHeight, over = r.y - h - 18 > 0, side = !under && !over, x = !side ? r.x + r.width / 2 - w / 2 : r.right + 18 + w < innerWidth ? r.right + 18 : r.x - w - 18, y = under ? r.bottom + 18 : over ? r.y - h - 18 : r.y + r.height / 2 - h / 2; // (beside it on a low screen)
+  const d = $("tour"); let n = 0, at = null; const stood = stoodAs(), p = by(open) || by(start); noTongues(); $("menu").hidden = true; $("side").hidden = true; tab(false); if (covers()) noPanels();
+  const stand = () => { if (rec !== stood.rec) { d.close(); return; } const seen = (e) => { const r = e?.getBoundingClientRect(); return !!r && r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
+    at = TOUR[n][4](p).find(seen) || null; const r = at?.getBoundingClientRect(), t = $("tourTip"), s = $("tourRing"), say = $("tourSay"), read = say.scrollTop; t.style.maxHeight = ""; const w = t.offsetWidth; let h = t.offsetHeight; say.scrollTop = read; s.hidden = !r; t.style.left = t.style.top = ""; if (!r) { t.style.left = (innerWidth - w) / 2 + "px"; t.style.top = (innerHeight - h) / 2 + "px"; return; }
+    Object.assign(s.style, { left: r.x - 6 + "px", top: r.y - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" }); const under = r.bottom + 18 + h < innerHeight, over = r.y - h - 18 > 0, large = r.height > h + 90, low = !under && !over && !large && r.right + 18 + w >= innerWidth && r.x - w - 18 <= 0, side = !under && !over && !low, x = !side ? r.x + r.width / 2 - w / 2 : r.right + 18 + w < innerWidth ? r.right + 18 : r.x - w - 18, above = r.y - 30, below = innerHeight - r.bottom - 30; if (low) { h = Math.min(h, Math.max(above, below)); t.style.maxHeight = h + "px"; say.scrollTop = read; } const y = under || low && below > above ? r.bottom + 18 : over || low ? r.y - h - 18 : large ? r.bottom - h - 12 : r.y + r.height / 2 - h / 2; // (beside it on a low screen, or at the end of a big one; no room there: as high as there is room for, and its list scrolls)
     t.style.left = Math.max(12, Math.min(innerWidth - w - 12, x)) + "px"; t.style.top = Math.max(12, Math.min(innerHeight - h - 12, y)) + "px"; };
-  const show = () => { const [, name, what, before] = BASICS[n]; before(); BASICS[n][4]().find((e) => e?.getClientRects().length)?.scrollIntoView({ block: "nearest", inline: "nearest" }); $("tourName").textContent = $t(name); $("tourSay").textContent = $t(what, { line: LINEOF }); $("tourAt").textContent = `${n + 0x01}/${BASICS.length}`; $("tourOn").textContent = n < BASICS.length - 0x01 ? $t("Next") : $t("Done"); $("tourNo").hidden = n >= BASICS.length - 0x01; stand(); };
+  const show = () => { const [, name, what, before] = TOUR[n]; before(p); TOUR[n][4](p).find((e) => e?.getClientRects().length)?.scrollIntoView({ block: "nearest", inline: "nearest" }); $("tourName").textContent = $t(name); $("tourSay").innerHTML = what ? $t(what, { line: `<code>${n === 3 ? SAYS : LINEOF}</code>` }) : INSERT.map(([word, icon], k) => `<span>${svg(icon)}<span><b>${$t(word)}</b> ${$t(PUTS[k])}</span></span>`).join(""); $("tourAt").textContent = `${n + 0x01}/${TOUR.length}`; $("tourOn").textContent = n < TOUR.length - 0x01 ? $t("Next") : $t("Done"); $("tourNo").hidden = n >= TOUR.length - 0x01; stand(); };
   const again = new ResizeObserver(stand), slow = setInterval(stand, 200); // (the map slides there)
-  $("tourOn").onclick = () => { if (++n < BASICS.length) setTimeout(show); else d.close(); }; $("tourNo").onclick = () => d.close();
-  d.onclose = () => { if (!open) { sel = new Set([...had].filter(by)); draw(); } clearInterval(slow); again.disconnect(); $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", "false"); }; d.showModal(); show(); again.observe(document.body); $("tourOn").focus();
+  $("tourOn").onclick = () => { if (++n < TOUR.length) setTimeout(show); else d.close(); }; $("tourNo").onclick = () => d.close();
+  d.onclose = () => { clearInterval(slow); again.disconnect(); $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", "false"); noTongues(); standAgain(stood); }; d.showModal(); show(); again.observe(document.body); $("tourOn").focus();
 }
 // what a first chat needs, in the colours it has in a passage
 const samples = () => `<table class="keys says"><caption>${$t("Examples")}</caption>${[

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -1300,7 +1301,7 @@ func TestWriteTrueSet(t *testing.T) {
 	}
 }
 
-// TestWriteTour opens the editor for the first time: four steps show the buttons a
+// TestWriteTour opens the editor for the first time: nine steps show the buttons a
 // story needs, once by themselves and again from the help. A story that loses its start
 // begins with its topmost passage, one with no ending isn't published, and with no
 // room left the window not used for longest makes way.
@@ -1314,8 +1315,11 @@ func TestWriteTour(t *testing.T) {
 	const script = `localStorage.removeItem("campfires-tour");
   const got = {}, nap = (n) => new Promise((r) => setTimeout(r, n)), until = async (f) => { for (let n = 0; n < 250; n++) { if (f()) return true; await nap(20); } return false; };
   const ring = () => { const r = $("tourRing").getBoundingClientRect(); return (e) => { const b = e.getBoundingClientRect(); return Math.abs(b.x - 6 - r.x) < 2 && Math.abs(b.y - 6 - r.y) < 2; }; }, on = async (n, e) => { await until(() => $("tourAt").textContent[0] === String(n)); return until(() => { const x = e(); return x && !$("tourRing").hidden && ring()(x); }); };
-  got.alone = await until(() => $("tour").open); const marks = [() => $("bNew"), () => $("bar").querySelector("[data-do=join]"), () => $("bPlay"), () => $("menu").querySelector("[data-t=pub]")], steps = [];
-  for (const [k, e] of marks.entries()) { steps.push(await on(k + 0x01, e)); $("tourSay").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); $("tour").dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); await nap(250); steps.push(!$("tourRing").hidden && !$("sure").open); $("tourOn").click(); } got.steps = steps; await nap(200); got.over = [$("tour").open, $("menu").hidden, localStorage.getItem("campfires-tour")];
+  got.alone = await until(() => $("tour").open); const mine = (q) => () => win(start) && win(start).el.querySelector(q), marks = [() => $("bNew"), () => map.querySelector(".card[data-id='" + start + "']"), mine(".name"), mine(".code"), mine(".ins"), mine(".wjoin"), () => $("bPlay"), () => $("menu").querySelector("[data-t=pub]"), () => $("bHelp")], steps = [];
+  for (const [k, e] of marks.entries()) { steps.push(await on(k + 0x01, e)); $("tourSay").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); $("tour").dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); await nap(250); steps.push(!$("tourRing").hidden && !$("sure").open); $("tourOn").click(); } got.steps = steps; await nap(200); got.over = [$("tour").open, $("menu").hidden && $("prefs").hidden, localStorage.getItem("campfires-tour"), wins.length]; openIt(P[1].id); $("bHelp").click(); $("bTour").click(); for (let n = 0; n < 3; n++) { $("tourOn").click(); await nap(60); } $("tourNo").click(); await nap(60); got.back = [wins.map((w) => w.id).join() === String(P[1].id), open === P[1].id]; shut(P[1].id);
+  // several open and none in use, one that was gone back in, and some put away together: as they stood
+  const stood = () => JSON.stringify([wins.map((w) => [w.id, w.side, w.past]), row.filter((w) => wins.includes(w)).map((w) => w.id), tray, open, [...sel], !!tucked]), through = async (n) => { const old = stood(); tour(); for (let k = 0; k < n; k++) { $("tourOn").click(); await nap(60); } $("tour").close(); await nap(60); got.stood.push(stood() === old || old + " " + stood()); }; got.stood = [];
+  for (const p of P.slice(1, 4)) openIt(p.id); takeOver(P[3].id, P[4].id, [P[3].id]); open = 0; sel = new Set([P[2].id]); draw(); await through(3); await through(9); openIt(start); canvas(); await through(4); canvas(); shutAll(); while (wins.length) shut(wins[0].id); tray = []; draw();
   $("bHelp").click(); got.help = [document.querySelectorAll(".firsts tr").length, document.querySelectorAll(".firsts ~ .says tr").length]; $("bTour").click(); got.again = [$("tour").open, $("side").hidden]; $("tourNo").click(); got.skip = $("tour").open;
   const card = (n, at) => ":: " + n + ' {"position":"' + at + '","size":"100,100"}\nAlice: Hi.\n\n';
   lay(card("Low", "300,500") + card("Top", "300,100") + card("Mid", "300,300")); draw(); got.start = [by(start).title]; remove([start]); got.start.push(by(start).title);
@@ -1328,7 +1332,7 @@ func TestWriteTour(t *testing.T) {
 		Got   map[string]any
 	}
 	sitePage(t, out, "write/", script, &got, "--window-size=1500,900")
-	want := map[string]any{"alone": true, "steps": []any{true, true, true, true, true, true, true, true}, "over": []any{false, true, "1"}, "help": []any{4.0, 3.0}, "again": []any{true, true}, "skip": false,
+	want := map[string]any{"alone": true, "steps": slices.Repeat([]any{true}, 18), "over": []any{false, true, "1", 0.0}, "back": []any{true, true}, "stood": []any{true, true, true}, "help": []any{4.0, 3.0}, "again": []any{true, true}, "skip": false,
 		"start": []any{"Low", "Top"}, "stops": 1.0, "goes": true, "room": []any{2.0, 0.0, 1.0}}
 	if !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)

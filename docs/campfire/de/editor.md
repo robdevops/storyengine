@@ -9,9 +9,10 @@ Startgeschichte, die du gleich ändern kannst. Die Zeilen selbst erklärt
 [Deine erste Geschichte in zehn Minuten](first-story.md).
 Alle Seiten stehen in der [Übersicht](README.md).
 
-Beim ersten Besuch zeigen dir vier kurze Schritte die Knöpfe, die eine Geschichte
-braucht: *Neuer Abschnitt*, *Verbinden*, *Vorschau* und *Veröffentlichen*. Unter *Hilfe*
-im Zahnrad-Menü stehen sie noch einmal und lassen sich wieder zeigen. Die Geschichte
+Beim ersten Besuch zeigt dir ein Live-Tutorial in neun kurzen Schritten, wie du einen
+Abschnitt öffnest, wo sein Name und sein Text stehen, was die Knöpfe unter dem Text tun,
+und dann *Verbinden*, *Vorschau* und *Veröffentlichen*. Mit *Live-Tutorial zeigen* unter
+*Hilfe* im Zahnrad-Menü siehst du es wieder. Die Geschichte
 beginnt mit dem Abschnitt, der das Haus trägt: dem ersten, bis du mit *Geschichte hier
 beginnen* einen anderen wählst.
 

@@ -8,9 +8,9 @@ type, and buttons for every kind of line. It opens with the starter story, ready
 change. The lines themselves are in [Your first story in ten minutes](first-story.md).
 All the pages are in the [index](README.md).
 
-On your first visit four short steps point out the buttons a story needs: *New passage*,
-*Link*, *Preview* and *Publish*. *Help* in the gear menu lists them and can show them
-again. The story starts with the passage that has the house on it: the first one, until
+On your first visit a live tutorial of nine short steps shows how to open a passage, where its name and text go, what the buttons under the
+text do, and *Link*, *Preview* and *Publish*. To see it again, choose *Show live
+tutorial* under *Help* in the gear menu. The story starts with the passage that has the house on it: the first one, until
 you choose another with *Start the story here*.
 
 The buttons above the phone help with trying things out. On the left, the first restarts
