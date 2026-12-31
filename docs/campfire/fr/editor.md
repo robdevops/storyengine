@@ -59,8 +59,8 @@ lien : ce passage s’ouvre dans sa propre fenêtre. Cela marche aussi avec les
 à gauche, où une flèche sélectionnée montre les deux passages qu’elle relie. Avec Ctrl
 enfoncée (⌘ sur un Mac), il s’ouvre en remplaçant l’actuel ; *Retour*, au-dessus du
 texte, ramène alors au précédent. *Ouvrir les passages dans de nouvelles fenêtres*, dans
-le menu de l’engrenage en haut à droite, inverse les deux. La langue et l’aide s’y
-trouvent aussi. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
+le menu de l’engrenage en haut à droite, inverse les deux. L’*Effet translucide* des
+fenêtres et des panneaux, la langue et l’aide s’y trouvent aussi. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
 texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un
 lien vers celui-ci : cliquez sur l’un d’eux pour y aller. *Relier* crée un lien vers un
 autre passage, ou change celui où se trouve le curseur : tapez quelques lettres d’un

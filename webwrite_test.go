@@ -1265,7 +1265,7 @@ func TestWriteTrueSet(t *testing.T) {
   const hall = named("Hall"); shut(p.id); sel.clear(); way = [p.id, hall.id]; draw(); const heads = () => [...$("lines").children].map((l) => l.getAttribute("marker-end") + l.getAttribute("class")).filter((x) => x.includes("ot")).join(); got.head = [heads(), [...$("lines").children].at(-1).getAttribute("class"), getComputedStyle(document.querySelector("#tipHot path")).fill === getComputedStyle($("lines").lastChild).stroke].join();
   const name = () => $("state").querySelector("[data-go='" + hall.id + "']"); name().click(); got.one = [wins.length, [...sel].join() === hall.id + ""].join(); name().click(); got.two = [wins.length, open === hall.id].join(); shut(hall.id); sel.clear(); way = [p.id, hall.id]; draw(); name().click(); await nap(500); name().click(); got.slow = wins.length;
   // passages have windows of their own, unless the switch is off
-  got.own = [localStorage.getItem("campfires-window"), apart({}), apart({ ctrlKey: true })].join(); $("bGear").click(); got.box = $("apart").checked; $("apart").click(); got.off = [localStorage.getItem("campfires-window") === "", apart({})].join(); $("apart").click(); got.on = apart({}); localStorage.removeItem("campfires-window"); shutAll();
+  got.own = [localStorage.getItem("campfires-window"), apart({}), apart({ ctrlKey: true })].join(); $("bGear").click(); got.box = $("apart").checked; $("apart").click(); got.off = [localStorage.getItem("campfires-window") === "", apart({})].join(); $("apart").click(); got.on = apart({}); const solid = () => getComputedStyle($("live")).backdropFilter === "none"; got.glass = [solid(), $("glass").checked, ($("glass").click(), solid()), localStorage.getItem("campfires-glass"), ($("glass").click(), solid())].join(); localStorage.removeItem("campfires-window"); shutAll();
   // the examples of the help are lines as a passage has them
   $("bHelp").click(); const lines2 = [...document.querySelectorAll(".says:not(.firsts) code")].map((c) => c.textContent), told2 = P.length; add(); const demo = P.at(-1); demo.text = lines2.join("\n"); draw(); await nap(300); got.help = [lines2.length, document.querySelectorAll(".says:not(.firsts) code span").length, (openIt(demo.id), await nap(300), win(demo.id).el.querySelector(".why").textContent), P.length - told2].join(); remove([demo.id]); shutAll();
   // icon.png, over the size at which a photo is made smaller, and a JPEG of that name
@@ -1284,7 +1284,7 @@ func TestWriteTrueSet(t *testing.T) {
 	}
 	sitePage(t, out, "write/", script, &got, "--window-size=1500,900")
 	want := map[string]string{"set": "Set; 0; to true|to false", "line": "[set lamp to false]", "if": "Show this only if; 0; is true|is false", "else": "Or else, if; 0; is true|is false", "kept": "true", "kind": "true",
-		"head": "url(#tipHot)hot,hot,true", "one": "0,true", "two": "1,true", "slow": "0", "own": ",true,false", "box": "true", "off": "true,false", "on": "true", "help": "3,3,,1",
+		"head": "url(#tipHot)hot,hot,true", "one": "0,true", "two": "1,true", "slow": "0", "own": ",true,false", "box": "true", "off": "true,false", "on": "true", "glass": "false,true,true,off,false", "help": "3,3,,1",
 		"none": "true", "big": "true", "names": "icon.png", "icon": "image/png 512 512", "shown": "true", "names2": "icon.png", "icon2": "image/png 200 200", "left": "false", "names3": "icon.jpg true", "put": "icon-2.jpg icon-3.png true", "zip": "image/png 200 200"}
 	if !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)

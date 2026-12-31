@@ -57,7 +57,8 @@ y ese pasaje se abre en su propia ventana. También funciona con los nombres de 
 la izquierda, donde una flecha seleccionada muestra los dos pasajes que une. Con Ctrl
 presionada (⌘ en una Mac), se abre en lugar del actual; *Volver*, encima del texto,
 regresa entonces al anterior. *Abrir pasajes en ventanas nuevas*, en el menú del
-engranaje de arriba a la derecha, lo invierte. Ahí están también el idioma y la ayuda.
+engranaje de arriba a la derecha, lo invierte. Ahí están también
+el *Aspecto translúcido* de ventanas y paneles, el idioma y la ayuda.
 El mapa no se mueve. *Mostrar en el árbol de la historia*, encima del texto, lleva el
 mapa hasta el pasaje. *Qué lleva aquí* muestra los pasajes que enlazan con este: haz
 clic en uno para ir a él. *Conectar* crea un enlace a otro pasaje o cambia el enlace

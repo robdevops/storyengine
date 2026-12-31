@@ -58,8 +58,8 @@ Link führt, und dieser Abschnitt öffnet sich in einem eigenen Fenster. Das geh
 den Namen unten links, wo ein ausgewählter Pfeil die beiden Abschnitte zeigt, die er
 verbindet. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich an Stelle des
 jetzigen; *Zurück* über dem Text führt dann zum vorigen. *Abschnitte in neuen Fenstern
-öffnen*, im Menü mit dem Zahnrad oben rechts, tauscht beides. Dort sind auch die Sprache
-und die Hilfe. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
+öffnen*, im Menü mit dem Zahnrad oben rechts, tauscht beides. Dort sind auch
+*Durchscheinend* (für Fenster und Leisten), die Sprache und die Hilfe. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
 bewegt die Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link
 zu diesem: Klick auf einen, um hinzugehen. *Verbinden* fügt einen Link zu einem weiteren
 Abschnitt ein oder ändert den, in dem der Cursor steht: Tipp ein paar Buchstaben eines
