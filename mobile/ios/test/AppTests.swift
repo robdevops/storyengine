@@ -22,33 +22,49 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(there, "not on the screen: \(words)\n\(app.debugDescription)")
     }
 
-    // Taps the notification where it stays, in the Notification Centre: a search of the Home Screen takes longer than a
-    // banner is there.
+    // Taps the banner as it comes. A search of the Home Screen takes longer than a banner is there, so its place is tapped
+    // again and again: under the clock and above the first row of icons. If none is caught, the notification is opened from the
+    // Notification Centre, in each of the ways that has.
     func open(_ words: String) {
-        Thread.sleep(forTimeInterval: 47) // (the story's waits are of 40 seconds)
+        let banner = home.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 200, dy: 74))
+        let begun = Date()
+        var said = "banner:"
+        while Date().timeIntervalSince(begun) < 60 { // (the story's waits are of 40 seconds)
+            banner.tap()
+            if app.state == .runningForeground {
+                picture("banner " + words)
+                return
+            }
+            said += String(format: " %.0f", Date().timeIntervalSince(begun))
+            Thread.sleep(forTimeInterval: 0.7)
+        }
         picture("home " + words)
-        Thread.sleep(forTimeInterval: 10) // (a swipe that starts on the banner moves the banner)
         let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
         var came = false
-        for (n, (x, y)) in [(0.2, 0.0), (0.5, 0.0), (0.2, 0.01), (0.5, 0.01)].enumerated() where !came {
-            let top = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)), low = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.85))
-            top.press(forDuration: 0.05, thenDragTo: low, withVelocity: n % 2 == 0 ? .slow : .fast, thenHoldForDuration: 0.1)
+        for (n, x) in [0.2, 0.5, 0.2].enumerated() where !came {
+            let top = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0)), low = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.85))
+            top.press(forDuration: 0.05, thenDragTo: low, withVelocity: .slow, thenHoldForDuration: 0.1)
             came = note.waitForExistence(timeout: 8)
             picture("swipe \(n) " + words)
         }
-        XCTAssertTrue(came, "no notification: \(words)\n\(home.debugDescription)")
-        // what is found first can be a frame around the notification: each that has the words is tapped at its own place
-        var opened = false
-        for n in 0..<4 where !opened {
-            let all = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).allElementsBoundByIndex
-            guard !all.isEmpty else { break }
-            let one = all[n % all.count]
-            print("TAP \(n) of \(all.count): type \(one.elementType.rawValue), \(one.frame), hittable \(one.isHittable)")
-            one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            opened = app.wait(for: .runningForeground, timeout: 12)
-            picture("tap \(n) " + words)
+        XCTAssertTrue(came, "no notification: \(words)\n\(said)\n\(home.debugDescription)")
+        let ways: [(String, () -> Void)] = [
+            ("touch", { note.press(forDuration: 0.15) }),
+            ("twice", { note.doubleTap() }),
+            ("aside", { note.swipeRight() }),
+            ("held", { note.press(forDuration: 1.2) })
+        ]
+        for (name, way) in ways where note.exists {
+            said += "\n\(name): type \(note.elementType.rawValue), \(note.frame), hittable \(note.isHittable)"
+            way()
+            let opened = app.wait(for: .runningForeground, timeout: 8)
+            picture("\(name) " + words)
+            if opened { return }
+            let button = home.buttons["Open"]
+            if button.exists { button.tap() }
+            if app.wait(for: .runningForeground, timeout: 5) { return }
         }
-        XCTAssertTrue(opened, "the tap didn't open the app")
+        XCTFail("the notification didn't open the app\n\(said)\n\(home.debugDescription)")
     }
 
     func testNotifications() {
