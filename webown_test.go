@@ -15,6 +15,7 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -445,6 +446,7 @@ func TestWebInstall(t *testing.T) {
 	}
 	const app = `<head><script>{ const m = matchMedia.bind(window); window.matchMedia = (q) => (q.includes("standalone") && sessionStorage.app ? { matches: true } : m(q)); }</script>`
 	files, seen := http.FileServer(http.Dir(out)), []string{}
+	var mu sync.Mutex // guards seen: the browser asks for several files at once
 	var got struct {
 		Error, Install, App string
 		Asked               bool
@@ -456,7 +458,9 @@ func TestWebInstall(t *testing.T) {
 			w.Header().Set("Referrer-Policy", "unsafe-url")
 			io.WriteString(w, strings.Replace(pageRules.ReplaceAllString(string(b), ""), "<head>", app, 1)+more)
 		}
+		mu.Lock()
 		seen = append(seen, r.URL.RequestURI())
+		mu.Unlock()
 		switch r.URL.Path {
 		case "/":
 			w.Header().Set("Content-Type", "text/html")
@@ -478,7 +482,9 @@ func TestWebInstall(t *testing.T) {
 			files.ServeHTTP(w, r)
 		}
 	}), &got)
+	mu.Lock()
 	ways := strings.Join(seen, " ")
+	mu.Unlock()
 	if got.Error != "" || !strings.HasPrefix(got.Install, "Install Campfires as a web app?") || !got.Asked || !strings.HasPrefix(got.App, "A") || !strings.Contains(got.App, "Shut it?") || strings.Contains(got.App, "?story") ||
 		!strings.Contains(ways, "/play/?story=the-gate&install") || strings.Count(ways, "/play/?story=the-gate") != 2 {
 		t.Errorf("got %+v by %s", got, ways)

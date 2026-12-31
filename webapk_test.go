@@ -610,11 +610,11 @@ func TestPublishPage(t *testing.T) {
   const pick = (id) => { picture.own = false; become(now.mine.find((x) => x.id === id)); $("genre").value = "drama"; }, until = async (f) => { for (let n = 0; !f(); n++) { if (n > 200) throw new Error("waited for " + f + " " + $("made").textContent + JSON.stringify(sent)); await new Promise((r) => setTimeout(r, 20)); } };
   const send = async () => { const n = sent.length; ready(); if ($("publish").disabled) throw new Error("not ready " + JSON.stringify([now.busy, now.safe, now.auto, !!now.story, $("title").value, $("genre").value, $("own").checked, sent])); $("publish").click(); await until(() => sent.length > n && !now.busy); return sent[n]; };
   await login("Alice"); await until(() => now.mine.length); $("own").checked = $("rules").checked = true;
-  const has = () => $("coverNow").hasAttribute("src"), got = [], own = await pic("red"), icon = await pic("blue");
+  const has = () => $("coverNow").hasAttribute("src"), got = [], asked = () => !$("cover").parentNode.hidden && $("coverHas").hidden, own = await pic("red"), icon = await pic("blue");
   await setStory([gate]); pick("lamp"); await picture.set(own, true); got.push(has(), (await send()).startsWith("lamp "), has());
   await setStory([gate]); pick("door"); got.push(await send());
-  await setStory([gate, f("gate/icon.png", icon)]); pick("lamp"); await until(has); got.push((await send()).startsWith("lamp "));
-  await setStory([gate, f("gate/icon.png", icon)]); got.push(has(), !!now.update); await setStory([gate]); got.push(has(), await send()); // (the same files once more: still that story)
+  await setStory([gate, f("gate/icon.png", icon)]); pick("lamp"); await until(has); got.push((await send()).startsWith("lamp ")); await until(() => !asked()); got.push(asked(), $("coverHas").hidden);
+  await setStory([gate, f("gate/icon.png", icon)]); got.push(has(), !!now.update); await setStory([gate]); got.push(has(), asked(), await send()); // (the same files once more: still that story)
   mineNow.push({ ...mineNow[0], id: "gate", title: "The gate" }); become(null); await setStory([gate, f("gate/icon.png", icon)]); $("genre").value = "drama"; got.push((await send()).split(" ")[0], $("done").hidden, now.update.id, $("anew").hidden); await setStory([f("odd.txt", "x")]); await setStory([gate]); got.push(now.update.id); const mill = f("mill/mill_en.twee", ":: StoryTitle\nThe mill\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending The end: Done.]\n"); await setStory([mill]); got.push(now.update, $("title").value);
   // the title of a story that is out already: an update, when that is pressed
   await setStory([gate]); await mine(""); got.push(now.update === null, $("same").hidden); $("sameGo").click(); got.push(now.update.id, $("same").hidden, $("publish").textContent); $("anew").firstElementChild.click(); got.push(now.update, $("anew").hidden);
@@ -632,7 +632,7 @@ func TestPublishPage(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "publish", siteLogin+script, &got)
-	if want := []any{true, true, true, "door", true, true, true, false, "lamp", "new", false, "gate", false, "gate", nil, "The mill", true, false, "gate", true, "Publish the update", nil, true,
+	if want := []any{true, true, false, "door", true, false, false, true, true, false, true, "lamp", "new", false, "gate", false, "gate", nil, "The mill", true, false, "gate", true, "Publish the update", nil, true,
 		true, "The lamp", "3", 0.0, "", 9.0, 3.0, true, true, 0.0, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
 	}
@@ -640,10 +640,12 @@ func TestPublishPage(t *testing.T) {
 	got.Got = nil
 	sitePage(t, out, "edit", siteLogin+`
   const got = [], sent = []; library.call = async () => ({ safe: true, name: "Alice", at: "alice", stories: [{ id: "", title: "The door", about: "A.", author: "Alice", langs: "en de", genre: "drama", tags: "", status: "live", older: 1 }] }); library.edit = async (at, who, o) => { sent.push([o.id, o.title, !!o.unlisted, o.cover || "", o.langs.join(" ")].join()); return { id: o.id }; };
-  await login("Alice"); for (let n = 0; n < 100 && $("form").hidden; n++) await new Promise((r) => setTimeout(r, 20)); got.push([...$("tools").children].map((b) => b.textContent).join()); got.push($("title").value, $("save").disabled); $("title").value = "The hatch"; $("unlisted").checked = true; $("form").requestSubmit(); await new Promise((r) => setTimeout(r, 100)); got.push(sent.join("|"), $("made").textContent.slice(0, 21));
+  await shelf.put({ id: "r", title: "The door", text: "", changed: 1, web: "" }); await login("Alice"); for (let n = 0; n < 100 && $("form").hidden; n++) await new Promise((r) => setTimeout(r, 20)); got.push([...$("tools").children].map((b) => b.textContent).join()); got.push($("title").value, $("save").disabled); $("title").value = "The hatch"; $("unlisted").checked = true; $("form").requestSubmit(); await new Promise((r) => setTimeout(r, 100)); got.push(sent.join("|"), $("made").textContent.slice(0, 21));
+  // (a new thumbnail goes to the editor's copy as well)
+  { const k = document.createElement("canvas"); k.width = 60; k.height = 40; await picture.set(await new Promise((r) => k.toBlob(r)), true); $("form").requestSubmit(); await new Promise((r) => setTimeout(r, 300)); const p = await createImageBitmap(await shelf.file("r", "icon.png")); got.push(p.width, p.height); }
   await account.out(); got.push($("form").hidden, $("outside").hidden); return { got };
 `, &got)
-	if want := []any{"Open in the editor,Update files,Older versions,Delete", "The door", false, ",The hatch,true,,en de", "The changes are saved", true, false}; !reflect.DeepEqual(got.Got, want) {
+	if want := []any{"Open in the editor,Update files,Older versions,Delete", "The door", false, ",The hatch,true,,en de", "The changes are saved", 512.0, 512.0, true, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s the edit page gives %v, want %v", got.Error, got.Got, want)
 	}
 	// the author's own page: two buttons under a story; beside them what else can be done is on its Edit page
@@ -937,7 +939,7 @@ func TestAppPage(t *testing.T) {
   $("saveKey").click(); now.key = second; changed(); got.next = text("placeLost"); await make(); got.anew &&= $("doneKey").hidden;
   const png = now.icon.slice();
   await setStory([f("gate/gate.twee", twee("The gate", "Alice: [picture a.webp: A]\nAlice: [picture b.png: B]\nAlice: [picture c.png: C]\n")), f("gate/media/b.png", png, new Uint8Array(2097152))]); got.said = [...$("story").querySelectorAll("li")].map((l) => l.textContent);
-  const z = await fetch("../starter/story.zip"); await setStory([{ file: new File([await z.blob()], "s.zip"), path: "s.zip" }]); got.zip = text("iconLost") !== "";
+  const z = await fetch("../starter/story.zip"); await setStory([{ file: new File([await z.blob()], "s.zip"), path: "s.zip" }]); got.zip = text("iconLost") === ""; // (its icon is found in the zip)
   const cut = window.oneSkin, build = apkbuild.build; let skin = ""; window.oneSkin = (p, id) => { skin = id; return p; };
   apkbuild.build = (o) => { got.page = o.page ? o.page("p") + skin : ""; return build({ ...o, page: null }); };
   await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nskin: neon\n")]); $("name").value = "Gate"; document.querySelector("[name=way]:not([value=update])").click(); changed(); await make(); got.locked = got.page;

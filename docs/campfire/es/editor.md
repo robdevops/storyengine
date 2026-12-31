@@ -204,5 +204,5 @@ espacio que queda arriba, así que los botones debajo del texto siguen a la vist
 *Tema* define los colores, las fuentes y los sonidos, que [un archivo de
 tema](looks.md#a-theme-file) lleva a otra historia.
 
-*Información*, en el menú, tiene el título de la historia, su idioma y sus
+*Información*, en el menú, tiene el título de la historia, su miniatura, su idioma y sus
 [ajustes](chat-format.md#settings): recordatorios, el estado ocupado y más.

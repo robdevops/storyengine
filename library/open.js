@@ -10,6 +10,8 @@
     });
   }
 })();
+// An iPad's browsers say they are a Mac's
+if (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) document.getElementById("ios").hidden = false;
 // Copies the story's link. Install, in Safari: how to do it, as no page can there
 (() => {
   const link = document.getElementById("link"), said = document.getElementById("shared"), install = document.getElementById("install"), how = document.getElementById("how");

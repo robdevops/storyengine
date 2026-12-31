@@ -199,5 +199,5 @@ buttons under the text stay in view.
 *Theme* sets the colours, fonts and sounds, which [a theme
 file](looks.md#a-theme-file) takes to another story.
 
-*Info*, in the menu, has the story's title and language, and its
+*Info*, in the menu, has the story's title, thumbnail and language, and its
 [settings](chat-format.md#settings): reminders, the busy line and more.

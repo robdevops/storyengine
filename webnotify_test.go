@@ -61,7 +61,7 @@ func webCode(t *testing.T, starts []string) string {
 
 // notifyParts are the player's shared notifications, and notifyStubs what
 // they use of the page.
-var notifyParts = []string{"const NT = ", "function notifyMode(", "const canNotify = ", "const notifyOn = ", "const chimeOn = ", "const chimes = ", "function setNotifyMode(", "const notifyFailed = ", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
+var notifyParts = []string{"const NT = ", "function notifyMode(", "const canNotify = ", "const notifyOn = ", "const notifyCan = ", "function notifySays(", "const chimeOn = ", "const chimes = ", "function setNotifyMode(", "const notifyFailed = ", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
 
 const notifyStubs = `
 const APP = null, ownPage = null, prefs = { sound: true }, CS = { on: false }, G = { gameId: "made up", app: null, title: null }, appNotifyRow = () => false, savePrefs = () => {}, notifyIcon = () => undefined, decodeEntities = (s) => s, oneLine = (s) => s, toast = () => {};
@@ -126,19 +126,43 @@ require("fs").writeSync(1, JSON.stringify(out));
 // TestWebNotifyFirst checks that notifications are on from the start: the
 // browser is asked once, at the first tap in an open story, but not when they
 // are turned off, nor by a player that another page shows, unless that page
-// is its phone. The player's own switch is on only where they can be shown.
+// is its phone. The player's own switch is on until the reader turns it off,
+// and says why where they can't be shown.
 func TestWebNotifyFirst(t *testing.T) {
 	var got []string
 	webParts(t, append([]string{"function notifyFirst("}, notifyParts...), notifyStubs+`
-let asked = 0, start = true; const out = [], $ = () => ({ hidden: !start }); window.parent = window.top = window;
+const chatSay = (k) => k; let asked = 0, start = true; const out = [], $ = () => ({ hidden: !start }); window.parent = window.top = window;
 Notification.requestPermission = async () => { asked++; };
-const tap = (permission) => { asked = 0; NT.asked = false; Notification.permission = permission; notifyFirst(); notifyFirst(); out.push(asked + " " + notifyOn()); };
+const tap = (permission) => { asked = 0; NT.asked = false; Notification.permission = permission; notifyFirst(); notifyFirst(); out.push([asked, notifyOn(), notifyCan(), notifySays()].join(" ")); };
 tap("default"); G.started = true; tap("default"); start = false; tap("default"); tap("granted"); tap("denied");
 window.parent = {}; tap("default"); window.parent = window.top = { campfireLook() {} }; tap("default"); window.top = {}; tap("default"); window.parent = window.top = window;
 setNotifyMode("off"); tap("default"); tap("granted");
 console.log(JSON.stringify(out));`, &got)
-	if want := []string{"0 false", "0 false", "1 false", "0 true", "0 false", "0 false", "1 false", "0 false", "0 false", "0 false"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"0 true false notifyWhen", "0 true false notifyWhen", "1 true false notifyWhen", "0 true true notifyWhen", "0 true false notifyBlocked",
+		"0 true false notifyWhen", "1 true false notifyWhen", "0 true false notifyWhen", "0 false false notifyWhen", "0 false false notifyWhen"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// TestWebNotifySwitch opens the settings of a chat story in every theme, and
+// those of a plain story, in a browser that hasn't allowed notifications yet:
+// they are on, and can be turned off and on for the story in all of them.
+func TestWebNotifySwitch(t *testing.T) {
+	const script = `
+const out = [], row = () => [...document.querySelectorAll("#panel [aria-checked]")].find((b) => /^Notifications/.test(b.textContent.trim())), on = () => row().getAttribute("aria-checked");
+await story(":: Start\n[chat Alice]\nAlice: Shut it?\n[[Yes|End]]\n[[No|End]]\n\n:: End\nAlice: Done.\n\n:: StorySettings\nlock skin: off\n");
+for (const k of Object.keys(LOOKS)) { prefs.look = { [G.gameId]: k }; CSM.settings(); if (on() !== "true") out.push(k); PANEL.close(); }
+CSM.settings(); row().click(); out.push(Object.keys(LOOKS).length > 15, on(), notifyMode()); row().click(); out.push(on(), Notification.permission === "granted");
+const was = window.Notification, says = () => row().querySelector("small").textContent; let is = "default", tell; window.Notification = class { static get permission() { return is; } static requestPermission() { return new Promise((r) => { tell = r; }); } };
+row().click(); row().click(); row().focus(); const first = says(); is = "denied"; tell(is); await sleep(1000); out.push(says() !== first && /blocked/.test(says()), on(), document.activeElement === row()); window.Notification = was; PANEL.close(); chatStop();
+await startGame(new Map([["storydata_en.txt", { blob: new Blob([":: Start\nAlice waves.\n[[Wave back|End]]\n[[Walk off|End]]\n\n:: End\nDone.\n"]) }]]), true);
+openMenu(); out.push([...document.querySelectorAll("button")].some((b) => b.offsetParent && b.textContent === "Notifications: on" + notifyBut()));
+return out;
+`
+	var got []any
+	webPage(t, "", script, &got)
+	if want := []any{true, "false", "off", "true", false, true, "true", true, true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 

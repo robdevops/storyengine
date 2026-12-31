@@ -27,7 +27,7 @@ const shelf = (() => {
   }
   /* the files of names that nothing in the story uses, as a set: text is all it has written, sheet its skin.css. A name that is put
      together while it plays, like face_$mood.png, uses every file it could be; gate_de.png is used where gate.png is, and
-     icon.png is the picture the publish and app pages take */
+     icon.png is the thumbnail the publish and app pages take */
   function idle(text, names, sheet) {
     const own = /"format"\s*:\s*"campfire"/i.test(text) ? text.replace(/^[ \t]*\/\/.*$/gm, "") : text, plain = new DOMParser().parseFromString(own.replace(/</g, "&lt;"), "text/html").documentElement.textContent;
     const all = [own, plain, sheet].join("\n").toLowerCase(), end = "[^\\[\\]:|\"'\\n]*?\\.(?:png|jpe?g|gif|webp|mp3|mp4|ogg|m4a|wav|woff2?|ttf|otf)(?!\\w)", made = [], safe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -72,7 +72,9 @@ const shelf = (() => {
     const all = await unzip(file), twees = all.filter((e) => /\.(?:twee|tw)$/i.test(e.name)), m = new Map(); if (!twees.length) throw new Error(all.some((e) => /\.(?:ink|json)$/i.test(e.name)) ? $t("This story is in ink. The editor takes stories in Twee.") : $t("There is no .twee file in this zip."));
     for (const e of twees) e.text = await (await e.blob()).text(); const own = twees.filter((e) => !e.text.includes('"translation-of"')), main = own.find((e) => /_en\.\w+$/i.test(e.name)) || own[0] || twees[0], r = record(main.text, base(main.name)); for (const e of twees) if (e !== main) r.others[base(e.name)] = e.text;
     for (const e of all) if (/\.fix\.\w+\.json$/i.test(e.name)) r.others[base(e.name)] = await (await e.blob()).text(); // (a translation as a fix file: docs/campfire/translations.md)
-    for (const e of all) if (/(^|\/)media\/[^/]+$/i.test(e.name) || (base(e.name) === "skin.css" && !m.has("skin.css"))) m.set(base(e.name), await e.blob()); return [r, m];
+    for (const e of all) if (/(^|\/)media\/[^/]+$/i.test(e.name) || (base(e.name) === "skin.css" && !m.has("skin.css"))) m.set(base(e.name), await e.blob());
+    const icon = all.find((e) => /(?:^|\/)icon\.png$/i.test(e.name) && !/(?:^|\/)(?:\.|__MACOSX\/)/.test(e.name)); if (icon && ![...m.keys()].some((n) => n.toLowerCase() === "icon.png")) m.set("icon.png", await icon.blob()); // (its thumbnail, beside the story)
+    return [r, m];
   }
   // a record and its files, all or nothing. also: another record that changes with it
   const keep = (r, m, also) => run(["stories", "files"], "readwrite", (t) => { const s = t.objectStore("stories"), f = t.objectStore("files"); if (also) s.put(also); f.delete(under(r.id)); for (const [n, b] of m) f.put(b, [r.id, n]); s.put(r); });

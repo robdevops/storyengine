@@ -64,7 +64,7 @@
 <label class="field" for="tags">Tags, with commas between them: up to 10 words that readers can search for. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
-<div class="icon"><img id="coverNow" alt="The picture"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a picture</label></span><span class="soft">Any square picture. It is optional: an update then keeps the one it has.</span></div>
+<div class="icon"><img id="coverNow" alt="Thumbnail"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a thumbnail</label></span><span class="soft">Any square picture, shown beside the story's title. It is optional.</span><span class="soft" id="coverHas" hidden>The story's thumbnail. Change it in the editor, under <em>Info</em>, or later on the story's <em>Edit</em> page.</span></div>
 <div class="said bad" id="coverSaid" role="status"></div></li>
 
 <li id="stepOut"><h2 style="font-size:26px" id="last">Publish it</h2>
@@ -144,9 +144,15 @@ function fillKnown(all = false) {
   if (s && shelved && shelved.web === s.id && !typed.has("title") && shelved.title !== shelved.webTitle) $("title").value = shelved.title.slice(0, 80); // (a story from the editor keeps the title and the language it has there)
   const l = s && shelved && shelved.web === s.id && !typed.has("lang") && library.newLang(shelved); if (l) library.setLang($, l);
 }
-// the picture of the story's own files, or the one it is out with
-const setIcon = () => { if (picture.own) return null; if (now.icon) return picture.set(now.icon, false).catch(() => {}); const s = now.update; return s && s.cover ? picture.show(`${AT}/${s.id}/cover?${s.changed}`) : picture.clear(); };
-$("coverNow").addEventListener("error", () => picture.clear());
+// the thumbnail of the story's own files, or the one it is out with. Only a story without one asks for it here
+async function setIcon() {
+  if (picture.own) return; const s = now.update;
+  const set = now.icon && await picture.set(now.icon, false).then(() => true, () => false); if (picture.own || now.update !== s) return;
+  if (!set) { if (s && s.cover) picture.show(`${AT}/${s.id}/cover?${s.changed}`); else picture.clear(); }
+  asks();
+}
+function asks() { const has = !picture.own && $("coverNow").hasAttribute("src"); for (const e of $("coverNow").parentNode.querySelectorAll("span")) e.hidden = (e.id === "coverHas") !== has; }
+$("coverNow").addEventListener("error", () => { picture.clear(); asks(); });
 
 /* the author, and what they have out */
 // from: an update that was asked for, by the button on the author's page (#update=ID) or the editor
@@ -187,6 +193,7 @@ $("publish").addEventListener("click", async () => {
     account.published(); say("made", ""); $("doneTitle").textContent = id ? $t("The update is out") : $t("Your story is out"); $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("doneMine").href = account.pageOf(me.at);
     $("doneSaid").textContent = [!r.hidden && $t("Whoever opens the link can play it there or download it as a .zip."), library.found(r)].filter(Boolean).join(" ");
     await shelve({ web: r.id, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: library.noGifts(said.support) }, by: said.author, webTitle: shelved && shelved.title, webFile: shelved && shelved.file, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() });
+    if (picture.own) { if (shelved) await shelf.putFile(shelved.id, "icon.png", await square(picture.blob, 512, "image/png")).catch(() => {}); picture.own = false; } // (the story has it from now on)
     typed.clear(); if (!asked()) now.auto = now.known.title; await mine(r.id).catch(() => {}); // (so that the next press updates this story)
     $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" }); $("copy").textContent = $t("Copy the link");
   } catch (e) { say("made", e.message || String(e), [], true); }

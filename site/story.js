@@ -18,24 +18,25 @@ async function square(blob, size, type, quality) {
   try {
     img.src = url; await img.decode();
     const c = document.createElement("canvas"), w = img.naturalWidth || size, h = img.naturalHeight || size, s = Math.min(w, h); c.width = c.height = size;
-    c.getContext("2d").drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+    const x = c.getContext("2d"); if (type === "image/jpeg") { x.fillStyle = "#fff"; x.fillRect(0, 0, size, size); } // (it has no see-through parts)
+    x.drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
     return await new Promise((r) => { c.toBlob(r, type, quality); });
   } finally { URL.revokeObjectURL(url); }
 }
 
-// the picture a published story is shown with
+// the thumbnail a published story is shown with
 async function cover(blob) {
   let jpeg; for (const q of [0.85, 0.7, 0.5]) { jpeg = await square(blob, 400, "image/jpeg", q); if (jpeg.size < 78e3) break; }
   return jpeg;
 }
-// The field for a story's picture (#cover, #coverNow, #coverSaid): {data, own (whether it was chosen here), set(blob, own), clear(), show(address)}
+// The field for a story's thumbnail (#cover, #coverNow, #coverSaid): {data, own (whether it was chosen here), blob (what was chosen here), set(blob, own), clear(), show(address)}
 function pictureField(changed) {
   const at = $("coverNow"); let turn = 0, x = null; // (a picture that took longer to read than the next one is dropped)
   const put = (url) => { URL.revokeObjectURL(at.src); if (url) at.src = url; else at.removeAttribute("src"); };
   x = {
-    data: null, own: false,
-    async set(blob, own) { const mine = ++turn, jpeg = await cover(blob), data = await bytes(jpeg); if (mine !== turn) return; x.data = data; x.own = own; put(URL.createObjectURL(jpeg)); if (own) changed(); },
-    show(url) { turn++; x.data = null; x.own = false; put(url); }, clear() { x.show(""); },
+    data: null, own: false, blob: null,
+    async set(blob, own) { const mine = ++turn, jpeg = await cover(blob), data = await bytes(jpeg); if (mine !== turn) return; x.data = data; x.own = own; x.blob = own ? blob : null; put(URL.createObjectURL(jpeg)); if (own) changed(); },
+    show(url) { turn++; x.data = x.blob = null; x.own = false; put(url); }, clear() { x.show(""); },
   };
   $("cover").addEventListener("change", async (e) => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;

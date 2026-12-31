@@ -214,5 +214,5 @@ boutons sous le texte restent visibles.
 *Thème* règle les couleurs, les polices et les sons, qu’[un fichier de
 thème](looks.md#a-theme-file) permet de reprendre dans une autre histoire.
 
-*Infos*, dans le menu, contient le titre et la langue de l’histoire, ainsi que ses
-[réglages](chat-format.md#settings) : rappels, statut occupé, etc.
+*Infos*, dans le menu, contient le titre, la vignette et la langue de l’histoire, ainsi que
+ses [réglages](chat-format.md#settings) : rappels, statut occupé, etc.

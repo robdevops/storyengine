@@ -14244,17 +14244,31 @@ const chimes = () => prefs.sound && chimeOn();
 const ownPage = (() => { let z = document.getElementById("ownStory"); try { z ||= window.parent !== window && window.parent.campfireLook ? window.parent.document.getElementById("ownStory") : null; } catch (e) { /* another site's page around this one */ } return z; })(); // the story inside this page (the editor's Export web page), or in the page of the phone around it
 // (a page opened from a file can't keep the permission; Chrome on Android, and the browsers made from it, show a page's notifications only through a service worker)
 const canNotify = () => 'Notification' in window && !(ownPage && window.origin === "null") && (!!NT.worker || !/Android.*Chrome/.test(navigator.userAgent));
-// whether they are on and the browser lets this page show them, for the player's own switch
-const notifyOn = () => notifyMode() !== 'off' && (!!APP || (canNotify() && Notification.permission === 'granted'));
+// whether they are on, for the player's own switch: from the start in every story and theme, whatever the browser allows
+const notifyOn = () => notifyMode() !== 'off';
+// whether this page is allowed to show them as well
+const notifyCan = () => notifyOn() && (!!APP || (canNotify() && Notification.permission === 'granted'));
+// the same for a menu whose buttons have no line of their own below them
+const notifyBut = () => (APP || !notifyOn() || notifyCan() ? '' : !canNotify() ? ' (this browser has none)' : Notification.permission === 'denied' ? ' (blocked by the browser)' : '');
+// what the switch says below its name: when they come, or why none can. A page inside another, like the editor's preview, isn't where the reader gets them.
+function notifySays() {
+  let own = window.parent === window;
+  try { own ||= !!window.parent.campfireLook; } catch (e) { /* another site's page around this one */ }
+  if (own && !APP && !canNotify()) return chatSay('noNotify', 'This browser has no notifications');
+  if (own && !APP && Notification.permission === 'denied') return chatSay('notifyBlocked', 'Notifications are blocked for this page in the browser\'s settings');
+  return chatSay('notifyWhen', 'When a message comes while this page is hidden');
+}
 // Notifications are on from the start, so the browser is asked at the first tap in a story, as the app asks Android (mobile/app.js).
 // Not in a page that only shows the player, but for the phone of web/phone.html.
 function notifyFirst() {
   if (NT.asked || APP || !G.started || !$('#start').hidden || notifyMode() === 'off' || !canNotify() || Notification.permission !== 'default') return;
   NT.asked = true;
   try { if (window.parent !== window && !(window.parent.campfireLook && window.parent === window.top)) return; } catch (e) { return; }
-  try { const p = Notification.requestPermission(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* asked again from the switch */ }
+  try { const p = Notification.requestPermission(); if (p && p.then) p.then(() => PANEL.draw()).catch(() => {}); } catch (e) { /* asked again from the switch */ }
 }
 addEventListener('click', notifyFirst);
+// (open settings say at once what the browser allows now, also when that is changed in its own settings)
+try { navigator.permissions.query({ name: 'notifications' }).then((s) => { s.onchange = () => PANEL.draw(); }, () => {}); } catch (e) { /* a browser that can't tell */ }
 // (ask: from a tap that chose it, so the browser's permission can be asked)
 function setNotifyMode(v, ask) {
   prefs.notify = prefs.notify || {};
@@ -14271,7 +14285,7 @@ function notifyAsk() {
   if (Notification.permission === 'granted') { notifyTry(); return; }
   let p;
   try { p = Notification.requestPermission(); } catch (e) { p = null; }
-  if (p && p.then) p.then((r) => { if (r === 'granted') notifyTry(); else toast(chatSay('notifyNo', 'Notifications were not allowed: the story goes on without them'), true); }, () => {});
+  if (p && p.then) p.then((r) => { if (r === 'granted') notifyTry(); else toast(chatSay('notifyNo', 'Notifications were not allowed: the story goes on without them'), true); PANEL.draw(); }, () => {});
 }
 // One at once when they are turned on, so the reader sees whether this device shows them. It says when the others come.
 function notifyTry() {
@@ -14284,7 +14298,7 @@ const notifyFailed = (e) => toast(chatSay('noNotify', 'This browser shows no not
 // A message that was due at a time while the page was hidden, but only came now: the device had paused the page, as phones
 // do soon after another app is opened, so no notification could be shown. Said once, when the reader is back.
 function notifyLate(due) {
-  if (APP || NT.slept || !NT.away || due < NT.away || Date.now() - due < 5000 || !notifyOn()) return;
+  if (APP || NT.slept || !NT.away || due < NT.away || Date.now() - due < 5000 || !notifyCan()) return;
   NT.slept = true; const say = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', say); toast(chatSay('notifyLate', 'This device paused the app, so it couldn\'t notify you in time'), true); };
   document.addEventListener('visibilitychange', say); say();
 }
@@ -19451,7 +19465,7 @@ function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); if (UC.pl
 const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
 /* GAMES] */
 // The player's own switch of the notifications, for a game whose settings have none: a row of PANEL, and the same in a menu.
-const notifyRow = () => ({ label: chatSay("notify", "Notifications"), note: chatSay("notifyWhen", "When a message comes while this page is hidden"), on: notifyOn(), set: (v) => setNotifyMode(v ? "grouped" : "off", v) });
+const notifyRow = () => ({ label: chatSay("notify", "Notifications"), note: notifySays(), on: notifyOn(), set: (v) => setNotifyMode(v ? "grouped" : "off", v) });
 const chimeRow = () => ({ label: chatSay("chime", "Message sounds"), get on() { return chimeOn(); }, set(v) { prefs.chime = v; savePrefs(); } });
 // In the mobile app: whether the phone's status bar is hidden. A web page can't.
 const fullRow = () => (APP ? [{ label: chatSay("full", "Full screen"), get on() { return !!prefs.full; }, set(v) { prefs.full = v; savePrefs(); APP.full(v); } },
@@ -20660,7 +20674,7 @@ function dayMenu() {
   if (UC.langs.length > 1) row("Language", "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
   const flip = (k) => { prefs[k] = !prefs[k]; savePrefs(); const c = D.w && UC.ui.ref(D.w.set, D.w.set.v[k]); if (c) dayToggle(c, prefs[k], true); uniHush(); dayMusic(); dayMenu(); }, on = notifyOn();
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => flip("sound"), prefs.sound ? "on" : ""]].concat(D.w && D.w.music ? [["Music: " + (prefs.music ? "on" : "off"), () => flip("music"), prefs.music ? "on" : ""]] : []));
-  row("Notifications", "seg", [["Notifications: " + (on ? "on" : "off"), () => { setNotifyMode(on ? "off" : "grouped", true); dayMenu(); }, on ? "on" : ""], chimeKey(dayMenu), ...fullKey(dayMenu)]);
+  row("Notifications", "seg", [["Notifications: " + (on ? "on" : "off") + notifyBut(), () => { setNotifyMode(on ? "off" : "grouped", true); dayMenu(); }, on ? "on" : ""], chimeKey(dayMenu), ...fullKey(dayMenu)]);
   const days = Object.keys(P.s.days).map(Number).filter((d) => d <= P.s.d).sort((a, b) => a - b); if (S.done && days.length) row("Go back to", "seg", days.map((d) => [dayWord() + " " + (d + 1), () => dayBack(d)]));
   row("Game files", "list", [["My library", () => showStart()], ["Reset progress", dayReset, "danger"], ...updateKey()]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
@@ -22395,7 +22409,7 @@ const PANEL = (() => {
     if (e.key === "Tab") { const bs = [...box().querySelectorAll("button,[tabindex='0']")], at = bs.indexOf(document.activeElement); if (e.shiftKey ? at <= 0 : at === bs.length - 1) { e.preventDefault(); bs[e.shiftKey ? bs.length - 1 : 0].focus(); } } });
   return {
     open(s) { spec = s; stack = []; src.clear(); $("#panel").hidden = false; into(s); },
-    draw() { if (spec) draw(); },
+    draw() { if (spec && !stack[stack.length - 1].text) { const at = (document.activeElement || document.body).dataset; draw(at.row ? +at.row : at.src); } },
     close() { spec = null; stack = []; $("#panel").hidden = true; },
     get on() { return !!spec; },
   };
@@ -23975,7 +23989,7 @@ function openMenu() {
   // the browser's notifications, for a story with no app's setting of its own
   if (!appNotifyRow()) {
     const on = notifyOn();
-    const nb = el('button', 'btn' + (on ? ' on' : ''), 'Notifications: ' + (on ? 'on' : 'off'));
+    const nb = el('button', 'btn' + (on ? ' on' : ''), 'Notifications: ' + (on ? 'on' : 'off') + notifyBut());
     nb.addEventListener('click', () => { playSfx('tap'); setNotifyMode(on ? 'off' : 'grouped', true); openMenu(); });
     aud.appendChild(nb);
   }

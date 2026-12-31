@@ -17,6 +17,7 @@ input[type=file]:focus-visible+label{outline:3px solid var(--fire);outline-offse
 .field{display:block;font-weight:700;margin-top:10px}
 input[type=text]{display:block;width:100%;max-width:420px;margin-top:6px;font:500 17px Fig,system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--soft);background:var(--code);color:var(--ink)}
 .icon img{display:none;width:64px;height:64px;border-radius:50%}
+.icon #coverNow[src]{display:block;border-radius:14px}.icon #coverNow:not([src]){display:none}
 .icon{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:20px}.icon .soft{flex-grow:1;flex-basis:260px}legend{padding:0;margin-bottom:10px}
 fieldset{border:0;padding:0;margin:12px 0 0;display:grid;gap:10px}
 .way{display:flex;gap:12px;align-items:baseline;cursor:pointer}.way input{accent-color:#c4601c;width:18px;height:18px;flex:none;transform:translateY(3px)}

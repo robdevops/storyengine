@@ -213,5 +213,5 @@ unter dem Text zu sehen bleiben.
 *Design* legt Farben, Schriften und Töne fest, und [eine
 Design-Datei](looks.md#a-theme-file) bringt sie in eine andere Geschichte.
 
-*Infos* im Menü enthält Titel und Sprache der Geschichte und ihre
+*Infos* im Menü enthält Titel, Vorschaubild und Sprache der Geschichte und ihre
 [Einstellungen](chat-format.md#settings): Erinnerungen, „beschäftigt“ und mehr.

@@ -78,7 +78,7 @@ func TestWritePage(t *testing.T) {
 		Got         []any
 	}
 	sitePage(t, out, "write", siteLogin+script, &got)
-	if want := []any{"Base camp", false, 1.0, 1.0, false, 1.0, "[profile Alice alice.png]", 0.0,
+	if want := []any{"Base camp", false, 1.0, 2.0, false, 1.0, "[profile Alice alice.png]", 0.0,
 		"the-gate_en.twee", "The gate", "Start", "300,200", "200,100", true, true, true,
 		"Alice", false, true, "alice.png", "skin: paper\nlight mine: ff0000", true, 3.0,
 		true, "gate-x", "drama", false, 1.0, true, false, "The gate",
@@ -1195,5 +1195,35 @@ func TestWriteStack(t *testing.T) {
 	sitePage(t, out, "write", script, &got, "--window-size=1900,1200")
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+// TestWriteInfoThumbnail gives a story a thumbnail in Info: any picture, kept
+// as a square icon.png. The starter story has one, and a project keeps the one
+// that lies beside its story.
+func TestWriteInfoThumbnail(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Skip("no Node")
+	}
+	script := `
+  while (!run.at) await new Promise((r) => setTimeout(r, 20));
+  const until = async (f) => { for (let n = 0; n < 200; n++) { if (f()) return true; await new Promise((r) => setTimeout(r, 20)); } return false; }, got = [], b = (s) => $("aThumb").querySelector(s);
+  await touched(); await flush(); aboutPanel(); got.push(await until(() => b("img")), !!b("[data-no]"));
+  b("[data-no]").click(); got.push(await until(() => !b("[data-no]")), !!b("img"), media.has("icon.png"), !!(await shelf.file(rec.id, "icon.png")));
+  const k = document.createElement("canvas"); k.width = 900; k.height = 600; k.getContext("2d").fillRect(0, 0, 900, 600); const pic = await new Promise((r) => k.toBlob(r)); let give = new File(["no"], "words.txt");
+  $("pickFile").click = () => { Object.defineProperty($("pickFile"), "files", { configurable: true, value: [give] }); $("pickFile").onchange(); };
+  b("[data-pick]").click(); await new Promise((r) => setTimeout(r, 200)); got.push(media.has("icon.png")); give = new File([pic], "Lift.png"); b("[data-pick]").click(); got.push(await until(() => b("img")));
+  const kept = await shelf.file(rec.id, "icon.png"), m = await createImageBitmap(kept); got.push(kept.type, m.width, m.height);
+  const [, all] = await shelf.take(await (await fetch("/example/story.zip")).blob()); got.push(!!all.get("icon.png"));
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   []any
+	}
+	sitePage(t, out, "write/", script, &got)
+	if want := []any{true, true, true, false, false, false, false, true, "image/png", 512.0, 512.0, true}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
 	}
 }

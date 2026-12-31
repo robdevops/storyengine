@@ -46,7 +46,7 @@ test("publish, read, update, delete", async (t) => {
   const { id, listed } = await library.publish(AT, alice, story());
   assert.equal(id, "the-gate"); assert.equal(listed, false);
   const front = await L.go(`${AT}/${id}/`), says_ = await front.text();
-  assert.match(says_, /<h1>The gate<\/h1>/); assert.match(says_, /href="play\/">Play in browser/); assert.ok(!says_.includes("story.zip")); assert.ok(!says_.includes('id="get"') && !says_.includes("intent:")); // (no app was made)
+  assert.match(says_, /<h1>The gate<\/h1>/); assert.match(says_, /href="play\/">Play in browser/); assert.match(says_, /Please allow notifications.*<span id="ios" hidden> On iPhone/); assert.ok(!says_.includes("story.zip")); assert.ok(!says_.includes('id="get"') && !says_.includes("intent:")); // (no app was made)
   assert.match(front.headers.get("content-security-policy"), /default-src 'none'/); assert.equal(front.headers.get("x-frame-options"), "DENY");
   const page = await L.go(`${AT}/${id}/play/`), html = await page.text();
   assert.equal(page.status, 200); assert.match(html, /<title>The gate<\/title>/); assert.match(html, new RegExp(`campfire-story" content="${id}"`));
@@ -159,7 +159,7 @@ test("limits", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
   const ask = (o) => library.call(AT, "publish", alice, { do: "publish", title: "A", author: "B", genre: "drama", sha: "a".repeat(64), size: 100, ...o });
   await assert.rejects(ask({ size: 26e6 }), says(/up to 25 MB/)); await assert.rejects(ask({ title: " \n" }), says(/title/)); for (const genre of [undefined, "", "Drama", "other"]) await assert.rejects(ask({ genre }), says(/main genre/));
-  await assert.rejects(library.publish(AT, alice, { ...story(), cover: enc.encode("<svg>") }), says(/picture/));
+  await assert.rejects(library.publish(AT, alice, { ...story(), cover: enc.encode("<svg>") }), says(/thumbnail/));
   for (let i = 0; i < 10; i++) await ask();
   await assert.rejects(ask(), says(/one day/)); L.from(2); await ask();
   for (let at = 1; at <= 30; at++) { L.from(0, `2001:db8:1:${at}::7`); await ask(); }
@@ -263,7 +263,7 @@ test("how a story is shown can be changed without sending it again", async (t) =
   assert.deepEqual(await L.keys(), kept); assert.match(await (await L.go(`${AT}/${id}/`)).text(), /<h1>The door<\/h1>/); assert.equal((await L.go(`${AT}/${id}/story.zip`)).status, 200);
   const other = new Uint8Array([...JPEG, 9]); await approve(); await edit({ cover: other }); assert.deepEqual(new Uint8Array(await (await L.go(`${AT}/${id}/cover`)).arrayBuffer()), other); assert.equal((await L.row(id)).listed, 2);
   // what is refused
-  await assert.rejects(edit({}, bob), says(/no such story/)); await assert.rejects(edit({ title: " " }), says(/needs a title/)); await assert.rejects(edit({ genre: "" }), says(/main genre/)); await assert.rejects(edit({ cover: enc.encode("no") }), says(/picture can't be used/));
+  await assert.rejects(edit({}, bob), says(/no such story/)); await assert.rejects(edit({ title: " " }), says(/needs a title/)); await assert.rejects(edit({ genre: "" }), says(/main genre/)); await assert.rejects(edit({ cover: enc.encode("no") }), says(/thumbnail can't be used/));
   assert.equal((await L.row(id)).title, "The gate");
   // the owner's word stays: adult, taken out, and hidden
   await admin({ do: "adult", id }); await edit({ genre: "comedy" }); assert.equal((await L.row(id)).genre, "adult");
@@ -421,7 +421,7 @@ test("takes only what a story is made of", async (t) => {
   for (const [what, z] of [["no zip", enc.encode("This is no zip at all, only words.")], ["before", new Uint8Array([1, ...good])], ["after", new Uint8Array([...good, 1])], ["cut", good.slice(0, -1)], ["empty", apkbuild.pack([])], ["packed", cut((b) => { b[8] = 8; })], ["another name in the list", cut((b) => { b[good.lastIndexOf(80, end - 1) + 46 + 0] ^= 0; const at = new DataView(b.buffer).getUint32(end + 16, true); b[at + 46] = 104; })], ["another place", cut((b) => { const at = new DataView(b.buffer).getUint32(end + 16, true); b[at + 42] = 9; })], ["a count", cut((b) => { b[end + 8]--; })]])
     await assert.rejects(send(z), /The library can't take this file|damaged/, what);
   assert.deepEqual((await L.keys()).filter((k) => !k.startsWith(id + "/")), []); // (nothing refused stays)
-  const huge = new Uint8Array(JPEG); huge[13] = 62; for (const cover of [huge, new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 2])]) await assert.rejects(library.publish(AT, alice, { ...story(), cover }), /picture can't be used/);
+  const huge = new Uint8Array(JPEG); huge[13] = 62; for (const cover of [huge, new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 2])]) await assert.rejects(library.publish(AT, alice, { ...story(), cover }), /thumbnail can't be used/);
 });
 
 test("pushes at the times asked for", async (t) => {
