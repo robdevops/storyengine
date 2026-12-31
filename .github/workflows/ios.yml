@@ -41,6 +41,19 @@ jobs:
                   note.body = "\\(pic?.count ?? 0) bytes, \\(note.attachments.count) on it: \\(why)"
           ''' + a))
           PY
+          python3 - "$f" <<'PY'
+          import sys
+          p = sys.argv[1]; s = open(p).read(); a = '        let pic = Notes.picture(call.getString("pic", ""))'
+          assert s.count(a) == 1
+          s = s.replace(a, a + """
+                  let raw = call.getString("pic", ""), cut = raw.firstIndex(of: ",").map { String(raw[raw.index(after: $0)...]) } ?? ""
+                  let bytes = Data(base64Encoded: cut)
+                  Notes.how = "\\(raw.count) long, \\(bytes?.count ?? -1) read, image \\(bytes.flatMap { UIImage(data: $0) } != nil), \\(raw.prefix(24)), \\(call.options.keys)"
+          """)
+          s = s.replace("    private static var early", '    static var how = ""\n    private static var early')
+          s = s.replace("on it: \\(why)", "on it: \\(why); \\(Notes.how)")
+          open(p, "w").write(s)
+          PY
           ruby mobile/ios/test/add.rb mobile/build/ios/App/App.xcodeproj mobile/ios/test/AppTests.swift
       - name: play
         run: |
