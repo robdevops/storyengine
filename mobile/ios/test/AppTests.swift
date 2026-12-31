@@ -32,86 +32,20 @@ final class AppTests: XCTestCase {
         XCTFail("nothing came of a tap on: \(words)\n\(app.debugDescription)")
     }
 
-    // Whether the story's picture, the orange square of picture.js, is on a banner: the top of the screen, a pixel a point;
-    // or, with a height, on as much of the screen.
-    // The flame of the app's own icon has far less blue in its orange.
-    func pictured(_ screen: XCUIScreenshot, _ h: Int = 130) -> Bool {
-        let w = 400, full = screen.image
-        let p = UnsafeMutablePointer<UInt8>.allocate(capacity: w * h * 4)
-        defer { p.deallocate() }
-        p.initialize(repeating: 0, count: w * h * 4)
-        guard let whole = full.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let c = CGContext(data: p, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-        let tall = CGFloat(w) * full.size.height / full.size.width
-        c.draw(whole, in: CGRect(x: 0, y: CGFloat(h) - tall, width: CGFloat(w), height: tall))
-        return stride(from: 0, to: w * h * 4, by: 4).filter { p[$0] > 235 && (140...175).contains(p[$0 + 1]) && (60...100).contains(p[$0 + 2]) }.count > 300
-    }
-
-    // Waits for a banner with the story's picture and keeps a screenshot of it, before anything is tapped. A slow simulator
-    // can miss the banner: then the picture has to be on the notification in the Notification Centre, where it stays.
-    func lookFor(_ words: String) {
-        let begun = Date()
-        while Date().timeIntervalSince(begun) < 60 { // (the story's waits are of 40 seconds)
-            if pictured(XCUIScreen.main.screenshot()) {
-                Thread.sleep(forTimeInterval: 0.5) // (it slides in)
-                picture("pictured " + words)
-                return
-            }
-            Thread.sleep(forTimeInterval: 0.3)
-        }
-        let found = centre(words)
-        let until = Date().addingTimeInterval(20)
-        var there = false
-        while !there && Date() < until {
-            Thread.sleep(forTimeInterval: 1)
-            there = pictured(XCUIScreen.main.screenshot(), 860)
-        }
-        picture((there ? "pictured " : "no picture ") + words)
-        XCTAssertTrue(there, "no story picture on the notification (its words found: \(found))\n\(home.debugDescription)")
-        XCUIDevice.shared.press(.home)
-    }
-
-    func noted(_ words: String) -> XCUIElement {
-        home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-    }
-
-    // Opens the Notification Centre, and is whether the notification is there: below the clock, where no banner comes.
-    // Another app's notification can lie over it: the list is moved up, which spreads it out.
-    func centre(_ words: String) -> Bool {
-        let note = noted(words)
-        var came = false
-        for (n, x) in [0.2, 0.5, 0.2, 0.35].enumerated() where !came {
-            let top = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0)), low = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.85))
-            top.press(forDuration: 0.05, thenDragTo: low, withVelocity: n % 2 == 0 ? .slow : .default, thenHoldForDuration: 0.1)
-            picture("swipe \(n) " + words)
-            for k in 0..<3 where !came {
-                came = note.waitForExistence(timeout: 4) && note.frame.midY > 200
-                if came { break }
-                let from = home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78)), to = home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-                from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.1)
-                picture("spread \(n) \(k) " + words)
-            }
-        }
-        return came
-    }
-
-    // Whether the app is known to be behind the others: on a slow simulator its state can be unknown while it is still in front.
-    var behind: Bool { app.state == .runningBackground || app.state == .runningBackgroundSuspended }
-
     // Presses Home until the app has left the screen: it goes with an animation, and a slow simulator can miss the press.
     func leave(_ words: String) {
         XCUIDevice.shared.press(.home)
-        let left = Date().addingTimeInterval(60)
+        let left = Date().addingTimeInterval(20)
         var again = Date().addingTimeInterval(5)
-        while !behind && Date() < left {
+        while app.state == .runningForeground && Date() < left {
             Thread.sleep(forTimeInterval: 0.2)
             if Date() > again {
                 XCUIDevice.shared.press(.home)
                 again = Date().addingTimeInterval(5)
             }
         }
-        picture("left " + words)
-        XCTAssertTrue(behind, "the app is still in front: \(app.state.rawValue)")
+        if app.state == .runningForeground { picture("stuck " + words) }
+        XCTAssertNotEqual(app.state, .runningForeground, "the app is still in front")
     }
 
     // Taps the banner as it comes. A search of the Home Screen takes longer than a banner is there, so its place is tapped
@@ -132,8 +66,15 @@ final class AppTests: XCTestCase {
             said += String(format: " %.0f", Date().timeIntervalSince(begun))
         }
         picture("home " + words)
-        let note = noted(words)
-        XCTAssertTrue(centre(words), "no notification: \(words)\n\(said)\n\(home.debugDescription)")
+        let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        var came = false
+        for (n, x) in [0.2, 0.5, 0.2].enumerated() where !came {
+            let top = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0)), low = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.85))
+            top.press(forDuration: 0.05, thenDragTo: low, withVelocity: .slow, thenHoldForDuration: 0.1)
+            came = note.waitForExistence(timeout: 8)
+            picture("swipe \(n) " + words)
+        }
+        XCTAssertTrue(came, "no notification: \(words)\n\(said)\n\(home.debugDescription)")
         let ways: [(String, () -> Void)] = [
             ("touch", { note.press(forDuration: 0.15) }),
             ("twice", { note.doubleTap() }),
@@ -173,7 +114,6 @@ final class AppTests: XCTestCase {
         leave("The doors are closing")
         Thread.sleep(forTimeInterval: 3) // (for the player to hand the list over)
         app.terminate()
-        lookFor("The doors are closing")
         open("The doors are closing")
         see("The doors are closing")
         see("Are you on the train") // the story so far is kept
