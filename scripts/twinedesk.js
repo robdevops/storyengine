@@ -7,9 +7,8 @@ const mine = WORDS[(navigator.language || "").toLowerCase().split("-")[0]] || {}
 // at: the passage the play is in; came: how it was come to; now: what the story remembers there;
 // from: the passage it was begun at; busy: until the story is loaded again
 // pending: what is set by hand, until it is played with; forced: what was, and within: the passages come through by then
-// asks: the variable that each answer went to, by its place in the play's path
 const none = () => Object.create(null);
-let at = null, came = null, now = none(), from = start, forced = none(), pending = none(), within = {}, asks = [], busy = Promise.resolve();
+let at = null, came = null, now = none(), from = start, forced = none(), pending = none(), within = {}, through = [], busy = Promise.resolve();
 const host = document.createElement("div"), root = host.attachShadow({ mode: "open" }), part = (id) => root.getElementById(id);
 root.innerHTML = `<style>
 :host{position:fixed;z-index:99;left:0;right:0;bottom:0;display:block;background:#121b35;color:#e8ecf8;font:500 14px/1.3 system-ui,sans-serif;border-top:1px solid #33406b;padding-bottom:env(safe-area-inset-bottom)}
@@ -52,7 +51,8 @@ function draw() {
     box.append(l); if (k === last) i.focus();
   }
 }
-function heard(is) { at = pages.find((p) => name(p) === is.at) || null; now = Object.assign(none(), is.vars); came = is.came || null; host.inert = false; if (CS.on && CS.st.ask) asks[CS.st.path.length] = CS.st.ask; draw(); }
+const DISPLAY = /<<\s*display\s+(["\x27])(.+?)\1/g; // (a passage shown within another is come through, too)
+function heard(is) { at = pages.find((p) => name(p) === is.at) || null; now = Object.assign(none(), is.vars); came = is.came || null; through = is.through; for (const n of through) { const p = pages.find((x) => name(x) === n); for (const [, , to] of p ? p.textContent.matchAll(DISPLAY) : []) if (!through.includes(to)) through.push(to); } host.inert = false; draw(); }
 // the story as it is to be played: begun at from, in the chat that was open there, and with what was set by hand
 // (in the passages come through by then, so that a later [set] counts on from it; one played again keeps it)
 function written() {
@@ -71,7 +71,8 @@ const play = (fresh) => (busy = busy.then(async () => {
   const hand = Object.entries(pending); if (!fresh && !hand.length) return;
   try {
     if (!fresh) {
-      for (const [k, v] of hand) { forced[k] = v; CS.st.path.forEach((p, i) => { if (asks[i] === k && has(p, "a")) p.a = String(v); }); }
+      for (const [k, v] of hand) forced[k] = v;
+      answered(hand);
     }
     const open = CHATLOOK.at, files = new Map(CS.files || []), at = "cst/story.twee"; files.set(at, { name: at, path: at, blob: new Blob([written()]) });
     if (CS.on) { csSave(); chatStop(); }
@@ -81,7 +82,7 @@ const play = (fresh) => (busy = busy.then(async () => {
     tell();
   } catch (e) { $("#drop").hidden = true; showStart(e && e.message ? e.message : String(e), true); }
 }));
-const begin = (page, how) => { const old = from; from = page || start; been = how && { ...how, page, vars: { ...how.vars, ...(page === old ? forced : {}), ...pending } }; forced = none(); pending = none(); asks = []; last = null; again(); return play(true); };
+const begin = (page, how) => { const old = from; from = page || start; been = how && { ...how, page, vars: { ...how.vars, ...(page === old ? forced : {}), ...pending } }; forced = none(); pending = none(); last = null; again(); return play(true); };
 const steps = csAgain; csAgain = (path) => { if (path) steps(path); else begin(null, null); };
 part("over").onclick = () => begin(null, null);
 part("anew").onclick = () => { if (at) begin(at, came && !came.chat && been && been.page === at ? { ...came, chat: been.chat, people: been.people } : came); };
@@ -89,8 +90,7 @@ part("skip").onclick = () => { if (!CS.on) return; const skip = !skips(); prefs.
 part("show").onclick = () => { lsSet("twine-vars", lsGet("twine-vars") === "open" ? "shut" : "open"); draw(); };
 part("vars").onchange = (e) => {
   const i = e.target, k = i.dataset.v; let v = i.type === "checkbox" ? i.checked : i.value; if (i.dataset.kind === "number") { v = parseFloat(v); if (!Number.isFinite(v)) return; }
-  const { visits, c } = CS.st.at; within[k] = new Set(Object.keys(visits).map((n) => c.s.origin[n] || n));
-  pending[k] = v; if (!down) play(false);
+  within[k] = new Set(through); pending[k] = v; if (!down) play(false);
 };
 // a press elsewhere ends the typing: what it is on stays until it is let go
 let down = false;

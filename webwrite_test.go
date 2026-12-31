@@ -1227,3 +1227,51 @@ func TestWriteInfoThumbnail(t *testing.T) {
 		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
 	}
 }
+
+// TestWriteByHand changes variables in the editor's preview: what the story does
+// with one later counts on from that, and an answer given before gives way to it.
+func TestWriteByHand(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	const head = `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 350) throw new Error([f, got, all(), run.busy, [...run.fresh], JSON.stringify([run.vars, run.forced]), run.through, doc().body.innerText.slice(-300), $("sorry").textContent].join(" ; ")); await new Promise((r) => setTimeout(r, 20)); } };
+  const got = [], doc = () => $("frame").contentWindow.document, all = () => ([...doc().querySelectorAll("#cs .km, #app")].filter((e) => e.getClientRects().length).map((e) => e.innerText).join(" ").match(/(?:Trust|Pet) is \w+/g) || []).pop(), sees = (w) => until(() => !run.busy && all() === w);
+  const tap = async (words) => { const b = () => [...doc().querySelectorAll("button")].find((b) => b.getClientRects().length && words.test(b.textContent)); await until(b); b().click(); };
+  const put = (k, v) => { const i = $("facts").querySelector("[data-v=" + k + "]"); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); }, box = (k) => $("facts").querySelector("[data-v=" + k + "]").value;
+  const say = async (w) => { const f = () => doc().querySelector("#csTray input, #csTray textarea"); await until(f); const i = f(); i.value = w; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); if (i.form) i.form.requestSubmit(); };
+  await until(() => run.at);
+`
+	for name, x := range map[string][2]string{"chat": {`
+  await bring(new File([":: Start\n[chat Alice]\n[set trust to 2]\nAlice: Trust is $trust.\n[[Go|Yard]]\n[[Out|End]]\n\n:: Yard\n[set trust + 1]\nAlice: Trust is $trust.\n[[On|Hall]]\n[[Out|End]]\n\n:: Hall\n[ask pet Name the pet]\nAlice: Pet is $pet.\n[[Up|Roof]]\n[[Out|End]]\n\n:: Roof\n[set trust + 1]\nAlice: Trust is $trust.\n[[Off|End]]\n[[Out|End]]\n\n:: End\n[ending Out]\n"], "hand.twee"));
+  await sees("Trust is 2"); put("trust", "7"); await sees("Trust is 7"); await tap(/Go/); await sees("Trust is 8"); got.push(box("trust"));
+  put("trust", "4"); await sees("Trust is 4"); put("pet", "Rex"); put("trust", "5"); await tap(/On/); await until(() => doc().querySelector("#csTray input, #csTray textarea")); await sees("Trust is 5"); got.push(all(), box("pet"));
+  await say("Tom"); await sees("Pet is Tom"); await until(() => box("pet") === "Tom");
+  put("pet", "Bea"); await sees("Pet is Bea"); got.push(box("pet")); await tap(/Up/); await sees("Trust is 6"); got.push(box("trust"));
+  $("anew").click(); await until(() => run.been && !run.busy); await sees("Trust is 6"); got.push(run.vars.pet); put("trust", "1"); $("again").click(); await until(() => !run.been && !run.from); await sees("Trust is 2"); got.push(Object.keys(run.forced).length);
+`, "8,Trust is 5,Rex,Bea,6,Bea,0"}, "plain": {`
+  await bring(new File([":: Start\n<<set $trust = 2>>Trust is $trust.\n<<choice [[Go|Yard]]>> | <<choice [[Out|End]]>>\n\n:: Yard\n<<set $trust = $trust + 1>>Trust is $trust.\n<<choice [[On|End]]>> | <<choice [[Out|End]]>>\n\n:: End\nDone.\n"], "flat_en.twee"));
+  await sees("Trust is 2"); put("trust", "7"); await sees("Trust is 7"); await tap(/Go/); await sees("Trust is 8"); put("trust", "3"); await sees("Trust is 3"); got.push(box("trust"));
+  // a passage shown within another
+  await bring(new File([":: Start\n<<display \"Setup\">>Trust is $trust.\n<<choice [[Go|End]]>> | <<choice [[Out|End]]>>\n\n:: Setup\n<<set $trust = 2>>\n\n:: End\nDone.\n"], "shown_en.twee"));
+  await sees("Trust is 2"); put("trust", "7"); await sees("Trust is 7"); got.push(box("trust"));
+`, "3,7"}, "names": {`
+  await bring(new File([":: Start\n[chat Alice]\n[ask pet Name the pet]\nAlice: Pet is $pet.\n[[Up|End]]\n[[Out|End]]\n\n:: End\n[if trust > 5]\nAlice: Good.\n[end if]\n[ending Out]\n"], "new.twee"));
+  // an answered variable with a new name, and a value typed just before a restart that keeps the variables
+  await say("Tom"); await sees("Pet is Tom"); rename2("pet", "dog"); draw(); show(true); await until(() => run.vars.dog === "Tom" && !run.busy); put("dog", "Rex"); await sees("Pet is Rex"); got.push(box("dog"));
+  if (!lit("survive")) $("survive").click(); await until(() => !run.busy); put("trust", "9"); $("again").click(); await until(() => !run.busy && !run.again && run.vars.trust === 9); got.push(run.vars.trust);
+`, "Rex,9"}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			out := t.TempDir()
+			if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, b)
+			}
+			var got string
+			sitePage(t, out, "write", head+x[0]+"\n  return got.join();\n", &got, "--window-size=1500,900")
+			if got != x[1] {
+				t.Errorf("got  %q\nwant %q", got, x[1])
+			}
+		})
+	}
+}

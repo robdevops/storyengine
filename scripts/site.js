@@ -96,7 +96,8 @@ window.lockedLook = (files) => { try { const l = CHATS.stories(files).stories.ma
 window.walkStory = (text) => { try { return CHATS.walk(text); } catch (e) { return null; } };
 window.hushStory = () => { clearTimeout(G.timer); chatStop(); stopFade(false); setMusic(null, null, {}); };
 window.playStory = async (list, how) => {
-  hold = how.hold; been = how.been || null; if (how.again) { if (how.of !== whose) last = null; whose = how.of; again(); chatStop(); mem.clear(); }
+  if (!how.again) { answered(how.hand || []); if (CS.on) csSave(); }
+  hold = how.hold; been = how.been || null; if (how.again) { if (how.of !== whose) last = null; whose = how.of; if (hold && (how.hand || []).length) last = { ...last, ...Object.fromEntries(how.hand) }; again(); chatStop(); mem.clear(); }
   const was = CS.on, flat = !CHATS.sniff(list[0].name, await list[0].blob.text()); plain = flat && !how.again && !CS.on && E && E.twee ? E.getPlayerData() : null; clearTimeout(G.timer); if (!flat) E = null;
   prefs.sound = prefs.music = how.loud; if (how.loud) G.unlocked = true; prefs.night = how.night ? "on" : "off"; prefs.delays[ID] = !how.skip;
   if (flat) {

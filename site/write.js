@@ -253,7 +253,7 @@ const vars = () => once("vars", () => {
 });
 const varLines = (old, now) => { const w = new RegExp(`(?<![\\w$])${old}(?!\\w)`, "g"); return (t) => t.split("\n").map((l) => { const m = /^(\s*\[(?:set|ask|if|else if) )(.*)$/.exec(l); if (m) l = m[1] + (/ask |set /.test(m[1]) ? m[2].replace(new RegExp(`^${old}(?!\\w)`), now) : m[2].split(/("[^"]*")/).map((x) => (x.startsWith("\"") ? x : x.replace(w, now))).join("")); return l.replace(new RegExp(`\\$${old}(?!\\w)`, "g"), () => "$" + now); }).join("\n"); };
 function rename2(old, now) { const f = varLines(old, now);
-  for (const p of P) p.text = f(p.text); rewriteOwn(f); told(old, now); if (extra.has(old)) { extra.set(now, extra.get(old)); extra.delete(old); } if (old in run.forced) { run.forced[now] = run.forced[old]; delete run.forced[old]; } }
+  for (const p of P) p.text = f(p.text); rewriteOwn(f); told(old, now); if (extra.has(old)) { extra.set(now, extra.get(old)); extra.delete(old); } for (const o of [run.within, run.vars]) if (old in o) { o[now] = o[old]; delete o[old]; } if (run.fresh.delete(old)) run.fresh.add(now); if (old in run.forced) { run.forced[now] = run.forced[old]; delete run.forced[old]; } }
 const cleanVar = (n) => n.trim().replace(/[\s-]+/g, "_").replace(/\W/g, "").replace(/^(\d)/, "_$1").slice(0, 30), TAKEN = /^(?:and|or|not|is|to|true|false|null|if|else|set)$/i;
 const KINDS = { flag: ["mark", $n("On or off")], number: ["hash", $n("A number")], words: ["words", $n("Words")] };
 // a line as the choices of the form, and the form as a line
@@ -579,18 +579,20 @@ function remove(ids) { if (ids.length >= P.length) { toast($t("A story needs a p
 /* the live preview: the player itself (play.html), given the story anew at each change, at the place it was at,
    and this page's $t, for what it says of the story.
    run: at, the passage it is in; from, the one it was started from, 0 for the story's start; who, the chat that is open;
-   vars, what the story remembers there; forced, what the writer set by hand */
-const run = { at: 0, from: 0, came: null, been: null, who: "", lang: "", vars: {}, forced: {}, last: "", busy: false, again: false, night: false, loud: false };
+   vars, what the story remembers there; forced, what the writer set by hand; within, the passages (ids) the play had come through by then, whose own lines
+   for it are held to that; fresh, the names of those still to be played with; left, those that a restart came before, with their values;
+   through, the passages come through now */
+const run = { at: 0, from: 0, came: null, been: null, who: "", lang: "", vars: {}, forced: {}, within: {}, fresh: new Set(), left: [], through: [], last: "", busy: false, again: false, night: false, loud: false };
 const player = new Promise((done) => { const f = $("frame"), look = () => { const w = f.contentWindow; if (w && w.playStory) { w.$t = $t; walker = w.walkStory; done(w); } }; f.addEventListener("load", look); look(); });
 // a name as the story has it, of one as the preview shows it (in the language it plays)
 const writtenAs = (n) => Object.entries(rec.tr?.[run.lang]?.names || {}).filter(([, now]) => now === n).map(([was]) => who(was).name)[0] || n;
 // the story's text as the preview plays it: started from a passage, in the chat that would be open there, and with what was set by hand
 function preview() {
   run.lang = tongue(); const tr = run.lang && rec.tr[run.lang], pool = tr && translate.poolOf(tr), said = tr ? translate.naming(tr) : (n) => n;
-  const s = { title: tr?.title || D.title, data: { ...D.data, start: "" }, rest: tr ? restIn(tr) : D.rest, passages: [...P.map((p) => ({ title: p.title, tags: p.tags, meta: null, text: tr ? translate.text(p, tr, pool) : p.text })), ...(tr ? tr.more : [])], start: by(run.from || start).title }, first = s.passages.find((q) => q.title === s.start), p = by(run.from || start), hand = Object.entries(run.forced);
+  const s = { title: tr?.title || D.title, data: { ...D.data, start: "" }, rest: tr ? restIn(tr) : D.rest, passages: [...P.map((p) => ({ title: p.title, tags: p.tags, meta: null, text: tr ? translate.text(p, tr, pool) : p.text })), ...(tr ? tr.more : [])], start: by(run.from || start).title }, first = s.passages.find((q) => q.title === s.start), p = by(run.from || start), hand = Object.entries(run.forced), held = (k, n) => k in run.forced && !!run.within[k]?.has(P[n]?.id);
   const say = (v) => (typeof v === "string" ? `"${v.replace(/["[\]]/g, "")}"` : v), lines = [];
-  if (isPlain()) { for (const q of s.passages) q.text = sets(q.text, (c, k) => (k in run.forced ? `${c}$${k} = ${say(run.forced[k])}` : null)); if (hand.length) first.text = `<<silently>>${hand.map(([k, v]) => `<<set $${k} = ${say(v)}>>`).join("")}<<endsilently>>` + first.text; return twee.write(s); }
-  if (hand.length) { for (const q of s.passages) q.text = q.text.split("\n").map((l) => { const m = /^\s*\[set (\w+)/.exec(l); return m && m[1] in run.forced ? `[set ${m[1]} to ${say(run.forced[m[1]])}]` : l; }).join("\n"); for (const [k, v] of hand) lines.push(`[set ${k} to ${say(v)}]`); }
+  if (isPlain()) { s.passages.forEach((q, n) => { q.text = sets(q.text, (c, k) => (held(k, n) ? `${c}$${k} = ${say(run.forced[k])}` : null)); }); if (hand.length) first.text = `<<silently>>${hand.map(([k, v]) => `<<set $${k} = ${say(v)}>>`).join("")}<<endsilently>>` + first.text; return twee.write(s); }
+  if (hand.length) { s.passages.forEach((q, n) => { q.text = q.text.split("\n").map((l) => { const m = /^\s*\[set (\w+)/.exec(l); return m && held(m[1], n) ? `[set ${m[1]} to ${say(run.forced[m[1]])}]` : l; }).join("\n"); }); for (const [k, v] of hand) lines.push(`[set ${k} to ${say(v)}]`); }
   const own = first.text.split("\n").find((l) => l.trim() && !/^\s*\[(?:set|if)|^\s*\/\//.test(l)), was = run.been?.chat;
   if (chatsIn(own || "").length) { /* it opens its own */ } else if (was) lines.push(run.been.people ? `[group ${said(was)}: ${run.been.people.map(said).join(", ")}]` : `[chat ${said(was)}]`);
   else if (p.id !== start) { const c = [...openAt(p, "", 0)].find(Boolean), g = c && groupsOf().get(c), name = c && chats().find((x) => low(x) === c); if (name) lines.push(g ? `[group ${said(name)}: ${g.map(said).join(", ")}]` : `[chat ${said(name)}]`); }
@@ -601,17 +603,18 @@ const replay = () => { clearTimeout(due); due = setTimeout(show, 400); };
 async function show(force) {
   if (run.busy) { replay(); return; } if (!P.length || document.body.classList.contains("fold") && !slim.matches && !force) return; if (run.from && !by(run.from)) run.from = 0; if (run.been && run.been.id !== (run.from || start)) { run.been = null; run.again = true; }
   const round = loops()[0]; if (round) { clearTimeout(due); run.last = ""; $("sorry").textContent = looped(round); $("sorry").hidden = false; (await player).hushStory(); return; } // (and nothing plays until it is mended)
-  const text = preview(), again = run.again; if (text === run.last && !force && !again) return; run.last = text; run.again = false; run.busy = true;
-  try { const w = await player; await w.playStory([{ name: "story_" + (run.lang || D.lang) + ".twee", blob: new Blob([text]) }, ...[...media].map(([n, blob]) => ({ name: "media/" + n, blob }))], { again, skip: lit("skip"), hold: lit("survive"), of: rec.id, night: run.night, loud: run.loud, been: run.been }); $("sorry").hidden = true; }
+  const text = preview(), again = run.again; if (text === run.last && !force && !again && !run.fresh.size) return; run.last = text; run.again = false; run.busy = true;
+  try { const w = await player, hand = [...run.left, ...[...run.fresh].map((k) => [k, run.forced[k]])]; run.fresh.clear(); run.left = []; await w.playStory([{ name: "story_" + (run.lang || D.lang) + ".twee", blob: new Blob([text]) }, ...[...media].map(([n, blob]) => ({ name: "media/" + n, blob }))], { again, skip: lit("skip"), hold: lit("survive"), of: rec.id, night: run.night, loud: run.loud, been: run.been, hand }); $("sorry").hidden = true; }
   catch (e) { $("sorry").textContent = String(e.message || e).replace(/^story_\w*\.twee: /, ""); $("sorry").hidden = false; } finally { run.busy = false; }
 }
 // what the player says after each step
-window.heard = ({ at, vars, chat, came }) => { const p = named(at || "") || null; run.vars = vars || {}; run.who = writtenAs(chat || ""); const n = p ? p.id : 0; run.came = came ? { ...came, chat: writtenAs(came.chat || ""), people: came.people && came.people.map(writtenAs) } : null; $("anew").disabled = !p; { const b = $("find"); b.disabled = !p; b.setAttribute("aria-label", p ? $t("Show on the tree map: {title}", { title: p.title }) : $t("Show on the tree map")); } facts(); if (n !== run.at) { run.at = n; for (const c of $("cards").children) c.classList.toggle("now", +c.dataset.id === n); } };
-const begin = (p, been) => { run.from = p && p.id !== start ? p.id : 0; run.been = been ? { ...been, id: run.from || start, vars: { ...been.vars, ...run.forced } } : null; run.forced = {}; run.again = true; clearTimeout(due); show(true); };
-const force = (k, v) => { run.forced[k] = v; show(true); };
+window.heard = ({ at, vars, chat, came, through }) => { const p = named(at || "") || null; run.vars = vars || {}; run.through = [...new Set((through || []).map(named).filter(Boolean))]; for (const q of run.through) for (const [, , n] of q.text.matchAll(/<<\s*display\s+(["\x27])(.+?)\1/g)) { const o = named(n); if (o && !run.through.includes(o)) run.through.push(o); } run.through = run.through.map((q) => q.id); run.who = writtenAs(chat || ""); const n = p ? p.id : 0; run.came = came ? { ...came, chat: writtenAs(came.chat || ""), people: came.people && came.people.map(writtenAs) } : null; $("anew").disabled = !p; { const b = $("find"); b.disabled = !p; b.setAttribute("aria-label", p ? $t("Show on the tree map: {title}", { title: p.title }) : $t("Show on the tree map")); } facts(); if (n !== run.at) { run.at = n; for (const c of $("cards").children) c.classList.toggle("now", +c.dataset.id === n); } };
+const begin = (p, been) => { const old = run.from || start; run.left = [...run.fresh].map((k) => [k, run.forced[k]]); run.from = p && p.id !== start ? p.id : 0; run.been = been ? { ...been, id: run.from || start, vars: { ...been.vars, ...Object.fromEntries(Object.entries(run.forced).filter(([k]) => run.fresh.has(k) || old === (run.from || start))) } } : null; run.forced = {}; run.within = {}; run.fresh.clear(); run.again = true; clearTimeout(due); show(true); };
+// (after a moment: what was pressed to end the typing stays there until it is let go)
+const force = (k, v) => { run.forced[k] = v; run.within[k] = new Set(run.through); run.fresh.add(k); clearTimeout(due); due = setTimeout(show, 250, true); };
 function facts() {
   if ($("facts").contains(document.activeElement) && document.activeElement.type !== "checkbox") return; const all = [...vars().values()];
-  $("debug").hidden = !all.length; $("debug").setAttribute("aria-pressed", !noFacts); $("facts").hidden = noFacts || !all.length; $("facts").innerHTML = all.slice(0, 8).map((v) => { const x = run.forced[v.name] ?? run.vars[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}> ${esc(v.name)}` : `${esc(v.name)} <input data-v="${v.name}" data-kind="${esc(v.kind)}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join("");
+  $("debug").hidden = !all.length; $("debug").setAttribute("aria-pressed", !noFacts); $("facts").hidden = noFacts || !all.length; $("facts").innerHTML = all.slice(0, 8).map((v) => { const x = (run.fresh.has(v.name) ? run.forced : run.vars)[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}> ${esc(v.name)}` : `${esc(v.name)} <input data-v="${v.name}" data-kind="${esc(v.kind)}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join("");
 }
 $("facts").onchange = (e) => { const i = e.target, k = i.dataset.v; if (!k) return; if (i.type === "checkbox") force(k, i.checked); else if (i.dataset.kind === "number") { const n = parseFloat(i.value); if (Number.isFinite(n)) force(k, n); } else force(k, i.value); };
 const lit = (k) => $(k).getAttribute("aria-pressed") === "true"; // (a button that stays down)
@@ -851,7 +854,7 @@ function understood(text) {
 function lay(text) {
   if (document.activeElement?.closest(".edit")) document.activeElement.blur(); // (a window that is left tidies its passage: the one it had, not one of the new story)
   const s = understood(text); D = { ...D, title: s.title, rest: s.rest, data: s.data }; P = s.passages; id = P.length; ({ start, folk, extra } = s);
-  for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = null; tucked = null; open = joining = 0; sel = new Set(); way = null; lastOn = 0; own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, last: "" });
+  for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = null; tucked = null; open = joining = 0; sel = new Set(); way = null; lastOn = 0; own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, within: {}, through: [], left: [], last: "" }); run.fresh.clear();
   if (s.placed < P.length) tidy(); past = []; next = []; lastKind = ""; own_clear();
 }
 const own_clear = () => own.clear();
