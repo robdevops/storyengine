@@ -1064,6 +1064,33 @@ func TestWritePanels(t *testing.T) {
 	}
 }
 
+// The live preview is resized by its edges: the phone in it keeps its shape
+// and scales, at most to the height there is. The size is kept, and a double
+// click brings the usual one back.
+func TestWritePreviewSize(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Fatal(err)
+	}
+	script := `
+  while (!run.at) await new Promise((r) => setTimeout(r, 20));
+  HTMLElement.prototype.setPointerCapture = () => {}; const got = [], rest = () => new Promise((r) => setTimeout(r, 80)), wide = () => $("live").offsetWidth, phone = document.querySelector(".phone");
+  const drag = async (way, x, y) => { const g = document.querySelector(".grip[data-way=" + way + "]"), at = (type, x, y) => g.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, clientX: x, clientY: y })); at("pointerdown", 500, 500); at("pointermove", 500 + x, 500 + y); at("pointerup", 500 + x, 500 + y); await rest(); };
+  const fits = () => { const f = $("frame").getBoundingClientRect(), p = phone.getBoundingClientRect(); return Math.abs(f.width - p.width + 14) < 2 && Math.abs(p.height / p.width - 2.06) < .02 && p.bottom <= $("live").getBoundingClientRect().bottom; };
+  await rest(); got.push([wide(), fits()]); await drag("x", -40, 0); got.push([wide(), fits(), localStorage.getItem("campfires-preview"), map.style.getPropertyValue("--pane")]);
+  await drag("x", -900, 0); got.push([wide() > 400, fits(), $("live").getBoundingClientRect().bottom <= map.getBoundingClientRect().bottom - 70]);
+  await drag("x", 900, 0); got.push([wide(), fits()]); await drag("y", 0, 103); got.push([Math.abs(wide() - 290) < 2, fits()]); const w = wide(); await drag("xy", -20, 5); got.push([wide() - w, fits()]);
+  const g = $("gripX"); g.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })); await rest(); got.push([wide() - w, g.getAttribute("aria-valuenow") === String(wide())]);
+  g.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await rest(); got.push([wide(), localStorage.getItem("campfires-preview")]);
+  return got.map(String);`
+	var got []string
+	sitePage(t, out, "write", script, &got, "--window-size=1600,1500")
+	want := []string{"348,true", "388,true,388,402px", "true,true,true", "240,true", "true,true", "20,true", "40,true", "348,"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 // A passage's window is as tall as its text and some white space, and two of
 // them stand one under the other only while each has that. A drag puts one
 // under another, or beside it. In a search the names come first.

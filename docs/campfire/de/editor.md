@@ -171,6 +171,10 @@ beiden.
 Der erste öffnet sich links, der nächste rechts und so weiter zur Mitte hin. Auch die
 Live-Vorschau ist ein Fenster und steht immer ganz rechts.
 
+Zieh die linke oder untere Kante der Vorschau, um ihre Größe zu ändern. Das Telefon
+darin passt sich an, und ein Doppelklick auf die Kante stellt die übliche Größe wieder
+her.
+
 Ein Fenster ist so hoch wie sein Text, mit etwas freiem Platz darunter. Passen zwei so
 übereinander, stehen sie untereinander; wird der freie Platz knapp, rückt eins zur
 Seite.

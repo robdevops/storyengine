@@ -164,6 +164,9 @@ Si ahí hay otro pasaje, los dos cambian de lugar.
 El primero se abre a la izquierda, el siguiente a la derecha y así hacia el centro. La
 vista previa en vivo también es una ventana, siempre en el extremo derecho.
 
+Arrastra el borde izquierdo o el inferior de la vista previa para cambiar su tamaño. El
+teléfono se ajusta, y con doble clic en el borde vuelve el tamaño habitual.
+
 Cada ventana es tan alta como su texto, con algo de espacio libre debajo. Si así caben
 dos, se ponen una debajo de otra; cuando se acaba el espacio libre, una pasa a un lado.
 

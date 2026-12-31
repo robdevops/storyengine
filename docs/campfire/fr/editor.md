@@ -172,6 +172,9 @@ trouve, les deux échangent leurs places.
 Le tout premier s’ouvre à gauche, le suivant à droite, et ainsi de suite vers le milieu.
 L’aperçu en direct est lui aussi une fenêtre, toujours la plus à droite.
 
+Tirez le bord gauche ou le bord inférieur de l’aperçu pour le redimensionner. Le
+téléphone s’adapte, et un double clic sur le bord rétablit la taille habituelle.
+
 Une fenêtre a la hauteur de son texte, avec un peu d’espace libre en dessous. Si deux
 tiennent ainsi, elles se placent l’une sous l’autre ; quand l’espace libre s’épuise,
 l’une se décale sur le côté.

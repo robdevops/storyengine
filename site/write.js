@@ -341,8 +341,9 @@ function tile() {
       if (!c && (!own.length || map.clientWidth - at - w >= SPARE)) cols.push(c = { w, at, used: -GAP, has: [] }); if (!c) { c = own.at(-1); cols.tight = true; } c.w = Math.max(c.w, w); c.has.push(n); c.used += GAP + likely(n, c.w);
     } return cols; };
   // as they were opened; if that doesn't fit, the tallest first, which often does
-  const key = [up, playing(), map.clientWidth, map.clientHeight].join(), fresh = key !== kept_; kept_ = key;
+  if (!LIVE.now) LIVE.stood = live.offsetWidth; const key = [up, playing(), map.clientWidth, map.clientHeight, LIVE.stood].join(), fresh = key !== kept_; kept_ = key;
   if (fresh) cols = plan(up); if (fresh && cols.tight) { const other = plan([...up].sort((a, b) => likely(b, 348) - likely(a, 348))); if (!other.tight) cols = other; }
+  if (cols[0]?.live) { const more = live.offsetWidth - cols[0].w; for (const c of cols) if (c.live) c.w += more; else c.at += more; } // (while the preview is being resized they only move along with its edge)
   for (const c of cols) { if (!c.has.length) continue; let y = first + (c.live ? live.offsetHeight + GAP : 0), left = first + H - y - GAP * (c.has.length - 1), k = c.has.length; const high = new Map(c.has.map((n) => [n, tall(n, c.w)])), gets = new Map();
     for (const n of [...c.has].sort((a, b) => high.get(a) - high.get(b))) { const h = Math.min(high.get(n), Math.floor(left / k--)); gets.set(n, h); left -= h; }
     if (fresh && c.has.length > 1 && c.has.some((n) => gets.get(n) < Math.min(high.get(n), LOW))) { const least = up.slice(0, -1).find((n) => c.has.includes(n) && !$(n).contains(document.activeElement)); if (least) { $(least).hidden = true; tile(); return; } }
@@ -370,15 +371,32 @@ function wideOf(n) { const R = room(), fits = Math.min(430, (R - GAP) / n - GAP)
 function layout() {
   if (joining) queueMicrotask(seat); // (once the windows stand)
   for (const [b, n] of Object.entries(SHOWS)) $(b).setAttribute("aria-pressed", !$(n).hidden); $("bPlay").setAttribute("aria-pressed", playing());
-  map.style.setProperty("--pane", pane() + "px"); if (!map.clientWidth) return; tile(); const max = most(), R = room(); const tight = squeezed(); while (stacks().length > max) lower((wins.find((w) => w.id !== open) || wins[0]).id); row = row.filter((w) => wins.includes(w));
+  sized(); map.style.setProperty("--pane", pane() + "px"); if (!map.clientWidth) return; tile(); const max = most(), R = room(); const tight = squeezed(); while (!LIVE.now && stacks().length > max) lower((wins.find((w) => w.id !== open) || wins[0]).id); row = row.filter((w) => wins.includes(w));
   const all = stacks(), n = all.length, l = on(LEFT), r = on(RIGHT), wide = wideOf(n);
   all.forEach((g, nth) => { for (const w of g) { w.el.style.width = wide + "px"; w.el.style.left = standsAt(w.side, nth - (w.side === RIGHT ? n - r : 0), l, r, wide) + "px"; w.placed = true; } });
   // a column that has grown too tall: with a keyboard on the screen the one in use has it alone for the while, else the one unused longest goes beside it, or into the bar
-  for (const g of all) { for (const w of g) w.el.classList.remove("wait"); if (stand(g)) continue;
+  for (const g of all) { for (const w of g) w.el.classList.remove("wait"); if (stand(g) || LIVE.now) continue; // (nothing is put away while the preview is being resized)
     if (g.some((w) => w.el.classList.contains("held"))) continue; const busy = tight && (g.find((w) => w.id === open) || wins.findLast((w) => g.includes(w))); if (busy) { for (const w of g) w.el.classList.toggle("wait", w !== busy); stand([busy]); continue; }
     const old = wins.find((w) => g.includes(w) && w.id !== open) || g[0]; if (n < max) { row.splice(row.indexOf(old), 1); const k = row.indexOf(g.find((w) => w !== old)); row.splice(old.side === RIGHT ? k : k + g.length - 1, 0, old); old.col = colNext++; old.high = 0; } else lower(old.id);
     layout(); return; }
   gap(); there(); fitTray();
+}
+// the preview's width, by its left edge, its lower edge or that corner: the phone in it has one shape, so its height follows. As wide as the phone can
+// grow in the height there is, while the map keeps room for a passage. It is kept for this browser, and a double click on an edge brings back the usual one
+const LIVE = { usual: 348, least: 240, own: 0, now: 0 }; try { LIVE.own = Number(localStorage.getItem("campfires-preview")) || 0; } catch (e) { /* no storage: the usual one */ }
+function sized(want = LIVE.now || LIVE.own) {
+  const a = $("live"); if (slim.matches || !a.offsetWidth) return; const rest = a.offsetHeight - $("hold").offsetHeight, tall = map.clientHeight - parseFloat(getComputedStyle(a).marginTop) - 76 - rest;
+  const most = Math.floor(Math.max(LIVE.usual, Math.min(tall / 2.06 + 24, map.clientWidth - LEAST - 3 * GAP))), w = Math.round(Math.max(LIVE.least, Math.min(most, want || LIVE.usual)));
+  document.body.style.setProperty("--live", w + "px"); const g = $("gripX"); g.setAttribute("aria-valuemin", LIVE.least); g.setAttribute("aria-valuemax", most); g.setAttribute("aria-valuenow", w); return w;
+}
+function keepSize(w) { LIVE.now = 0; LIVE.own = w === LIVE.usual ? 0 : w || 0; try { if (LIVE.own) localStorage.setItem("campfires-preview", LIVE.own); else localStorage.removeItem("campfires-preview"); } catch (e) { /* no storage: until the page closes */ } layout(); }
+for (const g of document.querySelectorAll(".grip")) {
+  let d = null; const way = g.dataset.way;
+  g.onpointerdown = (e) => { if (e.button || !e.isPrimary) return; e.preventDefault(); g.setPointerCapture(e.pointerId); d = { x: e.clientX, y: e.clientY, w: $("live").offsetWidth, tall: $("hold").offsetHeight / 2.06 + 24 }; $("live").classList.add("sizing"); };
+  g.onpointermove = (e) => { if (!d) return; const x = d.w + d.x - e.clientX, dy = e.clientY - d.y, y = Math[dy < 0 ? "min" : "max"](d.w, d.tall + dy / 2.06), far = Math.abs(e.clientX - d.x) >= Math.abs(e.clientY - d.y); if (!LIVE.now && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3) return; LIVE.now = sized(way === "x" || way === "xy" && far ? x : y); };
+  g.onpointerup = g.onpointercancel = () => { if (!d) return; const w = LIVE.now; d = null; $("live").classList.remove("sizing"); if (w) keepSize(w); };
+  g.ondblclick = () => keepSize(0);
+  g.onkeydown = (e) => { const n = { ArrowLeft: 20, ArrowUp: 20, ArrowRight: -20, ArrowDown: -20 }[e.key]; if (!n && e.key !== "Home" || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); keepSize(n ? sized($("live").offsetWidth + n) : 0); };
 }
 // a window has come or gone, so the others share the width anew. They are in their new places at once; only their pictures slide, which costs no layout
 function settle(but) {
