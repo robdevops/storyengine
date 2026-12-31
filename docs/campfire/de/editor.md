@@ -61,7 +61,10 @@ jetzigen; *Zurück* über dem Text führt dann zum vorigen. *Abschnitte in neuen
 öffnen*, im Menü mit dem Zahnrad oben rechts, tauscht beides. Dort sind auch
 *Durchscheinend* (für Fenster und Leisten), die Sprache und die Hilfe. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
 bewegt die Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link
-zu diesem: Klick auf einen, um hinzugehen. Die Leiste auf der Karte hat den Knopf ebenfalls. *Verbinden* fügt einen Link zu einem weiteren
+zu diesem: Klick auf einen, um hinzugehen. Die Leiste auf der Karte hat den Knopf ebenfalls.
+Ihr + legt daneben einen neuen Abschnitt an und verbindet ihn. Mit dem Menü
+*Wiedereinstieg* beginnt oder endet die Geschichte bei diesem Abschnitt, oder er bekommt
+einen Wiedereinstieg. *Verbinden* fügt einen Link zu einem weiteren
 Abschnitt ein oder ändert den, in dem der Cursor steht: Tipp ein paar Buchstaben eines
 Namens und drück Tab, um den obersten Treffer zu übernehmen. Unter dem Text schreibt
 *Antwort* → *Eine Antwort, dann die nächste Zeile* eine `You:`-Zeile: einen einzelnen

@@ -61,7 +61,9 @@ engranaje de arriba a la derecha, lo invierte. Ahí están también
 el *Aspecto translúcido* de ventanas y paneles, el idioma y la ayuda.
 El mapa no se mueve. *Mostrar en el árbol de la historia*, encima del texto, lleva el
 mapa hasta el pasaje. *Qué lleva aquí* muestra los pasajes que enlazan con este: haz
-clic en uno para ir a él. La barra del mapa tiene ese mismo botón. *Conectar* crea un enlace a otro pasaje o cambia el enlace
+clic en uno para ir a él. La barra del mapa tiene ese mismo botón. Su +
+crea cerca un pasaje nuevo ya conectado, y con su menú *Punto de regreso*
+la historia empieza o termina en el pasaje, o se le añade un punto de regreso. *Conectar* crea un enlace a otro pasaje o cambia el enlace
 donde está el cursor: escribe unas letras de un nombre y presiona Tab para completar la
 primera coincidencia. Debajo del texto, *Opción* → *Una respuesta y sigue la próxima
 línea* escribe una línea `You:`: un solo botón que no necesita otro pasaje.

@@ -56,9 +56,10 @@ of the passage you are in; *Back*, above the text, then returns to the one befor
 *Passages open in new windows*, under the gear at the top right, swaps the two.
 *See-through look*, *Language* and *Help* are there as well. The map stays where it is. *Show on the tree
 map*, above the text, moves the map to the passage. *What links here* lists the passages
-that lead to this one: click one to go there. The map's toolbar has it as well. *Link* makes a link to another passage, or
-changes the one the cursor is in: type a few letters of a name and press Tab to fill in
-the topmost match. A button under the text, *Choice* → *One reply, then the next line*,
+that lead to this one: click one to go there. The map's toolbar has it as well.
+Its + adds a new passage nearby with a link to it, and its *Checkpoint* menu starts or
+ends the story at the passage or puts a checkpoint in it. *Link* makes a link to another passage, or changes the one the cursor
+is in: type a few letters of a name and press Tab to fill in the topmost match. A button under the text, *Choice* → *One reply, then the next line*,
 writes a `You:` line: a single button that needs no new passage.
 
 Your browser's spell checker underlines words it doesn't know, in the story's language.

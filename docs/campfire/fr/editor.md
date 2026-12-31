@@ -62,7 +62,9 @@ texte, ramène alors au précédent. *Ouvrir les passages dans de nouvelles fen�
 le menu de l’engrenage en haut à droite, inverse les deux. L’*Effet translucide* des
 fenêtres et des panneaux, la langue et l’aide s’y trouvent aussi. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
 texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un
-lien vers celui-ci : cliquez sur l’un d’eux pour y aller. La barre de la carte a aussi ce bouton. *Relier* crée un lien vers un
+lien vers celui-ci : cliquez sur l’un d’eux pour y aller. La barre de la carte a aussi ce bouton.
+Son + crée tout près un nouveau passage déjà relié, et son menu *Point de reprise* fait commencer ou finir l’histoire à ce passage,
+ou y ajoute un point de reprise. *Relier* crée un lien vers un
 autre passage, ou change celui où se trouve le curseur : tapez quelques lettres d’un
 nom, puis Tab pour compléter avec la proposition du haut. Sous le texte, *Choix* → *Une
 seule réponse, puis la ligne suivante* écrit une ligne `You:` : un seul bouton, sans

@@ -28,7 +28,15 @@ final class AppTests: XCTestCase {
     func open(_ words: String) {
         let banner = home.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 200, dy: 74))
         let left = Date().addingTimeInterval(20)
-        while app.state == .runningForeground && Date() < left { Thread.sleep(forTimeInterval: 0.2) } // (it leaves with an animation)
+        var again = Date().addingTimeInterval(5)
+        while app.state == .runningForeground && Date() < left { // (it leaves with an animation, and a slow simulator can miss the press)
+            Thread.sleep(forTimeInterval: 0.2)
+            if Date() > again {
+                XCUIDevice.shared.press(.home)
+                again = Date().addingTimeInterval(5)
+            }
+        }
+        if app.state == .runningForeground { picture("stuck " + words) }
         XCTAssertNotEqual(app.state, .runningForeground, "the app is still in front")
         let begun = Date()
         var said = "banner:"
