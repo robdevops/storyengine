@@ -22,10 +22,15 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(there, "not on the screen: \(words)\n\(app.debugDescription)")
     }
 
-    // Taps the notification, whichever way iOS shows it.
+    // Taps the notification where it stays, in the Notification Centre: a search of the Home Screen takes longer than a
+    // banner is there.
     func open(_ words: String) {
+        Thread.sleep(forTimeInterval: 50) // (the story's waits are of 40 seconds)
+        picture("home " + words)
+        let top = home.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.002))
+        top.press(forDuration: 0.1, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)))
         let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-        let came = note.waitForExistence(timeout: 90)
+        let came = note.waitForExistence(timeout: 60)
         picture("notification " + words)
         XCTAssertTrue(came, "no notification: \(words)\n\(home.debugDescription)")
         note.tap()

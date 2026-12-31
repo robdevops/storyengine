@@ -33,6 +33,9 @@ jobs:
           phone=$(xcrun simctl list devices available | sed -n 's/^ *\(iPhone [^(]*\) (.*/\1/p' | tail -1)
           echo "on $phone"
           xcodebuild test -project mobile/build/ios/App/App.xcodeproj -scheme AppTests -destination "platform=iOS Simulator,name=$phone" -resultBundlePath "$RUNNER_TEMP/result.xcresult" -quiet
+      - name: what failed
+        if: failure()
+        run: xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/result.xcresult" | cut -c1-6000
       - name: pictures
         if: always()
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/pictures"
