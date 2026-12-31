@@ -120,7 +120,7 @@ Alice: In your left boot, as always. There are four. We brought three.
 <i>[[I'm staying in here|Stay]]</i></pre>
 <dl>
 <div><dt>A name and a colon is a message</dt><dd>Each character has their own name. What the reader says are the choices they tap.</dd></div>
-<div><dt>Single brackets do something</dt><dd>They open a chat, show a picture, wait, remember a fact or end the story.</dd></div>
+<div><dt>Single brackets do something</dt><dd>They open a chat, show a picture, wait, set a variable or end the story.</dd></div>
 <div><dt>Double brackets are a choice</dt><dd><code>[[I'll find my torch|Torch]]</code> shows the words before the bar and goes to the part named <code>Torch</code>.</dd></div>
 <div><dt>Two colons start a new part</dt><dd>Twine calls it a passage and shows each one as a box on a map.</dd></div>
 </dl>
@@ -173,7 +173,7 @@ Alice: In your left boot, as always. There are four. We brought three.
 <tr><td><code>[[Ring the bell|Hall]]</code></td><td>A choice, and the part it leads to</td></tr>
 <tr><td><code>[wait 25m]</code></td><td>A pause in real time: seconds, minutes or hours, even with the page closed</td></tr>
 <tr><td><code>Alice: [picture gate.png: Our gate]</code></td><td>A picture with a caption. <code>[voice …]</code>, <code>[video …]</code> and <code>[sound …]</code> work alike</td></tr>
-<tr><td><code>[set trust + 1]</code></td><td>Remembers or counts something</td></tr>
+<tr><td><code>[set trust + 1]</code></td><td>Sets a variable, or counts with it</td></tr>
 <tr><td><code>[if trust &gt; 2]</code> … <code>[else]</code> … <code>[end if]</code></td><td>Lines shown only sometimes</td></tr>
 <tr><td><code>[ask name What's your name?]</code></td><td>An answer the reader types</td></tr>
 <tr><td><code>[ending You gave terrible advice and your partner died.]</code></td><td>Ends the story. The reader can go back and find the others</td></tr>

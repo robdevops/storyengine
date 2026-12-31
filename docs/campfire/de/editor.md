@@ -48,18 +48,18 @@ kein Abschnitt ausgewählt, tun sie das ohnehin. Ein Doppelklick auf eine leere 
 der Karte vergrößert sie, mit der Umschalttaste verkleinert er sie.
 
 Doppelklick auf einen Abschnitt auf der Karte oder im Text auf den Namen, zu dem ein
-Link führt, und dieser Abschnitt öffnet sich an Stelle des jetzigen; *Zurück* über dem
-Text führt zum vorigen. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich in
-einem eigenen Fenster; das gilt auch für *Zurück* und überall sonst, wo man einen
-Abschnitt öffnet. *Abschnitte in neuen Fenstern öffnen*, im Menü mit dem Zahnrad oben
-rechts, tauscht beides. Dort sind auch die Sprache und die Hilfe. Die Karte bleibt, wo
-sie ist. *Im Geschichtenbaum zeigen* über dem Text bewegt die Karte zum Abschnitt. *Was
-hierher führt* zeigt die Abschnitte mit einem Link zu diesem: Klick auf einen, um
-hinzugehen. *Verbinden* fügt einen Link zu einem weiteren Abschnitt ein oder ändert den,
-in dem der Cursor steht: Tipp ein paar Buchstaben eines Namens und drück Tab, um den
-obersten Treffer zu übernehmen. Unter dem Text schreibt *Antwort* → *Eine Antwort, dann
-die nächste Zeile* eine `You:`-Zeile: einen einzelnen Knopf, der keinen neuen Abschnitt
-braucht.
+Link führt, und dieser Abschnitt öffnet sich in einem eigenen Fenster. Das geht auch mit
+den Namen unten links, wo ein ausgewählter Pfeil die beiden Abschnitte zeigt, die er
+verbindet. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich an Stelle des
+jetzigen; *Zurück* über dem Text führt dann zum vorigen. *Abschnitte in neuen Fenstern
+öffnen*, im Menü mit dem Zahnrad oben rechts, tauscht beides. Dort sind auch die Sprache
+und die Hilfe. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
+bewegt die Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link
+zu diesem: Klick auf einen, um hinzugehen. *Verbinden* fügt einen Link zu einem weiteren
+Abschnitt ein oder ändert den, in dem der Cursor steht: Tipp ein paar Buchstaben eines
+Namens und drück Tab, um den obersten Treffer zu übernehmen. Unter dem Text schreibt
+*Antwort* → *Eine Antwort, dann die nächste Zeile* eine `You:`-Zeile: einen einzelnen
+Knopf, der keinen neuen Abschnitt braucht.
 
 Die Rechtschreibprüfung deines Browsers unterstreicht unbekannte Wörter, in der Sprache
 der Geschichte. Auch Namen und Befehle markiert sie.
@@ -214,4 +214,5 @@ unter dem Text zu sehen bleiben. Die Leiste unten auf der Karte ist so lange aus
 Design-Datei](looks.md#a-theme-file) bringt sie in eine andere Geschichte.
 
 *Infos* im Menü enthält Titel, Vorschaubild und Sprache der Geschichte und ihre
-[Einstellungen](chat-format.md#settings): Erinnerungen, „beschäftigt“ und mehr.
+[Einstellungen](chat-format.md#settings): Erinnerungen, „beschäftigt“ und mehr. Ein Bild
+namens `icon`, unter *Bilder und Töne* hinzugefügt, wird zum Vorschaubild.

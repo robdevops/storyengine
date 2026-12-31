@@ -73,7 +73,7 @@ Alice: [picture base-camp.png: Uh... count the tents.]
 La primera línea de una historia es `[chat Alice]` o, para un grupo, `[group Vecinos: Alice,
 Bob]`.
 
-## 3. Haz que recuerde: condiciones
+## 3. Establecer una variable: condiciones
 
 En la historia inicial, el camino hasta la cuarta carpa cambia según lo que el lector hizo
 antes:
@@ -94,10 +94,11 @@ Alice: In your left boot, as always.
 [end if]
 ```
 
-`[set has_torch]` recuerda; el nombre lo eliges tú, sin espacios. Cada una de estas líneas
-va sola, y cada `[if …]` termina con `[end if]`. Adentro también puede haber mensajes. Para
-contar, usa `[set trust + 1]` e `[if trust > 2]`. El resto está en [Condiciones: líneas que
-solo aparecen a veces](chat-format.md#if-lines-shown-only-sometimes).
+`[set has_torch]` establece una variable; el nombre lo eliges tú, sin espacios. Cada una
+de estas líneas va sola, y cada `[if …]` termina con `[end if]`. Adentro también puede
+haber mensajes. Para contar, usa `[set trust + 1]` e `[if trust > 2]`. El resto está en
+[Condiciones: líneas que solo aparecen a
+veces](chat-format.md#if-lines-shown-only-sometimes).
 
 ## 4. Pruébala
 

@@ -65,7 +65,7 @@ Alice: [picture base-camp.png: Uh... count the tents.]
 
 이야기의 첫 줄은 `[chat Alice]`이고, 그룹이면 `[group 이웃들: Alice, Bob]`이에요.
 
-## 3. 기억하게 하기: 조건
+## 3. 변수 설정하기: 조건
 
 샘플 이야기에서 네 번째 텐트로 가는 길은 독자가 앞에서 한 일에 따라 달라져요.
 
@@ -85,7 +85,7 @@ Alice: In your left boot, as always.
 [end if]
 ```
 
-`[set has_torch]`가 기억해 줘요. 이름은 영문자로 띄어쓰기 없이 마음대로 지으세요. 이런 줄은 한 줄에 하나씩 쓰고,
+`[set has_torch]`는 변수를 설정해요. 이름은 영문자로 띄어쓰기 없이 마음대로 지으세요. 이런 줄은 한 줄에 하나씩 쓰고,
 `[if …]`마다 `[end if]`로 끝내요. 안에 메시지를 넣어도 돼요. 수를 세려면 `[set trust + 1]`과
 `[if trust > 2]`를 쓰세요. 나머지는
 [조건: 맞을 때만 나오는 줄](chat-format.md#if-lines-shown-only-sometimes)에 있어요.

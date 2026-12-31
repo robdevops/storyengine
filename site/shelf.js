@@ -66,6 +66,8 @@ const shelf = (() => {
     if (!parts.length && s.includes("<tw-storydata")) throw new Error($t("{file} is a web page from Twine. In Twine, use Build → Export As Twee, and open the .twee file here.", { file: file.name }));
     if (!parts.length) throw new Error($t("{file} has no story in it: only a web page exported from the editor can be opened here.", { file: file.name })); return zip(new Blob(parts));
   }
+  // a picture as a square PNG of at most 512 pixels
+  const png = async (blob) => { const b = await createImageBitmap(blob), m = Math.min(b.width, b.height), c = document.createElement("canvas"); c.width = c.height = Math.min(512, m); c.getContext("2d").drawImage(b, (b.width - m) / 2, (b.height - m) / 2, m, m, 0, 0, c.width, c.height); return new Promise((done, no) => { c.toBlob((x) => (x ? done(x) : no(new Error("icon"))), "image/png"); }); };
   const record = (text, file) => ({ id: crypto.randomUUID(), changed: Date.now(), title: "", text, file, others: {} }), base = (n) => n.split("/").pop();
   // a story's zip as a record and its files: [record, files by name]
   async function take(file) {
@@ -73,7 +75,9 @@ const shelf = (() => {
     for (const e of twees) e.text = await (await e.blob()).text(); const own = twees.filter((e) => !e.text.includes('"translation-of"')), main = own.find((e) => /_en\.\w+$/i.test(e.name)) || own[0] || twees[0], r = record(main.text, base(main.name)); for (const e of twees) if (e !== main) r.others[base(e.name)] = e.text;
     for (const e of all) if (/\.fix\.\w+\.json$/i.test(e.name)) r.others[base(e.name)] = await (await e.blob()).text(); // (a translation as a fix file: docs/campfire/translations.md)
     for (const e of all) if (/(^|\/)media\/[^/]+$/i.test(e.name) || (base(e.name) === "skin.css" && !m.has("skin.css"))) m.set(base(e.name), await e.blob());
-    const icon = all.find((e) => /(?:^|\/)icon\.png$/i.test(e.name) && !/(?:^|\/)(?:\.|__MACOSX\/)/.test(e.name)); if (icon && ![...m.keys()].some((n) => n.toLowerCase() === "icon.png")) m.set("icon.png", await icon.blob()); // (its thumbnail, beside the story)
+    // its thumbnail, beside the story or in media: icon.png, or an icon that is another kind of picture, made one
+    const icons = all.filter((e) => /(?:^|\/)icon\.(?:png|jpe?g|webp)$/i.test(e.name) && !/(?:^|\/)(?:\.|__MACOSX\/)/.test(e.name)), own1 = icons.find((e) => /\.png$/i.test(e.name)), icon = own1 || icons[0];
+    if (icon && ![...m.keys()].some((n) => n.toLowerCase() === "icon.png")) { const b = await icon.blob(), pic = own1 ? b : await png(b).catch(() => null); if (pic) m.set("icon.png", pic); }
     return [r, m];
   }
   // a record and its files, all or nothing. also: another record that changes with it

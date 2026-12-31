@@ -37,8 +37,18 @@ final class AppTests: XCTestCase {
             picture("swipe \(n) " + words)
         }
         XCTAssertTrue(came, "no notification: \(words)\n\(home.debugDescription)")
-        note.tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the tap didn't open the app")
+        // what is found first can be a frame around the notification: each that has the words is tapped at its own place
+        var opened = false
+        for n in 0..<4 where !opened {
+            let all = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).allElementsBoundByIndex
+            guard !all.isEmpty else { break }
+            let one = all[n % all.count]
+            print("TAP \(n) of \(all.count): type \(one.elementType.rawValue), \(one.frame), hittable \(one.isHittable)")
+            one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            opened = app.wait(for: .runningForeground, timeout: 12)
+            picture("tap \(n) " + words)
+        }
+        XCTAssertTrue(opened, "the tap didn't open the app")
     }
 
     func testNotifications() {

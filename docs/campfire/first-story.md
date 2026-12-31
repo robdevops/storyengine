@@ -76,7 +76,7 @@ Alice: [picture base-camp.png: Uh... count the tents.]
 The first line of a story is `[chat Alice]` or, for a group,
 `[group Neighbours: Alice, Bob]`.
 
-## 3. Make it remember: IF
+## 3. Set a variable: IF
 
 The starter's walk to the fourth tent differs by what the reader did before:
 
@@ -96,11 +96,11 @@ Alice: In your left boot, as always.
 [end if]
 ```
 
-`[set has_torch]` remembers; the name is yours to pick, with no spaces. Each
-of these lines stands alone, and each `[if …]` ends with `[end if]`. Messages
-can be in there too. To count instead, `[set trust + 1]` and
-`[if trust > 2]`. The rest is in
-[If: lines shown only sometimes](chat-format.md#if-lines-shown-only-sometimes).
+`[set has_torch]` sets a variable; its name is yours to pick, with no
+spaces. Each of these lines stands alone, and each `[if …]` ends with
+`[end if]`. Messages can be in there too. To count instead, `[set trust
++ 1]` and `[if trust > 2]`. The rest is in [If: lines shown only
+sometimes](chat-format.md#if-lines-shown-only-sometimes).
 
 ## 4. Play it
 

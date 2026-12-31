@@ -118,6 +118,7 @@ func TestWriteLoops(t *testing.T) {
 		list = append(list, fmt.Sprintf("%q", ":: Start\n[chat Alice]\n"+c.body+"\n"))
 	}
 	script := `
+  localStorage.setItem("campfires-window", "");
   const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 350) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 20)); } }, rest = (n) => new Promise((r) => setTimeout(r, n));
   await until(() => run.at); const got = { Loops: [], Ends: [], Cards: [], Did: [] }, did = (...l) => got.Did.push(...l);
   for (const text of [` + strings.Join(list, ", ") + `]) {
@@ -130,7 +131,7 @@ func TestWriteLoops(t *testing.T) {
   $("bStory").click(); $("menu").querySelector("[data-t=pub]").click(); await until(() => !$("side").hidden); did(!$("side").hidden && $("side").querySelectorAll("[data-to]").length, !!document.querySelector("dialog[open]")); $("close").click(); await rest(600);
   HTMLElement.prototype.setPointerCapture = () => {}; const now2 = () => [...sel].map((n) => by(n).title).join(), press = (n) => { const l = $("linehits").children[n], q = l.getPointAtLength(l.getTotalLength() / 2), m = l.getScreenCTM(), at = { bubbles: true, button: 0, pointerId: 1, clientX: q.x * m.a + m.e, clientY: q.y * m.d + m.f + 4 }; const on = document.elementFromPoint(at.clientX, at.clientY); on.dispatchEvent(new PointerEvent("pointerdown", at)); map.dispatchEvent(new PointerEvent("pointerup", at)); };
   press(0); did($("at").textContent); await rest(600); press(1); did($("at").textContent, document.querySelectorAll("#lines .hot").length); await rest(600);
-  const x = view.x, names = () => [...$("at").children].map((b) => b.textContent + b.getAttribute("aria-pressed")).join(), lit = () => [...document.querySelectorAll(".card")].filter((c) => sel.has(+c.dataset.id)).length + " " + now2(); $("at").querySelector("button").click(); await until(() => view.x !== x); did(names(), lit()); $("at").lastElementChild.click(); did(names(), lit()); sel = new Set([way[0]]); draw(); did(names(), !way); await rest(600); press(0); press(0); await until(() => wins.length === 2); did(wins.map((w) => by(w.id).title).join(" "), $("at").textContent);
+  const x = view.x, names = () => [...$("at").children].map((b) => b.textContent + b.getAttribute("aria-pressed")).join(), lit = () => [...document.querySelectorAll(".card")].filter((c) => sel.has(+c.dataset.id)).length + " " + now2(); $("at").querySelector("button").click(); await until(() => view.x !== x); did(names(), lit()); $("at").lastElementChild.click(); did(names(), lit()); sel = new Set([way[0]]); draw(); did(names(), !way); await rest(600); press(0); press(lines.findIndex((l) => l[0].id === way[0] && l[0x01].id === way[1])); /* (a selected line is drawn last) */ await until(() => wins.length === 2); did(wins.map((w) => by(w.id).title).join(" "), $("at").textContent);
   for (const w of [...wins]) shut(w.id); step(); named("Shed").text = "Bob: Two\n[ending The end]"; draw(); paned(false); did(playing(), halts().length); $("bPlay").click(); did(playing()); await until(() => $("sorry").hidden && /One/.test($("frame").contentWindow.document.querySelector("#csMsgs")?.textContent)); did("One");
   return got;
 `
@@ -151,7 +152,7 @@ func TestWriteLoops(t *testing.T) {
 			t.Errorf("%s: the editor names %q (an ending: %v, on %d cards), want %q (%v, %d)", c.name, got.Loops[i], got.Ends[i], got.Cards[i], c.loop, c.ending, cards)
 		}
 	}
-	if want := []any{2.0, 0.0, 0.0, "Infinite loop: Start → Shed → Start. No choice, question, ending or [if …] leads out of it.", 3.0, false, "Start → Shed", "Shed → Start", 1.0, "Shedtrue,Startfalse", "1 Shed", "Shedfalse,Starttrue", "1 Start", "", true, "Start Shed", "Shed", false, 0.0, true, "One"}; !reflect.DeepEqual(got.Did, want) {
+	if want := []any{2.0, 0.0, 0.0, "Infinite loop: Start → Shed → Start. No choice, question, ending or [if …] leads out of it.", 3.0, false, "Start → Shed", "Start → Shed", 1.0, "Starttrue,Shedfalse", "1 Start", "Startfalse,Shedtrue", "1 Shed", "", true, "Shed Start", "Start", false, 0.0, true, "One"}; !reflect.DeepEqual(got.Did, want) {
 		t.Errorf("got %q\nwant %q", got.Did, want)
 	}
 	var kept []any

@@ -147,8 +147,8 @@ Alice: Ne raccroche pas.
 
 ## If : des lignes affichées dans certains cas
 
-En Twee, une histoire retient des faits avec `[set …]`, et `[if …]` affiche des lignes, ou
-propose des choix, seulement si une condition est vraie. Chacun est seul sur sa ligne :
+En Twee, `[set …]` définit une variable, et `[if …]` affiche des lignes, ou propose des
+choix, seulement si une condition est vraie. Chacun est seul sur sa ligne :
 
 ```
 :: Pierre
@@ -168,8 +168,8 @@ Alice: Fermé.
 
 | Ligne | Ce qu’elle fait |
 |---|---|
-| `[set a_cle]` | Retient que ce fait est vrai |
-| `[set confiance to 3]`, `[set animal to "Rose"]` | Retient un nombre ou du texte ; le texte est entre guillemets droits |
+| `[set a_cle]` | Rend cette variable vraie |
+| `[set confiance to 3]`, `[set animal to "Rose"]` | Lui donne un nombre ou du texte ; le texte est entre guillemets droits |
 | `[set confiance + 1]`, `[set confiance - 1]` | Ajoute à un nombre, ou en retire. Un nombre jamais défini commence à 0 |
 | `[if a_cle]`, `[if not a_cle]` | La suite s’affiche seulement si ce fait est vrai, ou seulement s’il ne l’est pas |
 | `[if confiance > 2]`, `[if animal is "Rose"]` | Une comparaison : `is`, `is not`, `>`, `<`, `>=`, `<=`. `and`, `or` et `not` les combinent |

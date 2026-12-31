@@ -46,7 +46,7 @@ Alice: [picture base-camp.png: Uh... count the tents.]
 
 故事的第一行是 `[chat Alice]`；如果是群聊，就写 `[group 邻居: Alice, Bob]`。
 
-## 3. 让故事记住：条件
+## 3. 设置变量：条件
 
 入门故事里，走到第四顶帐篷后会发生什么，要看读者之前做了什么：
 
@@ -66,7 +66,7 @@ Alice: In your left boot, as always.
 [end if]
 ```
 
-`[set has_torch]` 会记住这件事；名称由你定，不能有空格。这几种写法都要单独占一行，每个 `[if …]` 都用 `[end if]` 结束，中间也可以放消息。想计数，就用 `[set trust + 1]` 和 `[if trust > 2]`。其余的见[条件：有时才显示的内容](chat-format.md#if-lines-shown-only-sometimes)。
+`[set has_torch]` 会设置一个变量；名称由你定，不能有空格。这几种写法都要单独占一行，每个 `[if …]` 都用 `[end if]` 结束，中间也可以放消息。想计数，就用 `[set trust + 1]` 和 `[if trust > 2]`。其余的见[条件：有时才显示的内容](chat-format.md#if-lines-shown-only-sometimes)。
 
 ## 4. 播放
 

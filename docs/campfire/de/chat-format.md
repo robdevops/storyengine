@@ -149,8 +149,8 @@ Alice: Bleib dran.
 
 ## Wenn: Zeilen, die nur manchmal erscheinen
 
-In Twee merkt sich eine Geschichte etwas mit `[set …]`, und `[if …]` zeigt Zeilen oder
-Antworten nur, wenn etwas zutrifft. Jedes steht in einer eigenen Zeile:
+In Twee setzt `[set …]` eine Variable, und `[if …]` zeigt Zeilen oder Antworten nur,
+wenn etwas zutrifft. Jedes steht in einer eigenen Zeile:
 
 ```
 :: Stein
@@ -170,8 +170,8 @@ Alice: Abgeschlossen.
 
 | Zeile | Was sie tut |
 |---|---|
-| `[set has_key]` | Merkt sich, dass es so ist |
-| `[set trust to 3]`, `[set pet to "Rose"]` | Merkt sich eine Zahl oder einen Text; Text steht in geraden doppelten Anführungszeichen |
+| `[set has_key]` | Setzt sie auf wahr |
+| `[set trust to 3]`, `[set pet to "Rose"]` | Setzt sie auf eine Zahl oder einen Text; Text steht in geraden doppelten Anführungszeichen |
 | `[set trust + 1]`, `[set trust - 1]` | Zählt zu einer Zahl dazu oder davon ab. Eine nie gesetzte Zahl beginnt bei 0 |
 | `[if has_key]`, `[if not has_key]` | Was folgt, erscheint nur, wenn es gesetzt wurde, oder nur, wenn es fehlt |
 | `[if trust > 2]`, `[if pet is "Rose"]` | Ein Vergleich: `is`, `is not`, `>`, `<`, `>=`, `<=`. Mit `and`, `or` und `not` verbindest du mehrere |

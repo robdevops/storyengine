@@ -49,17 +49,18 @@ passage n’est sélectionné, elles la déplacent même sans cette touche. Un d
 une zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 
 Double-cliquez sur un passage de la carte ou, dans un texte, sur le nom où mène un
-lien : ce passage s’ouvre à la place de l’actuel, et *Retour*, au-dessus du texte,
-ramène au précédent. Avec Ctrl enfoncée (⌘ sur un Mac), il s’ouvre dans sa propre
-fenêtre ; cela vaut aussi pour *Retour* et partout où l’on ouvre un passage. *Ouvrir les
-passages dans de nouvelles fenêtres*, dans le menu de l’engrenage en haut à droite,
-inverse les deux. La langue et l’aide s’y trouvent aussi. La carte reste en place. *Voir
-dans l’arbre de l’histoire*, au-dessus du texte, amène la carte jusqu’au passage. *Ce qui mène ici*
-montre les passages qui ont un lien vers celui-ci : cliquez sur l’un d’eux pour y aller.
-*Relier* crée un lien vers un autre passage, ou change celui où se trouve le curseur :
-tapez quelques lettres d’un nom, puis Tab pour compléter avec la proposition du haut.
-Sous le texte, *Choix* → *Une seule réponse, puis la ligne suivante* écrit une ligne
-`You:` : un seul bouton, sans nouveau passage.
+lien : ce passage s’ouvre dans sa propre fenêtre. Cela marche aussi avec les noms en bas
+à gauche, où une flèche sélectionnée montre les deux passages qu’elle relie. Avec Ctrl
+enfoncée (⌘ sur un Mac), il s’ouvre en remplaçant l’actuel ; *Retour*, au-dessus du
+texte, ramène alors au précédent. *Ouvrir les passages dans de nouvelles fenêtres*, dans
+le menu de l’engrenage en haut à droite, inverse les deux. La langue et l’aide s’y
+trouvent aussi. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
+texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un
+lien vers celui-ci : cliquez sur l’un d’eux pour y aller. *Relier* crée un lien vers un
+autre passage, ou change celui où se trouve le curseur : tapez quelques lettres d’un
+nom, puis Tab pour compléter avec la proposition du haut. Sous le texte, *Choix* → *Une
+seule réponse, puis la ligne suivante* écrit une ligne `You:` : un seul bouton, sans
+nouveau passage.
 
 Le correcteur orthographique du navigateur souligne les mots qu’il ne connaît pas, dans
 la langue de l’histoire. Il marque aussi les noms et les commandes.
@@ -215,5 +216,6 @@ boutons sous le texte restent visibles. La barre en bas de la carte est alors ma
 *Thème* règle les couleurs, les polices et les sons, qu’[un fichier de
 thème](looks.md#a-theme-file) permet de reprendre dans une autre histoire.
 
-*Infos*, dans le menu, contient le titre, la vignette et la langue de l’histoire, ainsi que
-ses [réglages](chat-format.md#settings) : rappels, statut occupé, etc.
+*Infos*, dans le menu, contient le titre, la vignette et la langue de l’histoire, ainsi
+que ses [réglages](chat-format.md#settings) : rappels, statut occupé, etc. Une image
+nommée `icon`, ajoutée dans *Images et sons*, devient la vignette.

@@ -143,8 +143,8 @@ Alice: Stay on the line.
 
 ## If: lines shown only sometimes
 
-In Twee, a story remembers with `[set …]`, and `[if …]` shows lines, or
-offers choices, only if something holds. Each is a line of its own:
+In Twee, `[set …]` sets a variable, and `[if …]` shows lines, or offers
+choices, only if something holds. Each is a line of its own:
 
 ```
 :: Stone
@@ -164,8 +164,8 @@ Alice: Locked.
 
 | Line | What it does |
 |---|---|
-| `[set has_key]` | Notes that it is so |
-| `[set trust to 3]`, `[set pet to "Rose"]` | Keeps a number or words; words are in double quotes |
+| `[set has_key]` | Sets it to true |
+| `[set trust to 3]`, `[set pet to "Rose"]` | Sets it to a number or words; words are in double quotes |
 | `[set trust + 1]`, `[set trust - 1]` | Adds to a number, or takes from it. A number never set starts at 0 |
 | `[if has_key]`, `[if not has_key]` | What follows is shown only if it was set, or only if it wasn't |
 | `[if trust > 2]`, `[if pet is "Rose"]` | A comparison: `is`, `is not`, `>`, `<`, `>=`, `<=`. `and`, `or` and `not` join them |

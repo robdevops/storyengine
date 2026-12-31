@@ -387,13 +387,14 @@ func TestWriteLinks(t *testing.T) {
 		t.Fatalf("%v: %s", err, b)
 	}
 	const script = `
+  localStorage.setItem("campfires-window", "");
   const nap = (n) => new Promise((r) => setTimeout(r, n)), got = {}; while (!run.at) await nap(20);
   await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\n[[Go in|Hall]]\n[[Again|Gate]]\n\n:: Hall {\"position\":\"900,700\"}\nAlice: Dark.\n\n:: Lamp\nAlice: Lit.\n"], "gate_en.twee"));
   const close = () => { for (const w of [...wins]) away(w.id); }, gate = named("Gate"), at = () => [view.x, view.y, view.z].join(), dbl = (to, more) => { const t = win(gate.id).text; t.focus(); const n = t.value.indexOf(to) + 1; t.setSelectionRange(n, n); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, ...more })); };
   openIt(gate.id); await nap(50); const had = whole(), was = at(); dbl("Hall]]", { ctrlKey: true }); await nap(300); got.open = [$("join").hidden, !!joining, !!win(named("Hall").id), open === named("Hall").id, at() === was, whole() === had];
   dbl("Gate]]"); got.open.push(open === gate.id, whole() === had);
   { const t = win(gate.id).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); document.execCommand("insertText", false, "\n[[Up|Attic]]"); dbl("Attic]]", { metaKey: true }); got.open.push(!!named("Attic"), open === named("Attic")?.id, wins.length); }
-  // without Ctrl or ⌘ it takes this one's place, and the button back goes the way it came
+  // with the gear menu's switch off it takes this one's place without Ctrl or ⌘, and the button back goes the way it came
   { const ids = () => wins.map((w) => by(w.id).title).join("+"), back = (n) => win(n.id).el.querySelector(".wback"), hall = named("Hall"), lamp = named("Lamp"), side = () => { const w = wins.at(-1); return [w.side, w.el.offsetLeft, w.el.offsetWidth].join(); };
     close(); openIt(lamp.id); openIt(gate.id); await nap(300); const slot = side(), old = whole(); got.back = [back(gate).ariaLabel, back(gate).disabled]; dbl("Hall]]"); got.back.push(ids(), side() === slot, back(hall).disabled, tray.length, at() === was);
     { const t = win(hall.id).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); document.execCommand("insertText", false, "\n[[Climb|Attic]]"); const n = t.value.indexOf("Attic") + 1; t.setSelectionRange(n, n); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); }
@@ -576,6 +577,7 @@ func TestWriteLongStory(t *testing.T) {
 	script := `
   const text = [":: StoryTitle", "Long", "", ":: StoryData", '{"format":"campfire","start":"Room 0"}', ""];
   for (let n = 0; n < 400; n++) text.push(":: Room " + n + " {\"position\":\"" + (n % 20) * 230 + "," + Math.floor(n / 20) * 190 + "\",\"size\":\"100,100\"}", "Alice: Here is room " + n + ".", n < 399 ? "[[On|Room " + (n + 1) + "]]" : "[ending Out: The last room.]", "");
+  localStorage.setItem("campfires-window", "");
   while (!run.at) await new Promise((done) => setTimeout(done, 50)); // (the example has opened)
   await bring(new File([text.join("\n")], "long_en.twee"));
   const got = [], cards = () => $("cards").children.length, paths = () => $("lines").children.length, has = (n) => !!$("cards").querySelector("[data-id='" + named("Room " + n).id + "']"), inView = () => P.every((p) => { const b = box(p), x = view.x + b.x * view.z, y = view.y + b.y * view.z; return x + b.w * view.z < 0 || y + b.h * view.z < 0 || x > map.clientWidth || y > map.clientHeight || !!$("cards").querySelector("[data-id='" + p.id + "']"); });
@@ -585,7 +587,7 @@ func TestWriteLongStory(t *testing.T) {
   const wide = map.style.width, tick = () => new Promise((done) => setTimeout(done, 200)); map.style.width = "200px"; await tick(); openIt(P[0].id); view = { x: 0, y: 0, z: 1 }; draw(); map.style.width = wide; await tick(); got.push(inView()); shut(P[0].id);
   // a passage that is dragged takes its lines along, and nothing else moves
   view = { x: 0, y: 0, z: 1 }; sel.clear(); draw(); const p = named("Room 1"), d = (i) => $("lines").children[i].getAttribute("d"), was = [d(0), d(1), d(2)], c = $("cards").querySelector("[data-id='" + p.id + "']"), e = (el, k, x) => el.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, isPrimary: true, pointerId: 1, pointerType: "mouse", buttons: 1, clientX: x, clientY: 90 }));
-  map.setPointerCapture = () => {}; const x = p.x; e(c, "down", 300); e(map, "move", 360); got.push(Math.round(p.x - x), $("cards").querySelector("[data-id='" + p.id + "']").style.left === p.x + "px", d(0) !== was[0], d(1) !== was[1], d(2) === was[2]); e(map, "up", 360);
+  map.setPointerCapture = () => {}; const x = p.x; e(c, "down", 300); e(map, "move", 360); got.push(Math.round(p.x - x), $("cards").querySelector("[data-id='" + p.id + "']").style.left === p.x + "px", ...was.map((l, n) => n < 2 !== [...$("lines").children].some((o) => o.getAttribute("d") === l))); e(map, "up", 360);
   // a new name leads on, and is found
   step(); rename(p, "Hall"); draw(); got.push(named("Room 1") === undefined, named("hall") === p, P[0].text.includes("Hall"), faults().size); $("bUndo").click(); got.push(!!named("Room 1"), named("Hall") === undefined);
   // the details of the story have a button of their own
@@ -813,7 +815,7 @@ func TestWriteShortcuts(t *testing.T) {
 		t.Fatalf("%v: %s", err, b)
 	}
 	const script = `
-  while (!run.at) await new Promise((r) => setTimeout(r, 20));
+  localStorage.setItem("campfires-window", ""); while (!run.at) await new Promise((r) => setTimeout(r, 20));
   const out = [], rest = (ms) => new Promise((r) => setTimeout(r, ms)), press = (key, more = { ctrlKey: true }, on = document.body) => { const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }); on.dispatchEvent(e); return e.defaultPrevented; };
   const head = () => (panels().length ? $(panels().at(-1)).querySelector("h2")?.textContent : "shut"), off = () => shutAll();
   for (const k of ["k", "v", "m"]) { out.push(press(k), head()); off(); }
@@ -839,7 +841,7 @@ func TestWriteShortcuts(t *testing.T) {
     bare().click(); openIt(P[0].id); l.push(wins.length, bare().getAttribute("aria-label")); bare().click(); $("tray").querySelector("[data-x='" + P[0].id + "']").click(); l.push("left " + tray.length); lower(P[1].id); tucked = null; bare().click(); l.push("back " + wins.length);
     // the button stands last, after all that is minimised; with little room only their colours, by name in the tip
     for (const w of [...wins]) lower(w.id); while (P.length < 9) add(); for (const p of P.slice(0, 9)) { openIt(p.id); lower(p.id); } const all = [...$("tray").children]; l.push("in all " + all.length + " with the button at " + all.indexOf(bare()), $("tray").className); const wide = map.style.width; map.style.width = "420px"; layout(); const box = $("tray").getBoundingClientRect(), dot = $("tray").querySelector("[data-up]"); l.push($("tray").className, dot.offsetWidth, dot.dataset.tip === by(+dot.dataset.up).title, box.right <= $("zoom").getBoundingClientRect().left); map.style.width = wide;
-    // which window twice on a passage opens in is as the settings say, and the other way with Ctrl or ⌘
+    // which window twice on a passage opens in is as the settings say, on a narrow page the same one until it is chosen, and the other way with Ctrl or ⌘
     l.push(apart({}), apart({ metaKey: true })); localStorage.setItem("campfires-window", "new"); l.push(apart({}), apart({ ctrlKey: true })); localStorage.removeItem("campfires-window");
     const kept = P.slice(2).map((p) => p.id); tray = []; P = P.filter((p) => !kept.includes(p.id) || p.id === kept[0]); sel = new Set(); openIt(P[0].id); draw(); out.push("canvas " + l.join(" ")); }
   // who goes back into the passage at once keeps it, and the preview's shortcut leaves them in its text
@@ -861,7 +863,7 @@ func TestWriteShortcuts(t *testing.T) {
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,true,true,false,false,false,false,false,shut,0,true,Pictures and sounds,map true,false,true,true,true,1,true,1,up 1, down 0,preview true true 0 true 0 true true 0 2 Restore all true 2 true,canvas 0 2 Restore all true 0 Minimise all 1 Minimise all left 1 back 1 in all 10 with the button at 9  dots 38 true true true true true false,left 1,true,true,shut,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,shut,false,shut"; got.Error != "" || got.Out != want {
+	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,true,true,false,false,false,false,false,shut,0,true,Pictures and sounds,map true,false,true,true,true,1,true,1,up 1, down 0,preview true true 0 true 0 true true 0 2 Restore all true 2 true,canvas 0 2 Restore all true 0 Minimise all 1 Minimise all left 1 back 1 in all 10 with the button at 9  dots 38 true true false true true false,left 1,true,true,shut,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,shut,false,shut"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }
@@ -1240,6 +1242,50 @@ func TestWriteInfoThumbnail(t *testing.T) {
 	sitePage(t, out, "write/", script, &got)
 	if want := []any{true, true, true, false, false, false, false, true, "image/png", 512.0, 512.0, true}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
+	}
+}
+
+// TestWriteTrueSet picks [if …] and [set …] from lists: a variable is set to true
+// or false, and an [else if …] is changed as one but not offered. A selected
+// line's head has its colour, twice on a name it shows opens that passage, and
+// a picture called icon is the thumbnail, however large it is.
+func TestWriteTrueSet(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Skip("no Node")
+	}
+	script := `
+  while (!run.at) await new Promise((r) => setTimeout(r, 20)); const got = {}, nap = (n) => new Promise((r) => setTimeout(r, n)), until = async (f) => { for (let n = 0; n < 250; n++) { if (f()) return true; await nap(20); } return false; };
+  HTMLElement.prototype.setPointerCapture = () => {}; await touched(); await flush(); while (wins.length) shut(wins[0].id);
+  const p = by(start), form = () => win(p.id).el.querySelector(".pform"), press = (icon) => win(p.id).el.querySelectorAll(".ins button")[INSERT.findIndex((x) => x[1] === icon)].click(), put = (text, at) => { const t = win(p.id).text; t.value = text; t.dispatchEvent(new Event("input", { bubbles: true })); const n = text.indexOf(at); t.focus(); t.setSelectionRange(n, n); };
+  const seen = () => [form().querySelector("b").textContent, form().querySelectorAll("b select,[data-k=word]").length, [...form().querySelector("[data-k=op]").options].map((o) => o.textContent).join("|")].join("; "), done = () => form().requestSubmit();
+  openIt(p.id); const text = "[chat Alice]\n[set lamp]\n[if lamp]\nAlice: Light.\n[else if not lamp]\nAlice: Dark.\n[end if]\nAlice: Here.\n[[In|Hall]]"; put(text, "lamp]"); press("sets"); got.set = seen(); form().querySelector("[data-k=op]").value = "off"; form().dispatchEvent(new Event("change")); form().querySelector("[data-k=op]").dispatchEvent(new Event("change", { bubbles: true })); done(); got.line = win(p.id).text.value.split("\n")[1];
+  put(text, "if lamp]"); press("fork"); got.if = seen(); form().hidden = true; put(text, "if not lamp]"); press("fork"); got.else = seen(); done(); got.kept = win(p.id).text.value === text; varPanel(); got.kind = $("pVars").querySelector("small").textContent.startsWith("True or false."); noPanels();
+  // the arrow, and its names at the bottom left
+  const hall = named("Hall"); shut(p.id); sel.clear(); way = [p.id, hall.id]; draw(); const heads = () => [...$("lines").children].map((l) => l.getAttribute("marker-end") + l.getAttribute("class")).filter((x) => x.includes("ot")).join(); got.head = [heads(), [...$("lines").children].at(-1).getAttribute("class"), getComputedStyle(document.querySelector("#tipHot path")).fill === getComputedStyle($("lines").lastChild).stroke].join();
+  const name = () => $("state").querySelector("[data-go='" + hall.id + "']"); name().click(); got.one = [wins.length, [...sel].join() === hall.id + ""].join(); name().click(); got.two = [wins.length, open === hall.id].join(); shut(hall.id); sel.clear(); way = [p.id, hall.id]; draw(); name().click(); await nap(500); name().click(); got.slow = wins.length;
+  // passages have windows of their own, unless the switch is off
+  got.own = [localStorage.getItem("campfires-window"), apart({}), apart({ ctrlKey: true })].join(); $("bGear").click(); got.box = $("apart").checked; $("apart").click(); got.off = [localStorage.getItem("campfires-window") === "", apart({})].join(); $("apart").click(); got.on = apart({}); localStorage.removeItem("campfires-window"); shutAll();
+  // icon.png, over the size at which a photo is made smaller, and a JPEG of that name
+  const k = document.createElement("canvas"), draws = async (w, h, type) => { k.width = w; k.height = h; const c = k.getContext("2d"), d = c.createImageData(w, h); for (let n = 0; n < d.data.length; n += 65536) crypto.getRandomValues(d.data.subarray(n, n + 65536)); for (let n = 3; n < d.data.length; n += 4) d.data[n] = 255; c.putImageData(d, 0, 0); return new Promise((r) => k.toBlob(r, type)); }, size = async (b) => { const m = await createImageBitmap(b); return [b.type, m.width, m.height].join(" "); };
+  aboutPanel(); const has = media.get("icon.png"); if (has) await dropMedia("icon.png"); got.none = await until(() => !$("aThumb").querySelector("img")); const big1 = await draws(1200, 800, "image/png"); got.big = big1.size > 1500000; got.names = (await addFiles([new File([big1], "Icon.png")])).join(); got.icon = await size(await shelf.file(rec.id, "icon.png")); got.shown = await until(() => $("aThumb").querySelector("img") && $("aThumb").querySelector("[data-no]"));
+  const jpeg = await draws(300, 200, "image/jpeg"); got.names2 = (await addFiles([new File([jpeg], "icon.jpg")])).join(); got.icon2 = await size(media.get("icon.png")); got.left = media.has("icon.jpg");
+  openIt(p.id); put(text + "\nAlice: [picture icon.jpg]", "[set"); remake(p); draw(); got.names3 = (await addFiles([new File([jpeg], "icon.jpg")])).join() + " " + media.has("icon.jpg");
+  // for a line of a passage it is a picture of its own
+  const was = media.get("icon.png"); got.put = (await addFiles([new File([jpeg], "icon.jpg")], true)).join() + " " + (await addFiles([new File([jpeg], "icon.png")], true)).join() + " " + (media.get("icon.png") === was);
+  got.zip = await size((await shelf.take(new File([apkbuild.pack([{ name: "a_en.twee", data: new TextEncoder().encode(":: Start\nAlice: Hi.\n") }, { name: "icon.jpg", data: new Uint8Array(await jpeg.arrayBuffer()) }])], "a.zip")))[1].get("icon.png"));
+  return { got: Object.fromEntries(Object.entries(got).map(([a, b]) => [a, String(b)])) };
+`
+	var got struct {
+		Error string
+		Got   map[string]string
+	}
+	sitePage(t, out, "write/", script, &got, "--window-size=1500,900")
+	want := map[string]string{"set": "Set; 0; to true|to false", "line": "[set lamp to false]", "if": "Show this only if; 0; is true|is false", "else": "Or else, if; 0; is true|is false", "kept": "true", "kind": "true",
+		"head": "url(#tipHot)hot,hot,true", "one": "0,true", "two": "1,true", "slow": "0", "own": ",true,false", "box": "true", "off": "true,false", "on": "true",
+		"none": "true", "big": "true", "names": "icon.png", "icon": "image/png 512 512", "shown": "true", "names2": "icon.png", "icon2": "image/png 200 200", "left": "false", "names3": "icon.jpg true", "put": "icon-2.jpg icon-3.png true", "zip": "image/png 200 200"}
+	if !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}
 }
 

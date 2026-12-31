@@ -79,7 +79,7 @@ Alice: [picture base-camp.png: Uh... count the tents.]
 Die erste Zeile einer Geschichte ist `[chat Alice]` oder, für eine Gruppe,
 `[group Nachbarn: Alice, Bob]`.
 
-## 3. Lass sie sich etwas merken: Wenn
+## 3. Eine Variable setzen: Wenn
 
 In der Startgeschichte verläuft der Weg zum vierten Zelt anders, je nachdem, was vorher
 geschah:
@@ -100,11 +100,11 @@ Alice: In your left boot, as always.
 [end if]
 ```
 
-`[set has_torch]` merkt sich etwas; den Namen bestimmst du, ohne Leerzeichen. Jede
+`[set has_torch]` setzt eine Variable; den Namen bestimmst du, ohne Leerzeichen. Jede
 dieser Zeilen steht für sich, und zu jedem `[if …]` gehört ein `[end if]`. Auch
-Nachrichten können dazwischen stehen. Zum Zählen gibt es `[set trust + 1]` und
-`[if trust > 2]`. Den Rest findest du unter
-[Wenn: Zeilen, die nur manchmal erscheinen](chat-format.md#if-lines-shown-only-sometimes).
+Nachrichten können dazwischen stehen. Zum Zählen gibt es `[set trust + 1]` und `[if
+trust > 2]`. Den Rest findest du unter [Wenn: Zeilen, die nur manchmal
+erscheinen](chat-format.md#if-lines-shown-only-sometimes).
 
 ## 4. Spiel sie ab
 

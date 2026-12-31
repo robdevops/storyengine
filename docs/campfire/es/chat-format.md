@@ -145,7 +145,7 @@ Alice: No cuelgues.
 
 ## Condiciones: líneas que solo aparecen a veces
 
-En Twee, una historia recuerda con `[set …]`, e `[if …]` muestra líneas, u ofrece opciones,
+En Twee, `[set …]` establece una variable, e `[if …]` muestra líneas, u ofrece opciones,
 solo si algo se cumple. Cada una va en su propia línea:
 
 ```
@@ -166,8 +166,8 @@ Alice: Está cerrado.
 
 | Línea | Qué hace |
 |---|---|
-| `[set has_key]` | Anota que es así |
-| `[set trust to 3]`, `[set pet to "Rosa"]` | Guarda un número o un texto; el texto va entre comillas dobles |
+| `[set has_key]` | La establece como verdadera |
+| `[set trust to 3]`, `[set pet to "Rosa"]` | Le da un número o un texto; el texto va entre comillas dobles |
 | `[set trust + 1]`, `[set trust - 1]` | Le suma a un número o le resta. Un número sin definir empieza en 0 |
 | `[if has_key]`, `[if not has_key]` | Lo que sigue se muestra solo si se definió, o solo si no |
 | `[if trust > 2]`, `[if pet is "Rosa"]` | Una comparación: `is`, `is not`, `>`, `<`, `>=`, `<=`. Se combinan con `and`, `or` y `not` |

@@ -47,17 +47,17 @@ ningún pasaje seleccionado, lo mueven incluso sin ella. Un doble clic en un esp
 vacío del mapa lo acerca, y con Shift lo aleja.
 
 Haz doble clic en un pasaje del mapa, o en el nombre al que lleva un enlace en el texto,
-y ese pasaje se abre en lugar del actual; *Volver*, encima del texto, regresa al
-anterior. Con Ctrl presionada (⌘ en una Mac), se abre en su propia ventana, y lo mismo
-vale para *Volver* y para abrir un pasaje desde cualquier otro sitio. *Abrir pasajes en
-ventanas nuevas*, en el menú del engranaje de arriba a la derecha, lo invierte. Ahí
-están también el idioma y la ayuda. El mapa no se mueve. *Mostrar en el árbol de
-la historia*, encima del texto, lleva el mapa hasta el pasaje. *Qué lleva aquí* muestra
-los pasajes que enlazan con este: haz clic en uno para ir a él. *Conectar* crea un enlace a otro pasaje
-o cambia el enlace donde está el cursor: escribe unas letras de un nombre y presiona Tab
-para completar la primera coincidencia. Debajo del texto, *Opción* → *Una respuesta y
-sigue la próxima línea* escribe una línea `You:`: un solo botón que no necesita otro
-pasaje.
+y ese pasaje se abre en su propia ventana. También funciona con los nombres de abajo a
+la izquierda, donde una flecha seleccionada muestra los dos pasajes que une. Con Ctrl
+presionada (⌘ en una Mac), se abre en lugar del actual; *Volver*, encima del texto,
+regresa entonces al anterior. *Abrir pasajes en ventanas nuevas*, en el menú del
+engranaje de arriba a la derecha, lo invierte. Ahí están también el idioma y la ayuda.
+El mapa no se mueve. *Mostrar en el árbol de la historia*, encima del texto, lleva el
+mapa hasta el pasaje. *Qué lleva aquí* muestra los pasajes que enlazan con este: haz
+clic en uno para ir a él. *Conectar* crea un enlace a otro pasaje o cambia el enlace
+donde está el cursor: escribe unas letras de un nombre y presiona Tab para completar la
+primera coincidencia. Debajo del texto, *Opción* → *Una respuesta y sigue la próxima
+línea* escribe una línea `You:`: un solo botón que no necesita otro pasaje.
 
 El corrector ortográfico del navegador subraya las palabras que no conoce, en el idioma
 del relato. También marca nombres y comandos.
@@ -207,4 +207,5 @@ Mientras tanto, la barra inferior del mapa se oculta.
 tema](looks.md#a-theme-file) lleva a otra historia.
 
 *Información*, en el menú, tiene el título de la historia, su miniatura, su idioma y sus
-[ajustes](chat-format.md#settings): recordatorios, el estado ocupado y más.
+[ajustes](chat-format.md#settings): recordatorios, el estado ocupado y más. Una imagen
+llamada `icon`, agregada en *Imágenes y sonidos*, pasa a ser la miniatura.

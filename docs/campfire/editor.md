@@ -45,16 +45,16 @@ Control to move the map with the arrows; with no passage selected they move it a
 double click on the empty map zooms in, and with Shift it zooms out.
 
 Double-click a passage on the map, or the name a link leads to in a passage's text, and
-it opens in place of the passage you are in; *Back*, above the text, returns to the one
-before. Hold Ctrl, or ⌘ on a Mac, and it opens in a window of its own; that goes for
-*Back* too, and wherever else a passage is opened. *Passages open in new windows*, under
-the gear at the top right, swaps the two. The language and the help are there as well.
-The map stays where it is. *Show on the tree map*, above the text, moves the map to the
-passage. *What links here* lists the passages that lead to this one: click one to go
-there. *Link* makes a link to another passage, or changes the one the cursor is in: type
-a few letters of a name and press Tab to fill in the topmost match. A button under the
-text, *Choice* → *One reply, then the next line*, writes a `You:` line: a single button
-that needs no new passage.
+it opens in a window of its own. So does a name at the bottom left, where a selected
+arrow shows the two passages it joins. Hold Ctrl, or ⌘ on a Mac, and it opens in place
+of the passage you are in; *Back*, above the text, then returns to the one before.
+*Passages open in new windows*, under the gear at the top right, swaps the two. The
+language and the help are there as well. The map stays where it is. *Show on the tree
+map*, above the text, moves the map to the passage. *What links here* lists the passages
+that lead to this one: click one to go there. *Link* makes a link to another passage, or
+changes the one the cursor is in: type a few letters of a name and press Tab to fill in
+the topmost match. A button under the text, *Choice* → *One reply, then the next line*,
+writes a `You:` line: a single button that needs no new passage.
 
 Your browser's spell checker underlines words it doesn't know, in the story's language.
 It marks names and commands too.
@@ -201,4 +201,5 @@ buttons under the text stay in view, and the map's lower bar is hidden.
 file](looks.md#a-theme-file) takes to another story.
 
 *Info*, in the menu, has the story's title, thumbnail and language, and its
-[settings](chat-format.md#settings): reminders, the busy line and more.
+[settings](chat-format.md#settings): reminders, the busy line and more. A picture named
+`icon`, added under *Pictures and sounds*, becomes the thumbnail.

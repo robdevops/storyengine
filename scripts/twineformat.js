@@ -135,7 +135,7 @@ function editor(words = {}) {
       ["sound", "Sound effect", "[sound {door.mp3}]"], ["music", "Music", "[music {rain.mp3}]"], ["musicOnce", "Music, once", "[music {rain.mp3} once]"], ["musicOff", "Music off", "[music off]"]]],
     ["wait", "Wait", [["waitFor", "Wait", "[wait {10s}]"], ["status", "Asleep, busy, away for a while", "[@ is {asleep} 8h]"], ["offline", "Offline, with no wait", "[@ is {offline}]"]]],
     ["logic", "If", [["if", "If", "[if {has_key}]\n@: You have it!\n[end if]"], ["ifElse", "If, or else", "[if {has_key}]\n@: You have it!\n[else]\n@: Where is it?\n[end if]"], ["ifMore", "If a number is more than", "[if {trust} > 2]\n@: I knew it.\n[end if]"], ["ifWords", "If words are", "[if {pet} is \"Rose\"]\n@: What a name.\n[end if]"], 0,
-      ["set", "Remember something", "[set {has_key}]"], ["setNumber", "Remember a number", "[set {trust} to 3]"], ["setWords", "Remember words", "[set {pet} to \"Rose\"]"], ["add", "Add to a number", "[set {trust} + 1]"], ["take", "Take from a number", "[set {trust} - 1]"]]],
+      ["set", "Set a variable", "[set {has_key}]"], ["setNumber", "Set a number", "[set {trust} to 3]"], ["setWords", "Set words", "[set {pet} to \"Rose\"]"], ["add", "Add to a number", "[set {trust} + 1]"], ["take", "Take from a number", "[set {trust} - 1]"]]],
     ["chats", "Chats", [["chat", "Open a private chat", "[chat {Alice}]"], ["group", "Open a group", "[group {Neighbours}: Alice, Bob]"], ["joined", "Someone joins the group", "[{Bob} joined]"], ["left", "Someone leaves the group", "[{Bob} left]"], 0,
       ["profile", "Someone's profile", "[profile @ {alice.png}: Keeps the garden.]"], ["system", "System message", "[{signal lost}]"]]],
     ["ending", "Ending", "[ending {The hedgehog}: You let it stay.]"],

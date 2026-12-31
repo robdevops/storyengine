@@ -46,7 +46,7 @@ Alice: [picture base-camp.png: Uh... count the tents.]
 
 物語の最初の行は`[chat Alice]`です。グループなら`[group ご近所: Alice, Bob]`のように書きます。
 
-## 3. 覚えさせる：条件
+## 3. 変数を設定する：条件
 
 サンプルの物語では、4つ目のテントに行く場面が、読者のそれまでの行動で変わります。
 
@@ -66,7 +66,7 @@ Alice: In your left boot, as always.
 [end if]
 ```
 
-`[set has_torch]`で覚えます。名前は自由に決められますが、空白は使えません。これらはそれぞれ1行に単独で書き、`[if …]`は必ず`[end if]`で閉じます。間にはメッセージも入れられます。数を数えるなら`[set trust + 1]`と`[if trust > 2]`を使います。詳しくは[条件：あるときだけ表示する行](chat-format.md#if-lines-shown-only-sometimes)をご覧ください。
+`[set has_torch]`で変数を設定します。名前は自由に決められますが、空白は使えません。これらはそれぞれ1行に単独で書き、`[if …]`は必ず`[end if]`で閉じます。間にはメッセージも入れられます。数を数えるなら`[set trust + 1]`と`[if trust > 2]`を使います。詳しくは[条件：あるときだけ表示する行](chat-format.md#if-lines-shown-only-sometimes)をご覧ください。
 
 ## 4. 再生する
 
