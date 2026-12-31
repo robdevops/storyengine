@@ -75,6 +75,18 @@ have a comma after its last item. A 32-bit app, one whose executable has
 no 64-bit code, is refused: `a 32-bit iPhone
 app: campfires needs a 64-bit one`.
 
+If you have the game for Android too, use that package: more is read from
+it, and a phone hands it over whole. In an app downloaded from the App Store
+the compiled code is encrypted, and the player reads no encrypted code; the
+story, the pictures, the sounds and the layouts are not encrypted. So of
+such a copy:
+
+- a game whose story is in files of its own (the tables below) plays from
+  those files, without what is read from the code. The largest track plays
+  throughout, and in a Twee game whose app makes a choice only of links
+  joined by `|`, other links are offered as choices too;
+- a Unity game doesn't play, as its story can't be read without the code.
+
 A Unity chat game's plays as its Android package does, with the same look
 ([Unity chat games](unity.md)).
 
