@@ -7,7 +7,7 @@ tests = project.new_target(:ui_test_bundle, "AppTests", :ios, "15.0")
 tests.add_file_references([project.main_group.new_file(File.expand_path(ARGV[1]))])
 tests.add_dependency(app)
 tests.build_configurations.each do |c|
-  c.build_settings.merge!("TEST_TARGET_NAME" => app.name, "PRODUCT_BUNDLE_IDENTIFIER" => "ink.campfires.tests", "GENERATE_INFOPLIST_FILE" => "YES", "SWIFT_VERSION" => "5.0", "CODE_SIGNING_ALLOWED" => "NO")
+  c.build_settings.merge!("PRODUCT_NAME" => "$(TARGET_NAME)", "TEST_TARGET_NAME" => app.name, "PRODUCT_BUNDLE_IDENTIFIER" => "ink.campfires.tests", "GENERATE_INFOPLIST_FILE" => "YES", "SWIFT_VERSION" => "5.0", "CODE_SIGNING_ALLOWED" => "NO")
 end
 project.save
 scheme = Xcodeproj::XCScheme.new
