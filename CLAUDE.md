@@ -104,13 +104,14 @@ one needs it.
 
 ## The editor's two passage toolbars
 
-A passage has the same buttons over it on the map and in its window.
-Everything after the divider stays the same in both, in the same order:
-the list is `tools` in `site/write.js`, and both toolbars are made from
-it. Only what stands before the divider is a toolbar's own: *+* (a new
-passage, linked), *Edit* and the *Checkpoint* menu on the map; *Back*,
-*Show on the tree map*, *Undo* and *Redo* in the window. Add, remove or
-move a button in `tools`, never in one toolbar alone.
+A passage has the same buttons over it on the map and in its window. The
+shared ones are the same in both, in the same order: the list is `tools`
+in `site/write.js`, and both toolbars are made from it. Dividers mark off
+what is a toolbar's own: *+* (a new passage, linked), *Edit* and the
+*Checkpoint* menu before the shared ones on the map; *Back* and *Show on
+the tree map* before them, and *Undo* and *Redo* after a second divider,
+in the window. Add, remove or move a shared button in `tools`, never in
+one toolbar alone.
 
 ## Merging branches made side by side
 

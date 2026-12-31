@@ -90,6 +90,19 @@ for (const k of Object.keys(prefs)) delete prefs[k]; Object.assign(prefs, { musi
 const ID = "editor-preview"; G.only = true; G.tw = { id: ID, trial: false, quick: false, async beside() {}, keep() {}, foot: [] };
 const heard = (now) => parent.heard(now);
 ${WATCH}window.looks = LOOKS;
+// sheer(share): the editor's map shows through behind a chat. The theme's own background, with what its open chat or list of chats
+// lays over it, is drawn again on a sheet of its own, which lets some light through, less where the theme is dark and the editor light
+// or the other way round
+const sheet = document.createElement("div"), of = (id) => document.getElementById(id), chatEl = of("cs"), root = document.documentElement, outside = parent.matchMedia("(prefers-color-scheme:dark)"); let share = 0; sheet.hidden = true; sheet.id = "sheet"; document.body.prepend(sheet);
+document.head.append(Object.assign(document.createElement("style"), { textContent: "#sheet{position:fixed;inset:0}#sheet div{position:absolute}#sheet[hidden]{display:none}html.sheer,html.sheer body,html.sheer :is(#cs,#csChat,#csList,#csLog)[id]{background:none!important}html.sheer #app{visibility:hidden}" }));
+const thin = () => {
+  root.classList.remove("sheer"); sheet.hidden = !share || chatEl.hidden; if (sheet.hidden) return;
+  sheet.replaceChildren(...["cs", "csChat", "csList", "csLog"].map(of).filter((e) => e && e.offsetWidth).map((e) => { const c = getComputedStyle(e), d = document.createElement("div"), at = e.getBoundingClientRect(); for (const k of ["left", "top", "width", "height"]) d.style[k] = at[k] + "px"; for (const k of ["Color", "Image", "Size", "Position", "Repeat"]) d.style["background" + k] = c["background" + k]; return d; }));
+  sheet.style.opacity = (getComputedStyle(chatEl).colorScheme === "dark") === outside.matches ? 1 - share : 1 - share * .45; root.classList.add("sheer");
+};
+new MutationObserver(thin).observe(chatEl, { attributes: true, attributeFilter: ["class", "style", "hidden"] }); { const o = new ResizeObserver(thin); for (const n of ["cs", "csChat", "csList", "csLog"]) o.observe(of(n)); }
+{ const own = skinSheet; skinSheet = (...a) => { setTimeout(thin); return own(...a); }; } // (a story's own style sheet comes later)
+outside.addEventListener("change", thin); window.sheer = (n) => { share = n; thin(); };
 // the skin that a story keeps to, "" when the reader can choose. files: [{name, text}]
 window.lockedLook = (files) => { try { const l = CHATS.stories(files).stories.map((s) => chatSkinLock(s.langs)); return l.every((x) => x === l[0]) ? l[0] || "" : ""; } catch (e) { return ""; } };
 // the story's infinite loops and whether it can get to an ending; null for a text that isn't a story. hushStory: nothing of it plays on

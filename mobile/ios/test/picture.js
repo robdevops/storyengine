@@ -6,4 +6,5 @@
   g.fillStyle = "#ff9d4d";
   g.fillRect(0, 0, 168, 168);
   window.STORY_APP.picture(c.toDataURL());
+  window.STORY_APP.picture = () => {}; // (the player says it has none, as it starts)
 })();

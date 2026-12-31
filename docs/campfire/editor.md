@@ -54,8 +54,9 @@ it opens in a window of its own. So does a name at the bottom left, where a sele
 arrow shows the two passages it joins. Hold Ctrl, or ⌘ on a Mac, and it opens in place
 of the passage you are in; *Back*, above the text, then returns to the one before.
 *Passages open in new windows*, under the gear at the top right, swaps the two.
-*See-through look*, *Language* and *Help* are there as well. The map stays where it is. *Show on the tree
-map*, above the text, moves the map to the passage. *What links here* lists the passages
+The *Opacity* slider, *Language* and *Help* are there as well. Drag a window's edge
+beside the map to change its width; a double click there brings the usual one back.
+The map stays where it is. *Show on the tree map*, above the text, moves the map to the passage. *What links here* lists the passages
 that lead to this one: click one to go there. The map's toolbar has it as well.
 Its + adds a new passage nearby with a link to it, and its *Checkpoint* menu starts or
 ends the story at the passage or puts a checkpoint in it. *Link* makes a link to another passage, or changes the one the cursor

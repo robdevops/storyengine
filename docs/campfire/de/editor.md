@@ -59,7 +59,9 @@ den Namen unten links, wo ein ausgewählter Pfeil die beiden Abschnitte zeigt, d
 verbindet. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich an Stelle des
 jetzigen; *Zurück* über dem Text führt dann zum vorigen. *Abschnitte in neuen Fenstern
 öffnen*, im Menü mit dem Zahnrad oben rechts, tauscht beides. Dort sind auch
-*Durchscheinend* (für Fenster und Leisten), die Sprache und die Hilfe. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
+der Regler *Deckkraft* (für Fenster und Leisten), die Sprache und die Hilfe. Zieh den
+Rand eines Fensters neben der Karte, um seine Breite zu ändern; ein Doppelklick darauf
+stellt die übliche wieder her. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
 bewegt die Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link
 zu diesem: Klick auf einen, um hinzugehen. Die Leiste auf der Karte hat den Knopf ebenfalls.
 Ihr + legt daneben einen neuen Abschnitt an und verbindet ihn. Mit dem Menü

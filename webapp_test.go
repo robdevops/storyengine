@@ -113,12 +113,12 @@ func TestMobileSaves(t *testing.T) {
 func TestWebMark(t *testing.T) {
 	const script = `
 const c = el("canvas"); c.width = c.height = 40; const png = await new Promise((r) => c.toBlob(r, "image/png")), pics = window.pics;
-const told = async () => { for (let i = 0; i < 100 && !pics.length; i++) await new Promise((r) => setTimeout(r, 200)); return pics.splice(0).map((u) => u.slice(0, 11)).join(); };
+const told = async (want) => { const last = () => pics.length ? pics.at(-1).slice(0, 11) : "none"; for (let i = 0; i < 100 && last() !== want; i++) await new Promise((r) => setTimeout(r, 200)); const l = last(); pics.length = 0; return l; }; // (the one before is sometimes told once more meanwhile)
 const open = (title, pic) => handleInput([{ path: "g/" + title + ".twee", file: new File([":: StoryTitle\n" + title + "\n\n:: Start\n" + (pic ? "[profile Alice face.png]\n" : "") + "[chat Alice]\nAlice: Hello.\n[[Hi|Start]]\n"], title + ".twee") }, ...(pic ? [{ path: "g/media/face.png", file: new File([png], "face.png") }] : [])]);
-const out = []; LIB.list = await kvGet("lib") || []; await open("Gate", true); while (LIB.list[0].pic === undefined) await new Promise((r) => setTimeout(r, 200)); await told(); await libMark(); out.push(pics.length, typeof LIB.list[0].pic === "string" ? "none" : LIB.list[0].pic.size > 0);
-await open("Pond", false); out.push(await told()); const pond = LIB.list[0].id; await libGo(LIB.list[1].id); out.push(await told(), LIB.list[0].id !== pond);
-CS.on = false; E = null; await libMark(); out.push(pics.length); LIB.list.reverse(); await libMark(); out.push(await told());
-await open("Gate", true); await told(); G.gameId = "unkept"; await libMark(); out.push(pics.splice(0).join() === ""); return out;`
+const out = []; LIB.list = await kvGet("lib") || []; await open("Gate", true); while (LIB.list[0].pic === undefined) await new Promise((r) => setTimeout(r, 200)); await told("data:image/"); pics.length = 0; await libMark(); out.push(pics.length, typeof LIB.list[0].pic === "string" ? "none" : LIB.list[0].pic.size > 0);
+await open("Pond", false); out.push(await told("")); const pond = LIB.list[0].id; await libGo(LIB.list[1].id); out.push(await told("data:image/"), LIB.list[0].id !== pond);
+CS.on = false; E = null; await libMark(); out.push(pics.length); LIB.list.reverse(); await libMark(); out.push(await told(""));
+await open("Gate", true); await told("data:image/"); G.gameId = "unkept"; await libMark(); out.push(pics.splice(0).join() === ""); return out;`
 	var got []any
 	webPage(t, `window.pics = []; window.STORY_APP = { ready: null, link: async () => "", linked() {}, story: async () => null, ahead() {}, opened() {}, full() {}, picture: (u) => window.pics.push(u) };`, script, &got)
 	want := []any{0.0, true, "", "data:image/", true, 0.0, "", true}

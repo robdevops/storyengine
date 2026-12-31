@@ -59,8 +59,10 @@ lien : ce passage s’ouvre dans sa propre fenêtre. Cela marche aussi avec les
 à gauche, où une flèche sélectionnée montre les deux passages qu’elle relie. Avec Ctrl
 enfoncée (⌘ sur un Mac), il s’ouvre en remplaçant l’actuel ; *Retour*, au-dessus du
 texte, ramène alors au précédent. *Ouvrir les passages dans de nouvelles fenêtres*, dans
-le menu de l’engrenage en haut à droite, inverse les deux. L’*Effet translucide* des
-fenêtres et des panneaux, la langue et l’aide s’y trouvent aussi. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
+le menu de l’engrenage en haut à droite, inverse les deux. Le curseur *Opacité* des
+fenêtres et des panneaux, la langue et l’aide s’y trouvent aussi. Faites glisser le bord
+d’une fenêtre, côté carte, pour changer sa largeur ; un double-clic rétablit la
+largeur habituelle. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
 texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un
 lien vers celui-ci : cliquez sur l’un d’eux pour y aller. La barre de la carte a aussi ce bouton.
 Son + crée tout près un nouveau passage déjà relié, et son menu *Point de reprise* fait commencer ou finir l’histoire à ce passage,
