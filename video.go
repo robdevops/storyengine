@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -22,14 +23,20 @@ import (
 // than the bot takes or is no MP4, the line is posted as it is in a story
 // with no videos: its own text, its picture and the lines after it.
 const (
-	// videosQueued is how many videos in the outbox, unread by the bot,
-	// hold back the next: with 1, only one is in memory at any time, but
-	// for those of one item shown again (itemOps).
+	// videosQueued is how many videos on their way (videosOnWayLocked) hold
+	// back the next: with 1, only one is in memory at any time, but for those
+	// of one item shown again (itemOps), and whether the network takes it is
+	// known before the next.
 	videosQueued = 1
 	// videoHold is how long a video read waits for its line's tick, which
 	// looks each pictureRetry. Then another chat's video can be read.
 	videoHold = 2 * time.Second
 )
+
+// videosStuck is the most bytes held by the bot for chats that are down
+// (addon.Waiting), one more video for such a chat included: half its limit,
+// past which it reads no chat's posts. A test lowers it.
+var videosStuck = 12 << 20
 
 // videoReads is the video each chat's next line plays, by chat, whether
 // one is being read, and how long each posted plays, by story and file.
@@ -39,7 +46,7 @@ type videoReads struct {
 	busy    bool
 	lengths map[string]time.Duration
 	reads   sync.WaitGroup
-	unread  addon.Op // the last line's posted as a video, without it (unseenLocked)
+	without map[string]addon.Op // each line's still held as a video, by its post's ID, without it (unseenLocked)
 }
 
 // withoutVideoLocked is a post with a video as saved: a video is too large
@@ -47,9 +54,76 @@ type videoReads struct {
 // is held.
 func (s *server) withoutVideoLocked(op *addon.Op) {
 	op.Video = nil
-	if v := s.videos.unread; v.ID == op.ID {
+	if v, ok := s.videos.without[op.ID]; ok {
 		op.Text, op.Images = v.Text, v.Images
 	}
+}
+
+// postedVideoLocked notes op, what a post with a video, now id in chat, is
+// without it. s.mu is held.
+func (s *server) postedVideoLocked(chat, id string, op addon.Op) {
+	if strings.HasPrefix(id, heldPrefix) { // till it is queued (flushLocked)
+		if ch := s.chats[chat]; ch != nil {
+			for i := range ch.Held {
+				if ch.Held[i].ID == id {
+					ch.Held[i].without = &op
+				}
+			}
+		}
+		return
+	}
+	if s.videos.without == nil {
+		s.videos.without = map[string]addon.Op{}
+	}
+	s.videos.without[id] = op
+}
+
+// videosOnWayLocked is about how many videos are on their way: not read by
+// the bot yet, or, in a chat whose network isn't down, not sent. Those the bot
+// has are let go of here: an outage in one chat can keep all later posts in
+// the outbox for a day, sent or not. The bot rereads them only once restarted,
+// as this program then is too, so they'd lose their videos anyway (save).
+// s.mu is held.
+func (s *server) videosOnWayLocked() (n int) {
+	held := map[string]bool{}
+	for _, h := range s.srv.Outbox() {
+		op := h.Op
+		if op.Video == nil {
+			continue
+		}
+		if s.withoutVideoLocked(&op); !s.srv.DropVideo(op.ID, op.Text, op.Images) {
+			held[op.ID] = true
+			n++
+		}
+	}
+	maps.DeleteFunc(s.videos.without, func(id string, _ addon.Op) bool { return !held[id] })
+	for _, w := range s.srv.Waits() {
+		if !w.Down && w.Bytes >= addon.LargeWait {
+			n++
+		}
+	}
+	return n
+}
+
+// videoFitsLocked reports false for a video of story id that would take the
+// bytes kept for unreachable chats, chat being one, past videosStuck. more
+// counts the bytes of others posted along with v. s.mu is held.
+func (s *server) videoFitsLocked(chat, id string, v *addon.Video, more int) bool {
+	waits := s.srv.Waits()
+	if !waits[chat].Down {
+		return true
+	}
+	n := more + base64.StdEncoding.DecodedLen(len(v.Data))
+	for _, w := range waits {
+		if w.Down {
+			n += w.Bytes
+		}
+	}
+	if n <= videosStuck {
+		return true
+	}
+	s.log.Printf("story %s: its chat's network is down, and enough waits for it: a video's line is posted without it", id)
+	return false
 }
 
 // unseenLocked is the text and picture of p's line, posted as a video, and
@@ -90,6 +164,7 @@ type videoRead struct {
 	mapWait
 	loading, done bool
 	large         bool // it is larger than the bot takes
+	stuck         bool // it isn't sent, as the chat's network is down (videoFitsLocked)
 	at            time.Time
 	video         *addon.Video
 	length        time.Duration
@@ -115,6 +190,9 @@ func (s *server) videoWaitLocked(chat string, p *play, v *story.Video, now time.
 	st := s.stories[p.Story]
 	switch {
 	case r.done:
+		if r.video != nil && !s.videoFitsLocked(chat, p.Story, r.video, 0) {
+			r.video, r.stuck = nil, true
+		}
 		return false
 	case s.srv.Video() <= 0 || st == nil || st.Videos == nil || st.Videos.Open == nil:
 		r.done, r.at = true, now
@@ -130,8 +208,8 @@ func (s *server) videoWaitLocked(chat string, p *play, v *story.Video, now time.
 }
 
 // videoTurnLocked is whether chat's video can be read: no other is being
-// read, none read for another chat is still to be posted, and few wait
-// for the bot, own aside. s.mu is held.
+// read, none read for another chat is still to be posted, and few are on
+// their way, own aside. s.mu is held.
 func (s *server) videoTurnLocked(chat string, now time.Time, own int) bool {
 	vr := &s.videos
 	if vr.busy {
@@ -146,13 +224,7 @@ func (s *server) videoTurnLocked(chat string, now time.Time, own int) bool {
 		}
 		delete(vr.next, c) // its play ended or changed meanwhile
 	}
-	n := 0
-	for _, h := range s.srv.Outbox() {
-		if h.Op.Video != nil {
-			n++
-		}
-	}
-	return n < videosQueued+own
+	return s.videosOnWayLocked() < videosQueued+own
 }
 
 // loadVideoLocked starts reading story id's video file for r, outside
