@@ -340,7 +340,7 @@ function tile() {
       if (!c && (!own.length || map.clientWidth - at - w >= SPARE)) cols.push(c = { w, at, used: -GAP, has: [] }); if (!c) { c = own.at(-1); cols.tight = true; } c.w = Math.max(c.w, w); c.has.push(n); c.used += GAP + likely(n, c.w);
     } return cols; };
   // as they were opened; if that doesn't fit, the tallest first, which often does
-  if (!LIVE.now) LIVE.stood = live.offsetWidth; const key = [up, playing(), map.clientWidth, map.clientHeight, LIVE.stood].join(), fresh = key !== kept_; kept_ = key;
+  if (!LIVE.now) LIVE.stood = [live.offsetWidth, LIVE.high]; const key = [up, playing(), map.clientWidth, map.clientHeight, LIVE.stood].join(), fresh = key !== kept_; kept_ = key;
   if (fresh) cols = plan(up); if (fresh && cols.tight) { const other = plan([...up].sort((a, b) => likely(b, 348) - likely(a, 348))); if (!other.tight) cols = other; }
   if (cols[0]?.live) { const more = live.offsetWidth - cols[0].w; for (const c of cols) if (c.live) c.w += more; else c.at += more; } // (while the preview is being resized they only move along with its edge)
   for (const c of cols) { if (!c.has.length) continue; let y = first + (c.live ? live.offsetHeight + GAP : 0), left = first + H - y - GAP * (c.has.length - 1), k = c.has.length; const high = new Map(c.has.map((n) => [n, tall(n, c.w)])), gets = new Map();
@@ -379,22 +379,29 @@ function layout() {
     layout(); return; }
   gap(); there(); fitTray();
 }
-// the preview's width, by its left edge, its lower edge or that corner: the phone in it has one shape, so its height follows. As wide as the phone can
-// grow in the height there is, while the map keeps room for a passage. It is kept for this browser, and a double click on an edge brings back the usual one
-const LIVE = { usual: 348, least: 278, own: 0, now: 0 }; try { LIVE.own = Number(localStorage.getItem("campfires-preview")) || 0; } catch (e) { /* no storage: the usual one */ }
+// the preview's size: its left edge changes the width, its lower edge the height, that corner both, as far as there's room and the map keeps some for a
+// passage. The phone in it has the same shape. Until one is moved it has the usual width and a phone's shape. The size is kept for this browser, and a
+// double click on an edge brings back the usual one
+const LIVE = { usual: 348, least: 278, low: 240, own: 0, now: 0 }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
 function sized(want = LIVE.now || LIVE.own) {
-  const a = $("live"); if (slim.matches || !a.offsetWidth) return; const rest = a.offsetHeight - $("hold").offsetHeight, tall = map.clientHeight - parseFloat(getComputedStyle(a).marginTop) - foot() - rest;
-  const most = Math.floor(Math.max(LIVE.usual, Math.min(tall / 2.06 + 24, map.clientWidth - LEAST - 3 * GAP))), w = Math.round(Math.max(LIVE.least, Math.min(most, want || LIVE.usual)));
-  document.body.style.setProperty("--live", w + "px"); const g = $("gripX"); g.setAttribute("aria-valuemin", LIVE.least); g.setAttribute("aria-valuemax", most); g.setAttribute("aria-valuenow", w); return w;
+  const a = $("live"); if (slim.matches || !a.offsetWidth) return; const rest = a.offsetHeight - $("hold").offsetHeight, tall = map.clientHeight - parseFloat(getComputedStyle(a).marginTop) - foot() - rest, [W, H] = want || [];
+  const most = Math.floor(Math.max(LIVE.usual, Math.min(H ? Infinity : tall / 2.06 + 24, map.clientWidth - LEAST - 3 * GAP))), w = Math.round(Math.max(LIVE.least, Math.min(most, W || LIVE.usual))), h = H ? Math.round(Math.max(LIVE.low, Math.min(tall, H))) : 0;
+  document.body.style.setProperty("--live", w + "px"); a.classList.toggle("free", !!h); if (h) a.style.setProperty("--tall", h + "px"); else a.style.removeProperty("--tall");
+  const g = $("gripX"); g.setAttribute("aria-valuemin", LIVE.least); g.setAttribute("aria-valuemax", most); g.setAttribute("aria-valuenow", w); LIVE.high = h; return [w, h];
 }
-function keepSize(w) { LIVE.now = 0; LIVE.own = w === LIVE.usual ? 0 : w || 0; try { if (LIVE.own) localStorage.setItem("campfires-preview", LIVE.own); else localStorage.removeItem("campfires-preview"); } catch (e) { /* no storage: until the page closes */ } layout(); }
+// the page in the phone is at least 390 wide and 560 tall, and drawn larger only where the phone is larger both ways
+new ResizeObserver(() => { const f = $("frame").parentNode, w = f.clientWidth, h = f.clientHeight; if (w && h) f.style.setProperty("--s", Math.min(w / 390, h / 560, Math.max(1, h / 803))); }).observe($("frame").parentNode);
+// size: [width, height], or 0 for the usual one
+function keepSize(size) { LIVE.now = 0; LIVE.own = size || 0; try { if (size) localStorage.setItem("campfires-preview", size.join("x")); else localStorage.removeItem("campfires-preview"); } catch (e) { /* no storage: until the page closes */ } layout(); }
 for (const g of document.querySelectorAll(".grip")) {
-  let d = null; const way = g.dataset.way;
-  g.onpointerdown = (e) => { if (e.button || !e.isPrimary) return; e.preventDefault(); g.setPointerCapture(e.pointerId); d = { x: e.clientX, y: e.clientY, w: $("live").offsetWidth, tall: $("hold").offsetHeight / 2.06 + 24 }; $("live").classList.add("sizing"); };
-  g.onpointermove = (e) => { if (!d) return; const x = d.w + d.x - e.clientX, dy = e.clientY - d.y, y = Math[dy < 0 ? "min" : "max"](d.w, d.tall + dy / 2.06), far = Math.abs(e.clientX - d.x) >= Math.abs(e.clientY - d.y); if (!LIVE.now && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3) return; LIVE.now = sized(way === "x" || way === "xy" && far ? x : y); };
-  g.onpointerup = g.onpointercancel = () => { if (!d) return; const w = LIVE.now; d = null; $("live").classList.remove("sizing"); if (w) keepSize(w); };
+  let d = null; const way = g.dataset.way, by2 = (x, y) => kept2(sized([$("live").offsetWidth + x, $("hold").offsetHeight + y]), x, y);
+  // the side that isn't moved keeps the size it's meant to have, also while there's less room for it
+  const kept2 = ([w, h], x, y) => { const [W, H] = LIVE.own || [LIVE.usual, 0]; return [x ? w : W, y ? h : H || Math.round((W - 24) * 2.06)]; };
+  g.onpointerdown = (e) => { if (e.button || !e.isPrimary) return; e.preventDefault(); g.setPointerCapture(e.pointerId); d = { x: e.clientX, y: e.clientY, w: $("live").offsetWidth, h: $("hold").offsetHeight }; $("live").classList.add("sizing"); };
+  g.onpointermove = (e) => { if (!d) return; const x = d.x - e.clientX, y = e.clientY - d.y; if (!LIVE.now && Math.hypot(x, y) < 3) return; LIVE.now = sized([d.w + (way === "y" ? 0 : x), d.h + (way === "x" ? 0 : y)]); };
+  g.onpointerup = g.onpointercancel = () => { if (!d) return; const size = LIVE.now; d = null; $("live").classList.remove("sizing"); if (size) keepSize(kept2(size, way !== "y", way !== "x")); };
   g.ondblclick = () => keepSize(0);
-  g.onkeydown = (e) => { const n = { ArrowLeft: 20, ArrowUp: 20, ArrowRight: -20, ArrowDown: -20 }[e.key]; if (!n && e.key !== "Home" || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); keepSize(n ? sized($("live").offsetWidth + n) : 0); };
+  g.onkeydown = (e) => { const n = { ArrowLeft: [20, 0], ArrowRight: [-20, 0], ArrowDown: [0, 20], ArrowUp: [0, -20] }[e.key]; if (!n && e.key !== "Home" || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); keepSize(n ? by2(...n) : 0); };
 }
 // a window has come or gone, so the others share the width anew. They are in their new places at once; only their pictures slide, which costs no layout
 function settle(but) {

@@ -160,8 +160,9 @@ settles in the nearest place. If a passage is there, the two change places.
 The first opens on the left, the next on the right, and so on towards the middle. The
 live preview is a window too, always the one furthest right.
 
-Drag the preview's left or lower edge to resize it. The phone in it scales to fit, and
-a double click on the edge brings back the usual size.
+Drag the preview's left edge to change its width, its lower edge for the height, or the
+corner for both. The phone in it takes that shape, and a double click on an edge brings
+back the usual size.
 
 A window is as tall as its text, with some white space under it. Where two fit like
 that, they stand one under the other; when the white space runs out, one moves to the

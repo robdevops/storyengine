@@ -1135,9 +1135,10 @@ func TestWritePanels(t *testing.T) {
 	}
 }
 
-// The live preview is resized by its edges: the phone in it keeps its shape
-// and scales, at most to the height there is. The size is kept, and a double
-// click brings the usual one back.
+// The live preview is resized by its edges, its width and height each on its
+// own, at most to the room there is. The page fills the phone in any shape and
+// never gets smaller than a small phone's. A double click brings the usual
+// size back.
 func TestWritePreviewSize(t *testing.T) {
 	out := t.TempDir()
 	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
@@ -1147,16 +1148,23 @@ func TestWritePreviewSize(t *testing.T) {
   while (!run.at) await new Promise((r) => setTimeout(r, 20));
   HTMLElement.prototype.setPointerCapture = () => {}; const got = [], rest = () => new Promise((r) => setTimeout(r, 80)), wide = () => $("live").offsetWidth, phone = document.querySelector(".phone");
   const drag = async (way, x, y) => { const g = document.querySelector(".grip[data-way=" + way + "]"), at = (type, x, y) => g.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, clientX: x, clientY: y })); at("pointerdown", 500, 500); at("pointermove", 500 + x, 500 + y); at("pointerup", 500 + x, 500 + y); await rest(); };
-  const fits = () => { const f = $("frame").getBoundingClientRect(), p = phone.getBoundingClientRect(); return Math.abs(f.width - p.width + 14) < 2 && Math.abs(p.height / p.width - 2.06) < .02 && p.bottom <= $("live").getBoundingClientRect().bottom; };
-  await rest(); got.push([wide(), fits()]); await drag("x", -40, 0); got.push([wide(), fits(), localStorage.getItem("campfires-preview"), map.style.getPropertyValue("--pane")]);
-  await drag("x", -900, 0); got.push([wide() > 400, fits(), $("live").getBoundingClientRect().bottom <= map.getBoundingClientRect().bottom - 70]);
-  await drag("x", 900, 0); got.push([wide(), fits()]); await drag("y", 0, 103); got.push([Math.abs(wide() - 328) < 2, fits()]); const w = wide(); await drag("xy", -20, 5); got.push([wide() - w, fits()]);
-  const g = $("gripX"); g.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })); await rest(); got.push([wide() - w, g.getAttribute("aria-valuenow") === String(wide())]);
-  g.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await rest(); got.push([wide(), localStorage.getItem("campfires-preview")]);
+  // the page fills the phone; shape: the phone's height by its width
+  const fits = () => { const f = $("frame").getBoundingClientRect(), p = phone.getBoundingClientRect(); return Math.abs(f.width - p.width + 14) < 2 && Math.abs(f.height - p.height + 14) < 2 && p.bottom <= $("live").getBoundingClientRect().bottom; };
+  const size = () => [wide(), $("hold").offsetHeight].join("x"), shape = () => { const p = phone.getBoundingClientRect(); return (p.height / p.width).toFixed(2); }, page = () => [$("frame").offsetWidth, $("frame").offsetHeight].join("x");
+  await rest(); got.push([size(), fits(), shape()]); await drag("x", -40, 0); got.push([size(), fits(), localStorage.getItem("campfires-preview"), map.style.getPropertyValue("--pane")]);
+  await drag("y", 0, -200); got.push([size(), fits(), page()]); await drag("xy", -100, 90); got.push([size(), fits()]);
+  await drag("x", -300, 0); got.push([size(), fits(), page()]); await drag("xy", 900, -900); got.push([size(), fits()]);
+  await drag("y", 0, 3000); got.push([$("live").getBoundingClientRect().bottom <= map.getBoundingClientRect().bottom - 70, fits()]); await drag("y", 0, -5000);
+  const g = $("gripX"), key = async (k) => { g.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); await rest(); }; await key("ArrowLeft"); await key("ArrowDown"); got.push([size(), g.getAttribute("aria-valuenow") === String(wide())]);
+  g.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await rest(); got.push([size(), localStorage.getItem("campfires-preview"), shape()]);
+  // with too little room for it, the size of the side that isn't moved is kept as it was
+  keepSize([600, 3000]); await rest(); await key("ArrowLeft"); got.push([localStorage.getItem("campfires-preview"), $("hold").offsetHeight < 1500]); keepSize([3000, 500]); await rest(); await key("ArrowDown"); got.push([localStorage.getItem("campfires-preview"), wide() < 1500]);
+  // panels under it are laid out again when only its height changes
+  keepSize([348, 400]); await rest(); $("bCast").click(); await rest(); const cast = () => $("pCast").getBoundingClientRect(), under = cast().top > $("live").getBoundingClientRect().bottom; keepSize([348, 1300]); await rest(); got.push([under, cast().bottom <= innerHeight, cast().height > 48]);
   return got.map(String);`
 	var got []string
 	sitePage(t, out, "write", script, &got, "--window-size=1600,1500")
-	want := []string{"348,true", "388,true,388,402px", "true,true,true", "278,true", "true,true", "20,true", "40,true", "348,"}
+	want := []string{"348x667,true,2.06", "388x667,true,388x667,402px", "388x467,true,433x560", "488x557,true", "788x557,true,773x560", "278x240,true", "true,true", "298x260,true", "348x667,,2.06", "620x3000,true", "3000x520,true", "true,true,true"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("got %q, want %q", got, want)
 	}
