@@ -111,22 +111,24 @@ window.playStory = async (list, how) => {
 // The mouse drags what is on the phone's screen, as a finger does on a real one, and it glides on when let go. After a short hold it marks text
 { let d = null, glide = 0; const page = document.documentElement;
   const scroller = (t, x) => { for (; t; t = t.parentElement) { const s = getComputedStyle(t); if ((x ? t.scrollWidth > t.clientWidth : t.scrollHeight > t.clientHeight) && (/auto|scroll/.test(x ? s.overflowX : s.overflowY) || t === document.scrollingElement)) return t; } return null; };
-  const put = (box, x, at) => box.scrollTo({ [x ? "left" : "top"]: at, behavior: "instant" }), where = (e) => (d.x ? e.clientX : e.clientY);
+  // by how far, from where it is now: the player moves it too, when older messages come in above. What is less than a whole step waits
+  let rest = 0; const put = (box, x, by) => { const k = x ? "scrollLeft" : "scrollTop", was = box[k]; rest += by; box.scrollTo({ [x ? "left" : "top"]: was + rest, behavior: "instant" }); rest -= box[k] - was; if (Math.abs(rest) > 1) rest = 0; }, where = (e) => (d.x ? e.clientX : e.clientY);
   const on = (k, f) => window.addEventListener(k, f, true);
   on("pointerdown", (e) => { cancelAnimationFrame(glide); d = null; if (e.pointerType !== "mouse" || e.button || !e.target.closest || e.target.closest("input,textarea,select,video,audio,canvas,.k-seek,.kzoom") || e.offsetX > e.target.clientWidth && scroller(e.target) === e.target) return; d = { of: e.target, a: e.clientX, b: e.clientY, t: e.timeStamp, box: null }; });
   on("mousedown", (e) => { if (e.detail > 1) d = null; });
   on("pointermove", (e) => {
     if (!d) return; if (!(e.buttons & 1)) { d = null; return; }
-    if (!d.box) { const x = e.clientX - d.a, y = e.clientY - d.b; if (Math.hypot(x, y) < 6) return; if (e.timeStamp - d.t > 400) { d = null; return; } d.x = Math.abs(x) > Math.abs(y); d.box = scroller(d.of, d.x); if (!d.box) { d = null; return; } d.from = where(e); d.was = d.x ? d.box.scrollLeft : d.box.scrollTop; d.v = 0; d.last = [where(e), e.timeStamp]; getSelection().removeAllRanges(); page.style.userSelect = page.style.webkitUserSelect = "none"; }
-    const at = where(e), dt = e.timeStamp - d.last[1]; put(d.box, d.x, d.was + d.from - at); if (dt > 0) { d.v = d.v * .4 + (d.last[0] - at) / dt * .6; d.last = [at, e.timeStamp]; }
+    if (!d.box) { const x = e.clientX - d.a, y = e.clientY - d.b; if (Math.hypot(x, y) < 6) return; if (e.timeStamp - d.t > 400) { d = null; return; } d.x = Math.abs(x) > Math.abs(y); d.box = scroller(d.of, d.x); if (!d.box) { d.x = !d.x; d.box = scroller(d.of, d.x); } if (!d.box) { d = null; return; } rest = d.v = 0; window.dispatchEvent(new Event("pointercancel")); /* (so the player doesn't take it for a press, as with a finger) */ d.last = [where(e), e.timeStamp]; getSelection().removeAllRanges(); page.style.userSelect = page.style.webkitUserSelect = "none"; }
+    const at = where(e), dt = e.timeStamp - d.last[1]; put(d.box, d.x, d.last[0] - at); getSelection().removeAllRanges(); if (dt > 0) { d.v = d.v * .4 + (d.last[0] - at) / dt * .6; d.last = [at, e.timeStamp]; }
   });
   const up = (e) => {
+    if (e.type === "pointercancel" && !e.pointerId) return; // (the one above)
     const o = d; d = null; if (!o || !o.box) return; page.style.userSelect = page.style.webkitUserSelect = "";
     const no = (c) => { c.preventDefault(); c.stopPropagation(); }; window.addEventListener("click", no, { capture: true, once: true }); setTimeout(() => window.removeEventListener("click", no, true), 50);
-    if (e.type !== "pointerup" || e.timeStamp - o.last[1] > 80) return; let v = o.v, at = o.x ? o.box.scrollLeft : o.box.scrollTop, t = performance.now();
-    const go = (now) => { const dt = Math.min(50, Math.max(0, now - t)); t = now; at += v * dt; v *= Math.pow(.996, dt); put(o.box, o.x, at); if (Math.abs(v) > .03) glide = requestAnimationFrame(go); }; glide = requestAnimationFrame(go);
+    if (e.type !== "pointerup" || e.timeStamp - o.last[1] > 80) return; let v = o.v, t = performance.now();
+    const go = (now) => { const dt = Math.min(50, Math.max(0, now - t)); t = now; put(o.box, o.x, v * dt); v *= Math.pow(.996, dt); if (Math.abs(v) > .03) glide = requestAnimationFrame(go); }; glide = requestAnimationFrame(go);
   };
-  on("pointerup", up); on("pointercancel", up); on("selectstart", (e) => { if (d && (d.box || e.timeStamp - d.t < 400)) e.preventDefault(); }); on("dragstart", (e) => { if (d) e.preventDefault(); }); on("wheel", () => cancelAnimationFrame(glide));
+  on("pointerup", up); on("pointercancel", up); on("selectstart", (e) => { if (d && d.box) e.preventDefault(); }); on("dragstart", (e) => { if (d) e.preventDefault(); }); on("wheel", () => cancelAnimationFrame(glide));
 }
 })();
 </script>`);

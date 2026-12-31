@@ -23037,7 +23037,7 @@ const CHATLOOK = (() => {
   });
   ID("csLog").addEventListener("scroll", () => {
     const l = ID("csLog"); stick = l.scrollHeight - l.scrollTop - l.clientHeight < 40; if (stick) ID("csDown").hidden = true;
-    if (M && open != null && l.scrollTop < 60 && more < M.log(open).length) { const h = l.scrollHeight, y = l.scrollTop; more += 80; blocks = []; ID("csMsgs").innerHTML = ""; drawLog(); l.scrollTop = y + l.scrollHeight - h; }
+    if (M && open != null && l.scrollTop < 60 && more < M.log(open).length) { const h = l.scrollHeight, y = l.scrollTop; const was = held; held = false; /* (also while the scroll bar is held) */ more += 80; blocks = []; ID("csMsgs").innerHTML = ""; drawLog(); held = was; l.scrollTop = y + l.scrollHeight - h; }
   });
   if (window.ResizeObserver) new ResizeObserver(() => { if (stick) ID("csLog").scrollTop = 1e9; }).observe(ID("csLog"));
   ID("csMsgs").addEventListener("load", () => { if (stick) ID("csLog").scrollTop = 1e9; }, true);
