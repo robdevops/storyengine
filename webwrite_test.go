@@ -1294,7 +1294,7 @@ func TestWriteTrueSet(t *testing.T) {
 	}
 	sitePage(t, out, "write/", script, &got, "--window-size=1500,900")
 	want := map[string]string{"set": "Set; 0; to true|to false", "line": "[set lamp to false]", "if": "Show this only if; 0; is true|is false", "else": "Or else, if; 0; is true|is false", "kept": "true", "kind": "true",
-		"head": "url(#tipHot)hot,hot,true", "one": "0,true", "two": "1,true", "slow": "0", "own": ",true,false", "box": "true", "off": "true,false", "on": "true", "glass": "false,55,true 100% 100 true,true,false 60% 60 true,false,false 10% 10 true", "bare": "rgba(0, 0, 0, 0),true,frame", "fits": "none,true,true", "into": "true,true,true,false,false,true,0,false,1,false", "line2": "wmap", "plus": "grow,true,true,true,1,true", "same": "true,5,HR,3,false,true,false,true,true", "help": "3,3,,1",
+		"head": "url(#tipHot)hot,hot,true", "one": "0,true", "two": "1,true", "slow": "0", "own": ",true,false", "box": "true", "off": "true,false", "on": "true", "glass": "false,80,true 100% 100 true,true,false 60% 60 true,false,false 10% 10 true", "bare": "rgba(0, 0, 0, 0),true,frame", "fits": "none,true,true", "into": "true,true,true,false,false,true,0,false,1,false", "line2": "wmap", "plus": "grow,true,true,true,1,true", "same": "true,5,HR,3,false,true,false,true,true", "help": "3,3,,1",
 		"none": "true", "big": "true", "names": "icon.png", "icon": "image/png 512 512", "shown": "true", "names2": "icon.png", "icon2": "image/png 200 200", "left": "false", "names3": "icon.jpg true", "put": "icon-2.jpg icon-3.png true", "zip": "image/png 200 200"}
 	if !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)

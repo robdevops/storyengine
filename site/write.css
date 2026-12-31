@@ -4,7 +4,7 @@
 *{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
 body{--face:var(--panel);--field:light-dark(#fff,#0f1629);--sheet:light-dark(#fffdf9,#0f1629);--blur:none}
 /* see-through (the gear menu's switch): what lies behind shows, blurred; words and icons stay solid */
-.glass{--face:color-mix(in srgb,var(--panel) var(--solid,55%),transparent);--field:color-mix(in srgb,light-dark(#fff,#0f1629) var(--filled,32%),transparent);--sheet:var(--field);--blur:blur(9px);--soft:light-dark(#38415b,#c9d3e8);--bad:light-dark(#8c1a14,#ffc4bd)}
+.glass{--face:color-mix(in srgb,var(--panel) var(--solid,80%),transparent);--field:color-mix(in srgb,light-dark(#fff,#0f1629) var(--filled,70%),transparent);--sheet:var(--field);--blur:blur(9px);--soft:light-dark(#38415b,#c9d3e8);--bad:light-dark(#8c1a14,#ffc4bd)}
 /* (a menu in a window can't blur the window's own words) */
 .glass .edit .float{--face:color-mix(in srgb,var(--panel) 90%,transparent)}
 .slide{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:8px 12px;font-weight:600}.slide output{color:var(--soft);font-weight:400}.slide input[type=range]{grid-column:span 2;width:100%;min-height:0;height:28px;margin:0;padding:0;border:0;background:none;accent-color:#2f8f5b;cursor:pointer}
