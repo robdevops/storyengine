@@ -22,6 +22,16 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(there, "not on the screen: \(words)\n\(app.debugDescription)")
     }
 
+    // Taps the words until what they lead to is there: a slow simulator can miss a tap too.
+    func tap(_ words: String, until next: XCUIElement) {
+        for _ in 0..<4 {
+            text(words).tap()
+            if next.waitForExistence(timeout: 12) { return }
+        }
+        picture("no answer " + words)
+        XCTFail("nothing came of a tap on: \(words)\n\(app.debugDescription)")
+    }
+
     // Presses Home until the app has left the screen: it goes with an animation, and a slow simulator can miss the press.
     func leave(_ words: String) {
         XCUIDevice.shared.press(.home)
@@ -86,19 +96,18 @@ final class AppTests: XCTestCase {
         continueAfterFailure = false
         app.launch()
         see("Are you on the train", 180) // (the first page of a simulator just started has taken over a minute)
-        text("Are you on the train").tap() // (from the list of chats into the chat; the first tap of all brings the question)
         let allow = home.buttons["Allow"]
-        XCTAssertTrue(allow.waitForExistence(timeout: 20), "the app didn't ask to send notifications")
+        tap("Are you on the train", until: allow) // (from the list of chats into the chat; the first tap of all brings the question)
         picture("question")
         allow.tap()
         see("Yes, just now")
-        text("Yes, just now").tap()
+        tap("Yes, just now", until: text("look for a seat"))
         see("look for a seat")
         leave("Found two by the window")
         open("Found two by the window")
         see("Found two by the window")
 
-        text("Coming").tap()
+        tap("Coming", until: text("Bring Bob along"))
         see("Bring Bob along")
         leave("The doors are closing")
         Thread.sleep(forTimeInterval: 3) // (for the player to hand the list over)
