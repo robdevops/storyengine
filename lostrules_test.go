@@ -2,13 +2,19 @@ package main
 
 import (
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/png"
 	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/robdevops/storyengine/internal/nib/nibtest"
+	"github.com/robdevops/storyengine/internal/objc"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -102,6 +108,165 @@ return out;`, &got)
 	}
 }
 
+// TestLostFills: the same for an app whose header has one line of each
+// kind, with a word its code puts another string in the place of; a
+// language whose texts do without the word has the other rules still.
+func TestLostFills(t *testing.T) {
+	was := lostRules
+	t.Cleanup(func() { lostRules = was })
+	r := lostOne("mint")
+	r.Name, r.Value, r.Busy, r.Waiting = "", "", [2]string{}, [2]string{}
+	r.Fills = [][2]string{{namePrint("$whoNow"), namePrint("name_alice")}}
+	lostRules = append(was[:len(was):len(was)], r)
+	row, _ := json.Marshal(r)
+	for _, c := range []struct{ name, who, busy, long, waiting string }{
+		{"filled", "$whoNow", "[Alice paints]", "[Alice sleeps]", "[Alice waits]"},
+		{"without the word", "She", "[She paints]", "[She sleeps]", "[She waits]"},
+		{"another word", "$whoElse", "", "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			strs := lostStrings()
+			for k := range strs {
+				if strings.HasPrefix(k, "story_") {
+					delete(strs, k)
+				}
+			}
+			strs["name_alice"] = "Alice"
+			strs["story_painter_is_busy"] = "[" + c.who + " paints]"
+			strs["story_painter_is_busy_long"] = "[" + c.who + " sleeps]"
+			strs["story_painter_is_waiting_for_you"] = "[" + c.who + " waits]"
+			files := map[string]string{"StoryData_en.txt": lostTalk, "strings_en.json": string(stringsJSON(strs)), "Picnic": string(arm64Code(true))}
+			pkg := filepath.Join(t.TempDir(), "a.ipa")
+			writeFiles(t, filepath.Dir(pkg), map[string]string{"a.ipa": ipaOf(t, lostApp, files)})
+			vs, notes, _ := packageStories(pkg, "picnic")
+			if len(vs) != 1 {
+				t.Fatal(len(vs), notes)
+			}
+			st, err := story.Parse(strings.NewReader(lostTalk), "picnic")
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, items := derive(vs[0], st)
+			text := func(ss []story.Said) string {
+				if len(ss) != 1 {
+					return ""
+				}
+				return ss[0].Text
+			}
+			if text(d.Busy) != c.busy || text(d.BusyLong) != c.long || text(d.Waiting) != c.waiting || !d.Joined || len(d.Checkpoints) != 3 {
+				t.Errorf("storyengine: %+v, items %+v", d, items)
+			}
+			var got [5]any
+			fanPage(t, pkg, nil, `LOST.push(`+string(row)+`); await open(); await sleep(60000);
+const w = (await loadLangData("en")).w;
+return [E.busyText(null) || "", E.busyText({ d: 3600000 }) || "", E.waitingText(null) || "", !!w.joined, w.checkpoints.length];`, &got)
+			if want := [5]any{c.busy, c.long, c.waiting, true, 3.0}; got != want {
+				t.Errorf("web player: %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// TestLostMap: an iPhone app's map screen, its code encrypted, is shown
+// by the rules kept for it, with its own interface files and pictures; an
+// app with a picture of it missing has no map.
+func TestLostMap(t *testing.T) {
+	was := lostRules
+	t.Cleanup(func() { lostRules = was })
+	p := namePrint
+	lostRules = []lostRule{{App: p("com.example.alicegarden"), Map: &lostMap{
+		Class: p("Plan"), Var: p("alice"), Title: [2]string{p("titleView"), p("plan_title")},
+		Base: [2]string{p("baseView"), p("plan")}, Here: [2]string{p("aliceView"), p("bobView")},
+		Places: [][2]string{{p("garden"), p("plan_alice_garden")}, {p("pond"), p("plan_alice_pond")}, {p("nowhere"), ""}},
+	}}}
+	files := planFiles(t, "", false, false)
+	files["Picnic"] = string(arm64Code(true))
+	view := func(field string) nibtest.View { return nibtest.View{Class: "UIImageView", W: 40, H: 80, Field: field} }
+	files["Main.storyboardc/plan-view.nib"] = string(nibtest.Views(nibtest.View{W: 40, H: 100, Field: "view", Kids: []nibtest.View{
+		view("baseView"), view("aliceView"), view("bobView"),
+		{Class: "UILabel", Y: 80, W: 40, H: 10, Field: "titleView", Text: "None", Font: "Roboto-Regular"}}}))
+	files["plan-EN.png"] = pngFill(40, 80, image.Rect(0, 0, 40, 80), color.NRGBA{0, 0, 255, 255})
+	files["plan_alice_pond-EN.png"] = pngFill(40, 80, image.Rect(0, 0, 4, 4), color.NRGBA{0, 255, 0, 255})
+	read := func() (*storyMap, string) {
+		dir := filepath.Join(t.TempDir(), "garden")
+		writeFiles(t, dir, map[string]string{"garden.ipa": ipaOf(t, "com.example.alicegarden", files)})
+		m, _ := readOnly(t, dir).Map.(*storyMap)
+		return m, dir
+	}
+	m, dir := read()
+	if m == nil {
+		t.Fatal("no map")
+	}
+	if !reflect.DeepEqual(m.ms.vars, []string{"alice"}) || len(m.unlock) != 0 || m.never {
+		t.Errorf("map %+v %+v", m.ms, m)
+	}
+	pic := func(name string) *objc.Shown { return &objc.Shown{HasPic: true, Pic: name} }
+	at := func(name string) *objc.Shown {
+		return &objc.Shown{HasPic: name != "-", Pic: strings.Trim(name, "-"), HasHidden: true, Hidden: name == "-"}
+	}
+	for _, c := range []struct {
+		vars   story.Vars
+		places []string
+		alice  *objc.Shown
+		bob    *objc.Shown
+	}{
+		{story.Vars{}, nil, nil, nil},
+		{story.Vars{"alice": "attic"}, nil, nil, nil},
+		{story.Vars{"alice": "nowhere"}, nil, at("-"), at("-")},
+		{story.Vars{"alice": "pond"}, []string{"alice=pond"}, at("plan_alice_pond"), at("plan_alice_pond-EN")},
+		{story.Vars{"alice": "garden"}, []string{"alice=garden"}, at("plan_alice_garden"), at("")}, // (no file for its text)
+	} {
+		want := map[string]*objc.Shown{"baseView": pic("plan-EN"), "titleView": {HasText: true, Text: "Garden"}}
+		if c.alice != nil {
+			want["aliceView"], want["bobView"] = c.alice, c.bob
+		}
+		if got := m.showIPA(c.vars); !reflect.DeepEqual(got, want) {
+			t.Errorf("%v: %+v", c.vars, got)
+		}
+		if got := m.places(c.vars); !slices.Equal(got, c.places) {
+			t.Errorf("%v: places %q", c.vars, got)
+		}
+	}
+	vars := story.Vars{"alice": "pond"}
+	b, _, err := m.render(vars)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(strings.NewReader(string(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := img.Bounds().Dx() / 40
+	for _, c := range []struct {
+		x, y int
+		want color.NRGBA
+	}{{20, 40, color.NRGBA{0, 0, 255, 255}}, {36, 75, color.NRGBA{255, 0, 0, 255}}, {3, 1, color.NRGBA{0, 255, 0, 255}}} {
+		if got := color.NRGBAModel.Convert(img.At(c.x*k, c.y*k)); got != c.want {
+			t.Errorf("(%d, %d): %v, not %v", c.x, c.y, got, c.want)
+		}
+	}
+	into := t.TempDir()
+	var out strings.Builder
+	if code := slimOne(filepath.Join(dir, "garden.ipa"), filepath.Join(into, "garden.zip"), slimFlags{}, &out, nil); code != 0 {
+		t.Fatalf("slim: %s", out.String())
+	}
+	sm, _ := readOnly(t, into).Map.(*storyMap)
+	if sm == nil {
+		t.Fatal("no map in a slim copy")
+	}
+	if s, _, err := sm.render(vars); err != nil || string(s) != string(b) {
+		t.Error("a slim copy's map drawn differently", err)
+	}
+	delete(files, "plan-EN.png")
+	if m, _ := read(); m != nil && m.showIPA(vars)["baseView"].Pic != "" {
+		t.Error("a picture that isn't there")
+	}
+	files["Assets.car"] = "none"
+	if m, _ := read(); m != nil {
+		t.Error("a map without its pictures")
+	}
+}
+
 // TestLostRulesSame: the web player keeps the same rules.
 func TestLostRulesSame(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("web", "player.html"))
@@ -112,8 +277,12 @@ func TestLostRulesSame(t *testing.T) {
 	if m == nil {
 		t.Fatal("no LOST in the web player")
 	}
+	kept := slices.Clone(lostRules)
+	for i := range kept {
+		kept[i].Map = nil // (it shows no iPhone app's map)
+	}
 	var got []lostRule
-	if err := json.Unmarshal(regexp.MustCompile(`,\s*\]$`).ReplaceAll(m[1], []byte("]")), &got); err != nil || !reflect.DeepEqual(got, lostRules) {
-		t.Errorf("web %+v, storyengine %+v, %v", got, lostRules, err)
+	if err := json.Unmarshal(regexp.MustCompile(`,\s*\]$`).ReplaceAll(m[1], []byte("]")), &got); err != nil || !reflect.DeepEqual(got, kept) {
+		t.Errorf("web %+v, storyengine %+v, %v", got, kept, err)
 	}
 }

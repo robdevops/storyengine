@@ -13,7 +13,7 @@ lists every one. Only this file, `GAMES.md` and `series.go` name games
 
 | Game | Built in, beside its heading and release date |
 |------|-----------------------------------------------|
-| Lifeline | for its App Store copy, the rules its encrypted code holds |
+| Lifeline, Lifeline: Silent Night | for their App Store copies, the rules their encrypted code holds |
 | Lifeline: Crisis Line | its full title; marks for four pictures |
 | Lifeline: Flatline, Lifeline: Whiteout | their full titles |
 | Lifeline 2: Bloodline | its Signal sticker pack |
@@ -72,7 +72,11 @@ The code of an iPhone app from the App Store is encrypted, so what
 storyengine reads from other copies' code can't be read there. For
 Lifeline (v2.2) it is built in: that choices are only of links joined by
 `|`, the variable that picks between its two busy lines and its two
-reminders, and its four checkpoints. They are used when no rules can be
+reminders, and its four checkpoints. For Lifeline: Silent Night (v2.1)
+it is that same rule of its choices, the string its code puts in its busy
+lines and reminder in the place of a word, its five checkpoints, and, for
+the bots' map, which of the app's own pictures its map screen shows for
+each value of one variable. The rules are used when no rules can be
 read from the app's code and every name of them is in its story and strings
 files. The names are kept as hashes; the texts come from the package. The
 web player has the same list (`LOST` in `web/player.html`), and a test

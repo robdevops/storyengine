@@ -23,6 +23,11 @@ import (
 // button hidden in the interface file if gone, and the plan's code can't
 // be run if odd.
 func planIPA(t *testing.T, until string, gone, odd bool) string {
+	return ipaOf(t, "com.example.alicegarden", planFiles(t, until, gone, odd))
+}
+
+// planFiles is planIPA's files.
+func planFiles(t *testing.T, until string, gone, odd bool) map[string]string {
 	t.Helper()
 	fill := func(r image.Rectangle, c color.Color) string { return pngFill(40, 80, r, c) }
 	asset := func(name, src string) cartest.Picture {
@@ -43,7 +48,7 @@ func planIPA(t *testing.T, until string, gone, odd bool) string {
 	if gone {
 		hidden = []nibtest.Value{{Key: "UIHidden", V: true}}
 	}
-	files := map[string]string{
+	return map[string]string{
 		"StoryData_en.txt":          planStoryFile,
 		"strings_en.json":           `{"plan_title": "Garden"}`,
 		"Picnic":                    string(objctest.Plan(until, odd).Bytes()),
@@ -59,7 +64,6 @@ func planIPA(t *testing.T, until string, gone, odd bool) string {
 		"Assets.car":           string(cartest.Catalog(asset("plan", fill(image.Rect(0, 0, 40, 80), color.NRGBA{0, 128, 0, 255})), asset("plan_alice_garden", fill(image.Rect(0, 0, 10, 10), color.NRGBA{255, 0, 0, 255})), asset("plan_alice_pond", fill(image.Rect(30, 70, 40, 80), color.NRGBA{255, 0, 0, 255})))),
 		"plan_bob_pond@2x.png": fill(image.Rect(0, 70, 10, 80), color.NRGBA{0, 0, 255, 255}),
 	}
-	return ipaOf(t, "com.example.alicegarden", files)
 }
 
 func ipaMapOf(t *testing.T, until string, gone, odd bool) *storyMap {

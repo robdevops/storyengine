@@ -63,9 +63,11 @@ func isFont(name string) bool {
 type ipaMap struct {
 	class   *objc.Class
 	views   *nib.Nib
-	outlets map[string]int // the views its code sets, by the field each is kept in
-	fields  []string       // those fields
-	kept    *ipaAssets     // what its drawings read, for the next; nil keeps none
+	outlets map[string]int    // the views its code sets, by the field each is kept in
+	fields  []string          // those fields
+	lost    *lostMap          // one kept in lostRules, in place of class and fields; nil if read from the code
+	names   map[string]string // lost's names, each by its print
+	kept    *ipaAssets        // what its drawings read, for the next; nil keeps none
 }
 
 // ipaScreen is a screen of a storyboard's, with its views.
@@ -219,6 +221,9 @@ func ipaLanguage(strs string) string {
 // showIPA is what the code of an iPhone app's map screen sets of its
 // views on vars; nil if it finds no way through.
 func (m *storyMap) showIPA(vars story.Vars) map[string]*objc.Shown {
+	if m.ms.ios.lost != nil {
+		return m.showLost(vars)
+	}
 	h := objc.ScreenHost{Get: host(vars).Get, Lang: m.ipaLang,
 		Text:    func(k string) (string, bool) { s, ok := m.strings[k]; return s, ok },
 		Picture: func(name string) bool { return m.ms.app.pictureNamed(name) != "" }}

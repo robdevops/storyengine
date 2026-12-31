@@ -176,6 +176,9 @@ func (p *pkgApp) get() *appCode {
 					p.mapped = p.readIPAMap(b)
 				}
 			}
+			if p.mapped == nil && p.code.unread() {
+				p.mapped = p.lostMapScreen()
+			}
 		}
 		p.dex, p.readDex = nil, nil
 	})

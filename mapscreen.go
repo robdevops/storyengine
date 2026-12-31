@@ -239,6 +239,9 @@ func mapFor(v variant, st *story.Story) *storyMap {
 // apply all of a fix file's fixes.
 func mapWith(v variant, st *story.Story, strs map[string]string) *storyMap {
 	ms := v.app.mapScreen()
+	if ms != nil {
+		ms = ms.withLostVar(st)
+	}
 	if ms == nil {
 		return nil
 	}
@@ -269,7 +272,11 @@ func (m *storyMap) summary() string {
 	case len(m.unlock) > 0:
 		how = fmt.Sprintf("open once %d passage(s) its code waits for has been played", len(m.unlock))
 	}
-	s := fmt.Sprintf("derived map: the app's map screen, its code reading %d variable(s), %s", len(m.ms.vars), how)
+	rules := "its code"
+	if m.ms.ios != nil && m.ms.ios.lost != nil {
+		rules = "the rules kept for its encrypted code"
+	}
+	s := fmt.Sprintf("derived map: the app's map screen, %s reading %d variable(s), %s", rules, len(m.ms.vars), how)
 	if m.ms.others > 0 {
 		s += fmt.Sprintf("; %d other screen(s) that would do left out", m.ms.others)
 	}

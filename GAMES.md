@@ -26,8 +26,8 @@ Another version of the same game will most likely play too:
   as Lifeline v1.10, Lifeline: Silent Night v1.2 and some copies of
   Lifeline 2: Bloodline v1.4.
 - **iPhone packages from the App Store** have encrypted code. Lifeline v2.2
-  plays from one as it does from any other copy. App Store copies
-  of the other games haven't been tested.
+  and Lifeline: Silent Night v2.1 play from one as they do from any other
+  copy. App Store copies of the other games haven't been tested.
 - **Languages** are those in the game itself.
 
 ### What the web player and app open

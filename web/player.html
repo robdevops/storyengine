@@ -4830,8 +4830,8 @@ function newTweeEngine(story, opts) {
   // Special passage ps (StoryBusy, StoryWaiting) rendered with the story's variables, which it can't
   // change, and _speaker, the speaker of the last line before node n; null if empty or malformed.
   const special = (ps, n) => {
-    const b = story.passages.get(ps), l = story.said && story.said[ps]; // (l: one of an app's two lines, chosen by a variable)
-    if (!b) return l ? (tweeTruthy(tweeEval(tweeCond(`$${l.name} is ${l.value}`), { vars: st.vars, seen: st.seen, temp: {}, here: '', rand: Math.random })) ? l.so : l.not) : null;
+    const b = story.passages.get(ps), l = story.said && story.said[ps]; // (l: an app's line, or its two, chosen by a variable)
+    if (!b) return l ? (l.text ? l.text : tweeTruthy(tweeEval(tweeCond(`$${l.name} is ${l.value}`), { vars: st.vars, seen: st.seen, temp: {}, here: '', rand: Math.random })) ? l.so : l.not) : null;
     try { const r = tweeRender(story, b, { vars: Object.assign({}, st.vars), seen: st.seen, temp: { speaker: (n && n.spk) || '' }, here: '', rand: Math.random }); return r.lines.join('\n') || null; }
     catch (e) { return null; }
   };
@@ -7768,6 +7768,8 @@ function appStory(story, lang, strs = {}) {
 const LOST = [
   { "app": "cf62aa4c4783956f", "name": "210741c1f91cadf4", "value": "b5bea41b6c623f7c", "busy": ["95b8cd6ff090526b", "4f5db6245819c325"], "waiting": ["b2f3ca04e1f02098", "ec02a52a72db518f"],
     "checkpoints": [["d51b14bf2b306c59", ""], ["63f8c197ac3ceb59", "d443849c2eae5811"], ["f773c687c735b8a3", "3f07717a8cb7effe"], ["b7067b07bf8d4125", "17223c3366de3cf8"]] },
+  { "app": "af2cf501cd0a6d55", "fills": [["30c927237f792abe", "3d4f6b7a58cc8d89"]],
+    "checkpoints": [["1edd50b60e4372cc", ""], ["2587275785fb3463", "270035985fcd7894"], ["5561cd07fcb0f9b1", "dbbd379bb430713f"], ["0bbcbd95f670d1b6", "27a6a5ac3c184df9"], ["c2d8cc0ba0170eeb", "fc16edadfc0793bb"]] },
 ];
 // The rules of LOST for the app this story is from, if it has them all: its choices, checkpoints, busy line and reminder.
 function lostRules(story, strs) {
@@ -7777,15 +7779,27 @@ function lostRules(story, strs) {
   for (const n of story.passages.keys()) names.set(textPrint(n), n);
   for (const n of Object.keys(strs)) if (strs[n]) names.set(textPrint(n), n);
   const looked = new Map(), print = (t) => { if (!looked.has(t)) looked.set(t, textPrint(t)); return looked.get(t); };
-  for (const p of story.passages.values()) {
+  const word = /\$[A-Za-z_]\w*/g;
+  if (r.fills) for (const t of Object.values(strs)) for (const [w] of String(t).matchAll(word)) names.set(print(w), w);
+  if (r.name) for (const p of story.passages.values()) {
     for (const m of p.body.matchAll(/<<\s*set\s+(\$[A-Za-z_]\w*)\s*(?:=|to\s)\s*["']?(\w+)["']?\s*>>/g)) {
       if (print(m[1]) === r.name && print(m[2]) === r.value) names.set(r.name, m[1].slice(1)).set(r.value, m[2]);
     }
   }
-  if (![r.name, r.value, ...r.busy, ...r.waiting, ...r.checkpoints.flat()].every((x) => !x || names.has(x))) return;
+  const fills = (r.fills || []).filter(([w]) => names.has(w)); // (some languages do without the word)
+  if (![r.name, r.value, ...r.busy || [], ...r.waiting || [], ...fills.flat(), ...r.checkpoints.flat()].every((x) => !x || names.has(x))) return;
   const text = (x) => strs[names.get(x)], line = (two) => ({ name: names.get(r.name), value: names.get(r.value), so: text(two[0]), not: text(two[1]) });
   story.joined = true;
-  story.said = { StoryBusy: line(r.busy), StoryWaiting: line(r.waiting) };
+  if (r.name) story.said = { StoryBusy: line(r.busy), StoryWaiting: line(r.waiting) };
+  else {
+    story.said = {};
+    for (const [ps, re] of [["StoryBusy", /^story_.+_is_busy$/], ["StoryBusyLong", /^story_.+_is_busy_long$/], ["StoryWaiting", /^story_.+_is_waiting_for_you$/]]) {
+      const ids = Object.keys(strs).filter((k) => re.test(k));
+      let known = ids.length === 1;
+      const says = known && String(strs[ids[0]]).replace(word, (w) => { const f = fills.find((x) => names.get(x[0]) === w); if (!f) known = false; return f ? text(f[1]) : w; });
+      if (known && says.trim()) story.said[ps] = { text: says };
+    }
+  }
   story.checkpoints = r.checkpoints.map(([label, to], i) => ({ text: text(label), target: to ? names.get(to) : story.start, no: i + 1 }));
   story.appCheckpoints = true;
 }
