@@ -42,12 +42,11 @@ final class AppTests: XCTestCase {
         var said = "banner:"
         while Date().timeIntervalSince(begun) < 60 { // (the story's waits are of 40 seconds)
             banner.tap()
-            if app.state == .runningForeground {
+            if app.wait(for: .runningForeground, timeout: 2) { // (a tap too many would land in the app)
                 picture("banner " + words)
                 return
             }
             said += String(format: " %.0f", Date().timeIntervalSince(begun))
-            Thread.sleep(forTimeInterval: 0.7)
         }
         picture("home " + words)
         let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
