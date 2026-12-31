@@ -44,7 +44,7 @@ final class AppTests: XCTestCase {
     func testNotifications() {
         continueAfterFailure = false
         app.launch()
-        see("Are you on the train", 60)
+        see("Are you on the train", 180) // (the first page of a simulator just started has taken over a minute)
         text("Are you on the train").tap() // (from the list of chats into the chat; the first tap of all brings the question)
         let allow = home.buttons["Allow"]
         XCTAssertTrue(allow.waitForExistence(timeout: 20), "the app didn't ask to send notifications")
