@@ -41,17 +41,13 @@ type heldOp struct {
 	ID  string    `json:"id,omitempty"`
 	At  time.Time `json:"at"`            // when it was held
 	Run int       `json:"run,omitempty"` // the play on then, if one was
-
-	without *addon.Op // a post with a video, without it (postedVideoLocked)
 }
 
 // MarshalJSON leaves out h's video, too large to write with each change:
-// after a restart its post goes without it, as in the outbox (save).
+// after a restart its post goes without it.
 func (h heldOp) MarshalJSON() ([]byte, error) {
 	type plain heldOp
-	if h.Op.Video = nil; h.without != nil {
-		h.Op.Text, h.Op.Images = h.without.Text, h.without.Images
-	}
+	h.Op.Video = nil
 	return json.Marshal(plain(h))
 }
 
@@ -204,11 +200,7 @@ func (s *server) flushLocked(chat string, ch *chat, now time.Time) {
 			return
 		default:
 			s.fillLocked(ch, now).Tokens--
-			id := s.send(h.Op)
-			if h.without != nil {
-				s.postedVideoLocked(chat, id, *h.without)
-			}
-			s.renameLocked(ch, h.ID, id)
+			s.renameLocked(ch, h.ID, s.send(h.Op))
 		}
 		ch.Held = ch.Held[1:]
 	}

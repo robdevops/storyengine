@@ -104,9 +104,7 @@ own plays the one in the build's default language.
 - Videos are read one at a time, each shortly before it is posted and
   once the bot has fetched the one before, and none are kept. In place of
   one the bot has yet to fetch when storyengine restarts, its line is
-  posted with its still picture and its subtitles, in one post. While a
-  chat's network is down, so are its videos once about 12 MB wait for such
-  chats; those of chats on other networks go on as videos.
+  posted with its still picture and its subtitles, in one post.
 - A `.zip` of such files put in the `media` folder is read too, as it is.
 
 **Voice messages** and calls that are only sound are posted as the
