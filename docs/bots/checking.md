@@ -70,11 +70,13 @@ It reports:
   id, 0 code mismatch, 0 other)`, and without it the same line only if
   fixes were skipped; a fix file that can't be read is a warning, and
   the story is read without it. It prints no text of the fixes;
-- for a game package that is [refused](game-packages.md#official-packages),
-  as it isn't an official one, why; its story isn't checked, and the exit
-  status is 1. `-vv` also says when a package is official. A [slim
-  copy](slim-packages.md) has no signature, so a note says that only the full
-  package can be checked;
+- for an Android package of a supported game, a warning if it is not an
+  official copy: if it isn't signed with the certificate of the game's
+  maker, or anything in it was changed since. The story is still played.
+  A [slim copy](slim-packages.md) has no signature, so a note says that
+  only the full package can be checked. `-vv` also says when a package is
+  official, and when that isn't known, as storyengine has no certificate
+  of its maker. An iPhone package isn't checked for this.
 
 The bot also checks each story file when it starts, and writes how many
 problems it has to `storyengine.log`. Folders and packages are only
@@ -122,8 +124,8 @@ titles, names or paths. Messages and the comparison then go to stderr.
   `check`. A conditional ending outside that list can still finish a run.
 - Errors count failed runs, including broken links. A story that cannot
   load has zero runs and one error. Stuck runs reached the step limit.
-  Either condition gives exit status 1 after reporting. So does a
-  refused package: a message names it and it has no row.
+  Either condition gives exit status 1 after reporting. So does a 32-bit
+  iPhone package: a message names it and it has no row.
 - Never offered counts potential buttons in reachable passages that no
   run showed. A button shown counts even if never picked. A button in a
   passage that others show with `<<display>>` counts once, where it is

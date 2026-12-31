@@ -15,11 +15,11 @@ import (
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
 )
 
-// TestRefusals checks which packages both players refuse: iPhone ones and
+// TestWebOfficial checks which packages the web player refuses: iPhone ones and
 // Android ones that no known maker signed, or that were changed since;
 // and that the web player on Android opens any copy of a game that is no
 // longer sold there.
-func TestRefusals(t *testing.T) {
+func TestWebOfficial(t *testing.T) {
 	const app, gone = "com.alice.tales.one", "com.alice.old.google"
 	texts := map[string]string{"storydata_en.txt": ":: Start\nHello there, Bob.\n"}
 	plain := []byte(appAPK(t, app, texts))
@@ -45,8 +45,8 @@ func TestRefusals(t *testing.T) {
 	type row struct {
 		Name, File string
 		B          string
-		Refused    bool // by the bots, and by the web player but on Android
-		Phone      bool // by the web player on Android
+		Refused    bool // but on Android
+		Phone      bool // on Android
 		b          []byte
 	}
 	rows := []row{
@@ -71,28 +71,9 @@ func TestRefusals(t *testing.T) {
 		{"a game no longer sold, in a zip", "a.zip", "", true, false, outer("base.apk", string(oldApp))},
 		{"a game no longer sold, for iPhone", "a.ipa", "", true, false, oldIPA},
 	}
-	ms := []maker{{apps: []string{"com.alice."}, certs: []string{sha, jarSHA, attrsSHA}}}
 	for i, r := range rows {
-		path := filepath.Join(t.TempDir(), r.File)
-		if err := os.WriteFile(path, r.b, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		why := judge(path, ms)
-		if (why != "") != r.Refused || why != "" && !isRefusedNote(path+": "+why) {
-			t.Errorf("%s: %q", r.Name, why)
-		}
 		rows[i].B = base64.StdEncoding.EncodeToString(r.b)
 	}
-	for _, files := range [][]string{{"bench.twee", tweeSrc}, {"bench.twee", tweeSrc, "Info.plist", "x"}, {"mine/bench.twee", tweeSrc, "mine/assets/x.txt", "x"}, {"Game_Data/globalgamemanagers", "x"}} {
-		own := filepath.Join(t.TempDir(), "own.zip")
-		if err := os.WriteFile(own, outer(files...), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if why := judge(own, ms); why != "" {
-			t.Errorf("an author's zip or a computer's build, %s: %q", files[0], why)
-		}
-	}
-
 	player, err := os.ReadFile(filepath.Join("web", "player.html"))
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +82,7 @@ func TestRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	certs, err := json.Marshal(ms[0].certs)
+	certs, err := json.Marshal([]string{sha, jarSHA, attrsSHA})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,35 +119,5 @@ return out;`, &got)
 				t.Errorf("the web player lacks the certificate %s", c)
 			}
 		}
-	}
-}
-
-// TestRefusedPackage: every command names a refused package and why, and
-// it counts for nothing beside others.
-func TestRefusedPackage(t *testing.T) {
-	officialOnly = true
-	defer func() { officialOnly = false }()
-	dir := t.TempDir()
-	pkg := filepath.Join(dir, "a.apk")
-	writeFiles(t, dir, map[string]string{"a.apk": zipOf(t, remoteApk("com.example.alicepicnic", "1.0"))})
-	line := pkg + ": refused: not an official copy: it isn't signed\n"
-	for _, path := range []string{pkg, dir} {
-		if out, code := checkOut("-q", "-v", path); out != line || code != 1 {
-			t.Errorf("check %s: %d, %q", path, code, out)
-		}
-		var out, errs strings.Builder
-		if code := playthrough([]string{path, "-runs", "1", "-q"}, &out, &errs); out.String() != line || code != 1 {
-			t.Errorf("playthrough %s: %d, %q", path, code, out.String())
-		}
-	}
-	var out strings.Builder
-	if code := slimOne(pkg, filepath.Join(dir, "copy.zip"), slimFlags{}, &out, nil); code != 1 || !strings.Contains(out.String(), "not an official copy") {
-		t.Errorf("slim: %d, %q", code, out.String())
-	}
-	r := newRig(t, nil)
-	writeFiles(t, filepath.Join(r.dir, "stories"), map[string]string{"a.apk": zipOf(t, remoteApk("com.example.alicepicnic", "1.0"))})
-	r.restart(nil)
-	if r.s.stories["alicepicnic_en"] != nil || strings.Count(r.logs.String(), "a.apk: refused: not an official copy") != 1 {
-		t.Errorf("log\n%s", r.logs)
 	}
 }

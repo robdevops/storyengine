@@ -183,7 +183,7 @@ func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
 	own, notes := scanFiles(dir, name, names, nil, inkFiles{}) // an author's story files
 	var out []variant
 	used := "" // the game the story is read from: a package, else a Unity build
-	pkgs, refused := withoutRefused(packagesIn(dir, entries))
+	pkgs, refused := without32(packagesIn(dir, entries))
 	notes = append(notes, refused...)
 	pkgs, why := slimFirst(pkgs)
 	pkgs, android := androidFirst(pkgs)
@@ -539,7 +539,7 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	} else if err == nil && isPackage(label) {
 		dir = filepath.Dir(label)
 	}
-	refused := false // vs is empty as its package is refused (refusal)
+	refused := false // vs is empty as its package is a 32-bit iPhone app
 	beside := false  // or as it is the iPhone app of a game whose Android package is read: nothing is wrong
 	for _, n := range notes {
 		if len(vs) == 0 && isIPhoneBesideNote(n) {
@@ -547,7 +547,7 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 			shown(out, "%s\n", n)
 			continue
 		}
-		if isRefusedNote(n) {
+		if isOnly32Note(n) {
 			if refused = len(vs) == 0; refused {
 				critical(out, "%s\n", n)
 			} else {
@@ -570,7 +570,7 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 			fmt.Fprintln(out, n)
 		}
 	}
-	if len(vs) == 0 && !refused && isPackage(label) { // one left out for another copy of its game, say
+	if len(vs) == 0 && isPackage(label) { // one left out for another copy of its game, say
 		reportSigner(label, nil, each, out)
 	}
 	if refused {

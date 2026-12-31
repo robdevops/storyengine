@@ -2152,11 +2152,11 @@ function authorTwee(bn) {
 }
 
 /* [GAMES */
-// ----- only official packages are opened, as the bot's (refuse.go): Android ones, signed with a certificate of a
-// supported game's maker and unchanged since. On Android, any copy of a game that is no longer sold there is opened too.
+// ----- only official packages are opened (the bots open any): Android ones, signed with a certificate of a
+// supported game's maker and unchanged since. On Android, any copy of a game that is no longer sold there is opened too, an iPhone one as well.
 const OFFICIAL = true;
 const MAKER_CERTS = new Set(["a4dd76ae38372ec5f5c8e41db7d9bbd398d31135a0c93b8ef22ea5eaf17367d2", "94d52eb8f9bd9537167a34f820bb79ca59a48a46122a267679c8d86133bc272f", "e9c1cab7c3dc4310c9ed920cbefce5301086c84aa99c70527b17914a6ec70be8", "60fe9e2da91fe7058ff16f76bd8f3d9ea3368cdc7bb873e5b24470ae53b50c15", "f1a04da42d194cec5cf801b2fde424e6f8e9dc5f0f69f04fbc258a55b548a9b0"]); // (series.go's: keep both in step)
-const MAKER_APPS = new Set(["d85130c25f18087d", "5758ea917c76170e", "9bd72324d8383673", "685d411496cadc38"]), GONE_APPS = new Set(["0078227c3effdb8b", "d14d11fd7a4b841c", "be9879155307df7a", "98f7a3d6b4fbb9e8", "dd155f84fef4d806", "2b4bcf122271caf5", "3b905567ca39ff79", "70ca8d7da64a4fad"]); // (prints of how the app ids start: textPrint)
+const MAKER_APPS = new Set(["d85130c25f18087d", "5758ea917c76170e", "9bd72324d8383673", "685d411496cadc38"]), GONE_APPS = new Set(["09b8edf929bfa4eb", "cf62aa4c4783956f"]); // (prints of how the app ids start: textPrint)
 const idIn = (id, set) => { id = id.toLowerCase(); for (let n = 8; n <= id.length; n++) if (set.has(textPrint(id.slice(0, n)))) return true; return false; };
 const onAndroid = () => /Android/.test(navigator.userAgent) || (navigator.userAgentData || {}).platform === "Android" || (/^Linux (arm|aarch)/.test(navigator.platform) && navigator.maxTouchPoints > 0); // (a tablet asks for the computer's page)
 // What the archive blob, of these entries, is: "app", a phone's app that is opened, "outer", one that only holds apps, "slim", a slim copy of such a one, or "data", an app's
@@ -2174,7 +2174,7 @@ async function officialKind(blob, entries, name, slim) { // (slim: it is in a sl
   try { if (plist) id = plistText(new Uint8Array(await (await extractZip(plist)).arrayBuffer()), "CFBundleIdentifier"); else if (man) id = readAxml(await (await extractZip(man)).arrayBuffer()).a.package.s || ""; } catch (e) { /* none */ }
   if (onAndroid() && idIn(id, GONE_APPS)) return "app";
   if (plist) no("an iPhone package: campfires opens a game's official Android package");
-  if (slim) { if (id ? !idIn(id, MAKER_APPS) : entries.some((en) => en.name.startsWith("assets/"))) no("a slim copy of a game with no known maker"); return "app"; } // (it has no signature: slim makes none of a refused package)
+  if (slim) { if (id ? !idIn(id, MAKER_APPS) : entries.some((en) => en.name.startsWith("assets/"))) no("a slim copy of a game with no known maker"); return "app"; } // (it has no signature to check)
   if (!(globalThis.crypto && crypto.subtle)) no("whether it is an official copy can't be checked on this page: open campfires at an https address");
   let why; try { why = await signedWrong(blob, entries, end); } catch (e) { if (!(e instanceof BadSignature || /^(TypeError|DataError|InvalidCharacterError)$/.test(e.name))) no("can't tell whether it is an official copy: " + e.message); why = "its signature is damaged"; }
   if (why) no("not an official copy: " + why);

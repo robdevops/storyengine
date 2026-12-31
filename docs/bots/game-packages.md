@@ -11,12 +11,14 @@ For a game whose Android package keeps its story in `assets/`, as
 `StoryData_XX.txt` for each language `XX`, as waypoints files, or as `.nge`
 files in folders of `assets/` ([its format](formats/nge.md)), put the package
 itself in the stories folder: a zip of split APKs, an `.apk`, `.xapk`, `.apks`
-or `.apkm`, or a slim copy of one ([only an official one is
-read](#official-packages)). Its id is made from the app's own package id, so the file's
+or `.apkm`, its iPhone package, an `.ipa` (64-bit: a 32-bit one is refused), or
+a slim copy of one. Its id is made from the app's own package id, so the file's
 name doesn't matter: `org.example.alice.google` is `/story alice_en`, `alice_de`
 ([the rule](#a-package-in-the-stories-folder-itself)); `storyengine check
 stories/game.zip` and the log show it. Of two packages of one app, only the
-first by file name is read: remove the old one when you add a new one.
+first by file name is read: remove the old one when you add a new one. Of a
+game's Android and iPhone packages, the Android one is read, as more of the game
+can be read from it ([iPhone packages](#iphone-packages)).
 
 Or put the package in a folder of its own: the folder's name is then
 its id, `/story mygame_en`. A game's folder holds the game only: story
@@ -116,7 +118,9 @@ A game folder holds the game's Android package: a zip of split APKs (`base.apk`
 and `config.*.apk`), an `.xapk`, `.apks` or `.apkm`, one `.apk`, the unzipped
 `base.apk`, or a [slim copy](slim-packages.md) of any of them. Its story files
 are read from the top of `assets/`: of the zip, else of its `base.apk` or
-`splits/base-master.apk`, else of its only other `.apk` but a config's.
+`splits/base-master.apk`, else of its only other `.apk` but a config's. It can
+hold the game's iPhone package instead, a 64-bit `.ipa`
+([below](#iphone-packages)).
 
 - **Ids, titles and saves:** each language is a story, its id the folder's name,
   `_` and the language its story file's name ends in, as for a folder of Twee
@@ -160,31 +164,7 @@ file is read as far as it can be, and nothing in it is run. The app's package id
 read from `AndroidManifest.xml` only for that attribute, its offsets checked against
 its size. A Unity build is read in memory, a zip's stored files where they are.
 
-## Official packages
-
-Only official packages are read: Android ones signed with the certificate of
-a supported game's maker, and unchanged since. Each APK in a zip is checked.
-storyengine refuses the rest, and `check`, `slim`, `playthrough` and the log at
-a start or a reload name each with the reason:
-
-- `refused: not an official copy: …`: an Android package signed by anyone
-  else, by no one, or changed after it was signed;
-- `refused: an iPhone package …`: an `.ipa`, or a slim copy of one, as
-  nothing in it shows whether it is official;
-- `refused: a slim copy of a game with no known maker`. A slim copy has no
-  signature; `slim` makes one only of an official package, and only its app
-  id is looked at when it is read.
-
-A refused package counts for nothing beside others: an official one of the
-same game in the folder is read. Your own stories, a computer's Unity build and
-files unpacked into a game folder have no signature, and are read as they are.
-
 ## iPhone packages
-
-storyengine refuses iPhone packages ([above](#official-packages)). This is how
-the web player, which opens a few on Android, reads them, and storyengine's
-code too.
-
 
 An `.ipa` is read as the Android package of the same game would be: the files at
 the top of its app's folder, `Payload/NAME.app/`, are taken for those at the top

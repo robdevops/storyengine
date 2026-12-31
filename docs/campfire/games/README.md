@@ -79,7 +79,7 @@ These are refused, with a line that says why:
   whether it is official;
 - any package on a page without `https`, where the browser can't check it.
 
-A few games are no longer sold for Android. On an Android phone or tablet,
+Some games are no longer sold for Android. On an Android phone or tablet,
 in the app or the browser, the player opens any copy of those, for Android
 or iPhone; a 32-bit iPhone app is refused there too.
 
@@ -87,7 +87,7 @@ Stories of your own, `.twee`, `.zip` or a folder, need no signature.
 
 ### iPhone packages
 
-Only those of the [few games above](#official-packages) are opened, on Android. An
+Only those of the [games above that are no longer sold for Android](#official-packages) are opened, on Android. An
 `.ipa` is read as the Android package of the same game: the files of
 its app's folder, `Payload/NAME.app/`, are taken for those in `assets/`,
 `lle.js` for `engine.js`, `_jp` for `_ja`, and a Twee story's

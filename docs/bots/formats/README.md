@@ -16,10 +16,9 @@ and checkpoints work alike.
 
 ## Games
 
-Each is read from the package as it is: an [official
-Android one](../game-packages.md#official-packages) (`.apk`, `.xapk`, `.apks`, `.apkm`,
-or a zip of split APKs). iPhone packages are refused; the last column says whether
-the code reads a 64-bit one (`.ipa`). "In a browser" says whether the web player opens such a game too, with
+Each is read from the package as it is: an Android one (`.apk`, `.xapk`, `.apks`,
+`.apkm`, or a zip of split APKs), or, where the last column says so, a 64-bit iPhone
+one (`.ipa`). "In a browser" says whether the web player opens such a game too, with
 the look of its own app.
 
 | Format | In a browser | iPhone |
@@ -32,7 +31,7 @@ the look of its own app.
 | [Unity chat games of chat node components](unity-chat-nodes.md), made with IL2CPP, a scene an episode, several chats at once, their lines I2 Localization terms: a story in each of the game's languages, interpreted as it plays. Its videos are posted from the package, a `media` folder beside it, or the game's servers, and its voice messages as Ogg Vorbis. Mini-games are skipped | yes | yes |
 | [Compiled ink](compiled-ink.md) chat games, JSON in the package, with XNB pictures and MP3 voice messages, interpreted as they play | those made with MonoGame | no |
 
-- **iPhone packages** are refused. The code reads those of a Unity game in full. The others give less of
+- **iPhone packages** of a Unity game are read in full. The others give less of
   what the app's code tells than an Android one does ([iPhone
   packages](../game-packages.md#iphone-packages)).
 - **Slim:** any of these packages, and a Unity build, zipped, in an Android package or

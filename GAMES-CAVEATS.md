@@ -59,9 +59,8 @@ language is shown on its own, in `check` and `playthrough`.
 
 ### Makers' certificates (`series.go`, `makers`)
 
-storyengine reads only official Android packages of the supported games,
-and tells them by the certificates their makers sign them with. The web
-player has the same certificates, and the starts of the app ids as hashes. The table has, for
+`storyengine check` tells official Android packages of the supported
+games by the certificates their makers sign them with. The table has, for
 each maker, how its apps' package ids start, its games' titles, for an app
 under another id, and the certificates' SHA-256 digests. CLAUDE.md lists
 the same certificates; a test compares the two.

@@ -31,7 +31,7 @@ func webPage(t *testing.T, before, script string, out any) {
 }
 
 // openPlayer is the player b opening packages that no maker signed too, as
-// the tests' are (refuse_init_test.go).
+// the tests' are.
 func openPlayer(t *testing.T, b []byte) []byte {
 	t.Helper()
 	const on = "\nconst OFFICIAL = true;\n"
