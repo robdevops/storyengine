@@ -13,6 +13,7 @@ lists every one. Only this file, `GAMES.md` and `series.go` name games
 
 | Game | Built in, beside its heading and release date |
 |------|-----------------------------------------------|
+| Lifeline | for its App Store copy, the rules its encrypted code holds |
 | Lifeline: Crisis Line | its full title; marks for four pictures |
 | Lifeline: Flatline, Lifeline: Whiteout | their full titles |
 | Lifeline 2: Bloodline | its Signal sticker pack |
@@ -64,6 +65,18 @@ games by the certificates their makers sign them with. The table has, for
 each maker, how its apps' package ids start, its games' titles, for an app
 under another id, and the certificates' SHA-256 digests. CLAUDE.md lists
 the same certificates; a test compares the two.
+
+### Rules of encrypted iPhone apps (`lostrules.go`, `lostRules`)
+
+The code of an iPhone app from the App Store is encrypted, so what
+storyengine reads from other copies' code can't be read there. For
+Lifeline (v2.2) it is built in: that choices are only of links joined by
+`|`, the variable that picks between its two busy lines and its two
+reminders, and its four checkpoints. They are used when no rules can be
+read from the app's code and every name of them is in its story and strings
+files. The names are kept as hashes; the texts come from the package. The
+web player has the same list (`LOST` in `web/player.html`), and a test
+compares the two.
 
 ### Long-wait factor (`internal/inkchat/clock.go`, `longWaitFactor`)
 
@@ -274,6 +287,22 @@ computer.
 | f4fe0a06e5b5 | ko | Lifeline (iPhone), first extra | 1 of 1 | 0 | 0 | 0 |
 | f4fe0a06e5b5 | ru | Lifeline (iPhone) | 3 of 3 | 0 | 0 | 48 |
 | f4fe0a06e5b5 | ru | Lifeline (iPhone), first extra | 1 of 1 | 0 | 0 | 0 |
+| 29e2f23d0c7c | zh | Lifeline (iPhone) | 3 of 3 | 0 | 0 | 48 |
+| 29e2f23d0c7c | zh | Lifeline (iPhone), first extra | 1 of 1 | 0 | 0 | 0 |
+| 29e2f23d0c7c | de | Lifeline (iPhone) | 3 of 3 | 0 | 0 | 48 |
+| 29e2f23d0c7c | de | Lifeline (iPhone), first extra | 1 of 1 | 0 | 0 | 0 |
+| 29e2f23d0c7c | en | Lifeline (iPhone) | 3 of 3 | 0 | 0 | 48 |
+| 29e2f23d0c7c | en | Lifeline (iPhone), first extra | 1 of 1 | 0 | 0 | 0 |
+| 29e2f23d0c7c | es | Lifeline (iPhone) | 3 of 3 | 0 | 0 | 48 |
+| 29e2f23d0c7c | es | Lifeline (iPhone), first extra | 1 of 1 | 0 | 0 | 0 |
+| 29e2f23d0c7c | fr | Lifeline (iPhone) | 3 of 3 | 0 | 0 | 48 |
+| 29e2f23d0c7c | fr | Lifeline (iPhone), first extra | 1 of 1 | 0 | 0 | 0 |
+| 29e2f23d0c7c | ja | Lifeline (iPhone) | 3 of 3 | 0 | 0 | 48 |
+| 29e2f23d0c7c | ja | Lifeline (iPhone), first extra | 1 of 1 | 0 | 0 | 0 |
+| 29e2f23d0c7c | ko | Lifeline (iPhone) | 3 of 3 | 0 | 0 | 48 |
+| 29e2f23d0c7c | ko | Lifeline (iPhone), first extra | 1 of 1 | 0 | 0 | 0 |
+| 29e2f23d0c7c | ru | Lifeline (iPhone) | 3 of 3 | 0 | 0 | 48 |
+| 29e2f23d0c7c | ru | Lifeline (iPhone), first extra | 1 of 1 | 0 | 0 | 0 |
 | 50cd40351cae | en | Lifeline: Beside You in Time (iPhone) | 2 of 2 | 0 | 0 | 216 |
 | fbb8afbbf5cf | zh | Lifeline: Flatline (iPhone) | 2 of 4 | 0 | 0 | 942 |
 | fbb8afbbf5cf | de | Lifeline: Flatline (iPhone) | 2 of 4 | 0 | 0 | 938 |

@@ -103,7 +103,9 @@ such a copy:
 - a game whose story is in files of its own (the tables below) plays from
   those files, without what is read from the code. The largest track plays
   throughout, and in a Twee game whose app makes a choice only of links
-  joined by `|`, other links are offered as choices too;
+  joined by `|`, other links are offered as choices too. For one game
+  these rules, its checkpoints and its busy lines are built in (`LOST` in
+  `web/player.html`);
 - a Unity game doesn't play, as its story can't be read without the code.
 
 A Unity chat game's plays as its Android package does, with the same look

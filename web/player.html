@@ -3543,7 +3543,7 @@ async function loadLangData(lang) {
     };
     let d = await read(of, lang, of, 'en');
     if (T) d = fanTwee(T, d, en ? await read(en, en) : null); // GAMES
-    return { w: appStory(parseTwee(d.text), lang), c: null, s: d.s || {} };
+    return { w: appStory(parseTwee(d.text), lang, d.s || {}), c: null, s: d.s || {} };
   }
 /* [GAMES */
   const read = async (l, ...more) => { const [w, c, s] = await Promise.all([readJson('waypoints_' + l + '.json'), readJson('categories_' + l + '.json'), readJson('strings_' + ([...more, l].find((x) => G.files.has('strings_' + x + '.json')) || l) + '.json')]); return { w, c, s }; };
@@ -4830,8 +4830,8 @@ function newTweeEngine(story, opts) {
   // Special passage ps (StoryBusy, StoryWaiting) rendered with the story's variables, which it can't
   // change, and _speaker, the speaker of the last line before node n; null if empty or malformed.
   const special = (ps, n) => {
-    const b = story.passages.get(ps);
-    if (!b) return null;
+    const b = story.passages.get(ps), l = story.said && story.said[ps]; // (l: one of an app's two lines, chosen by a variable)
+    if (!b) return l ? (tweeTruthy(tweeEval(tweeCond(`$${l.name} is ${l.value}`), { vars: st.vars, seen: st.seen, temp: {}, here: '', rand: Math.random })) ? l.so : l.not) : null;
     try { const r = tweeRender(story, b, { vars: Object.assign({}, st.vars), seen: st.seen, temp: { speaker: (n && n.spk) || '' }, here: '', rand: Math.random }); return r.lines.join('\n') || null; }
     catch (e) { return null; }
   };
@@ -4929,8 +4929,9 @@ function newTweeEngine(story, opts) {
       if (reachedOnly === false) return all;
       const now = Date.now();
       // the app's rewind points: the start, and each one with a line already shown
-      if (story.appCheckpoints) return all.filter((c) => c === story.start || st.seq.some((n) => n.src === c && n.availableTime <= now));
-      return all.filter((c) => st.seq.some((n) => n.type === 'waypoint' && n.processedValue === c));
+      // (a play saved before the point was known has no way back to it)
+      const came = all.filter((c) => st.seq.some((n) => n.type === 'waypoint' && n.processedValue === c));
+      return !story.appCheckpoints ? came : all.filter((c) => c === story.start || came.includes(c) && st.seq.some((n) => n.src === c && n.availableTime <= now));
     },
     chapterLabel(id) {
       const c = story.checkpoints.find((x) => x.target === id);
@@ -7735,8 +7736,9 @@ function readArsc(buf) {
 // What the app's code says about a Twee story, applied to it: the rewind points the app keeps in
 // its code (the list most of whose names are passages), labelled as the app labels them, by their
 // place in that list: the start "dialog_rewind_option_1", the list's first "…_2", and so on.
-function appStory(story, lang) {
+function appStory(story, lang, strs = {}) {
   story.lang = lang === 'default' ? '' : lang;
+  if (G.appId) lostRules(story, strs);
   // the app's rules, where its code has them, over the story's own: its speakers (any tag a passage
   // pairs, coloured as its code says, no name shown) and its choices (only links joined by "|")
   // (only if they fit the story: one of its names is a tag or a <<d>> speaker in it)
@@ -7759,6 +7761,33 @@ function appStory(story, lang) {
     story.appCheckpoints = true;
   }
   return story;
+}
+// The code of an iPhone app from the App Store is encrypted: the rules this player would need of it are kept
+// here, each name by its print (textPrint) alone, and matched with the names the story and its strings file
+// use. The same list as storyengine's (lostrules.go, which says what each is).
+const LOST = [
+  { "app": "cf62aa4c4783956f", "name": "210741c1f91cadf4", "value": "b5bea41b6c623f7c", "busy": ["95b8cd6ff090526b", "4f5db6245819c325"], "waiting": ["b2f3ca04e1f02098", "ec02a52a72db518f"],
+    "checkpoints": [["d51b14bf2b306c59", ""], ["63f8c197ac3ceb59", "d443849c2eae5811"], ["f773c687c735b8a3", "3f07717a8cb7effe"], ["b7067b07bf8d4125", "17223c3366de3cf8"]] },
+];
+// The rules of LOST for the app this story is from, if it has them all: its choices, checkpoints, busy line and reminder.
+function lostRules(story, strs) {
+  const id = textPrint(G.appId.toLowerCase()), r = LOST.find((x) => x.app === id);
+  if (!r) return;
+  const names = new Map();
+  for (const n of story.passages.keys()) names.set(textPrint(n), n);
+  for (const n of Object.keys(strs)) if (strs[n]) names.set(textPrint(n), n);
+  const looked = new Map(), print = (t) => { if (!looked.has(t)) looked.set(t, textPrint(t)); return looked.get(t); };
+  for (const p of story.passages.values()) {
+    for (const m of p.body.matchAll(/<<\s*set\s+(\$[A-Za-z_]\w*)\s*(?:=|to\s)\s*["']?(\w+)["']?\s*>>/g)) {
+      if (print(m[1]) === r.name && print(m[2]) === r.value) names.set(r.name, m[1].slice(1)).set(r.value, m[2]);
+    }
+  }
+  if (![r.name, r.value, ...r.busy, ...r.waiting, ...r.checkpoints.flat()].every((x) => !x || names.has(x))) return;
+  const text = (x) => strs[names.get(x)], line = (two) => ({ name: names.get(r.name), value: names.get(r.value), so: text(two[0]), not: text(two[1]) });
+  story.joined = true;
+  story.said = { StoryBusy: line(r.busy), StoryWaiting: line(r.waiting) };
+  story.checkpoints = r.checkpoints.map(([label, to], i) => ({ text: text(label), target: to ? names.get(to) : story.start, no: i + 1 }));
+  story.appCheckpoints = true;
 }
 // Runs a method of the app's code (dvmRun) on the story's variables vars, its arguments args after the object
 // it belongs to (unless it is static); what it writes is put back in vars, read as the story reads a value.
@@ -15244,6 +15273,8 @@ async function startGame(files, stored) {
   G.title = null;
   G.app = null;
 /* [GAMES */
+  G.appId = "";
+  if (G.twee && files.has(PACK)) { try { const p = JSON.parse(await files.get(PACK).blob.text()); if (p.platform === "ios") G.appId = String(p.id || ""); } catch (e) { /* none */ } }
   if (files.has(APPCODE)) { try { G.app = JSON.parse(await files.get(APPCODE).blob.text()); } catch (e) { G.app = null; } }
   G.joined = !!(G.app && G.app.only && G.app.joined);
   if (G.app && G.app.only) G.app = G.app.skin || (G.app.music || []).length ? { skin: G.app.skin, music: G.app.music || [], phone: true } : null; // (an iPhone app: its choices' rule, its music table and its look only)

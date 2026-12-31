@@ -213,8 +213,9 @@ is read. A refused package counts for nothing beside others: a 64-bit
 or Android package of the same game in the folder is read.
 
 The executable of an app from the App Store is encrypted; its story files are
-not. From the code of an encrypted one nothing is found. If you have a game's
-Android package too, use that one.
+not. From the code of an encrypted one nothing is found. For one game its
+rules are built in ([GAMES-CAVEATS.md](../../GAMES-CAVEATS.md)); for another,
+if you have its Android package too, use that one.
 
 **A Unity game's** data folder is `Payload/NAME.app/Data`, and its code
 `Frameworks/UnityFramework.framework/UnityFramework`, where Unity

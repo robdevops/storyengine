@@ -44,6 +44,10 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 	if app == nil {
 		app = &appCode{}
 	}
+	iphone := v.app != nil && v.app.iphone
+	if iphone {
+		app = withLost(app, v.app.id, st, strs)
+	}
 	if p := st.Passages["StoryTitle"]; p != nil {
 		if raw, _, _ := strings.Cut(strings.TrimSpace(p.Body), "\n"); story.TitleCase(st.Title) != strings.TrimSpace(raw) {
 			d.Title = story.TitleCase(st.Title)
@@ -55,7 +59,6 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 		add("choices", true, "the code's regular expression of links joined by |")
 	}
 	ids := st.SpeakerIDs()
-	iphone := v.app != nil && v.app.iphone
 	names := speakers(app, strs, ids, &d, add)
 	if !slices.ContainsFunc(items, func(it item) bool { return it.name == "StorySpeakers" }) { // the code names none
 		// The story in another language, whose speakers' names st's

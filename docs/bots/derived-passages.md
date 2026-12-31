@@ -62,8 +62,9 @@ makes nothing:
   names before that call, in order: `Start` for none first. Nothing in
   the code ties the two methods but this order.
 - **In an iPhone package**, 64-bit code that isn't encrypted is read for
-  these. An app written in Swift numbers its strings file's ids, and its
-  code is followed from the number to the id. `StorySpeakers` are the
+  these; the rules of one app are built in for its encrypted copy
+  (`lostrules.go`). An app written in Swift numbers its strings file's
+  ids, and its code is followed from the number to the id. `StorySpeakers` are the
   one table of the code from tags to names' ids; else
   the tags the story itself has, but those that only style text, each
   named by the text as above, if that names two or more differently;
