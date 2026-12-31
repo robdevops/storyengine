@@ -224,8 +224,8 @@ dark mine: 8d4a7e
 ```
 
 `mode: dark` deja la historia siempre oscura y `mode: light`, siempre clara. Con
-`lock skin: on`, el lector no puede cambiar el tema, y una app hecha con la historia no
-incluye ningún otro.
+`lock skin: off`, el lector puede elegir otro tema, y una app hecha con la historia los
+incluye todos.
 
 Para una historia que no debe parecerse en nada a una app de mensajería, están `layout: log`
 y una hoja de estilos propia: llámala `skin.css`, ponla en `media` o junto a la historia, y

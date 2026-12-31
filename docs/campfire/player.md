@@ -62,10 +62,11 @@ It also opens [some commercial chat games](games/README.md), from your own copy.
   first tap on the page.
 - **Settings** open with the gear over the list of chats: *Sound*,
   *Music* (only in a story that has some), *Notifications*, *Message
-  sounds*, *Delays*, *Night mode* and *Theme*.
+  sounds*, *Delays*, *Night mode* and *Theme* (only in a story that lets
+  readers choose it).
 - **Night mode** is *Auto* at first: dark or light as the story's own `mode`
   has it, or else as the device has it. *On* and *Off* keep every story dark or
-  light. A story that locks its skin and sets a `mode` doesn't offer it.
+  light. A story that sets a `mode` and doesn't let readers choose the skin doesn't offer it.
 - **A message makes no sound** when it comes, nor does its notification,
   until the reader turns *Message sounds* on. A story with a `message
   sound` of its own starts with it on; without one, it is a short chime.
@@ -77,8 +78,8 @@ It also opens [some commercial chat games](games/README.md), from your own copy.
   of its own, and the story's own, if its
   settings or a `skin.css` in its folder or `media` make one
   ([A skin](looks.md#a-skin)); a story starts
-  with its own. What the reader picks is kept. A story
-  can [lock its skin](looks.md#lock-the-skin): *Theme* isn't in the settings then. The
+  with its own. A story can let the reader [choose
+  another](looks.md#lock-the-skin): *Theme* is in the settings then, and what they pick is kept. The
   [style sheet](looks.md#a-style-sheet) reaches the chats
   only and loads nothing from elsewhere; with one, the gear is then outside them, at
   the top right.

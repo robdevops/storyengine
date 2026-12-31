@@ -230,8 +230,8 @@ dark mine: 8d4a7e
 ```
 
 Mit `mode: dark` bleibt die Geschichte dunkel, mit `mode: light` hell. Mit
-`lock skin: on` lässt sich das Design beim Lesen nicht wechseln, und eine App aus der
-Geschichte enthält kein anderes.
+`lock skin: off` lässt sich das Design beim Lesen wechseln, und eine App aus der
+Geschichte enthält alle.
 
 Soll eine Geschichte gar nicht wie ein Messenger aussehen, gibt es `layout: log` und ein
 eigenes Stylesheet: Nenn es `skin.css` und leg es in `media` oder neben die Geschichte,

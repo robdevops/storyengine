@@ -28,7 +28,7 @@ message sound: tap.mp3
 | Ajuste | Qué es |
 |---|---|
 | `skin` | El tema con el que empieza la historia: `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim` o `xitter`. Cualquier otro nombre es el predeterminado |
-| `lock skin` | `on`: el lector no puede elegir otro tema, y una app o página hecha con la historia no incluye los demás ([Bloquear el tema](#lock-the-skin)) |
+| `lock skin` | `off`: el lector puede elegir otro tema, y una app o página hecha con la historia los incluye todos; sin esto, el tema es siempre el de la historia ([Bloquear el tema](#lock-the-skin)) |
 | `mode` | Cómo se ve la historia mientras el *Modo noche* del lector está en *automático*, como al principio. `light` o `dark`: siempre clara u oscura. Sin este ajuste, sigue al dispositivo del lector |
 | `skin name` | Lo convierte en el tema propio de la historia, que aparece con este nombre en la lista de temas. Los ajustes de abajo también lo hacen, con el título de la historia si falta este nombre. Es el `skin` con esos cambios |
 | `light NOMBRE`, `dark NOMBRE` | Uno de los colores de abajo, para el modo claro u oscuro: `rgb` o `rrggbb`, sin `#`, que empieza una etiqueta en ink |
@@ -44,8 +44,8 @@ atención), `active` (enlaces, quién está en línea), `wait` y `wait text` (la
 espera).
 
 Las fuentes y los sonidos solo se leen de `media`. Un ajuste que no se puede leer se omite,
-con una nota al abrir la historia, y `storyengine check` lo avisa. El lector puede elegir
-otro tema en cualquier momento, y lo conserva, a menos que la historia bloquee el suyo. Las
+con una nota al abrir la historia, y `storyengine check` lo avisa. El lector ve la
+historia con este tema, a menos que ella le deje [elegir otro](#lock-the-skin). Las
 fotos de las personas están en las [líneas `[profile
 …]`](chat-format.md#messages-and-bracket-lines).
 
@@ -53,25 +53,29 @@ fotos de las personas están en las [líneas `[profile
 
 ## Bloquear el tema
 
-`lock skin: on` mantiene la historia en el tema con el que empieza: los ajustes del
-reproductor no tienen entonces *Tema*, y no se usa uno que el lector haya elegido antes.
-También bloquea los colores propios de la historia y `skin.css`, porque van encima de
-`skin`, y el `mode`, si lo hay: los ajustes tampoco tienen entonces *Modo noche*.
+Una historia mantiene el tema con el que empieza: los ajustes del reproductor no tienen
+*Tema*, y no se usa uno que el lector haya elegido antes. Lo mismo vale para los colores
+propios de la historia y `skin.css`, porque van encima de `skin`, y para el `mode`, si lo
+hay: los ajustes tampoco tienen entonces *Modo noche*. `lock skin: off` deja elegir al
+lector. En el editor es *Los lectores pueden elegir el tema*, en *Tema*.
 
 ```
 skin: neon
-lock skin: on
-mode: dark
+lock skin: off
 ```
 
-Una app de Android de esa historia, hecha en el sitio o con
+Un enlace que termina en `?look=neon` abre igualmente una historia en la web con ese
+tema; `lock skin: on` también lo impide.
+
+Una app de Android de una historia, hecha en el sitio o con
 [`mobile/build.sh`](../../../mobile/README.md), una página web exportada desde el editor
 y una página hecha con
-`node scripts/storyonly.js web/player.html CARPETA_DE_LA_HISTORIA` no contienen entonces
-ningún otro tema, lo que reduce la página del reproductor en cerca de una cuarta parte.
-Si hay varios idiomas, cada archivo debe bloquear el mismo tema. Una página publicada
-con Twine y una de la biblioteca de historias conservan todos los temas, pero solo
-muestran el bloqueado.
+`node scripts/storyonly.js web/player.html CARPETA_DE_LA_HISTORIA` contienen solo el tema
+de la historia, lo que reduce la página del reproductor en cerca de una cuarta parte; con
+`lock skin: off`, los contienen todos. Si hay varios idiomas, cada archivo debe tener el
+mismo `skin`; si no, se quedan todos. Una página publicada con Twine y una de la
+biblioteca de historias conservan siempre todos los temas, pero solo muestran el de la
+historia.
 
 <a id="a-style-sheet"></a>
 

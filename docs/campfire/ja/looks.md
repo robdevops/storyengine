@@ -25,7 +25,7 @@ message sound: tap.mp3
 | 設定 | 内容 |
 |---|---|
 | `skin` | 物語が始まるときのスキン：`default`、`bubblegum`、`paper`、`wildflower`、`nightgarden`、`neon`、`terminal`、`riot`、`brick`、`orbit`、`walnut`、`umessage`、`whazzup`、`bookface`、`instasham`、`wegossip`、`crapchat`、`telegrim`、`xitter`。ほかの名前ならデフォルトになる |
-| `lock skin` | `on`にすると、読者はほかのスキンを選べず、物語から作ったアプリやページにもほかのスキンが入らない（[スキンを固定する](#lock-the-skin)） |
+| `lock skin` | `off`にすると、読者がほかのスキンを選べ、物語から作ったアプリやページにもすべてのスキンが入る。書かなければ、どちらもない（[スキンを固定する](#lock-the-skin)） |
 | `mode` | 読者の「ナイトモード」が「自動」（最初の設定）のときの見た目。`light`か`dark`なら常にそのまま。この設定がなければ、読者の端末に合わせる |
 | `skin name` | 物語専用のスキンとして、この名前で一覧に載せる。この下の設定があるときも専用のスキンになり、名前がなければ物語のタイトルが使われる。中身は`skin`に変更を加えたもの |
 | `light 名前`、`dark 名前` | 明るいときと暗いときの、下の色のどれか。`rgb`か`rrggbb`で書く。inkではタグの始まりになるので、`#`は付けない |
@@ -36,21 +36,22 @@ message sound: tap.mp3
 
 色の名前：`background`（背景）、`panel`（パネル）、`text`（文字）、`muted`（小さい文字）、`line`（線）、`button`（ボタン）、`bubble`と`bubble text`（相手のメッセージ）、`mine`と`mine text`（読者のメッセージ）、`accent`と`accent text`（ボタンと目印）、`active`（リンク、オンラインの人）、`wait`と`wait text`（待ち時間のカード）。
 
-フォントと音は`media`からだけ読み込みます。使えない設定は無視され、物語を開くと注意書きが出ます。`storyengine check`でもわかります。スキンが固定されていない限り、読者はいつでも別のスキンを選べ、選んだものが残ります。登場人物の画像は[`[profile …]`の行](chat-format.md#messages-and-bracket-lines)で決めます。
+フォントと音は`media`からだけ読み込みます。使えない設定は無視され、物語を開くと注意書きが出ます。`storyengine check`でもわかります。読者にはこのスキンで表示されます。[別のスキンを選べるように](#lock-the-skin)することもできます。登場人物の画像は[`[profile …]`の行](chat-format.md#messages-and-bracket-lines)で決めます。
 
 <a id="lock-the-skin"></a>
 
 ## スキンを固定する
 
-`lock skin: on`にすると、物語は最初のスキンのままになります。プレーヤーの設定から「テーマ」がなくなり、読者が前に選んだスキンも使われません。`skin`の上に重なる物語の色と`skin.css`も固定されます。`mode`があればそれも固定され、「ナイトモード」も設定からなくなります。
+物語は最初のスキンのままで表示されます。プレーヤーの設定に「テーマ」はなく、読者が前に選んだスキンも使われません。`skin`の上に重なる物語の色と`skin.css`も同じです。`mode`があればそれも固定され、「ナイトモード」も設定に出ません。`lock skin: off`にすると、読者がスキンを選べます。エディターでは「テーマ」の「読者がテーマを選べる」です。
 
 ```
 skin: neon
-lock skin: on
-mode: dark
+lock skin: off
 ```
 
-その物語から作ったAndroidアプリ（サイトでも[`mobile/build.sh`](../../../mobile/README.md)でも）、エディターから書き出したウェブページ、`node scripts/storyonly.js web/player.html STORY_FOLDER`で作ったページには、ほかのスキンが入りません。プレーヤーのページは約4分の1小さくなります。複数の言語があるときは、どのファイルでも同じスキンを固定してください。Twineで出力したページと物語ライブラリのページには、すべてのスキンが入りますが、表示されるのは固定したものだけです。
+`?look=neon`で終わるリンクからは、ウェブ上の物語をそのスキンで開けます。`lock skin: on`にすると、それもできなくなります。
+
+物語から作ったAndroidアプリ（サイトでも[`mobile/build.sh`](../../../mobile/README.md)でも）、エディターから書き出したウェブページ、`node scripts/storyonly.js web/player.html STORY_FOLDER`で作ったページには、その物語のスキンだけが入ります。プレーヤーのページは約4分の1小さくなります。`lock skin: off`なら、すべてのスキンが入ります。複数の言語があるときは、どのファイルも同じ`skin`にしてください。違うと、すべてのスキンが入ります。Twineで出力したページと物語ライブラリのページには、いつもすべてのスキンが入りますが、表示されるのは物語のスキンだけです。
 
 <a id="a-style-sheet"></a>
 

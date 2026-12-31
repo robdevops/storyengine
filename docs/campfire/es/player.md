@@ -61,10 +61,10 @@ copia.
   del primer toque en la página.
 - **Los ajustes** se abren con el engranaje sobre la lista de chats: *Sonido*, *Música*
   (solo en una historia que la tenga), *Notificaciones*, *Sonidos de mensajes*, *Esperas*,
-  *Modo noche* y *Tema*.
+  *Modo noche* y *Tema* (solo en una historia que deje elegirlo).
 - **Modo noche** empieza en *automático*: oscuro o claro según el `mode` de la historia
   o, si no, según el dispositivo. *activado* y *desactivado* mantienen todas las historias
-  oscuras o claras. Una historia que bloquea su tema y define un `mode` no lo ofrece.
+  oscuras o claras. Una historia que define un `mode` y no deja elegir el tema no lo ofrece.
 - **Un mensaje no suena** cuando llega, y su notificación tampoco, hasta que el lector
   activa *Sonidos de mensajes*. Una historia con su propio `message sound` empieza con el
   ajuste activado; sin él, el sonido es un timbre corto.
@@ -73,9 +73,9 @@ copia.
   en apps de chat conocidas (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
   *Crapchat*, *Telegrim* y *Xitter*), cada uno con su propio diseño y su propio dibujo de
   fondo, y el de la historia, si lo crean sus ajustes o un `skin.css` en su carpeta o en
-  `media` ([Un tema](looks.md#a-skin)); una historia empieza con el suyo. Lo que elige el
-  lector se conserva. Una historia puede [bloquear su tema](looks.md#lock-the-skin):
-  entonces *Tema* no está en los ajustes. La [hoja de estilos](looks.md#a-style-sheet) solo
+  `media` ([Un tema](looks.md#a-skin)); una historia empieza con el suyo. Una historia
+  puede [dejar elegir otro](looks.md#lock-the-skin): entonces *Tema* está en los ajustes, y
+  lo que elige el lector se conserva. La [hoja de estilos](looks.md#a-style-sheet) solo
   afecta a los chats y no carga nada de otro sitio; si hay una, el engranaje queda fuera de
   ellos, arriba a la derecha.
 - **Si el archivo de la historia cambia** durante la lectura, esta sigue desde el último

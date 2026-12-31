@@ -668,7 +668,7 @@ const go = async (box, log, picks) => {
   await until(() => picks().length === 2); const next = see(); picks()[0].click(); await until(() => /Done/.test(log.textContent)); await sleep(9000);
   out.push([was[0] > 80, String(empty) === String(was), still && String(later) === String(was), next[0] < was[0], box.style.minHeight === ""]);
 };
-await story(gate("[chat Alice]\n", "Alice: ").replace("[[delay 70s|Later]]", "[wait 70s]\n[[Later]]").replace("Done.\n", "Done.\n[ending Shut]\n")); CHATLOOK.go("Alice");
+await story(gate("[chat Alice]\n", "Alice: ").replace("[[delay 70s|Later]]", "[wait 70s]\n[[Later]]").replace("Done.\n", "Done.\n[ending Shut]\n") + "\n:: StorySettings\nlock skin: off\n"); CHATLOOK.go("Alice");
 await go($("#csTray"), $("#csLog"), () => $("#csTray").querySelectorAll("[data-pick]"));
 const logos = document.querySelectorAll("#cs .kdoo").length; CSM.settings(); [...document.querySelectorAll("#panel button")].find((b) => b.textContent.trim().startsWith("Theme")).click();
 out.push([logos === 0, document.querySelectorAll("#panel .kdoo").length > 9]); PANEL.close(); chatStop();

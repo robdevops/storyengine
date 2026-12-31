@@ -1,8 +1,9 @@
-/* Leaves one skin in the player: the one a story locks ("lock skin: on" in docs/campfire/looks.md), for a page or an app that
+/* Leaves one skin in the player: the one a story keeps to (unless "lock skin: off", docs/campfire/looks.md), for a page or an app that
    holds only that story. Used by the app builder (site/app.html), by the editor for a web
    page of a story (site/write.js, oneLook) and by scripts/storyonly.js.
 
-     oneSkin(page, "neon")   the page without the other skins' rules, colours, doodles and fonts
+     oneSkin(page, "neon")   the page without the other skins' rules, colours, doodles and fonts,
+                             and, where it has the phone of web/phone.html, their phones
 
    It fails when a part isn't where it was, or the page has no such skin. */
 "use strict";
@@ -21,6 +22,10 @@ function oneSkin(page, id) {
   doodles[1] = doodles[1].split("\n").filter((l) => mine(/^ *(\w+):/.exec(l)[1])).join("\n");
   page = doodles.join("");
 
+  if (page.includes("/* PHONE-BEGIN */")) { // (its "plain" one is no skin, and stays)
+    const phone = cutAt(page, "/* PHONE-BEGIN */", "/* PHONE-END */"); phone[1] = rules(phone[1]);
+    phone[2] = phone[2].replace(/<template id="ph-(\w+)"[^]*?<\/template>\n?/g, (was, n) => (mine(n) || !all.has(n) ? was : "")); page = phone.join("");
+  }
   const css = cutAt(page, "/* CS-BEGIN */", "/* CS-END */");
   css[1] = rules(css[1]);
   page = css.join("");
@@ -65,7 +70,7 @@ function oneSkin(page, id) {
       const left = names.filter((n) => mine(n) || !all.has(n)); if (!left.length) gone = true;
       return left.length === 1 ? "." + left[0] : ":is(" + left.map((n) => "." + n).join(",") + ")";
     });
-    for (const [, n] of s.matchAll(/#cs\.(\w+)/g)) if (all.has(n) && !mine(n)) gone = true;
+    for (const [, n] of s.matchAll(/#(?:cs|ph)\.(\w+)/g)) if (all.has(n) && !mine(n)) gone = true;
     return gone ? "" : s;
   }
 }

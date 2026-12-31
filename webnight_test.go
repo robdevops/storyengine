@@ -8,7 +8,7 @@ import (
 
 // TestWebNightMode checks the reader's night mode: as the story or the device
 // has it until it is picked, then over both, and kept for the next story; and
-// that a story which locks its skin and its mode doesn't offer it.
+// that a story which keeps to its skin and sets a mode doesn't offer it.
 func TestWebNightMode(t *testing.T) {
 	const play = `
 const open = async () => { await handleInput([{ file: new File([STORY], "gate.twee"), path: "gate.twee" }]); if (!CS.on) throw new Error($("#startMsg").textContent); };
@@ -28,7 +28,7 @@ PANEL.close(); await sleep(50); await open(); await sleep(100); out.push(look())
 		return got
 	}
 	// (the browser's device is a light one)
-	start := map[string]string{"skin: riot": "light", "mode: dark": "dark", "mode: light": "light"}
+	start := map[string]string{"skin: riot": "light", "lock skin: off\nmode: dark": "dark", "lock skin: off\nmode: light": "light"}
 	for set, first := range start {
 		t.Run(set, func(t *testing.T) {
 			t.Parallel()
@@ -55,10 +55,10 @@ PANEL.close(); await sleep(50); await open(); await sleep(100); out.push(look())
 		})
 	}
 	t.Run("locked", func(t *testing.T) {
-		if got := run("lock skin: on\nmode: dark"); len(got) != 2 || got[1] != "none" {
+		if got := run("mode: dark"); len(got) != 2 || got[1] != "none" {
 			t.Errorf("offered with the mode locked: %v", got)
 		}
-		if got := run("lock skin: on"); len(got) != 9 {
+		if got := run("skin: neon"); len(got) != 9 {
 			t.Errorf("not offered with only the skin locked: %v", got)
 		}
 	})

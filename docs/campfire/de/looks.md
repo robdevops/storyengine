@@ -28,7 +28,7 @@ message sound: tap.mp3
 | Einstellung | Was sie ist |
 |---|---|
 | `skin` | Das Design, mit dem die Geschichte beginnt: `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim` oder `xitter`. Bei jedem anderen Namen ist es das Standard-Design |
-| `lock skin` | `on`: Beim Lesen lässt sich kein anderes Design wählen, und eine App oder Seite aus der Geschichte lässt die anderen weg ([Das Design sperren](#lock-the-skin)) |
+| `lock skin` | `off`: Beim Lesen lässt sich ein anderes Design wählen, und eine App oder Seite aus der Geschichte enthält alle; sonst beides nicht ([Das Design sperren](#lock-the-skin)) |
 | `mode` | Wie die Geschichte aussieht, solange *Nachtmodus* im Player auf *automatisch* steht, wie am Anfang. `light` oder `dark`: immer so. Ohne diese Einstellung richtet sie sich nach dem Gerät |
 | `skin name` | Macht es zum eigenen Design der Geschichte, das unter diesem Namen neben den anderen steht. Die Einstellungen darunter tun das auch, ohne einen solchen Namen unter dem Titel der Geschichte. Es ist `skin` mit deinen Änderungen |
 | `light NAME`, `dark NAME` | Eine der Farben unten, für hell oder dunkel: `rgb` oder `rrggbb`, ohne `#`, das in ink ein Tag beginnt |
@@ -45,32 +45,37 @@ online ist), `wait` und `wait text` (die Karte beim Warten).
 
 Schriften und Töne werden nur aus `media` gelesen. Eine Einstellung, die nicht geht, wird
 weggelassen, mit einem Hinweis beim Öffnen der Geschichte, und `storyengine check` sagt es
-auch. Beim Lesen lässt sich jederzeit ein anderes Design wählen, und es bleibt gewählt,
-außer die Geschichte sperrt ihr eigenes. Bilder von Figuren stehen in
+auch. Beim Lesen gilt dieses Design, außer die Geschichte lässt [ein anderes
+wählen](#lock-the-skin). Bilder von Figuren stehen in
 [Zeilen mit `[profile …]`](chat-format.md#messages-and-bracket-lines).
 
 <a id="lock-the-skin"></a>
 
 ## Das Design sperren
 
-Mit `lock skin: on` behält die Geschichte das Design, mit dem sie beginnt: In den
-Einstellungen des Players fehlt dann *Design*, und ein vorher gewähltes gilt nicht. Gesperrt
-sind auch die eigenen Farben der Geschichte und `skin.css`, denn sie liegen über `skin`,
-und der `mode`, falls es einen gibt: Dann fehlt in den Einstellungen auch *Nachtmodus*.
+Eine Geschichte behält das Design, mit dem sie beginnt: In den Einstellungen des Players
+fehlt *Design*, und ein vorher gewähltes gilt nicht. Das betrifft auch die eigenen Farben
+der Geschichte und `skin.css`, denn sie liegen über `skin`, und den `mode`, falls es einen
+gibt: Dann fehlt in den Einstellungen auch *Nachtmodus*. Mit `lock skin: off` lässt sich
+das Design beim Lesen wählen. Im Editor ist das *Design lässt sich beim Lesen wechseln*
+unter *Design*.
 
 ```
 skin: neon
-lock skin: on
-mode: dark
+lock skin: off
 ```
 
-Eine Android-App dieser Geschichte, auf der Website oder mit
+Ein Link, der auf `?look=neon` endet, öffnet eine Geschichte im Web trotzdem in
+diesem Design; `lock skin: on` verhindert auch das.
+
+Eine Android-App einer Geschichte, auf der Website oder mit
 [`mobile/build.sh`](../../../mobile/README.md) erstellt, eine aus dem Editor exportierte
 Webseite und eine Seite, erstellt mit
-`node scripts/storyonly.js web/player.html STORY_FOLDER`, enthalten dann kein anderes
-Design. Das macht die Seite des Players etwa ein Viertel kleiner. Bei mehreren Sprachen
-muss jede Datei dasselbe Design sperren. Eine Seite, die Twine veröffentlicht, und eine
-in der Bibliothek enthalten alle Designs, zeigen aber nur das gesperrte.
+`node scripts/storyonly.js web/player.html STORY_FOLDER`, enthalten nur das Design der
+Geschichte. Das macht die Seite des Players etwa ein Viertel kleiner. Mit
+`lock skin: off` enthalten sie alle Designs. Bei mehreren Sprachen muss jede Datei
+dasselbe `skin` haben, sonst bleiben alle drin. Eine Seite, die Twine veröffentlicht, und
+eine in der Bibliothek enthalten immer alle Designs, zeigen aber nur das der Geschichte.
 
 <a id="a-style-sheet"></a>
 

@@ -651,7 +651,7 @@ func TestWebChatSkin(t *testing.T) {
 	var got []struct {
 		ID    string
 		Own   json.RawMessage
-		Lock  bool
+		Lock  string
 		Mode  string
 		Notes []string
 	}
@@ -673,13 +673,13 @@ console.log(JSON.stringify(out));`, &got, twee("skin: WhazzUp"), twee("skin: cha
 		notes   int
 		told    string // the lock and the mode
 	}
-	for i, w := range []want{{"whazzup", "null", 0, "false"},
-		{"default", `{"name":"The gate","light":{"mineText":"#a1b2c3"},"dark":{},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2, "false"},
-		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"message":"tap.mp3"},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2, "false"},
-		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"choice":"tap.mp3"},"bubbles":"","pictures":"","sheet":"skin.css","layout":"log"}`, 0, "false"},
-		{"default", "null", 1, "false"},
-		{"default", `{"name":"Dusk","light":{},"dark":{"bubbleText":"#abc"},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 0, "false"}, {"telegrim", "", 0, "false"},
-		{"neon", "null", 0, "true dark"}, {"default", "", 0, "true"}, {"default", "null", 2, "false"}} {
+	for i, w := range []want{{"whazzup", "null", 0, "yes"},
+		{"default", `{"name":"The gate","light":{"mineText":"#a1b2c3"},"dark":{},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2, "yes"},
+		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"message":"tap.mp3"},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2, "yes"},
+		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"choice":"tap.mp3"},"bubbles":"","pictures":"","sheet":"skin.css","layout":"log"}`, 0, "yes"},
+		{"default", "null", 1, "yes"},
+		{"default", `{"name":"Dusk","light":{},"dark":{"bubbleText":"#abc"},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 0, "yes"}, {"telegrim", "", 0, "yes"},
+		{"neon", "null", 0, "on dark"}, {"default", "", 0, "on"}, {"default", "null", 2, "yes"}} {
 		if g := got[i]; g.ID != w.id || w.own != "" && string(g.Own) != w.own || len(g.Notes) != w.notes || w.told != strings.TrimSpace(fmt.Sprint(g.Lock, " ", g.Mode)) {
 			t.Errorf("%d: %s %s %v %q %q", i, g.ID, g.Own, g.Lock, g.Mode, g.Notes)
 		}

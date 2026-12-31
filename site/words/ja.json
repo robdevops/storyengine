@@ -641,7 +641,7 @@
  "Always day": "常に昼",
  "Always night": "常に夜",
  "As the reader has it": "読者の設定に合わせる",
- "Readers can't change the theme": "読者にテーマを変えさせない",
+ "Readers can choose the theme": "読者がテーマを選べる",
  "Advanced: CSS": "詳細：CSS",
  "Export theme …": "テーマを書き出す…",
  "Import theme …": "テーマを読み込む…",

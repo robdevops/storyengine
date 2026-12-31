@@ -6,7 +6,7 @@
      node scripts/storyonly.js web/player.html [STORY_FOLDER] > index.html
 
    The comments and the indentation are taken out too (scripts/strip.js).
-   With the folder of a story that locks its skin, the page has no other skin.
+   With the folder of a story, the page has no skin but its own, unless it says "lock skin: off".
 
    The marks in the page, each on a line of its own, but for the last:
      [GAMES ... GAMES]            in a comment each: what is between them is cut
@@ -69,7 +69,7 @@ function missing(page, gone) {
   return out;
 }
 
-// The skin that the stories in a folder lock, as the page itself reads them, "" if they don't all lock the same one.
+// The skin that the stories in a folder keep to, as the page itself reads them, "" if they don't all lock the same one.
 function lockedIn(page, dir) {
   const fs = require("fs"), path = require("path");
   const files = fs.readdirSync(dir, { recursive: true }).filter((n) => /\.(?:twee|json)$/i.test(n)).sort().map((n) => ({ name: path.basename(n), text: fs.readFileSync(path.join(dir, n), "utf8") }));

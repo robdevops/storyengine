@@ -515,9 +515,10 @@ func TestWriteHops(t *testing.T) {
 	}
 }
 
-// TestLockedPageExport exports a story that locks its skin: the page holds no
-// other skin and only the fonts it uses, with their licence, and plays. The
-// same story without the lock keeps them all.
+// TestLockedPageExport exports a story that keeps to its skin, as every one does
+// unless it says otherwise: the page holds no other skin and only the fonts it
+// uses, with their licence, and plays. One whose readers can choose, by the
+// switch under the theme, keeps them all.
 func TestLockedPageExport(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no Node")
@@ -529,10 +530,10 @@ func TestLockedPageExport(t *testing.T) {
 	script := `
   const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 20)); } };
   await until(() => run.at); let file = null; window.showSaveFilePicker = undefined; URL.createObjectURL = (f) => { file = f; return "#"; }; const got = [], pages = [];
-  for (const set of ["skin: paper\nlock skin: on", "skin: paper", "lock skin: on"]) {
-    await bring(new File([` + strconv.Quote(skinStory("SET")) + `.replace("SET", set)], "gate_en.twee")); file = null; exportPage(); await until(() => file); const text = await file.text(), z = new DOMParser().parseFromString(text, "text/html").getElementById("packed");
+  for (const set of ["skin: paper", "skin: paper\nlock skin: off", "bubbles: soft"]) {
+    await bring(new File([` + strconv.Quote(skinStory("SET")) + `.replace("SET", set.split("\nlock")[0])], "gate_en.twee")); await themePanel(); const sw = $("tLock"); if (sw.checked || !$("tName").closest("label").nextElementSibling.contains(sw)) got.push("the switch"); if (set.includes("lock")) sw.click(); if (setting("lock skin") !== (sw.checked ? "off" : "") || sw.checked !== set.includes("lock")) got.push("the setting"); file = null; exportPage(); await until(() => file); const text = await file.text(), z = new DOMParser().parseFromString(text, "text/html").getElementById("packed");
     const s = await new Response(new Blob([Uint8Array.from(atob(z.textContent), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text(), of = (a) => { const at = s.indexOf(a); return s.slice(at, s.indexOf("\n};", at)); };
-    got.push([(of("\nconst LOOKS = {").match(/\n *\w+: \{ name/g) || []).length, (of("\nconst CHAT_FONTS = {").match(/Chat\w+(?=: \[)/g) || []).join(), s.includes("SIL OPEN FONT LICENSE"), new TextEncoder().encode(s.slice(0, s.indexOf("\n<body>\n") + 8)).length === +z.dataset.top].join(" ")); pages.push(text);
+    got.push([(of("\nconst LOOKS = {").match(/\n *\w+: \{ name/g) || []).length, (of("\nconst CHAT_FONTS = {").match(/Chat\w+(?=: \[)/g) || []).join(), s.includes("SIL OPEN FONT LICENSE"), (s.match(/<template id="ph-/g) || []).length, new Set(s.match(/#ph\.\w+(?= \{)/g)).size, new TextEncoder().encode(s.slice(0, s.indexOf("\n<body>\n") + 8)).length === +z.dataset.top].join(" ")); pages.push(text);
   }
   return { got, page: pages[0], sizes: pages.map((p) => p.length) };
 `
@@ -543,7 +544,7 @@ func TestLockedPageExport(t *testing.T) {
 		Sizes []int
 	}
 	sitePage(t, out, "write", script, &got)
-	if want := []string{"2 ChatInt true true", "19 ChatFig,ChatBri,ChatInt true true", "1 ChatFig,ChatBri true true"}; !reflect.DeepEqual(got.Got, want) {
+	if want := []string{"2 ChatInt true 1 3 true", "19 ChatFig,ChatBri,ChatInt true 19 21 true", "1 ChatFig,ChatBri true 1 3 true"}; !reflect.DeepEqual(got.Got, want) {
 		t.Fatalf("%s\n got %q\nwant %q", got.Error, got.Got, want)
 	}
 	if got.Sizes[0] > got.Sizes[1]-50000 || got.Sizes[2] > got.Sizes[1]-50000 {

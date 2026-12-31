@@ -170,7 +170,7 @@ dark background: 1a1118
 dark mine: 8d4a7e
 ```
 
-`mode: dark` 让故事始终是深色，`mode: light` 则始终是浅色。写上 `lock skin: on`，读者就不能更改主题，用这个故事做成的应用也不会带其他主题。
+`mode: dark` 让故事始终是深色，`mode: light` 则始终是浅色。写上 `lock skin: off`，读者就可以换主题，用这个故事做成的应用也会带上所有主题。
 
 不想让故事看起来像聊天软件，可以用 `layout: log`，再加上自己的样式表：命名为 `skin.css`，放进 `media` 或故事文件旁边，就会生效。它还能装饰托管故事外面的那部手机。[这个例子](../../../testdata/field-notes)就是一本笔记本。详见[外观](looks.md)。
 

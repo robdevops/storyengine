@@ -104,7 +104,7 @@ const draws = refresh; refresh = (o) => { draws(o); if (!CS.on && E && E.twee) t
 const tell = () => { if (!CS.on) return; let vars = {}, at = "", came; try { at = CS.st.at.origin().passage; came = CS.st.at.came; vars = { ...CS.st.at.show().vars }; last = vars; } catch (e) { /* the play has stopped */ } parent.heard({ at, vars, chat: CHATLOOK.at, came }); };
 const ran = csRun; csRun = () => { ran(); tell(); };
 window.looks = LOOKS;
-// the skin that a story locks, "" when the reader can choose. files: [{name, text}]
+// the skin that a story keeps to, "" when the reader can choose. files: [{name, text}]
 window.lockedLook = (files) => { try { const l = CHATS.stories(files).stories.map((s) => chatSkinLock(s.langs)); return l.every((x) => x === l[0]) ? l[0] || "" : ""; } catch (e) { return ""; } };
 // the story's infinite loops and whether it can get to an ending; null for a text that isn't a story. hushStory: nothing of it plays on
 window.walkStory = (text) => { try { return CHATS.walk(text); } catch (e) { return null; } };

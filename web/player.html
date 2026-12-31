@@ -22503,14 +22503,14 @@ function chatFont(name) {
 
 const SHEET = "skin.css"; // a story's style sheet, used if it is there: in its media folder, or beside the story
 /* A story's skin, of its settings [[key, value]] and its style sheet: {id: the look it starts with, own: what it changes of it, or null if
-   nothing, lock: whether the reader can pick no other, mode: "light", "dark" or, as the reader's device has it, ""}. What they can't be is left out and told in notes. have: whether the media folder has a file of a kind. */
+   nothing, lock: whether the reader can pick no other, as it is unless the story says "lock skin: off", mode: "light", "dark" or, as the reader's device has it, ""}. What they can't be is left out and told in notes. have: whether the media folder has a file of a kind. */
 function chatSkinRead(set, title, have) {
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), notes = [], own = { name: "", light: {}, dark: {}, fonts: {}, sounds: {}, bubbles: "", pictures: "", sheet: "", layout: "" };
-  let id = "default", lock = false, mode = "", any = false;
+  let id = "default", lock = "yes", mode = "", any = false; // (lock: "" where the reader can pick another skin, "on" where not even a link can (look=))
   for (const [k, v] of set) {
     const at = k.indexOf(" "), a = k.slice(0, at), b = k.slice(at + 1).replace(/ /g, ""), lo = v.toLowerCase(); let why = "";
     if (k === "skin") { if (has(LOOKS, lo)) id = lo; else why = `"${v}" is no skin, so it is the default one; there are ${Object.keys(LOOKS).join(", ")}`; }
-    else if (k === "lock skin") { lock = lo === "on"; if (!lock && lo !== "off") why = `"${v}" is neither on nor off`; }
+    else if (k === "lock skin") { if (lo === "on") lock = lo; else if (lo === "off") lock = ""; else why = `"${v}" is neither on nor off`; }
     else if (k === "mode") { if (/^(?:light|dark)$/.test(lo)) mode = lo; else why = `"${v}" is neither light nor dark`; }
     else if (k === "skin name") { own.name = v.slice(0, 40); any = any || !!v; }
     else if (k === "bubbles" || k === "pictures") { if (has(LOOK_SHAPES, lo)) own[k] = lo; else why = `"${v}" isn't ${Object.keys(LOOK_SHAPES).join(", ")}`; }
@@ -22526,7 +22526,7 @@ function chatSkinRead(set, title, have) {
   own.name = own.name || title;
   return { id, own: any ? own : null, lock, mode, notes };
 }
-// The skin that all of a story's languages lock, "" if they don't: a page or an app of that story needs no other (site/oneskin.js).
+// The skin that all of a story's languages keep to, "" if they don't: a page or an app of that story needs no other (site/oneskin.js).
 function chatSkinLock(langs) {
   const got = langs.map((l) => { const s = chatSkinRead(l.make().skin, "", () => true); return s.lock ? s.id : ""; });
   return got.every((x) => x === got[0]) ? got[0] || "" : "";
@@ -23404,7 +23404,7 @@ const CSM = {
   get asks() { const t = CS.T; if (!t || CS.K.n < t.events.length || !(t.choices || t.input)) return []; csOpen(t.chat); return [{ chat: t.chat, question: "", choices: t.choices ? csNames(t.choices) : null, pics: t.choices ? t.choices.map((c) => (c.pic ? c.pic.file : "")) : [], bare: t.choices ? t.choices.map((c) => !!c.pic && !c.pic.text) : [], input: t.input ? t.input.text : null }]; },
   get look() { return csLook(); },
   get mode() { return CS.skin.mode; }, // "dark" or "light", as the story has it; else "", as the device has it
-  get modeLock() { return CS.skin.lock && !!CS.skin.mode; }, // (a story that locks its skin locks its mode with it)
+  get modeLock() { return CS.skin.lock && !!CS.skin.mode; }, // (a story whose readers can't choose its skin keeps its mode with it)
   url(name, kind) { const m = csMedia(name || ""); if (!m || m.kind !== (kind === "voice" ? "sound" : kind)) return null; return m.url || (m.url = URL.createObjectURL(m.blob.slice(0, m.blob.size, { sound: "audio/mpeg", video: "video/mp4", picture: /png$/i.test(name) ? "image/png" : "image/jpeg" }[m.kind]))); },
   blob: (name) => csMedia(name).blob,
   nth: (n) => CS.S.order.indexOf(n),
@@ -23469,9 +23469,9 @@ function csNoteOpen(n) {
   csNote({ id: 0, k: n.kind, who: n.who, me: n.who === "Me", text: n.text, file: n.file, from: { passage: n.passage, vars: n.variables } });
 }
 const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : (CHATWORDS.chinese && LOOKS[k].zh) || LOOKS[k].name);
-// The look chosen for a game: the reader's, unless the story locks its own, or else the one the story starts with.
+// The look chosen for a game: the reader's, where a chat story lets them choose, or else the one the story starts with.
 function csLook() {
-  const p = !(CS.on && CS.skin.lock) && prefs.look && prefs.look[G.gameId]; return p && LOOKS[p] ? { id: p, own: null } : G.ask && LOOKS[G.ask] && !(CS.on && CS.skin.lock) ? { id: G.ask, own: null } : CS.on ? { id: CS.skin.id, own: CS.skin.own } : { id: LOOK_DEFAULT, own: null };
+  const p = !(CS.on && CS.skin.lock) && prefs.look && prefs.look[G.gameId]; return p && LOOKS[p] ? { id: p, own: null } : G.ask && LOOKS[G.ask] && !(CS.on && CS.skin.lock === "on") ? { id: G.ask, own: null } : CS.on ? { id: CS.skin.id, own: CS.skin.own } : { id: LOOK_DEFAULT, own: null };
 }
 // The settings of a chat story, or of another game shown with these screens: o.delays {on, set} for its waits, o.music
 // if it has music, o.sound(): its sound was turned off or on, o.own its own skin, o.more its own rows.

@@ -62,11 +62,11 @@ Kopie.
   keinen ab.
 - **Die Einstellungen** öffnest du mit dem Zahnrad über der Liste der Chats: *Ton*, *Musik*
   (nur bei einer Geschichte mit Musik), *Mitteilungen*, *Nachrichtentöne*, *Wartezeiten*,
-  *Nachtmodus* und *Design*.
+  *Nachtmodus* und *Design* (nur bei einer Geschichte, die es wählen lässt).
 - **Nachtmodus** steht am Anfang auf *automatisch*: dunkel oder hell nach dem `mode` der
   Geschichte oder sonst nach dem Gerät. Mit *an* und *aus* bleibt jede Geschichte dunkel
-  oder hell. Eine Geschichte, die ihr Design sperrt und einen `mode` setzt, bietet ihn
-  nicht an.
+  oder hell. Eine Geschichte, die einen `mode` setzt und das Design nicht wählen lässt,
+  bietet ihn nicht an.
 - **Neue Nachrichten machen keinen Ton**, und ihre Mitteilungen auch nicht, bis du
   *Nachrichtentöne* einschaltest. Bei einer Geschichte mit eigenem `message sound` sind sie
   von Anfang an eingeschaltet; ohne ihn ist es ein kurzer Klang.
@@ -76,8 +76,9 @@ Kopie.
   *Crapchat*, *Telegrim* und *Xitter*), jedes mit eigener Aufteilung und eigenem
   Hintergrundmuster, und das der Geschichte, wenn ihre Einstellungen oder eine `skin.css`
   in ihrem Ordner oder in `media` eins ergeben ([Ein Design](looks.md#a-skin)); eine
-  Geschichte beginnt mit ihrem eigenen. Was du wählst, bleibt. Eine Geschichte kann
-  [ihr Design sperren](looks.md#lock-the-skin): Dann fehlt *Design* in den Einstellungen.
+  Geschichte beginnt mit ihrem eigenen. Eine Geschichte kann
+  [ein anderes wählen lassen](looks.md#lock-the-skin): Dann steht *Design* in den
+  Einstellungen, und was du wählst, bleibt.
   Das [Stylesheet](looks.md#a-style-sheet) wirkt nur auf die Chats und lädt nichts von
   anderswo; das Zahnrad liegt dann außerhalb, oben rechts.
 - **Ändert sich die Datei der Geschichte**, während du sie spielst, geht es an der letzten

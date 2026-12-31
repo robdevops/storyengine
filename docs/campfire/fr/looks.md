@@ -30,7 +30,7 @@ message sound: tap.mp3
 | Réglage | Ce que c’est |
 |---|---|
 | `skin` | L’habillage de départ de l’histoire : `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim` ou `xitter`. Tout autre nom donne celui par défaut |
-| `lock skin` | `on` : l’habillage ne peut plus être changé, et une appli ou une page créée avec l’histoire ne contient pas les autres ([Verrouiller l’habillage](#lock-the-skin)) |
+| `lock skin` | `off` : on peut choisir un autre habillage, et une appli ou une page créée avec l’histoire les contient tous ; sinon, l’habillage reste celui de l’histoire ([Verrouiller l’habillage](#lock-the-skin)) |
 | `mode` | L’aspect de l’histoire tant que le *Mode nuit* du lecteur est sur *auto*, comme au départ. `light` ou `dark` : toujours clair ou toujours sombre. Sans ce réglage, l’histoire suit l’appareil |
 | `skin name` | En fait l’habillage propre à l’histoire, listé sous ce nom à côté des autres. Les réglages ci-dessous le font aussi, sous le titre de l’histoire si ce nom manque. C’est `skin` avec leurs changements |
 | `light NOM`, `dark NOM` | Une des couleurs ci-dessous, pour le mode clair ou sombre : `rgb` ou `rrggbb`, sans `#`, qui commence un tag en ink |
@@ -45,33 +45,37 @@ personne qui lit), `accent` et `accent text` (boutons, repères), `active` (lien
 personnes en ligne), `wait` et `wait text` (la carte d’une attente).
 
 Les polices et les sons sont lus dans `media` seulement. Un réglage inutilisable est
-ignoré, avec une note à l’ouverture de l’histoire, et `storyengine check` le signale. On
-peut choisir un autre habillage à tout moment, et ce choix est conservé, sauf si
-l’histoire verrouille le sien. Les photos des personnages sont dans les [lignes `[profile
+ignoré, avec une note à l’ouverture de l’histoire, et `storyengine check` le signale. L’histoire
+s’affiche avec cet habillage, sauf si elle permet d’en [choisir un
+autre](#lock-the-skin). Les photos des personnages sont dans les [lignes `[profile
 …]`](chat-format.md#messages-and-bracket-lines).
 
 <a id="lock-the-skin"></a>
 
 ## Verrouiller l’habillage
 
-`lock skin: on` garde l’histoire dans son habillage de départ : les réglages du lecteur
-n’ont alors plus *Thème*, et un habillage choisi auparavant n’est pas utilisé. Cela
-verrouille aussi les couleurs de l’histoire et `skin.css`, qui s’ajoutent à `skin`, et le
-`mode` éventuel : les réglages n’ont alors plus *Mode nuit* non plus.
+Une histoire garde son habillage de départ : les réglages du lecteur n’ont pas *Thème*, et
+un habillage choisi auparavant n’est pas utilisé. Cela vaut aussi pour les couleurs de
+l’histoire et `skin.css`, qui s’ajoutent à `skin`, et pour le `mode` éventuel : les
+réglages n’ont alors pas *Mode nuit* non plus. `lock skin: off` permet de choisir un autre
+habillage. Dans l’éditeur, c’est *Permettre de changer le thème*, sous *Thème*.
 
 ```
 skin: neon
-lock skin: on
-mode: dark
+lock skin: off
 ```
 
-Une appli Android de cette histoire, créée sur le site ou avec
+Un lien qui finit par `?look=neon` ouvre quand même une histoire en ligne avec cet
+habillage ; `lock skin: on` empêche cela aussi.
+
+Une appli Android d’une histoire, créée sur le site ou avec
 [`mobile/build.sh`](../../../mobile/README.md), une page web exportée de l’éditeur et
 une page créée avec `node scripts/storyonly.js web/player.html DOSSIER_HISTOIRE` ne
-contiennent alors aucun autre habillage, ce qui allège la page du lecteur d’environ un
-quart. Avec plusieurs langues, chaque fichier doit verrouiller le même habillage. Une
-page publiée par Twine et une page de la bibliothèque d’histoires contiennent tous les
-habillages, mais ne montrent que celui qui est verrouillé.
+contiennent que l’habillage de l’histoire, ce qui allège la page du lecteur d’environ un
+quart ; avec `lock skin: off`, elles les contiennent tous. Avec plusieurs langues, chaque
+fichier doit avoir le même `skin`, sinon tous restent. Une page publiée par Twine et une
+page de la bibliothèque d’histoires contiennent toujours tous les habillages, mais ne
+montrent que celui de l’histoire.
 
 <a id="a-style-sheet"></a>
 

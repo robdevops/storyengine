@@ -28,7 +28,7 @@ message sound: tap.mp3
 | 설정 | 설명 |
 |---|---|
 | `skin` | 이야기가 시작할 때의 스킨: `default`, `bubblegum`, `paper`, `wildflower`, `nightgarden`, `neon`, `terminal`, `riot`, `brick`, `orbit`, `walnut`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat`, `telegrim`, `xitter`. 다른 이름을 쓰면 기본 스킨이 나와요 |
-| `lock skin` | `on`: 독자가 다른 스킨을 고를 수 없고, 이야기로 만든 앱이나 페이지에 다른 스킨이 들어가지 않아요([스킨 고정](#lock-the-skin)) |
+| `lock skin` | `off`: 독자가 다른 스킨을 고를 수 있고, 이야기로 만든 앱이나 페이지에 모든 스킨이 들어가요. 쓰지 않으면 둘 다 아니에요([스킨 고정](#lock-the-skin)) |
 | `mode` | 독자의 *야간 모드*가 처음처럼 *자동*일 때 이야기가 보이는 모습이에요. `light`나 `dark`: 항상 밝게 또는 어둡게. 이 설정이 없으면 독자의 기기를 따라요 |
 | `skin name` | 이야기 전용 스킨으로 만들고, 스킨 목록에 이 이름으로 보여 줘요. 아래 설정을 써도 전용 스킨이 되고, 이 이름이 없으면 이야기 제목을 써요. `skin`에 아래에서 바꾼 것을 더한 모양이에요 |
 | `light NAME`, `dark NAME` | 아래 색 중 하나를 밝은 모드나 어두운 모드에 맞게 정해요. `rgb`나 `rrggbb`로 쓰고 `#`은 빼세요. ink에서는 태그의 시작이거든요 |
@@ -42,27 +42,31 @@ message sound: tap.mp3
 `accent text`(버튼과 눈에 띄는 표시), `active`(링크, 온라인 표시), `wait`와 `wait text`(대기 카드).
 
 글꼴과 소리는 `media`에서만 읽어요. 읽을 수 없는 설정은 빼고, 이야기를 열 때와 `storyengine check`에서
-알려 줘요. 스킨을 고정하지 않았다면 독자는 언제든 다른 스킨을 고를 수 있고, 고른 스킨은 그대로
-유지돼요. 인물의 사진은 [`[profile …]` 줄](chat-format.md#messages-and-bracket-lines)로 정해요.
+알려 줘요. 독자에게는 이 스킨으로 보여요. 독자가 [다른 스킨을 고르게](#lock-the-skin) 할 수도
+있어요. 인물의 사진은 [`[profile …]` 줄](chat-format.md#messages-and-bracket-lines)로 정해요.
 
 <a id="lock-the-skin"></a>
 
 ## 스킨 고정
 
-`lock skin: on`을 쓰면 이야기가 처음 스킨으로 고정돼요. 플레이어 설정에 *테마*가 없고, 독자가 전에 고른
-스킨도 쓰지 않아요. `skin` 위에 더하는 이야기의 색과 `skin.css`도 고정되고, `mode`가 있으면 그것도
-고정돼서 설정에 *야간 모드*도 없어요.
+이야기는 처음 스킨을 그대로 써요. 플레이어 설정에 *테마*가 없고, 독자가 전에 고른 스킨도 쓰지 않아요.
+`skin` 위에 더하는 이야기의 색과 `skin.css`도 마찬가지고, `mode`가 있으면 그것도 고정돼서 설정에
+*야간 모드*도 없어요. `lock skin: off`를 쓰면 독자가 스킨을 고를 수 있어요. 편집기에서는 *테마*의
+*독자가 테마를 선택할 수 있음*이에요.
 
 ```
 skin: neon
-lock skin: on
-mode: dark
+lock skin: off
 ```
 
+`?look=neon`으로 끝나는 링크로는 웹에 올린 이야기를 그 스킨으로 열 수 있어요. `lock skin: on`이면
+그것도 막아요.
+
 사이트나 [`mobile/build.sh`](../../../mobile/README.md)로 만든 Android 앱, 편집기에서 내보낸 웹 페이지,
-`node scripts/storyonly.js web/player.html STORY_FOLDER`로 만든 페이지에는 다른 스킨이 들어가지 않아요.
-그러면 플레이어 페이지가 4분의 1쯤 작아져요. 언어가 여러 개면 모든 파일에서 같은 스킨을 고정해야 해요.
-Twine에서 출판한 페이지와 이야기 서재의 페이지에는 모든 스킨이 들어 있지만 고정한 스킨만 나와요.
+`node scripts/storyonly.js web/player.html STORY_FOLDER`로 만든 페이지에는 그 이야기의 스킨만 들어가요.
+그러면 플레이어 페이지가 4분의 1쯤 작아져요. `lock skin: off`면 모든 스킨이 들어가요. 언어가 여러 개면
+모든 파일의 `skin`이 같아야 하고, 다르면 모든 스킨이 들어가요. Twine에서 출판한 페이지와 이야기 서재의
+페이지에는 언제나 모든 스킨이 들어 있지만 이야기의 스킨만 나와요.
 
 <a id="a-style-sheet"></a>
 

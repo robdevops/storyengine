@@ -25,7 +25,7 @@ message sound: tap.mp3
 | 设置 | 含义 |
 |---|---|
 | `skin` | 故事一开始用的主题：`default`、`bubblegum`、`paper`、`wildflower`、`nightgarden`、`neon`、`terminal`、`riot`、`brick`、`orbit`、`walnut`、`umessage`、`whazzup`、`bookface`、`instasham`、`wegossip`、`crapchat`、`telegrim` 或 `xitter`。写其他名称就用默认主题 |
-| `lock skin` | `on`：读者不能换主题，用这个故事做成的应用或网页也不带其他主题（[锁定主题](#lock-the-skin)） |
+| `lock skin` | `off`：读者可以换主题，用这个故事做成的应用或网页也带上所有主题；不写就都没有（[锁定主题](#lock-the-skin)） |
 | `mode` | 读者的*夜间模式*为*自动*（一开始就是）时，故事显示成什么样。`light` 或 `dark`：始终浅色或深色。不写这一项，就跟随读者的设备 |
 | `skin name` | 让它成为故事自己的主题，以这个名称和其他主题列在一起。下面的设置也有同样的作用，没有名称时就用故事标题。它就是在 `skin` 的基础上做了改动 |
 | `light 名称`、`dark 名称` | 下面某种颜色在浅色或深色模式下的值：`rgb` 或 `rrggbb`，不加 `#`，因为它在 ink 里表示标签的开头 |
@@ -36,21 +36,22 @@ message sound: tap.mp3
 
 颜色有：`background`（背景）、`panel`（面板）、`text`（文字）、`muted`（小字）、`line`（线条）、`button`（按钮）、`bubble` 和 `bubble text`（别人的消息）、`mine` 和 `mine text`（读者的消息）、`accent` 和 `accent text`（按钮、醒目标记）、`active`（链接、在线的人）、`wait` 和 `wait text`（等待卡片）。
 
-字体和声音只从 `media` 读取。用不了的设置会被忽略，打开故事时会有提示，`storyengine check` 也会指出来。读者随时可以换主题，选过之后会一直保留，除非故事锁定了自己的主题。人物的图片写在 [`[profile …]` 行](chat-format.md#messages-and-bracket-lines)里。
+字体和声音只从 `media` 读取。用不了的设置会被忽略，打开故事时会有提示，`storyengine check` 也会指出来。读者看到的就是这个主题，也可以让读者[自己选](#lock-the-skin)。人物的图片写在 [`[profile …]` 行](chat-format.md#messages-and-bracket-lines)里。
 
 <a id="lock-the-skin"></a>
 
 ## 锁定主题
 
-`lock skin: on` 让故事一直使用开始时的主题：播放器的设置里不再有*主题*，读者以前选的主题也不生效。故事自己的颜色和 `skin.css` 是加在 `skin` 上面的，所以会一起锁定；写了 `mode` 的话也一样，设置里就不再有*夜间模式*。
+故事一直使用开始时的主题：播放器的设置里没有*主题*，读者以前选的主题也不生效。故事自己的颜色和 `skin.css` 加在 `skin` 上面，所以也一样；写了 `mode` 的话，设置里也没有*夜间模式*。写上 `lock skin: off`，读者就可以自己选主题。在编辑器里，就是*主题*下面的*读者可以选择主题*。
 
 ```
 skin: neon
-lock skin: on
-mode: dark
+lock skin: off
 ```
 
-用这样的故事在网站上或通过 [`mobile/build.sh`](../../../mobile/README.md) 做成的 Android 应用、从编辑器导出的网页，以及用 `node scripts/storyonly.js web/player.html STORY_FOLDER` 生成的网页，都不带其他主题，播放器页面会因此小四分之一左右。有多种语言时，每个文件都要锁定同一个主题。Twine 发布的网页和故事库里的网页仍包含所有主题，但只显示锁定的那个。
+以 `?look=neon` 结尾的链接仍会用那个主题打开网上的故事；写上 `lock skin: on` 就连这也不行。
+
+用故事在网站上或通过 [`mobile/build.sh`](../../../mobile/README.md) 做成的 Android 应用、从编辑器导出的网页，以及用 `node scripts/storyonly.js web/player.html STORY_FOLDER` 生成的网页，都只带这个故事的主题，播放器页面会因此小四分之一左右；写了 `lock skin: off`，就会带上所有主题。有多种语言时，每个文件的 `skin` 都要相同，否则会保留所有主题。Twine 发布的网页和故事库里的网页始终包含所有主题，但只显示故事自己的那个。
 
 <a id="a-style-sheet"></a>
 

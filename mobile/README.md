@@ -27,9 +27,9 @@ with `-` none. The app without a story also has a place for the address of
 [fan translations](../docs/campfire/games/README.md#fan-translations) of games.
 
 An app with a story in it leaves out what the player has for commercial games:
-the readers of their packages, their looks and the words about them. If the
-story [locks its skin](../docs/campfire/looks.md#lock-the-skin), the other skins
-are left out too. `ALL_GAMES=1 mobile/build.sh STORY_FOLDER` keeps it all. An
+the readers of their packages, their looks and the words about them. The other
+skins are left out too, unless the story [lets readers choose
+one](../docs/campfire/looks.md#lock-the-skin). `ALL_GAMES=1 mobile/build.sh STORY_FOLDER` keeps it all. An
 app built with `-` always has it all, as it opens any game.
 
 **Icon:** an `icon.png` in the `media` folder, or beside the story, becomes

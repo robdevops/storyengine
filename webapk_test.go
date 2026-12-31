@@ -911,6 +911,7 @@ func TestAppPage(t *testing.T) {
 		t.Fatalf("%v: %s", err, b)
 	}
 	const script = `
+  window.oneSkin = (p) => p; // (the page of the app here is no player)
   const twee = (title, more = "") => ":: StoryTitle\n" + title + "\n\n:: Start\n[chat Alice]\nAlice: Hi.\n" + more + "[ending The end: Done.]\n";
   const f = (path, ...data) => ({ file: new File(data, path.split("/").pop()), path, folder: true });
   const text = (id) => $(id).hidden ? "" : $(id).textContent, got = {}, ids = [];
@@ -936,8 +937,8 @@ func TestAppPage(t *testing.T) {
   const z = await fetch("../starter/story.zip"); await setStory([{ file: new File([await z.blob()], "s.zip"), path: "s.zip" }]); got.zip = text("iconLost") !== "";
   const cut = window.oneSkin, build = apkbuild.build; let skin = ""; window.oneSkin = (p, id) => { skin = id; return p; };
   apkbuild.build = (o) => { got.page = o.page ? o.page("p") + skin : ""; return build({ ...o, page: null }); };
-  await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nskin: neon\nlock skin: on\n")]); $("name").value = "Gate"; document.querySelector("[name=way]:not([value=update])").click(); changed(); await make(); got.locked = got.page;
-  await setStory([f("gate/gate_en.twee", twee("The gate"))]); await make(); got.open = got.page; window.oneSkin = cut; apkbuild.build = build;
+  await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nskin: neon\n")]); $("name").value = "Gate"; document.querySelector("[name=way]:not([value=update])").click(); changed(); await make(); got.locked = got.page;
+  await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nlock skin: off\n")]); await make(); got.open = got.page; window.oneSkin = cut; apkbuild.build = build;
   $("make").click(); setStory([f("a.txt", "x")]); await new Promise((r) => setTimeout(r, 1500)); got.race = text("made");
   return got;
 `
@@ -973,7 +974,7 @@ func TestAppPage(t *testing.T) {
 		t.Errorf("an update with a new title gives its key file: %v; the next update hears %q", got.Anew, got.Next)
 	}
 	if got.Locked != "pneon" || got.Open != "" {
-		t.Errorf("the app of a story that locks its skin is cut to %q, of another to %q", got.Locked, got.Open)
+		t.Errorf("the app of a story that keeps to its skin is cut to %q, of another to %q", got.Locked, got.Open)
 	}
 	if len(got.Said) != 3 || !strings.HasPrefix(got.Said[0], "a.webp can't be played") || !strings.HasPrefix(got.Said[1], "b.png can't be used") || !strings.HasPrefix(got.Said[2], "c.png isn't in") {
 		t.Errorf("the story's slips: %q", got.Said)
@@ -1005,6 +1006,7 @@ func TestAppKeyKept(t *testing.T) {
 		Out   []string
 	}
 	sitePage(t, out, "app", siteLogin+`
+  window.oneSkin = (p) => p; // (the page of the app here is no player)
   const out = [], boxes = []; let used = 0, full = false;
   library.call = async () => ({ name: "Alice", at: "alice", stories: [] }); const need = account.need; account.need = async () => { if (!account.me) { used++; await login("Alice"); } return need(); };
   Object.assign(passkey, { can: true, keep: async (at, a, text) => { if (a.by !== "Alice") throw new Error("another author"); if (full) throw new Error("full"); boxes.unshift(text); }, apps: async () => [...boxes] });

@@ -63,11 +63,12 @@ votre propre exemplaire.
   premier appui sur la page.
 - **Les réglages** s’ouvrent avec la roue dentée au-dessus de la liste des discussions :
   *Son*, *Musique* (seulement si l’histoire en a), *Notifications*, *Sons des messages*,
-  *Temps d’attente*, *Mode nuit* et *Thème*.
+  *Temps d’attente*, *Mode nuit* et *Thème* (seulement si l’histoire permet de le
+  choisir).
 - **Le mode nuit** est sur *auto* au départ : sombre ou clair selon le `mode` de
   l’histoire, ou sinon selon l’appareil. *activé* et *désactivé* gardent toutes les
-  histoires sombres ou claires. Une histoire qui verrouille son habillage et règle un
-  `mode` ne le propose pas.
+  histoires sombres ou claires. Une histoire qui règle un `mode` et ne laisse pas
+  choisir l’habillage ne le propose pas.
 - **Un message ne fait aucun son** en arrivant, sa notification non plus, tant que *Sons
   des messages* n’est pas activé. Une histoire qui a son propre `message sound` commence
   avec ce réglage activé ; sinon, c’est un court carillon.
@@ -77,8 +78,8 @@ votre propre exemplaire.
   *Crapchat*, *Telegrim* et *Xitter*), chacun avec sa disposition et son dessin, et celui
   de l’histoire, si ses réglages ou un `skin.css` dans son dossier ou dans `media` en
   définissent un ([Un habillage](looks.md#a-skin)) ; une histoire commence avec le sien.
-  L’habillage choisi est conservé. Une histoire peut [verrouiller le
-  sien](looks.md#lock-the-skin) : *Thème* n’est alors plus dans les réglages. La [feuille
+  Une histoire peut permettre d’en [choisir un autre](looks.md#lock-the-skin) : *Thème*
+  est alors dans les réglages, et le choix est conservé. La [feuille
   de style](looks.md#a-style-sheet) ne touche que les discussions et ne charge rien
   d’ailleurs ; s’il y en a une, la roue dentée est en dehors, en haut à droite.
 - **Si le fichier de l’histoire change** pendant la lecture, elle reprend au dernier

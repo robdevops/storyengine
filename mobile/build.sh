@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the Android app: the web player, and STORY_FOLDER as its default story (none: the example between-floors; -: no
 # story, so that the app opens with the player's file picker). An app with a story of its own leaves out the player's
-# parts for commercial games (scripts/storyonly.js), and the other skins if the story locks its own; ALL_GAMES=1 keeps them. With RELEASE=1 the build is left unsigned, for
+# parts for commercial games (scripts/storyonly.js), and the other skins unless the story lets readers choose one (lock skin: off); ALL_GAMES=1 keeps them. With RELEASE=1 the build is left unsigned, for
 # .github/workflows/nightly.yml to sign; else it is a test build, signed with this computer's own test key. Needs
 # Node 22, a JDK 21 and ANDROID_HOME. APP_NAME and APP_ID are the app's name and id, if not those of Campfires. See README.md.
 set -eu

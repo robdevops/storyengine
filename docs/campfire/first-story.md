@@ -224,8 +224,8 @@ dark mine: 8d4a7e
 ```
 
 `mode: dark` keeps the story dark, and `mode: light` light. With
-`lock skin: on` the reader can't change the skin, and an app made of the story holds no
-other.
+`lock skin: off` the reader can choose another skin, and an app made of the story holds
+them all.
 
 For a story that shouldn't look like a messenger at all, there are `layout: log`
 and a style sheet of your own: name it `skin.css` and put it in `media` or

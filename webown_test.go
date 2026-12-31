@@ -208,7 +208,7 @@ return out;`
 	}
 }
 
-// TestStoryOnlyOneSkin checks that the page cut for a story that locks its
+// TestStoryOnlyOneSkin checks that the page cut for a story that keeps to its
 // skin has no other skin's rules, looks the same as the whole player, offers
 // no other skin, and stays dark as the story says.
 func TestStoryOnlyOneSkin(t *testing.T) {
@@ -223,8 +223,8 @@ func TestStoryOnlyOneSkin(t *testing.T) {
 		}
 		return b
 	}
-	if b := cut("skin: neon"); !bytes.Equal(b, page) {
-		t.Error("a story that locks nothing has its page cut")
+	if b := cut("skin: neon\nlock skin: off"); !bytes.Equal(b, page) {
+		t.Error("a story whose readers can choose has its page cut")
 	}
 	cmd := exec.Command("node", "-e", `
 const { oneSkin } = require("./site/oneskin.js"), page = require("fs").readFileSync(0, "utf8"), of = (s, a) => { const at = s.indexOf(a); return s.slice(at, s.indexOf("\n};", at)); };
@@ -257,7 +257,7 @@ return out;`
 	for _, id := range []string{"nightgarden", "riot"} {
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
-			set := "skin: " + id + "\nlock skin: on\nmode: dark"
+			set := "skin: " + id + "\nmode: dark"
 			story, _ := json.Marshal(skinStory(set))
 			script := strings.Replace(play, "STORY", string(story), 1)
 			var one, whole played

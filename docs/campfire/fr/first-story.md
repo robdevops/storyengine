@@ -230,8 +230,8 @@ dark mine: 8d4a7e
 ```
 
 `mode: dark` garde l’histoire sombre, et `mode: light` la garde claire. Avec
-`lock skin: on`, l’habillage ne peut plus être changé, et une appli créée avec
-l’histoire n’en contient pas d’autre.
+`lock skin: off`, on peut changer d’habillage, et une appli créée avec l’histoire les
+contient tous.
 
 Pour une histoire qui ne doit pas du tout ressembler à une messagerie, il y a
 `layout: log` et votre propre feuille de style : nommez-la `skin.css`, mettez-la dans
