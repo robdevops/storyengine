@@ -144,8 +144,8 @@ donne cette page unique. Mettez le dossier `media` de l’histoire à côté.
 ## En faire une appli Android
 
 Ouvrez le [créateur d’applis](https://campfires.ink/fr/app/) et déposez-y le dossier de
-votre histoire. Donnez à l’appli un nom et une icône, puis téléchargez-la. Tout se passe
-dans votre navigateur : l’histoire n’est pas envoyée.
+votre histoire. Donnez à l’appli un nom, et une icône si l’histoire n’a pas de vignette,
+puis téléchargez-la. Tout se passe dans votre navigateur : l’histoire n’est pas envoyée.
 
 Une fois l’appli créée, la page propose de publier aussi l’histoire sur le web. C’est
 facultatif. Vous recevez [un lien](#publish-it-on-campfiresink) où l’on peut lire

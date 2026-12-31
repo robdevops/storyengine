@@ -49,10 +49,10 @@
 <div class="pick"><span><input type="file" id="folder" webkitdirectory><label for="folder">Choose a folder</label></span><span><input type="file" id="files" multiple><label for="files">Choose files, a .zip, .apk or web page</label></span></div></div>
 <div class="said" id="story" role="status"></div></li>
 
-<li><h2 style="font-size:26px">Its name and icon</h2>
+<li><h2 style="font-size:26px"><span id="both">Its name and icon</span><span id="nameOnly" hidden>The app's name</span></h2>
 <label class="field" for="name">Name under the icon</label>
 <input type="text" id="name" maxlength="50" autocomplete="off" placeholder="My story">
-<div class="icon"><img id="iconNow" alt="The icon"><span><input type="file" id="icon" accept="image/*"><label for="icon">Choose an icon</label></span><span class="soft">Any square picture, best at 512 by 512. Phones cut off its corners. The story's thumbnail, <code>icon.png</code> in its folder, is taken by itself.</span></div>
+<div class="icon" id="iconRow"><img id="iconNow" alt="The icon"><span><input type="file" id="icon" accept="image/*"><label for="icon">Choose an icon</label></span><span class="soft">Any square picture, best at 512 by 512. Phones cut off its corners. The story's thumbnail, <code>icon.png</code> in its folder, is taken by itself.</span></div>
 <div class="said bad" id="iconSaid" role="status"></div></li>
 
 <li><h2 style="font-size:26px">New, or an update?</h2>
@@ -148,7 +148,7 @@ const update = () => document.querySelector("[name=way]:checked").value === "upd
 
 function ready() {
   $("make").disabled = now.busy || !now.story || !now.icon || !$("name").value.trim() || (update() && !now.key);
-  $("iconLost").hidden = !update() || !now.plain;
+  $("iconLost").hidden = !update() || !now.plain; $("iconRow").hidden = $("both").hidden = !now.plain && !now.iconOwn; $("nameOnly").hidden = !$("both").hidden; // (a story with a thumbnail isn't asked for an icon)
   const was = update() && now.key && now.story && apkbuild.readKey(now.key).story, same = was && now.told.find((t) => t.file === was.file);
   say("placeLost", !was ? "" : !same ? $t("The app before had its story in {file}, which isn't in these files. With another file name, readers start again.", { file: was.file }) : apkbuild.line(same.title) !== apkbuild.line(was.title) ? $t("The story in the app before was titled “{title}”. With another title, readers start again.", { title: was.title }) : "", [], true);
   $("homeName").textContent = $("name").value.trim() || $t("My story");
@@ -233,7 +233,7 @@ $("make").addEventListener("click", async () => {
     $("doneKey").hidden = up && !newKey; $("keyNew").hidden = up; $("keyAgain").hidden = !up; $("doneApp").textContent = up ? $t("Save the app") : $t("Then save the app"); lockApp(!up && !now.made.saved); $("saveKey").hidden = false;  $("size").textContent = sizeOf(file + ".apk", r.apk);
     last = { story: r.zip, app: r.app, keyFile: r.keyFile, page, file }; $("aabMake").hidden = false; $("saveAab").hidden = true; say("aabSaid", "");
     playKey($("playKey"), r.keyFile, file); if ($("playLater")) $("playLater").hidden = !($("playKey").hidden = up && now.from !== "file") || !account.me; // (a key from the account is taken out in the settings only)
-    await shelve({ app: r.keyFile }); if (window.keepFor) { await keepFor(r.keyFile, up, !up || newKey); same(); } if (window.webFor) await webFor(r, title, told);
+    await shelve({ app: r.keyFile }); if (shelved && now.iconOwn) await shelf.putFile(shelved.id, "icon.png", new Blob([icon], { type: "image/png" })).catch(() => {}); /* (the story has it from now on) */ if (window.keepFor) { await keepFor(r.keyFile, up, !up || newKey); same(); } if (window.webFor) await webFor(r, title, told);
     same(); say("made", ""); $("done").hidden = false; $("done").scrollIntoView({ block: "nearest" });
   } catch (e) { say("made", e.message || String(e), [], true); }
   now.busy = false; ready();

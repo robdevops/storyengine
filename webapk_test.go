@@ -944,7 +944,7 @@ func TestAppPage(t *testing.T) {
   const make = async () => { await new Promise((r) => { const o = new MutationObserver(() => { if (!now.busy && !$("make").disabled) { o.disconnect(); r(); } }); o.observe($("make"), { attributes: true }); $("make").click(); }); if (text("made")) throw new Error(text("made")); };
   const key = async () => apkbuild.openKey(new Uint8Array(await (await fetch($("saveKey").href)).arrayBuffer())), id = (k) => apkbuild.readKey(k).id;
   await setStory([f("gate/gate_en.twee", twee("The gate"))]);
-  await make(); const first = await key(); got.held = !$("saveApp").href && !$("wait").hidden && $("aabMake").disabled;
+  got.asks = !$("iconRow").hidden + " "; await make(); const first = await key(); got.held = !$("saveApp").href && !$("wait").hidden && $("aabMake").disabled;
   $("saveKey").click(); got.free = $("saveApp").href.startsWith("blob:") && $("wait").hidden;
   const wait = async (f) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); };
   $("aabMake").click(); await wait(() => !$("saveAab").hidden); got.store = $("saveAab").download + " " + text("aabSaid"); got.jar = new TextDecoder().decode((await (await fetch($("saveAab").href)).arrayBuffer()).slice(0, 60)).includes("META-INF/MANIFEST.MF");
@@ -954,7 +954,7 @@ func TestAppPage(t *testing.T) {
   now.key = first; changed(); got.file = text("placeLost");
   await setStory([f("gate/gate_en.twee", twee("A gate"))]); got.title = text("placeLost");
   await setStory([f("gate/gate_de.twee", twee("Das Tor")), f("gate/gate_en.twee", twee("The gate")), f("gate/icon.png", now.icon)]);
-  got.kept = text("placeLost"); got.icon = text("iconLost"); await make(); got.up = $("doneKey").hidden && !!$("saveApp").href;
+  got.kept = text("placeLost"); got.icon = text("iconLost"); got.asks += $("iconRow").hidden && $("both").hidden && !$("nameOnly").hidden; await make(); got.up = $("doneKey").hidden && !!$("saveApp").href;
   // an update with a new title: its key file knows it, and the next update is held to that
   await setStory([f("gate/gate_de.twee", twee("Das Tor")), f("gate/gate_en.twee", twee("The new gate"))]); await make(); const second = await key(); got.anew = !$("doneKey").hidden && !text("keyNew") && !!text("keyAgain") && !!$("saveApp").href && id(second) === id(first);
   $("saveKey").click(); now.key = second; changed(); got.next = text("placeLost"); await make(); got.anew &&= $("doneKey").hidden;
@@ -965,12 +965,15 @@ func TestAppPage(t *testing.T) {
   apkbuild.build = (o) => { got.page = o.page ? o.page("p") + skin : ""; return build({ ...o, page: null }); };
   await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nskin: neon\n")]); $("name").value = "Gate"; document.querySelector("[name=way]:not([value=update])").click(); changed(); await make(); got.locked = got.page;
   await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nlock skin: off\n")]); await make(); got.open = got.page; window.oneSkin = cut; apkbuild.build = build;
+  // an icon chosen here stays with a story that came from the editor, which has a thumbnail from then on
+  const t = Date.now(); await shelf.put({ id: "g", title: "The gate", file: "gate_en.twee", text: twee("The gate"), made: t, changed: t }); now.iconOwn = false; history.replaceState(null, "", "#story=g"); await fromEditor(setStory, async () => {});
+  got.saved = !$("iconRow").hidden + " "; await setIcon(new Blob([png]), true); await make(); now.iconOwn = false; await fromEditor(setStory, async () => {}); got.saved += $("iconRow").hidden;
   $("make").click(); setStory([f("a.txt", "x")]); await new Promise((r) => setTimeout(r, 1500)); got.race = text("made");
   return got;
 `
 	var got struct {
 		Error, File, Title, Kept, Icon, Race    string
-		Next, Store                             string
+		Next, Store, Asks, Saved                string
 		Jar, Gone                               bool
 		Anew                                    bool
 		Locked, Open                            string
@@ -986,6 +989,12 @@ func TestAppPage(t *testing.T) {
 	}
 	if !strings.HasPrefix(got.Store, "the-gate.aab the-gate.aab, ") || !got.Jar || !got.Gone {
 		t.Errorf("the bundle for Google Play: %q, signed: %v, away with the next app: %v", got.Store, got.Jar, got.Gone)
+	}
+	if got.Asks != "true true" {
+		t.Errorf("a story without a thumbnail is asked for an icon, one with it isn't: %q", got.Asks)
+	}
+	if got.Saved != "true true" {
+		t.Errorf("an icon chosen here isn't kept with the story: %q", got.Saved)
 	}
 	if !got.Again || !got.Other {
 		t.Errorf("the same story made again has the same app: %v; another story has another: %v", got.Again, got.Other)

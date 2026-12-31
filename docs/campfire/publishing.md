@@ -125,8 +125,8 @@ beside it.
 ## Make it an Android app
 
 Open the [app builder](https://campfires.ink/app/) and drop your story's
-folder on it. Give the app a name and an icon, and download it. This happens
-in your browser: the story isn't uploaded.
+folder on it. Give the app a name, and an icon if the story has no thumbnail, and
+download it. This happens in your browser: the story isn't uploaded.
 
 When the app is made, the builder asks whether to publish the story to the web as well.
 That is optional. It gives you [a link](#publish-it-on-campfiresink) where readers can

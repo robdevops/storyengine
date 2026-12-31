@@ -144,8 +144,9 @@ daneben.
 ## Eine Android-App daraus machen
 
 Öffne die [App-Seite](https://campfires.ink/de/app/) und zieh den Ordner deiner Geschichte
-darauf. Gib der App einen Namen und ein Symbol und lade sie herunter. Das alles passiert in
-deinem Browser: Die Geschichte wird nicht hochgeladen.
+darauf. Gib der App einen Namen und, wenn die Geschichte kein Vorschaubild hat, ein
+Symbol, und lade sie herunter. Das alles passiert in deinem Browser: Die Geschichte wird
+nicht hochgeladen.
 
 Ist die App fertig, fragt die App-Seite, ob du die Geschichte auch im Web
 veröffentlichen willst. Das ist freiwillig. Du bekommst [einen

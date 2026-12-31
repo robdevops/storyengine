@@ -139,8 +139,8 @@ Desde Twine, con [nuestro formato de historia](twine.md), *Build → Publish to 
 ## Conviértela en una app de Android
 
 Abre el [creador de apps](https://campfires.ink/es/app/) y suelta ahí la carpeta de tu
-historia. Dale a la app un nombre y un ícono, y descárgala. Todo ocurre en tu navegador: la
-historia no se sube.
+historia. Dale a la app un nombre, y un ícono si la historia no tiene miniatura, y
+descárgala. Todo ocurre en tu navegador: la historia no se sube.
 
 Cuando la app está lista, el creador pregunta si también quieres publicar la historia en
 la web. Es opcional. Te da [un enlace](#publish-it-on-campfiresink) donde los lectores
