@@ -1167,10 +1167,14 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.wildflower .kbio {border-radius:26px 10px;box-shadow:inset 0 0 0 1px var(--gilt)}
 #cs.wildflower .kprof h2 {padding-bottom:32px;background:var(--sprig);background-position:50% 100%}
 #cs.wildflower .kwait .kring {color:#f3c74a}
-#cs.nightgarden {--au:#96682a;--moth:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 24'%3E%3Cg fill='none' stroke='%23b8893a' stroke-width='1.2'%3E%3Cpath fill='%23b8893a2e' d='M75 9C78 3 90-1 102 1C104 6 94 13 84 13C88 18 82 24 79 20Q76 16 75 9C74 3 62-1 48 1C46 6 56 13 66 13C62 18 68 24 71 20Q74 16 75 9M75 7V20M75 7Q77 2 81 0M75 7Q73 2 69 0M80 9L95 4M70 9L55 4'/%3E%3Cpath d='M0 11H38M112 11H150'/%3E%3Cpath fill='%23b8893a' d='M41 8l3 3-3 3-3-3zM109 8l3 3-3 3-3-3z'/%3E%3C/g%3E%3C/svg%3E") 50%/150px 24px no-repeat;background:linear-gradient(168deg,#cbb4cb,#dcc4cd 46%,#ebcfbd)}
+#cs.nightgarden {--au:#96682a;--moth:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 24'%3E%3Cg fill='none' stroke='%23b8893a' stroke-width='1.2'%3E%3Cpath d='M75 7V20M75 7Q77 2 81 0M75 7Q73 2 69 0M0 11H38M112 11H150'/%3E%3Cpath fill='%23b8893a' d='M41 8l3 3-3 3-3-3zM109 8l3 3-3 3-3-3z'/%3E%3C/g%3E%3C/svg%3E") 50%/150px 24px no-repeat;--wing:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='74 0 30 24'%3E%3Cpath fill='%23b8893a2e' stroke='%23b8893a' stroke-width='1.2' d='M75 9C78 3 90-1 102 1C104 6 94 13 84 13C88 18 82 24 79 20Q76 16 75 9M80 9L95 4'/%3E%3C/svg%3E");background:linear-gradient(168deg,#cbb4cb,#dcc4cd 46%,#ebcfbd)}
 @media(prefers-color-scheme:dark){#cs.nightgarden {--au:#b8893a;background:radial-gradient(90% 50% at 80% 0,#321a3c,#0000),linear-gradient(#150a19,#0f1715)}}
 #cs.nightgarden :is(h1,#csWho b,.kq,.kn,dialog h2) {font-family:Didot,"Bodoni 72","Hoefler Text",Baskerville,var(--khead);letter-spacing:0}
-#cs.nightgarden .ktop {padding-bottom:38px;background:var(--moth);background-position:50% calc(100% - 6px)}
+/* the wings, each by itself, so that they beat, very slowly */
+#cs.nightgarden :is(.ktop,.kprof h2)::before, #cs.nightgarden :is(.ktop,.kprof h2)::after, #cs.nightgarden #csTray::before, #cs.nightgarden #csTray::after {content:"";position:absolute;left:calc(50% - 1px);bottom:var(--w,0px);width:30px;height:24px;background:var(--wing);transform-origin:1px 50%;pointer-events:none;animation:nightgarden-wing 9s ease-in-out infinite alternate}
+#cs.nightgarden :is(.ktop,.kprof h2)::after, #cs.nightgarden #csTray::after {scale:-1 01}
+@keyframes nightgarden-wing{to{transform:perspective(120px) rotateY(-38deg)}}
+#cs.nightgarden .ktop {position:relative;--w:6px;padding-bottom:38px;background:var(--moth);background-position:50% calc(100% - 6px)}
 #cs.nightgarden :is(#csFind,#csGear) {color:var(--live)}
 #cs.nightgarden .kcard {display:grid;gap:10px;padding:2px 13px}
 #cs.nightgarden :is(.krow,.kopt,.kwait,.kbio) {--f:var(--card);--n:9px;--y:#0000 calc(var(--n) - .5px),var(--au) var(--n) calc(var(--n) + .7px),#0000 calc(var(--n) + 1.2px);--z:#0000 var(--n),var(--f) calc(var(--n) + .5px);border-radius:0;background:radial-gradient(circle at 0 0,var(--y)) 0 0/20px 20px,radial-gradient(circle at 100% 0,var(--y)) 100% 0/20px 20px,radial-gradient(circle at 0 100%,var(--y)) 0 100%/20px 20px,radial-gradient(circle at 100% 100%,var(--y)) 100% 100%/20px 20px,linear-gradient(var(--au),var(--au)) 50% 0/calc(100% - 18px) 1px,linear-gradient(var(--au),var(--au)) 50% 100%/calc(100% - 18px) 1px,linear-gradient(var(--au),var(--au)) 0 50%/1px calc(100% - 18px),linear-gradient(var(--au),var(--au)) 100% 50%/1px calc(100% - 18px),radial-gradient(circle at 0 0,var(--z)) 0 0/51% 51%,radial-gradient(circle at 100% 0,var(--z)) 100% 0/51% 51%,radial-gradient(circle at 0 100%,var(--z)) 0 100%/51% 51%,radial-gradient(circle at 100% 100%,var(--z)) 100% 100%/51% 51%;background-repeat:no-repeat}
@@ -1189,8 +1193,8 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.nightgarden .km.big, #cs.nightgarden .me .km.big {box-shadow:none}
 #cs.nightgarden .ksys {justify-content:center}
 #cs.nightgarden .ksys::before, #cs.nightgarden .ksys::after {content:"";width:5px;height:5px;flex:none;background:var(--au);transform:rotate(45deg)}
-#cs.nightgarden #csTray {padding-top:28px;background:linear-gradient(var(--card),var(--card)) 0 12px/100% 100% no-repeat;position:relative}
-#cs.nightgarden #csTray::before {content:"";position:absolute;inset:1px 0 auto;height:24px;background:var(--moth),linear-gradient(var(--au),var(--au)) 0 10.5px/calc(50% - 74px) 1.2px no-repeat,linear-gradient(var(--au),var(--au)) 100% 10.5px/calc(50% - 74px) 1.2px no-repeat}
+#cs.nightgarden #csTray {padding-top:28px;background:var(--moth) local,linear-gradient(var(--au),var(--au)) 0 0/calc(50% - 74px) 1.2px no-repeat local,linear-gradient(var(--au),var(--au)) 0 0/calc(50% - 74px) 1.2px no-repeat local,linear-gradient(var(--card),var(--card)) 0 0/100% 100% no-repeat;background-position:50% 1px,0 11.5px,100% 11.5px,0 12px;position:relative}
+#cs.nightgarden #csTray::before, #cs.nightgarden #csTray::after {top:1px;bottom:auto}
 #cs.nightgarden .kq {text-align:center;padding-bottom:3px}
 #cs.nightgarden .kopt:not(.kpk) {--f:var(--opt);justify-content:flex-start;text-align:start;min-height:50px;padding:8px 18px}
 #cs.nightgarden .kopt:not(.kpk)::before {--m:3.5px;content:"";flex:none;width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at calc(50% + var(--m)) 45%,var(--opt) 7.8px,#0000 8.3px),var(--live);box-shadow:0 0 0 1px var(--live)}
@@ -1203,7 +1207,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.nightgarden .kown button {background:var(--key);color:var(--keyink);box-shadow:inset 0 0 0 2px var(--key),inset 0 0 0 3px var(--keyink)}
 #cs.nightgarden .kwait {--f:var(--wait);padding:16px 18px}
 #cs.nightgarden .kwait .kring {color:#e6c680}
-#cs.nightgarden .kprof h2 {padding-bottom:32px;background:var(--moth);background-position:50% 100%}
+#cs.nightgarden .kprof h2 {position:relative;padding-bottom:32px;background:var(--moth);background-position:50% 100%}
 #cs.neon :is(#csList,#csChat) {background:radial-gradient(circle,#ff9d7a 2px,#0000 2.5px) 6px 10px/54px 54px,radial-gradient(circle,#a68be0 2px,#0000 2.5px) 33px 37px/54px 54px,var(--bg)}
 #cs.neon h1 {font-size:31px;font-weight:800;font-style:italic;letter-spacing:-.03em;line-height:1.05;text-shadow:2px 2px 0 #ffb59a}
 #cs.neon .kbar {gap:4px}
@@ -1523,7 +1527,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .kprof {width:420px;height:fit-content;max-height:88%;margin:auto;border-radius:26px}
 }
 @media(prefers-reduced-motion:reduce){
-#cs *, #cs ::before {animation:none!important;scroll-behavior:auto!important}
+#cs *, #cs ::before, #cs ::after {animation:none!important;scroll-behavior:auto!important}
 }
 /* ---------- the settings panel (see PANEL): any game can open it, in its own colours ---------- */
 #panel{position:fixed;inset:0;z-index:9;background:#0006;color:var(--ink,#e7e9ef);font:450 16px/1.36 var(--ktext,var(--font))}

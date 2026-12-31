@@ -927,7 +927,7 @@ async function asPage(zip, title, look) {
   for (let at = 0; at < zip.size; at += step) parts.push(await new Promise((done, bad) => { const f = new FileReader(); f.onload = () => done(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = () => bad(f.error); f.readAsDataURL(zip.slice(at, at + step)); }));
   return new Blob([top, ...parts, rest], { type: "text/html" });
 }
-const pageSize = () => (low(setting("lock skin")) === "on" ? 3.2e5 : 4.6e5) + (weight() - spare()) * 4 / 3; // (the player, with one skin or all, and the files it uses as text)
+const pageSize = () => (low(setting("lock skin")) === "on" ? 3.2e5 : 4.65e5) + (weight() - spare()) * 4 / 3; // (the player, with one skin or all, and the files it uses as text)
 const exportPage = () => {
   const go = () => tried(async () => { const text = whole(), file = rec.out || rec.web ? rec.file : naming(), folder = await shelf.lean({ ...rec, text, file, others: othersOf(file) }, media); await saveAs("page", plainName(D.title) + ".html", async () => asPage(await packed(folder), D.title, await lockedLook(folder))); });
   if (pageSize() > 3e8) toast($t("Its pictures, sounds and videos are too much for one page. Publish the story, or export the project.")); else if (pageSize() > 2e7) sure($t("Export a page of about {size}?", { size: big(pageSize()) }), $t("It has to load as a whole before the story starts, and a phone can run out of memory. A published story fetches each video when it is needed."), go, $t("Export")); else go();
