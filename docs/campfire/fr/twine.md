@@ -33,11 +33,17 @@ Avant cela, tout autre format affiche les lignes entre crochets comme du texte.
   choix, images, sons, attentes, conditions, discussions, fins, mots en gras et plus
   encore. Une ligne vient de la dernière personne qui a parlé, et la partie à remplacer
   est sélectionnée.
+- **Erreurs** : une ligne sans doute mal écrite, un `[if …]` sans `[end if]` et `Me:` au
+  lieu de `You:` passent en rouge pendant la frappe. Tout autre texte entre crochets est
+  un message système.
 - ***Jouer* et *Tester*** recommencent l’histoire à chaque fois, et listent d’abord les
   lignes sans doute mal écrites. *Tester* désactive aussi *Temps d’attente*, et *Tester à
   partir d’ici* commence au passage ouvert. Twine n’a ni les images ni les sons de
   l’histoire : déposez son dossier `media` sur la page, ou utilisez *Add pictures and
   sounds*. Le navigateur les garde pour la fois suivante.
+- **La barre sous l’histoire**, avec *Jouer* et *Tester*, donne le nom du passage en
+  cours : vous savez lequel corriger. Ses boutons recommencent ce passage ou toute
+  l’histoire, passent les attentes et montrent les variables, que vous pouvez modifier.
 - ***Publier dans un fichier*** crée une seule page web qui joue l’histoire et garde la
   progression. Ses images et ses sons sont cherchés dans un dossier nommé `media`, à côté
   de la page.

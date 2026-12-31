@@ -17,7 +17,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), zlib = require("zlib"), crypto = require("crypto");
 const WORDS = require("./words.js");
-const { cut } = require("./storyonly.js"), { inPhone } = require("./phone.js"), { format } = require("./twineformat.js");
+const { cut } = require("./storyonly.js"), { inPhone } = require("./phone.js"), { format } = require("./twineformat.js"), { WATCH } = require("./watch.js");
 const ROOT = path.join(__dirname, ".."), HOME = "https://campfires.ink/";
 
 // A zip of a folder's story and media, in a folder of its name.
@@ -88,22 +88,8 @@ toast = () => {}; tabTakes = () => {}; tabKeeps = () => true; notifyLines = () =
 history.pushState = () => { throw new Error("The editor keeps its own history."); };
 for (const k of Object.keys(prefs)) delete prefs[k]; Object.assign(prefs, { music: false, sound: false, lang: {}, delays: {} });
 const ID = "editor-preview"; G.only = true; G.tw = { id: ID, trial: false, quick: false, async beside() {}, keep() {}, foot: [] };
-// "Vars survive restarts": last, the variables the play of the story whose was last seen with; held, those this play began with
-// been: how the passage the play begins at was come to, when that passage alone was restarted
-let hold = false, whose = 0, last = null, held = null, been = null; const again = () => { held = hold && last || been && been.vars; };
-const begins = csBegin; csBegin = () => { CS.S.been = been; begins(held); }; const restores = csRestore; csRestore = (K) => { CS.S.been = been; return restores(K); }; const agains = csAgain; csAgain = (path) => { if (!path) again(); agains(path); };
-const redo = doRestart; doRestart = async (ask) => { const [first] = E.getSequence(), was = held; again(); G.story.hold = held; await redo(ask); if (E.getSequence()[0] === first) G.story.hold = held = was; }; // (not restarted after all)
-// a plain Twee story, with no chat in it, plays in the player's own look. plain: what the last one was at
-let plain = null, origin = {}; loadSave = async () => (plain ? { player: plain } : null);
-const boots = bootTwee; bootTwee = async (d) => { G.story = d.w; d.w.hold = held; d.w.been = been; d.w.came = {}; await boots(d); if (plain) E.changeLanguage(d.w.lang, d.w); origin = d.w.origin || {}; };
-const tellPlain = () => {
-  const st = E.getPlayerData(), now = Date.now(), shown = st.seq.filter((n) => n.availableTime <= now), place = shown.length === st.seq.length ? st.cur : (shown.filter((n) => n.src).pop() || {}).src || "";
-  last = { ...st.vars }; const at = origin[place] || place; parent.heard({ at, vars: { ...st.vars }, chat: "", came: G.story.came[at] });
-};
-const draws = refresh; refresh = (o) => { draws(o); if (!CS.on && E && E.twee) tellPlain(); };
-const tell = () => { if (!CS.on) return; let vars = {}, at = "", came; try { at = CS.st.at.origin().passage; came = CS.st.at.came; vars = { ...CS.st.at.show().vars }; last = vars; } catch (e) { /* the play has stopped */ } parent.heard({ at, vars, chat: CHATLOOK.at, came }); };
-const ran = csRun; csRun = () => { ran(); tell(); };
-window.looks = LOOKS;
+const heard = (now) => parent.heard(now);
+${WATCH}window.looks = LOOKS;
 // the skin that a story keeps to, "" when the reader can choose. files: [{name, text}]
 window.lockedLook = (files) => { try { const l = CHATS.stories(files).stories.map((s) => chatSkinLock(s.langs)); return l.every((x) => x === l[0]) ? l[0] || "" : ""; } catch (e) { return ""; } };
 // the story's infinite loops and whether it can get to an ending; null for a text that isn't a story. hushStory: nothing of it plays on

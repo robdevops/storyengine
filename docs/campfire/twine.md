@@ -31,11 +31,18 @@ Until then, any other format shows the bracket lines as text.
   messages, choices, pictures, sounds, waits, ifs, chats, endings, bold
   words and more. A line is from whoever spoke last, and the part to write
   over is selected.
+- **Mistakes** turn red as you type: a line that looks misspelt, an
+  `[if …]` with no `[end if]`, and `Me:` written for `You:`. Any other
+  words in brackets are a system message.
 - ***Play* and *Test*** start the story afresh each time, and first list
   the lines that are perhaps misspelt. *Test* also turns *Delays* off, and
   *Test From Here* starts at the passage open. Twine has no pictures or
   sounds of the story: drop its `media` folder on the page, or use *Add
   pictures and sounds*. The browser keeps them for the next time.
+- **The bar under the story**, in *Play* and *Test*, names the passage
+  being played, so that you know which one to mend. Its buttons restart
+  that passage, start the story over, skip the waits, and show the
+  variables, to be read or changed.
 - ***Publish to File*** makes one web page that plays the story, with the
   reader's place kept. Its pictures and sounds are looked for in a folder
   named `media` beside the page.

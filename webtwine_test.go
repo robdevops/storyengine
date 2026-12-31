@@ -107,7 +107,7 @@ func TestTwineNames(t *testing.T) {
 func TestTwineButtons(t *testing.T) {
 	f := twineFormat(t)
 	script := `
-const format = {}; new Function("return " + process.argv[2]).call(format); eval(process.argv[2].replace("call(this)", "call(format)"));
+const format = {}; new Function("return " + process.argv[2]).call(format); eval(process.argv[2].replace("call(this,", "call(format,"));
 const it = format.editorExtensions.twine["^2.4.0-alpha1"].codeMirror, bar = it.toolbar(null, { foregroundColor: "#000" });
 const buttons = bar.flatMap((b) => b.type === "menu" ? b.items.filter((x) => x.type === "button") : [b]);
 const press = (id, text, from, to = from) => {
@@ -166,5 +166,125 @@ console.log(JSON.stringify({ Tops: bar.map((b) => b.label), Icons: bar.every((b)
 		if len(web) > 0 {
 			t.Errorf("%s: the page says %v", p.ID, web)
 		}
+	}
+}
+
+// TestTwineLabels asks for the toolbar in each of its languages: every
+// label is in it, or in English when we don't have the language.
+func TestTwineLabels(t *testing.T) {
+	f := twineFormat(t)
+	out, err := exec.Command("node", "-e", `
+const format = {}; new Function("return " + process.argv[2]).call(format); const it = format.editorExtensions.twine["^2.4.0-alpha1"].codeMirror;
+const all = (locale) => it.toolbar(null, { foregroundColor: "#000", locale }).flatMap((b) => [b, ...(b.items || [])]).map((b) => b.label).filter(Boolean), en = all("en-US");
+const same = (l) => all(l).filter((w, i) => w === en[i]).length;
+console.log(JSON.stringify([all("de")[0], all("pt-BR")[0], all("zh-CN")[0], all(undefined)[0], en.length, ...["de", "es", "fr", "ja", "ko", "ru", "zh-TW"].map(same)]));`, "--", "x", f.Hydrate).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []any
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	if want := []any{"Nachricht", "Message", "消息", "Message"}; !reflect.DeepEqual(got[:4], want) || got[4].(float64) < 40 {
+		t.Errorf("%q", got)
+	}
+	for i, n := range got[5:] { // (a few words are the same: Video, Chats, Message, Style)
+		if n.(float64) > 5 {
+			t.Errorf("language %d has %v labels in English", i, n)
+		}
+	}
+}
+
+// TestTwineMistakes colours lines as Twine's editor does: the lines marked as
+// mistakes are those that the player finds, too.
+func TestTwineMistakes(t *testing.T) {
+	f := twineFormat(t)
+	lines := []string{"[wait 8s]", "[wiat 8s]", "[Wait 8s]", "[pictre gate.png]", "Alice: [pictre gate.png]", "Alice: [picture gate.png]", "[picture]", "[music rain]", "[music rain.mp3 once]", "[music off]", "[signal lost]",
+		"[Alice is away 8s]", "[Alice is offline]", "[esle]", "[ending]", "[photo gate.png]", "[location]", "[chat]", "[ask 3]", "[ask pet Name it]", "[checkpoint Day 2]", "[chekpoint Day 2]", "[profile Alice]", "[profile Alice: Hi]",
+		"[Bob is busy]", "Alice: [sound door.mp3]", "Alice: [loudly] Hi", "[set 3]", "[set trust + 1]", "[set key]", "Me: Hi", "you: Hi", "YOU: Hi", "You: Hi", "Alice: Hi", "Hello: there", "// [wiat 8s]", "[[Go|Next]]", "[if]", "[delay 3s]", "[midnight 3s]",
+		"[if key]", "[end if]", "[ wait 8s]", "[ wiat 8s ]", "[music Off]", "[music rain.mp3 ONCE]", "[music rain.MP3]", "Me:Hi", "you:Hi", "You:Hi", "Alice:Hi", "[if key]\nAlice: Hi\n[end if ]", "[ if key]\nAlice: Hi\n[ endif\t]",
+		"You: [voice hello.mp3]", "You: [video yard.mp4]", "You: [picture gate.gif]", "You: [picture gate.png]", "You: [picture gate.JPG: Look]", "You: [location The gate]", "You: [location]", "You: [wait 8s]", "You: [laughs]", "You: [picture $x]", "You: [wiat 8s]", "You: [sound a.mp3]", "You: [picture gate.png] Hi", "You: [ending Done]", "You: [checkpoint Two]", "You: [set key]", "You: [chat Bob]", "You: [ask pet]", "You: [music rain.mp3]", "You: [profile Alice: Hi]", "You: [wait]", "You: [voice]", "You: [picture]", "Alice: [location]", "Alice: [voice]", "Alice: [wait 8s]", "[ else]", "[ set key]", "[ end if]", "[ ending Done]", "[ chat Bob]", "[ laughs]", "You: [voicemail]", "You: [music]", "You: [ending]", "You: [ask 3]", "You: [set 3]", "You: [else]", "You: [end if]", "You: [if key]", "You: [if]", "You: [profile Alice]", "[ checkpoint Two]", "[ ask pet]", "[ music rain.mp3]", "[ profile Alice: Hi]", "[ group Us: Alice, Bob]", "[ location The gate]", "You: [vioce a.mp3]",
+		"[if key]\nAlice: Hi\n[else]\nAlice: No\n[end if]", "<<if $key>>\n[end if]"}
+	in, _ := json.Marshal(lines)
+	var player, editor []bool
+	webChat(t, `console.log(JSON.stringify(JSON.parse(process.argv[2]).map((l) => { const text = ":: Start\n[chat Alice]\nAlice: Hm.\n" + l + "\n[[Next]]\n\n:: Next\n[ending Done]\n"; return CHATS.faults(text, CHATS.stories([{ name: "x.twee", text }]).stories[0].langs[0].make()).length > 0; })));`, &player, string(in))
+	out, err := exec.Command("node", "-e", `
+const format = {}; new Function("return " + process.argv[2]).call(format); const mode = format.editorExtensions.twine["^2.4.0-alpha1"].codeMirror.mode();
+// a line as CodeMirror gives it to a mode
+class Line {
+  constructor(all, n) { this.all = all; this.n = n; this.string = all[n]; this.pos = 0; }
+  sol() { return this.pos === 0; } eol() { return this.pos >= this.string.length; } peek() { return this.string[this.pos]; } next() { return this.string[this.pos++]; } lookAhead(n) { return this.all[this.n + n]; }
+  match(re) { const m = this.string.slice(this.pos).match(re); if (!m || m.index) return null; this.pos += m[0].length; return m; } eatWhile(re) { while (!this.eol() && re.test(this.peek())) this.pos++; }
+}
+console.log(JSON.stringify(JSON.parse(process.argv[3]).map((l) => {
+  const all = ("[chat Alice]\nAlice: Hm.\n" + l + "\n[[Next]]").split("\n"), state = mode.startState(); let wrong = false;
+  all.forEach((x, n) => { const s = new Line(all, n); while (!s.eol()) { const was = s.pos; if (mode.token(s, state) === "error") wrong = true; if (s.pos === was) throw new Error("stuck in " + x); } });
+  return wrong;
+})));`, "--", "x", f.Hydrate, string(in)).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(out, &editor); err != nil {
+		t.Fatal(err)
+	}
+	marked := 0
+	for i, l := range lines {
+		if player[i] != editor[i] {
+			t.Errorf("%q: the player says %v, the editor %v", l, player[i], editor[i])
+		} else if editor[i] {
+			marked++
+		}
+	}
+	if marked < 15 || marked > len(lines)-15 {
+		t.Errorf("%d of %d lines are marked", marked, len(lines))
+	}
+}
+
+// TestTwineDesk uses the bar under a story that Twine's Test opened: it names
+// the passage, starts it again as it was come to, changes a variable where the
+// play is, and turns the waits on. A published page has no bar.
+func TestTwineDesk(t *testing.T) {
+	f := twineFormat(t)
+	const it = `<tw-storydata name="The gate" startnode="1" ifid="A1" format="campfire" hidden><tw-passagedata pid="1" name="Start" tags="">[group Neighbours: Alice, Bob]
+[set trust to 2]
+Alice: Hello.
+[[Go on|Yard &quot;old&quot;]]</tw-passagedata><tw-passagedata pid="2" name="Yard &quot;old&quot;" tags="">Bob: Trust is $trust.
+[set key]
+[[In|End]]</tw-passagedata><tw-passagedata pid="3" name="End" tags="">[set trust + 1]
+[if key]
+Alice: Open.
+[else]
+Alice: Shut.
+[end if]
+[ending Done]</tw-passagedata></tw-storydata>`
+	page := []byte(strings.NewReplacer("{{STORY_DATA}}", it, "{{STORY_NAME}}", "The gate").Replace(f.Source))
+	var none bool
+	webPageOf(t, page, "", `await twineBoot(document.querySelector("tw-storydata")); return ![...document.documentElement.children].some((e) => e.shadowRoot);`, &none)
+	if !none {
+		t.Error("a published page has the bar")
+	}
+	var got []string
+	webPageOf(t, page, "", `location.hash = "#/stories/x/test"; await twineBoot(document.querySelector("tw-storydata"));
+const root = [...document.documentElement.children].find((e) => e.shadowRoot).shadowRoot, $1 = (id) => root.getElementById(id), out = [];
+const now = async (how) => { await sleep(30000); out.push(how + ": " + $1("at").textContent + " | " + [...root.querySelectorAll("input")].map(({ type, checked, value, dataset }) => dataset.v + " " + (type === "checkbox" ? checked : value)).join(", ") + " | " + said().join(" / ") + " | " + CS.at); };
+const put = async (k, v) => { const i = root.querySelector("[data-v=" + k + "]"); if (i.type === "checkbox") i.checked = v; else i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); };
+$1("show").click(); await now("opened"); csAnswer(0); await now("on");
+put("trust", "7"); await now("trust"); $1("anew").click(); await now("anew"); $1("anew").click(); await now("twice");
+put("key", false); await now("key"); csAnswer(0); await now("shut");
+$1("over").click(); await now("over"); $1("skip").click(); out.push("skip " + CS.S.skip + " " + $1("skip").getAttribute("aria-pressed"));
+return out;`, &got)
+	want := []string{
+		`opened: Start | trust 2, key false | Hello. | Neighbours`,
+		`on: Yard "old" | trust 2, key true | Hello. / Me: Go on / Trust is 2. | Neighbours`,
+		`trust: Yard "old" | trust 7, key true | Hello. / Me: Go on / Trust is 7. | Neighbours`,
+		`anew: Yard "old" | trust 7, key true | Trust is 7. | Neighbours`,
+		`twice: Yard "old" | trust 7, key true | Trust is 7. | Neighbours`,
+		`key: Yard "old" | trust 7, key false | Trust is 7. | Neighbours`,
+		`shut: End | trust 8, key false | Trust is 7. / Me: In / Shut. | Neighbours`,
+		`over: Start | trust 2, key false | Hello. | Neighbours`,
+		`skip false false`,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

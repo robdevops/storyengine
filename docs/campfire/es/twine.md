@@ -31,11 +31,17 @@ Con cualquier otro formato, las líneas entre corchetes se muestran como texto.
   existen: mensajes, opciones, imágenes, sonidos, esperas, condiciones, chats, finales,
   negritas y más. La línea es de quien habló por última vez, y queda seleccionada la parte
   que debes reemplazar.
+- **Errores**: una línea que parece mal escrita, un `[if …]` sin `[end if]` y `Me:` en
+  lugar de `You:` se ponen en rojo mientras escribes. Cualquier otro texto entre corchetes
+  es un mensaje del sistema.
 - ***Play* y *Test*** empiezan la historia de cero cada vez, y primero muestran las líneas
   que quizá estén mal escritas. *Test* también desactiva *Esperas*, y *Test From Here*
   empieza en el pasaje abierto. Twine no tiene imágenes ni sonidos de la historia: suelta su
   carpeta `media` en la página o usa *Add pictures and sounds*. El navegador los guarda
   para la próxima prueba.
+- **La barra bajo la historia**, en *Play* y *Test*, muestra el nombre del pasaje en
+  curso, para que sepas cuál corregir. Sus botones reinician ese pasaje, reinician la
+  historia, saltan las esperas y muestran las variables, que ahí mismo se cambian.
 - ***Publish to File*** crea una sola página web con la historia, que conserva el progreso
   del lector. Sus imágenes y sonidos se buscan en una carpeta llamada `media` junto a la
   página.

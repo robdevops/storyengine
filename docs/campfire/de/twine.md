@@ -32,11 +32,18 @@ Mit jedem anderen Format erscheinen die Klammerzeilen als Text.
   und Menüs über dem Abschnitt schreiben jede Art von Zeile: Nachrichten, Antworten,
   Bilder, Töne, Wartezeiten, Wenn-Zeilen, Chats, Enden, Fettes und mehr. Eine Zeile kommt
   von der Figur, die zuletzt gesprochen hat, und was du überschreiben sollst, ist markiert.
+- **Fehler** werden beim Tippen rot: eine Zeile, die nach einem Tippfehler aussieht, ein
+  `[if …]` ohne `[end if]` und `Me:` statt `You:`. Alle anderen Wörter in Klammern sind
+  eine Systemnachricht.
 - ***Spiele* und *Test*** beginnen die Geschichte jedes Mal neu und nennen zuerst die
   Zeilen, die nach einem Tippfehler aussehen. *Test* schaltet außerdem *Wartezeiten* aus,
   und *Teste Ab Hier* beginnt mit dem offenen Abschnitt. Twine hat keine Bilder oder Töne
   der Geschichte: Zieh ihren Ordner `media` auf die Seite oder klick auf *Add
   pictures and sounds*. Der Browser merkt sie sich.
+- **Die Leiste unter der Geschichte** nennt bei *Spiele* und *Test* den laufenden
+  Abschnitt, damit du weißt, welchen du verbessern musst. Ihre Knöpfe starten diesen
+  Abschnitt oder die ganze Geschichte neu, überspringen das Warten und zeigen die
+  Variablen, die du dort ändern kannst.
 - ***Als Datei veröffentlichen*** ergibt eine einzige Webseite, die die Geschichte abspielt
   und sich die Stelle beim Lesen merkt. Ihre Bilder und Töne sucht sie in einem Ordner
   namens `media` neben der Seite.
