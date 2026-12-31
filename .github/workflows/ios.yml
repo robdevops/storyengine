@@ -27,6 +27,20 @@ jobs:
         run: |
           APP_NAME="Night train" APP_ID=ink.campfires.test mobile/ios.sh mobile/ios/test/story
           cat mobile/ios/test/picture.js >> mobile/build/ios/App/App/public/app.js
+          # for now: the notification says what became of its picture
+          f=$(find mobile/build/ios/App -name AppDelegate.swift | head -1)
+          python3 - "$f" <<'PY'
+          import sys
+          p = sys.argv[1]; s = open(p).read(); a = "        center.add(UNNotificationRequest(identifier: id"
+          assert s.count(a) == 1
+          open(p, "w").write(s.replace(a, '''        var why = "none"
+                  if let pic {
+                      let probe = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
+                      do { try pic.write(to: probe); _ = try UNNotificationAttachment(identifier: "", url: probe); why = "fine" } catch { why = "\\(error)" }
+                  }
+                  note.body = "\\(pic?.count ?? 0) bytes, \\(note.attachments.count) on it: \\(why)"
+          ''' + a))
+          PY
           ruby mobile/ios/test/add.rb mobile/build/ios/App/App.xcodeproj mobile/ios/test/AppTests.swift
       - name: play
         run: |
