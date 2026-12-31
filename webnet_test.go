@@ -367,3 +367,49 @@ setTimeout(() => { const left = [...O.$alarms.keys()]; notes.Cancel(1); O.$still
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
+
+// TestWebNetDays: the start of each of a MonoGame game's days is kept, and
+// once an ending was reached the story goes back to one: the game's files
+// are that day's again, its settings as they are now but for the language,
+// and the later days are dropped. A game started again drops them too.
+func TestWebNetDays(t *testing.T) {
+	var got map[string]string
+	webNet(t, webCode(t, []string{"const netDayIds = ", "function netDays(", "async function netDayBack("})+`
+const kv = new Map(), toasts = [], log = []; let sure = true;
+const kvKeep = (db, k, v) => { kv.set(k, structuredClone(v)); }, kvKept = async (k) => structuredClone(kv.get(k)), toast = (m) => { toasts.push(m.slice(0, 15)); }, closeMenu = () => {}, showStart = () => {};
+const confirmBox = async (q) => { log.push(q); return sure; }, netStop = () => { log.push("stop"); }, netStart = () => { log.push("start"); }, netKeep = () => {}; setTimeout = (f) => f();
+const kvGet = kvKept, tabKeeps = () => true, db = { transaction: () => ({ objectStore: () => ({ put: (v, k) => kvKeep(db, k, v) }) }) };
+const NET = { on: true, db, key: "net:garden", fs: new Map(), jobs: [], days: { done: false, over: false, list: [] }, seen: [] };
+const put = (o) => { for (const [k, v] of Object.entries(o)) NET.fs.set("/data/" + k + ".save", JSON.stringify(v)); netDays(); };
+const days = () => NET.days.list.map((d) => d.id + "=" + d.n).join(" ") + (NET.days.done ? " done" : ""), out = {};
+(async () => {
+  put({ cn: { "current-language": "en", speed: 1 }, m: { m: ["0601"] }, m0601: { m: [] } }); out.before = days();
+  put({ m0601: { m: ["Hello, Alice."] }, sv: 1 }); put({ m0601: { m: ["Hello, Alice.", "Hello, Bob."] }, sv: 2 });
+  NET.jobs = [1]; put({ m: { m: ["0601", "0602"] }, m0602: { m: ["Rain."] }, sv: 3 }); out.busy = days(); NET.jobs = []; put({ sv: 4 });
+  NET.over = false; put({ m: { m: ["0601", "0602", "0605"] }, m0605: { m: ["Sun."] }, sv: 5 }); out.three = days();
+  NET.over = true; put({ sv: 6 }); put({ sv: 7 }); out.end = days(); out.toasts = toasts.join();
+  put({ cn: { "current-language": "fr", speed: 3 } });
+  sure = false; await netDayBack(NET.days.list[1]); out.no = log.join("|"); log.length = 0; sure = true;
+  await netDayBack(NET.days.list[1]); out.back = days(); out.did = log.join("|"); out.files = [...NET.fs].map(([k, v]) => k.slice(6, -5) + ":" + v).join(" "); out.kept = JSON.stringify(kv.get("net:garden:days"));
+  put({ m: { m: ["0601", "0602", "0604"] }, m0604: { m: ["Fog."] }, sv: 8 }); out.other = days();
+  NET.fs.delete("/data/m0602.save"); NET.fs.delete("/data/m0604.save"); put({ m: { m: ["0601"] }, m0601: { m: [] } }); put({ m0601: { m: ["Hello, Alice."] } }); out.again = days();
+  // begun before days were kept: the day it stands in has no start to go back to
+  NET.days = { done: false, over: false, list: [] }; put({ m: { m: ["0601", "0602"] }, m0602: { m: ["Rain."] } }); NET.days.list = []; NET.seen = netDayIds(); put({ sv: 9 }); out.old = days();
+  put({ m: { m: ["0601", "0602", "0603"] }, m0603: { m: ["Hail."] } }); out.next = days();
+  NET.over = true; put({ m: { m: ["0601", "0602", "0603", "0606"] }, m0606: { m: ["The end."] } }); out.last = days(); // (an ending's own day)
+  log.length = 0; const wait = netDayBack(NET.days.list[0]); NET.days = { list: [] }; await wait; out.moved = log.join("|"); // (opened again behind the question)
+  console.log(JSON.stringify(out));
+})();`, &got)
+	const ask = "Go back to the start of Day 2? Everything after it is lost."
+	want := map[string]string{
+		"before": "", "busy": "0601=1", "three": "0601=1 0602=2 0605=3", "end": "0601=1 0602=2 0605=3 done", "toasts": "Earlier days ar",
+		"no": ask, "did": ask + "|stop|start", "back": "0601=1 0602=2 done",
+		"files": `cn:{"current-language":"en","speed":3} m:{"m":["0601","0602"]} m0601:{"m":["Hello, Alice.","Hello, Bob."]} sv:4 m0602:{"m":["Rain."]}`,
+		"kept":  `{"done":true,"over":false,"list":[{"id":"0601","n":1},{"id":"0602","n":2}]}`,
+		"other": "0601=1 0602=2 0604=3 done", "again": "0601=1 done", "old": "", "next": "0603=3", "last": "0603=3 done",
+		"moved": "Go back to the start of Day 3? Everything after it is lost.",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}

@@ -16386,6 +16386,9 @@ function netWhole($) {
   let next, tell, choose, save, load, copy, state;
   try { next = find(S, "Continue", 0); tell = find(S, "VariableStateDidChangeEvent", 2); choose = find(S, "ChooseChoiceIndex", 1); state = find(S, "get_state", 0); save = find(A, "ToJson", 0); load = find(A, "LoadJson", 1); copy = find(A, "Copy", 0); } catch (e) { return false; }
   if (![next, tell, choose, save, load, copy, state].every(Boolean)) return false;
+  // (where the story stands each time the game saves it: at an ending there is nothing to come and nothing to choose)
+  let more, picks; try { more = find(A, "get_canContinue", 0); picks = find(A, "get_currentChoices", 0); } catch (e) { /* endings go unnoticed */ }
+  const stands = (st) => { if (more && picks) try { NET.over = !more.f(st) && !picks.f(st).get_Count(); } catch (e) { more = null; } };
   const LATER = new Error("mid-line save"); let held = [], inside = 0, redo = null;
   const wrap = (m, f) => { let g = m.f; Object.defineProperty(m, "f", { get: () => w, set: (x) => { g = x; } }); const w = (...a) => f((...b) => g(...b), ...a); }; // (the first call compiles it, setting f)
   const again = () => { const l = held; held = []; for (const h of l) { redo = h; try { tell.f(...h.a); } finally { redo = null; } } };
@@ -16395,7 +16398,7 @@ function netWhole($) {
   });
   wrap(tell, (f, ...a) => { try { return f(...a); } catch (e) { if (e !== LATER) throw e; held.push({ a, at: null }); } });
   wrap(choose, (f, ...a) => { if (!inside) again(); return f(...a); });
-  wrap(save, (f, st) => { if (redo) return f(redo.at || st); if (inside) throw LATER; again(); return f(st); });
+  wrap(save, (f, st) => { if (redo) return f(redo.at || st); if (inside) throw LATER; again(); stands(st); return f(st); });
   wrap(load, (f, ...a) => { held = []; return f(...a); });
   return true;
 }
@@ -16739,6 +16742,36 @@ function netKeep(now) {
   if (!now) { NET.saver = setTimeout(() => netKeep(true), 250); return; }
   if (!NET.dirty || !NET.db) return;
   NET.dirty = false; kvKeep(NET.db, NET.key, [...NET.fs], () => { NET.dirty = true; });
+  if (!NET.dead) try { netDays(); } catch (e) { console.warn("days:", e); }
+}
+/* The start of each day of the story: a copy of the game's own files as they were then, to go back to once an ending was
+   reached. A day has a file of messages of its own (/data/mMMDD.save, and m.save the list of them). NET.days is
+   { done: an ending was reached, over: the story is at one, list: [{ id, n: the day's number }] }, kept beside the progress. */
+const netDayIds = () => { let l = []; try { l = JSON.parse(NET.fs.get("/data/m.save")).m; } catch (e) { /* none so far */ } return (Array.isArray(l) ? l : []).filter((d) => { try { return JSON.parse(NET.fs.get("/data/m" + d + ".save")).m.length > 0; } catch (e) { return false; } }); };
+function netDays() {
+  const D = NET.days; if (!D || !NET.seen) return;
+  const ids = netDayIds(), id = ids[ids.length - 1], was = JSON.stringify(D);
+  D.list = D.list.filter((d) => ids.includes(d.id)); // (the game was started again)
+  if (id && !NET.seen.includes(id) && !D.list.some((d) => d.id === id) && !NET.jobs.length && !NET.over && tabKeeps()) { D.list.push({ id, n: ids.length }); NET.db.transaction("kv", "readwrite").objectStore("kv").put([...NET.fs], NET.key + ":day:" + id); }
+  if (!NET.jobs.length) NET.seen = ids;
+  if (NET.over !== undefined && NET.over !== D.over) {
+    D.over = NET.over;
+    if (D.over) { D.done = true; if (D.list.length) setTimeout(() => { if (NET.on && NET.days === D) toast("Earlier days are open now: hold the screen for a second, or press F2, and choose one under Go back to.", true); }, 4000); }
+  }
+  if (JSON.stringify(D) !== was) kvKeep(NET.db, NET.key + ":days", D);
+}
+async function netDayBack(d) {
+  const D = NET.days, moved = () => !NET.on || NET.days !== D; // (opened again meanwhile, as when another tab had it)
+  closeMenu(); if (!(await confirmBox("Go back to the start of Day " + d.n + "? Everything after it is lost.", "Go back", null, true)) || moved()) return;
+  let files; try { files = new Map(await kvGet(NET.key + ":day:" + d.id)); } catch (e) { /* none */ }
+  if (moved()) return;
+  if (!files || !files.size) { toast("That day could not be read from this browser's storage."); return; }
+  netStop(true);
+  // the settings stay as they are now, but for the language: the day was played in that one
+  const set = "/data/cn.save", lang = "current-language"; try { const now = JSON.parse(NET.fs.get(set)); now[lang] = JSON.parse(files.get(set))[lang]; files.set(set, JSON.stringify(now)); } catch (e) { /* the day's own */ }
+  NET.fs.clear(); for (const [k, v] of files) NET.fs.set(k, v);
+  NET.days.list = NET.days.list.filter((x) => x.n <= d.n); NET.days.over = false; NET.over = undefined; NET.seen = netDayIds(); kvKeep(NET.db, NET.key + ":days", NET.days);
+  NET.dirty = true; netKeep(true); try { netStart(); } catch (e) { showStart(e.message, true); }
 }
 // Work the game leaves to a thread of its own, saving most of all: done soon, or at once when the page can go.
 function netDrain() { const l = NET.jobs; NET.jobs = []; for (const f of l) netTry(f); if (NET.jobs.length) netDrain(); }
@@ -16763,8 +16796,10 @@ async function startNet(files, stored) {
   NET.files = files; NET.key = "net:" + id; NET.langs = netLangs(files); NET.tr = new Map(); NET.docs = null;
   try { NET.db = await openDb(); } catch (e) { NET.db = null; unsaved(); }
   let kept = null, trs = null; tabTakes();
+  NET.days = { done: false, over: false, list: [] }; NET.over = undefined;
   if (NET.db) { try { kept = await kvKept(NET.key); trs = await kvGet(NET.key + ":fixes"); } catch (e) { /* a new game */ } }
-  NET.fs = new Map(kept || []);
+  if (NET.db) { try { NET.days = await kvKept(NET.key + ":days") || NET.days; } catch (e) { /* none */ } }
+  NET.fs = new Map(kept || []); NET.seen = netDayIds();
   for (const t of await fanGot(NET.key, files, NET.langs, () => true)) { try { const l = netAddFix(t); if (t.fresh && !NET.langs.includes(l)) toast(libWord("fanNew", { language: netLangName(l) }), true); } catch (e) { console.warn("translations:", e.message); } }
   NET.hand = new Set();
   for (const t of trs || []) { try { NET.hand.add(netAddFix(t)); } catch (e) { toast(e.message); } }
@@ -16882,8 +16917,9 @@ function netMenu() {
   row("Translations" + (NET.tr.size ? ": " + [...NET.tr.keys()].map(netLangName).join(", ") : ""), "list", [["Add a translation file", () => $("#pickFiles").click()]]);
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); NET.O.$mute(!prefs.sound); netMenu(); }, prefs.sound ? "on" : ""]]);
   uniNotify(row, netMenu);
+  if (NET.days.done && NET.days.list.length) row("Go back to", "seg", NET.days.list.map((d) => ["Day " + d.n, () => netDayBack(d)]));
   row("Game files", "list", [["My library", () => showStart()],
-    ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; netStop(true); NET.fs.clear(); NET.dirty = true; netKeep(true); try { netStart(); } catch (e) { showStart(e.message, true); } }, "danger"], ...updateKey()]);
+    ["Reset progress", async () => { const D = NET.days; closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true)) || !NET.on || NET.days !== D) return; netStop(true); NET.fs.clear(); NET.days = { done: false, over: false, list: [] }; NET.over = undefined; NET.seen = []; if (NET.db) kvKeep(NET.db, NET.key + ":days", NET.days); NET.dirty = true; netKeep(true); try { netStart(); } catch (e) { showStart(e.message, true); } }, "danger"], ...updateKey()]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c);
   $("#menu").hidden = false;
 }
