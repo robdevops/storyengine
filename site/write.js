@@ -317,7 +317,7 @@ let pressing = false, tallest = [0, 0]; for (const [type, on] of [["pointerdown"
 function squeezed() { const W = map.clientWidth, H = map.clientHeight; tallest = [W, Math.max(H, tallest[0] === W ? tallest[1] : 0)]; return matchMedia("(pointer:coarse)").matches && H < tallest[1] - 120; }
 function grown(w) { if (pressing) { setTimeout(() => grown(w), 60); return; } if (!wins.includes(w) || always() || w.el.classList.contains("held")) return; const free = w.el.offsetHeight - needs(w), full = !w.high; if (full ? high() - needs(w) > SPARES[1] : free < SPARES[0] || free > SPARES[2]) layout(); }
 const standsAt = (side, i, l, r, wide) => { const W = wide + GAP, R = room(); return side === LEFT ? GAP + i * W : side === RIGHT ? R - (r - i) * W : Math.max(GAP + l * W, Math.min(R - (r + 1) * W, (R - wide) / 2)); };
-let wins = [], tray = [], trayed = "", tucked = null; // open windows, the oldest first; passages in the task bar; the windows that Minimise all put there
+let wins = [], tray = [], trayed = "", tucked = null; // open windows, the one not used for longest first; passages in the task bar; the windows that Minimise all put there
 const map = $("map"), win = (n) => wins.find((w) => w.id === n), frameOf = (w) => [w.el.offsetLeft, w.el.offsetTop, w.el.offsetWidth, w.el.offsetHeight];
 const spotOf = (p) => { const b = box(p); return [view.x + b.x * view.z, view.y + b.y * view.z, b.w * view.z, b.h * view.z]; };
 const chipOf = (n) => { const c = $("tray").querySelector(`[data-up="${n}"]`); if (!c) return null; const a = c.parentNode.getBoundingClientRect(), M = map.getBoundingClientRect(); return [a.left - M.left, a.top - M.top, a.width, a.height]; };
@@ -437,7 +437,7 @@ function dragging(e, n) {
 }
 // the windows and the task bar follow the story, whoever changed it: another window, undo, the bar over the map
 function sync() {
-  if (open) lately = open;
+  if (open) lately = open; { const w = win(open); if (w && w !== wins.at(-1)) wins = [...wins.filter((q) => q !== w), w]; }
   for (const w of [...wins]) { const p = by(w.id); if (!p) { wins = wins.filter((q) => q !== w); if (open === w.id) open = 0; w.el.remove(); settle(); continue; }
     if (w.text.value !== p.text) { w.text.value = p.text; w.show(); } if (w.name !== document.activeElement) w.name.value = p.title; w.el.setAttribute("aria-label", p.title); w.el.classList.toggle("act", open === w.id); const h = own.get(w.id); w.el.querySelector(".ppal").classList.toggle("black", ends(p)); w.el.querySelector(".wback").disabled = before(w) < 0; w.el.querySelector(".wundo").disabled = !h.past.length; w.el.querySelector(".wredo").disabled = !h.next.length;
     w.el.querySelectorAll("[data-c]").forEach((b) => b.classList.toggle("on", b.dataset.c === p.colour)); w.el.querySelectorAll("[data-s]").forEach((b) => b.classList.toggle("on", b.dataset.s === p.size)); }
@@ -583,7 +583,9 @@ function ask(ids) {
   $("sureSay").textContent = ids.length === 1 ? $t("Delete \"{title}\"?", { title: one.title }) : $t("Delete {n} passage?|Delete {n} passages?", { n: ids.length }); $("sureMore").textContent = n ? $t("{n} choice leads there and will be deleted too.|{n} choices lead there and will be deleted too.", { n }) : $t("No choice leads there."); $("sure").showModal(); $("sureNo").focus();
 }
 $("sureNo").onclick = () => $("sure").close(); $("sureYes").onclick = () => { $("sure").close(); const f = surely; surely = null; if (f) f(); else remove(doomed); };
-function remove(ids) { if (ids.length >= P.length) { toast($t("A story needs a passage.")); return; } step(); const gone = (to) => ids.includes(named(to)?.id), left = P.filter((p) => !ids.includes(p.id)), n = left.flatMap((p) => links(p.text)).filter((l) => gone(l.to)).length; for (const p of left) p.text = unlink(p.text, gone); P = left; if (!by(start)) start = P[0].id; sel.clear(); draw(); replay(); toast(ids.length === 1 ? n ? $t("Deleted, with {n} choice that led there. Undo brings it back.|Deleted, with {n} choices that led there. Undo brings it back.", { n }) : $t("Deleted. Undo brings it back.") : $t("{n} deleted. Undo brings them back.", { n: ids.length })); }
+// a story starts with its topmost passage when none is said to be the start (the first in the file, where they have no places yet)
+const highestUp = () => P.reduce((a, b) => (b.y < a.y || (b.y === a.y && b.x < a.x) ? b : a)).id;
+function remove(ids) { if (ids.length >= P.length) { toast($t("A story needs a passage.")); return; } step(); const gone = (to) => ids.includes(named(to)?.id), left = P.filter((p) => !ids.includes(p.id)), n = left.flatMap((p) => links(p.text)).filter((l) => gone(l.to)).length; for (const p of left) p.text = unlink(p.text, gone); P = left; if (!by(start)) start = highestUp(); sel.clear(); draw(); replay(); toast(ids.length === 1 ? n ? $t("Deleted, with {n} choice that led there. Undo brings it back.|Deleted, with {n} choices that led there. Undo brings it back.", { n }) : $t("Deleted. Undo brings it back.") : $t("{n} deleted. Undo brings them back.", { n: ids.length })); }
 
 /* the live preview: the player itself (play.html), given the story anew at each change, at the place it was at,
    and this page's $t, for what it says of the story.
@@ -770,7 +772,7 @@ addEventListener("keydown", steer);
 addEventListener("keyup", (e) => { const k = held.get(e.key); if (k) k.up = true; if (e.key === "Shift" || e.key === "Control" || e.key === "Meta") held.clear(); }); addEventListener("blur", () => held.clear());
 // Enter opens the passage that is selected. (A button clicked with the mouse doesn't keep the keyboard, or Enter would press it again)
 document.addEventListener("click", (e) => { const b = e.detail && e.target.closest("header button,#bar button,#zoom button,#state button,aside button"); if (b) b.blur(); });
-addEventListener("keydown", (e) => { if (e.key !== "Enter" || $("sure").open || open || joining || e.target.closest?.("button,input,textarea,select,a,summary")) return; const c = e.target.closest?.(".card"), n = c ? +c.dataset.id : sel.size === 1 ? [...sel][0] : 0; if (!n) return; e.preventDefault(); twiceOn(by(n), e); const t = win(n).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+addEventListener("keydown", (e) => { if (e.key !== "Enter" || document.querySelector("dialog[open]") || open || joining || e.target.closest?.("button,input,textarea,select,a,summary")) return; const c = e.target.closest?.(".card"), n = c ? +c.dataset.id : sel.size === 1 ? [...sel][0] : 0; if (!n) return; e.preventDefault(); twiceOn(by(n), e); const t = win(n).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
 $("bar").onclick = (e) => { const d = e.target.dataset.do, ids = [...sel], p = by(ids.at(-1)), pop = $("pop"); if (!d) return; if (d === "edit") twiceOn(p, e); if (d === "play") from(p); if (d === "first") { step(); start = p.id; draw(); begin(); } if (d === "end") { step(); p.text = (p.text.trim() ? p.text.trimEnd() + "\n" : "") + "[ending Title: What becomes of them.]"; draw(); replay(); } if (d === "del") ask(ids); if (d === "join") both(); if (d === "looks") { pop.innerHTML = looks(p); pop.classList.toggle("black", ids.every((i) => ends(by(i)))); pop.hidden = false; dress(pop, ids); } };
 // of two passages the one closer to Start first: by choices from it, then by place on the map
 function nearer(a, b) {
@@ -787,7 +789,7 @@ $("joinTo").oninput = (e) => { if (e.inputType === "insertReplacementText" && na
 // the house and the flag are for the passage in focus, or the one selected on the map
 $("bNew").onclick = () => { tab(false); if (broad() < 700) noPanels(); $("side").hidden = true; open = 0; step(); const p = add(); sel = new Set([p.id]); draw(); }; $("bTidy").onclick = tidy;
 $("bUndo").onclick = () => back(past, next); $("bRedo").onclick = () => back(next, past); $("zIn").onclick = () => zoom(1.25); $("zOut").onclick = () => zoom(.8); $("zFit").onclick = fit;
-addEventListener("keydown", (e) => { const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName); if (e.key === "Delete" && !typing && !e.target.closest?.(".edit") && sel.size && !$("sure").open) ask([...sel]); if (e.key === "Escape" && !e.isComposing) leave(e, typing); });
+addEventListener("keydown", (e) => { if (document.querySelector("dialog[open]")) return; const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName); if (e.key === "Delete" && !typing && !e.target.closest?.(".edit") && sel.size) ask([...sel]); if (e.key === "Escape" && !e.isComposing) leave(e, typing); });
 // Shortcuts, with Control or Command. In a text, what the system does with a key comes first: copy and paste, a word to the side, and on a Mac
 // what Control does there. A Mac takes Command with M, N or T for its windows, so there those go with Control; browsers elsewhere keep
 // Control with N or T, so N and T do it by themselves too
@@ -863,7 +865,7 @@ function understood(text) {
 // and put on the map
 function lay(text) {
   if (document.activeElement?.closest(".edit")) document.activeElement.blur(); // (a window that is left tidies its passage: the one it had, not one of the new story)
-  const s = understood(text); D = { ...D, title: s.title, rest: s.rest, data: s.data }; P = s.passages; id = P.length; ({ start, folk, extra } = s);
+  const s = understood(text); D = { ...D, title: s.title, rest: s.rest, data: s.data }; P = s.passages; id = P.length; ({ start, folk, extra } = s); if (!by(start)) start = highestUp();
   for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = null; tucked = null; open = joining = 0; sel = new Set(); way = null; lastOn = 0; own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, within: {}, through: [], left: [], last: "" }); run.fresh.clear();
   if (s.placed < P.length) tidy(); past = []; next = []; lastKind = ""; own_clear();
 }
@@ -968,7 +970,7 @@ $("bStory").onclick = () => { const m = $("menu"); noTongues(); m.hidden = !m.hi
   document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#prefs,#tongues,#bGear")) noTongues(); }); }
 $("menu").onclick = (e) => { const t = e.target.closest("button")?.dataset.t; if (t) menuDo(t); };
 const menuDo = (t) => { $("menu").hidden = true; ({ pub: () => tried(publishing), about: aboutPanel, theme: () => tried(() => themePanel()), langs: langsPanel, jots: jotsPanel, new: () => tried(async () => { await load(...blank(), true); toast($t("A new story. Change it, and it is saved.")); }), open: () => tried(stories), in: () => tried(async () => { const [f] = await choosing(matchMedia("(pointer:coarse)").matches ? "" : ".zip,.twee,.tw,.apk,.html,.htm"); if (f) await bring(f); }), zip: () => exporting("zip"), twee: () => exporting("twee"), page: () => exportPage(), app: () => handOver("app") })[t](); };
-document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu,#bStory")) $("menu").hidden = true; });
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu,#bStory,#tour")) $("menu").hidden = true; });
 const safeSay = () => (cloud?.of("") !== "out" && cloud ? "" : cloud ? $t("Your stories are only in this browser, and clearing its data deletes them. Log in, and they are kept in your account too.") : $t("Your stories are only in this browser. Clearing its data deletes them."));
 async function stories() {
   await flush(); const s = side($t("My stories"), `<div class="stack"><div class="stack" id="mine"></div><p class="note" id="mineSay" style="margin:0"></p>${AT ? '<div class="stack" id="out"></div>' : ""}<div id="binned"></div></div>`), all = await shelved(); if (AT) tried(() => published(s, all));
@@ -1064,6 +1066,25 @@ ${SWITCHES.map(([k, words]) => `<label class="flip">${$t(words)}<input type="che
   $("aRemind").onchange = (e) => { const v = e.target.value.trim(); if (v && !reminds(v)) { toast($t("Reminders are times like 1h, 24h, each of a minute or more.")); e.target.value = setting("reminders") || REMIND; return; } put("reminders", v === REMIND ? "" : v); if (!v) e.target.value = REMIND; };
   counts(); return s;
 }
+// the four buttons a story needs, in the help and shown one after another: by themselves to someone new, or from the help
+const LINEOF = "[ending The end]", BASICS = [
+  ["plus", $n("New passage"), $n("A story is made of passages, and this adds one. Double click or double tap a passage to write in it."), () => {}, () => [$("bNew")]],
+  ["join", $n("Link"), $n("Joins two passages with a choice. Click it, then the passage the choice leads to."), () => { if (!open) visit(by(start)); }, () => [win(open)?.el.querySelector(".wjoin"), $("bar").querySelector("[data-do=join]")]],
+  ["play", $n("Preview"), $n("Plays the story while you write it."), () => {}, () => [$("bPlay"), $("tPlay")]],
+  ...(AT ? [["up", $n("Publish"), $n("Puts the story online and gives you its link. It needs an ending first: a line like {line}."), () => { if ($("menu").hidden) $("bStory").click(); }, () => [$("menu").querySelector("[data-t=pub]")]]] : [])];
+const basics = () => `<table class="keys says firsts"><caption>${$t("First steps")}</caption>${BASICS.map(([icon, name, what]) => `<tr><td>${svg(icon)}</td><td><b>${$t(name)}</b><br>${$t(what, { line: `<code>${LINEOF}</code>` })}</td></tr>`).join("")}</table><button id="bTour" class="edge">${$t("Show me where")}</button>`;
+// a ring around each button in turn, with a word on it. What is behind waits until it is over
+function tour() {
+  const d = $("tour"); let n = 0, at = null; const had = sel; noTongues(); $("menu").hidden = true; $("side").hidden = true; tab(false); if (covers()) noPanels();
+  const stand = () => { const seen = (e) => { const r = e?.getBoundingClientRect(); return !!r && r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
+    at = BASICS[n][4]().find(seen) || null; const r = at?.getBoundingClientRect(), t = $("tourTip"), s = $("tourRing"), w = t.offsetWidth, h = t.offsetHeight; s.hidden = !r; t.style.left = t.style.top = ""; if (!r) { t.style.left = (innerWidth - w) / 2 + "px"; t.style.top = (innerHeight - h) / 2 + "px"; return; }
+    Object.assign(s.style, { left: r.x - 6 + "px", top: r.y - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" }); const under = r.bottom + 18 + h < innerHeight, over = r.y - h - 18 > 0, side = !under && !over, x = !side ? r.x + r.width / 2 - w / 2 : r.right + 18 + w < innerWidth ? r.right + 18 : r.x - w - 18, y = under ? r.bottom + 18 : over ? r.y - h - 18 : r.y + r.height / 2 - h / 2; // (beside it on a low screen)
+    t.style.left = Math.max(12, Math.min(innerWidth - w - 12, x)) + "px"; t.style.top = Math.max(12, Math.min(innerHeight - h - 12, y)) + "px"; };
+  const show = () => { const [, name, what, before] = BASICS[n]; before(); BASICS[n][4]().find((e) => e?.getClientRects().length)?.scrollIntoView({ block: "nearest", inline: "nearest" }); $("tourName").textContent = $t(name); $("tourSay").textContent = $t(what, { line: LINEOF }); $("tourAt").textContent = `${n + 0x01}/${BASICS.length}`; $("tourOn").textContent = n < BASICS.length - 0x01 ? $t("Next") : $t("Done"); $("tourNo").hidden = n >= BASICS.length - 0x01; stand(); };
+  const again = new ResizeObserver(stand), slow = setInterval(stand, 200); // (the map slides there)
+  $("tourOn").onclick = () => { if (++n < BASICS.length) setTimeout(show); else d.close(); }; $("tourNo").onclick = () => d.close();
+  d.onclose = () => { if (!open) { sel = new Set([...had].filter(by)); draw(); } clearInterval(slow); again.disconnect(); $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", "false"); }; d.showModal(); show(); again.observe(document.body); $("tourOn").focus();
+}
 // what a first chat needs, in the colours it has in a passage
 const samples = () => `<table class="keys says"><caption>${$t("Examples")}</caption>${[
   ["[chat Alice]", $t("Opens a private chat")], ["Alice: Hello!", $t("A message")], ["[[Go in|Hall]]", $t("A choice, and the passage it leads to")]].map(([l, what]) => `<tr><td><code>${paint(l).trimEnd()}</code></td><td>${what}</td></tr>`).join("")}</table>`;
@@ -1073,7 +1094,7 @@ const shortcuts = () => {
     [$t("Map"), ["N", $t("New passage")], [c("C"), $t("Back to the map")], [far("↑"), $t("Start of the story")], [far("↓"), $t("Furthest ending")], [far("←"), $t("Previous common point or checkpoint")], [far("→"), $t("Next common point or checkpoint")], [c("Z"), $t("Undo")], [MAC ? "⇧⌘Z" : c("Y"), $t("Redo")], [c("+"), $t("Zoom in")], [c("−"), $t("Zoom out")], [c("0"), $t("Show the whole story")]],
     [$t("Passage"), [c("S"), $t("Play from here")], [c("J"), $t("Link")], [c("E"), /* name */ $t("Between name and text")], ["Tab", $t("Next open passage")], [MAC ? "⇧Tab" : "Shift+Tab", $t("Previous open passage")]]];
   return `<table class="keys"><caption>${$t("Shortcut keys")}</caption>${l.map(([name, ...keys]) => `<tbody><tr><th colspan="2" scope="rowgroup">${name}</th></tr>${keys.map(([k, what]) => `<tr><td><kbd>${k}</kbd></td><td>${what}</td></tr>`).join("")}</tbody>`).join("")}</table>`; };
-$("bHelp").onclick = (e) => { noTongues(); side($t("Help"), `<div class="stack"><p style="margin:0">${$t("An editor for stories in campfire, a story format for Twine.")}</p>${samples()}<a href="${GUIDE}chat-format.md" target="_blank" rel="noopener">${$t("Every line and setting")}</a><a href="${GUIDE}looks.md#a-skin" target="_blank" rel="noopener">${$t("Themes, colours and style sheets")}</a><a href="${GUIDE}first-story.md" target="_blank" rel="noopener">${$t("The writer's guide")}</a>${shortcuts()}<p class="note" style="margin:0">${$t("Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the {license}.", { license: `<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">${$t("Creative Commons 3.0 Attribution License")}</a>` })}</p></div>`);   if (!e.detail) $("close").focus(); };
+$("bHelp").onclick = (e) => { noTongues(); side($t("Help"), `<div class="stack"><p style="margin:0">${$t("An editor for stories in campfire, a story format for Twine.")}</p>${basics()}${samples()}<a href="${GUIDE}chat-format.md" target="_blank" rel="noopener">${$t("Every line and setting")}</a><a href="${GUIDE}looks.md#a-skin" target="_blank" rel="noopener">${$t("Themes, colours and style sheets")}</a><a href="${GUIDE}first-story.md" target="_blank" rel="noopener">${$t("The writer's guide")}</a>${shortcuts()}<p class="note" style="margin:0">${$t("Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the {license}.", { license: `<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">${$t("Creative Commons 3.0 Attribution License")}</a>` })}</p></div>`); $("bTour").onclick = tour; if (!e.detail) $("close").focus(); };
 const side = (title, html, name = "side") => {
   const s = $(name), was = !s.hidden, own = name === "side", all = `<div class="row"><h2>${title}</h2>${ib("x", $t("Close"), own ? 'id="close"' : "data-shut")}</div>${html}`, at = own || !was ? 0 : s.scrollTop;
   if (!redoing) tab(false); if (!was) order = [...order.filter((n) => n !== name), name]; 
@@ -1349,10 +1370,11 @@ let highest = [0, 0], was = false, still = 0; const fits = () => { const v = win
 if (window.visualViewport) for (const v of ["resize", "scroll"]) visualViewport.addEventListener(v, fits); addEventListener("resize", fits); for (const k of ["focusin", "focusout"]) addEventListener(k, () => setTimeout(fits)); fits();
 
 (async () => {
-  document.body.classList.remove("fold"); try {
-    const last = localStorage.getItem("campfires-editor"), r = (last && await shelf.get(last)) || (await shelf.list())[0]; if (r) await load(r, await shelf.files(r.id)); else await load(...await starter(), true);
+  let first = false; document.body.classList.remove("fold"); try {
+    const last = localStorage.getItem("campfires-editor"), r = (last && await shelf.get(last)) || (await shelf.list())[0]; if (r) await load(r, await shelf.files(r.id)); else { await load(...await starter(), true); first = !(AT && sessionStorage.getItem("campfires-out")); }
   } catch (e) { try { await load(...blank(), true); } catch (x) { /* told below */ } toast(e.message || String(e)); }
   await tried(async () => { const out = AT && sessionStorage.getItem("campfires-out"); if (out) { sessionStorage.removeItem("campfires-out"); await go(...JSON.parse(out)); } }); // (from the publish page)
+  if (first) { let told = "1"; try { told = localStorage.getItem("campfires-tour"); localStorage.setItem("campfires-tour", "1"); } catch (e) { /* no storage: it would come each time */ } if (!told) tour(); }
   // (on a touch screen the keyboard and the tabs change the height alone: the view stays)
   cloud?.start({ open: () => (readOnly ? null : rec?.id), flush,
     // another version of the open story: from another device, or the one its author chose. (Nothing is typed between the last look and this)

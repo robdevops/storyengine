@@ -8,6 +8,12 @@ momento y botones para cada tipo de línea. Se abre con la historia inicial, lis
 cambiarla. Las líneas se explican en [Tu primera historia en diez minutos](first-story.md).
 Todas las páginas están en el [índice](README.md).
 
+En tu primera visita, cuatro pasos breves te enseñan los botones que necesita una
+historia: *Nuevo pasaje*, *Conectar*, *Vista previa* y *Publicar*. *Ayuda*, en el menú
+del engranaje, los describe y puede volver a mostrarlos. La historia empieza en el
+pasaje que lleva la casa: el primero, hasta que elijas otro con *Empezar la historia
+aquí*.
+
 Los botones de encima del teléfono son para hacer pruebas. A la izquierda, el primero
 reinicia el pasaje en marcha, con las variables como estaban al entrar en él, el segundo
 reinicia toda la historia y el marcador muestra el pasaje en el árbol de la historia. A

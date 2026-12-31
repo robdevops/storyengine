@@ -439,7 +439,7 @@ func sitePage(t *testing.T, out, page, script string, got any, flags ...string) 
 		t.Fatal(err)
 	}
 	// the page's lock (lock in scripts/site.js) stays on: it lets this script run too, by its hash
-	script = `(async () => {` + script + `})().catch((e) => ({ error: String(e.stack) })).then((x) => fetch("/result", { method: "POST", body: JSON.stringify(x) }));`
+	script = `try { localStorage.setItem("campfires-tour", "1"); } catch {} (async () => {` + script + `})().catch((e) => ({ error: String(e.stack) })).then((x) => fetch("/result", { method: "POST", body: JSON.stringify(x) }));`
 	sum := sha256.Sum256([]byte(script))
 	locked := bytes.Replace(b, []byte("script-src 'self'"), []byte("script-src 'self' 'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'"), 1)
 	if len(locked) == len(b) {

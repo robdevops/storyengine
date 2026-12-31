@@ -1184,5 +1184,14 @@
  "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Это не ключ шифрования из Play Console. Его файл называется encryption_public_key.pem.",
  "Put into the passage": "Вставить в параграф",
  "You, the reader": "Вы, читатель",
- "Panels": "Панели"
+ "Panels": "Панели",
+ "A story is made of passages, and this adds one. Double click or double tap a passage to write in it.": "История состоит из параграфов, и эта кнопка добавляет новый. Дважды щёлкните параграф или дважды коснитесь его, чтобы писать в нём.",
+ "Joins two passages with a choice. Click it, then the passage the choice leads to.": "Соединяет два параграфа выбором. Нажмите эту кнопку, а затем параграф, к которому ведёт выбор.",
+ "Preview": "Предпросмотр",
+ "Plays the story while you write it.": "Проигрывает историю, пока вы её пишете.",
+ "Puts the story online and gives you its link. It needs an ending first: a line like {line}.": "Выкладывает историю в интернет и даёт вам ссылку. Сначала нужна концовка: строка вроде {line}.",
+ "First steps": "Первые шаги",
+ "Show me where": "Показать, где это",
+ "Next": "Далее",
+ "Skip": "Пропустить"
 }

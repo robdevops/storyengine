@@ -1184,5 +1184,14 @@
  "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "これはPlay Consoleの暗号化キーではありません。ファイル名はencryption_public_key.pemです。",
  "Put into the passage": "パッセージに入れる",
  "You, the reader": "あなた（読者）",
- "Panels": "パネル"
+ "Panels": "パネル",
+ "A story is made of passages, and this adds one. Double click or double tap a passage to write in it.": "物語はパッセージでできています。このボタンで 1 つ追加します。パッセージをダブルクリックかダブルタップすると、中に書けます。",
+ "Joins two passages with a choice. Click it, then the passage the choice leads to.": "2 つのパッセージを選択肢でつなぎます。これをクリックしてから、選択肢の行き先のパッセージをクリックします。",
+ "Preview": "プレビュー",
+ "Plays the story while you write it.": "書きながら物語を再生します。",
+ "Puts the story online and gives you its link. It needs an ending first: a line like {line}.": "物語をオンラインで公開し、リンクを発行します。その前にエンディングが必要です。{line} のような行を書いてください。",
+ "First steps": "はじめの一歩",
+ "Show me where": "場所を見る",
+ "Next": "次へ",
+ "Skip": "スキップ"
 }

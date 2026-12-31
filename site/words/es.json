@@ -1184,5 +1184,14 @@
  "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Esta no es la clave de cifrado de Play Console. Su archivo se llama encryption_public_key.pem.",
  "Put into the passage": "Insertar en el pasaje",
  "You, the reader": "Tú, quien lee",
- "Panels": "Paneles"
+ "Panels": "Paneles",
+ "A story is made of passages, and this adds one. Double click or double tap a passage to write in it.": "Una historia se compone de pasajes, y este botón añade uno. Haz doble clic o toca dos veces un pasaje para escribir en él.",
+ "Joins two passages with a choice. Click it, then the passage the choice leads to.": "Une dos pasajes con una opción. Haz clic aquí y luego en el pasaje al que lleva.",
+ "Preview": "Vista previa",
+ "Plays the story while you write it.": "Reproduce la historia mientras la escribes.",
+ "Puts the story online and gives you its link. It needs an ending first: a line like {line}.": "Pone la historia en línea y te da su enlace. Antes necesita un final: una línea como {line}.",
+ "First steps": "Primeros pasos",
+ "Show me where": "Mostrar dónde",
+ "Next": "Siguiente",
+ "Skip": "Omitir"
 }

@@ -1184,5 +1184,14 @@
  "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "Play Console의 암호화 키가 아니에요. 파일 이름은 encryption_public_key.pem이에요.",
  "Put into the passage": "구절에 넣기",
  "You, the reader": "나 (독자)",
- "Panels": "패널"
+ "Panels": "패널",
+ "A story is made of passages, and this adds one. Double click or double tap a passage to write in it.": "이야기는 구절로 이루어져 있고, 이 버튼으로 하나를 추가해요. 구절을 두 번 클릭하거나 두 번 탭하면 안에 쓸 수 있어요.",
+ "Joins two passages with a choice. Click it, then the passage the choice leads to.": "두 구절을 선택지로 이어요. 이 버튼을 누른 다음 선택지가 이어질 구절을 누르세요.",
+ "Preview": "미리보기",
+ "Plays the story while you write it.": "쓰는 동안 이야기를 재생해요.",
+ "Puts the story online and gives you its link. It needs an ending first: a line like {line}.": "이야기를 온라인에 올리고 링크를 만들어 줘요. 먼저 {line} 같은 줄로 된 엔딩이 필요해요.",
+ "First steps": "첫걸음",
+ "Show me where": "어디 있는지 보기",
+ "Next": "다음",
+ "Skip": "건너뛰기"
 }

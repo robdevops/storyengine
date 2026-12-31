@@ -429,7 +429,7 @@ func TestWriteLinks(t *testing.T) {
 		"open true,false,true,true,true,true,true,true,true,true,3",
 		"back Back,true,Lamp+Hall,true,false,0,true,Lamp+Attic,true,Lamp+Hall,true,Lamp+Attic+Gate,true,true,false,true",
 		"apart Lamp+Attic+Hall,false", "into false,GateGo in,true,true,Gate,false,Hall,Hall+Gate",
-		"map2 Gate,true,Gate+Lamp,Lamp+Hall,false,true,true,0,Lamp+Hall,true,Lamp+Gate",
+		"map2 Gate,true,Gate+Lamp,Lamp+Hall,false,true,true,0,Hall+Lamp,true,Lamp+Gate",
 		"over true",
 		"tab Attic,false,false,true,Hall,false,false,zz,true,true",
 		"names Link,false",
@@ -1267,7 +1267,7 @@ func TestWriteTrueSet(t *testing.T) {
   // passages have windows of their own, unless the switch is off
   got.own = [localStorage.getItem("campfires-window"), apart({}), apart({ ctrlKey: true })].join(); $("bGear").click(); got.box = $("apart").checked; $("apart").click(); got.off = [localStorage.getItem("campfires-window") === "", apart({})].join(); $("apart").click(); got.on = apart({}); localStorage.removeItem("campfires-window"); shutAll();
   // the examples of the help are lines as a passage has them
-  $("bHelp").click(); const lines2 = [...document.querySelectorAll(".says code")].map((c) => c.textContent), told2 = P.length; add(); const demo = P.at(-1); demo.text = lines2.join("\n"); draw(); await nap(300); got.help = [lines2.length, document.querySelectorAll(".says code span").length, (openIt(demo.id), await nap(300), win(demo.id).el.querySelector(".why").textContent), P.length - told2].join(); remove([demo.id]); shutAll();
+  $("bHelp").click(); const lines2 = [...document.querySelectorAll(".says:not(.firsts) code")].map((c) => c.textContent), told2 = P.length; add(); const demo = P.at(-1); demo.text = lines2.join("\n"); draw(); await nap(300); got.help = [lines2.length, document.querySelectorAll(".says:not(.firsts) code span").length, (openIt(demo.id), await nap(300), win(demo.id).el.querySelector(".why").textContent), P.length - told2].join(); remove([demo.id]); shutAll();
   // icon.png, over the size at which a photo is made smaller, and a JPEG of that name
   const k = document.createElement("canvas"), draws = async (w, h, type) => { k.width = w; k.height = h; const c = k.getContext("2d"), d = c.createImageData(w, h); for (let n = 0; n < d.data.length; n += 65536) crypto.getRandomValues(d.data.subarray(n, n + 65536)); for (let n = 3; n < d.data.length; n += 4) d.data[n] = 255; c.putImageData(d, 0, 0); return new Promise((r) => k.toBlob(r, type)); }, size = async (b) => { const m = await createImageBitmap(b); return [b.type, m.width, m.height].join(" "); };
   aboutPanel(); const has = media.get("icon.png"); if (has) await dropMedia("icon.png"); got.none = await until(() => !$("aThumb").querySelector("img")); const big1 = await draws(1200, 800, "image/png"); got.big = big1.size > 1500000; got.names = (await addFiles([new File([big1], "Icon.png")])).join(); got.icon = await size(await shelf.file(rec.id, "icon.png")); got.shown = await until(() => $("aThumb").querySelector("img") && $("aThumb").querySelector("[data-no]"));
@@ -1286,6 +1286,41 @@ func TestWriteTrueSet(t *testing.T) {
 	want := map[string]string{"set": "Set; 0; to true|to false", "line": "[set lamp to false]", "if": "Show this only if; 0; is true|is false", "else": "Or else, if; 0; is true|is false", "kept": "true", "kind": "true",
 		"head": "url(#tipHot)hot,hot,true", "one": "0,true", "two": "1,true", "slow": "0", "own": ",true,false", "box": "true", "off": "true,false", "on": "true", "help": "3,3,,1",
 		"none": "true", "big": "true", "names": "icon.png", "icon": "image/png 512 512", "shown": "true", "names2": "icon.png", "icon2": "image/png 200 200", "left": "false", "names3": "icon.jpg true", "put": "icon-2.jpg icon-3.png true", "zip": "image/png 200 200"}
+	if !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
+	}
+}
+
+// TestWriteTour opens the editor for the first time: four steps show the buttons a
+// story needs, once by themselves and again from the help. A story that loses its start
+// begins with its topmost passage, one with no ending isn't published, and with no
+// room left the window not used for longest makes way.
+func TestWriteTour(t *testing.T) {
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if err := cmd.Run(); err != nil {
+		t.Skip("no Node")
+	}
+	const script = `localStorage.removeItem("campfires-tour");
+  const got = {}, nap = (n) => new Promise((r) => setTimeout(r, n)), until = async (f) => { for (let n = 0; n < 250; n++) { if (f()) return true; await nap(20); } return false; };
+  const ring = () => { const r = $("tourRing").getBoundingClientRect(); return (e) => { const b = e.getBoundingClientRect(); return Math.abs(b.x - 6 - r.x) < 2 && Math.abs(b.y - 6 - r.y) < 2; }; }, on = async (n, e) => { await until(() => $("tourAt").textContent[0] === String(n)); return until(() => { const x = e(); return x && !$("tourRing").hidden && ring()(x); }); };
+  got.alone = await until(() => $("tour").open); const marks = [() => $("bNew"), () => $("bar").querySelector("[data-do=join]"), () => $("bPlay"), () => $("menu").querySelector("[data-t=pub]")], steps = [];
+  for (const [k, e] of marks.entries()) { steps.push(await on(k + 0x01, e)); $("tourSay").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); $("tour").dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); await nap(250); steps.push(!$("tourRing").hidden && !$("sure").open); $("tourOn").click(); } got.steps = steps; await nap(200); got.over = [$("tour").open, $("menu").hidden, localStorage.getItem("campfires-tour")];
+  $("bHelp").click(); got.help = [document.querySelectorAll(".firsts tr").length, document.querySelectorAll(".firsts ~ .says tr").length]; $("bTour").click(); got.again = [$("tour").open, $("side").hidden]; $("tourNo").click(); got.skip = $("tour").open;
+  const card = (n, at) => ":: " + n + ' {"position":"' + at + '","size":"100,100"}\nAlice: Hi.\n\n';
+  lay(card("Low", "300,500") + card("Top", "300,100") + card("Mid", "300,300")); draw(); got.start = [by(start).title]; remove([start]); got.start.push(by(start).title);
+  await player; got.stops = halted() && $("side").querySelectorAll(".worth").length; by(start).text += "\n[ending The end]"; draw(); got.goes = !halted(); $("side").hidden = true;
+  while (P.length < 9) add(); shutAll(); while (wins.length) shut(wins[0].id); localStorage.setItem("campfires-window", "new"); const ids = P.map((p) => p.id); openIt(ids[0]); openIt(ids[1]); const two = wins.length; use(ids[0]); for (const n of ids.slice(2)) { if (tray.length) break; openIt(n); } got.room = [two, tray.indexOf(ids[1]), tray.length];
+  return { got };
+`
+	var got struct {
+		Error string
+		Got   map[string]any
+	}
+	sitePage(t, out, "write/", script, &got, "--window-size=1500,900")
+	want := map[string]any{"alone": true, "steps": []any{true, true, true, true, true, true, true, true}, "over": []any{false, true, "1"}, "help": []any{4.0, 3.0}, "again": []any{true, true}, "skip": false,
+		"start": []any{"Low", "Top"}, "stops": 1.0, "goes": true, "room": []any{2.0, 0.0, 1.0}}
 	if !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %v\nwant %v", got.Error, got.Got, want)
 	}

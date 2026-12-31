@@ -1184,5 +1184,14 @@
  "This isn't the encryption key from the Play Console. Its file is called encryption_public_key.pem.": "这不是 Play Console 的加密密钥。它的文件名是 encryption_public_key.pem。",
  "Put into the passage": "放进片段",
  "You, the reader": "你（读者）",
- "Panels": "面板"
+ "Panels": "面板",
+ "A story is made of passages, and this adds one. Double click or double tap a passage to write in it.": "故事由片段组成，这个按钮用来添加片段。双击片段即可在里面写作。",
+ "Joins two passages with a choice. Click it, then the passage the choice leads to.": "用一个选项连接两个片段。先点它，再点选项通往的片段。",
+ "Preview": "预览",
+ "Plays the story while you write it.": "边写边播放故事。",
+ "Puts the story online and gives you its link. It needs an ending first: a line like {line}.": "把故事发布到网上，并给你链接。发布前故事要有结局，也就是类似 {line} 的一行。",
+ "First steps": "入门",
+ "Show me where": "看看在哪里",
+ "Next": "下一步",
+ "Skip": "跳过"
 }

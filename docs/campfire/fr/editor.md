@@ -9,6 +9,12 @@ l’histoire de départ, prête à modifier. Les lignes elles-mêmes sont dans
 [Votre première histoire en dix minutes](first-story.md). Toutes les pages sont dans
 l’[index](README.md).
 
+À votre première visite, quatre courtes étapes montrent les boutons dont une histoire a
+besoin : *Nouveau passage*, *Relier*, *Aperçu* et *Publier*. *Aide*, dans le menu de
+l’engrenage, les décrit et peut les montrer de nouveau. L’histoire commence par le
+passage qui porte la maison : le tout premier, jusqu’à ce que vous en choisissiez un
+autre avec *Commencer l’histoire ici*.
+
 Les boutons au-dessus du téléphone servent aux essais. Côté gauche, l’un relance le
 passage en cours, avec les variables telles qu’à l’entrée du passage, le suivant relance
 toute l’histoire, et le repère montre le passage dans l’arbre de l’histoire. Côté droit,
