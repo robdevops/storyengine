@@ -62,7 +62,7 @@ texte, ramène alors au précédent. *Ouvrir les passages dans de nouvelles fen�
 le menu de l’engrenage en haut à droite, inverse les deux. L’*Effet translucide* des
 fenêtres et des panneaux, la langue et l’aide s’y trouvent aussi. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
 texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un
-lien vers celui-ci : cliquez sur l’un d’eux pour y aller. *Relier* crée un lien vers un
+lien vers celui-ci : cliquez sur l’un d’eux pour y aller. La barre de la carte a aussi ce bouton. *Relier* crée un lien vers un
 autre passage, ou change celui où se trouve le curseur : tapez quelques lettres d’un
 nom, puis Tab pour compléter avec la proposition du haut. Sous le texte, *Choix* → *Une
 seule réponse, puis la ligne suivante* écrit une ligne `You:` : un seul bouton, sans
@@ -183,7 +183,9 @@ L’aperçu en direct est lui aussi une fenêtre, toujours la plus à droite.
 
 Tirez le bord gauche de l’aperçu pour changer sa largeur, le bord inférieur pour sa
 hauteur, ou le coin pour les deux. Le téléphone prend cette forme, et un double clic sur
-un bord rétablit la taille habituelle.
+un bord rétablit la taille habituelle. Pincez-le avec deux doigts pour changer sa taille
+sans changer sa forme. Faites glisser l’écran, au doigt ou à la souris, pour le faire
+défiler.
 
 Une fenêtre a la hauteur de son texte, avec un peu d’espace libre en dessous. Si deux
 tiennent ainsi, elles se placent l’une sous l’autre ; quand l’espace libre s’épuise,

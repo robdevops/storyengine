@@ -27,6 +27,9 @@ final class AppTests: XCTestCase {
     // Notification Centre, in each of the ways that has.
     func open(_ words: String) {
         let banner = home.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 200, dy: 74))
+        let left = Date().addingTimeInterval(20)
+        while app.state == .runningForeground && Date() < left { Thread.sleep(forTimeInterval: 0.2) } // (it leaves with an animation)
+        XCTAssertNotEqual(app.state, .runningForeground, "the app is still in front")
         let begun = Date()
         var said = "banner:"
         while Date().timeIntervalSince(begun) < 60 { // (the story's waits are of 40 seconds)

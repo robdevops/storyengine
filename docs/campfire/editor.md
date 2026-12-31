@@ -56,7 +56,7 @@ of the passage you are in; *Back*, above the text, then returns to the one befor
 *Passages open in new windows*, under the gear at the top right, swaps the two.
 *See-through look*, *Language* and *Help* are there as well. The map stays where it is. *Show on the tree
 map*, above the text, moves the map to the passage. *What links here* lists the passages
-that lead to this one: click one to go there. *Link* makes a link to another passage, or
+that lead to this one: click one to go there. The map's toolbar has it as well. *Link* makes a link to another passage, or
 changes the one the cursor is in: type a few letters of a name and press Tab to fill in
 the topmost match. A button under the text, *Choice* → *One reply, then the next line*,
 writes a `You:` line: a single button that needs no new passage.
@@ -167,7 +167,8 @@ live preview is a window too, always the one furthest right.
 
 Drag the preview's left edge to change its width, its lower edge for the height, or the
 corner for both. The phone in it takes that shape, and a double click on an edge brings
-back the usual size.
+back the usual size. Pinching it with two fingers changes its size and keeps its shape.
+Drag the screen to scroll, with a finger or the mouse.
 
 A window is as tall as its text, with some white space under it. Where two fit like
 that, they stand one under the other; when the white space runs out, one moves to the

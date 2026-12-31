@@ -61,7 +61,7 @@ jetzigen; *Zurück* über dem Text führt dann zum vorigen. *Abschnitte in neuen
 öffnen*, im Menü mit dem Zahnrad oben rechts, tauscht beides. Dort sind auch
 *Durchscheinend* (für Fenster und Leisten), die Sprache und die Hilfe. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
 bewegt die Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link
-zu diesem: Klick auf einen, um hinzugehen. *Verbinden* fügt einen Link zu einem weiteren
+zu diesem: Klick auf einen, um hinzugehen. Die Leiste auf der Karte hat den Knopf ebenfalls. *Verbinden* fügt einen Link zu einem weiteren
 Abschnitt ein oder ändert den, in dem der Cursor steht: Tipp ein paar Buchstaben eines
 Namens und drück Tab, um den obersten Treffer zu übernehmen. Unter dem Text schreibt
 *Antwort* → *Eine Antwort, dann die nächste Zeile* eine `You:`-Zeile: einen einzelnen
@@ -180,7 +180,9 @@ Live-Vorschau ist ein Fenster und steht immer ganz rechts.
 
 Zieh die linke Kante der Vorschau, um ihre Breite zu ändern, die untere für die Höhe oder
 die Ecke für beides. Das Telefon darin nimmt diese Form an, und ein Doppelklick auf eine
-Kante stellt die übliche Größe wieder her.
+Kante stellt die übliche Größe wieder her. Mit zwei Fingern wird es größer oder kleiner
+und behält seine Form. Zum Scrollen ziehst du den Bildschirm, mit dem Finger oder der
+Maus.
 
 Ein Fenster ist so hoch wie sein Text, mit etwas freiem Platz darunter. Passen zwei so
 übereinander, stehen sie untereinander; wird der freie Platz knapp, rückt eins zur

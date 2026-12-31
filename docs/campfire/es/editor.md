@@ -61,7 +61,7 @@ engranaje de arriba a la derecha, lo invierte. Ahí están también
 el *Aspecto translúcido* de ventanas y paneles, el idioma y la ayuda.
 El mapa no se mueve. *Mostrar en el árbol de la historia*, encima del texto, lleva el
 mapa hasta el pasaje. *Qué lleva aquí* muestra los pasajes que enlazan con este: haz
-clic en uno para ir a él. *Conectar* crea un enlace a otro pasaje o cambia el enlace
+clic en uno para ir a él. La barra del mapa tiene ese mismo botón. *Conectar* crea un enlace a otro pasaje o cambia el enlace
 donde está el cursor: escribe unas letras de un nombre y presiona Tab para completar la
 primera coincidencia. Debajo del texto, *Opción* → *Una respuesta y sigue la próxima
 línea* escribe una línea `You:`: un solo botón que no necesita otro pasaje.
@@ -175,7 +175,8 @@ vista previa en vivo también es una ventana, siempre en el extremo derecho.
 
 Arrastra el borde izquierdo de la vista previa para cambiar su ancho, el inferior para
 cambiar su alto o la esquina para cambiar ambos. El teléfono toma esa forma, y con doble
-clic en un borde vuelve el tamaño habitual.
+clic en un borde vuelve el tamaño habitual. Al pellizcarlo con dos dedos cambia de tamaño
+y conserva su forma. Arrastra la pantalla con el dedo o el mouse para desplazarte.
 
 Cada ventana es tan alta como su texto, con algo de espacio libre debajo. Si así caben
 dos, se ponen una debajo de otra; cuando se acaba el espacio libre, una pasa a un lado.
