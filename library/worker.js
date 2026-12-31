@@ -151,7 +151,7 @@ const OTHERS_OF = "(SELECT json_group_array(json_object('name', name, 'yes', yes
 const NAMED = "COALESCE((SELECT group_concat(name, char(10)) FROM (SELECT k.name FROM coauthors c JOIN keys k ON k.key = c.key WHERE c.story = stories.id AND c.yes = 1 AND c.nth >= 0 AND k.blocked = 0 ORDER BY c.nth)), '')";
 const withOthers = ({ others, ...s }, all = false) => { const l = JSON.parse(others).filter((x) => all || x.yes === 1); return l.length ? { ...s, with: l.map(({ name, yes }) => ({ name, at: markOf(name), ...(!yes && { asked: true }), ...(yes < 0 && { declined: true }) })) } : s; };
 const story = (env, id) => env.DB.prepare(`SELECT id, key, status, listed, title, author, about, langs, genre, tags, sha, file, size, changed, signed, app, unlisted, support, cover IS NOT NULL AS pic, ${OTHERS_OF} FROM stories WHERE id = ?`).bind(id).first();
-const WITH = 10; // co-authors of a story
+const WITH = 2; // co-authors of a story, so three authors in all: more would be used to advertise
 // The keys of these names, which have commas or spaces between them. A name can have spaces of its own: the longest one that somebody has is meant. m.with undefined: they stay
 async function cowriters(env, m, key) {
   if (m.with === undefined) return null;
@@ -164,7 +164,7 @@ async function cowriters(env, m, key) {
     if (b > a) { found.add(has.get(of(p, a, b))); a = b; } else if (!of(p, a, a + 1)) a++; // (a sign between two names)
     else refuse(400, "Nobody here has the name {name}. Co-authors need a page of their own here first.", { name: line(p.slice(a).join(" "), 40) });
   }
-  found.delete(key); if (found.size > WITH) refuse(400, "A story can have up to {most} co-authors.", { most: WITH });
+  found.delete(key); if (found.size > WITH) refuse(400, "A story can have up to three authors: you and two co-authors.");
   return [...found];
 }
 // Only while the story is as this very request left it (at, in the column by). Whoever said no isn't asked again: their row stays, with nth -1 once the author no longer names them

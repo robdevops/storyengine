@@ -93,11 +93,12 @@ Pour changer le titre, les tags, *Non répertoriée* ou tout autre détail de pr
 cliquez sur *Modifier* sous l’histoire, sur votre page. Ses fichiers et
 son lien ne changent pas.
 
-*Coauteurs*, au même endroit et au moment de publier, reçoit les noms des personnes qui
-ont fait l’histoire avec vous, séparés par des virgules ou des espaces. Elles doivent
-avoir leur propre page ici. Elles y trouvent la demande et peuvent accepter ou refuser.
-Si elles acceptent, l’histoire figure aussi sur leur page, et la sienne vous nomme tous.
-Vous seul pouvez la modifier et la supprimer. Un coauteur peut ensuite retirer son nom.
+*Coauteurs*, au même endroit et au moment de publier, reçoit les noms d’une ou deux
+personnes qui ont fait l’histoire avec vous, séparés par une virgule ou un espace. Elles
+doivent avoir leur propre page ici. Elles y trouvent la demande et peuvent accepter ou
+refuser. Si elles acceptent, l’histoire figure aussi sur leur page, et la sienne vous
+nomme tous. Vous seul pouvez la modifier et la supprimer. Un coauteur peut ensuite
+retirer son nom.
 
 *Versions précédentes*, au même endroit, la ramène à un état antérieur, par
 exemple après une fausse manœuvre ou si quelqu’un l’a modifiée sur l’un de vos

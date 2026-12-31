@@ -82,11 +82,11 @@ unlisted.
 To change the title, the tags, *Unlisted* or anything else about how the story is shown,
 press *Edit* under it on your page. Its files and its link stay as they are.
 
-*Co-authors*, there and when you publish, takes the names of others who made the story
-with you, with commas or spaces between them. They need a page of their own here. Each
-finds the question there and can accept or decline. Once they accept, the story is on
-their page too, and its own page names all of you. The story is still yours alone to
-change and delete. A co-author can take their name off again.
+*Co-authors*, there and when you publish, takes the names of up to two others who made
+the story with you, with a comma or space between them. They need a page of their own
+here. Each finds the question there and can accept or decline. Once they accept, the
+story is on their page too, and its own page names all of you. The story is still yours
+alone to change and delete. A co-author can take their name off again.
 
 *Older versions*, there too, goes back to how it was, say after a mistake or when
 somebody changed it on a device of yours. The library keeps one version a day for 7

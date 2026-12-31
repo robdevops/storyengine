@@ -793,6 +793,8 @@ test("co-authors: asked first, then on their page too", async (t) => {
   const cat = await someone(await apkbuild.makeKey("Cat")); PASS.set(cat, "0d".repeat(32)); t.after(() => PASS.delete(cat)); await L.db.prepare("INSERT INTO boxes (id, key, box, made, synced) VALUES (?, ?, ?, 5, 1)").bind("0d".repeat(32), await library.fingerprint(cat), BOX).run(); await call(cat, { do: "profile", name: "Cat of Bob" });
   // commas or spaces, in any case, with the author's own name left out; nobody unknown
   await assert.rejects(put(alice, { with: "Bob, Nobody" }), says(/has the name Nobody/)); await assert.rejects(put(alice, { with: "bob zed cat of bob" }), says(/has the name zed/));
+  const dog = await someone(await apkbuild.makeKey("Dog")); PASS.set(dog, "0e".repeat(32)); t.after(() => PASS.delete(dog)); await L.db.prepare("INSERT INTO boxes (id, key, box, made, synced) VALUES (?, ?, ?, 5, 1)").bind("0e".repeat(32), await library.fingerprint(dog), BOX).run(); await call(dog, { do: "profile", name: "Dog" });
+  await assert.rejects(put(alice, { with: "Bob, Dog, Cat of Bob" }), says(/up to three authors/)); // (Alice and two more)
   const { id } = await put(alice, { with: "cat of bob bob, ALICE" }); assert.deepEqual(await named(id), [{ name: "Cat of Bob", at: "cat-of-bob", asked: true }, { name: "Bob", at: "bob", asked: true }]);
   assert.equal(await page(id), "by alice=Alice"); assert.deepEqual([await list("bob"), await list("alice"), await shared(bob)], [[], [[id, ""]], [[id, 0, "alice"]]]);
   await call(bob, { do: "join", id, yes: true }); assert.equal(await page(id), "by alice=Alice, bob=Bob"); await call(cat, { do: "join", id, yes: true }); assert.equal(await page(id), "by alice=Alice, cat-of-bob=Cat of Bob, bob=Bob");

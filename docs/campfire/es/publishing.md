@@ -91,11 +91,11 @@ Para cambiar el título, las etiquetas, *No listada* o cualquier otro detalle de
 muestra la historia, presiona *Editar* bajo ella en tu página. Sus archivos
 y su enlace quedan igual.
 
-*Coautores*, ahí y al publicar, recibe los nombres de quienes hicieron la historia
-contigo, separados por comas o espacios. Necesitan tener aquí su propia página. Ahí
-encuentran la pregunta y pueden aceptar o rechazar. Cuando aceptan, la historia aparece
-también en su página, y la de la historia los nombra a todos. Solo tú la cambias y la
-eliminas. Un coautor puede quitar su nombre después.
+*Coautores*, ahí y al publicar, recibe los nombres de hasta dos personas que hicieron la
+historia contigo, separados por una coma o un espacio. Necesitan tener aquí su propia
+página. Ahí encuentran la pregunta y pueden aceptar o rechazar. Cuando aceptan, la
+historia aparece también en su página, y la de la historia los nombra a todos. Solo tú
+la cambias y la eliminas. Un coautor puede quitar su nombre después.
 
 *Versiones anteriores*, en el mismo lugar, la devuelve a como estaba, quizá tras un
 error o si alguien la cambió en uno de tus dispositivos. La biblioteca guarda una
