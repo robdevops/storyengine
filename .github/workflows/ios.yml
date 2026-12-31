@@ -27,33 +27,34 @@ jobs:
         run: |
           APP_NAME="Night train" APP_ID=ink.campfires.test mobile/ios.sh mobile/ios/test/story
           cat mobile/ios/test/picture.js >> mobile/build/ios/App/App/public/app.js
-          # for now: the notification says what became of its picture
-          f=$(find mobile/build/ios/App -name AppDelegate.swift | head -1)
-          python3 - "$f" <<'PY'
+          # for now: the app writes down what became of its notifications' picture
+          python3 - "$(find mobile/build/ios/App -name AppDelegate.swift | head -1)" <<'PY'
           import sys
-          p = sys.argv[1]; s = open(p).read(); a = "        center.add(UNNotificationRequest(identifier: id"
-          assert s.count(a) == 1
-          open(p, "w").write(s.replace(a, '''        var why = "none"
+          p = sys.argv[1]; s = open(p).read(); a = '        let pic = Notes.picture(call.getString("pic", ""))\n'; b = "        center.add(UNNotificationRequest(identifier: id"
+          assert s.count(a) == 1 and s.count(b) == 1
+          s = s.replace(a, a + """        let raw = call.getString("pic", "")
+                  let cut = raw.firstIndex(of: ",").map { String(raw[raw.index(after: $0)...]) } ?? ""
+                  let bytes = Data(base64Encoded: cut)
+                  Notes.tell("set: \\(list.count) in the list, picture \\(raw.count) long, \\(bytes?.count ?? -1) read, \\(pic?.count ?? -1) made, starts \\(raw.prefix(24)), given \\(call.options.keys)")
+          """)
+          s = s.replace(b, """        var why = "none"
                   if let pic {
                       let probe = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
                       do { try pic.write(to: probe); _ = try UNNotificationAttachment(identifier: "", url: probe); why = "fine" } catch { why = "\\(error)" }
                   }
-                  note.body = "\\(pic?.count ?? 0) bytes, \\(note.attachments.count) on it: \\(why)"
-          ''' + a))
-          PY
-          python3 - "$f" <<'PY'
-          import sys
-          p = sys.argv[1]; s = open(p).read(); a = '        let pic = Notes.picture(call.getString("pic", ""))'
-          assert s.count(a) == 1
-          s = s.replace(a, a + """
-                  let raw = call.getString("pic", ""), cut = raw.firstIndex(of: ",").map { String(raw[raw.index(after: $0)...]) } ?? ""
-                  let bytes = Data(base64Encoded: cut)
-                  Notes.how = "\\(raw.count) long, \\(bytes?.count ?? -1) read, image \\(bytes.flatMap { UIImage(data: $0) } != nil), \\(raw.prefix(24)), \\(call.options.keys)"
-          """)
-          s = s.replace("    private static var early", '    static var how = ""\n    private static var early')
-          s = s.replace("on it: \\(why)", "on it: \\(why); \\(Notes.how)")
+                  Notes.tell("add \\(id): \\(note.attachments.count) on it, \\(why)")
+          """ + b)
+          k = "    private func add(_ n: JSObject"
+          assert s.count(k) == 1
+          s = s.replace(k, """    static func tell(_ s: String) {
+                  let line = "\\(Date()) \\(s)\\n"
+                  if let f = FileHandle(forWritingAtPath: "/tmp/notes.txt") { f.seekToEndOfFile(); f.write(Data(line.utf8)); f.closeFile() }
+              }
+
+          """ + k)
           open(p, "w").write(s)
           PY
+          touch /tmp/notes.txt
           ruby mobile/ios/test/add.rb mobile/build/ios/App/App.xcodeproj mobile/ios/test/AppTests.swift
       - name: play
         run: |
@@ -61,6 +62,9 @@ jobs:
           phone=$(xcrun simctl list devices available | sed -n 's/^ *\(iPhone [^(]*\) (.*/\1/p' | tail -1)
           echo "on $phone"
           xcodebuild test -project mobile/build/ios/App/App.xcodeproj -scheme AppTests -destination "platform=iOS Simulator,name=$phone" -resultBundlePath "$RUNNER_TEMP/result.xcresult" -quiet
+      - name: notes
+        if: always()
+        run: cat /tmp/notes.txt
       - name: what failed
         if: failure()
         run: xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/result.xcresult" | cut -c1-6000
