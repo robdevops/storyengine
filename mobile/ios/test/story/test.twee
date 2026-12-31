@@ -1,0 +1,26 @@
+:: StoryTitle
+Night train
+
+:: StoryData
+{"format": "campfire", "format-version": "1.0.0", "start": "Start"}
+
+:: Start
+[chat Alice]
+Alice: Are you on the train?
+[[Yes, just now|Wait]]
+
+:: Wait
+Alice: Good. I'll look for a seat.
+[wait 40s]
+Alice: Found two by the window.
+[[Coming|Bob]]
+
+:: Bob
+Alice: Bring Bob along.
+[wait 40s]
+Alice: The doors are closing!
+[[Running|End]]
+
+:: End
+Alice: Made it.
+[ending You caught the train.]

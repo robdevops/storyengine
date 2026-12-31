@@ -13,30 +13,12 @@ cd "$(dirname "$0")"
 [ -n "$story" ] || story=$(cd ../testdata/between-floors && pwd)
 
 [ -d node_modules ] || npm install --no-package-lock
-rm -rf build/www && mkdir -p build/www
-cp app.js build/www/
-licences=build/licences.html
+mkdir -p build
 {
-  echo '<script type="text/plain" id="capacitorlicence">'
-  echo 'Capacitor: Copyright 2017-present Drifty Co.; its plugins 2020-present Ionic. Licensed under the MIT License.'
-  cat node_modules/@capacitor/core/LICENSE
-  echo '</script><script type="text/plain" id="apachelicence">'
   echo 'AndroidX: Copyright The Android Open Source Project'
   echo 'Kotlin: Copyright 2010-present JetBrains s.r.o. and Kotlin Programming Language contributors'
-  echo 'Apache Cordova: Copyright 2015-present The Apache Software Foundation'
-  echo 'Licensed under the Apache License, Version 2.0.'
-  cat node_modules/xcode/LICENSE # (a tool of Capacitor's under the same licence, whole)
-  echo '</script><script src="app.js"></script>'
-} > $licences
-page=build/player.html
-if [ "$story" != - ] && [ -z "${ALL_GAMES:-}" ]; then
-  node ../scripts/storyonly.js ../web/player.html "$story" > $page
-else
-  node ../scripts/strip.js ../web/player.html > $page
-fi
-sed "/^<script>\$/e cat $licences" $page > build/www/index.html
-node ../scripts/applock.js build/www/index.html
-[ "$story" = - ] || jar -c -M -f build/www/default.zip -C "$story" .
+} > build/ours.txt
+./www.sh "$story" build/ours.txt
 
 # the project is made anew, from Capacitor's template and the files in android/
 rm -rf build/android && npx cap add android

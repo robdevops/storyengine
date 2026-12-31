@@ -1,0 +1,59 @@
+import XCTest
+
+/// Plays test/story in the simulator as a person would: allows notifications, leaves the app, waits for the next
+/// message's notification and opens it, once with the app still open behind the others and once with it closed.
+final class AppTests: XCTestCase {
+    let app = XCUIApplication(), home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    func picture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func text(_ words: String) -> XCUIElement {
+        app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    func see(_ words: String, _ seconds: TimeInterval = 30) {
+        let there = text(words).waitForExistence(timeout: seconds)
+        picture(words)
+        XCTAssertTrue(there, "not on the screen: \(words)\n\(app.debugDescription)")
+    }
+
+    // Taps the notification, whichever way iOS shows it.
+    func open(_ words: String) {
+        let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        let came = note.waitForExistence(timeout: 90)
+        picture("notification " + words)
+        XCTAssertTrue(came, "no notification: \(words)\n\(home.debugDescription)")
+        note.tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the tap didn't open the app")
+    }
+
+    func testNotifications() {
+        continueAfterFailure = false
+        app.launch()
+        see("Are you on the train", 60)
+        text("Yes, just now").tap()
+        let allow = home.buttons["Allow"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 20), "the app didn't ask to send notifications")
+        picture("question")
+        allow.tap()
+        see("look for a seat")
+        XCUIDevice.shared.press(.home)
+        open("Found two by the window")
+        see("Found two by the window")
+
+        text("Coming").tap()
+        see("Bring Bob along")
+        XCUIDevice.shared.press(.home)
+        _ = home.wait(for: .runningForeground, timeout: 5)
+        Thread.sleep(forTimeInterval: 3) // (for the player to hand the list over)
+        app.terminate()
+        open("The doors are closing")
+        see("The doors are closing")
+        see("Are you on the train") // the story so far is kept
+    }
+}

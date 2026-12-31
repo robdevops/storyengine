@@ -2,5 +2,6 @@
   "appId": "org.robstevens.campfire",
   "appName": "Campfires",
   "webDir": "build/www",
-  "android": { "path": "build/android" }
+  "android": { "path": "build/android" },
+  "ios": { "path": "build/ios", "backgroundColor": "#121B35", "handleApplicationNotifications": false }
 }

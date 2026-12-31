@@ -2,8 +2,9 @@
 // closed, the phone's back button, and the default story.
 (() => {
   const C = window.Capacitor, call = (plugin, method, o) => C.nativePromise(plugin, method, o || {}), store = window.localStorage;
+  const IOS = !!C.getPlatform && C.getPlatform() === "ios"; // (else Android)
 
-  // Saves: what the page stores is kept in the app's own storage (Preferences), too, as Android can close the app
+  // Saves: what the page stores is kept in the app's own storage (Preferences), too, as the phone can close the app
   // before the page's is on disk. At the start what the app kept goes back in, before the player reads any.
   const set = Storage.prototype.setItem, remove = Storage.prototype.removeItem; let open = false;
   Storage.prototype.setItem = function (k, v) { set.call(this, k, v); if (open && this === store) call("Preferences", "set", { key: k, value: String(v) }); };
@@ -32,13 +33,14 @@
   addEventListener("click", () => { if (state === "prompt") ask("requestPermissions"); }, { once: true });
 
   // The back button closes what is on top in the player or goes back a step, and with nothing open leaves the app, still open.
-  const leave = () => call("App", "minimizeApp");
+  // (An iPhone has no such button, and lets no app do that.)
+  const leave = () => { if (!IOS) call("App", "minimizeApp"); };
   C.addListener("App", "backButton", () => { if (!STORY_APP.back || !STORY_APP.back()) leave(); });
 
   // The icons of the phone's bars are dark over a chat in light colours, where the page is drawn under the bars, and light over all else.
   let icons = ""; const bars = () => {
     const el = (id) => document.getElementById(id), css = getComputedStyle(document.documentElement);
-    const light = !el("cs").hidden && el("start").hidden && !el("csView").open && parseFloat(css.getPropertyValue("--safe-area-inset-top")) > 0 && getComputedStyle(el("cs")).colorScheme === "light", style = light ? "LIGHT" : "DARK";
+    const light = !el("cs").hidden && el("start").hidden && !el("csView").open && (IOS || parseFloat(css.getPropertyValue("--safe-area-inset-top")) > 0) && getComputedStyle(el("cs")).colorScheme === "light", style = light ? "LIGHT" : "DARK";
     if (style !== icons) call("SystemBars", "setStyle", { style: icons = style });
   };
   addEventListener("DOMContentLoaded", () => {
@@ -56,7 +58,7 @@
   // number, "Build 1018" (.github/workflows/nightly.yml), and ours is the app's version. An app with an id of its own has no builds there.
   const BUILDS = "robdevops/storyengine/releases";
   const newer = async () => {
-    const mine = await call("App", "getInfo"); if (!mine || mine.id !== "org.robstevens.campfire") return "";
+    if (IOS) return ""; const mine = await call("App", "getInfo"); if (!mine || mine.id !== "org.robstevens.campfire") return "";
     const r = await fetch(`https://api.github.com/repos/${BUILDS}/tags/nightly-android`); if (!r.ok) throw new Error("GitHub: " + r.status);
     const build = +(/\bBuild (\d+)\b/.exec((await r.json()).body || "") || [])[1]; if (!(build > +mine.build)) return "";
     return `https://github.com/${BUILDS}/download/nightly-android/campfire-engine${(await fetch("default.zip")).ok ? "-example" : ""}.apk`; // (the one with the example story stays so)
@@ -65,7 +67,7 @@
 
   let first = ""; // the link that link() gave: Android tells of it once more, as soon as linked() listens
   // Whether links to published stories open in this app by themselves: undefined where there is no such choice (another app, or before Android 12).
-  let opens; const links = async (o) => { try { opens = ((await call("Notes", "links", o)) || {}).on; } catch (e) { /* as it was */ } }; links();
+  let opens; const links = async (o) => { try { opens = ((await call("Notes", "links", o)) || {}).on; } catch (e) { /* as it was */ } }; if (!IOS) links();
 
   window.STORY_APP = {
     library: LIBRARY,
@@ -76,6 +78,6 @@
     full: (on) => call("SystemBars", on ? "hide" : "show", { bar: "StatusBar" }), // the phone's status bar
     update: () => { if (!told || Date.now() - asked > 600000) { asked = Date.now(); told = newer().catch(() => { told = null; return ""; }); } return told; },
     ready, leave, ahead: show, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)
-    story: async () => { const r = await fetch("default.zip"); return r.ok ? new File([await r.blob()], "default.zip") : null; },
+    story: async () => { const r = await fetch("default.zip").catch((e) => { if (IOS) return {}; throw e; }); return r.ok ? new File([await r.blob()], "default.zip") : null; },
   };
 })();

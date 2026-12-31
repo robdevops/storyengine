@@ -620,7 +620,7 @@ async function index(req, env, ctx) {
 // An address counts once a day for a story, with the longest way it went. What a story is ranked by are the endings that
 // aren't early ones: a quarter of its readers went some way or further, and an ending counts from half of that way on.
 async function ending(req, env) {
-  if (![env.SITE, APP, new URL(req.url).origin].includes(req.headers.get("origin"))) refuse(403, "This is for the player at campfires.ink.");
+  if (![env.SITE, ...APPS, new URL(req.url).origin].includes(req.headers.get("origin"))) refuse(403, "This is for the player at campfires.ink.");
   let r; try { r = JSON.parse(await body(req, 500)); } catch (e) { if (e instanceof Refused) throw e; refuse(400, "This request is damaged."); }
   const s = r && typeof r.story === "string" && Number.isSafeInteger(r.picks) && r.picks > 0 ? await story(env, r.story) : refuse(400, "This request is damaged.");
   if (!s || s.status !== "live") refuse(404, "There is nothing here.");
@@ -640,7 +640,7 @@ const isSafari = (req) => { const a = req.headers.get("user-agent") || ""; retur
 const homeOf = (req, env, s, id) => (isSafari(req) ? `<link rel="manifest" href="/${id}/app.webmanifest">\n<link rel="apple-touch-icon" href="${s.pic ? `/${id}/cover?${s.changed}` : `${esc(env.SITE)}/play/icon-192.png`}">\n<meta name="apple-mobile-web-app-title" content="${esc(s.title)}">\n` : "");
 
 // A story's own page, where its link leads: what it is, and the ways to play it.
-const APP = "https://localhost";
+const APPS = ["https://localhost", "capacitor://localhost"]; // (the Android app and the iPhone's)
 const CHAIN = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>';
 const COPY = CHAIN.replace(/<path.*?>/, '<rect x="3" y="3" width="13" height="13" rx="2"/><path d="M20.500 9.500V18q0 2.500-2.500 2.500H9.500"/>');
 const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3m-3.5 3.5L12 3l3.5 3.5M8 9.5H6v11h12v-11h-2"/></svg>';
@@ -707,7 +707,7 @@ async function read(req, env, ctx, url, lang) {
   const $t = TALK[lang], m = /^\/([A-Za-z0-9-]{1,80})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(play|(?:play\/)?(?:story\.zip|report)|play\/|play\/sw\.js|story\.json|cover|app\.webmanifest)?)?$/.exec(url.pathname);
   // (the Campfires app's page is at this address on the phone)
   // (and the site's editor opens a published story again)
-  const from = req.headers.get("origin"), known = from === APP || from === env.SITE, cors = { vary: "origin, sec-fetch-site", ...(known && { "access-control-allow-origin": from }) };
+  const from = req.headers.get("origin"), known = APPS.includes(from) || from === env.SITE, cors = { vary: "origin, sec-fetch-site", ...(known && { "access-control-allow-origin": from }) };
   // (both read that a story is gone, too, and that it has no picture)
   const none = () => { const r = gone(env, lang); if (/\/(?:story\.(?:zip|json)|cover)$/.test(url.pathname)) for (const [k, v] of Object.entries(cors)) r.headers.append(k, v); return r; };
   if (!m) return none();
@@ -930,7 +930,7 @@ const API = { "/api/ending": ["POST", ending], "/api/jot": ["POST", jot], "/api/
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), api = url.pathname.startsWith("/api/"), lang = language(req);
-    const cors = { ...SAFE, "access-control-allow-origin": url.pathname === "/api/ending" && req.headers.get("origin") === APP ? APP : env.SITE, "access-control-allow-methods": "GET, POST, PUT", "access-control-allow-headers": "content-type", "access-control-max-age": "86400", vary: "origin" };
+    const cors = { ...SAFE, "access-control-allow-origin": url.pathname === "/api/ending" && APPS.includes(req.headers.get("origin")) ? req.headers.get("origin") : env.SITE, "access-control-allow-methods": "GET, POST, PUT", "access-control-allow-headers": "content-type", "access-control-max-age": "86400", vary: "origin" };
     const json = (status, x) => new Response(JSON.stringify(x), { status, headers: { ...cors, "content-type": "application/json", "cache-control": "no-store" } });
     try {
       if (url.pathname === "/" || url.pathname === "/index.html") return Response.redirect(env.SITE + "/stories/", 302);

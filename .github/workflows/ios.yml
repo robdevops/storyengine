@@ -1,0 +1,44 @@
+name: ios
+# Builds the iPhone and iPad app (mobile/ios.sh) on one of GitHub's Macs and plays a story in it in the simulator,
+# notifications too. It needs no Apple account, and what it builds runs only in a simulator.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ["mobile/ios/**", mobile/ios.sh, mobile/www.sh, mobile/app.js, mobile/package.json, mobile/capacitor.config.json, scripts/applock.js, .github/workflows/ios.yml]
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the app's version is the number of commits
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: project
+        run: |
+          APP_NAME="Night train" APP_ID=ink.campfires.test mobile/ios.sh mobile/ios/test/story
+          ruby mobile/ios/test/add.rb mobile/build/ios/App/App.xcodeproj mobile/ios/test/AppTests.swift
+      - name: play
+        run: |
+          xcodebuild -version
+          phone=$(xcrun simctl list devices available | sed -n 's/^ *\(iPhone [^(]*\) (.*/\1/p' | tail -1)
+          echo "on $phone"
+          xcodebuild test -project mobile/build/ios/App/App.xcodeproj -scheme AppTests -destination "platform=iOS Simulator,name=$phone" -resultBundlePath "$RUNNER_TEMP/result.xcresult" -quiet
+      - name: pictures
+        if: always()
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/pictures"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 3
