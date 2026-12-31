@@ -11,9 +11,8 @@ Todas las páginas están en el [índice](README.md).
 En tu primera visita, un tutorial interactivo de nueve pasos breves te enseña a abrir un
 pasaje, dónde van su nombre y su texto, qué hacen los botones bajo el texto, y luego
 *Conectar*, *Vista previa* y *Publicar*. Para verlo de nuevo, elige *Mostrar tutorial
-interactivo* en *Ayuda*, en el menú del engranaje. La historia empieza en el
-pasaje que lleva la casa: el primero, hasta que elijas otro con *Empezar la historia
-aquí*.
+interactivo* en *Ayuda*, en el menú del engranaje. La historia empieza en el pasaje que
+lleva la casa: el primero, hasta que elijas otro con *Empezar la historia aquí*.
 
 Los botones de encima del teléfono son para hacer pruebas. A la izquierda, el primero
 reinicia el pasaje en marcha, con las variables como estaban al entrar en él, el segundo

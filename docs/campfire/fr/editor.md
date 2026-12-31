@@ -9,11 +9,11 @@ l’histoire de départ, prête à modifier. Les lignes elles-mêmes sont dans
 [Votre première histoire en dix minutes](first-story.md). Toutes les pages sont dans
 l’[index](README.md).
 
-À votre première visite, un tutoriel interactif montre en neuf courtes étapes comment ouvrir un
-passage, où vont son nom et son texte, à quoi servent les boutons sous le texte, puis
-*Relier*, *Aperçu* et *Publier*. Pour le revoir, choisissez *Lancer le tutoriel
-interactif* sous *Aide*, dans le menu de l’engrenage. L’histoire commence par le
-passage qui porte la maison : le tout premier, jusqu’à ce que vous en choisissiez un
+À votre première visite, un tutoriel interactif montre en neuf courtes étapes comment
+ouvrir un passage, où vont son nom et son texte, à quoi servent les boutons sous le
+texte, puis *Relier*, *Aperçu* et *Publier*. Pour le revoir, choisissez *Lancer le
+tutoriel interactif* sous *Aide*, dans le menu de l’engrenage. L’histoire commence par
+le passage qui porte la maison : le tout premier, jusqu’à ce que vous en choisissiez un
 autre avec *Commencer l’histoire ici*.
 
 Les boutons au-dessus du téléphone servent aux essais. Côté gauche, l’un relance le

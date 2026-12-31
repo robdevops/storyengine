@@ -1151,7 +1151,7 @@ const SAYS = "Alice: Are you awake?", TOUR = [
   ["", $n("Add to the text"), "", () => {}, (p) => [win(p.id)?.el.querySelector(".ins")]],
   ...BASICS.slice(0x01),
   ["", $n("Help"), $n("The guides, the keyboard shortcuts and this tutorial are here, in the gear menu."), () => { $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", "false"); if ($("prefs").hidden) $("bGear").click(); }, () => [$("bHelp")]]];
-const basics = () => `<table class="keys says firsts"><caption>${$t("First steps")}</caption>${BASICS.map(([icon, name, what]) => `<tr><td>${svg(icon)}</td><td><b>${$t(name)}</b><br>${$t(what, { line: `<code>${LINEOF}</code>` })}</td></tr>`).join("")}</table><button id="bTour" class="edge">${$t("Show live tutorial")}</button>`;
+const basics = () => `<table class="keys says firsts"><caption>${$t("First steps")}</caption>${BASICS.map(([icon, name, what]) => `<tr><td>${svg(icon)}</td><td><b>${$t(name)}</b><br>${$t(what, { line: `<code>${LINEOF}</code>` })}</td></tr>`).join("")}</table><button id="bTour" class="edge">${$t("Show interactive tutorial")}</button>`;
 // a ring around each button in turn, with a word on it. What is behind waits until it is over
 function tour() {
   const d = $("tour"); let n = 0, at = null; const stood = stoodAs(), p = by(open) || by(start); noTongues(); $("menu").hidden = true; $("side").hidden = true; tab(false); if (covers()) noPanels();
