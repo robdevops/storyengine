@@ -1020,8 +1020,8 @@ $("bStory").onclick = () => { const m = $("menu"); noTongues(); m.hidden = !m.hi
   box.onchange = () => { try { localStorage.setItem("campfires-window", box.checked ? "new" : ""); } catch (e) { box.checked = true; /* no storage: always new ones */ } };
   // see-through, unless switched off here or the device asks for less of that
   // the panels' opacity in percent: below 100 the map shows through them
-  const seen = (n) => { const b = document.body; clear2.value = n; $("clearAt").value = n + "%"; b.classList.toggle("glass", n < 100); b.style.setProperty("--solid", n + "%"); b.style.setProperty("--filled", n * 1.5 - 50 + "%"); player.then((w) => w.sheer(slim.matches ? 0 : 1 - n / 100)); };
-  { let v = null; try { v = localStorage.getItem("campfires-glass"); } catch (e) { /* no storage: as the device says */ } seen(+v ? Math.max(50, Math.min(100, +v)) : v === "off" || (!v && matchMedia("(prefers-reduced-transparency:reduce)").matches) ? 100 : 55); // (on, off: kept by the switch this once was)
+  const seen = (n) => { const b = document.body; clear2.value = n; $("clearAt").value = n + "%"; b.classList.toggle("glass", n < 100); b.style.setProperty("--solid", n + "%"); b.style.setProperty("--filled", Math.max(n / 2, n * 1.5 - 50) + "%"); player.then((w) => w.sheer(slim.matches ? 0 : 1 - n / 100)); };
+  { let v = null; try { v = localStorage.getItem("campfires-glass"); } catch (e) { /* no storage: as the device says */ } seen(+v ? Math.max(10, Math.min(100, +v)) : v === "off" || (!v && matchMedia("(prefers-reduced-transparency:reduce)").matches) ? 100 : 55); // (on, off: kept by the switch this once was)
  } slim.addEventListener("change", () => seen(+clear2.value));
   clear2.oninput = () => { seen(+clear2.value); try { localStorage.setItem("campfires-glass", clear2.value); } catch (e) { /* no storage: until the page closes */ } };
   m.append(...languageButtons(async (to) => { set(false); await flush(); if (trouble || readOnly && (whole() !== rec.text || JSON.stringify(rec.tr || "") !== toldWas)) { toast(trouble || $t("This story is open in another tab. Go on from there.")); return; } chooseLanguage(to); }));
