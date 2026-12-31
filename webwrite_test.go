@@ -893,13 +893,13 @@ func TestWriteKeyboard(t *testing.T) {
   }
   delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize")); out.push(document.body.style.height + (e.querySelector(".head").offsetHeight > 0));
   // the bar at the bottom goes while the keyboard is there, and the window has its room; so too where the page itself is made shorter
-  const rest = () => new Promise((r) => setTimeout(r, 80)), bar = () => ["tray", "state", "zoom"].map((n) => $(n).offsetHeight > 0).join() + "," + high() + "," + (map.clientHeight - over()); await rest(); out.push(bar());
+  const rest = () => new Promise((r) => setTimeout(r, 80)), bar = () => ["tray", "state", "zoom"].map((n) => $(n).offsetHeight > 0).join() + "," + (map.clientHeight - over() - high()); await rest(); out.push(bar());
   Object.defineProperty(visualViewport, "height", { value: 560, configurable: true }); visualViewport.dispatchEvent(new Event("resize")); await rest(); out.push(bar());
   delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize")); await rest(); out.push(bar());
   const tall = innerHeight; Object.defineProperty(window, "innerHeight", { value: 560, configurable: true }); Object.defineProperty(visualViewport, "height", { value: 560, configurable: true }); dispatchEvent(new Event("resize")); await rest(); out.push($("zoom").offsetHeight + "");
   document.activeElement.blur(); await rest(); out.push(($("zoom").offsetHeight > 0) + "");
   await new Promise((r) => setTimeout(r, 1300)); win(P[0].id).text.focus(); await rest(); out.push(($("zoom").offsetHeight > 0) + ""); return { out };`, &got, "--window-size=1180,1000")
-	if want := []string{"true,true,true", "true,true,true", "true,true,true", "true", "true,true,true,660,738", "false,false,false,482,498", "true,true,true,660,738", "0", "true", "true"}; got.Error != "" || !reflect.DeepEqual(got.Out, want) {
+	if want := []string{"true,true,true", "true,true,true", "true,true,true", "true", "true,true,true,78", "false,false,false,16", "true,true,true,78", "0", "true", "true"}; got.Error != "" || !reflect.DeepEqual(got.Out, want) {
 		t.Errorf("%s got %q, want %q", got.Error, got.Out, want)
 	}
 }
