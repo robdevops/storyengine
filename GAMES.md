@@ -31,8 +31,9 @@ Another version of the same game will most likely play too:
 
 A package of a game you bought in the App Store has encrypted code.
 storyengine decrypts nothing: it reads the rest of the package. Where a game
-needs a rule that is only in its code, storyengine has it built in. These
-versions play as they do from any other copy:
+needs a rule that is only in its code, storyengine contains some helper
+metadata. These are documented in full in [GAMES-CAVEATS.md](GAMES-CAVEATS.md).
+These versions play as they do from any other copy:
 
 | Game | Version |
 |------|---------|
@@ -40,8 +41,12 @@ versions play as they do from any other copy:
 | Lifeline: Silent Night | v2.1 |
 | Lifeline: Halfway to Infinity | v1.0 |
 | Lifeline: Beside You in Time | v1.1.2 |
+| Lifeline: Crisis Line | v1.0.0 |
+| Lifeline 2: Bloodline | v2.0 |
+| Lifeline: Flatline | v1.0.2 |
+| Lifeline: Whiteout | v1.0.4 |
 
-App Store copies of the other games haven't been tested. Illegitimate
+App Store copies of the other games haven't been tested. Illegitimate/decrypted
 copies are refused, unless the game is abandonware on the platform it is
 being run on.
 

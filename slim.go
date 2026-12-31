@@ -1022,7 +1022,7 @@ func storyPictures(v variant, st *story.Story, imgs []string) (voices, files []s
 		files = layers(files)
 	}
 	if p := st.Picture; p != nil && p.Open != nil {
-		if code := v.app.get(); code != nil {
+		if code := lostCode(v.app.get(), v.app, st); code != nil {
 			for _, cp := range code.pics {
 				if cp.marker == p.Marker {
 					files = append(files, cp.files(v.app)...)

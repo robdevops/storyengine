@@ -165,8 +165,8 @@ func TestDeriveStatusIPA(t *testing.T) {
 	root := t.TempDir()
 	app := func(code []byte) string {
 		return ipaOf(t, "org.example.garden", map[string]string{
-			"Picnic": string(code), "lle.js": "engine.visited();",
-			"waypoints_en.json": `{"Start": [{"type": "text", "js": "\"Hi, Bob.\";"}, {"type": "shieldup"}, {"type": "choice", "js": "\"next\""}],
+			"Picnic": string(code), "lle.js": "engine.visited(); /* gone */",
+			"waypoints_en.json": `{"Start": [{"type": "void", "js": "story.beat = 0;"}, {"type": "text", "js": "\"Hi, Bob.\";"}, {"type": "shieldup"}, {"type": "choice", "js": "\"next\""}],
 "Bye": [{"type": "shielddown"}, {"type": "text", "js": "\"Bye.\";"}, {"type": "game_over", "js": ""}]}`,
 			"categories_en.json": `[{"identifier": "next", "actions": [{"identifier": "Bye", "title": "Go", "short": "Go", "full": "Go", "destructive": false},
 {"identifier": "Bye", "title": "Leave", "short": "Leave", "full": "Leave", "destructive": false}]}]`,
@@ -198,6 +198,19 @@ func TestDeriveStatusIPA(t *testing.T) {
 	if !strings.Contains(st.Passages["Start"].Body, "<<set $__flag to 1>>") || !strings.Contains(st.Passages["Bye"].Body, "<<set $__flag to 0>>") {
 		t.Errorf("Start:\n%s\nBye:\n%s", st.Passages["Start"].Body, st.Passages["Bye"].Body)
 	}
+	p := namePrint
+	old := lostRules
+	defer func() { lostRules = old }()
+	rule := story.StatusRule{NumberTitle: p("hdr_beat"), Var: p("beat"), Dead: p("gone"), Hi: 10, DeadLevel: -1, Below: 7, Mul: 5, Add: 50,
+		FlagTitle: p("hdr_shield"), On: p("hdr_up"), Off: p("hdr_down"), Set: []string{p("shieldup")}, Clear: []string{p("shielddown")}}
+	lostRules = []lostRule{{App: p("org.example.garden"), Status: &rule}}
+	lost := readOnly(t, filepath.Join(root, "locked"))
+	if lost.Status == nil || lost.Status.Body != st.Status.Body || lost.Passages["Start"].Body != st.Passages["Start"].Body {
+		t.Errorf("with the kept rule: %+v, want %+v", lost.Status, st.Status)
+	}
+	other := rule
+	other.On = p("hdr_none") // no text of this story's
+	lostRules[0].Status = &other
 	for form, why := range map[string]string{"none": "reads no level", "locked": "derived StoryStatus: not made"} {
 		st := readOnly(t, filepath.Join(root, form))
 		if st.Status != nil || !slices.ContainsFunc(st.Derived, func(d string) bool { return strings.Contains(d, why) }) {

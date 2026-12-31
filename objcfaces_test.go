@@ -4,13 +4,16 @@ import (
 	"archive/zip"
 	"bytes"
 	"image"
+	"image/color"
 	"image/png"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/assetcar/cartest"
+	"github.com/robdevops/storyengine/internal/nib/nibtest"
 	"github.com/robdevops/storyengine/internal/objc/objctest"
 	"github.com/robdevops/storyengine/story"
 )
@@ -132,6 +135,75 @@ func TestIPAFaces(t *testing.T) {
 				t.Errorf("derived %q", st.Derived)
 			}
 		}
+	}
+}
+
+// TestIPALostFaces: of an app whose code is encrypted, the pictures are
+// those its styles name as "avatar", the default's the one with
+// "default" on; the reader's own, one for each language, is left out as
+// by the code that can be read.
+func TestIPALostFaces(t *testing.T) {
+	root := t.TempDir()
+	styles := strings.NewReplacer(`"face"`, `"avatar"`, `"usual"`, `"default"`).Replace(facesStyles)
+	pkg := facesIPA(t, facesObjC(true), styles, faceCar("ab_talking", "ab_typing", "bo", "robot", "me", "me_de"))
+	zr, err := zip.NewReader(strings.NewReader(pkg), int64(len(pkg)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{}
+	for _, f := range zr.File {
+		b, err := readEntry(f, 1<<20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if files[f.Name] = string(b); path.Base(f.Name) == "Picnic" {
+			files[f.Name] = string(arm64Code(true))
+		}
+	}
+	writeFiles(t, root, map[string]string{"g.ipa": string(zipOf(t, files))})
+	if v := readOnly(t, root).Voices; v != nil {
+		t.Errorf("pictures without a kept rule: %+v", v)
+	}
+	old := lostRules
+	defer func() { lostRules = old }()
+	lostRules = []lostRule{{App: namePrint("com.example.facesaapl"), Faces: true}}
+	st := readOnly(t, root)
+	if v := st.Voices; v == nil || v.Default != "alice" || len(v.Speakers) != 3 || v.Speakers["bob"].Picture != "pictures/Assets.car/bo.png" {
+		t.Errorf("voices %+v", v)
+	}
+	if !slices.ContainsFunc(st.Derived, func(s string) bool { return strings.HasPrefix(s, "derived speakers' pictures: 5 styles'") }) {
+		t.Errorf("derived %q", st.Derived)
+	}
+
+	// the web player shows the reader's own in their language, too
+	fills := []nibtest.Value{{Key: "UIAutoresizingMask", V: 18}}
+	row := func(class, kid string) nibtest.View {
+		return nibtest.View{Named: class, W: 40, H: 20, Kids: []nibtest.View{{Class: kid, W: 40, H: 20, Text: "None", Font: "Roboto-Regular", More: fills}}}
+	}
+	files["Main.storyboardc/home-view-a.nib"] = string(nibtest.Views(nibtest.View{W: 40, H: 100, Field: "view", Kids: []nibtest.View{
+		{Class: "UIImageView", W: 40, H: 100, Picture: "robot", More: fills}, {Class: "UITableView", W: 40, H: 100, More: fills}}}))
+	files["CellContentTemplates.nib"] = string(nibtest.Views(nibtest.View{W: 40, H: 100, Kids: []nibtest.View{
+		row("TextCellContent", "UILabel"), row("ChoiceCellContent", "UIButton"), row("ButtonCellContent", "UIButton")}}))
+	for _, n := range []string{"choice-btn-chosen-stretchable", "choice-btn-unchosen-stretchable"} {
+		files[n+".png"] = pngFill(40, 80, image.Rect(0, 0, 40, 80), color.White)
+	}
+	for n := range files {
+		if path.Base(n) == "styles.json" {
+			files[n] = `{"me": {"avatar": "me"}, "bob": {"avatar": "bo"}, "alice": {"avatar": "gone"}}`
+		}
+	}
+	files["Payload/Picnic.app/waypoints_de.json"] = "{}"
+	pkg = filepath.Join(root, "look.ipa")
+	writeFiles(t, root, map[string]string{"look.ipa": string(zipOf(t, files))})
+	var got [3]string
+	fanPage(t, pkg, nil, `const all = [];
+for (const en of await listZip(pkg())) if (!en.name.endsWith("/")) { const n = en.name.split("/").pop(); all.push({ name: n, path: en.name, cls: n === "styles.json" ? "styles" : n.endsWith(".png") ? "image" : "res", phone: true, depth: 0, get: () => extractZip(en) }); }
+const { skin } = await readPhoneSkin(all, null, () => {});
+SK = skin; G.styles = { me: { avatar: "me" }, bob: { avatar: "bo" }, alice: { avatar: "gone" } };
+const shown = nibRow; const of = (key, lang) => { G.lang = lang; let i; nibRow = (R, kind, f) => { i = f({ face: true }).look; return R; }; nibLine("Hi", key); nibRow = shown; return i?.pic; }, F = skin.faces;
+return [Object.keys(F).sort().join(), String(F.me !== F.me_de && of("me", "de") === F.me_de && of("me", "en") === F.me && of("me", "fr") === F.me), String(of("bob", "de") === F.bo)];`, &got)
+	if want := [3]string{"bo,me,me_de", "true", "true"}; got != want {
+		t.Errorf("web player: %q, want %q", got, want)
 	}
 }
 

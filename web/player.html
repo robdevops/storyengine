@@ -3233,6 +3233,21 @@ async function readPhoneSkin(all, mach, progress) {
     }
     return null;
   }
+  // the pictures of the line its code shows as one (LOST), by print, and their view: that of the row with one of them
+  async function readRow() {
+    const names = new Map([...car ? Object.keys(car.named) : [], ...mine.filter((x) => x.cls === "image").map((x) => x.path.replace(/^.*\/|(@[23]x)?(~iphone)?\.\w+$/g, ""))].map((x) => [textPrint(x), x]));
+    for (const { picture: r } of LOST) if (r && r.of.every((x) => names.has(x.pic))) {
+      const row = { pics: {} }, of = r.of.map((x) => names.get(x.pic));
+      for (const x of r.of) row.pics[x.pic] = await pic(names.get(x.pic));
+      for (const m of rowsIn) m.objs.forEach((o, k) => {
+        const at = o.cls === "UIImageView" && of.includes(m.text(m.to(k, "UIImage"), "UIResourceName")) && m.nums(k, "UIBounds", 4), c = at && m.nums(k, "UICenter", 2);
+        const up = c ? m.objs.findIndex((x, j) => m.list(j, "UISubviews").includes(k)) : -1, box = up < 0 ? null : m.nums(up, "UIBounds", 4);
+        if (box) row.img = { w: at[2], h: at[3], m: [0, c[1] - at[3] / 2, 0, box[3] - c[1] - at[3] / 2], g: Math.abs(c[0] * 2 - box[2]) < 4 ? 1 : 0 };
+      });
+      return row;
+    }
+    return null;
+  }
   // a row's box: [how high it is at least, what is drawn in it]
   const boxed = async (m, top, how) => {
     const views = nibViews(m, top, { grows: true, ...how }), end = views.get(top).y[1], items = await drawn(m, views);
@@ -3356,8 +3371,10 @@ async function readPhoneSkin(all, mach, progress) {
   // the pictures of the lines' styles
   const st = all.filter((c) => c.cls === "styles").sort((a, b) => b.size - a.size)[0], styles = st ? parseJson(await (await st.get()).text()) : {};
   skin.faces = {};
-  for (const k in styles) { const f = styles[k] && styles[k].avatar && stemOf(String(styles[k].avatar)), i = f ? await pic(f) : null; if (i != null) skin.faces[f] = i; }
+  const tongues = all.map((c) => (/^waypoints_(\w+)\.json$/i.exec(baseName(c.name)) || [])[1]).filter(Boolean); // (the reader's own can have words in it: one for a language, NAME_XX)
+  for (const k in styles) for (const l of ["", ...tongues]) { const f = styles[k] && styles[k].avatar && stemOf(String(styles[k].avatar)) + (l && "_" + l), i = f ? await pic(f) : null; if (i != null) skin.faces[f] = i; }
   for (const l of [S.back, S.front, ...Object.values(T).map((r) => r.items)]) for (const it of l) { delete it.k; delete it.name; }
+  try { const r = await readRow(); if (r) skin.picRow = r; } catch (e) { console.warn("row:", e && e.message); } // (its line as text)
   try { const map = await readMap(); if (map) skin.map = map; } catch (e) { console.warn("map:", e && e.message); } // (none)
   return { skin, images };
 }
@@ -7854,6 +7871,7 @@ function appStory(story, lang, strs = {}) {
   for (const mc of (G.app && G.app.macros) || []) (story.macros = story.macros || Object.create(null))[mc.name] = (e, arg) => appMacro(mc, e, arg, story);
   const pr = G.app && G.app.picRow;
   if (pr && pr.code) story.picRow = { marker: pr.marker, choose: (vars) => { try { const v = appRun(pr.code, [], vars).ret; return v && v.k === 'box' ? v.v >>> 0 : null; } catch (e) { tweeNote(e); return null; } } };
+  if (G.appId) lostCode(story);
   const lists = (G.app && G.app.checkpoints) || [];
   let best = null, bestN = 0;
   for (const l of lists) { const n = l.filter((x) => story.passages.has(x)).length; if (n > bestN) { best = l; bestN = n; } }
@@ -7885,6 +7903,14 @@ const LOST = [
       "places": [["664ed4d600d52fad", "e2920ebee0ff1fc6"], ["08d33503ee27d4c1", "08d33503ee27d4c1"], ["f23eece213e88448", "fc006dcee34f0fc3"], ["49a25f9feefaffec", "02336f00d1712d11"], ["6e8e490651b5aa17", "6e8e490651b5aa17"], ["e0998e4f80554aca", "a417a05ea77cf9fc"],
         ["dd3458ae5fe653c9", "c0715bad5d488b28"], ["9c7cefd14a308941", "9c7cefd14a308941"], ["9135dc85a8022b56", "9135dc85a8022b56"], ["ba4788b226aa8dc2", "d3698db2beb86b50"], ["af6d3fa2b25d4414", "61a9a2818181d30e"], ["b24d6d33736ecd56", "baf7fa7ac48e97d1"],
         ["6452979e009ccf78", "e0253e1deb08c4b0"], ["eb58b32323bdf309", "eb58b32323bdf309"], ["fbc79718210e2cd2", "fbc79718210e2cd2"], ["24027c256493e52a", "24027c256493e52a"], ["e2920ebee0ff1fc6", "e2920ebee0ff1fc6"], ["f593bc9d53045f49", "61a9a2818181d30e"], ["74234e98afe7498f", ""]] } },
+  { "app": "dd155f84fef4d806", "fills": [["30c927237f792abe", "7f2ba249f9ebac5a"]],
+    "checkpoints": [["d51b14bf2b306c59", ""], ["63f8c197ac3ceb59", "c5220b3c4266890f"], ["f773c687c735b8a3", "affc35bd6c6352aa"], ["f632747b26d46c1f", "2c70e12b7a0646f9"], ["5ff3f4b095be61ec", "306c80736195d3e9"]],
+    "macro": { "name": "3fb0e9041747f73b", "var": "14272bd361c99906", "middle": 50 },
+    "picture": { "marker": "9163730e8dd5df52", "of": [{ "var": "ec2cb9846b35aa2a", "n": 1, "pic": "168e6c6903894f1d" }, { "var": "5ddf61f4d52f2559", "n": 1, "pic": "5bd2fb5d47e1f810" },
+      { "var": "14272bd361c99906", "n": 67, "least": true, "unset": 50, "pic": "f4f6ae918e13e9ae" }, { "var": "14272bd361c99906", "n": 34, "least": true, "unset": 50, "pic": "5c7de36dbf399d1a" }, { "pic": "e2810acf2e87944f" }] },
+    "music": [["37a8eec1ce19687d", "c432b372e0e30267"], ["2c70e12b7a0646f9", "0209442e115ad7bc"], ["affc35bd6c6352aa", "0209442e115ad7bc"], ["c5220b3c4266890f", "0209442e115ad7bc"], ["9073267ea7c6fa25", "d4b11c2a2d5c71fb"], ["da6780405e099f1a", "dabb053d8433729a"],
+      ["2010c948f791a885", "d8bc613b3015b4d7"], ["e169ef63918c54be", "2977e64ff7ae9a77"], ["f166606da2c166f3", "2977e64ff7ae9a77"], ["3037c80f346a83e4", "2977e64ff7ae9a77"], ["306c80736195d3e9", "56469d6119aa0054"],
+      ["884635ac834022dd", "5e10ecb1de979aea"], ["82e35a63ceba37e9", "82e35a63ceba37e9"], ["482043a4c50f8def", "82e35a63ceba37e9"], ["9b75be5de9e65ce8", "82e35a63ceba37e9"]] },
 ];
 // The rules of LOST for the app this story is from, if it has them all: its choices, checkpoints, busy line and reminder.
 function lostRules(story, strs) {
@@ -7931,6 +7957,37 @@ function lostRules(story, strs) {
   story.checkpoints = r.checkpoints.map(([label, to], i) => ({ text: text(label), target: to ? names.get(to) : story.start, no: i + 1 }));
   story.appCheckpoints = true;
 }
+// What the code of the app this story is from does in it, by the rules of LOST: a macro that moves a variable, the
+// line shown as a picture, and the music table (as machMusic gives it).
+function lostCode(story) {
+  const id = textPrint(G.appId.toLowerCase()), r = LOST.find((x) => x.app === id);
+  if (!r || !r.macro && !r.picture && !r.music) return;
+  const bodies = [...story.passages.values()].map((p) => p.body), vars = new Map(), macros = new Map();
+  const found = (into, re) => { for (const n of new Set(bodies.flatMap((b) => [...b.matchAll(re)].map((m) => m[1])))) into.set(textPrint(n), n); };
+  found(vars, /\$([A-Za-z_]\w*)/g); found(macros, /<<\s*(\w+)\s+[+-]?\d+\s*>>/g);
+  const whole = (vs, k) => { const s = Object.prototype.hasOwnProperty.call(vs, k) ? tweeFormat(vs[k]) : ""; return /^[+-]?\d+$/.test(s) && Number.isSafeInteger(+s) ? +s : null; };
+  const m = r.macro, x = r.picture;
+  if (m && macros.has(m.name) && vars.has(m.var)) {
+    // (what counts of the number is all in the middle, none 0 or twice the middle away; away from the middle what is
+    // moved is rounded down, back to it up and one more; in 32-bit numbers, as the app's: what they round to tells)
+    const name = macros.get(m.name).toLowerCase(), k = vars.get(m.var), F = Math.fround;
+    const move = (vs, n) => {
+      const was = whole(vs, k) || 0, far = was - m.middle, by = F(F(1 - Math.abs(F(F(F(far) * 2) / (m.middle * 2)))) * F(n));
+      const at = was + (n * far > 0 ? Math.floor(by) : n > 0 ? Math.ceil(by) + 1 : Math.ceil(by) - 1);
+      if (at !== was) vs[k] = at; // (one the story hasn't set stays so)
+    };
+    (story.macros = story.macros || Object.create(null))[name] = (e, arg) => appMacro({ name, move }, e, arg, story);
+  }
+  const row = G.app && G.app.skin && G.app.skin.picRow;
+  const marker = x && row && bodies.flatMap((b) => b.split("\n")).map((l) => l.trim()).find((l) => l.length < 100 && textPrint(l) === x.marker);
+  if (marker && x.of.every((c) => row.pics[c.pic] != null && (!c.var || vars.has(c.var)))) {
+    story.picRow = { marker, choose: (vs) => x.of.find((c) => { if (!c.var) return true; const n = whole(vs, vars.get(c.var)), v = n == null ? c.unset || 0 : n; return v === c.n || c.least && v > c.n; }).pic };
+  }
+  if (r.music && !(G.app && G.app.music || []).length) {
+    const keys = new Map([...story.passages.keys()].map((n) => [textPrint(n), n])), files = new Map(G.audio.map((a) => [textPrint(a.stem.toLowerCase()), a.file.name]));
+    story.music = r.music.filter(([, f]) => files.has(f)).map(([k, f]) => ({ key: keys.get(k) || k, file: files.get(f) }));
+  }
+}
 // Runs a method of the app's code (dvmRun) on the story's variables vars, its arguments args after the object
 // it belongs to (unless it is static); what it writes is put back in vars, read as the story reads a value.
 function appRun(code, args, vars) {
@@ -7947,6 +8004,7 @@ function appMacro(mc, e, arg, story) {
   if (/^[+-]?\d+$/.test(t)) n = +t;
   else { try { const v = tweeNum(tweeEval(tweeCond(t), e)); if (Number.isInteger(v)) n = v; } catch (err) { n = null; } }
   if (n == null || Math.abs(n) > 2147483647) { tweeNote(new Error("<<" + mc.name + ">> with no whole number, skipped")); return; }
+  if (mc.move) return mc.move(e.vars, n);
   try { appRun(Object.assign({ proto: '(I)V' }, mc.code), [n | 0], e.vars); } catch (err) { tweeNote(err); }
 }
 function appSpeakersFit(story, names) {
@@ -7960,7 +8018,7 @@ function appSpeakersFit(story, names) {
 // whose keys are passages, all of its tracks in the files; its first key is the default, which
 // plays until a passage that is a key is played.
 function appMusicFor(story) {
-  const tables = (G.app && G.app.music) || [];
+  const tables = story.music && story.music.length ? [story.music] : (G.app && G.app.music) || [];
   const audioOf = (f) => G.audio.find((a) => a.file.name === f) || null;
   let best = null, bestN = 0;
   for (const t of tables) {
@@ -12836,9 +12894,14 @@ function nibFont(i) {
   if (name.startsWith(".")) return "font-family: -apple-system, system-ui, Roboto, sans-serif;" + (/bold/i.test(name) ? " font-weight: 700;" : "");
   return "font-family: SkinNib" + i + ", \"" + name + "\", \"" + name.replace(/-.*$/, "").replace(/([a-z])([A-Z])/g, "$1 $2") + "\", var(--font);" + (/bold/i.test(name) ? " font-weight: 700;" : /medium/i.test(name) ? " font-weight: 500;" : "");
 }
+// picture i of a layout, or, for the picture of a speaker that has one for the story's language, that one
+function nibFace(i) {
+  const f = i != null && Object.keys(SK.faces || {}).find((k) => SK.faces[k] === i && SK.faces[k + "_" + G.lang] != null);
+  return f ? SK.faces[f + "_" + G.lang] : i;
+}
 // one box's element: its picture (stretched over it, or as its view shows it), and its text
 function nibBox(it, tag, look) {
-  const e = el(tag || "div", it.btn && tag === "button" ? "sk-btn" : ""), pic = look && look.pic != null ? look.pic : it.pic, down = look && look.down != null ? look.down : it.down, im = SK.imgs[pic], s = e.style;
+  const e = el(tag || "div", it.btn && tag === "button" ? "sk-btn" : ""), pic = look && look.pic != null ? look.pic : nibFace(it.pic), down = look && look.down != null ? look.down : it.down, im = SK.imgs[pic], s = e.style;
   if (im && it.sign) {
     const d = el("span", "sk-sign");
     d.style.cssText = "width: min(100%, " + dpx(im.w) + "); height: min(100%, " + dpx(im.h) + "); --up: url(\"" + skImg(pic) + "\"); --down: url(\"" + (skImg(down) || skImg(pic)) + "\");";
@@ -12886,7 +12949,7 @@ function nibRow(R, kind, fill) {
 }
 // a line of the story: in its style's colour, with its picture if it has one; more: the line before is of the same style
 function nibLine(text, key, more) {
-  const st = styleOf(key), T = SK.rows, i = SK.faces[stemOf(String(st.avatar || ""))], al = st.alignment && !G.twee ? alignOf(st) : null, c = parseColor(st["phone-color"]);
+  const st = styleOf(key), T = SK.rows, face = stemOf(String(st.avatar || "")), own = SK.faces[face + "_" + G.lang], i = own != null ? own : SK.faces[face], al = st.alignment && !G.twee ? alignOf(st) : null, c = parseColor(st["phone-color"]);
   const side = i == null && Object.keys(SK.faces).length ? "none" : al === "right" && T.right ? "right" : "left";
   return nibRow((more && T[side + "More"]) || T[side] || T.left, "line", (it) => (it.text ? { text, done: (e) => {
     if (it.align !== 1 || al) e.style.textAlign = al || "left";

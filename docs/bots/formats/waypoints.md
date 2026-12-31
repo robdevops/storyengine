@@ -144,7 +144,7 @@ which storyengine runs, makes of that and the language. A style naming
 on that the code tests before it sets what that first method gets
 (`ID` again, for a style `ID_typing`). The code says nothing of a
 service: it is the one speaker, if any, with the built-in mark of a
-service's picture (below, and [GAMES-CAVEATS.md](../../../GAMES-CAVEATS.md)).
+service's picture (below, and [What is built in](../built-in.md)).
 
 Then, in chat:
 

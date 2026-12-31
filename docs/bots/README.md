@@ -41,6 +41,7 @@ Start with [Setup](setup.md), then send the bot `/story`.
 
 **Inside**
 
+- [What is built in for the chat bots](built-in.md)
 - [Interpreted stories, and what is saved](internals.md)
 - [The protocol](protocol.md): what storyengine and signalbot say to each other
 

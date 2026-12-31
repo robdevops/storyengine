@@ -37,7 +37,12 @@ type styleFace struct {
 	name *objc.Method
 	// standard lists each key that perhaps marks the default style.
 	standard []string
+	lost     bool // the code can't be read: this is lostStyleFaces
 }
+
+// lostStyleFaces is the rule of the apps lostRules says have it (Faces),
+// for when their code can't be read; the web player always shows by it.
+var lostStyleFaces = []styleFace{{key: "avatar", standard: []string{"default"}, lost: true}}
 
 // objcLookups are the messages that look a key up in a map.
 var objcLookups = []string{"objectForKey:", "objectForKeyedSubscript:", "valueForKey:"}
@@ -125,7 +130,11 @@ func (p *pkgApp) styleFaces(styles []byte, id string) (*story.Faces, string) {
 	// The Pictures are the names the styles give till all else fits: a
 	// slim copy, which has no picture that isn't used, must say the same.
 	var f *story.Faces
-	for _, r := range code.styled {
+	styled := code.styled
+	if len(styled) == 0 && slices.ContainsFunc(lostRules, func(r lostRule) bool { return r.Faces && r.App == namePrint(strings.ToLower(p.id)) }) {
+		styled = lostStyleFaces
+	}
+	for _, r := range styled {
 		names := map[string]string{}
 		for id, b := range ids {
 			var style map[string]any
@@ -152,6 +161,9 @@ func (p *pkgApp) styleFaces(styles []byte, id string) (*story.Faces, string) {
 					continue
 				}
 				name = s
+			}
+			if r.lost && p.eachLanguage(name) {
+				continue
 			}
 			f.Pictures[id] = name
 		}
@@ -183,6 +195,19 @@ func (p *pkgApp) styleFaces(styles []byte, id string) (*story.Faces, string) {
 		}
 	}
 	return f, ""
+}
+
+// eachLanguage is whether the asset catalog has versions of the picture
+// called name for languages, NAME_XX: the reader's own, with words in it,
+// which the code picks from in a way that can't be run (styleFaces).
+func (p *pkgApp) eachLanguage(name string) bool {
+	p.catalogPicture(name) // reads the catalog
+	for n := range p.named {
+		if l, ok := strings.CutPrefix(n, name+"_"); ok && len(l) == 2 {
+			return true
+		}
+	}
+	return false
 }
 
 // isOn is whether the style b has true, or a number but 0, under key.

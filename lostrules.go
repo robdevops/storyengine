@@ -4,11 +4,16 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"maps"
+	"math"
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
+	"github.com/robdevops/storyengine/internal/dexvm"
 	"github.com/robdevops/storyengine/internal/objc"
 	"github.com/robdevops/storyengine/story"
 )
@@ -22,17 +27,47 @@ import (
 // lostRule is the rules of one app's code: that a choice is only of
 // links joined by "|"; the two strings a line of the header is chosen
 // from, or the words of a line it puts others in the place of; who
-// speaks; and the checkpoints. Every text is a namePrint's.
+// speaks; the checkpoints; and what its code does in the story. Every text is a namePrint's.
 type lostRule struct {
-	App         string      `json:"app"`         // the app's id
-	Name        string      `json:"name"`        // the story variable the header's lines are chosen by, "" if by none
-	Value       string      `json:"value"`       // and what it is compared with
-	Busy        [2]string   `json:"busy"`        // the busy line's ids: if it is so, and if not
-	Waiting     [2]string   `json:"waiting"`     // the reminder's
-	Fills       [][2]string `json:"fills"`       // each "$word" of a string with the id of the one put there (appCode.fills)
-	Speakers    [][2]string `json:"speakers"`    // each speaker's tag with the id of the name, the first the one of a line with none
-	Checkpoints [][2]string `json:"checkpoints"` // each label's id with its passage, "" for the start
-	Map         *lostMap    `json:"map"`         // its map screen; nil if none is kept
+	App         string            `json:"app"`         // the app's id
+	Name        string            `json:"name"`        // the story variable the header's lines are chosen by, "" if by none
+	Value       string            `json:"value"`       // and what it is compared with
+	Busy        [2]string         `json:"busy"`        // the busy line's ids: if it is so, and if not
+	Waiting     [2]string         `json:"waiting"`     // the reminder's
+	Fills       [][2]string       `json:"fills"`       // each "$word" of a string with the id of the one put there (appCode.fills)
+	Speakers    [][2]string       `json:"speakers"`    // each speaker's tag with the id of the name, the first the one of a line with none
+	Checkpoints [][2]string       `json:"checkpoints"` // each label's id with its passage, "" for the start
+	Map         *lostMap          `json:"map"`         // its map screen; nil if none is kept
+	Macro       *lostMacro        `json:"macro"`       // the macro its code runs; nil if none
+	Picture     *lostRow          `json:"picture"`     // the line it shows as a picture; nil if none
+	Faces       bool              `json:"-"`           // whether its list shows the picture a line's style names, by lostStyleFaces, which the web player needs no telling of
+	Status      *story.StatusRule `json:"-"`           // the header above a waypoints story, which only the bots show; nil if none is kept
+	Music       [][2]string       `json:"music"`       // each passage a track starts at, with the track's file without its ending, the first of them playing from the start; the web player's alone
+}
+
+// lostMacro is a macro <<name n>> that moves a story variable by n of a
+// hundred, by less the farther it is from the middle (Run).
+type lostMacro struct {
+	Name   string `json:"name"`
+	Var    string `json:"var"` // without its "$"
+	Middle int64  `json:"middle"`
+}
+
+// lostRow is the line shown as a picture: the one with Marker, and the
+// picture of the first of Of whose test holds.
+type lostRow struct {
+	Marker string     `json:"marker"`
+	Of     []lostTest `json:"of"`
+}
+
+// lostTest is whether the story variable Var, or Unset where it holds no
+// whole number, is N, or with Least at least N; always, if Var is "".
+type lostTest struct {
+	Var   string `json:"var"`
+	N     int64  `json:"n"`
+	Least bool   `json:"least"`
+	Unset int64  `json:"unset"`
+	Pic   string `json:"pic"`
 }
 
 // lostMap is what the code of an app's map screen sets of its views. A picture with a text in it is a file for each
@@ -150,6 +185,52 @@ var lostRules = []lostRule{{
 			{"74234e98afe7498f", ""},
 		},
 	},
+}, {
+	App:   "2e85a9026387435c",
+	Faces: true,
+}, {
+	App:   "dd155f84fef4d806",
+	Fills: [][2]string{{"30c927237f792abe", "7f2ba249f9ebac5a"}},
+	Checkpoints: [][2]string{
+		{"d51b14bf2b306c59", ""},
+		{"63f8c197ac3ceb59", "c5220b3c4266890f"},
+		{"f773c687c735b8a3", "affc35bd6c6352aa"},
+		{"f632747b26d46c1f", "2c70e12b7a0646f9"},
+		{"5ff3f4b095be61ec", "306c80736195d3e9"},
+	},
+	Macro: &lostMacro{"3fb0e9041747f73b", "14272bd361c99906", 50},
+	Picture: &lostRow{"9163730e8dd5df52", []lostTest{
+		{Var: "ec2cb9846b35aa2a", N: 1, Pic: "168e6c6903894f1d"},
+		{Var: "5ddf61f4d52f2559", N: 1, Pic: "5bd2fb5d47e1f810"},
+		{Var: "14272bd361c99906", N: 67, Least: true, Unset: 50, Pic: "f4f6ae918e13e9ae"},
+		{Var: "14272bd361c99906", N: 34, Least: true, Unset: 50, Pic: "5c7de36dbf399d1a"},
+		{Pic: "e2810acf2e87944f"},
+	}},
+	Music: [][2]string{
+		{"37a8eec1ce19687d", "c432b372e0e30267"},
+		{"2c70e12b7a0646f9", "0209442e115ad7bc"},
+		{"affc35bd6c6352aa", "0209442e115ad7bc"},
+		{"c5220b3c4266890f", "0209442e115ad7bc"},
+		{"9073267ea7c6fa25", "d4b11c2a2d5c71fb"},
+		{"da6780405e099f1a", "dabb053d8433729a"},
+		{"2010c948f791a885", "d8bc613b3015b4d7"},
+		{"e169ef63918c54be", "2977e64ff7ae9a77"},
+		{"f166606da2c166f3", "2977e64ff7ae9a77"},
+		{"3037c80f346a83e4", "2977e64ff7ae9a77"},
+		{"306c80736195d3e9", "56469d6119aa0054"},
+		{"884635ac834022dd", "5e10ecb1de979aea"},
+		{"82e35a63ceba37e9", "82e35a63ceba37e9"},
+		{"482043a4c50f8def", "82e35a63ceba37e9"},
+		{"9b75be5de9e65ce8", "82e35a63ceba37e9"},
+	},
+}, {
+	App: "8f94c10790db242b",
+	Status: &story.StatusRule{
+		NumberTitle: "1e25949c66dda228", Var: "79631cb1b7b63b6e", Dead: "52c8e02987ccb1b0",
+		Hi: 10, DeadLevel: -1, Mul: 14, Add: 60,
+		FlagTitle: "bc1f11c63805bc83", On: "3eb405a0f5fceeb7", Off: "8e7f488ba95d69ff",
+		Set: []string{"c26da328532fcb88"}, Clear: []string{"51298d9a13698889"},
+	},
 }}
 
 // namePrint stands for a name: the first 16 hex digits of its SHA-256.
@@ -179,7 +260,7 @@ func withLost(app *appCode, id string, st *story.Story, strs map[string]string) 
 		return app
 	}
 	for _, r := range lostRules {
-		if r.App != namePrint(strings.ToLower(id)) {
+		if r.App != namePrint(strings.ToLower(id)) || r.Checkpoints == nil {
 			continue
 		}
 		names := map[string]string{}
@@ -250,6 +331,179 @@ func withLost(app *appCode, id string, st *story.Story, strs map[string]string) 
 	return app
 }
 
+// lostStatus is the header lostRules keeps of the app of v, a waypoints
+// story whose code can't be read, each name one the story, its engine or
+// its strings file has; nil if there is none.
+func (v variant) lostStatus() *story.StatusRule {
+	if !v.app.iphone || v.app.get().status.rule != nil {
+		return nil
+	}
+	for _, r := range lostRules {
+		if r.Status == nil || r.App != namePrint(strings.ToLower(v.app.id)) {
+			continue
+		}
+		names := map[string]string{}
+		for _, b := range [][]byte{v.small(v.waypoints), v.small(v.engine), v.small(v.strs)} {
+			for _, w := range wordRE.FindAll(b, -1) {
+				names[string(w)] = ""
+			}
+		}
+		for _, w := range slices.Collect(maps.Keys(names)) {
+			names[namePrint(w)] = w
+		}
+		s, all := *r.Status, true
+		name := func(print string) string {
+			all = all && names[print] != ""
+			return names[print]
+		}
+		for _, p := range []*string{&s.NumberTitle, &s.Var, &s.Dead, &s.FlagTitle, &s.On, &s.Off} {
+			*p = name(*p)
+		}
+		s.Set, s.Clear = slices.Clone(s.Set), slices.Clone(s.Clear)
+		for _, l := range [][]string{s.Set, s.Clear} {
+			for i := range l {
+				l[i] = name(l[i])
+			}
+		}
+		if all {
+			return &s
+		}
+	}
+	return nil
+}
+
+// wordRE is a word that can be a name of a story's.
+var wordRE = regexp.MustCompile(`[A-Za-z_]\w*`)
+
+// wholeVar is the whole number the story variable name holds, if it does.
+func wholeVar(h dexvm.Host, name string) (int64, bool) {
+	s, _ := h.Get("$" + name)
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return n, true
+}
+
+// Run moves the variable by the macro's number. The part of it that
+// counts is all in the middle, none 0 or twice the middle away; away from
+// the middle what is moved is rounded down, back to it up and one more.
+// The numbers are 32-bit, as the app's: what they round to tells.
+func (m lostMacro) Run(h dexvm.Host, args ...any) (any, error) {
+	n, ok := args[0].(int)
+	at, _ := wholeVar(h, m.Var)
+	was := at
+	if far := at - m.Middle; ok && max(at, -at) < 1<<31 && max(n, -n) < 1<<31 {
+		share := 1 - float32(math.Abs(float64(float32(float32(far)*2)/float32(2*m.Middle))))
+		by := float64(float32(share * float32(n)))
+		switch {
+		case int64(n)*far > 0:
+			at += int64(math.Floor(by))
+		case n > 0:
+			at += int64(math.Ceil(by)) + 1
+		default:
+			at += int64(math.Ceil(by)) - 1
+		}
+		if at != was { // (one the story hasn't set stays so)
+			h.Set("$"+m.Var, strconv.FormatInt(at, 10))
+		}
+		return nil, nil
+	}
+	return nil, errors.New("the number is out of range")
+}
+
+// Run gives the name of the picture the row shows.
+func (r lostRow) Run(h dexvm.Host, _ ...any) (any, error) {
+	for _, t := range r.Of {
+		n, ok := wholeVar(h, t.Var)
+		if !ok {
+			n = t.Unset
+		}
+		if t.Var == "" || n == t.N || t.Least && n > t.N {
+			return t.Pic, nil
+		}
+	}
+	return "", nil
+}
+
+// lostCode is code, that of the app p, or, if it has neither a macro nor a
+// picture row and lostRules has some for p, a copy with those whose every
+// name is one of st's or a picture of p's.
+func lostCode(code *appCode, p *pkgApp, st *story.Story) *appCode {
+	if p == nil || !p.iphone || code != nil && len(code.macros)+len(code.pics) > 0 {
+		return code
+	}
+	for _, r := range lostRules {
+		if r.App != namePrint(strings.ToLower(p.id)) || r.Macro == nil && r.Picture == nil {
+			continue
+		}
+		vars, macros, lines, pics := map[string]string{}, map[string]string{}, map[string]string{}, p.pictureNames()
+		for _, x := range st.Passages {
+			for _, m := range storyVarRE.FindAllStringSubmatch(x.Body, -1) {
+				vars[m[1]] = ""
+			}
+			for _, m := range macroNumberRE.FindAllStringSubmatch(x.Body, -1) {
+				macros[m[1]] = ""
+			}
+			for line := range strings.SplitSeq(x.Body, "\n") {
+				if line = strings.TrimSpace(line); len(line) < 100 {
+					lines[line] = ""
+				}
+			}
+		}
+		for _, m := range []map[string]string{vars, macros, lines} {
+			for _, n := range slices.Collect(maps.Keys(m)) {
+				m[namePrint(n)] = n
+			}
+		}
+		out := appCode{}
+		if code != nil {
+			out = *code
+		}
+		if m := r.Macro; m != nil && macros[m.Name] != "" && vars[m.Var] != "" {
+			out.macros = []codeMacro{{name: strings.ToLower(macros[m.Name]), prog: lostMacro{Var: vars[m.Var], Middle: m.Middle}}}
+		}
+		if x := r.Picture; x != nil && lines[x.Marker] != "" {
+			row, all := lostRow{}, true
+			cp := codePicture{marker: lines[x.Marker]}
+			for _, t := range x.Of {
+				all = all && pics[t.Pic] != "" && (t.Var == "" || vars[t.Var] != "")
+				t.Var, t.Pic = vars[t.Var], pics[t.Pic]
+				row.Of, cp.names = append(row.Of, t), append(cp.names, t.Pic)
+			}
+			if cp.prog = row; all {
+				out.pics = []codePicture{cp}
+			}
+		}
+		return &out
+	}
+	return code
+}
+
+// storyVarRE is a story variable; macroNumberRE a macro of one number.
+var (
+	storyVarRE    = regexp.MustCompile(`\$([A-Za-z_]\w*)`)
+	macroNumberRE = regexp.MustCompile(`<<\s*(\w+)\s+[+-]?\d+\s*>>`)
+)
+
+// pictureNames is the name of each of p's pictures, without its ending,
+// by its print.
+func (p *pkgApp) pictureNames() map[string]string {
+	out := map[string]string{}
+	p.pictureNamed("a")   // reads the names of the files
+	p.catalogPicture("a") // and of the catalog
+	for _, names := range []map[string]bool{p.pics, p.named} {
+		for n := range names {
+			n = strings.TrimPrefix(n, ipaPictures)
+			if isIPAPicture(n) {
+				n = strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(n, path.Ext(n)), "@2x"), "@3x")
+			}
+			out[namePrint(n)] = n
+		}
+	}
+	return out
+}
+
 // pictureLangRE is the language at the end of a picture's name.
 var pictureLangRE = regexp.MustCompile(`-[A-Z]{2}$`)
 
@@ -271,21 +525,14 @@ func (p *pkgApp) lostMapScreen() *mapScreen {
 			for f := range m.outlets {
 				m.names[namePrint(f)] = f
 			}
-			p.pictureNamed("a") // reads both lists of names
-			for _, names := range []map[string]bool{p.pics, p.named} {
-				for n := range names {
-					n = strings.TrimPrefix(n, ipaPictures)
-					if isIPAPicture(n) {
-						n = strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(n, path.Ext(n)), "@2x"), "@3x")
-					}
-					if r.Map.People != nil {
-						pre, place, _ := strings.Cut(n, "-")
-						m.names[namePrint(pre)], m.names[namePrint(place)] = pre, place
-						continue
-					}
-					n = pictureLangRE.ReplaceAllString(n, "")
-					m.names[namePrint(n)] = n
+			for _, n := range p.pictureNames() {
+				if r.Map.People != nil {
+					pre, place, _ := strings.Cut(n, "-")
+					m.names[namePrint(pre)], m.names[namePrint(place)] = pre, place
+					continue
 				}
+				n = pictureLangRE.ReplaceAllString(n, "")
+				m.names[namePrint(n)] = n
 			}
 			need := []string{r.Map.Title[0], r.Map.Base[0], r.Map.Base[1], r.Map.Here[0], r.Map.Here[1]}
 			if r.Map.People != nil {

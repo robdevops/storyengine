@@ -11,10 +11,12 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/assetcar/cartest"
+	"github.com/robdevops/storyengine/internal/dexvm"
 	"github.com/robdevops/storyengine/internal/machocode/machtest"
 	"github.com/robdevops/storyengine/internal/nib/nibtest"
 	"github.com/robdevops/storyengine/internal/objc"
@@ -170,6 +172,126 @@ return [E.busyText(null) || "", E.busyText({ d: 3600000 }) || "", E.waitingText(
 	}
 }
 
+// lampTale is a story whose app moves a variable by a macro and shows one
+// of its lines as a picture.
+const lampTale = `:: StoryTitle
+Lamp
+
+:: Start
+<<set $glow = 50>><<dim -10>>Alice lights a lamp.
+[lamp]
+[[Wait|Porch]]
+
+:: Porch
+<<dim +25>>Bob comes up the path.
+[lamp]
+<<set $broken = 1>>The lamp falls.
+[lamp]
+`
+
+// TestLostCode: what an encrypted app's code does in the story, its macro,
+// its picture row and its music, comes from the kept rules, and storyengine
+// and the web player do the same with them.
+func TestLostCode(t *testing.T) {
+	was := lostRules
+	t.Cleanup(func() { lostRules = was })
+	p, fills := namePrint, nibtest.Value{Key: "UIAutoresizingMask", V: 18}
+	rule := lostRule{App: p(lostApp), Fills: [][2]string{}, Checkpoints: [][2]string{},
+		Macro: &lostMacro{Name: p("dim"), Var: p("glow"), Middle: 50},
+		Picture: &lostRow{Marker: p("[lamp]"), Of: []lostTest{
+			{Var: p("broken"), N: 1, Pic: p("shards")}, {Var: p("glow"), N: 60, Least: true, Unset: 50, Pic: p("bright")}, {Pic: p("faint")}}},
+		Music: [][2]string{{p("elsewhere"), p("evening")}, {p("Porch"), p("path")}, {p("Start"), p("missing")}},
+	}
+	row, _ := json.Marshal(rule)
+	label := nibtest.View{Class: "UILabel", W: 40, H: 20, Text: "None", Font: "Roboto-Regular", More: []nibtest.Value{fills}}
+	button := nibtest.View{Class: "UIButton", W: 40, H: 20, Text: "None", More: []nibtest.Value{fills}}
+	named := func(class string, h float64, kid nibtest.View) nibtest.View {
+		return nibtest.View{Named: class, W: 40, H: h, Kids: []nibtest.View{kid}}
+	}
+	all := image.Rect(0, 0, 40, 80)
+	files := map[string]string{"StoryData_en.txt": lampTale, "Picnic": string(arm64Code(true)), "Evening.mp3": "ID3", "path.mp3": "ID3",
+		"Main.storyboardc/home-view-a.nib": string(nibtest.Views(nibtest.View{W: 40, H: 100, Field: "view", Kids: []nibtest.View{
+			{Class: "UIImageView", W: 40, H: 100, Picture: "unused", More: []nibtest.Value{fills}},
+			{Class: "UITableView", W: 40, H: 100, More: []nibtest.Value{fills}}}})),
+		"CellContentTemplates.nib": string(nibtest.Views(nibtest.View{W: 40, H: 100, Kids: []nibtest.View{
+			named("TextCellContent", 20, label), named("ChoiceCellContent", 20, button), named("ButtonCellContent", 20, button),
+			named("LampCell", 50, nibtest.View{Class: "UIImageView", X: 10, Y: 5, W: 20, H: 30, Picture: "faint"})}})),
+	}
+	for _, n := range []string{"unused", "choice-btn-chosen-stretchable", "choice-btn-unchosen-stretchable", "shards", "bright", "faint@2x"} {
+		files[n+".png"] = pngFill(40, 80, all, color.White)
+	}
+	pkg := filepath.Join(t.TempDir(), "a.ipa")
+	writeFiles(t, filepath.Dir(pkg), map[string]string{"a.ipa": ipaOf(t, lostApp, files)})
+	vs, notes, _ := packageStories(pkg, "lamp")
+	if len(vs) != 1 {
+		t.Fatal(len(vs), notes)
+	}
+	st, err := story.Parse(strings.NewReader(lampTale), "lamp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := lostCode(vs[0].app.get(), vs[0].app, st); c != nil && len(c.macros)+len(c.pics) > 0 {
+		t.Error("a macro or a picture with no rule for the app")
+	}
+	broken := rule
+	broken.Picture = &lostRow{Marker: rule.Picture.Marker, Of: append(slices.Clone(rule.Picture.Of[:2]), lostTest{Pic: p("gone")})}
+	lostRules = []lostRule{broken}
+	if c := lostCode(nil, vs[0].app, st); len(c.macros) != 1 || c.pics != nil {
+		t.Errorf("with a picture the package has not: %+v", c)
+	}
+	lostRules = []lostRule{rule}
+	codeRules(vs[0], st)
+	if _, files := storyPictures(vs[0], st, nil); len(files) != 3 {
+		t.Errorf("the pictures a slim copy keeps: %q", files)
+	}
+	code := lostCode(nil, vs[0].app, st)
+	if len(code.macros) != 1 || code.macros[0].name != "dim" || len(code.pics) != 1 || code.pics[0].marker != "[lamp]" || !slices.Equal(code.pics[0].names, []string{"shards", "bright", "faint"}) {
+		t.Fatalf("%+v", code)
+	}
+	// away from the middle rounded down, back to it up and one more; at 100, nothing of it counts
+	host := func(vars map[string]string) dexvm.Host {
+		return dexvm.Host{Get: func(k string) (string, bool) { v, ok := vars[k]; return v, ok }, Set: func(k, v string) { vars[k] = v }}
+	}
+	for _, c := range []struct {
+		at   string
+		n    int
+		want string
+	}{{"50", 10, "61"}, {"50", -10, "39"}, {"80", 10, "83"}, {"80", -10, "76"}, {"20", 5, "23"}, {"100", 7, "100"}, {"", 0, "-1"}, {"lit", 10, "1"}} {
+		vars := map[string]string{"$glow": c.at}
+		if c.at == "" {
+			delete(vars, "$glow") // (the app's 0)
+		}
+		if _, err := code.macros[0].prog.Run(host(vars), c.n); err != nil {
+			t.Error(err)
+		}
+		if got := vars["$glow"]; got != c.want {
+			t.Errorf("%q by %d: %q, want %s", c.at, c.n, got, c.want)
+		}
+	}
+	// the same in the web player, for every number at every value
+	var want strings.Builder
+	for at := -20; at <= 120; at++ {
+		for n := -30; n <= 30; n++ {
+			vars := map[string]string{"$glow": strconv.Itoa(at)}
+			code.macros[0].prog.Run(host(vars), n)
+			pic, _ := code.pics[0].prog.Run(host(vars))
+			want.WriteString(vars["$glow"] + pic.(string)[:1] + ",")
+		}
+	}
+	var got [6]any
+	fanPage(t, pkg, nil, `LOST.length = 0; LOST.push(`+string(row)+`); await open(); await sleep(60000);
+const story = (await loadLangData("en")).w, vars = { glow: 0 }, e = { vars }, first = {}; let all = "";
+for (const n of ["shards", "bright", "faint"]) first[textPrint(n)] = n[0];
+for (let at = -20; at <= 120; at++) for (let n = -30; n <= 30; n++) { vars.glow = at; story.macros.dim(e, String(n)); all += vars.glow + first[story.picRow.choose(vars)] + ","; }
+const rows = () => E.getSequence().filter((n) => n.pic !== undefined).map((n) => first[n.pic]).join("");
+const M = G.appMusic;
+return [all === `+strconv.Quote(want.String())+`, rows(), first[story.picRow.choose({ broken: 1 })] + first[story.picRow.choose({ glow: "60" })] + first[story.picRow.choose({})],
+  JSON.stringify(SK.picRow.img), document.querySelectorAll(".sk-pic img").length, [...M.keys].join() + " " + M.map.get("Porch").file.name + " " + M.map.get(M.def).file.name];`, &got)
+	if want := [6]any{true, "fss", "sbf", `{"w":20,"h":30,"m":[0,5,0,15],"g":1}`, 3.0, "Porch path.mp3 evening.mp3"}; got != want {
+		t.Errorf("web player: %v, want %v", got, want)
+	}
+}
+
 // TestLostMap: an iPhone app's map screen, its code encrypted, is shown
 // by the rules kept for it, with its own interface files and pictures; an
 // app with a picture of it missing has no map.
@@ -280,7 +402,7 @@ func TestLostRulesSame(t *testing.T) {
 	if m == nil {
 		t.Fatal("no LOST in the web player")
 	}
-	kept := slices.Clone(lostRules)
+	kept := slices.DeleteFunc(slices.Clone(lostRules), func(r lostRule) bool { return r.Status != nil || r.Faces }) // (the header, and the word on pictures, are the bots' alone)
 	for i := range kept {
 		if m := kept[i].Map; m != nil {
 			c := *m
@@ -554,6 +676,18 @@ func TestLostDoc(t *testing.T) {
 		got = append(got, o)
 	}
 	for _, r := range lostRules {
+		if r.Faces {
+			f := lostStyleFaces[0]
+			want = append(want, object{"kind": "app", "speakerPictures": object{"style": f.key, "usual": f.standard[0]}})
+			continue
+		}
+		if h := r.Status; h != nil {
+			want = append(want, object{"kind": "app", "header": object{
+				"number": object{"title": h.NumberTitle, "variable": h.Var, "from": h.Lo, "to": h.Hi, "times": h.Mul, "plus": h.Add, "zeroIf": h.Dead},
+				"flag":   object{"title": h.FlagTitle, "on": h.On, "off": h.Off, "set": h.Set, "clear": h.Clear},
+			}})
+			continue
+		}
 		o := object{"kind": "app", "choices": "joined"}
 		var marks, speakers []object
 		for _, c := range r.Checkpoints {
@@ -577,6 +711,27 @@ func TestLostDoc(t *testing.T) {
 			o["map"] = object{"people": m.People, "both": m.Both, "until": m.Until, "places": m.Places}
 		} else if m != nil {
 			o["map"] = object{"var": m.Var, "title": m.Title, "base": m.Base, "here": m.Here, "places": m.Places}
+		}
+		if m := r.Macro; m != nil {
+			o["macro"] = object{"name": m.Name, "variable": m.Var, "middle": m.Middle}
+		}
+		if x := r.Picture; x != nil {
+			var of []object
+			for _, t := range x.Of {
+				p := object{"picture": t.Pic}
+				if t.Var != "" {
+					p["variable"] = t.Var
+					p[map[bool]string{false: "is", true: "orMore"}[t.Least]] = t.N
+				}
+				if t.Unset != 0 {
+					p["unset"] = t.Unset
+				}
+				of = append(of, p)
+			}
+			o["picture"] = object{"line": x.Marker, "of": of}
+		}
+		if r.Music != nil {
+			o["music"] = r.Music
 		}
 		want = append(want, o)
 	}

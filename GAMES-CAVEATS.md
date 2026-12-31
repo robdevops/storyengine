@@ -7,19 +7,19 @@ games, and the results of the test playthroughs.
 ## Game-specific rules
 
 storyengine works out almost everything from a game's own package. The few
-facts a package doesn't hold are built into the code, and this section
-lists every one. Only this file, `GAMES.md` and `series.go` name games
+facts a package doesn't hold are built into the code. This section lists
+those of single games; the ones only the chat bots use are in
+[What is built in for the chat bots](docs/bots/built-in.md). Only this file, `GAMES.md` and `series.go` name games
 (`scripts/textguard.py`).
 
 | Game | Built in, beside its heading and release date |
 |------|-----------------------------------------------|
-| Lifeline, Lifeline: Silent Night, Lifeline: Beside You in Time | for their App Store copies, the rules their encrypted code holds |
-| Lifeline: Crisis Line | its full title; marks for four pictures |
-| Lifeline: Flatline, Lifeline: Whiteout | their full titles |
-| Lifeline 2: Bloodline | its Signal sticker pack |
+| Lifeline, Lifeline: Silent Night, Lifeline: Beside You in Time, Lifeline 2: Bloodline | for their App Store copies, the rules their encrypted code holds |
+| Lifeline: Crisis Line | its full title; for its App Store copy, a rule its encrypted code holds |
+| Lifeline: Flatline | its full title; for its App Store copy, a rule its encrypted code holds |
+| Lifeline: Whiteout | its full title |
 | Bury Me, My Love | how far long waits move its clock |
-| Duskwood | a few small facts of its story kit; names for things in its pictures; words for six sounds |
-| The others | nothing |
+| The others | nothing, but for the bots' facts |
 
 Duskwood and Dead City have no heading or release date built in.
 
@@ -85,6 +85,9 @@ every name of them is in its story and strings files.
 | `busy` | the line shown during a wait: the string `equal` if the story's `variable` has the `value`, else `other`; or the `word` in the one line there is that a speaker's name takes the place of, and the string with that `name` |
 | `waiting` | the same for the reminder that a choice is waiting |
 | `map` | what the map screen shows: the story's variables that say where somebody is, the views of the screen that change, and the picture for each place |
+| `macro` | the macro that moves a story `variable` by the number after it: by all of it with the variable in the `middle`, by less the farther it is from there |
+| `picture` | the `line` of the story shown as a picture: the first of `of` whose `variable` `is` the number, or is that `orMore`, taking `unset` for one the story hasn't set |
+| `music` | the passages a track starts at, each with the track's file name without its ending; the first track plays from the start (web player and app only) |
 
 Of a map of one person, `title`, `base` and `here` are the views of the
 title, of the map's texts and of the place, with what goes in the first
@@ -208,6 +211,85 @@ Nothing is built in: v1.0 needs no rule that is only in its code.
 }
 ```
 
+#### Lifeline: Crisis Line
+
+That the picture beside a line is the one its style names, which only the
+bots need telling:
+
+```json
+{
+  "kind": "app",
+  "packages": [{ "version": "v1.0.0", "build": "3" }],
+  "speakerPictures": { "style": "avatar", "usual": "default" }
+}
+```
+
+#### Lifeline 2: Bloodline
+
+```json
+{
+  "kind": "app",
+  "packages": [{ "version": "v2.0", "build": "32" }],
+  "choices": "joined",
+  "checkpoints": [
+    { "passage": "start", "label": "d51b14bf2b306c59" },
+    { "passage": "c5220b3c4266890f", "label": "63f8c197ac3ceb59" },
+    { "passage": "affc35bd6c6352aa", "label": "f773c687c735b8a3" },
+    { "passage": "2c70e12b7a0646f9", "label": "f632747b26d46c1f" },
+    { "passage": "306c80736195d3e9", "label": "5ff3f4b095be61ec" }
+  ],
+  "busy": { "word": "30c927237f792abe", "name": "7f2ba249f9ebac5a" },
+  "waiting": { "word": "30c927237f792abe", "name": "7f2ba249f9ebac5a" },
+  "macro": { "name": "3fb0e9041747f73b", "variable": "14272bd361c99906", "middle": 50 },
+  "picture": {
+    "line": "9163730e8dd5df52",
+    "of": [
+      { "variable": "ec2cb9846b35aa2a", "is": 1, "picture": "168e6c6903894f1d" },
+      { "variable": "5ddf61f4d52f2559", "is": 1, "picture": "5bd2fb5d47e1f810" },
+      { "variable": "14272bd361c99906", "orMore": 67, "unset": 50, "picture": "f4f6ae918e13e9ae" },
+      { "variable": "14272bd361c99906", "orMore": 34, "unset": 50, "picture": "5c7de36dbf399d1a" },
+      { "picture": "e2810acf2e87944f" }
+    ]
+  },
+  "music": [
+    ["37a8eec1ce19687d", "c432b372e0e30267"],
+    ["2c70e12b7a0646f9", "0209442e115ad7bc"],
+    ["affc35bd6c6352aa", "0209442e115ad7bc"],
+    ["c5220b3c4266890f", "0209442e115ad7bc"],
+    ["9073267ea7c6fa25", "d4b11c2a2d5c71fb"],
+    ["da6780405e099f1a", "dabb053d8433729a"],
+    ["2010c948f791a885", "d8bc613b3015b4d7"],
+    ["e169ef63918c54be", "2977e64ff7ae9a77"],
+    ["f166606da2c166f3", "2977e64ff7ae9a77"],
+    ["3037c80f346a83e4", "2977e64ff7ae9a77"],
+    ["306c80736195d3e9", "56469d6119aa0054"],
+    ["884635ac834022dd", "5e10ecb1de979aea"],
+    ["82e35a63ceba37e9", "82e35a63ceba37e9"],
+    ["482043a4c50f8def", "82e35a63ceba37e9"],
+    ["9b75be5de9e65ce8", "82e35a63ceba37e9"]
+  ]
+}
+```
+
+#### Lifeline: Flatline
+
+The header above the story, which only the bots show:
+
+```json
+{
+  "kind": "app",
+  "packages": [{ "version": "v1.0.2", "build": "1" }],
+  "header": {
+    "number": { "title": "1e25949c66dda228", "variable": "79631cb1b7b63b6e", "from": 0, "to": 10, "times": 14, "plus": 60, "zeroIf": "52c8e02987ccb1b0" },
+    "flag": { "title": "bc1f11c63805bc83", "on": "3eb405a0f5fceeb7", "off": "8e7f488ba95d69ff", "set": ["c26da328532fcb88"], "clear": ["51298d9a13698889"] }
+  }
+}
+```
+
+#### Lifeline: Whiteout
+
+Nothing is built in: v1.0.4 needs no rule that is only in its code.
+
 The web player has the same rules (`LOST` in `web/player.html`), and
 tests compare the two, and this page, with them.
 
@@ -225,67 +307,7 @@ No other game-specific data is in the code for Bury Me, My Love.
 Everything else its stories need is worked out from its package, by
 the shape of its contents.
 
-### Speaker marks for pictures (`story/marks.go`, `pictureMarks`)
-
-In a chat, each speaker's lines start with a mark. When a speaker's
-picture file has no initials in its name, a known picture gets an emoji
-like the picture. The picture is matched by the SHA-256 of its file, as
-the package holds it, or, in the iPhone package, whose asset catalog
-holds no file of it, of its pixels. The iPhone app's code doesn't say
-which speaker is the app's service, so there the one marked 🤖 is taken
-for it (`serviceMark`).
-
-| Game | Picture | Mark |
-|------|---------|------|
-| Lifeline: Crisis Line | a bird | 🐦 |
-| Lifeline: Crisis Line | a robot (the app's service) | 🤖 |
-| Lifeline: Crisis Line | a silhouette in green | 👤 |
-| Lifeline: Crisis Line | a blue silhouette | ❓ |
-
-A speaker whose picture isn't in the table is marked by their style id.
-
-### Signal sticker pack (`stickerpacks.json`)
-
-On Signal, the seals of Lifeline 2: Bloodline are sent as stickers from
-a pack found there. The code holds the pack's id and key and a hash
-of each seal, not the pictures.
-
-| Game | Stickers | Pack |
-|------|---------:|------|
-| Lifeline 2: Bloodline | 5 | <https://signal.art/addstickers/#pack_id=c172f13021886fd9f45a2ddb27fcc00a&pack_key=53943cf73d983c8a317647f0463d2bf63dcb2d41c7e09d593653b2d2ed31734b> |
-
-### Duskwood (`internal/nodechat/say.go`)
-
-Duskwood's episodes, chats, characters, lines, waits, choices, puzzles,
-pictures and ten languages are read from its package, by the classes of
-its story kit and its localization terms. Three small facts are in the
-code: `oddSprites`, the emoji of the few emoji pictures whose names
-aren't their emoji's code; `womanFlag`, the flag by which a line picks
-its form for a woman; and `skipped`, the classes of the puzzles passed
-rather than played. `internal/nodechat/spotwords.go` holds storyengine's
-own names, in the ten languages, for 27 things to look at in pictures,
-each by the one word its graph has for it. They are drawn on the pictures
-too, where its scenes have the things; Korean and Japanese ones with the
-package's own fonts. `internal/nodechat/sounds.go` holds storyengine's
-own descriptions, in the ten languages, of six sounds without words that
-one of its scenes plays, each found by a hash of its clip's name.
-
-Most of its videos are not in the package: the game downloads them
-later. The bot downloads each chapter's as a play reaches it, from the
-address the package holds, unless `STORY_MEDIA` is off, or posts them
-from a copy of the app's `media` folder put beside the package, by the
-names the package gives them. Its voice messages are
-posted as Ogg Vorbis, with their subtitles.
-
-### Emily is Away and Dead City: nothing
-
-No game-specific data is in the code for Emily is Away. Its chapters,
-their titles, the partner's lines and waits, the player's typed replies,
-the choices, the notes, the icons and their pictures, where its names
-and icon are saved, and the most a typed name keeps (the character
-limit its scenes' NGUI input fields hold) are all read from its
-package, by the shape of its code and scenes. The 4 s pause after
-each draft and each strike is storyengine's own pacing, not the game's.
+### Dead City: nothing
 
 No game-specific data is in the code for Dead City. Its days, lines,
 waits, choices, deaths and retry points, items and the four languages

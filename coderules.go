@@ -12,12 +12,13 @@ import (
 // the story's text holds, <<name n>>, that changes its variables, or a
 // line the app's list shows as a picture, chosen by them (appcode.go).
 // codeRules gives a story read from a package each of these that it
-// uses, run from the code itself by package dexvm or, an iPhone app's, objc.
+// uses, run from the code itself by package dexvm or, an iPhone app's,
+// objc; or, where that code can't be read, by the rules kept of it (lostCode).
 
 // codeRules sets st's Macros and Picture from v's package's code, each
 // that st uses, and is a line for each, made or not, for check -v.
 func codeRules(v variant, st *story.Story) (made []string, detail []string) {
-	app := v.app.get()
+	app := lostCode(v.app.get(), v.app, st)
 	if app == nil {
 		return nil, nil
 	}

@@ -387,6 +387,9 @@ func readVariant(v variant) (*story.Story, error) {
 	if v.app != nil && opt.Engine != nil { // an app of the engine's, whose code is read
 		var why string
 		if opt.Status, why = v.app.statusOf(); opt.Status == nil {
+			opt.Status = v.lostStatus()
+		}
+		if opt.Status == nil {
 			derived = append(derived, "derived StoryStatus: not made, as "+why)
 		} else {
 			what := "derived StoryStatus: the header the code shows above the story"
