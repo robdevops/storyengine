@@ -145,9 +145,9 @@ is locked with the author's own key, so one passkey opens them all.
   stories with the most endings, leaving out early ones: those that come after
   less than half the choices of the longer ways its readers go.
 - An author can add up to five links or wallets' addresses for donations, each with a
-  label. Their stories' pages show them under *Support the story author*: an `https` link
-  with its whole address, anything else as text to copy. A story published with `support`
-  false goes without.
+  label. Their stories' pages show them under *Support the story author* as buttons with
+  that name on them: one for an `https` link opens it, any other copies the address. A
+  story published with `support` false goes without.
 - A story's zip is looked through as it comes in, and refused unless it is as
   `site/apk.js` packs it and holds nothing but story texts, pictures, sounds,
   videos, fonts and a `skin.css`, each what its name says.

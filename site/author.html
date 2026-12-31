@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="../make.css">
 <style>
 .links{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:18px;overflow-wrap:anywhere}.links a{color:inherit;min-height:44px;align-content:center}
-.give{display:grid;gap:12px;margin-bottom:40px}.give>*{max-width:640px}.give[hidden]{display:none}.give h2{font-size:26px}.give>div{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+.give{display:grid;gap:12px;margin-bottom:40px}.give>*{max-width:640px}.give[hidden]{display:none}.give h2{font-size:26px}.give p{display:flex;flex-wrap:wrap;gap:10px;margin:0;overflow-wrap:anywhere}.give .btn2{gap:9px;max-width:100%;padding:8px 18px}.give svg{flex:none}.give code{flex-basis:100%}
 #gone{display:grid;gap:10px;margin-top:44px}#gone[hidden]{display:none}
 .state{font-weight:700}
 </style>
@@ -32,7 +32,7 @@
 <section class="band">
 <noscript><p class="said bad">This page needs JavaScript.</p></noscript>
 <p class="soft" id="yours" style="margin-bottom:26px" hidden>This is your page. Visitors see your name, your links and your public stories. Only you see the buttons and your unlisted stories. <a href="../settings/">Change your name and links</a></p>
-<div class="give" id="give" hidden><h2>Support the story author</h2></div>
+<div class="give" id="give" hidden><h2>Support the story author</h2><p></p></div>
 <form id="giftForm" style="margin-bottom:40px" hidden><details class="gifts" id="gifts"><summary>Set up donations</summary>
 <p class="soft">Shown here, and on the page of every story you include them with. The money never passes through campfires.</p>
 <div class="gift"><label class="field" for="support">A link, or a wallet's address</label>
@@ -72,12 +72,19 @@ function head(a) {
   $("name").textContent = a.name; document.title = `${a.name}: campfires`; const list = (x) => (x ? [].concat(JSON.parse(x)) : []), web = (to) => { try { return to.startsWith("https://") && new URL(to); } catch (e) { return null; } };
   const out = (text, to) => { const l = linkTo(text, to); l.target = "_blank"; l.rel = "noopener noreferrer nofollow ugc me"; return l; };
   $("links").replaceChildren(...list(a.links).filter((x) => web(x.to)).flatMap((x) => { const { host } = web(x.to), l = out(x.label || host, x.to); if (x.label && x.label !== host) l.append(" ", el("small", `(${host})`)); return [l]; }));
-  const rows = list(a.support).map((x) => {
-    const row = el("div"), to = web(x.to), text = el("span"); if (to) text.append(x.label ? `${x.label}: ` : "", el("b", (to.host + to.pathname + to.search + to.hash).replace(/\/$/, ""))); else text.append(x.label ? `${x.label}: ` : "", el("code", x.to));
-    let go; if (to) { go = out($t("Donate"), x.to); go.className = "btn2"; } else { go = el("button", $t("Copy")); go.type = "button"; go.addEventListener("click", async () => { try { await navigator.clipboard.writeText(x.to); go.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(text.lastChild); } }); }
-    row.append(text, go); return row;
+  const rows = list(a.support).map((x) => { // a button with its name on it, which opens the link or copies the wallet's address; where it goes is its title
+    const to = web(x.to); let go;
+    if (to) go = out(x.label || to.host, x.to);
+    else {
+      go = el("button"); go.type = "button"; const text = el("span", x.label); let back = 0; go.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="13" height="13" rx="2"/><path d="M20.500 9.500V18q0 2.500-2.500 2.500H9.500"/></svg>'; go.append(text); text.setAttribute("role", "status"); const icon = go.firstElementChild; icon.removeAttribute("aria-hidden"); icon.setAttribute("role", "img"); icon.setAttribute("aria-label", $t("Copy"));
+      go.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(x.to); text.textContent = $t("Copied"); clearTimeout(back); back = setTimeout(() => { text.textContent = x.label; }, 2000); }
+        catch (e) { if (go.nextElementSibling?.tagName !== "CODE") go.after(el("code", x.to)); getSelection().selectAllChildren(go.nextElementSibling); } // (shown, to copy by hand)
+      });
+    }
+    go.className = "btn2"; go.title = to ? to.href : x.to; return go;
   });
-  $("give").hidden = !rows.length; $("give").replaceChildren($("give").firstElementChild, ...rows);
+  $("give").hidden = !rows.length; $("give").lastElementChild.replaceChildren(...rows);
 }
 let typed = false; library.giftHelp($); $("giftForm").addEventListener("input", () => { typed = true; say("giftSaid", ""); });
 $("giftForm").addEventListener("submit", async (e) => {

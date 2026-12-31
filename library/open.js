@@ -2,7 +2,13 @@
    browser, from the ready-made app, the story's zip and the author's signature. It also copies the addresses of an author's wallets. After site/apk.js and site/oneskin.js. */
 "use strict";
 (() => {
-  for (const copy of document.querySelectorAll(".copy")) { const wallet = copy.previousElementSibling.querySelector("code"); copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(wallet.textContent); copy.textContent = $t("Copied"); } catch (e) { getSelection().selectAllChildren(wallet); } }); }
+  for (const copy of document.querySelectorAll(".copy")) {
+    const text = copy.querySelector("span"), name = text.textContent; let back = 0;
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(copy.title); text.textContent = $t("Copied"); clearTimeout(back); back = setTimeout(() => { text.textContent = name; }, 2000); }
+      catch (e) { let wallet = copy.nextElementSibling; if (!wallet || wallet.tagName !== "CODE") { wallet = document.createElement("code"); wallet.textContent = copy.title; copy.after(wallet); } getSelection().selectAllChildren(wallet); } // (shown, to copy by hand)
+    });
+  }
 })();
 // Copies the story's link. Install, in Safari: how to do it, as no page can there
 (() => {

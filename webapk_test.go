@@ -774,11 +774,14 @@ func TestDonations(t *testing.T) {
   library.setGifts($, JSON.stringify({ label: "One", to: "x" })); say(); library.setGifts($, JSON.stringify([{ label: "", to: "https://pay.test/b" }, { label: "Two", to: "y" }])); say();
   let sent; library.call = async (...a) => { if (a[3].do === "profile") sent = a[3]; return { safe: true, name: "Alice", at: "alice", links: null, support: JSON.stringify(sent.support), stories: [] }; }; $("giftForm").requestSubmit(); await new Promise((r) => setTimeout(r, 100)); got.push(sent.do + " " + ("name" in sent) + " " + sent.support.map((g) => g.to).join() + " " + ("links" in sent));
   library.setGifts($, null); say();
+  head({ name: "Alice", at: "alice", links: null, support: JSON.stringify([{ label: "", to: "https://pay.test/b" }, { label: "Coin", to: "abc" }]) }); const [link, coin] = $("give").querySelectorAll(".btn2");
+  let taken = ""; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (x) => { taken = x; } } }); const named = coin.textContent; coin.click(); await new Promise((r) => setTimeout(r, 50));
+  got.push([$("give").textContent.includes("abc"), link.textContent, link.href, named, coin.title, taken, coin.textContent !== named].join());
   return { got };
 `
 	want := []any{"1 false false ", "1 false true Late=z", true, "2 false true =https://pay.test/a,Coin=abc", true, 4.0, "5 true true =https://pay.test/a,Coin=abc",
 		"4 false true =https://pay.test/a,Coin=abc", "3 false true =https://pay.test/a", "1 false true One=x", "2 false true =https://pay.test/b,Two=y",
-		"profile false https://pay.test/b,y false", "1 false false "}
+		"profile false https://pay.test/b,y false", "1 false false ", "false,pay.test,https://pay.test/b,Coin,abc,abc,true"}
 	var got struct {
 		Error string
 		Got   []any

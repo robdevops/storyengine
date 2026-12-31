@@ -9,12 +9,12 @@ Startgeschichte, die du gleich ändern kannst. Die Zeilen selbst erklärt
 [Deine erste Geschichte in zehn Minuten](first-story.md).
 Alle Seiten stehen in der [Übersicht](README.md).
 
-*Variablen*, ein Bereich unter dem Handy, der sich zuklappen lässt, zeigt die Variablen der
-Geschichte, die sich dort auch von Hand setzen lassen. Auch die Tasten über dem Handy
-sind zum Ausprobieren da. Links startet die erste den laufenden Abschnitt neu, mit den
-Variablen wie beim Betreten, die zweite startet die ganze Geschichte neu, und die
-Ortsmarke zeigt den Abschnitt im Geschichtenbaum. Rechts überspringt die erste das
-Warten, und mit der zweiten bleiben die Variablen bei einem Neustart erhalten.
+Die Tasten über dem Handy sind zum Ausprobieren da. Links startet die erste den
+laufenden Abschnitt neu, mit den Variablen wie beim Betreten, die zweite startet die
+ganze Geschichte neu, und die Ortsmarke zeigt den Abschnitt im Geschichtenbaum. Rechts
+überspringt die erste das Warten, und mit der zweiten bleiben die Variablen bei einem
+Neustart erhalten. `[$]` (*Variablen*) erscheint, wenn die Geschichte Variablen hat, und
+blendet sie unter dem Handy ein oder aus; dort lassen sie sich auch von Hand setzen.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, dazu die
@@ -192,9 +192,9 @@ In *Figuren* und *Variablen* setzt der Knopf mit dem Pfeil den Eintrag in den of
 Abschnitt: eine Figur auf eine neue Zeile, bereit für ihre Worte, eine Variable als
 `$name` an die Stelle des Cursors. Der Knopf daneben kopiert den Namen.
 
-Auch die übrigen Bereiche, etwa *Design*, stehen dort. Jeder schließt sich mit seinem ×;
-ein Klick auf eine leere Stelle der Karte schließt alle außer der Vorschau. Ein weiterer
-Klick dort minimiert die offenen Abschnitte.
+Auch die übrigen Bereiche, etwa *Design*, stehen dort. Jeder schließt sich mit seinem ×.
+Ein Klick auf eine leere Stelle der Karte schließt auch einen solchen Bereich, lässt die
+fünf aber offen. Ein weiterer Klick dort minimiert die offenen Abschnitte.
 
 Klick auf einen Abschnitt, den die Suche findet, und die Karte zeigt ihn, wie auch der
 Knopf daneben; ein Doppelklick öffnet ihn.

@@ -8,12 +8,12 @@ momento y botones para cada tipo de línea. Se abre con la historia inicial, lis
 cambiarla. Las líneas se explican en [Tu primera historia en diez minutos](first-story.md).
 Todas las páginas están en el [índice](README.md).
 
-*Variables*, una sección plegable debajo del teléfono, muestra las variables de la
-historia y permite cambiarlas a mano. Los botones de encima del teléfono también son
-para hacer pruebas. A la izquierda, el primero reinicia el pasaje en marcha, con las
-variables como estaban al entrar en él, el segundo reinicia toda la historia y el
-marcador muestra el pasaje en el árbol de la historia. A la derecha, el primero salta
-las esperas y el segundo conserva las variables al reiniciar.
+Los botones de encima del teléfono son para hacer pruebas. A la izquierda, el primero
+reinicia el pasaje en marcha, con las variables como estaban al entrar en él, el segundo
+reinicia toda la historia y el marcador muestra el pasaje en el árbol de la historia. A
+la derecha, el primero salta las esperas y el segundo conserva las variables al
+reiniciar. `[$]` (*Variables*) aparece cuando la historia tiene variables, y las muestra
+u oculta debajo del teléfono, donde se cambian a mano.
 
 En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes
 de voz, ubicaciones, sonidos, música, esperas y puntos de regreso, las variables que
@@ -184,9 +184,9 @@ En *Personajes* y *Variables*, el botón de la flecha inserta ese elemento en el
 abierto: un personaje en una línea nueva, lista para lo que dice, y una variable como
 `$name` donde está el cursor. El botón de al lado copia el nombre.
 
-Los demás paneles, como *Tema*, también aparecen ahí. Cada uno se cierra con su ×, y un
-clic en un espacio vacío del mapa los cierra todos menos la vista previa. Otro clic ahí
-minimiza los pasajes abiertos.
+Los demás paneles, como *Tema*, también aparecen ahí. Cada uno se cierra con su ×. Un
+clic en un espacio vacío del mapa también cierra un panel de estos, pero deja abiertos
+los cinco. Otro clic ahí minimiza los pasajes abiertos.
 
 Haz clic en un pasaje que encuentre la búsqueda y el mapa lo muestra, igual que el botón
 de al lado; con doble clic se abre.

@@ -8,12 +8,12 @@ type, and buttons for every kind of line. It opens with the starter story, ready
 change. The lines themselves are in [Your first story in ten minutes](first-story.md).
 All the pages are in the [index](README.md).
 
-*Vars*, a section below the phone that folds away, shows the story's variables and lets
-you set them by hand. The buttons above the phone help with trying things out too. On
-the left, the first restarts the passage that plays, with the variables as they were
-when the story got there, the second starts the whole story over, and the pin shows the
-passage on the tree map. On the right, the first skips the waits and the second lets the
-variables survive a restart.
+The buttons above the phone help with trying things out. On the left, the first restarts
+the passage that plays, with the variables as they were when the story got there, the
+second starts the whole story over, and the pin shows the passage on the tree map. On
+the right, the first skips the waits, and the second lets the variables survive a
+restart. `[$]` (*Vars*), there when the story has variables, shows or hides them below
+the phone, for setting them by hand.
 
 On the map, the icons on a passage show what is in it: pictures, videos, voice memos,
 locations, sounds, music, waits and checkpoints, with the variables it sets (`[$]`) or
@@ -179,9 +179,9 @@ In *Characters* and *Variables*, the arrow button puts that one into the open pa
 character on a new line, ready for their words, and a variable as `$name` at the cursor.
 The button beside it copies the name.
 
-Any other panel, like *Theme*, stands there too. Each closes with its ×, and a click on
-an empty spot of the map closes all but the preview. Another click there minimises the
-open passages.
+Any other panel, like *Theme*, stands there too. Each closes with its ×. A click on an
+empty spot of the map closes such a panel too, but leaves those five open. Another click
+there minimises the open passages.
 
 Click a passage that a search finds and the map shows it, as the button beside it does;
 double-click it and it opens.

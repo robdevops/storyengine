@@ -689,9 +689,9 @@ func TestWriteChats(t *testing.T) {
   fresh(false, "Zoe"); fresh(true, "Friends"); got.push($("toast").textContent, q(".pchat").hidden); q('[data-in="0"]').click(); q('.newchat [name="more"]').value = "Bob, alice, Carol"; q(".newchat").requestSubmit();
   fresh(false, "friends"); got.push($("toast").textContent); q(".pchat").hidden = true; menu(); got.push([...q(".pchat").querySelectorAll("[data-chat] span")].map((e) => e.textContent).join()); q('[data-chat="1"]').click(); got.push(t.value);
   const c = cast().map((x) => x.name + x.colour); got.push(c.map((x) => x.split("#")[0]).join(), new Set(c.map((x) => x.split("#")[1])).size);
-  t.value = "[group Friends: Alice, Bob]\nAlice: Hi.\nBob: Hello.\n[[Hm]]"; t.dispatchEvent(new Event("input")); from(by(start));
+  t.value = "<<set $lamp = 1>>\n[group Friends: Alice, Bob]\nAlice: Hi.\nBob: Hello.\n[[Hm]]"; t.dispatchEvent(new Event("input")); from(by(start));
   const inside = () => [...document.querySelector(".phone iframe").contentDocument.querySelectorAll(".km .kface rect, .km.kface rect, .kwho .kface rect")].map((r) => r.getAttribute("fill"));
-  await until(() => new Set(inside()).size > 1); got.push(cast().slice(0, 2).every((x) => inside().includes(x.colour))); const d = $("debug"); got.push(d.open); d.querySelector("summary").click(); await until(() => localStorage.getItem("campfires-debug") === "shut"); got.push(d.open); return { got };
+  await until(() => new Set(inside()).size > 1); got.push(cast().slice(0, 2).every((x) => inside().includes(x.colour))); const d = $("debug"), on = () => !d.hidden && !$("facts").hidden && d.getAttribute("aria-pressed") === "true"; got.push(on()); d.click(); got.push(on() || localStorage.getItem("campfires-debug") !== "shut"); return { got };
 `
 	var got struct {
 		Error string
@@ -1113,14 +1113,14 @@ func TestWritePanels(t *testing.T) {
   { const at = () => ["pCast", "pVars", "pFiles"].map((n) => rect(n).left).join(), was = at(); let same = true; for (const q of ["", "a", "gate", "zz"]) { $("look").value = q; $("look").oninput(); await rest(); same &&= at() === was && panels().length === 4; } got.still = same; }
   // a name that is still being changed is copied as it is then, and one with an @ goes in as it is
   { const n = $("pCast").querySelector(".name"), c = $("pCast").querySelector("[data-copy]"); n.focus(); n.select(); document.execCommand("insertText", false, "@lice"); copied = []; c.click(); await rest(); $("pCast").querySelector("[data-put]").click(); got.renamed = [copied.join(), P[0].text.includes("@lice: Hi."), win(P[0].id).text.value.split("\n").includes("@lice: ")].join(); }
-  $("bVars").click(); await rest(); got.shut = names(); $("bPlay").click(); await rest(200); got.play = [playing(), $("bPlay").getAttribute("aria-pressed")].join(); got.fold = cover(); map.style.width = "600px"; layout(); $("bVars").click(); await rest(); got.narrow = names(); map.style.width = ""; layout(); shutAll(); got.none = names();
+  $("bVars").click(); await rest(); got.shut = names(); { const r = map.getBoundingClientRect(), tap = () => { for (const k of ["pointerdown", "pointerup"]) map.dispatchEvent(new PointerEvent(k, { bubbles: true, button: 0, pointerId: 7, clientX: r.left + 6, clientY: r.bottom - 90 })); }; HTMLElement.prototype.setPointerCapture = () => {}; side("Theme", "<p>Paper</p>"); await rest(); got.tap = [names()]; tap(); await rest(); got.tap.push(names(), $("side").hidden); tap(); await rest(); got.tap.push(names()); } $("bPlay").click(); await rest(200); got.play = [playing(), $("bPlay").getAttribute("aria-pressed")].join(); got.fold = cover(); map.style.width = "600px"; layout(); $("bVars").click(); await rest(); got.narrow = names(); map.style.width = ""; layout(); shutAll(); got.none = names();
   // my stories: each with its own picture, or the fire
   { const c = document.createElement("canvas"); c.width = c.height = 8; const b = await new Promise((r) => c.toBlob(r)); for (const n of ["One", "Two"]) { const x = shelf.record(":: Start\nAlice: Hi.", "a.twee"); x.title = n; await shelf.keep(x, new Map(n === "One" ? [["icon.png", b]] : [])); } await stories(); await rest(300); got.pics = [...$("mine").querySelectorAll(".shelf")].filter((e) => /^(One|Two)/.test(e.textContent)).map((e) => e.querySelector("b").textContent + " " + e.querySelector(".thumb").firstElementChild?.tagName.toLowerCase()).sort().join(); shutAll(); }
   // on the map: who speaks, the reader too, as soon as there are two of them
   const faces = () => [...$("cards").children].map((c) => [...c.querySelectorAll("footer .face")].map((f) => f.getAttribute("aria-label")).join("+")).join(); lay(":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\nYou: Hello.\n[[Path]]\n\n:: Path\nAlice: Light."); draw(); got.two = faces(); P[0].text = "[chat Alice]\nAlice: Hi.\n[[Path]]"; draw(); got.alone = faces(); P[0].text = "[chat Alice]\nAlice: Hi.\n[[Go on|Path]]"; draw(); got.answer = faces();
   return Object.fromEntries(Object.entries(got).map(([k, v]) => [k, String(v)]));`
 	want := map[string]string{"one": "pCast,true,true,true,false", "all": "pCast,pFiles,pFind,pVars,false,true,true", "put": "true,true", "within": "true", "copy": "Alice,$torch", "follow": "2", "half": "Car", "colour": "true", "keeps": "true,true,false,false", "still": "true", "renamed": "@lice,true,true", "play": "false,false", "pics": "One img,Two svg",
-		"shut": "pCast,pFiles,pFind", "fold": "false", "narrow": "pVars", "none": "", "two": "Alice+You, the reader,Alice", "alone": ",", "answer": "Alice+You, the reader,Alice"}
+		"shut": "pCast,pFiles,pFind", "tap": "pCast,pFiles,pFind,side,pCast,pFiles,pFind,true,pCast,pFiles,pFind", "fold": "false", "narrow": "pVars", "none": "", "two": "Alice+You, the reader,Alice", "alone": ",", "answer": "Alice+You, the reader,Alice"}
 	got := map[string]string{}
 	sitePage(t, out, "write", script, &got, "--window-size=1900,1100")
 	if !reflect.DeepEqual(got, want) {
@@ -1143,13 +1143,13 @@ func TestWritePreviewSize(t *testing.T) {
   const fits = () => { const f = $("frame").getBoundingClientRect(), p = phone.getBoundingClientRect(); return Math.abs(f.width - p.width + 14) < 2 && Math.abs(p.height / p.width - 2.06) < .02 && p.bottom <= $("live").getBoundingClientRect().bottom; };
   await rest(); got.push([wide(), fits()]); await drag("x", -40, 0); got.push([wide(), fits(), localStorage.getItem("campfires-preview"), map.style.getPropertyValue("--pane")]);
   await drag("x", -900, 0); got.push([wide() > 400, fits(), $("live").getBoundingClientRect().bottom <= map.getBoundingClientRect().bottom - 70]);
-  await drag("x", 900, 0); got.push([wide(), fits()]); await drag("y", 0, 103); got.push([Math.abs(wide() - 302) < 2, fits()]); const w = wide(); await drag("xy", -20, 5); got.push([wide() - w, fits()]);
+  await drag("x", 900, 0); got.push([wide(), fits()]); await drag("y", 0, 103); got.push([Math.abs(wide() - 328) < 2, fits()]); const w = wide(); await drag("xy", -20, 5); got.push([wide() - w, fits()]);
   const g = $("gripX"); g.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })); await rest(); got.push([wide() - w, g.getAttribute("aria-valuenow") === String(wide())]);
   g.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await rest(); got.push([wide(), localStorage.getItem("campfires-preview")]);
   return got.map(String);`
 	var got []string
 	sitePage(t, out, "write", script, &got, "--window-size=1600,1500")
-	want := []string{"348,true", "388,true,388,402px", "true,true,true", "252,true", "true,true", "20,true", "40,true", "348,"}
+	want := []string{"348,true", "388,true,388,402px", "true,true,true", "278,true", "true,true", "20,true", "40,true", "348,"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("got %q, want %q", got, want)
 	}

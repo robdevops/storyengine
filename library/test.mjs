@@ -375,13 +375,13 @@ test("donations", async (t) => {
   assert.equal(await kept(), null); assert.ok(!(await page()).includes("Support the story author"));
   await put({ label: "<b>Tips", to: "pay.example/alice?a=1&b=2" }, id);
   assert.deepEqual(JSON.parse(await kept()), { label: "<b>Tips", to: "https://pay.example/alice?a=1&b=2" });
-  let html = await page(); assert.match(html, /Support the story author/); assert.match(html, /<b>pay\.example\/alice\?a=1&#38;b=2<\/b>/); assert.match(html, /href="https:\/\/pay\.example\/alice\?a=1&#38;b=2"[^>]*rel="noopener/); assert.ok(!html.includes("<b>Tips"));
+  let html = await page(); assert.match(html, /Support the story author/); assert.match(html, />&#60;b&#62;Tips<\/a>/); assert.match(html, /href="https:\/\/pay\.example\/alice\?a=1&#38;b=2"[^>]*rel="noopener/); assert.ok(!html.includes("<b>Tips"));
   L.from(2); await put({ label: "Made-up coin", to: 'abc"><script>123' }, id); html = await page();
-  assert.match(html, /Made-up coin:<br><code>abc&#34;&#62;&#60;script&#62;123<\/code>/); assert.match(html, /class="btn copy"/); assert.ok(html.includes('<script src="/open.js">'));
+  assert.match(html, /title="abc&#34;&#62;&#60;script&#62;123"><svg.*?<\/svg><span role="status">Made-up coin<\/span><\/button>/); assert.match(html, /class="btn copy"/); assert.ok(html.includes('<script src="/open.js">'));
   await put({ label: "Odd", to: "javascript:alert(1)" }, id); assert.ok(!(await page()).includes('href="javascript'));
   for (const [x, re] of [[{ label: "Coin", to: "" }, /no link or wallet/], [{ to: "abc123" }, /the kind of wallet/], [{ label: "a", to: "http://pay.example/" }, /https/], [{ label: "a", to: "https://bank.example@pay.example/" }, /https/], [{ label: "a", to: "x".repeat(301) }, /too long/], [{ label: "a", to: "https://pay.example/" + "é".repeat(60) }, /too long/]]) await assert.rejects(put(x, id), says(re));
   L.from(4); await put([{ label: "Tips", to: "https://pay.example/alice" }, { label: "", to: "" }, { label: "Coin", to: "abc" }, { label: "Chip", to: "def" }], id); html = await page();
-  assert.deepEqual(JSON.parse(await kept()).map((x) => x.to), ["https://pay.example/alice", "abc", "def"]); assert.equal(html.split("Support the story author").length, 2); assert.equal(html.split('class="btn copy"').length, 3); assert.match(html, /Tips, at <b>pay\.example\/alice<\/b>/); assert.ok(html.includes('<script src="/open.js">'));
+  assert.deepEqual(JSON.parse(await kept()).map((x) => x.to), ["https://pay.example/alice", "abc", "def"]); assert.equal(html.split("Support the story author").length, 2); assert.equal(html.split('class="btn copy"').length, 3); assert.match(html, />Tips<\/a>/); assert.match(html, /<span role="status">Coin<\/span>/); assert.ok(html.includes('<script src="/open.js">'));
   await assert.rejects(put([{ label: "Coin", to: "abc" }, { label: "Coin", to: "" }], id), says(/no link or wallet/)); await assert.rejects(put(Array(11).fill({ label: "Coin", to: "abc" }), id), says(/damaged/));
   await put([{ label: "Coin", to: "abc" }], id); assert.deepEqual(JSON.parse(await kept()), { label: "Coin", to: "abc" });
   await put(undefined, id); assert.equal(await kept(), null);
@@ -612,8 +612,8 @@ test("a new author's name, and how their page and stories show them", async (t) 
   const { id: at } = await library.publish(AT, carol, story()), page = async () => (await L.go(`${AT}/${at}/`)).text(), by = async () => (await (await L.go(`${AT}/api/stories?by=carol`)).json()).author;
   assert.deepEqual(await by(), { name: "Carol", at: "carol", links: me.links, support: me.support });
   // her donations are on every story, also on one from before that has its own, which it shows only while she has none
-  assert.match(await page(), /by <a href="https:\/\/site\.test\/by\/carol">Carol<\/a>/); assert.match(await page(), /Coin:<br><code>abc/); await library.publish(AT, carol, { ...story({ said: { support: { label: "Chip", to: "def" } } }), id: at }); assert.match(await page(), /Coin:<br><code>abc/); assert.doesNotMatch(await page(), /Chip/);
-  await call({ ...all, links: [], support: [], name: "Кэрол" }); assert.match(await page(), /Chip:<br><code>def/); assert.match(await page(), new RegExp(`/by/${encodeURIComponent("кэрол")}">Кэрол</a>`));
+  assert.match(await page(), /by <a href="https:\/\/site\.test\/by\/carol">Carol<\/a>/); assert.match(await page(), /title="abc"><svg.*?<span role="status">Coin</); await library.publish(AT, carol, { ...story({ said: { support: { label: "Chip", to: "def" } } }), id: at }); assert.match(await page(), /title="abc"><svg.*?<span role="status">Coin</); assert.doesNotMatch(await page(), /Chip/);
+  await call({ ...all, links: [], support: [], name: "Кэрол" }); assert.match(await page(), /title="def"><svg.*?<span role="status">Chip</); assert.match(await page(), new RegExp(`/by/${encodeURIComponent("кэрол")}">Кэрол</a>`));
 });
 
 test("which older versions are kept", () => {
@@ -664,13 +664,13 @@ test("older versions of a story", async (t) => {
 
 test("the pages are in the reader's language", async (t) => {
   // (invented words, so that the real ones can change)
-  const de = { "Play in browser": "HIER", "by {author}": "VON {author}", "Mystery": "RÄTSEL", "Sports": "SPORT", "Send": "LOS", "At {place}": "BEI {place}", "Report this story": "MELDEN", "It is about a real person": "ECHT", "There is no story here": "NICHTS", "This story is for adults": "ERWACHSEN", "Choose a reason.": "WARUM?",
+  const de = { "Play in browser": "HIER", "by {author}": "VON {author}", "Mystery": "RÄTSEL", "Sports": "SPORT", "Send": "LOS", "Support the story author": "HILF", "Report this story": "MELDEN", "It is about a real person": "ECHT", "There is no story here": "NICHTS", "This story is for adults": "ERWACHSEN", "Choose a reason.": "WARUM?",
     "The story as a .zip. Open it in the {app}Campfires app{end} on Android, or put it in the stories folder of your {bot}storyengine bot{end}.": "{bot}BOT{end} ODER {app}APP{end}" };
   const L = await open({ words: { de, ru: { "Play in browser": "ТУТ" } }, opens: { de: { "Copied": "KOPIERT" } } }); t.after(() => L.mf.dispose());
   const { id } = await library.publish(AT, alice, { ...story(), tags: ["snow", "sports", "send"], support: { to: "https://give.test/a" } }), at = `${AT}/${id}/`;
   const get = async (url, l, how = {}) => { const r = await L.go(url, { ...how, headers: { ...how.headers, ...(l && { "accept-language": l }) } }); return { r, html: await r.text() }; };
   const { r, html } = await get(at, "de-AT,de;q=0.9,en;q=0.8"); assert.match(html, /<html lang="de">/); assert.match(html, />HIER</); assert.match(html, /VON <a [^>]+>Alice</); assert.match(html, /RÄTSEL · snow · SPORT · send</); // (only the tags that the site offers have a name)
-  assert.match(html, /BEI <b>give\.test\/a<\/b>/);
+  assert.match(html, /<h2>HILF<\/h2>.*>give\.test<\/a>/);
   assert.match(html, /More stories/); // (what has no translation is English)
   assert.match(r.headers.get("vary"), /accept-language/); assert.match(r.headers.get("cache-control"), /private/);
   for (const [l, lang, says] of [["", "en", "Play in browser"], ["en-AU,de;q=0.7", "en", "Play in browser"], ["de;q=0.3, ru;q=0.8", "ru", "ТУТ"], ["it,de;q=0.5", "de", "HIER"], ["fr", "en", "Play in browser"], ["de;q=0", "en", "Play in browser"], ["constructor,__proto__,;q=x", "en", "Play in browser"]]) { const { html } = await get(at, l); assert.match(html, new RegExp(`<html lang="${lang}">[^]*>${says}<`), l); }

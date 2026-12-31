@@ -9,12 +9,12 @@ l’histoire de départ, prête à modifier. Les lignes elles-mêmes sont dans
 [Votre première histoire en dix minutes](first-story.md). Toutes les pages sont dans
 l’[index](README.md).
 
-*Variables*, une section repliable sous le téléphone, montre les variables de l’histoire
-et permet de les régler à la main. Les boutons au-dessus du téléphone servent aussi aux
-essais. Côté gauche, l’un relance le passage en cours, avec les variables telles qu’à
-l’entrée du passage, le suivant relance toute l’histoire, et le repère montre le passage
-dans l’arbre de l’histoire. Côté droit, l’un passe les attentes et le suivant conserve
-les variables au redémarrage.
+Les boutons au-dessus du téléphone servent aux essais. Côté gauche, l’un relance le
+passage en cours, avec les variables telles qu’à l’entrée du passage, le suivant relance
+toute l’histoire, et le repère montre le passage dans l’arbre de l’histoire. Côté droit,
+l’un passe les attentes et le suivant conserve les variables au redémarrage. `[$]`
+(*Variables*), présent quand l’histoire a des variables, les affiche ou les masque sous
+le téléphone, où elles se règlent à la main.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les
@@ -194,8 +194,8 @@ passage ouvert : un personnage sur une nouvelle ligne, prête pour ses paroles,
 variable sous la forme `$name` à l’endroit du curseur. Le bouton voisin copie le nom.
 
 Les autres panneaux, comme *Thème*, s’affichent là aussi. Chacun se ferme avec sa croix
-(×), et un clic sur une zone vide de la carte les ferme tous, sauf l’aperçu. Un autre
-clic au même endroit réduit les passages ouverts.
+(×). Un clic sur une zone vide de la carte ferme aussi un tel panneau, mais laisse les
+cinq ouverts. Un autre clic au même endroit réduit les passages ouverts.
 
 Cliquez sur un passage trouvé par la recherche et la carte le montre, comme le fait le
 bouton d’à côté ; un double-clic l’ouvre.
