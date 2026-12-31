@@ -69,11 +69,12 @@ var makers = []maker{
 		certs:  []string{"e9c1cab7c3dc4310c9ed920cbefce5301086c84aa99c70527b17914a6ec70be8"},
 	},
 	{
-		apps:   []string{"com.everbytestudio.interactive.text.", "com.headupgames."},
-		titles: []string{"Duskwood", "Anybody Out There: Dead City", "Dead City"},
+		apps:   []string{"com.everbytestudio.interactive.text.", "com.everbytestudio.interactive.story.", "com.headupgames."},
+		titles: []string{"Duskwood", "Anybody Out There: Dead City", "Dead City", "Moonvale"},
 		certs: []string{
 			"60fe9e2da91fe7058ff16f76bd8f3d9ea3368cdc7bb873e5b24470ae53b50c15",
 			"f1a04da42d194cec5cf801b2fde424e6f8e9dc5f0f69f04fbc258a55b548a9b0",
+			"3444a69f820d87e3bbafd9f56496cfec85ee6281170994cbf13c1497d2b3e086",
 		},
 	},
 }
