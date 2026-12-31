@@ -25,13 +25,17 @@ final class AppTests: XCTestCase {
     // Taps the notification where it stays, in the Notification Centre: a search of the Home Screen takes longer than a
     // banner is there.
     func open(_ words: String) {
-        Thread.sleep(forTimeInterval: 50) // (the story's waits are of 40 seconds)
+        Thread.sleep(forTimeInterval: 47) // (the story's waits are of 40 seconds)
         picture("home " + words)
-        let top = home.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.002))
-        top.press(forDuration: 0.1, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)))
+        Thread.sleep(forTimeInterval: 10) // (a swipe that starts on the banner moves the banner)
         let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-        let came = note.waitForExistence(timeout: 60)
-        picture("notification " + words)
+        var came = false
+        for (n, (x, y)) in [(0.2, 0.0), (0.5, 0.0), (0.2, 0.01), (0.5, 0.01)].enumerated() where !came {
+            let top = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)), low = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.85))
+            top.press(forDuration: 0.05, thenDragTo: low, withVelocity: n % 2 == 0 ? .slow : .fast, thenHoldForDuration: 0.1)
+            came = note.waitForExistence(timeout: 8)
+            picture("swipe \(n) " + words)
+        }
         XCTAssertTrue(came, "no notification: \(words)\n\(home.debugDescription)")
         note.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the tap didn't open the app")
