@@ -264,12 +264,10 @@ func (s *server) placePressed(c *addon.Context, data string) addon.Result {
 	s.mu.Unlock()
 	go func() { // its pictures can take a while to read
 		defer s.mapRenders.Done()
-		if why := s.itemOps(c, id, st, l[i].Look(), func(op, without addon.Op) {
+		if why := s.itemOps(c, id, st, l[i].Look(), func(op addon.Op) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			if id := s.galleryLocked(c.MaxImages, op); op.Video != nil {
-				s.postedVideoLocked(c.Chat, id, without)
-			}
+			s.galleryLocked(c.MaxImages, op)
 		}); why != "" {
 			s.mu.Lock()
 			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: why})
