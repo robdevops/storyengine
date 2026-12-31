@@ -127,7 +127,7 @@ function tell() {
 }
 // The buttons that a passage has after the divider, over it on the map and in its window: one list, so that both have the same ones in the same
 // order. [name, icon, words, there for this selection, enabled]
-const tools = (p, many = false) => [["into", "into", $t("What links here"), !many, true], ["play", "play", $t("Play from here"), !many, true], ["join", "join", many ? $t("Link these") : $t("Link"), true, canJoin()], ["looks", "palette", $t("Size and colour"), true, true], ["del", "trash", $t("Delete"), true, true]];
+const tools = (p, many = false) => [["play", "play", $t("Play from here"), !many, true], ["join", "join", many ? $t("Link these") : $t("Link"), true, canJoin()], ["into", "into", $t("What links here"), !many, true], ["looks", "palette", $t("Size and colour"), true, true], ["del", "trash", $t("Delete"), true, true]];
 const beginHere = (p) => { step(); start = p.id; draw(); begin(); }, endHere = (p) => { step(); p.text = (p.text.trim() ? p.text.trimEnd() + "\n" : "") + "[ending Title: What becomes of them.]"; draw(); replay(); };
 // (a checkpoint set from the map is the passage's first line, and has its name)
 // a new passage near this one, which leads to it; it is then the one selected, so that another can follow
