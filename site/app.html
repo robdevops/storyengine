@@ -148,7 +148,7 @@ const update = () => document.querySelector("[name=way]:checked").value === "upd
 
 function ready() {
   $("make").disabled = now.busy || !now.story || !now.icon || !$("name").value.trim() || (update() && !now.key);
-  $("iconLost").hidden = !update() || !now.plain; $("iconRow").hidden = $("both").hidden = !now.plain && !now.iconOwn; $("nameOnly").hidden = !$("both").hidden; // (a story with a thumbnail isn't asked for an icon)
+  $("iconLost").hidden = !update() || !now.plain; $("iconRow").hidden = $("both").hidden = !!shelved && !now.plain && !now.iconOwn; $("nameOnly").hidden = !$("both").hidden; // (a story from the editor that has a thumbnail isn't asked for an icon)
   const was = update() && now.key && now.story && apkbuild.readKey(now.key).story, same = was && now.told.find((t) => t.file === was.file);
   say("placeLost", !was ? "" : !same ? $t("The app before had its story in {file}, which isn't in these files. With another file name, readers start again.", { file: was.file }) : apkbuild.line(same.title) !== apkbuild.line(was.title) ? $t("The story in the app before was titled “{title}”. With another title, readers start again.", { title: was.title }) : "", [], true);
   $("homeName").textContent = $("name").value.trim() || $t("My story");

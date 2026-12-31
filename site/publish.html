@@ -147,14 +147,14 @@ function fillKnown(all = false) {
   if (s && shelved && shelved.web === s.id && !typed.has("title") && shelved.title !== shelved.webTitle) $("title").value = shelved.title.slice(0, 80); // (a story from the editor keeps the title and the language it has there)
   const l = s && shelved && shelved.web === s.id && !typed.has("lang") && library.newLang(shelved); if (l) library.setLang($, l);
 }
-// the thumbnail of the story's own files, or the one it is out with. Only a story without one asks for it here
+// the thumbnail of the story's own files, or the one it is out with. A story from the editor that has one doesn't ask for it here
 async function setIcon() {
   if (picture.own) return; const s = now.update;
   const set = now.icon && await picture.set(now.icon, false).then(() => true, () => false); if (picture.own || now.update !== s) return;
   if (!set) { if (s && s.cover) picture.show(`${AT}/${s.id}/cover?${s.changed}`); else picture.clear(); }
   asks();
 }
-function asks() { const has = !picture.own && $("coverNow").hasAttribute("src"); for (const e of $("coverNow").parentNode.querySelectorAll("span")) e.hidden = (e.id === "coverHas") !== has; }
+function asks() { const has = !!shelved && !picture.own && $("coverNow").hasAttribute("src"); for (const e of $("coverNow").parentNode.querySelectorAll("span")) e.hidden = (e.id === "coverHas") !== has; }
 $("coverNow").addEventListener("error", () => { picture.clear(); asks(); });
 
 /* the author, and what they have out */
@@ -204,7 +204,8 @@ $("publish").addEventListener("click", async () => {
 });
 copies($("copy"), $("link"));
 let was, first = true;
-const start = fromEditor(setStory, async (rec) => { now.known = { ...now.known, ...Object.fromEntries(Object.entries(rec.about || {}).filter(([, v]) => v)) }; if (account.me && now.mine.length) become(now.mine.find((x) => x.id === rec.web)); else fillKnown(); ready(); }).catch((e) => say("story", e.message || String(e), [], true));
+const start = fromEditor(setStory, async (rec) => {
+  asks(); now.known = { ...now.known, ...Object.fromEntries(Object.entries(rec.about || {}).filter(([, v]) => v)) }; if (account.me && now.mine.length) become(now.mine.find((x) => x.id === rec.web)); else fillKnown(); ready(); }).catch((e) => say("story", e.message || String(e), [], true));
 account.on((me) => {
   const by = me ? me.by : ""; if (by === was) { if (me && now.safe === false) listed(); return; } was = by; now.mine = []; now.update = null; now.safe = null; now.auto = ""; say("accountSaid", me ? "" : account.why, [], true); $("retry").hidden = true; ready(); if (me) start.then(listed); else if (first) account.need(); first = false;
 });

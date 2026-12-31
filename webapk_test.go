@@ -613,7 +613,7 @@ func TestPublishPage(t *testing.T) {
   const has = () => $("coverNow").hasAttribute("src"), got = [], asked = () => !$("cover").parentNode.hidden && $("coverHas").hidden, own = await pic("red"), icon = await pic("blue");
   await setStory([gate]); pick("lamp"); await picture.set(own, true); got.push(has(), (await send()).startsWith("lamp "), has());
   await setStory([gate]); pick("door"); got.push(await send());
-  await setStory([gate, f("gate/icon.png", icon)]); pick("lamp"); await until(has); got.push((await send()).startsWith("lamp ")); await until(() => !asked()); got.push(asked(), $("coverHas").hidden);
+  await setStory([gate, f("gate/icon.png", icon)]); pick("lamp"); await until(has); got.push((await send()).startsWith("lamp ")); got.push(asked(), $("coverHas").hidden); shelved = {}; asks(); got.push(asked(), $("coverHas").hidden); // (one from the editor has it there)
   await setStory([gate, f("gate/icon.png", icon)]); got.push(has(), !!now.update); await setStory([gate]); got.push(has(), asked(), await send()); // (the same files once more: still that story)
   mineNow.push({ ...mineNow[0], id: "gate", title: "The gate" }); become(null); await setStory([gate, f("gate/icon.png", icon)]); $("genre").value = "drama"; got.push((await send()).split(" ")[0], $("done").hidden, now.update.id, $("anew").hidden); await setStory([f("odd.txt", "x")]); await setStory([gate]); got.push(now.update.id); const mill = f("mill/mill_en.twee", ":: StoryTitle\nThe mill\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending The end: Done.]\n"); await setStory([mill]); got.push(now.update, $("title").value);
   // the title of a story that is out already: an update, when that is pressed
@@ -632,7 +632,7 @@ func TestPublishPage(t *testing.T) {
 		Got   []any
 	}
 	sitePage(t, out, "publish", siteLogin+script, &got)
-	if want := []any{true, true, false, "door", true, false, false, true, true, false, true, "lamp", "new", false, "gate", false, "gate", nil, "The mill", true, false, "gate", true, "Publish the update", nil, true,
+	if want := []any{true, true, false, "door", true, true, true, false, false, true, true, false, true, "lamp", "new", false, "gate", false, "gate", nil, "The mill", true, false, "gate", true, "Publish the update", nil, true,
 		true, "The lamp", "3", 0.0, "", 9.0, 3.0, true, true, 0.0, false}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s got %v, want %v", got.Error, got.Got, want)
 	}
@@ -954,7 +954,7 @@ func TestAppPage(t *testing.T) {
   now.key = first; changed(); got.file = text("placeLost");
   await setStory([f("gate/gate_en.twee", twee("A gate"))]); got.title = text("placeLost");
   await setStory([f("gate/gate_de.twee", twee("Das Tor")), f("gate/gate_en.twee", twee("The gate")), f("gate/icon.png", now.icon)]);
-  got.kept = text("placeLost"); got.icon = text("iconLost"); got.asks += $("iconRow").hidden && $("both").hidden && !$("nameOnly").hidden; await make(); got.up = $("doneKey").hidden && !!$("saveApp").href;
+  got.kept = text("placeLost"); got.icon = text("iconLost"); got.asks += !$("iconRow").hidden && !$("both").hidden && $("nameOnly").hidden; await make(); got.up = $("doneKey").hidden && !!$("saveApp").href;
   // an update with a new title: its key file knows it, and the next update is held to that
   await setStory([f("gate/gate_de.twee", twee("Das Tor")), f("gate/gate_en.twee", twee("The new gate"))]); await make(); const second = await key(); got.anew = !$("doneKey").hidden && !text("keyNew") && !!text("keyAgain") && !!$("saveApp").href && id(second) === id(first);
   $("saveKey").click(); now.key = second; changed(); got.next = text("placeLost"); await make(); got.anew &&= $("doneKey").hidden;
@@ -967,7 +967,7 @@ func TestAppPage(t *testing.T) {
   await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nlock skin: off\n")]); await make(); got.open = got.page; window.oneSkin = cut; apkbuild.build = build;
   // an icon chosen here stays with a story that came from the editor, which has a thumbnail from then on
   const t = Date.now(); await shelf.put({ id: "g", title: "The gate", file: "gate_en.twee", text: twee("The gate"), made: t, changed: t }); now.iconOwn = false; history.replaceState(null, "", "#story=g"); await fromEditor(setStory, async () => {});
-  got.saved = !$("iconRow").hidden + " "; await setIcon(new Blob([png]), true); await make(); now.iconOwn = false; await fromEditor(setStory, async () => {}); got.saved += $("iconRow").hidden;
+  got.saved = !$("iconRow").hidden + " "; await setIcon(new Blob([png]), true); await make(); now.iconOwn = false; await fromEditor(setStory, async () => ready()); got.saved += $("iconRow").hidden && $("both").hidden && !$("nameOnly").hidden;
   $("make").click(); setStory([f("a.txt", "x")]); await new Promise((r) => setTimeout(r, 1500)); got.race = text("made");
   return got;
 `
@@ -991,10 +991,10 @@ func TestAppPage(t *testing.T) {
 		t.Errorf("the bundle for Google Play: %q, signed: %v, away with the next app: %v", got.Store, got.Jar, got.Gone)
 	}
 	if got.Asks != "true true" {
-		t.Errorf("a story without a thumbnail is asked for an icon, one with it isn't: %q", got.Asks)
+		t.Errorf("a story that isn't from the editor can get another icon, with a thumbnail and without: %q", got.Asks)
 	}
 	if got.Saved != "true true" {
-		t.Errorf("an icon chosen here isn't kept with the story: %q", got.Saved)
+		t.Errorf("a story from the editor is asked for an icon only until it has one: %q", got.Saved)
 	}
 	if !got.Again || !got.Other {
 		t.Errorf("the same story made again has the same app: %v; another story has another: %v", got.Again, got.Other)
