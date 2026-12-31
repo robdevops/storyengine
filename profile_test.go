@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robdevops/signalbot/addon"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -31,7 +32,7 @@ func (keeping) ContactItem(state []byte, left, n int) (story.Result, bool) {
 	case 1:
 		return story.Result{Lines: []string{"**Alice Green:**"}, Pictures: map[int]string{0: "gate.png"}}, true
 	case 2:
-		return story.Result{Lines: []string{"**Bob:** [video, not shown here]", "**Bob:** Heard"}, Videos: map[int]story.Video{0: {File: "walk", Text: "**Bob:** [video]", Heard: 1}}}, true
+		return story.Result{Lines: []string{"**Bob:** [video, not shown here]", "**Bob:** Heard"}, Pictures: map[int]string{0: "gate.png"}, Videos: map[int]story.Video{0: {File: "walk", Text: "**Bob:** [video]", Heard: 1}}}, true
 	case 3:
 		return story.Result{Lines: []string{"**Alice Green:** [voice message, not played here]"}, Audio: map[int]string{0: "hum"},
 			Clips: map[int]story.Clip{0: {Text: "**Alice Green:** [voice message]"}}}, true
@@ -58,7 +59,8 @@ func TestProfileCommand(t *testing.T) {
 	st.Picture = &story.Picture{Open: func(string) ([]byte, error) { return []byte(pngA), nil }, Slow: true}
 	st.Videos = &story.Videos{Open: func(string, int64) ([]byte, error) { return madeMP4(time.Second, 1, 0), nil }}
 	st.Sound = &story.Sound{Open: func(string) ([]byte, error) { b, _ := mp3Of(time.Second); return b, nil }}
-	r.restartWith(map[string]*story.Story{"chat": st, "plain": engineStory("Plain", turn)})
+	stories := map[string]*story.Story{"chat": st, "plain": engineStory("Plain", turn)}
+	r.restartWith(stories)
 	ask := func(args string) toolResult { return r.story(args, aliceDM, alice, false) }
 
 	if got := words(ask("evidence")); got != statusLine(noStoryText) {
@@ -107,6 +109,11 @@ func TestProfileCommand(t *testing.T) {
 	if ops := r.ops(); len(ops) != 0 {
 		t.Errorf("posts %+v", ops)
 	}
+	ask("evidence 2")
+	r.restartWith(stories) // before the bot read it
+	if ops := r.ops(); len(ops) != 1 || ops[0].Video != nil || len(ops[0].Images) != 1 || ops[0].Text != "**Bob:** [video, not shown here]\n**Bob:** Heard" {
+		t.Errorf("the video after a restart: %+v", ops)
+	}
 	res := ask("evidence 2")
 	if ops := r.ops(); len(res.Content) != 0 || len(ops) != 1 || ops[0].Video == nil || ops[0].Text != "**Bob:** [video]" {
 		t.Errorf("the video: %+v, %+v", res, ops)
@@ -123,6 +130,13 @@ func TestProfileCommand(t *testing.T) {
 	}
 	if len(again.Content) != 2 || again.Content[0].Text != "A folder" || !strings.HasPrefix(again.Content[1].Text, "Busy") {
 		t.Errorf("while they wait: %+v", again)
+	}
+	defer func(n int) { videosStuck = n }(videosStuck)
+	videosStuck = 200 // room for one of the two
+	r.c.result("resources/read", map[string]any{"uri": addon.OutboxURI + "/" + r.at, "_meta": map[string]any{addon.KeyWaiting: map[string]addon.Waiting{aliceDM: {Down: true}}}}, &readResult{})
+	ask("evidence 5")
+	if ops := r.ops(); len(ops) != 3 || ops[0].Video == nil || ops[1].Video != nil || ops[1].Text != "**Bob:** Two" {
+		t.Errorf("two videos while the chat's network is down: %q", postsOf(ops))
 	}
 	if after := r.chatState(aliceDM).Play; after.Step != before.Step || after.Run != before.Run || after.Open != before.Open || !slices.Equal(after.State, before.State) {
 		t.Errorf("the play changed: %+v", after)

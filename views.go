@@ -114,6 +114,8 @@ func (s *server) showViewLocked(chat string, p *play, now time.Time) {
 	switch {
 	case r.large:
 		note = "This view's video is too large to show here."
+	case r.stuck:
+		note = "This view's video can't be sent just now."
 	case r.video == nil:
 		note = "This view's video isn't there."
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"fmt"
 	"slices"
 	"strconv"
@@ -295,7 +296,7 @@ func evidenceText(people []story.Contact, most int) string {
 // posts of their own.
 func (s *server) itemResult(c *addon.Context, id string, st *story.Story, r story.Result) addon.Result {
 	var res addon.Result
-	why := s.itemOps(c, id, st, r, func(op addon.Op) {
+	why := s.itemOps(c, id, st, r, func(op, without addon.Op) {
 		ops := []addon.Op{op}
 		if len(res.Content) == 0 && op.Audio == nil && op.Video == nil {
 			ops = s.galleries(c.MaxImages, op)
@@ -310,7 +311,9 @@ func (s *server) itemResult(c *addon.Context, id string, st *story.Story, r stor
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		for _, op := range ops {
-			s.galleryLocked(c.MaxImages, op)
+			if id := s.galleryLocked(c.MaxImages, op); op.Video != nil {
+				s.postedVideoLocked(c.Chat, id, without)
+			}
 		}
 	})
 	if why != "" {
@@ -320,24 +323,38 @@ func (s *server) itemResult(c *addon.Context, id string, st *story.Story, r stor
 }
 
 // itemOps gives post the posts of r, an item of story id, in c's chat, a
-// gallery's pictures in one, in order; or is why there are no more. Its
-// own videos don't hold each other back.
-func (s *server) itemOps(c *addon.Context, id string, st *story.Story, r story.Result, post func(addon.Op)) string {
-	lines, videos := playLines(r), 0
+// gallery's pictures in one, in order, each with what one with a video is
+// without it (postedVideoLocked); or is why there are no more. Its own
+// videos don't hold each other back.
+func (s *server) itemOps(c *addon.Context, id string, st *story.Story, r story.Result, post func(op, without addon.Op)) string {
+	lines, videos, size := playLines(r), 0, 0
 	for i := 0; i < len(lines); i++ {
 		text, _, pic, name, vid := lineSplit(lines[i])
 		text, _ = linePlayer(text)
 		text, _ = lineSystem(text)
 		op := addon.Op{Op: "post", Chat: c.Chat, Silent: true}
+		var without addon.Op
 		if vid != nil {
-			v, why := s.videoNow(id, st, vid.File, videos)
+			v, why := s.videoNow(c.Chat, id, st, vid.File, videos, size)
 			if why != "" {
 				return why
 			}
 			if op.Video = v; v != nil {
+				said := []string{styled(text)}
+				for _, l := range lines[i+1 : min(i+1+vid.Heard, len(lines))] {
+					t, _, _ := lineParts(l)
+					t, _ = linePlayer(t)
+					t, _ = lineSystem(t)
+					said = append(said, styled(t))
+				}
+				without.Text = strings.Join(said, "\n")
+				if img, ok := s.pictureNow(id, st, pic); ok {
+					without.Images = []addon.Image{img}
+				}
 				text, pic = vid.Text, ""
 				i += vid.Heard
 				videos++
+				size += base64.StdEncoding.DecodedLen(len(v.Data))
 			}
 		}
 		if name != "" {
@@ -359,7 +376,7 @@ func (s *server) itemOps(c *addon.Context, id string, st *story.Story, r story.R
 				op.Images = append(op.Images, img)
 			}
 		}
-		post(op)
+		post(op, without)
 	}
 	return ""
 }
@@ -407,10 +424,10 @@ func (s *server) clipNow(id string, st *story.Story, name string) (addon.Audio, 
 	return *x.audio, true
 }
 
-// videoNow is the video file of story id, st, read now: nil if it can't
-// be posted, and why if it is only not its turn (videoTurnLocked), own
-// videos before it being of the same item.
-func (s *server) videoNow(id string, st *story.Story, file string, own int) (*addon.Video, string) {
+// videoNow is the video file of story id, st, read now for chat: nil if it
+// can't be posted (videoFitsLocked), and why if it is only not its turn (videoTurnLocked), own
+// videos before it, of size bytes, being of the same item.
+func (s *server) videoNow(chat, id string, st *story.Story, file string, own, size int) (*addon.Video, string) {
 	if st.Videos == nil || st.Videos.Open == nil || s.srv.Video() <= 0 {
 		return nil, ""
 	}
@@ -425,6 +442,9 @@ func (s *server) videoNow(id string, st *story.Story, file string, own int) (*ad
 	v, _ := s.videoOf(id, b, err)
 	s.mu.Lock()
 	s.videos.busy = false
+	if v != nil && !s.videoFitsLocked(chat, id, v, size) {
+		v = nil
+	}
 	s.mu.Unlock()
 	return v, ""
 }

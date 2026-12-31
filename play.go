@@ -2140,10 +2140,9 @@ func (s *server) tick(chat string) {
 		post := func(op addon.Op) { s.postLocked(p, op) }
 		if video != nil {
 			heard := p.Lines[:min(vid.Heard, len(p.Lines))]
-			unread := s.unseenLocked(p, line, heard)
+			without := s.unseenLocked(p, line, heard)
 			post = func(op addon.Op) {
-				unread.ID = s.postLocked(p, op)
-				s.videos.unread = unread
+				s.postedVideoLocked(chat, s.postLocked(p, op), without)
 			}
 			p.Lines = p.Lines[len(heard):]
 		}
