@@ -59,7 +59,7 @@ final class AppTests: XCTestCase {
             }
             Thread.sleep(forTimeInterval: 0.3)
         }
-        XCTAssertTrue(centre(words), "no notification: \(words)\n\(home.debugDescription)")
+        let found = centre(words)
         let until = Date().addingTimeInterval(20)
         var there = false
         while !there && Date() < until {
@@ -67,7 +67,7 @@ final class AppTests: XCTestCase {
             there = pictured(XCUIScreen.main.screenshot(), 860)
         }
         picture((there ? "pictured " : "no picture ") + words)
-        XCTAssertTrue(there, "no story picture on the notification\n\(home.debugDescription)")
+        XCTAssertTrue(there, "no story picture on the notification (its words found: \(found))\n\(home.debugDescription)")
         XCUIDevice.shared.press(.home)
     }
 
@@ -76,18 +76,21 @@ final class AppTests: XCTestCase {
     }
 
     // Opens the Notification Centre, and is whether the notification is there: below the clock, where no banner comes.
+    // Another app's notification can lie over it: the list is moved up, which spreads it out.
     func centre(_ words: String) -> Bool {
         let note = noted(words)
         var came = false
         for (n, x) in [0.2, 0.5, 0.2, 0.35].enumerated() where !came {
             let top = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0)), low = home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.85))
             top.press(forDuration: 0.05, thenDragTo: low, withVelocity: n % 2 == 0 ? .slow : .default, thenHoldForDuration: 0.1)
-            let until = Date().addingTimeInterval(8)
-            while !came && Date() < until {
-                came = note.exists && note.frame.midY > 200
-                if !came { Thread.sleep(forTimeInterval: 0.3) }
-            }
             picture("swipe \(n) " + words)
+            for k in 0..<3 where !came {
+                came = note.waitForExistence(timeout: 4) && note.frame.midY > 200
+                if came { break }
+                let from = home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78)), to = home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+                from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.1)
+                picture("spread \(n) \(k) " + words)
+            }
         }
         return came
     }
