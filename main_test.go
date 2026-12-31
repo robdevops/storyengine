@@ -1749,7 +1749,7 @@ func TestOldState(t *testing.T) {
 	r := newRig(t, nil)
 	r.c.close()
 	r.s.stopTimers()
-	old := `{"chats":{"c_bob":{"play":{"story":"test","passage":"Right","vars":{},"due":"2026-12-13T09:00:01Z","step":1,"active":"2026-12-13T09:00:00Z","buttons":true,"mark":{"story":"test","passage":"Start","label":"Start of Story","vars":{}}}}},"outbox":[]}`
+	old := `{"chats":{"c_bob":{"play":{"story":"test","passage":"Right","vars":{},"due":"2026-12-13T09:00:01Z","step":1,"active":"2026-12-13T09:00:00Z","buttons":true,"mark":{"story":"test","passage":"Start","label":"Start of Story","vars":{}}},"filler":"x.2","spent":[{"post":"x.1","since":3}]}},"outbox":[]}`
 	if err := os.WriteFile(filepath.Join(r.dir, "story.json"), []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}

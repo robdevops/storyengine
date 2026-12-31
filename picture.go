@@ -181,7 +181,7 @@ func (s *server) fitLocked(p *play, pics []string) []string {
 // each (Context.MaxImages; 0 for an older bot's two), as even as can be:
 // the text on the first, or with any buttons or reply keys on the last
 // (addon.Server.Galleries). Each waits its turn as any post does
-// (gateLocked), and none after the first notifies. It is the last's ID,
+// (queueLoud), and none after the first notifies. It is the last's ID,
 // which has the buttons. s.mu is held.
 func (s *server) galleryLocked(most int, op addon.Op) (id string) {
 	if len(op.Images) < 2 {

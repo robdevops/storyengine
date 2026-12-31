@@ -135,12 +135,6 @@ type chat struct {
 	Reached []mark              `json:"reached,omitempty"` // after an ending: every checkpoint reached, as its buttons number them
 	Run     int                 `json:"run,omitempty"`     // the plays started here, counted: the latest one's run
 
-	// Filler is the post op of the message that holds the DM's reply
-	// keyboard and says nothing else; once another holds it, it goes to
-	// Spent (keysPostedLocked), to be deleted when out of sight.
-	Filler string  `json:"filler,omitempty"`
-	Spent  []spent `json:"spent,omitempty"`
-
 	EndPost string `json:"endPost,omitempty"` // the post op of the latest run's ending, if it has buttons
 	EndText string `json:"endText,omitempty"` // that post's text, sent again when its buttons change
 	// EndButtons are that post's buttons, sent again when its pace button changes.
@@ -1672,16 +1666,6 @@ func fromChat(c *addon.Context) bool {
 func (s *server) queue(op addon.Op) string {
 	op.Silent = op.Op == "post"
 	return s.queueLoud(op)
-}
-
-// queueLoud adds op to the outbox as it is, once the chat may post it
-// (gateLocked). s.mu is held.
-func (s *server) queueLoud(op addon.Op) string {
-	id := s.gateLocked(op)
-	if op.Op == "post" {
-		s.scrolledLocked(op.Chat)
-	}
-	return id
 }
 
 // send adds op to the outbox now.

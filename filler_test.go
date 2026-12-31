@@ -9,29 +9,10 @@ import (
 	"github.com/robdevops/signalbot/addon"
 )
 
-// scroll queues n posts in the chat and gives the posts deleted meanwhile,
-// each with how many had come by then.
-func scroll(r *rig, n int) (gone []string, at []int) {
-	r.t.Helper()
-	for i := range n {
-		r.s.mu.Lock()
-		r.s.queue(addon.Op{Op: "post", Chat: aliceDM, Text: "Hi."})
-		r.s.mu.Unlock()
-		r.clock.advance(time.Minute)
-		for _, o := range r.ops() {
-			if o.Op == deleteOp {
-				gone, at = append(gone, o.Post), append(at, i+1)
-			}
-		}
-	}
-	return gone, at
-}
-
-// TestFillersDeleted: a post there only for the reply keyboard is deleted
-// once a later post has the keyboard and enough have come to push it off
-// the screen, never while it holds it, and a post that says something is
-// left.
-func TestFillersDeleted(t *testing.T) {
+// TestFillers: choices with no text before them are asked by a filler, the
+// next post blanks the keys, and a filler takes the keyboard away before
+// the ending's buttons.
+func TestFillers(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "tea", `:: Start
 <<choice [[Tea|Next]]>> <<choice [[Coffee|Next]]>>
@@ -43,7 +24,6 @@ Bob sits.
 
 :: End
 `)
-	r.caps = addon.Capability{Deletes: true}
 	r.restart(map[string]string{"STORY_KEYBOARD": "on"})
 	say := func(tool, arg, text string) []outboxOp {
 		t.Helper()
@@ -51,103 +31,38 @@ Bob sits.
 		ctx.Buttons, ctx.Keyboard = true, true
 		r.c.tool(tool, map[string]string{arg: text}, ctx)
 		r.clock.advance(time.Minute)
-		return slices.DeleteFunc(r.ops(), func(o outboxOp) bool { return o.Op != "post" && o.Op != deleteOp })
+		return slices.DeleteFunc(r.ops(), func(o outboxOp) bool { return o.Op != "post" })
 	}
 	ops := say(storyTool, "args", "tea")
 	if len(ops) == 0 || ops[len(ops)-1].Text != choicesFiller {
 		t.Fatalf("asked %+v", ops)
 	}
-	first := ops[len(ops)-1].ID
-
-	r.restart(map[string]string{"STORY_KEYBOARD": "on"}) // remembered over a restart
 	ops = say(replyTool, "text", "Tea")
 	if ops[0].Text != "Alice pours." || !slices.Equal(ops[0].Keyboard, blankKeys(2)) {
 		t.Fatalf("answered %+v", ops)
 	}
-	if slices.ContainsFunc(ops, func(o outboxOp) bool { return o.Op == deleteOp }) {
-		t.Fatalf("a filler is deleted in sight: %+v", ops)
-	}
-	if ch := r.s.chats[aliceDM]; ch.Filler != "" || !slices.Equal(ch.Spent, []spent{{first, len(ops) - 1}}) {
-		t.Fatalf("remembered %q, %+v; want %q spent", ch.Filler, ch.Spent, first)
-	}
-	r.restart(map[string]string{"STORY_KEYBOARD": "on"})
-	since := len(ops) - 1 // the post that took the keyboard isn't counted
-	if gone, at := scroll(r, outOfSight+5); !slices.Equal(gone, []string{first}) || at[0] != outOfSight-since {
-		t.Fatalf("deleted %q after %d more, want only %q after %d", gone, at, first, outOfSight-since)
-	}
-
-	// The ending takes the keyboard away by a filler that holds none.
 	ops = say(replyTool, "text", "Finish")
 	if len(ops) != 2 || !ops[0].NoKeyboard || ops[0].Text != keyboardFiller || len(ops[1].Buttons) == 0 {
 		t.Fatalf("the ending %+v", ops)
 	}
-	if gone, _ := scroll(r, outOfSight); !slices.Equal(gone, []string{ops[0].ID}) {
-		t.Errorf("deleted %q, want %q", gone, ops[0].ID)
-	}
-	if ch := r.s.chats[aliceDM]; ch.Filler != "" || len(ch.Spent) != 0 {
-		t.Errorf("still remembered: %q %+v", ch.Filler, ch.Spent)
-	}
 }
 
-// TestFillerReplaced: a post with the keyboard's same keys takes it over
-// from a filler, and one filler takes it from another: each goes once out
-// of sight, the one holding the keyboard only when it no longer does, and
-// an older bot is sent no deletes.
-func TestFillerReplaced(t *testing.T) {
-	for _, can := range []bool{true, false} {
-		r := newRig(t, nil)
-		r.caps = addon.Capability{Deletes: can}
-		r.restart(map[string]string{"STORY_KEYBOARD": "on"})
-		s := r.s
-		p := &play{Keyboard: true, UsedKeys: true, Keys: []string{"Tea"}}
-		s.mu.Lock()
-		s.chats[aliceDM] = &chat{Play: p}
-		post := func(text string) string { return s.postLocked(p, addon.Op{Op: "post", Chat: aliceDM, Text: text}) }
-		a := post(keyboardFiller) // blanks the keys
-		post("Bob waves.")        // the same blank key
-		post("Bob sits.")
-		p.Outgoing, p.Open, s.cfg.Keyboard = "Hello", true, true
-		b := post(dialogueFiller)
-		p.Outgoing = "Hello again"
-		c := post(dialogueFiller)
-		s.mu.Unlock()
-		var keys [][]string
-		for _, o := range r.ops() {
-			keys = append(keys, o.Keyboard) // (no delete among them: 5 posts)
-		}
-		gone, _ := scroll(r, 2*outOfSight)
-		s.mu.Lock()
-		s.keysPostedLocked(aliceDM, "")
-		s.mu.Unlock()
-		last, _ := scroll(r, outOfSight)
-		gone = append(append(gone, "|"), last...)
-		want, second := []string{a, b, "|", c}, []string{blankReplyKey}
-		if !can {
-			want, second = []string{"|"}, nil
-		}
-		if !slices.Equal(gone, want) || len(keys) != 5 || !slices.Equal(keys[1], second) || keys[2] != nil {
-			t.Errorf("deletes %v: deleted %q, want %q; keys %q", can, gone, want, keys)
-		}
-	}
-}
-
-// TestFillerDeleteHeld: a delete waits behind a held post, so the next
-// keyboard is there first, and one whose post was dropped goes nowhere.
-func TestFillerDeleteHeld(t *testing.T) {
+// TestSameKeysOnce: a post with the keys the keyboard has doesn't send
+// them again.
+func TestSameKeysOnce(t *testing.T) {
 	r := newRig(t, nil)
+	r.restart(map[string]string{"STORY_KEYBOARD": "on"})
 	s := r.s
+	p := &play{Keyboard: true, UsedKeys: true, Keys: []string{"Tea"}}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	ch := &chat{Held: []heldOp{{ID: heldPrefix + "1", At: s.clock.Now(), Op: addon.Op{Op: "post", Chat: aliceDM, Text: "Hi."}}}, Filler: heldPrefix + "1", Spent: []spent{{Post: heldPrefix + "1"}}}
-	s.fillLocked(ch, s.clock.Now()).Tokens = 0
-	s.chats[aliceDM] = ch
-	s.gateLocked(addon.Op{Op: deleteOp, Chat: aliceDM, Post: "p1"})
-	if len(ch.Held) != 2 || ch.Held[1].Op.Op != deleteOp {
-		t.Fatalf("held %+v", ch.Held)
+	s.chats[aliceDM] = &chat{Play: p}
+	for _, text := range []string{keyboardFiller, "Bob waves.", "Bob sits."} {
+		s.postLocked(p, addon.Op{Op: "post", Chat: aliceDM, Text: text})
 	}
-	s.renameLocked(ch, heldPrefix+"1", "p2")
-	if ch.Filler != "p2" || ch.Spent[0].Post != "p2" {
-		t.Errorf("filler %q, spent %+v", ch.Filler, ch.Spent)
+	s.mu.Unlock()
+	ops := r.ops()
+	if len(ops) != 3 || !slices.Equal(ops[0].Keyboard, blankKeys(1)) || ops[1].Keyboard != nil || ops[2].Keyboard != nil {
+		t.Errorf("posts %+v", ops)
 	}
 }
 
