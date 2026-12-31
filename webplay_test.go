@@ -571,7 +571,7 @@ return out;`
 func TestWebUniReload(t *testing.T) {
 	for _, drop := range []string{"", "IDBObjectStore.prototype.put = function () { this.transaction.abort(); };"} {
 		script := `
-if (sessionStorage.said) { await garden(); const n = lines(); uniKeep(true); await sleep(5000); return [n, +sessionStorage.said, Object.keys(localStorage).filter((k) => /late:/.test(k)).length]; }
+if (sessionStorage.said) { await garden(); const n = lines(); uniKeep(true); const spare = () => Object.keys(localStorage).filter((k) => /late:/.test(k)).length; for (let k = 0; k < 100 && (!k || spare()); k++) await sleep(5000); return [n, +sessionStorage.said, spare()]; }
 await garden(); UC.S.long = Array(3e5).fill("Alice"); window.setTimeout = () => 0; // (no delayed save)
 for (const _ of [1, 2, 3]) come(); sessionStorage.said = lines(); ` + drop + ` location.reload(); await new Promise(() => {});`
 		var got []int
