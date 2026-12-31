@@ -102,6 +102,15 @@ one needs it.
 - What only one has (bot networks and saves, web layout, the app's own
   code) needs no check.
 
+## The editor's two passage toolbars
+
+A passage has the same buttons over it on the map and in its window.
+Everything after the divider stays the same in both, in the same order:
+the list is `tools` in `site/write.js`, and both toolbars are made from
+it. Only what stands before the divider is a toolbar's own: *Edit* on
+the map, *Back* and *Show on the tree map* in the window. Add, remove or
+move a button in `tools`, never in one toolbar alone.
+
 ## Merging branches made side by side
 
 Branches made in parallel from one base can each pass and still break

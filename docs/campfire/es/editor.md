@@ -176,7 +176,7 @@ vista previa en vivo también es una ventana, siempre en el extremo derecho.
 Arrastra el borde izquierdo de la vista previa para cambiar su ancho, el inferior para
 cambiar su alto o la esquina para cambiar ambos. El teléfono toma esa forma, y con doble
 clic en un borde vuelve el tamaño habitual. Al pellizcarlo con dos dedos cambia de tamaño
-y conserva su forma. Arrastra la pantalla con el dedo o el mouse para desplazarte.
+y conserva su forma.
 
 Cada ventana es tan alta como su texto, con algo de espacio libre debajo. Si así caben
 dos, se ponen una debajo de otra; cuando se acaba el espacio libre, una pasa a un lado.

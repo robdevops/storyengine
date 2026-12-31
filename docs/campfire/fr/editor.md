@@ -184,8 +184,7 @@ L’aperçu en direct est lui aussi une fenêtre, toujours la plus à droite.
 Tirez le bord gauche de l’aperçu pour changer sa largeur, le bord inférieur pour sa
 hauteur, ou le coin pour les deux. Le téléphone prend cette forme, et un double clic sur
 un bord rétablit la taille habituelle. Pincez-le avec deux doigts pour changer sa taille
-sans changer sa forme. Faites glisser l’écran, au doigt ou à la souris, pour le faire
-défiler.
+sans changer sa forme.
 
 Une fenêtre a la hauteur de son texte, avec un peu d’espace libre en dessous. Si deux
 tiennent ainsi, elles se placent l’une sous l’autre ; quand l’espace libre s’épuise,

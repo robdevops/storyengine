@@ -168,7 +168,6 @@ live preview is a window too, always the one furthest right.
 Drag the preview's left edge to change its width, its lower edge for the height, or the
 corner for both. The phone in it takes that shape, and a double click on an edge brings
 back the usual size. Pinching it with two fingers changes its size and keeps its shape.
-Drag the screen to scroll, with a finger or the mouse.
 
 A window is as tall as its text, with some white space under it. Where two fit like
 that, they stand one under the other; when the white space runs out, one moves to the

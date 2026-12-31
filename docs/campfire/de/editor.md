@@ -181,8 +181,7 @@ Live-Vorschau ist ein Fenster und steht immer ganz rechts.
 Zieh die linke Kante der Vorschau, um ihre Breite zu ändern, die untere für die Höhe oder
 die Ecke für beides. Das Telefon darin nimmt diese Form an, und ein Doppelklick auf eine
 Kante stellt die übliche Größe wieder her. Mit zwei Fingern wird es größer oder kleiner
-und behält seine Form. Zum Scrollen ziehst du den Bildschirm, mit dem Finger oder der
-Maus.
+und behält seine Form.
 
 Ein Fenster ist so hoch wie sein Text, mit etwas freiem Platz darunter. Passen zwei so
 übereinander, stehen sie untereinander; wird der freie Platz knapp, rückt eins zur
