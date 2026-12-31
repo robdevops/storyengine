@@ -9,10 +9,12 @@ l’histoire de départ, prête à modifier. Les lignes elles-mêmes sont dans
 [Votre première histoire en dix minutes](first-story.md). Toutes les pages sont dans
 l’[index](README.md).
 
-*Débogage*, une section repliable sous le téléphone, montre les variables de l’histoire
+*Variables*, une section repliable sous le téléphone, montre les variables de l’histoire
 et permet de les régler à la main. Les boutons au-dessus du téléphone servent aussi aux
-essais : l’un passe les attentes, le suivant conserve les variables au redémarrage, et
-le repère montre sur la carte le passage en cours.
+essais. Côté gauche, l’un relance le passage en cours, avec les variables telles qu’à
+l’entrée du passage, le suivant relance toute l’histoire, et le repère montre le passage
+dans l’arbre de l’histoire. Côté droit, l’un passe les attentes et le suivant conserve
+les variables au redémarrage.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les
@@ -52,7 +54,7 @@ ramène au précédent. Avec Ctrl enfoncée (⌘ sur un Mac), il s’ouvre dans 
 fenêtre ; cela vaut aussi pour *Retour* et partout où l’on ouvre un passage. *Ouvrir les
 passages dans de nouvelles fenêtres*, dans le menu de l’engrenage en haut à droite,
 inverse les deux. La langue et l’aide s’y trouvent aussi. La carte reste en place. *Voir
-sur la carte*, au-dessus du texte, amène la carte jusqu’au passage. *Ce qui mène ici*
+dans l’arbre de l’histoire*, au-dessus du texte, amène la carte jusqu’au passage. *Ce qui mène ici*
 montre les passages qui ont un lien vers celui-ci : cliquez sur l’un d’eux pour y aller.
 *Relier* crée un lien vers un autre passage, ou change celui où se trouve le curseur :
 tapez quelques lettres d’un nom, puis Tab pour compléter avec la proposition du haut.

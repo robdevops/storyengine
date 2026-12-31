@@ -9,11 +9,12 @@ Startgeschichte, die du gleich ändern kannst. Die Zeilen selbst erklärt
 [Deine erste Geschichte in zehn Minuten](first-story.md).
 Alle Seiten stehen in der [Übersicht](README.md).
 
-*Testen*, ein Bereich unter dem Handy, der sich zuklappen lässt, zeigt die Variablen der
+*Variablen*, ein Bereich unter dem Handy, der sich zuklappen lässt, zeigt die Variablen der
 Geschichte, die sich dort auch von Hand setzen lassen. Auch die Tasten über dem Handy
-sind zum Ausprobieren da: Die erste überspringt das Warten, mit der zweiten bleiben die
-Variablen bei einem Neustart erhalten, und die Ortsmarke zeigt auf der Karte den
-Abschnitt, der gerade läuft.
+sind zum Ausprobieren da. Links startet die erste den laufenden Abschnitt neu, mit den
+Variablen wie beim Betreten, die zweite startet die ganze Geschichte neu, und die
+Ortsmarke zeigt den Abschnitt im Geschichtenbaum. Rechts überspringt die erste das
+Warten, und mit der zweiten bleiben die Variablen bei einem Neustart erhalten.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, dazu die
@@ -52,7 +53,7 @@ Text führt zum vorigen. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er
 einem eigenen Fenster; das gilt auch für *Zurück* und überall sonst, wo man einen
 Abschnitt öffnet. *Abschnitte in neuen Fenstern öffnen*, im Menü mit dem Zahnrad oben
 rechts, tauscht beides. Dort sind auch die Sprache und die Hilfe. Die Karte bleibt, wo
-sie ist. *Auf der Karte zeigen* über dem Text bewegt die Karte zum Abschnitt. *Was
+sie ist. *Im Geschichtenbaum zeigen* über dem Text bewegt die Karte zum Abschnitt. *Was
 hierher führt* zeigt die Abschnitte mit einem Link zu diesem: Klick auf einen, um
 hinzugehen. *Verbinden* fügt einen Link zu einem weiteren Abschnitt ein oder ändert den,
 in dem der Cursor steht: Tipp ein paar Buchstaben eines Namens und drück Tab, um den

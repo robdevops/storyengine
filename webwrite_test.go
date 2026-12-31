@@ -432,7 +432,7 @@ func TestWriteLinks(t *testing.T) {
 		"over true,true,true,true",
 		"tab Attic,false,false,true,Hall,false,false,zz,true,true",
 		"names Link,false",
-		"map Show on the map,false,true,true,true,true,false,true,false",
+		"map Show on the tree map,false,true,true,true,true,false,true,false",
 		"small true,true,true",
 	}
 	if got.Error != "" || !reflect.DeepEqual(got.Got, want) {
@@ -983,7 +983,7 @@ func TestWriteIcons(t *testing.T) {
 	}
 }
 
-// TestWriteHold checks "Vars survive restarts" in the editor's Debug
+// TestWriteHold checks "Vars survive restarts" in the editor's preview
 // section: off at first, and once ticked the next restart begins with the
 // variables as they last were, also in a plain Twee story, while an edit
 // played on in place counts nothing twice; it is saved nowhere.
@@ -1014,6 +1014,69 @@ func TestWriteHold(t *testing.T) {
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
 	if want := []any{false, true, "Count 1", "Count 1", "Count 1", "Count 2", "Count 2", "Count 3", "Count 4", "Count 1", false, "Count 1", "Count 2", "Count 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// TestWriteAnew restarts the passage that plays: its variables, visits and
+// the passage before are again what they were as the story came to it, also
+// after an edit, while Start over goes back to the story's start.
+func TestWriteAnew(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 350) throw new Error("waited for " + f + " " + $("sorry").textContent); await new Promise((r) => setTimeout(r, 20)); } };
+  await until(() => run.at); const got = [], doc = () => $("frame").contentWindow.document, quiet = () => new Promise((r) => setTimeout(r, 500)); let box = "#csMsgs";
+  const all = () => doc().querySelector(box).textContent.match(/Count \d+ visit \d+ after \w+|Hello/g) || [], tell = async (why, n = 1) => { await quiet(); await until(() => !run.busy && all().length >= n); await quiet(); got.push(why + ": " + all().join(", ")); };
+  const tap = async (words) => { const b = () => [...doc().querySelectorAll("button")].find((b) => b.getClientRects().length && words.test(b.textContent)); await until(b); b().click(); await quiet(); };
+  const story = (open) => ":: Start\n" + open + "Hello\n[[Go in|Hall]]\n[[Stay|End]]\n\n:: Hall\n<<set $n = $n + 1>>" + (open ? "Alice: " : "") + "Count $n visit <<print visited()>> after <<print previous()>>.\n[[Round|Hall]]\n[[Out|End]]\n\n:: End\nBye\n";
+  const play = async (text) => {
+    await bring(new File([text], "hall.twee")); await until(() => run.at); begin(); await tell("start"); await tap(/Go in/); await tap(/Round/); await tell("twice round", 3);
+    $("anew").click(); await tell("anew"); $("anew").click(); await tell("anew again"); got.push(by(run.at).title);
+    named("Hall").text += "\n"; draw(); await save(); await quiet(); await tell("edited"); await tap(/Round/); await tell("on", 2); $("again").click(); await tell("over"); got.push(by(run.at).title);
+  };
+  await play(story("[chat Alice]\nAlice: ")); box = "#app"; await play(story(""));
+  return got;
+`
+	var got []string
+	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
+	want := []string{"start: Hello", "twice round: Hello, Count 1 visit 1 after Start, Count 2 visit 2 after Hall", "anew: Count 2 visit 2 after Hall", "anew again: Count 2 visit 2 after Hall", "Hall", "edited: Count 2 visit 2 after Hall", "on: Count 2 visit 2 after Hall, Count 3 visit 3 after Hall", "over: Hello", "Start"}
+	want = append(want, want...) // the chat story, then the plain one
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// TestWriteAnewChat restarts a passage that two chats lead to: in the one it
+// was come to from, also from its part after a pause, and with a variable set
+// by hand; with the passage gone the story starts clean.
+func TestWriteAnewChat(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	const script = `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 350) throw new Error("waited for " + f + " " + $("sorry").textContent); await new Promise((r) => setTimeout(r, 20)); } };
+  await until(() => run.at); const got = [], doc = () => $("frame").contentWindow.document, quiet = () => new Promise((r) => setTimeout(r, 500)), box = "#csMsgs";
+  const all = () => doc().querySelector(box).textContent.match(/Count \d+ visit \d+ after \w+|Hello/g) || [];
+  const tap = async (words) => { const b = () => [...doc().querySelectorAll("button")].find((b) => b.getClientRects().length && words.test(b.textContent)); await until(b); b().click(); await quiet(); };
+  await bring(new File([":: Start\n[chat Alice]\nAlice: Hello\n[[One|Hall]]\n[[Two|Yard]]\n\n:: Yard\n[group Den: Alice, Bob]\nBob: Hello\n[[On|Hall]]\n[[Off|End]]\n\n:: Hall\nAlice: Count $n visit 0 after a.\n[[delay 2s]]\nAlice: Well?\n[[Yes|End]]\n[[No|End]]\n\n:: End\n[ending Out]\n\n:: StoryInit\n<<set $n = 1>>\n"], "two.twee"));
+  await until(() => run.at); begin(); await tap(/Two/); await tap(/^\W*Den/); await tap(/^\W*On$/); await until(() => run.at === named("Hall").id && all().length > 1); force("n", 5); await quiet();
+  for (let i = 0; i < 2; i++) { $("anew").click(); await until(() => !run.busy && all().length === 1); await quiet(); got.push([run.who, run.been.chat, by(run.at).title, $("anew").disabled, ...all()].join()); }
+  const hall = named("Hall"); rename(hall, "Room"); draw(); await quiet(); got.push(String(run.been.id === hall.id)); begin(named("End"), run.came); await quiet(); step(); remove([named("End").id]); await quiet(); got.push(String(run.been));
+  return got;
+`
+	var got []string
+	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
+	if want := []string{"Den,Den,Hall,false,Count 5 visit 0 after a", "Den,Den,Hall,false,Count 5 visit 0 after a", "true", "null"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
@@ -1079,13 +1142,13 @@ func TestWritePreviewSize(t *testing.T) {
   const fits = () => { const f = $("frame").getBoundingClientRect(), p = phone.getBoundingClientRect(); return Math.abs(f.width - p.width + 14) < 2 && Math.abs(p.height / p.width - 2.06) < .02 && p.bottom <= $("live").getBoundingClientRect().bottom; };
   await rest(); got.push([wide(), fits()]); await drag("x", -40, 0); got.push([wide(), fits(), localStorage.getItem("campfires-preview"), map.style.getPropertyValue("--pane")]);
   await drag("x", -900, 0); got.push([wide() > 400, fits(), $("live").getBoundingClientRect().bottom <= map.getBoundingClientRect().bottom - 70]);
-  await drag("x", 900, 0); got.push([wide(), fits()]); await drag("y", 0, 103); got.push([Math.abs(wide() - 290) < 2, fits()]); const w = wide(); await drag("xy", -20, 5); got.push([wide() - w, fits()]);
+  await drag("x", 900, 0); got.push([wide(), fits()]); await drag("y", 0, 103); got.push([Math.abs(wide() - 302) < 2, fits()]); const w = wide(); await drag("xy", -20, 5); got.push([wide() - w, fits()]);
   const g = $("gripX"); g.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })); await rest(); got.push([wide() - w, g.getAttribute("aria-valuenow") === String(wide())]);
   g.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await rest(); got.push([wide(), localStorage.getItem("campfires-preview")]);
   return got.map(String);`
 	var got []string
 	sitePage(t, out, "write", script, &got, "--window-size=1600,1500")
-	want := []string{"348,true", "388,true,388,402px", "true,true,true", "240,true", "true,true", "20,true", "40,true", "348,"}
+	want := []string{"348,true", "388,true,388,402px", "true,true,true", "252,true", "true,true", "20,true", "40,true", "348,"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("got %q, want %q", got, want)
 	}

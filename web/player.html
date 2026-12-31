@@ -4547,6 +4547,7 @@ function newTweeEngine(story, opts) {
       }
       // a checkpoint keeps the state it was entered with, to rewind to
       if (story.checkpoints.some((c) => c.target === name)) t = put({ type: 'waypoint', processedValue: name, picks: st.picks.length, snap: JSON.stringify({ vars: st.vars, seen: st.seen, rng: st.rng, speaker: st.speaker, cur: st.cur, last: st.last }) }, t);
+      if (story.came && !(story.origin && story.origin[name])) story.came[name] = { vars: Object.assign({}, st.vars), seen: Object.assign({}, st.seen), last: st.cur }; // (the editor's preview: how each passage was come to)
       st.seen[name] = (st.seen[name] || 0) + 1;
       // previous(): the passage played before this one (a passage's part after a pause counts as the passage)
       if (!(story.origin && story.origin[name])) { st.last = st.cur; st.cur = name; }
@@ -4639,6 +4640,7 @@ function newTweeEngine(story, opts) {
     const init = story.passages.get('StoryInit');
     if (init) tweeRender(story, init, env());
     if (story.hold) Object.assign(st.vars, story.hold); // (the editor's preview: what outlasts a restart)
+    if (story.been) { Object.assign(st.seen, story.been.seen); st.cur = story.been.last; }
     advance(story.start, times && times[0] ? Math.min(times[0].availableTime, Date.now()) : Date.now(), picks, times);
   }
   const replay = (picks, times) => begin(picks.slice(), times);
@@ -21590,7 +21592,7 @@ const CHATS = (() => {
       return out;
     };
     const lines = written(), rounds = roundsOf(s, ends), steady = ![...s.passages.values()].some((p) => /\b(?:visited|either|random|previous)\s*\(/i.test(p.body)), c = { s, marks, ends, steady, round: new Set(rounds.flat()) };
-    return { rounds: rounds.map((r) => { const l = r.map((n) => s.origin[n] || n).filter((n, i, all) => !i || n !== all[i - 1]); const [first] = l; return l.length > 1 && first === l.at(-1) ? l : l.concat(first); }), ending: endingIn(s, ends), title: s.title, settings, sheet, lines, hasVar: () => true, open: (seed, vars) => new TweePlay(c, seed, vars),
+    return { rounds: rounds.map((r) => { const l = r.map((n) => s.origin[n] || n).filter((n, i, all) => !i || n !== all[i - 1]); const [first] = l; return l.length > 1 && first === l.at(-1) ? l : l.concat(first); }), ending: endingIn(s, ends), title: s.title, settings, sheet, lines, hasVar: () => true, open: (seed, vars, been) => new TweePlay(c, seed, vars, been),
       digest: textPrint(s.start + "\0" + Array.from(s.passages.keys()).sort().filter((n) => n !== "StoryTitle" && n !== "StoryData").map((n) => n + "\0" + s.passages.get(n).body).join("\0\0")) };
   }
   // the passages that StoryEndings lists, each with its ending's title
@@ -21631,12 +21633,14 @@ const CHATS = (() => {
     return { rounds: roundsOf(s, ends).map((r) => [...new Set(r.map((n) => s.origin[n] || n))]), ending: endingIn(s, ends) };
   }
   class TweePlay {
-    constructor(c, seed, vars) {
-      Object.assign(this, { c, seed: seed >>> 0, vars: {}, visits: {}, prev: "", entered: 0, here: "", answers: [], line: 0, at: null, seen: [] });
+    // been: for the editor's preview, how the passage it starts at was come to: the visits before it (seen) and the passage before it (last)
+    constructor(c, seed, vars, been) {
+      Object.assign(this, { c, seed: seed >>> 0, vars: {}, visits: been ? been.seen : {}, prev: been ? been.last : "", entered: 0, here: "", answers: [], line: 0, at: null, seen: [] });
       const init = c.s.passages.get("StoryInit");
       if (init) this.render(init, this.vars, null);
       this.counts = new Set(Object.keys(this.vars).filter((n) => typeof this.vars[n] === "number")); // the variables that start as numbers
       Object.assign(this.vars, vars);
+      this.came = this.coming();
       this.enter(c.s.start);
     }
     clone() { return Object.assign(Object.create(TweePlay.prototype), this); }
@@ -21644,6 +21648,8 @@ const CHATS = (() => {
       const rand = tweeRng({ r: (this.seed + Math.imul(this.entered, 0x9E3779B1)) >>> 0 });
       return tweeRender(this.c.s, p, { vars, seen: Object.assign({}, this.visits), temp: {}, here: p.name, rand, prev: this.prev, chat });
     }
+    // came: how the passage being played was come to
+    coming() { return { vars: this.vars, seen: this.visits, last: this.prev }; }
     enter(name) {
       this.visits = Object.assign({}, this.visits, { [name]: (this.visits[name] || 0) + 1 });
       this.entered++; this.here = name; this.answers = []; this.line = 0; this.at = null;
@@ -21651,7 +21657,7 @@ const CHATS = (() => {
     leave(name) {
       const { cont, origin } = this.c.s;
       this.vars = this.at.vars;
-      if (cont[this.here] !== name) this.prev = origin[this.here] || this.here;
+      if (cont[this.here] !== name) { this.prev = origin[this.here] || this.here; this.came = this.coming(); }
       this.enter(name);
     }
     show() {
@@ -21820,7 +21826,7 @@ const CHATS = (() => {
     speaks(n) { return this.cast.includes(n); }
     // vars: what the variables are to be from the start, for the editor's preview, in a Twee story
     start(seed, vars) {
-      const start = vars || {}, at = this.src.open(seed, start); at.trace = this.trace;
+      const start = vars || {}, at = this.src.open(seed, start, this.been); at.trace = this.trace;
       return { at, seed, start, path: [], open: null, you: false, ask: "", mark: "", chat: "", last: "", spoke: {}, told: false, groups: bag(), passed: 0 };
     }
     // play takes step: {} at the start, {c: a choice, from 0}, {a: an answer} or {g: 1}, on past a wait or a checkpoint;
@@ -21863,6 +21869,7 @@ const CHATS = (() => {
       };
       for (let n = 0; n < BUDGET; n++) {
         const raw = st.at.next(); if (raw === undefined) break; // round in circles
+        const c = st.at.came; if (c && c.chat === undefined) { c.chat = st.chat; c.people = st.groups[st.chat] || null; } // (for the editor: the chat open then, too)
         if (raw === null) {
           const cs = st.at.choices();
           if (!cs.length) { t.end = ""; return; }

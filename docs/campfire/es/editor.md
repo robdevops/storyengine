@@ -8,10 +8,12 @@ momento y botones para cada tipo de línea. Se abre con la historia inicial, lis
 cambiarla. Las líneas se explican en [Tu primera historia en diez minutos](first-story.md).
 Todas las páginas están en el [índice](README.md).
 
-*Depurar*, una sección plegable debajo del teléfono, muestra las variables de la
+*Variables*, una sección plegable debajo del teléfono, muestra las variables de la
 historia y permite cambiarlas a mano. Los botones de encima del teléfono también son
-para hacer pruebas: el primero salta las esperas, el segundo conserva las variables al
-reiniciar y el marcador muestra en el mapa el pasaje que está en marcha.
+para hacer pruebas. A la izquierda, el primero reinicia el pasaje en marcha, con las
+variables como estaban al entrar en él, el segundo reinicia toda la historia y el
+marcador muestra el pasaje en el árbol de la historia. A la derecha, el primero salta
+las esperas y el segundo conserva las variables al reiniciar.
 
 En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes
 de voz, ubicaciones, sonidos, música, esperas y puntos de regreso, las variables que
@@ -49,9 +51,9 @@ y ese pasaje se abre en lugar del actual; *Volver*, encima del texto, regresa al
 anterior. Con Ctrl presionada (⌘ en una Mac), se abre en su propia ventana, y lo mismo
 vale para *Volver* y para abrir un pasaje desde cualquier otro sitio. *Abrir pasajes en
 ventanas nuevas*, en el menú del engranaje de arriba a la derecha, lo invierte. Ahí
-están también el idioma y la ayuda. El mapa no se mueve. *Mostrar en el mapa*, encima
-del texto, lleva el mapa hasta el pasaje. *Qué lleva aquí* muestra los pasajes que
-enlazan con este: haz clic en uno para ir a él. *Conectar* crea un enlace a otro pasaje
+están también el idioma y la ayuda. El mapa no se mueve. *Mostrar en el árbol de
+la historia*, encima del texto, lleva el mapa hasta el pasaje. *Qué lleva aquí* muestra
+los pasajes que enlazan con este: haz clic en uno para ir a él. *Conectar* crea un enlace a otro pasaje
 o cambia el enlace donde está el cursor: escribe unas letras de un nombre y presiona Tab
 para completar la primera coincidencia. Debajo del texto, *Opción* → *Una respuesta y
 sigue la próxima línea* escribe una línea `You:`: un solo botón que no necesita otro
