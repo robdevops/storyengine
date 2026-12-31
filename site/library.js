@@ -50,6 +50,9 @@ const library = (() => {
   const languages = () => WRITTEN.map((l) => [languageName(l), l]).sort((a, b) => a[0].localeCompare(b[0], LANG)), fillLangs = (select, l = languages()) => { for (const x of l) select.append(new Option(...x)); };
   const setLang = ($, l) => { const box = $("lang"); if (l && ![...box.options].some((o) => o.value === l)) box.append(new Option(languageName(l), l)); box.value = l || ""; };
   const newLang = (rec) => { const [now, was] = langsOf([rec?.file || "", rec?.webFile || ""]); return rec?.webFile && now !== was ? now : ""; }; // (changed in the editor since it was published)
+  // the co-authors as their field has them (one whose name has a comma of its own, by the address of their page), and what is known of their answers
+  const names = (l = []) => l.filter((x) => !x.declined).map((x) => (/[,;、，；]/.test(x.name) ? decodeURIComponent(x.at) : x.name)).join(", ");
+  const answers = (l = []) => { const of = (k) => l.filter((x) => (k === "declined" ? x.declined : x.asked && !x.declined)).map((x) => x.name).join(", "), wait = of("asked"), no = of("declined"); return [wait && $t("No answer yet from {names}.", { names: wait }), no && $t("Declined: {names}.", { names: no })].filter(Boolean).join(" "); };
   const langsWith = (main, l) => [main, ...l.filter((x, n) => x !== main && (n || l.includes(main)))].filter(Boolean);
   // Rows of an address and its label, up to GIFTS of them, in the box with this id: where the author takes donations, or the links of their page.
   // Its last button adds one. was: as JSON, a list, or the only one
@@ -71,7 +74,7 @@ const library = (() => {
     if ("open" in box) box.open = !!all.length;
   };
   // all that a page's fields say of how it is shown, and filling them with what a story has
-  const said = ($) => ({ title: $("title").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: tagsOf($("tags").value), unlisted: $("unlisted").checked || $("genre").value === "adult", support: $("gifts").checked && null });
+  const said = ($) => ({ title: $("title").value.trim(), about: $("about").value.trim(), genre: $("genre").value, tags: tagsOf($("tags").value), unlisted: $("unlisted").checked || $("genre").value === "adult", support: $("gifts").checked && null, with: $("with")?.value.trim() }); // (with: undefined where there is no such field, and they stay)
   const NONE = "[]", noGifts = (support) => (support === false ? NONE : null); // (as the library keeps it: a story without its author's donation links)
   // a story for adults is always unlisted: its box is ticked for it, and as it was before under another genre
   function grown($) {
@@ -79,7 +82,7 @@ const library = (() => {
     if (is) box.checked = true; box.disabled = is; $("grown").hidden = !is;
   }
   const listed = ($) => { $("unlisted").disabled = $("unlisted").checked = false; }; // (as for a new story)
-  const fill = ($, s) => { $("unlisted").disabled = false; for (const k of ["title", "about", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setLang($, (s.langs || "").split(" ")[0]); $("gifts").checked = s.support !== NONE; };
+  const fill = ($, s) => { $("unlisted").disabled = false; for (const k of ["title", "about", "genre"]) $(k).value = s[k]; $("tags").value = s.tags.split(",").join(", "); $("unlisted").checked = !!s.unlisted; setLang($, (s.langs || "").split(" ")[0]); $("gifts").checked = s.support !== NONE; if ($("with")) $("with").value = typeof s.with === "string" ? s.with : library.names(s.with); };
   // where readers find it, once it is out
   const found = (r) => r.hidden ? $t("It is taken down for now: its link works once the site's owner has looked at it.") : r.unlisted ? $t("It is unlisted: only people with the link can find it.") : r.listed ? $t("It is in the list of stories too.") : $t("It joins the list of stories here once it has been looked at.");
   // buttons under the tags for those that the last word so far can become, in English or in the page's language. The English one is put in
@@ -96,6 +99,6 @@ const library = (() => {
   }
   const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? $t("Adult (unlisted)") : name(g), g)); };
   const fingerprint = async (who) => sha((typeof who === "string" ? await apkbuild.signer(who) : who).spki);
-  return { send, call, putBit, getBit, publish, edit, fingerprint, GENRES, name, tag, langsOf, languages, fillLangs, setLang, newLang, langsWith, said, fill, noGifts, gifts, setGifts, giftHelp, found, fillGenres, tagHelp, grown, listed };
+  return { send, call, putBit, getBit, publish, edit, fingerprint, GENRES, name, tag, langsOf, languages, fillLangs, setLang, newLang, langsWith, names, answers, said, fill, noGifts, gifts, setGifts, giftHelp, found, fillGenres, tagHelp, grown, listed };
 })();
 if (typeof module !== "undefined") module.exports = library; // (for the test)

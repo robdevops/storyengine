@@ -670,6 +670,27 @@ func TestPublishPage(t *testing.T) {
 		"me,mine,versions lamp,clear lamp,restore lamp 1781904600000,mine,versions well,restore well 1781913600000,mine", 0.0, true, true, "alice.test https://alice.test/x"}; !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s the author's page gives %v, want %v", got.Error, got.Got, want)
 	}
+	// co-authors: whoever is asked has the story on top with the question, and beside their own once they accept; the author sees who hasn't answered
+	got.Got = nil
+	sitePage(t, out, "by", siteLogin+`
+  const got = [], sent = [], wait = () => new Promise((r) => setTimeout(r, 40)), row = (id) => document.querySelector("[data-story=" + id + "]"), mk = (id, o) => ({ id, title: "The " + id, about: "", author: "Alice", langs: "en", genre: "drama", tags: "", status: "live", listed: 1, changed: 5, ...o });
+  const names = (id) => [...row(id).querySelectorAll("a.by")].map((a) => a.textContent + " " + decodeURIComponent(a.href.split("/by/")[1] || "")).join(), rows = () => [...document.querySelectorAll("#list>li")].map((x) => x.dataset.story).join();
+  let shared = [mk("gate", { by: "bob", author: "Bob", yes: 0 })]; choose = async (w, all) => all[1].value;
+  library.call = async (to, path, who, m) => { if (m.do === "join") { sent.push(m.id + m.yes); shared = m.yes ? [{ ...shared[0], yes: 1, with: [{ name: "Alice", at: "alice" }] }] : []; return {}; } return { name: "Alice", at: "alice", passkeys: 1, safe: true, gone: [], shared, stories: [mk("lamp", { changed: 9, with: [{ name: "Cat", at: "cat" }, { name: "Dora", at: "dora", asked: true }, { name: "Eve", at: "eve", declined: true }] }), mk("door", {})] }; };
+  await login("Alice"); await wait(); got.push(rows(), names("lamp"), names("door"), row("lamp").textContent.includes("No answer yet from Dora. Declined: Eve."), row("gate").textContent.includes("Bob names you"), row("gate").querySelectorAll(".own a").length);
+  row("gate").querySelector(".own button").click(); await wait(); got.push(rows(), names("gate"), row("gate").querySelectorAll(".own > *").length); row("gate").querySelector(".own").lastChild.click(); await wait(); got.push(rows(), sent.join()); return { got };
+`, &got)
+	if want := []any{"gate,lamp,door", "Alice ?alice,Cat ?cat", "", true, true, 0.0, "lamp,door,gate", "Bob ?bob,Alice ?alice", 2.0, "lamp,door", "gatetrue,gatefalse"}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s the page of a co-author gives %v, want %v", got.Error, got.Got, want)
+	}
+	got.Got = nil
+	sitePage(t, out, "edit", siteLogin+`
+  const got = [], sent = []; library.call = async () => ({ safe: true, name: "Alice", at: "alice", stories: [{ id: "", title: "The door", about: "A.", author: "Alice", langs: "en", genre: "drama", tags: "", status: "live", with: [{ name: "Bob", at: "bob", asked: true }, { name: "Cat, K", at: "cat-k" }] }] }); library.edit = async (at, who, o) => { sent.push(o.with); return { id: o.id }; };
+  await login("Alice"); for (let n = 0; n < 100 && $("form").hidden; n++) await new Promise((r) => setTimeout(r, 20)); got.push($("with").value, $("withWait").textContent); $("with").value = " bob "; $("form").requestSubmit(); for (let n = 0; n < 100 && !sent.length; n++) await new Promise((r) => setTimeout(r, 20)); got.push(sent.join()); return { got };
+`, &got)
+	if want := []any{"Bob, cat-k", "No answer yet from Bob.", "bob"}; !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s the co-authors on the edit page are %v, want %v", got.Error, got.Got, want)
+	}
 	// what the last visit showed is there before the library answers; another author never sees it, and logging out clears it
 	got.Got = nil
 	sitePage(t, out, "by", siteLogin+`

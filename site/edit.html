@@ -42,6 +42,10 @@
 <label class="field" for="tags">Tags, with commas between them: up to 10 words that readers can search for. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
+<label class="field" for="with">Co-authors: their names here on campfires, with commas or spaces between them. They are optional.</label>
+<input type="text" id="with" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="withTip">
+<p class="soft" id="withTip">Each is asked on their own page first. Once they accept, the story is on that page too, and its own page names them. The story is still yours alone to change.</p>
+<p class="soft" id="withWait" hidden></p>
 <div class="icon"><img id="coverNow" alt="Thumbnail"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a thumbnail</label></span><span class="soft">Any square picture, shown beside the story's title. It is optional.</span></div>
 <div class="said bad" id="coverSaid" role="status"></div>
 <div style="margin-top:22px;display:grid;gap:12px"><div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
@@ -78,7 +82,8 @@ function tools(s) {
 }
 owned = async (gone) => { touched = false; if (gone) { try { sessionStorage.setItem("campfires-gone", gone.title); } catch (e) { /* not said, then */ } location.href = account.pageOf(account.me.at); } else await look(account.me); };
 addEventListener("beforeunload", (e) => { if (touched) e.preventDefault(); });
-function fill(s) { story = s; library.fill($, s); if (s.cover) picture.show(`${AT}/${s.id}/cover?${s.changed}`); else picture.clear(); ready(); }
+function waits(l = []) { const said = library.answers(l); $("withWait").hidden = !said; $("withWait").textContent = said; }
+function fill(s) { story = s; library.fill($, s); waits(s.with); if (s.cover) picture.show(`${AT}/${s.id}/cover?${s.changed}`); else picture.clear(); ready(); }
 async function look(me) {
   $("outside").hidden = !!me; $("form").hidden = $("story").hidden = true; if (!me) { say("said", account.why, [], true); return; } $("back").href = account.pageOf(me.at); say("said", "…");
   try { const x = await library.call(AT, "author", me, { do: "mine" }), s = x.stories.find((x) => x.id === id); if (!s) { say("said", $t("This story isn't one of yours, or it was deleted."), [], true); return; } if (!story || !touched) fill(s); tools(s); say("said", ""); $("form").hidden = $("story").hidden = false; } catch (e) { say("said", e.message, [], true); }
@@ -87,6 +92,7 @@ $("form").addEventListener("submit", async (e) => {
   e.preventDefault(); if ($("save").disabled) return; const said = library.said($); busy = true; ready(); say("made", $t("Saving …"));
   try {
     const r = await library.edit(AT, account.me, { ...said, langs: library.langsWith($("lang").value, (story.langs || "").split(" ")), id, cover: picture.data }), icon = picture.blob && await square(picture.blob, 512, "image/png"); say("made", [$t("The changes are saved"), library.found(r)].filter(Boolean).join(". ")); picture.data = picture.blob = null; touched = false;
+    library.call(AT, "author", account.me, { do: "mine" }).then((x) => { const s = x.stories.find((x) => x.id === id); if (!s) return; waits(s.with); if (!touched) $("with").value = library.names(s.with); }).catch(() => {}); // (their names as they write them)
     // what the editor has of this story, so that it goes out the same the next time
     for (const rec of (await shelf.list().catch(() => [])).filter((x) => x.web === id)) await shelf.put({ ...rec, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: library.noGifts(said.support) } }).then(() => icon && shelf.putFile(rec.id, "icon.png", icon)).catch(() => {});
   } catch (x) { say("made", x.message || String(x), [], true); }

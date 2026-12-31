@@ -42,7 +42,7 @@ async function load(before) {
 }
 function item(s) {
   const at = el("article", "", "item"), row = el("div", "", "pick"), button = (text, act) => { const b = el("button", text); b.type = "button"; b.addEventListener("click", act); row.append(b); };
-  at.append(el("h2", s.title), el("p", [library.name(s.genre), s.author, s.langs, `${(s.size / 1e6).toFixed(1)} MB`, new Date(s.changed).toLocaleString(), s.status === "hidden" ? "hidden" : "", s.listed === 2 ? "not looked at yet" : "", s.unlisted ? "unlisted" : "", s.trusted ? "trusted author" : "", s.blocked ? "blocked author" : ""].filter(Boolean).join(" · "), "soft"), el("p", s.about), el("p", s.support ? "Donations: " + [].concat(JSON.parse(s.support)).map((x) => [x.label, x.to].filter(Boolean).join(", ")).join(" · ") : "", "soft"), el("p", s.tags.split(",").join(", "), "soft"));
+  at.append(el("h2", s.title), el("p", [library.name(s.genre), [s.author, ...(s.with || []).map((x) => x.name)].join(", "), s.langs, `${(s.size / 1e6).toFixed(1)} MB`, new Date(s.changed).toLocaleString(), s.status === "hidden" ? "hidden" : "", s.listed === 2 ? "not looked at yet" : "", s.unlisted ? "unlisted" : "", s.trusted ? "trusted author" : "", s.blocked ? "blocked author" : ""].filter(Boolean).join(" · "), "soft"), el("p", s.about), el("p", s.support ? "Donations: " + [].concat(JSON.parse(s.support)).map((x) => [x.label, x.to].filter(Boolean).join(", ")).join(" · ") : "", "soft"), el("p", s.tags.split(",").join(", "), "soft"));
   if (s.reports.length) { const ul = el("ul"); for (const r of s.reports) ul.append(el("li", `${new Date(r.at).toLocaleString()}: ${r.reason}${r.words ? ", " + r.words : ""}`)); at.append(ul); }
   const act = (what_, more = {}) => async () => {
     if (SURE[what_] && await choose(SURE[what_], [{ label: "Cancel", value: false }, { label: "Yes", value: true }]) !== true) return;
@@ -52,7 +52,7 @@ function item(s) {
     const w = open("", "_blank"); if (w) w.opener = null; // (opened in the click itself, or the browser stops it)
     try { const r = await run({ do: "peek", id: s.id }), to = AT + r.path; played.set(s.id, r); if (w) w.location = to; else location.href = to; } catch (e) { if (w) w.close(); say("said", e.message, [], true); }
   });
-  if (s.listed !== 1 || s.reports.length) button(s.unlisted ? "Approve: it stays unlisted" : s.listed > 0 ? "Approve: keep it in the list" : "Approve: put it in the list", () => (played.has(s.id) ? act("approve", { changed: played.get(s.id).changed, author: played.get(s.id).author })() : say("said", `Play ${s.title} first.`, [], true)));
+  if (s.listed !== 1 || s.reports.length) button(s.unlisted ? "Approve: it stays unlisted" : s.listed > 0 ? "Approve: keep it in the list" : "Approve: put it in the list", () => (played.has(s.id) ? act("approve", { changed: played.get(s.id).changed, author: played.get(s.id).author, with: played.get(s.id).with })() : say("said", `Play ${s.title} first.`, [], true)));
   if (s.listed > 0) button(s.unlisted ? "Never put it in the list" : "Take out of the list", act("unlist"));
   if (s.status === "live") button("Hide", act("hide")); else button("Show again, not in the list", act("unlist"));
   if (!s.adult) button(s.genre === "adult" ? "Keep it adult" : "Mark as adult", act("adult")); // (else its author can change it)

@@ -94,6 +94,13 @@ Um Titel, Schlagwörter, *Nicht gelistet* oder andere Angaben zur Geschichte zu 
 klick auf deiner Seite unter der Geschichte auf *Bearbeiten*. Ihre Dateien und
 ihr Link bleiben, wie sie sind.
 
+*Co-Autoren*, dort und beim Veröffentlichen, nimmt die Namen aller auf, die die Geschichte
+mit dir gemacht haben, mit Kommas oder Leerzeichen dazwischen. Sie brauchen hier eine
+eigene Seite. Dort steht die Frage, und sie können annehmen oder ablehnen. Wer annimmt,
+hat die Geschichte auch auf der eigenen Seite, und die Seite der Geschichte nennt euch
+alle. Nur du hast das Recht, sie zu ändern und zu löschen. Co-Autoren können ihren Namen wieder
+entfernen.
+
 *Ältere Versionen*, ebenfalls dort, bringt die Geschichte auf einen früheren Stand zurück,
 etwa nach einem Fehler oder wenn jemand sie auf einem deiner Geräte geändert hat. Die
 Bibliothek behält eine Version pro Tag für 7 Tage, eine pro Woche für vier Wochen, eine

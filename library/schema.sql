@@ -10,6 +10,7 @@
 -- One whose "keys" were made before they had "name": ALTER TABLE keys ADD COLUMN name TEXT NOT NULL DEFAULT '';
 -- One whose "keys" were made before they had "links": ALTER TABLE keys ADD COLUMN links TEXT; ALTER TABLE keys ADD COLUMN support TEXT; and each key needs its name in "names" (library/README.md).
 -- One whose "keys" were made before they had "alone": ALTER TABLE keys ADD COLUMN alone INTEGER NOT NULL DEFAULT 0;
+-- One made before there was "others": ALTER TABLE uploads ADD COLUMN others TEXT;
 -- One made before there was "ends": ALTER TABLE stories ADD COLUMN ends INTEGER NOT NULL DEFAULT 0; then the table and the index of that name.
 -- One made before there was "versions": first that table, then the new worker.js, then the trigger, as an older worker.js deletes the files it would name.
 CREATE TABLE IF NOT EXISTS stories (
@@ -35,6 +36,9 @@ CREATE INDEX IF NOT EXISTS stories_index ON stories (listed, status, changed);
 CREATE INDEX IF NOT EXISTS stories_top ON stories (ends, changed, id);
 -- counters of the endings that readers of a story got to, by how many choices they had made
 CREATE TABLE IF NOT EXISTS ends (story TEXT NOT NULL, picks INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (story, picks)) WITHOUT ROWID;
+-- who else made a story, as its author says: nth is their place in the list. -1 once the author took them off. yes 0: they were asked, and nobody else sees it until they accept and it is 1. Below 0, they said no, and aren't asked again
+CREATE TABLE IF NOT EXISTS coauthors (story TEXT NOT NULL, key TEXT NOT NULL, nth INTEGER NOT NULL, yes INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, PRIMARY KEY (story, key)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS coauthors_key ON coauthors (key);
 -- How a story was before, for its author to go back to (sift, in worker.js, says which are kept). file: in the bucket like that of a story,
 -- and one file can be in several of these, as new words alone make one too. since, until: when it was what readers saw
 CREATE TABLE IF NOT EXISTS versions (
@@ -50,7 +54,7 @@ END;
 CREATE TABLE IF NOT EXISTS uploads (
   id TEXT PRIMARY KEY, sha TEXT NOT NULL, size INTEGER NOT NULL, signed INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
   title TEXT NOT NULL, author TEXT NOT NULL, about TEXT NOT NULL, langs TEXT NOT NULL, genre TEXT NOT NULL, tags TEXT NOT NULL, cover BLOB, app TEXT,
-  unlisted INTEGER NOT NULL DEFAULT 0, support TEXT
+  unlisted INTEGER NOT NULL DEFAULT 0, support TEXT, others TEXT
 );
 -- blocked: by the owner. name: what its author is called, on all their stories. links and support, as JSON lists of {label, to}: their page's links, and where they take donations for any story without its own
 CREATE TABLE IF NOT EXISTS keys (key TEXT PRIMARY KEY, blocked INTEGER NOT NULL DEFAULT 0, trusted INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL DEFAULT '', links TEXT, support TEXT, alone INTEGER NOT NULL DEFAULT 0);

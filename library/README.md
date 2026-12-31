@@ -115,6 +115,12 @@ the name in `keys`. Beside the name a key has the links of the author's page
 (`keys.links`) and their donation links (`keys.support`), shown with every story but those
 whose `support` is `[]`.
 
+A story can have co-authors (`coauthors`), by the names they have here. Each is asked on
+their own page, and nobody else sees their name on the story before they accept (`yes`):
+otherwise anyone could put a story on anyone's page. They can take their name off again.
+Whoever said no isn't asked again for that story, so their row stays (`yes` -1).
+Only the author who published the story can change it.
+
 A library from before there were names needs a row in `keys` and in `names` for each
 key that has stories: the Worker doesn't look at the author of a story for it.
 

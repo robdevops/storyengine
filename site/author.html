@@ -109,15 +109,33 @@ function lastPage(me) { try { const [by, page] = JSON.parse(localStorage.getItem
 function drawMine(x) {
   head(x); $("yours").hidden = $("giftForm").hidden = false; if (!typed) { const was = $("gifts").open; library.setGifts($, x.support); $("gifts").open = was; } // (what is being typed stays)
   $("more").hidden = true;
-  $("list").replaceChildren(...x.stories.map(own)); $("first").hidden = !!x.stories.length; say("said", x.stories.length ? "" : $t("You haven't published a story yet.")); goneRows(x.gone || []);
+  const shared = x.shared || [], all = [...x.stories.map((s) => [s.changed, own({ ...s, by: x.at })]), ...shared.filter((s) => s.yes).map((s) => [s.changed, joint(s)])].sort((a, b) => b[0] - a[0]);
+  $("list").replaceChildren(...shared.filter((s) => !s.yes).map(joint), ...all.map((x) => x[1])); $("first").hidden = !!x.stories.length; say("said", $("list").children.length ? "" : $t("You haven't published a story yet.")); goneRows(x.gone || []);
 }
+const state = (li, words) => words && li.querySelector(".row>div").append(el("p", words, "soft state"));
 function own(s) {
-  const li = card(s), both = el("div", "", "own"), link = `${HOME}stories/${s.id}`; li.dataset.story = s.id;
-  const state = s.status === "hidden" ? $t("Taken down for now") : s.unlisted ? $t("Unlisted: only people with the link can find it") : s.listed > 0 ? "" : $t("Not in the list yet"); if (state) li.querySelector(".row>div").append(el("p", state, "soft state"));
+  const named = (s.with || []).filter((x) => !x.asked && !x.declined), li = card({ ...s, with: named.length ? named : undefined }), both = el("div", "", "own"), link = `${HOME}stories/${s.id}`; li.dataset.story = s.id;
+  state(li, s.status === "hidden" ? $t("Taken down for now") : s.unlisted ? $t("Unlisted: only people with the link can find it") : s.listed > 0 ? "" : $t("Not in the list yet")); state(li, library.answers(s.with));
+  both.append(iconOn(linkTo("", `${account.ROOT}edit/#${s.id}`, "btn2 plain"), "pen", $t("Edit"), $t("Edit {title}", { title: s.title })), sharer(s, li, link)); li.append(both); return li;
+}
+// a story that someone else published with this author, or wants to
+function joint(s) {
+  const li = card(s, s.by), both = el("div", "", "own"); li.dataset.story = s.id;
+  const answer = async (yes) => { try { note(li, ""); await library.call(AT, "author", account.me, { do: "join", id: s.id, yes }); await mine(); } catch (e) { note(li, e.message); } };
+  if (s.yes) {
+    state(li, s.unlisted || s.genre === "adult" ? $t("Unlisted: only people with the link can find it") : s.listed > 0 ? "" : $t("Not in the list yet"));
+    both.append(sharer(s, li, `${HOME}stories/${s.id}`), press("trash", $t("Take my name off"), $t("Take my name off {title}", { title: s.title }), async () => { if (await choose($t("Take your name off {title}? The story leaves your page too, and you can't be asked again for it.", { title: s.title }), [{ label: $t("Cancel"), value: false }, { label: $t("Take my name off"), value: true, bad: true }]) === true) await answer(false); }));
+  } else {
+    state(li, $t("{author} names you as a co-author. If you accept, the story is on your page, and its own page names you.", { author: s.author }));
+    for (const [words, yes] of [[$t("Accept"), true], [$t("Decline"), false]]) { const b = el("button", words, yes ? "" : "plain"); b.type = "button"; b.addEventListener("click", async () => { if (yes || await choose($t("Decline {title}? You can't be asked again for this story.", { title: s.title }), [{ label: $t("Cancel"), value: false }, { label: $t("Decline"), value: true, bad: true }]) === true) await answer(yes); }); b.setAttribute("aria-label", `${words}: ${s.title}`); both.append(b); }
+  }
+  li.append(both); return li;
+}
+function sharer(s, li, link) {
   const share = press("share", $t("Copy the link"), $t("Copy the link: {title}", { title: s.title }), async () => {
     try { await navigator.clipboard.writeText(link); iconOn(share, "done", $t("Copied"), $t("Copied")); note(li, ""); setTimeout(() => iconOn(share, "share", $t("Copy the link"), $t("Copy the link: {title}", { title: s.title })), 2500); } catch (e) { note(li, link); getSelection().selectAllChildren(li.querySelector(".noted")); }
   });
-  both.append(iconOn(linkTo("", `${account.ROOT}edit/#${s.id}`, "btn2 plain"), "pen", $t("Edit"), $t("Edit {title}", { title: s.title })), share); li.append(both); return li;
+  return share;
 }
 owned = mine;
 function goneRows(list) {

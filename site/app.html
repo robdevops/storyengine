@@ -98,6 +98,9 @@
 <label class="field" for="tags">Tags, with commas between them. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
+<label class="field" for="with">Co-authors: their names here on campfires, with commas or spaces between them. They are optional.</label>
+<input type="text" id="with" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="withTip">
+<p class="soft" id="withTip">Each is asked on their own page first. Once they accept, the story is on that page too, and its own page names them. The story is still yours alone to change.</p>
 <fieldset><legend hidden>Before you publish</legend>
 <div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
 <label class="way"><input type="checkbox" id="gifts" checked><span>Include my donation links. <span class="soft">Readers find them on the story's page, under <em>Support the story author</em>. You set them up on <a href="../by/">your page</a>.</span></span></label>
@@ -307,8 +310,8 @@ fromEditor(setStory, async (rec) => {
   window.webFor = async (made, title, told) => {
     const same = web.app && web.app.app.id === made.app.id;
     web.app = made; web.told = told; web.listed = ""; $("webDone").hidden = true; $("webForm").hidden = true; $("webOpen").hidden = false; $("webOpen").setAttribute("aria-expanded", "false"); say("webSaid", "");
-    if (!same) { web.mine = []; $("which").replaceChildren(new Option($t("A new story"), "")); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); library.setLang($, library.langsOf(told.map((t) => t.file))[0]); library.listed($); $("gifts").checked = true; }
-    if (shelved && !same) { const about = shelved.about || {}; $("about").value = about.about || ""; $("genre").value = about.genre || ""; if (shelved.web) web.out[made.app.id] = shelved.web; }
+    if (!same) { web.mine = []; $("which").replaceChildren(new Option($t("A new story"), "")); $("whichRow").hidden = true; $("title").value = title.slice(0, 80); library.setLang($, library.langsOf(told.map((t) => t.file))[0]); library.listed($); $("gifts").checked = true; $("with").value = ""; }
+    if (shelved && !same) { const about = shelved.about || {}; $("about").value = about.about || ""; $("genre").value = about.genre || ""; $("with").value = about.with || ""; if (shelved.web) web.out[made.app.id] = shelved.web; }
     readyWeb();
   };
   $("webOpen").addEventListener("click", async () => {

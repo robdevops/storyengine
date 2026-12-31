@@ -64,6 +64,9 @@
 <label class="field" for="tags">Tags, with commas between them: up to 10 words that readers can search for. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
+<label class="field" for="with">Co-authors: their names here on campfires, with commas or spaces between them. They are optional.</label>
+<input type="text" id="with" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="withTip">
+<p class="soft" id="withTip">Each is asked on their own page first. Once they accept, the story is on that page too, and its own page names them. The story is still yours alone to change.</p>
 <div class="icon"><img id="coverNow" alt="Thumbnail"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a thumbnail</label></span><span class="soft">Any square picture, shown beside the story's title. It is optional.</span><span class="soft" id="coverHas" hidden>The story's thumbnail. Change it in the editor, under <em>Info</em>, or later on the story's <em>Edit</em> page.</span></div>
 <div class="said bad" id="coverSaid" role="status"></div></li>
 
@@ -131,7 +134,7 @@ function ready() {
 const changed = () => { $("done").hidden = true; say("made", ""); ready(); }, picture = pictureField(changed);
 
 /* the info: what is known of it fills the fields that nobody has typed in */
-const FIELDS = ["title", "about", "genre", "lang", "tags", "unlisted", "gifts"], typed = new Set();
+const FIELDS = ["title", "about", "genre", "lang", "tags", "with", "unlisted", "gifts"], typed = new Set();
 const HOLD = (id) => ($(id).type === "checkbox" ? "checked" : "value");
 // all: over what was typed too. (Of Unlisted, its author's own tick is kept, not the one a story for adults has)
 function fillInfo(put, all = false) {
@@ -140,7 +143,7 @@ function fillInfo(put, all = false) {
 }
 // from the story's files, and from the editor. now.known: {title, about, genre, tags, unlisted, support}, and what the files are called says the language. Of an update, from the library
 function fillKnown(all = false) {
-  const k = now.known, s = now.update, langs = library.langsOf(now.told.map((t) => t.file))[0] || ""; fillInfo(() => library.fill($, s ? { ...s, langs: s.langs || langs } : { langs, title: (k.title || "").slice(0, 80), about: (k.about || "").slice(0, 300), genre: k.genre || "", tags: k.tags || "", unlisted: k.unlisted, support: k.support }), all);
+  const k = now.known, s = now.update, langs = library.langsOf(now.told.map((t) => t.file))[0] || ""; fillInfo(() => library.fill($, s ? { ...s, langs: s.langs || langs } : { langs, title: (k.title || "").slice(0, 80), about: (k.about || "").slice(0, 300), genre: k.genre || "", tags: k.tags || "", unlisted: k.unlisted, support: k.support, with: k.with }), all);
   if (s && shelved && shelved.web === s.id && !typed.has("title") && shelved.title !== shelved.webTitle) $("title").value = shelved.title.slice(0, 80); // (a story from the editor keeps the title and the language it has there)
   const l = s && shelved && shelved.web === s.id && !typed.has("lang") && library.newLang(shelved); if (l) library.setLang($, l);
 }
@@ -175,7 +178,7 @@ $("risk").addEventListener("click", async () => { try { await account.risk(); } 
 addEventListener("focus", () => { if (account.me && now.safe !== true && !now.busy && !document.querySelector("dialog[open]")) listed(); }); // (it was perhaps added in the settings)
 
 library.fillGenres($("genre")); library.fillLangs($("lang")); library.tagHelp($);
-for (const id of ["title", "about", "genre", "lang", "tags", "unlisted", "gifts", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
+for (const id of ["title", "about", "genre", "lang", "tags", "with", "unlisted", "gifts", "own", "rules"]) $(id).addEventListener("input", () => { typed.add(id); changed(); });
 
 const setStory = takeStory(() => { now.story = null; changed(); }, async (s) => {
   if (s && now.auto && s.title !== now.auto) { now.auto = ""; now.update = null; picture.own = false; typed.clear(); } // (another story than the one that went out here)
