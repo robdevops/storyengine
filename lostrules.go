@@ -30,19 +30,19 @@ type lostRule struct {
 	Waiting     [2]string   `json:"waiting"`     // the reminder's
 	Fills       [][2]string `json:"fills"`       // each "$word" of a string with the id of the one put there (appCode.fills)
 	Checkpoints [][2]string `json:"checkpoints"` // each label's id with its passage, "" for the start
-	Map         *lostMap    `json:"-"`           // its map screen, which the web player doesn't show for an iPhone app; nil if none is kept
+	Map         *lostMap    `json:"map"`         // its map screen; nil if none is kept
 }
 
 // lostMap is what the code of an app's map screen, open from the start,
 // sets of its views. A picture with a text in it is a file for each
 // language, whose name ends in "-EN" and the like, and is named without.
 type lostMap struct {
-	Class  string      // the screen's class
-	Var    string      // the story variable, without its "$", that says where somebody is
-	Title  [2]string   // the view of the title, with the id of its text
-	Base   [2]string   // the view of the whole map's texts, with its picture
-	Here   [2]string   // the views of the place's picture, and of its text's
-	Places [][2]string // each value of Var with the place's picture, "" for none
+	Class  string      `json:"-"`      // the screen's class; the web player knows the screen by its views
+	Var    string      `json:"var"`    // the story variable, without its "$", that says where somebody is
+	Title  [2]string   `json:"title"`  // the view of the title, with the id of its text
+	Base   [2]string   `json:"base"`   // the view of the whole map's texts, with its picture
+	Here   [2]string   `json:"here"`   // the views of the place's picture, and of its text's
+	Places [][2]string `json:"places"` // each value of Var with the place's picture, "" for none
 }
 
 var lostRules = []lostRule{{

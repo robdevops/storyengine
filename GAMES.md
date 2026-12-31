@@ -25,10 +25,24 @@ Another version of the same game will most likely play too:
 - **iPhone packages** must be 64-bit. A 32-bit one is refused, such
   as Lifeline v1.10, Lifeline: Silent Night v1.2 and some copies of
   Lifeline 2: Bloodline v1.4.
-- **iPhone packages from the App Store** have encrypted code. Lifeline v2.2
-  and Lifeline: Silent Night v2.1 play from one as they do from any other
-  copy. App Store copies of the other games haven't been tested.
+- **iPhone packages from the App Store** have encrypted code: see
+  [below](#support-for-your-own-ios-purchases).
 - **Languages** are those in the game itself.
+
+### Support for your own iOS purchases
+
+A package of a game you bought in the App Store has encrypted code.
+storyengine decrypts nothing: it reads the rest of the package. Where a game
+needs a rule that is only in its code, storyengine has it built in. These
+versions play as they do from any other copy:
+
+| Game | Version |
+|------|---------|
+| Lifeline | v2.2 |
+| Lifeline: Silent Night | v2.1 |
+| Lifeline: Halfway to Infinity | v1.0 |
+
+App Store copies of the other games haven't been tested.
 
 ### What the web player and app open
 

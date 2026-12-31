@@ -236,6 +236,7 @@ body.skin #chat { margin-top: auto; }
 body.skin #dock { position: absolute; z-index: 4; left: 12%; right: 12%; bottom: calc(60 * var(--dp)); }
 body.skin #dock:empty { display: none; }
 .sk-frame { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.sk-map button { pointer-events: auto; }
 .sk-screen { position: absolute; inset: 0; z-index: 10; background: #000; overflow: hidden; outline: 0; font-family: Roboto, "Noto Sans", sans-serif; color: #fff; }
 .sk-screen.frame, .sk-screen .frame { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .sk-sv { position: relative; box-sizing: border-box; min-width: 0; min-height: 0; pointer-events: none; line-height: normal; white-space: pre-wrap; isolation: isolate; }
@@ -2905,12 +2906,16 @@ class AssetCar {
   }
 }
 // pixels as kept (each colour as much as it is seen) made a PNG file
-async function pngOf(m) {
+function picCanvas(m) {
   const px = new Uint8ClampedArray(m.px.length);
   for (let i = 0; i < px.length; i += 4) { const a = m.px[i + 3], k = a ? 255 / a : 0; px[i] = m.px[i] * k; px[i + 1] = m.px[i + 1] * k; px[i + 2] = m.px[i + 2] * k; px[i + 3] = a; }
   const cv = document.createElement("canvas");
   cv.width = m.w; cv.height = m.h;
   cv.getContext("2d").putImageData(new ImageData(px, m.w, m.h), 0, 0);
+  return cv;
+}
+async function pngOf(m) {
+  const cv = picCanvas(m);
   return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(damaged())), "image/png"));
 }
 // Apple's own form of PNG (its first chunk is CgBI): packed without a header, blue first, each colour as much as it is seen
@@ -2949,8 +2954,20 @@ const nibColour = (n, k) => {
 // The views in view top of layout n, each with its edges on both axes (0 across, 1 down), solved from the
 // layout's constraints. how: grows, a row as high as its text; off and on, constraints left out or put
 // first; size, others' sizes; hide and show, views
+// The shape a layout gives a view: its width for its height, or null
+function nibRatio(n, k) {
+  const of = (c, x) => { const v = n.get(c, x + "V2"); return v == null ? n.get(c, x) : v; };
+  for (let c = 0; c < n.objs.length; c++) {
+    if (n.cls(c) !== "NSLayoutConstraint" || n.to(c, "NSFirstItem") !== k || n.to(c, "NSSecondItem") !== k || n.get(c, "NSRelation") || of(c, "NSConstant")) continue;
+    const a = of(c, "NSFirstAttribute"), b = of(c, "NSSecondAttribute"), by = n.get(c, "NSMultiplier") || 1;
+    if (a === 7 && b === 8 && by > 0) return by;
+    if (a === 8 && b === 7 && by > 0) return 1 / by;
+  }
+  return null;
+}
+// (how.ratio: how wide top is for its height, if that is known: then sizes set by a view's own shape are too)
 function nibViews(n, top, how) {
-  const { grows, off = [], on = [], size = {}, hide = [], show = [] } = how || {}, views = new Map();
+  const { ratio, grows, off = [], on = [], size = {}, hide = [], show = [] } = how || {}, views = new Map();
   (function walk(k, up, shown) {
     if (views.has(k)) return;
     const [w, h] = n.nums(k, "UIBounds", 4).slice(2), c = n.nums(k, "UICenter", 2) || [w / 2, h / 2], p = views.get(up);
@@ -2965,7 +2982,7 @@ function nibViews(n, top, how) {
   }).sort((x, y) => y.pri - x.pri);
   // an edge as a sum: {c, and how many times each unknown}: "12e", view 12's end; "P", the outer size
   const plus = (x, y, m) => { const o = { ...x }; for (const v in y) if (Math.abs(o[v] = (o[v] || 0) + m * y[v]) < 1e-6 && v !== "c") delete o[v]; return o; };
-  for (const a of [0, 1]) {
+  for (const a of ratio ? [0, 1, 0] : [0, 1]) {
     const known = {}, text = grows && a;
     const now = (x) => { let o = { c: x.c || 0 }; for (const v in x) if (v !== "c") o = plus(o, known[v] || { c: 0, [v]: 1 }, x[v]); return o; };
     const same = (x, y) => { // one place, if what is known allows it
@@ -2995,6 +3012,10 @@ function nibViews(n, top, how) {
       return { l, x: x[0], to, off: own || x[1] || y[1] || Math.abs(out) <= 1.5 ? 0 : Math.abs(out), size: l.aa === 7 + a };
     }).filter((q) => q && !(q.off && !q.l.ba && !q.l.rel)); // (a size put there by the layout's editor, not kept)
     for (const q of pairs.filter((x) => !x.l.rel).sort((x, y) => y.l.pri - x.l.pri || x.off - y.off)) same(q.x, q.to);
+    if (ratio) for (const v of views.values()) { // (as wide as its height asks, or as high as its width does)
+      const by = v.k !== top && v.xy && v.xy[1 - a] && !v.freed[1 - a] ? nibRatio(n, v.k) : null, [p, q] = by ? v.xy[1 - a] : [];
+      if (by) same(plus(e(v.k), s(v.k), -1), { c: (q[1] - p[1]) * (a ? 1 / by : by), P: (q[0] - p[0]) * (a ? ratio / by : by / ratio) });
+    }
     if (text) { // the row's text: how far down it ends is unknown (T), and what hangs on it follows
       const label = [...views.values()].find((v) => v.shown && (n.cls(v.k) === "UILabel" || nibButton(n, v.k).title));
       if (label) { same(s(label.k), { c: label.at[1][0] }); same(e(label.k), { T: 1, c: 0 }); }
@@ -3017,7 +3038,9 @@ function nibViews(n, top, how) {
       const at = [now(s(v.k)), now(e(v.k))].map((x) => [x[text ? "T" : "P"] || 0, x.c, open(x)]);
       v.free = at.some((x) => x[2]);
       if (a) views.least = least.filter((q) => q.size).map((q) => [q.l.a, now(q.to)]).filter((q) => Object.keys(q[1]).length === 1).map((q) => [q[0], q[1].c]);
+      v.freed = v.freed || []; v.freed[a] = v.free;
       v["xy"[a]] = v.free ? v.at[a].map((x) => [0, x]) : at.map((x) => [Math.round(x[0] * 1e4) / 1e4, Math.round(x[1] * 100) / 100]);
+      if (ratio) { v.xy = v.xy || []; v.xy[a] = v["xy"[a]]; }
     }
   }
   return views;
@@ -3071,7 +3094,7 @@ async function readPhoneSkin(all, mach, progress) {
   const imgs = [], images = [], had = new Map();
   const keep = async (blob, w, h, sc, np) => {
     if (!w || !h) { const bm = await createImageBitmap(blob); w = bm.width; h = bm.height; }
-    images.push({ name: "skin~" + imgs.length + (blob.type === "image/jpeg" ? ".jpg" : ".png"), blob });
+    images.push({ name: "skin~" + imgs.length + ({ "image/jpeg": ".jpg", "image/png": ".png" }[blob.type] || ".bin"), blob });
     return imgs.push({ file: "skin~" + imgs.length, w: w / sc, h: h / sc, sc: 1 / sc, ...(np ? { np } : {}) }) - 1;
   };
   async function readPic(name) {
@@ -3090,6 +3113,14 @@ async function readPhoneSkin(all, mach, progress) {
     }
     return null;
   }
+  // the picture called name, left packed as the app has it (unpackPic), when that takes long and it is perhaps never seen
+  async function packedPic(name) {
+    const r = car && (car.named[name] || [])[0];
+    if (!r || r.jpeg || r.link || !["ARGB", "GA8 "].includes(r.form)) return readPic(name);
+    const i = await keep(new Blob([r.data]), r.w, r.h, r.sc);
+    imgs[i].pack = { form: r.form, pack: r.pack, stride: r.stride };
+    return i;
+  }
   const pic = async (name) => {
     if (!name) return null;
     if (!had.has(name)) had.set(name, await readPic(name).catch(() => null));
@@ -3100,8 +3131,8 @@ async function readPhoneSkin(all, mach, progress) {
     if (!fonts.includes(name)) fonts.push(name);
     return { font: fonts.indexOf(name), size };
   };
-  // what is drawn of the views, back to front
-  async function drawn(m, views) {
+  // what is drawn of the views, back to front; own: the views the app's code fills in, by what they are for
+  async function drawn(m, views, own = new Map()) {
     const out = [];
     for (const v of views.values()) {
       const cls = m.cls(v.k), it = { x: v.x, y: v.y, k: v.k }, p = views.get(v.up);
@@ -3111,9 +3142,11 @@ async function readPhoneSkin(all, mach, progress) {
         const cut = [[1, 0], [0, 1], [1, 1], [0, 0]].map(([a, i]) => { const d = (p["xy"[a]][i][1] - v["xy"[a]][i][1]) * (i ? -1 : 1); return p["xy"[a]][i][0] === v["xy"[a]][i][0] && d > 0 ? d : 0; });
         if (cut.some((x) => x)) it.cut = cut;
       }
+      if (own.has(v.k)) it.as = own.get(v.k);
       if (cls === "UIImageView") {
-        it.pic = await pic(m.text(m.to(v.k, "UIImage"), "UIResourceName"));
         it.name = m.text(m.to(v.k, "UIImage"), "UIResourceName");
+        // (one the code sets has the layout's own until then)
+        it.pic = !it.as ? await pic(it.name) : it.name && !m.get(v.k, "UIHidden") ? await packedPic(it.name).catch(() => null) : null;
         it.mode = m.get(v.k, "UIContentMode") | 0;
         // (the part of a picture that stretches, set on its view)
         const st = m.nums(v.k, "UIContentStretch", 4), im = imgs[it.pic];
@@ -3127,9 +3160,41 @@ async function readPhoneSkin(all, mach, progress) {
       }
       const im = imgs[it.pic]; // (a view is as high as its picture, if it was drawn so)
       if (im && !it.sign && v.at[1][1] - v.at[1][0] > im.h - 1) it.low = im.h;
-      if (it.pic != null || it.text) out.push(it);
+      if (it.pic != null || it.text || it.as) out.push(it);
     }
     return out;
+  }
+  // the app's map screen, if LOST has what its code sets of its views, each name there by its print:
+  // {items: what is drawn, places, base: its pictures by language, colour, and the prints of the variable and the title}
+  async function readMap() {
+    let names = null;
+    for (const { map: r } of LOST) for (const c of r ? near(NIB_SCREEN) : []) {
+      const m = new Nib(await bytes(c)), outs = new Map();
+      m.objs.forEach((o, k) => { if (o.cls === "UIRuntimeOutletConnection") outs.set(textPrint(m.text(k, "UILabel") || ""), m.to(k, "UIDestination")); });
+      const [title, base, here, name] = [r.title[0], r.base[0], ...r.here].map((x) => outs.get(x)), top = outs.get(textPrint("view"));
+      if ([title, base, here, name, top].some((k) => k == null || !m.nums(k, "UIBounds", 4))) continue;
+      if (!names) { // (a picture with a text in it is a file for each language: "NAME-EN")
+        names = new Map();
+        for (const n of new Set([...car ? Object.keys(car.named) : [], ...mine.filter((x) => x.cls === "image").map((x) => x.path.replace(/^.*\/|(@[23]x)?(~iphone)?\.\w+$/g, ""))])) {
+          const [, stem, lang = ""] = /^(.*?)(?:-([A-Z]{2}))?$/.exec(n), p = textPrint(stem);
+          if (!names.has(p)) names.set(p, {});
+          names.get(p)[lang] = n;
+        }
+      }
+      if (![r.base[1], ...r.places.map((x) => x[1])].every((x) => !x || names.has(x))) return null;
+      progress("Reading the app's map …");
+      const all = async (p) => { const out = {}; for (const [l, n] of Object.entries(names.get(p))) out[l] = await packedPic(n).catch(() => null); return out; };
+      const map = { var: r.var, title: r.title[1], colour: nibColour(m, m.to(top, "UIBackgroundColor")), base: await all(r.base[1]), places: {} };
+      // (what holds it all can have a shape of its own: as large as fits, in the middle)
+      let whole = top;
+      for (let k = base; whole === top && k != null && k !== top; k = nibViews(m, top).get(k).up) if (nibRatio(m, k)) whole = k;
+      map.ratio = nibRatio(m, whole);
+      map.items = await drawn(m, nibViews(m, whole, { show: [title, base, here, name], ratio: map.ratio }), new Map([[title, "title"], [base, "base"], [here, "here"], [name, "name"]]));
+      for (const [value, p] of r.places) map.places[value] = p ? await all(p) : {};
+      for (const it of map.items) { delete it.k; delete it.name; }
+      return map;
+    }
+    return null;
   }
   // a row's box: [how high it is at least, what is drawn in it]
   const boxed = async (m, top, how) => {
@@ -3233,6 +3298,7 @@ async function readPhoneSkin(all, mach, progress) {
     }
     if (it.pic == null) continue;
     if (it.btn && /setting/i.test(it.name || "")) it.menu = 1;
+    if (it.btn && /^map\b/i.test(it.name || "")) it.map = 1;
     if (it.y[0][0] === it.y[1][0] && it.y[1][1] <= it.y[0][1]) continue;
     S[before ? "back" : "front"].push(it);
   }
@@ -3255,6 +3321,7 @@ async function readPhoneSkin(all, mach, progress) {
   skin.faces = {};
   for (const k in styles) { const f = styles[k] && styles[k].avatar && stemOf(String(styles[k].avatar)), i = f ? await pic(f) : null; if (i != null) skin.faces[f] = i; }
   for (const l of [S.back, S.front, ...Object.values(T).map((r) => r.items)]) for (const it of l) { delete it.k; delete it.name; }
+  try { const map = await readMap(); if (map) skin.map = map; } catch (e) { console.warn("map:", e && e.message); } // (none)
   return { skin, images };
 }
 
@@ -7769,7 +7836,10 @@ const LOST = [
   { "app": "cf62aa4c4783956f", "name": "210741c1f91cadf4", "value": "b5bea41b6c623f7c", "busy": ["95b8cd6ff090526b", "4f5db6245819c325"], "waiting": ["b2f3ca04e1f02098", "ec02a52a72db518f"],
     "checkpoints": [["d51b14bf2b306c59", ""], ["63f8c197ac3ceb59", "d443849c2eae5811"], ["f773c687c735b8a3", "3f07717a8cb7effe"], ["b7067b07bf8d4125", "17223c3366de3cf8"]] },
   { "app": "af2cf501cd0a6d55", "fills": [["30c927237f792abe", "3d4f6b7a58cc8d89"]],
-    "checkpoints": [["1edd50b60e4372cc", ""], ["2587275785fb3463", "270035985fcd7894"], ["5561cd07fcb0f9b1", "dbbd379bb430713f"], ["0bbcbd95f670d1b6", "27a6a5ac3c184df9"], ["c2d8cc0ba0170eeb", "fc16edadfc0793bb"]] },
+    "checkpoints": [["1edd50b60e4372cc", ""], ["2587275785fb3463", "270035985fcd7894"], ["5561cd07fcb0f9b1", "dbbd379bb430713f"], ["0bbcbd95f670d1b6", "27a6a5ac3c184df9"], ["c2d8cc0ba0170eeb", "fc16edadfc0793bb"]],
+    "map": { "var": "74fbb2da76064b53", "title": ["42fb2add44fb8a7b", "bd3777bd87e4d2d3"], "base": ["943ce5240cd15326", "2a2f18f0210cfa7e"], "here": ["2da5fae3146bf995", "c62106e0d648a65d"],
+      "places": [["de7a01436fab2d1a", "c0f90b83ce2b6922"], ["1f4f4954cb64b172", "58e80364d51ae291"], ["66c440a57ab28f76", "805cbb05d24e609d"], ["b76419d9ad059fdf", "f03df23c0fa98ef4"], ["dd3458ae5fe653c9", "41346b2141721737"],
+        ["c7e11cd6357f4179", "c39fb8db36a46ea3"], ["049c287ed3e2d554", "25dafe3204912959"], ["b24d6d33736ecd56", "ac6a845f4ab53ef9"], ["3cbaeb57c64020ee", ""]] } },
 ];
 // The rules of LOST for the app this story is from, if it has them all: its choices, checkpoints, busy line and reminder.
 function lostRules(story, strs) {
@@ -11229,12 +11299,12 @@ function skScreenFade(box, f) {
 function skScreenOpen(scr, label) {
   if (skScreenEl || !SK) return;
   const pd = E && E.getPlayerData ? engineCall("reading the progress", () => E.getPlayerData()) : null;
-  const fx = skScreenRun(scr, pd && pd.vars, G.strings) || { views: {}, close: [] };
+  const fx = (!scr.nib && skScreenRun(scr, pd && pd.vars, G.strings)) || { views: {}, close: [] };
   const box = el("div", "sk-screen frame"), phone = $(".phone");
   box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.tabIndex = -1;
   if (label) box.setAttribute("aria-label", label);
-  box.appendChild(skScreenView(scr.layout, scr, fx, null, skScreenBack));
-  if (!fx.close.length) { // (no view that closes it found: a tap anywhere, and a control for the keyboard)
+  if (scr.nib) nibMapDraw(box, (pd && pd.vars) || {}, skScreenBack); else box.appendChild(skScreenView(scr.layout, scr, fx, null, skScreenBack));
+  if (!fx.close.length && !box.querySelector("button")) { // (no view that closes it found: a tap anywhere, and a control for the keyboard)
     box.classList.add("tap"); box.addEventListener("click", skScreenBack);
     const b = el("button", "sk-screen-x");
     b.type = "button"; b.textContent = "Back";
@@ -12785,16 +12855,57 @@ function nibButtons(kind, labels, look) {
   }
   return { row: box, btns };
 }
+// where a box stands on the screen
+const nibPlace = (it) => { const far = ([a, b]) => nibLen(...b.map((v, k) => v - a[k])); return "left: " + nibLen(...it.x[0]) + "; top: " + nibLen(...it.y[0]) + "; width: " + far(it.x) + "; height: " + far(it.y) + ";"; };
+// a picture left packed (readPhoneSkin's packedPic), drawn: a canvas, or null
+async function unpackPic(i) {
+  const im = SK.imgs[i], f = im && G.files.get(im.file + ".bin");
+  if (!f) return null;
+  const m = Object.create(AssetCar.prototype).pixels({ ...im.pack, w: Math.round(im.w / im.sc), h: Math.round(im.h / im.sc), data: new Uint8Array(await f.blob.arrayBuffer()) });
+  return picCanvas(m);
+}
+// the map's title in the story's language, from the app's strings
+const nibMapTitle = () => { const k = Object.keys(G.strings || {}).find((x) => textPrint(x) === SK.map.title); return k ? oneLine(String(G.strings[k])) : ""; };
+// the app's map screen in box, as its code shows it at the story's variables vars; its buttons close it
+function nibMapDraw(box, vars, close) {
+  const M = SK.map, T = G.tr && G.tr.get(G.lang), code = (l) => String(l || "").toUpperCase().replace(/^JA$/, "JP");
+  const lang = [G.lang, T && T.from].map(code).find((l) => M.base[l] != null); // (a fan translation can be into a language the app has no pictures in)
+  const k = Object.keys(vars).find((x) => textPrint(x) === M.var), at = k == null ? null : M.places[textPrint(tweeFormat(vars[k]))];
+  const pics = { base: M.base[lang], here: at && at[""], name: at && at[lang] }, own = (it) => !at && it.as !== "base" ? it.pic : pics[it.as], frame = el("div", "sk-frame back sk-map"), wait = [];
+  box.style.background = skColour(M.colour) || "#000";
+  if (M.ratio) frame.style.cssText = "inset: 0; margin: auto; aspect-ratio: " + M.ratio + "; width: min(100%, 100cqh * " + M.ratio + "); height: auto; max-height: 100%;";
+  box.style.containerType = "size";
+  box.appendChild(frame);
+  for (const it of M.items) {
+    if (it.as && it.as !== "title" && own(it) == null) continue;
+    const p = it.as && !it.text ? own(it) : null, packed = p != null && SK.imgs[p].pack;
+    const e = nibBox(it, it.btn ? "button" : "div", p != null && !packed ? { pic: p } : null);
+    e.style.cssText += nibPlace(it);
+    if (packed) wait.push(unpackPic(p).then((c) => { if (c) { c.style.cssText = "display: block; width: 100%; height: 100%; object-fit: " + (it.mode === 1 ? "contain" : it.mode === 2 ? "cover" : "fill") + ";"; e.appendChild(c); } }).catch((err) => console.warn("map:", err && err.message)));
+    if (it.as === "title") { e.textContent = nibMapTitle(); e.style.cssText += "display: grid; align-content: center; line-height: normal; color: var(--fg); font-size: calc(var(--fz) * var(--dp));"; }
+    if (!it.btn) { frame.appendChild(e); continue; }
+    e.className += " sk-corner";
+    e.type = "button"; e.setAttribute("aria-label", "Back"); e.addEventListener("click", close);
+    frame.appendChild(e);
+  }
+  return Promise.all(wait);
+}
 // the screen: the pictures behind the list, those before it, and the buttons; whether one opens the menu
 function nibScreen(phone) {
   const S = SK.screen, back = el("div", "sk-frame back"), front = el("div", "sk-frame");
   let menu = false;
   for (const [l, box] of [[S.back, back], [S.front, front]]) for (const it of l) {
-    const e = nibBox(it, it.menu ? "button" : "div"), place = "left: " + nibLen(...it.x[0]) + "; top: " + nibLen(...it.y[0]) + "; width: " + nibLen(it.x[1][0] - it.x[0][0], it.x[1][1] - it.x[0][1]) + "; height: " + nibLen(it.y[1][0] - it.y[0][0], it.y[1][1] - it.y[0][1]) + ";";
-    e.style.cssText += place;
+    const opens = it.map && SK.map, e = nibBox(it, it.menu || opens ? "button" : "div");
+    e.style.cssText += nibPlace(it);
     if (!it.btn) { box.appendChild(e); continue; }
     e.className += " sk-corner";
-    if (it.menu) { e.setAttribute("aria-label", "Menu"); e.title = "Menu"; e.addEventListener("click", () => { playSfx("tap"); openMenu(); }); menu = true; } else e.setAttribute("aria-hidden", "true");
+    if (it.menu) { e.setAttribute("aria-label", "Menu"); e.title = "Menu"; e.addEventListener("click", () => { playSfx("tap"); openMenu(); }); menu = true; }
+    else if (opens) { // (named by the app's strings, perhaps read only after this)
+      const says = () => { const w = nibMapTitle() || "Map"; e.setAttribute("aria-label", w); e.title = w; return w; };
+      says(); for (const x of ["pointerenter", "focus"]) e.addEventListener(x, says);
+      e.addEventListener("click", () => { playSfx("tap"); skScreenOpen({ nib: true }, says()); });
+    }
+    else e.setAttribute("aria-hidden", "true");
     phone.appendChild(e);
   }
   phone.append(back, front);

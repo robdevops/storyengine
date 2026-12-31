@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/robdevops/storyengine/internal/assetcar/cartest"
 	"github.com/robdevops/storyengine/internal/nib/nibtest"
 	"github.com/robdevops/storyengine/internal/objc"
 	"github.com/robdevops/storyengine/story"
@@ -279,10 +280,94 @@ func TestLostRulesSame(t *testing.T) {
 	}
 	kept := slices.Clone(lostRules)
 	for i := range kept {
-		kept[i].Map = nil // (it shows no iPhone app's map)
+		if m := kept[i].Map; m != nil {
+			c := *m
+			c.Class = "" // (which only this one needs)
+			kept[i].Map = &c
+		}
 	}
 	var got []lostRule
 	if err := json.Unmarshal(regexp.MustCompile(`,\s*\]$`).ReplaceAll(m[1], []byte("]")), &got); err != nil || !reflect.DeepEqual(got, kept) {
 		t.Errorf("web %+v, storyengine %+v, %v", got, kept, err)
+	}
+}
+
+// TestWebLostMap: the web player's map of such an app opens from the
+// button on its screen: the app's own layout, as large as fits by the
+// shape the layout has, its own pictures, unpacked as they are shown, in
+// the story's language, and the place the story's variable says.
+func TestWebLostMap(t *testing.T) {
+	p, fills := namePrint, nibtest.Value{Key: "UIAutoresizingMask", V: 18}
+	rule, _ := json.Marshal(lostRule{App: p("com.example.alicegarden"), Fills: [][2]string{}, Checkpoints: [][2]string{}, Map: &lostMap{
+		Var: p("alice"), Title: [2]string{p("titleView"), p("plan_title")},
+		Base: [2]string{p("baseView"), p("plan")}, Here: [2]string{p("aliceView"), p("bobView")},
+		Places: [][2]string{{p("garden"), p("plan_alice_garden")}, {p("pond"), p("plan_alice_pond")}, {p("nowhere"), ""}},
+	}})
+	view := func(field, pic string) nibtest.View {
+		return nibtest.View{Class: "UIImageView", W: 40, H: 80, Field: field, Picture: pic, More: []nibtest.Value{fills, {Key: "UIContentMode", V: 1}}}
+	}
+	row := func(class string, kid nibtest.View) nibtest.View {
+		return nibtest.View{Named: class, W: 40, H: 20, Kids: []nibtest.View{kid}}
+	}
+	label := nibtest.View{Class: "UILabel", W: 40, H: 20, Text: "None", Font: "Roboto-Regular", More: []nibtest.Value{fills}}
+	button := nibtest.View{Class: "UIButton", W: 40, H: 20, Text: "None", More: []nibtest.Value{fills}}
+	files := planFiles(t, "", false, false)
+	files["Picnic"] = string(arm64Code(true))
+	files["Main.storyboardc/home-view-a.nib"] = string(nibtest.Views(nibtest.View{W: 40, H: 100, Field: "view", Kids: []nibtest.View{
+		{Class: "UIImageView", W: 40, H: 100, Picture: "unused", More: []nibtest.Value{fills}},
+		{Class: "UITableView", W: 40, H: 100, More: []nibtest.Value{fills}}, {Class: "UIButton", W: 10, H: 10, Picture: "map-btn"}}}))
+	files["CellContentTemplates.nib"] = string(nibtest.Views(nibtest.View{W: 40, H: 100, Kids: []nibtest.View{
+		row("TextCellContent", label), row("ChoiceCellContent", button), row("ButtonCellContent", button)}}))
+	files["Main.storyboardc/plan-view-b.nib"] = string(nibtest.Views(nibtest.View{W: 40, H: 100, Field: "view", Kids: []nibtest.View{
+		{Y: 10, W: 40, H: 80, Shape: 0.5, Kids: []nibtest.View{view("baseView", ""), view("aliceView", "plan_unset"), view("bobView", ""),
+			{Class: "UILabel", W: 40, H: 10, Field: "titleView", Text: "None", Font: "Roboto-Regular"},
+			{Class: "UIButton", W: 10, H: 10, Picture: "map-btn", Shape: 0x01}}}}}))
+	fill := func(r image.Rectangle, c color.Color) string { return pngFill(40, 80, r, c) }
+	all := image.Rect(0, 0, 40, 80)
+	raw := func(name, src string) cartest.Picture {
+		m, err := png.Decode(strings.NewReader(src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cartest.Raw(name, m)
+	}
+	files["Assets.car"] = string(cartest.Catalog(raw("plan-EN", fill(all, color.NRGBA{0, 0, 255, 255})),
+		raw("plan_alice_garden", fill(image.Rect(20, 40, 40, 80), color.NRGBA{255, 0, 0, 255}))))
+	files["plan_unset.png"] = fill(all, color.NRGBA{0, 255, 255, 255})
+	files["plan_alice_pond.png"] = fill(image.Rect(0, 40, 20, 80), color.NRGBA{0, 255, 0, 255})
+	for _, n := range []string{"map-btn", "choice-btn-chosen-stretchable", "choice-btn-unchosen-stretchable"} {
+		files[n+".png"] = fill(all, color.White)
+	}
+	pkg := filepath.Join(t.TempDir(), "garden.ipa")
+	if err := os.WriteFile(pkg, []byte(ipaOf(t, "com.example.alicegarden", files)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var got any
+	fanPage(t, pkg, nil, `LOST.length = 0; LOST.push(`+string(rule)+`); await open();
+if (!SK || !SK.map) return "no map: " + !!SK;
+await sleep(60000);
+const data = E.getPlayerData.bind(E), out = [], b = [...document.querySelectorAll("button.sk-corner")].find((x) => x.title === "Map"); // (its strings come later)
+if (!b) return "no button"; b.focus(); if (b.title !== "Garden") return b.title;
+for (const at of ["garden", "pond", "nowhere", "attic", ""]) {
+  E.getPlayerData = () => ({ ...data(), vars: at ? { alice: at } : {} });
+  b.click(); await sleep(20000);
+  const box = document.querySelector(".sk-screen"), f = box.querySelector(".sk-map"), r = f.getBoundingClientRect(), all = box.getBoundingClientRect();
+  const seen = [...f.querySelectorAll("canvas")].map((c) => [...c.getContext("2d").getImageData(30, 60, 1, 0x01).data].join("."));
+  out.push([at, f.querySelector(".txt").textContent, Math.round(100 * r.width / r.height), r.width <= all.width + 1 && r.height <= all.height + 1, seen.join(" "), f.children.length].join(", "));
+  const q = f.querySelector("button").getBoundingClientRect(), top = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
+  if (top.tagName !== "BUTTON") return "under " + top.className;
+  top.click(); await sleep(1500);
+  if (document.querySelector(".sk-screen")) return "still open";
+}
+return out;`, &got)
+	want := []any{
+		"garden, Garden, 50, true, 0.0.255.255 255.0.0.255, 4", // (no file for its text)
+		"pond, Garden, 50, true, 0.0.255.255, 4",
+		"nowhere, Garden, 50, true, 0.0.255.255, 3",
+		"attic, Garden, 50, true, 0.0.255.255, 4", // (the layout's own picture, as in the bots)
+		", Garden, 50, true, 0.0.255.255, 4",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%q", got)
 	}
 }

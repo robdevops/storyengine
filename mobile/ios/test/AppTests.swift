@@ -64,7 +64,7 @@ final class AppTests: XCTestCase {
     // Presses Home until the app has left the screen: it goes with an animation, and a slow simulator can miss the press.
     func leave(_ words: String) {
         XCUIDevice.shared.press(.home)
-        let left = Date().addingTimeInterval(20)
+        let left = Date().addingTimeInterval(60)
         var again = Date().addingTimeInterval(5)
         while app.state == .runningForeground && Date() < left {
             Thread.sleep(forTimeInterval: 0.2)

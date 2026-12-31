@@ -113,6 +113,8 @@ type View struct {
 	Sends      string // the message it sends its screen
 	Picture    string
 	Text, Font string
+	Named      string     // its class, when the app has made its own of Class
+	Shape      float64    // how wide it is for its height, if its layout says so
 	Back       [4]float64 // red, green, blue and how much covers what is under
 	More       []Value
 	Kids       []View
@@ -170,6 +172,19 @@ func Views(root View) []byte {
 		}
 		if v.Back[3] > 0 {
 			f.give(at, "UIBackgroundColor", f.add("UIColor", Value{"UIRed", v.Back[0]}, Value{"UIGreen", v.Back[1]}, Value{"UIBlue", v.Back[2]}, Value{"UIAlpha", v.Back[3]}))
+		}
+		if v.Class == "UIButton" && v.Text+v.Picture != "" {
+			sign := f.add("UIButtonContent", Value{"UITitle", f.text(v.Text)})
+			if v.Picture != "" {
+				f.give(sign, "UIBackgroundImage", f.add("UIImageNibPlaceholder", Value{"UIResourceName", f.text(v.Picture)}))
+			}
+			f.give(at, "UIButtonStatefulContent", f.list([]Ref{f.add("NSNumber", Value{"NS.intval", 0}), sign}))
+		}
+		if v.Named != "" {
+			f.give(at, "UIClassName", f.text(v.Named))
+		}
+		if v.Shape != 0 {
+			f.add("NSLayoutConstraint", Value{"NSFirstItem", at}, Value{"NSFirstAttribute", 7}, Value{"NSSecondItem", at}, Value{"NSSecondAttribute", 8}, Value{"NSMultiplier", v.Shape})
 		}
 		for _, m := range v.More {
 			f.give(at, m.Key, m.V)

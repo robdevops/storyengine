@@ -75,7 +75,7 @@ Lifeline (v2.2) it is built in: that choices are only of links joined by
 reminders, and its four checkpoints. For Lifeline: Silent Night (v2.1)
 it is that same rule of its choices, the string its code puts in its busy
 lines and reminder in the place of a word, its five checkpoints, and, for
-the bots' map, which of the app's own pictures its map screen shows for
+its map, which of the app's own pictures its map screen shows for
 each value of one variable. The rules are used when no rules can be
 read from the app's code and every name of them is in its story and strings
 files. The names are kept as hashes; the texts come from the package. The

@@ -125,7 +125,11 @@ package's is:
   files, Apple's own form of PNG too.
 
 What the app does only in its code is not had: labels it fills in, panels it
-slides, lights it switches, its map and settings screens. Of the code only its
+slides, lights it switches, its map and settings screens. One game's map is had:
+the player keeps, as hashes, which of the app's own views and pictures its map
+screen shows for each value of a story variable, and draws the screen from the
+package when the app's map button is pressed (a game loaded before the player
+could do this has no map button: load its package again). Of the code only its
 table of music ([App code](app-code.md)), its rewind points and its speakers'
 names are read, but no speakers' colours. A game loaded before the player read
 that table keeps the largest track throughout: load its package again. A font of
