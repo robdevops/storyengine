@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: ["mobile/ios/**", mobile/ios.sh, mobile/www.sh, mobile/app.js, mobile/package.json, mobile/capacitor.config.json, scripts/applock.js, .github/workflows/ios.yml]
+    paths: ["mobile/ios/**", mobile/ios.sh, mobile/www.sh, mobile/app.js, mobile/package.json, mobile/capacitor.config.json, scripts/applock.js, scripts/storyonly.js, scripts/strip.js, .github/workflows/ios.yml]
 permissions:
   contents: read
 concurrency:

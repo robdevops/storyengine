@@ -36,13 +36,13 @@ final class AppTests: XCTestCase {
         continueAfterFailure = false
         app.launch()
         see("Are you on the train", 60)
-        text("Are you on the train").tap() // (from the list of chats into the chat)
-        see("Yes, just now")
-        text("Yes, just now").tap()
+        text("Are you on the train").tap() // (from the list of chats into the chat; the first tap of all brings the question)
         let allow = home.buttons["Allow"]
         XCTAssertTrue(allow.waitForExistence(timeout: 20), "the app didn't ask to send notifications")
         picture("question")
         allow.tap()
+        see("Yes, just now")
+        text("Yes, just now").tap()
         see("look for a seat")
         XCUIDevice.shared.press(.home)
         open("Found two by the window")
