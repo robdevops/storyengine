@@ -4,7 +4,9 @@
 *{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
 body{--face:var(--panel);--field:light-dark(#fff,#0f1629);--sheet:light-dark(#fffdf9,#0f1629);--blur:none}
 /* see-through (the gear menu's switch): what lies behind shows, blurred; words and icons stay solid */
-.glass{--face:color-mix(in srgb,var(--panel) 76%,transparent);--field:color-mix(in srgb,light-dark(#fff,#0f1629) 42%,transparent);--sheet:var(--field);--blur:blur(9px);--soft:light-dark(#38415b,#c9d3e8);--bad:light-dark(#8c1a14,#ffc4bd)}
+.glass{--face:color-mix(in srgb,var(--panel) 56%,transparent);--field:color-mix(in srgb,light-dark(#fff,#0f1629) 32%,transparent);--sheet:var(--field);--blur:blur(9px);--soft:light-dark(#38415b,#c9d3e8);--bad:light-dark(#8c1a14,#ffc4bd)}
+/* (a menu in a window can't blur the window's own words) */
+.glass .edit .float{--face:color-mix(in srgb,var(--panel) 90%,transparent)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Figtree,system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 button{border:0;background:none;border-radius:var(--r);min-height:40px;padding:0 12px;font-weight:600;cursor:pointer;white-space:nowrap}button:hover{background:var(--hover)}button:disabled{opacity:.4;cursor:default}

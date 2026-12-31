@@ -3154,6 +3154,10 @@ async function readPhoneSkin(all, mach, progress) {
   const parts = (r, name) => { const k = part(r, name); return k == null ? [] : r.m.objs[k].v.filter((x) => x[1] && x[1].ref != null).map((x) => x[1].ref); };
   const some = (...l) => l.filter((x) => x != null), row = (r, how) => boxed(r.m, r.top, how);
   const skin = { v: 1, nib: true, imgs, fonts, gap: n.get(n.to(listAt, "UICollectionLayout"), "UILineSpacing") || 0 };
+  // its icon, for the library and the notifications, from the file beside the program: the largest, by its name
+  const iconAt = (c) => { const m = /^appicon(\d*)[^@~]*(?:@([23])x)?(?:~iphone)?\.png$/i.exec(c.name); return m ? (+m[1] || 60) * (+m[2] || 0x01) : 0; };
+  const face = mine.filter((c) => c.cls === "image" && iconAt(c)).sort((a, b) => a.depth - b.depth || iconAt(b) - iconAt(a))[0], icon = face ? await pic(stemOf(face.name).replace(/(@[23]x)?(~ipad|~iphone)?$/, "")) : null;
+  if (icon != null) skin.icon = icon;
   // the lines: with a picture to the left, to the right, or none
   const T = skin.rows = {}, lw = part(Text, "constraintLeftAvatarWidth"), rw = part(Text, "constraintRightAvatarWidth"), mid = parts(Text, "centeredConstraints");
   const faces = { left: part(Text, "leftAvatar"), right: part(Text, "rightAvatar"), one: part(Text, "avatar") }, beaks = { left: part(Text, "leftSpeakEdge"), right: part(Text, "rightSpeakEdge") };
@@ -23850,7 +23854,7 @@ const libCover = (s) => { const id = s.pub || (/^link:(.+)$/.exec(s.id) || [])[1
 // The open story's picture, kept small in its entry (pic; "" where there is none), so that it is there without a connection:
 // a published story's from the library, a game's own icon, or else the first picture of someone in the story.
 async function libPicture() {
-  const id = G.gameId, x = libOwn() ? null : LIB.list.find((y) => y.id === id); if (!x || x.link || x.pic !== undefined) return;
+  libMark(); const id = G.gameId, x = libOwn() ? null : LIB.list.find((y) => y.id === id); if (!x || x.link || x.pic !== undefined) return;
   try {
     let blob = null;
     if (x.pub) { const r = await fetch(`${LIBRARY}/${x.pub}/cover?${x.ver}`); if (r.ok) blob = await r.blob(); else if (r.status !== 404) return; }
@@ -23865,10 +23869,19 @@ async function libPicture() {
       try { img.src = url; await img.decode(); const w = img.naturalWidth || n, h = img.naturalHeight || n, s = Math.min(w, h); c.getContext("2d").drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, n, n); pic = await new Promise((r) => { c.toBlob(r, "image/webp", 0.85); }) || ""; } finally { URL.revokeObjectURL(url); }
     }
     await libChange((l) => l.map((y) => (y.id === id && y.pub === x.pub && y.ver === x.ver ? { ...y, pic } : y))); if (!$("#start").hidden) libShow();
+    libMark();
   } catch (e) { console.warn("picture:", e && e.message); }
 }
+// The app's notifications have the picture of the story they are of: the one open, or else the one viewed last (libAhead). It is
+// handed over while the page is in view, as the page can stop at once when it leaves the screen.
+let marked = null;
+async function libMark() {
+  if (!APP || !APP.picture || libOwn()) return;
+  const s = libOn() ? LIB.list.find((x) => x.id === G.gameId) : LIB.list[0], pic = (s && s.pic) || null, of = s ? s.id + "/" + (pic ? pic.size : 0) : ""; if (marked === of) return; marked = of;
+  const url = pic ? await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = () => done(""); r.readAsDataURL(pic); }) : ""; if (marked === of) APP.picture(url);
+}
 function libShow() {
-  const on = !libOwn(), list = $("#libList"), here = libOn() && G.gameId, say = libSay(), day = (t) => { try { return new Intl.DateTimeFormat(say, { dateStyle: "medium" }).format(t); } catch (e) { return new Date(t).toLocaleDateString(); } };
+  libMark(); const on = !libOwn(), list = $("#libList"), here = libOn() && G.gameId, say = libSay(), day = (t) => { try { return new Intl.DateTimeFormat(say, { dateStyle: "medium" }).format(t); } catch (e) { return new Date(t).toLocaleDateString(); } };
   $("#libTabs").hidden = $("#linkForm").hidden = !on; $("#start .card").classList.toggle("tabs", on); $("#lib").hidden = !on || LT.at !== "you"; $("#welcome").hidden = on && LT.at !== "import"; if (!on) { $("#libNet").hidden = true; return; }
   for (const t of ["you", "top", "new", "import"]) { const b = $("#tab-" + t), is = t === LT.at; b.textContent = libWord("tab" + t[0].toUpperCase() + t.slice(1)); b.setAttribute("aria-selected", is); b.tabIndex = is ? 0 : -1; b.hidden = !LIBRARY && (t === "top" || t === "new"); }
   $("#libTabs").setAttribute("aria-label", libWord("other")); $("#libNone").textContent = LIB.list.length ? "" : libWord("noneKept"); $("#libNone").hidden = LIB.list.length > 0;

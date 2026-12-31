@@ -57,13 +57,14 @@ class Storage { constructor(o) { Object.assign(this, o); } getItem(k) { return k
 globalThis.Storage = Storage;
 globalThis.window = globalThis; globalThis.localStorage = new Storage(JSON.parse(process.argv[3]));
 globalThis.document = { hidden: false, addEventListener: (k, f) => { on[k] = f; } }; globalThis.addEventListener = () => {}; globalThis.location = { reload: () => log.push("reload") };
-globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { if (m === "keys") return { keys: Object.keys(kept) }; if (m === "get") return { value: kept[o.key] }; if (m === "set" && p === "Preferences") kept[o.key] = o.value; if (m === "remove") delete kept[o.key]; if (o.list) log.push("notes " + o.list.map((n) => n.title + ": " + n.body + (n.loud ? "!" : ""))); return { display: "granted" }; } };
+globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { if (m === "keys") return { keys: Object.keys(kept) }; if (m === "get") return { value: kept[o.key] }; if (m === "set" && p === "Preferences") kept[o.key] = o.value; if (m === "remove") delete kept[o.key]; if (o.list) log.push("notes " + o.list.map((n) => n.title + ": " + n.body + (n.loud ? "!" : "")) + (o.pic ? " " + o.pic : "")); return { display: "granted" }; } };
 `
 
 // TestMobileSaves checks the mobile app's saves: each of the player's writes
 // is kept in the app's own storage too, and put back when the page has lost
 // it, before the player starts; and that one notification is asked for as a
-// list of one, and dropped when the app is back on the screen.
+// list of one, with the picture told before, and dropped when the app is
+// back on the screen.
 func TestMobileSaves(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -77,7 +78,7 @@ func TestMobileSaves(t *testing.T) {
 (async () => {
   await Promise.race([STORY_APP.ready, new Promise((r) => setTimeout(r, 50))]);
   if (!log.includes("reload")) { localStorage.setItem("save", "2"); localStorage.removeItem("old"); }
-  new Notification("Alice", { body: "Hi" }); new Notification("Bob", { body: "Hi", silent: true }); on.visibilitychange();
+  new Notification("Alice", { body: "Hi" }); STORY_APP.picture("data:1"); new Notification("Bob", { body: "Hi", silent: true }); on.visibilitychange();
   console.log(JSON.stringify({ kept, page: { ...localStorage }, log }));
 })();
 `
@@ -86,8 +87,8 @@ func TestMobileSaves(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, x := range []struct{ name, kept, page, want string }{
-		{"same", `{"old":"1"}`, `{"old":"1"}`, `{"kept":{"save":"2"},"page":{"save":"2"},"log":["notes ","notes Alice: Hi!","notes Bob: Hi","notes "]}`},
-		{"lost", `{"save":"1"}`, `{"other":"1"}`, `{"kept":{"save":"1"},"page":{"save":"1"},"log":["notes ","reload","notes Alice: Hi!","notes Bob: Hi","notes "]}`},
+		{"same", `{"old":"1"}`, `{"old":"1"}`, `{"kept":{"save":"2"},"page":{"save":"2"},"log":["notes ","notes Alice: Hi!","notes Bob: Hi data:1","notes "]}`},
+		{"lost", `{"save":"1"}`, `{"other":"1"}`, `{"kept":{"save":"1"},"page":{"save":"1"},"log":["notes ","reload","notes Alice: Hi!","notes Bob: Hi data:1","notes "]}`},
 	} {
 		b, err := exec.Command(node, file, x.kept, x.page).CombinedOutput()
 		if err != nil {
@@ -103,6 +104,26 @@ func TestMobileSaves(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %s, want %s", x.name, strings.TrimSpace(string(b)), x.want)
 		}
+	}
+}
+
+// TestWebMark checks that the app is told the picture of the story open, or
+// else of the one viewed last, for its notifications, each once, and of none
+// where the story has none.
+func TestWebMark(t *testing.T) {
+	const script = `
+const c = el("canvas"); c.width = c.height = 40; const png = await new Promise((r) => c.toBlob(r, "image/png")), pics = window.pics;
+const told = async () => { for (let i = 0; i < 100 && !pics.length; i++) await new Promise((r) => setTimeout(r, 200)); return pics.splice(0).map((u) => u.slice(0, 11)).join(); };
+const open = (title, pic) => handleInput([{ path: "g/" + title + ".twee", file: new File([":: StoryTitle\n" + title + "\n\n:: Start\n" + (pic ? "[profile Alice face.png]\n" : "") + "[chat Alice]\nAlice: Hello.\n[[Hi|Start]]\n"], title + ".twee") }, ...(pic ? [{ path: "g/media/face.png", file: new File([png], "face.png") }] : [])]);
+const out = []; LIB.list = await kvGet("lib") || []; await open("Gate", true); while (LIB.list[0].pic === undefined) await new Promise((r) => setTimeout(r, 200)); await told(); await libMark(); out.push(pics.length, typeof LIB.list[0].pic === "string" ? "none" : LIB.list[0].pic.size > 0);
+await open("Pond", false); out.push(await told()); const pond = LIB.list[0].id; await libGo(LIB.list[1].id); out.push(await told(), LIB.list[0].id !== pond);
+CS.on = false; E = null; await libMark(); out.push(pics.length); LIB.list.reverse(); await libMark(); out.push(await told());
+await open("Gate", true); await told(); G.gameId = "unkept"; await libMark(); out.push(pics.splice(0).join() === ""); return out;`
+	var got []any
+	webPage(t, `window.pics = []; window.STORY_APP = { ready: null, link: async () => "", linked() {}, story: async () => null, ahead() {}, opened() {}, full() {}, picture: (u) => window.pics.push(u) };`, script, &got)
+	want := []any{0.0, true, "", "data:image/", true, 0.0, "", true}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 

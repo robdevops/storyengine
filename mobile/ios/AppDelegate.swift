@@ -28,7 +28,8 @@ class Shown: NSObject, UNUserNotificationCenterDelegate {
 
 /// The page's side of the notifications (app.js): the permission, and a list {at, title, body, chat, loud} in order of
 /// time, which iOS keeps and shows, each when it is due, also with the app closed or the phone restarted. They come in one
-/// group. Unlike Android's, one shown while the app is closed can't take the place of the one before.
+/// group. Unlike Android's, one shown while the app is closed can't take the place of the one before. "pic" is their story's
+/// picture, a data address, shown beside the words.
 class Notes: CAPPlugin, CAPBridgedPlugin {
     let identifier = "Notes"
     let jsName = "Notes"
@@ -53,21 +54,32 @@ class Notes: CAPPlugin, CAPBridgedPlugin {
         center.removeAllPendingNotificationRequests()
         if !call.getBool("keep", false) { center.removeAllDeliveredNotifications() }
         let list = call.getArray("list", []).compactMap { $0 as? JSObject }
+        let pic = Notes.picture(call.getString("pic", ""))
         let wait = { (n: JSObject) in ((n["at"] as? NSNumber)?.doubleValue ?? 0) / 1000 - Date().timeIntervalSince1970 }
-        if let due = list.last(where: { wait($0) <= 0 }) { add(due, "now", nil) }
+        if let due = list.last(where: { wait($0) <= 0 }) { add(due, "now", nil, pic) }
         for (i, n) in list.filter({ wait($0) > 0 }).prefix(60).enumerated() { // (iOS keeps 64 at most)
-            add(n, "ahead \(i)", UNTimeIntervalNotificationTrigger(timeInterval: max(wait(n), 1), repeats: false))
+            add(n, "ahead \(i)", UNTimeIntervalNotificationTrigger(timeInterval: max(wait(n), 1), repeats: false), pic)
         }
         call.resolve()
     }
 
-    private func add(_ n: JSObject, _ id: String, _ when: UNNotificationTrigger?) {
+    // The picture as a PNG, as iOS takes no WebP here; nil for none, or one that can't be read.
+    private static func picture(_ url: String) -> Data? {
+        guard let comma = url.firstIndex(of: ","), let data = Data(base64Encoded: String(url[url.index(after: comma)...])) else { return nil }
+        return UIImage(data: data)?.pngData()
+    }
+
+    private func add(_ n: JSObject, _ id: String, _ when: UNNotificationTrigger?, _ pic: Data?) {
         let note = UNMutableNotificationContent()
         note.title = n["title"] as? String ?? ""
         note.body = n["body"] as? String ?? ""
         note.userInfo = ["chat": n["chat"] as? String ?? ""]
         note.threadIdentifier = "story"
         if (n["loud"] as? NSNumber)?.boolValue == true { note.sound = .default }
+        if let pic { // (iOS takes the file away into its own keeping, so each has one)
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
+            if (try? pic.write(to: file)) != nil, let shown = try? UNNotificationAttachment(identifier: "", url: file) { note.attachments = [shown] }
+        }
         center.add(UNNotificationRequest(identifier: id, content: note, trigger: when))
     }
 

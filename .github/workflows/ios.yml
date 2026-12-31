@@ -26,6 +26,7 @@ jobs:
       - name: project
         run: |
           APP_NAME="Night train" APP_ID=ink.campfires.test mobile/ios.sh mobile/ios/test/story
+          cat mobile/ios/test/picture.js >> mobile/build/ios/App/App/public/app.js
           ruby mobile/ios/test/add.rb mobile/build/ios/App/App.xcodeproj mobile/ios/test/AppTests.swift
       - name: play
         run: |

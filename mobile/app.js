@@ -20,8 +20,9 @@
 
   // Notifications: the app shows one at a time, of a list {at, title, body, chat, loud} it goes through even when closed. The
   // player gives it the list when the page is hidden; back on the screen, the list is dropped and the one shown goes. (keep: one shown while the app was in use stays.)
-  let state = "prompt";
-  const show = (list, keep) => call("Notes", "set", { list, keep: !!keep }), ask = async (method) => { state = (await call("Notes", method)).display; return Notification.permission; };
+  // They have the picture of their story beside them, which the player tells beforehand, as a data address.
+  let state = "prompt", pic = "";
+  const show = (list, keep) => call("Notes", "set", { list, keep: !!keep, pic: (list.length && pic) || undefined }), ask = async (method) => { state = (await call("Notes", method)).display; return Notification.permission; };
   window.Notification = class {
     constructor(title, o) { show([{ at: Date.now(), title, body: (o && o.body) || "", chat: (o && o.data) || "", loud: !(o && o.silent) }]); }
     close() { show([]); }
@@ -77,7 +78,7 @@
     linked: (f) => C.addListener("App", "appUrlOpen", ({ url }) => { if (first && url === first) { first = ""; return; } const id = idOf(url); if (id) f(id); }),
     full: (on) => call("SystemBars", on ? "hide" : "show", { bar: "StatusBar" }), // the phone's status bar
     update: () => { if (!told || Date.now() - asked > 600000) { asked = Date.now(); told = newer().catch(() => { told = null; return ""; }); } return told; },
-    ready, leave, ahead: show, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)
+    ready, leave, ahead: show, picture(url) { pic = url; }, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)
     story: async () => { const r = await fetch("default.zip").catch((e) => { if (IOS) return {}; throw e; }); return r.ok ? new File([await r.blob()], "default.zip") : null; },
   };
 })();

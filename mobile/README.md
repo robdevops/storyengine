@@ -94,7 +94,9 @@ has neither our app's id nor our key. The `nightly` workflow puts it on the site
   the reminders the story or game has of its own (of a waiting question, or
   after an ending). There is never more than one: each takes the place of the
   one before. Only the story viewed last sends any. A tap opens
-  the story and its chat. They are on
+  the story and its chat. Beside the words is the story's picture, the one it
+  has in the library: a published story's thumbnail, a game's own icon, or a
+  face of a chat story's. An app made for one story shows only its own icon. They are on
   until turned off, in the settings panel or the player's menu, and make no
   sound until *Message sounds* is turned on there (a story with a `message
   sound` starts with it on).
@@ -143,7 +145,8 @@ What is different from Android:
 
 - **Notifications** come at the story's time to the second. Those that come
   while the app is closed stay in one group, as an iPhone lets no app replace
-  one while it is closed.
+  one while it is closed. The icon at their left is always the app's, so the
+  story's picture is at their right.
 - There is no *Update app*, and links to published stories open in the browser.
 
 The `ios` workflow builds the project on one of GitHub's Macs when these files

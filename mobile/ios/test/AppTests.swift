@@ -5,8 +5,8 @@ import XCTest
 final class AppTests: XCTestCase {
     let app = XCUIApplication(), home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    func picture(_ name: String) {
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    func picture(_ name: String, _ screen: XCUIScreenshot = XCUIScreen.main.screenshot()) {
+        let shot = XCTAttachment(screenshot: screen)
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
@@ -56,8 +56,10 @@ final class AppTests: XCTestCase {
         let begun = Date()
         var said = "banner:"
         while Date().timeIntervalSince(begun) < 60 { // (the story's waits are of 40 seconds)
+            let before = XCUIScreen.main.screenshot()
             banner.tap()
             if app.wait(for: .runningForeground, timeout: 2) { // (a tap too many would land in the app)
+                picture("shown " + words, before)
                 picture("banner " + words)
                 return
             }
