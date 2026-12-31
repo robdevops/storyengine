@@ -407,7 +407,7 @@ func TestStoryOnlyListed(t *testing.T) {
 		case "/play/":
 			b, _ := os.ReadFile(filepath.Join(out, "play/index.html"))
 			io.WriteString(w, pageRules.ReplaceAllString(string(b), "")+`<script>(async () => { `+wait+`
-  const go = await wait(() => document.querySelector("#libList .go")); await fetch("/listed", { method: "POST", body: [...document.querySelectorAll("#libList b")].map((b) => b.textContent) + " " + document.getElementById("welcome").hidden + location.hash }); go.click();
+  const go = await wait(() => document.querySelector("#libList .go")); await wait(() => !location.hash); await fetch("/listed", { method: "POST", body: [...document.querySelectorAll("#libList b")].map((b) => b.textContent) + " " + document.getElementById("welcome").hidden + location.hash }); go.click();
 })();</script>`)
 		default:
 			files.ServeHTTP(w, r)
