@@ -22,14 +22,12 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(there, "not on the screen: \(words)\n\(app.debugDescription)")
     }
 
-    // Taps the banner as it comes. A search of the Home Screen takes longer than a banner is there, so its place is tapped
-    // again and again: under the clock and above the first row of icons. If none is caught, the notification is opened from the
-    // Notification Centre, in each of the ways that has.
-    func open(_ words: String) {
-        let banner = home.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 200, dy: 74))
+    // Presses Home until the app has left the screen: it goes with an animation, and a slow simulator can miss the press.
+    func leave(_ words: String) {
+        XCUIDevice.shared.press(.home)
         let left = Date().addingTimeInterval(20)
         var again = Date().addingTimeInterval(5)
-        while app.state == .runningForeground && Date() < left { // (it leaves with an animation, and a slow simulator can miss the press)
+        while app.state == .runningForeground && Date() < left {
             Thread.sleep(forTimeInterval: 0.2)
             if Date() > again {
                 XCUIDevice.shared.press(.home)
@@ -38,6 +36,13 @@ final class AppTests: XCTestCase {
         }
         if app.state == .runningForeground { picture("stuck " + words) }
         XCTAssertNotEqual(app.state, .runningForeground, "the app is still in front")
+    }
+
+    // Taps the banner as it comes. A search of the Home Screen takes longer than a banner is there, so its place is tapped
+    // again and again: under the clock and above the first row of icons. If none is caught, the notification is opened from the
+    // Notification Centre, in each of the ways that has.
+    func open(_ words: String) {
+        let banner = home.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 200, dy: 74))
         let begun = Date()
         var said = "banner:"
         while Date().timeIntervalSince(begun) < 60 { // (the story's waits are of 40 seconds)
@@ -89,14 +94,13 @@ final class AppTests: XCTestCase {
         see("Yes, just now")
         text("Yes, just now").tap()
         see("look for a seat")
-        XCUIDevice.shared.press(.home)
+        leave("Found two by the window")
         open("Found two by the window")
         see("Found two by the window")
 
         text("Coming").tap()
         see("Bring Bob along")
-        XCUIDevice.shared.press(.home)
-        _ = home.wait(for: .runningForeground, timeout: 5)
+        leave("The doors are closing")
         Thread.sleep(forTimeInterval: 3) // (for the player to hand the list over)
         app.terminate()
         open("The doors are closing")
