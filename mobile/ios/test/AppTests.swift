@@ -61,20 +61,23 @@ final class AppTests: XCTestCase {
         XCTFail("no banner with the story's picture")
     }
 
+    // Whether the app is known to be behind the others: on a slow simulator its state can be unknown while it is still in front.
+    var behind: Bool { app.state == .runningBackground || app.state == .runningBackgroundSuspended }
+
     // Presses Home until the app has left the screen: it goes with an animation, and a slow simulator can miss the press.
     func leave(_ words: String) {
         XCUIDevice.shared.press(.home)
         let left = Date().addingTimeInterval(60)
         var again = Date().addingTimeInterval(5)
-        while app.state == .runningForeground && Date() < left {
+        while !behind && Date() < left {
             Thread.sleep(forTimeInterval: 0.2)
             if Date() > again {
                 XCUIDevice.shared.press(.home)
                 again = Date().addingTimeInterval(5)
             }
         }
-        if app.state == .runningForeground { picture("stuck " + words) }
-        XCTAssertNotEqual(app.state, .runningForeground, "the app is still in front")
+        picture("left " + words)
+        XCTAssertTrue(behind, "the app is still in front: \(app.state.rawValue)")
     }
 
     // Taps the banner as it comes. A search of the Home Screen takes longer than a banner is there, so its place is tapped

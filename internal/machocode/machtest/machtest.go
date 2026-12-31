@@ -20,6 +20,7 @@ const (
 type File struct {
 	text, strs, tables []byte
 	starts             []uint64
+	lists              []byte
 	// Encrypted marks its code so.
 	Encrypted bool
 }
@@ -174,7 +175,26 @@ func (f *File) Bytes() []byte {
 	}
 	out.Write(cmds.Bytes())
 	out.Write(data.Bytes())
+	if f.lists != nil {
+		out.Write(make([]byte, -out.Len()&7))
+		out.Write(f.lists)
+	}
 	return out.Bytes()
+}
+
+// Pairs adds a list of pairs of short Swift strings, ready made, at the
+// file's end.
+func (f *File) Pairs(list ...[2]string) {
+	f.lists = binary.LittleEndian.AppendUint64(f.lists, uint64(len(list)))
+	f.lists = binary.LittleEndian.AppendUint64(f.lists, uint64(2*len(list)))
+	for _, p := range list {
+		for _, s := range p {
+			var b [16]byte
+			copy(b[:15], s)
+			b[15] = 0xe0 + byte(len(s))
+			f.lists = append(f.lists, b[:]...)
+		}
+	}
 }
 
 // Only32 returns the Mach-O header of a 32-bit ARM executable, and

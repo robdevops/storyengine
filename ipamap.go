@@ -67,6 +67,7 @@ type ipaMap struct {
 	fields  []string          // those fields
 	lost    *lostMap          // one kept in lostRules, in place of class and fields; nil if read from the code
 	names   map[string]string // lost's names, each by its print
+	rooms   map[string]string // the name of each place, by its value, where lost has People
 	kept    *ipaAssets        // what its drawings read, for the next; nil keeps none
 }
 

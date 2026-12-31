@@ -4,7 +4,7 @@ Besides chat stories, the player opens some commercial chat games, from your own
 copy of the game. Nothing from any game is built in: the engine, story, choices,
 styles, strings, fonts, music and images all come from the package you drop in.
 All the Campfire pages are in the [index](../README.md). [GAMES.md](../../../GAMES.md) lists the games
-tried, with a column for this player.
+tried.
 
 The kinds of game it plays:
 
@@ -66,7 +66,7 @@ whose translations are files beside the story.
 
 [GAMES.md](../../../GAMES.md#what-the-web-player-and-app-open) lists, for
 each game, the devices the player opens it on. Now that is only games no
-longer sold for Android, on an Android phone or tablet, in the app or the
+longer available for purchase on modern Android, on an Android phone or tablet, in the app or the
 browser: any copy of them, for Android or iPhone. No game is opened on an
 iPhone, an iPad or a computer. What counts is the device the player runs
 on. The game is told by its app id, and a game kept in the library from
@@ -103,9 +103,9 @@ such a copy:
 - a game whose story is in files of its own (the tables below) plays from
   those files, without what is read from the code. The largest track plays
   throughout, and in a Twee game whose app makes a choice only of links
-  joined by `|`, other links are offered as choices too. For one game
-  these rules, its checkpoints and its busy lines are built in (`LOST` in
-  `web/player.html`);
+  joined by `|`, other links are offered as choices too. For three games
+  what is lost of these rules, their checkpoints, their busy lines and who
+  speaks is built in;
 - a Unity game doesn't play, as its story can't be read without the code.
 
 A Unity chat game's plays as its Android package does, with the same look
@@ -125,11 +125,12 @@ package's is:
   files, Apple's own form of PNG too.
 
 What the app does only in its code is not had: labels it fills in, panels it
-slides, lights it switches, its map and settings screens. One game's map is had:
-the player keeps, as hashes, which of the app's own views and pictures its map
-screen shows for each value of a story variable, and draws the screen from the
-package when the app's map button is pressed (a game loaded before the player
-could do this has no map button: load its package again). Of the code only its
+slides, lights it switches, its map and settings screens. Two games' maps are had:
+the player keeps, as hashes, which of the app's own views and pictures the map
+screen shows for each value of a story variable, or of two where it shows two
+people, and draws the screen from the package when the app's map button is
+pressed (a game loaded before the player could do this has no map button: load
+its package again). Of the code only its
 table of music ([App code](app-code.md)), its rewind points and its speakers'
 names are read, but no speakers' colours. A game loaded before the player read
 that table keeps the largest track throughout: load its package again. A font of

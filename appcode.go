@@ -12,6 +12,7 @@ import (
 	"github.com/robdevops/storyengine/internal/arsc"
 	"github.com/robdevops/storyengine/internal/dex"
 	"github.com/robdevops/storyengine/internal/dexvm"
+	"github.com/robdevops/storyengine/internal/machocode"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -27,6 +28,7 @@ type appCode struct {
 	consts  []string           // the strings its code loads, each once
 	rewinds []rewindCode       // each method that loads a rewind label's id
 	named   [][][2]string      // each method's speaker tags, each with the strings passed on after it is compared
+	untold  string             // the speaker of a line with no tag, where lostRules has it; "" if not known
 	choices []varChoice        // each choice of two strings by a story variable
 	dialogs [][]string         // each method's rewind dialog's label ids, by number
 	resets  [][]string         // in each method, the one string passed before each call of a callee given none, "" for none first
@@ -128,7 +130,8 @@ type pkgApp struct {
 	// same dex files; nil if it has none, or noScreens.
 	screens *screenCode
 	mOnce   sync.Once
-	mapped  *mapScreen // its map screen, read when first asked for, an iPhone app's with its code; nil if it has none
+	mapped  *mapScreen    // its map screen, read when first asked for, an iPhone app's with its code; nil if it has none
+	pairs   [][][2]string // the lists of pairs beside an iPhone app's code, if that can't be read (machocode.Pairs)
 	rOnce   sync.Once
 	pOnce   sync.Once
 	pics    map[string]bool // an iPhone app's pictures' files, read when first asked for
@@ -177,6 +180,11 @@ func (p *pkgApp) get() *appCode {
 				}
 			}
 			if p.mapped == nil && p.code.unread() {
+				for _, b := range dex {
+					if isMach(b) {
+						p.pairs = append(p.pairs, machocode.Pairs(b)...)
+					}
+				}
 				p.mapped = p.lostMapScreen()
 			}
 		}

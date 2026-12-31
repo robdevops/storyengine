@@ -203,8 +203,8 @@ func speakers(app *appCode, strs map[string]string, ids map[string]int, d *story
 			}
 		}
 		switch {
-		case len(sp) < 2 || fits == 0 || fits < best:
-		case fits > best:
+		case len(sp) < 2 || app.untold == "" && fits == 0 || fits < best:
+		case fits > best || len(found) == 0:
 			found, best = [][][2]string{sp}, fits
 		default:
 			found = append(found, sp)
@@ -228,6 +228,9 @@ func speakers(app *appCode, strs map[string]string, ids map[string]int, d *story
 			unused = append(unused, sp[0])
 		}
 	}
+	if app.untold != "" {
+		unused = []string{app.untold}
+	}
 	if len(unused) == 1 { // the one who speaks untagged
 		d.DefaultSpeaker = unused[0]
 	}
@@ -240,7 +243,11 @@ func speakers(app *appCode, strs map[string]string, ids map[string]int, d *story
 	}
 	add("StorySpeakers", true, "%d, the tags the code names each speaker by that the story has", len(d.Speakers))
 	if d.DefaultSpeaker != "" {
-		add("default speaker", true, "the one speaker the code names who has no tag in the story, but a busy or waiting line")
+		how := "the one speaker the code names who has no tag in the story, but a busy or waiting line"
+		if app.untold != "" {
+			how = "the one the code gives a line with no tag"
+		}
+		add("default speaker", true, how)
 	}
 	return keys
 }

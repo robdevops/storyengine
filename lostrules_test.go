@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"image"
 	"image/color"
@@ -14,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/assetcar/cartest"
+	"github.com/robdevops/storyengine/internal/machocode/machtest"
 	"github.com/robdevops/storyengine/internal/nib/nibtest"
 	"github.com/robdevops/storyengine/internal/objc"
 	"github.com/robdevops/storyengine/story"
@@ -369,5 +371,221 @@ return out;`, &got)
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%q", got)
+	}
+}
+
+// TestLostPeople: an app whose encrypted code names the speakers, one of
+// them never tagged in the story, and whose map shows two people, each
+// in a colour of their own, or both in one place; in storyengine and in
+// the web player alike. The places' names are read beside the code.
+func TestLostPeople(t *testing.T) {
+	was := lostRules
+	t.Cleanup(func() { lostRules = was })
+	p := namePrint
+	r := lostRule{App: p("com.example.alicegarden"), Fills: [][2]string{{p("$whoNow"), p("name_alice")}},
+		Speakers:    [][2]string{{p("robot"), p("name_robot")}, {p("alice"), p("name_alice")}, {p("bob"), p("name_bob")}},
+		Checkpoints: [][2]string{{p(rewindPrefix + "1"), ""}, {p(rewindPrefix + "2"), p("Gate")}},
+		Map: &lostMap{People: []lostPerson{
+			{p("alice"), p("name_alice"), p("aliceView"), p("aliceText"), p("a")},
+			{p("bob"), p("name_bob"), p("bobView"), p("bobText"), p("b")}},
+			Both: p("ab"), Until: []string{p("Gate")},
+			Places: [][2]string{{p("garden"), p("mint")}, {p("lawn"), p("mint")}, {p("pond"), p("blue")}, {p("lost"), ""}}}}
+	row, _ := json.Marshal(r)
+	r.Map.Class = p("Plan")
+	lostRules = []lostRule{r}
+	files := planFiles(t, "", false, false)
+	delete(files, "Main.storyboardc/plan-view.nib")
+	delete(files, "Main.storyboardc/home-view.nib")
+	files["Main.storyboardc/home.nib"] = string(nibtest.Screen("home", "Home", "home-view-a"))
+	files["Main.storyboardc/plan.nib"] = string(nibtest.Screen("plan", "Plan", "plan-view-b"))
+	files["StoryData_en.txt"] = ":: Start\n<<set $alice = away>><<set $bob = away>>Beep.\n<<d alice>>A plan of the garden.<<endd>>\n[[Gate]]\n\n:: Gate\n<<d bob>>The gate is open.<<endd>>\n<<d bob>>Mind the dog.<<endd>>\n[[In|Shed]] | [[Out|Lane]]\n\n:: Shed\n<<set $alice = lawn>><<set $bob = pond>>Dark.\n\n:: Lane\nSunny.\n"
+	files["strings_en.json"] = string(stringsJSON(map[string]string{"name_alice": "Alice", "name_bob": "Bob", "name_robot": "Robot",
+		"story_person_is_busy": "[$whoNow paints]", "story_person_is_waiting_for_you": "[$whoNow waits]",
+		rewindPrefix + "1": "From the start", rewindPrefix + "2": "From the gate"}))
+	places := [][2]string{{"garden", "Garden"}, {"lawn", "Front lawn"}, {"pond", "Pond"}, {"lost", "???"}}
+	code := func(places ...[2]string) string {
+		f := machtest.File{Encrypted: true}
+		f.Func().Ret()
+		f.Pairs([2]string{"garden", "no list of them all"})
+		f.Pairs(places...)
+		return string(f.Bytes())
+	}
+	files["Picnic"] = code(places...)
+	fills := nibtest.Value{Key: "UIAutoresizingMask", V: 18}
+	view := func(field, pic string) nibtest.View {
+		return nibtest.View{Class: "UIImageView", W: 40, H: 100, Field: field, Picture: pic, More: []nibtest.Value{fills}}
+	}
+	line := func(field string, y float64) nibtest.View {
+		return nibtest.View{Class: "UILabel", Y: y, W: 40, H: 10, Field: field, Text: "Nobody", Font: "Roboto-Regular"}
+	}
+	files["Main.storyboardc/plan-view-b.nib"] = string(nibtest.Views(nibtest.View{W: 40, H: 100, Field: "view", Kids: []nibtest.View{
+		view("", "plan"), view("aliceView", ""), view("bobView", ""), line("aliceText", 80), line("bobText", 90),
+		{Class: "UIButton", W: 10, H: 10, Picture: "map-btn"}}}))
+	row1 := func(class string, kid nibtest.View) nibtest.View {
+		return nibtest.View{Named: class, W: 40, H: 20, Kids: []nibtest.View{kid}}
+	}
+	label := nibtest.View{Class: "UILabel", W: 40, H: 20, Text: "None", Font: "Roboto-Regular", More: []nibtest.Value{fills}}
+	button := nibtest.View{Class: "UIButton", W: 40, H: 20, Text: "None", More: []nibtest.Value{fills}}
+	files["Main.storyboardc/home-view-a.nib"] = string(nibtest.Views(nibtest.View{W: 40, H: 100, Field: "view", Kids: []nibtest.View{
+		{Class: "UIImageView", W: 40, H: 100, Picture: "unused", More: []nibtest.Value{fills}},
+		{Class: "UITableView", W: 40, H: 100, More: []nibtest.Value{fills}}, {Class: "UIButton", W: 10, H: 10, Picture: "map-btn"}}}))
+	files["CellContentTemplates.nib"] = string(nibtest.Views(nibtest.View{W: 40, H: 100, Kids: []nibtest.View{
+		row1("TextCellContent", label), row1("ChoiceCellContent", button), row1("ButtonCellContent", button)}}))
+	all := image.Rect(0, 0, 40, 80)
+	var pics []cartest.Picture
+	for n, c := range map[string]color.NRGBA{"a-mint": {1, 0, 0, 255}, "a-blue": {2, 0, 0, 255}, "b-mint": {3, 0, 0, 255}, "b-blue": {4, 0, 0, 255}, "ab-mint": {5, 0, 0, 255}, "ab-blue": {6, 0, 0, 255}} {
+		m, err := png.Decode(strings.NewReader(pngFill(40, 80, all, c)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pics = append(pics, cartest.Raw(n, m))
+	}
+	files["Assets.car"] = string(cartest.Catalog(pics...))
+	for _, n := range []string{"plan", "map-btn", "choice-btn-chosen-stretchable", "choice-btn-unchosen-stretchable"} {
+		files[n+".png"] = pngFill(40, 80, all, color.White)
+	}
+	write := func() string {
+		dir := filepath.Join(t.TempDir(), "garden")
+		writeFiles(t, dir, map[string]string{"garden.ipa": ipaOf(t, "com.example.alicegarden", files)})
+		return dir
+	}
+	dir := write()
+	st := readOnly(t, dir)
+	m, _ := st.Map.(*storyMap)
+	if m == nil {
+		t.Fatal("no map")
+	}
+	if !reflect.DeepEqual(m.ms.vars, []string{"alice", "bob"}) || !slices.Equal(m.unlock, []string{"Gate"}) || m.never {
+		t.Errorf("map %+v %+v", m.ms, m)
+	}
+	if want := map[string]string{"robot": "Robot", "alice": "Alice", "bob": "Bob"}; !reflect.DeepEqual(st.Speakers, want) || st.DefaultSpeaker != "robot" {
+		t.Errorf("speakers %v, default %q", st.Speakers, st.DefaultSpeaker)
+	}
+	vs, _, _ := packageStories(filepath.Join(dir, "garden.ipa"), "garden")
+	if len(vs) != 1 {
+		t.Fatal(len(vs))
+	}
+	own, err := story.Parse(strings.NewReader(files["StoryData_en.txt"]), "garden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := derive(vs[0], own); !slices.Contains(d.Waiting, story.Said{Text: "[Bob waits]"}) || len(d.Waiting) != 3 {
+		t.Errorf("reminder %v", d.Waiting)
+	}
+	cases := []struct {
+		alice, bob string
+		want       string
+	}{
+		{"garden", "pond", "a-mint b-blue Alice: Garden, Bob: Pond"},
+		{"lawn", "garden", "ab-mint - Alice: Front lawn, Bob: Garden"},
+		{"lost", "pond", " b-blue Alice: ???, Bob: Pond"},
+		{"garden", "", ""}, {"attic", "pond", ""},
+	}
+	for _, c := range cases {
+		vars := story.Vars{"alice": c.alice}
+		if c.bob != "" {
+			vars["bob"] = c.bob
+		}
+		got, s := "", m.showIPA(vars)
+		if len(s) > 0 {
+			bob := s["bobView"].Pic
+			if s["bobView"].Hidden {
+				bob = "-"
+			}
+			got = s["aliceView"].Pic + " " + bob + " " + s["aliceText"].Text + ", " + s["bobText"].Text
+		}
+		if got != c.want {
+			t.Errorf("%q %q: %q, want %q", c.alice, c.bob, got, c.want)
+		}
+	}
+	var got any
+	ask, _ := json.Marshal([][]string{{"garden", "pond"}, {"lawn", "garden"}, {"lost", "pond"}, {"garden", ""}, {"attic", "pond"}})
+	fanPage(t, filepath.Join(dir, "garden.ipa"), nil, `LOST.length = 0; LOST.push(`+string(row)+`); await open();
+if (!SK || !SK.map) return "no map: " + !!SK;
+const b = [...document.querySelectorAll("button.sk-corner")].find((x) => x.title === "Map");
+if (!b) return "no button";
+await sleep(60000);
+const data = E.getPlayerData.bind(E), out = [];
+E.getPlayerData = () => ({ ...data(), seen: { Start: 1 } }); skCorners(); out.push(b.hidden);
+const own = G.tweePassages; G.tweePassages = new Map([["Alice", {}]]); skCorners(); // (a story open before this one)
+G.tweePassages = own; skCorners(); out.push(b.hidden);
+E.getPlayerData = data; skCorners(); out.push(b.hidden);
+const lines = E.getSequence().filter((n) => n.type === "text").map((n) => n.who + "/" + n.processedValue);
+out.push(lines.join(" "), E.busyText({ spk: "bob" }), E.busyText({ spk: "robot" }), E.waitingText(null));
+for (const [alice, bob] of `+string(ask)+`) {
+  E.getPlayerData = () => ({ ...data(), vars: bob ? { alice, bob } : { alice } });
+  b.click(); await sleep(20000);
+  const f = document.querySelector(".sk-screen .sk-map");
+  out.push([...f.querySelectorAll("canvas")].map((c) => c.getContext("2d").getImageData(20, 40, 1, 0x01).data[0]).join(" ") + "|" + [...f.querySelectorAll(".txt")].map((x) => x.textContent).join(", "));
+  f.querySelector("button").click(); await sleep(1500);
+}
+return out;`, &got)
+	want := []any{true, true, false, "Robot/Beep. Alice/A plan of the garden. Bob/The gate is open. Bob/Mind the dog.", "[Bob paints]", "[Robot paints]", "[Bob waits]",
+		"1 4|Alice: Garden, Bob: Pond", "5|Alice: Front lawn, Bob: Garden", "4|Alice: ???, Bob: Pond", "|Nobody, Nobody", "|Nobody, Nobody"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("web player: %q", got)
+	}
+	plain := string(files["strings_en.json"]) // a language that does without the word, and a tag for the one without
+	files["strings_en.json"] = strings.ReplaceAll(plain, "$whoNow", "She")
+	files["StoryData_en.txt"] = strings.Replace(files["StoryData_en.txt"], "Dark.", "<<d robot>>Dark.<<endd>>", 1)
+	if st := readOnly(t, write()); st.DefaultSpeaker != "robot" || st.Speakers["robot"] != "Robot" {
+		t.Errorf("speakers %v, default %q", st.Speakers, st.DefaultSpeaker)
+	}
+	files["Picnic"] = code(places[1:]...) // (a place without a name)
+	if m, _ := readOnly(t, write()).Map.(*storyMap); m != nil {
+		t.Error("a map without its places' names")
+	}
+}
+
+// TestLostDoc: GAMES-CAVEATS.md shows the rules as they are.
+func TestLostDoc(t *testing.T) {
+	b, err := os.ReadFile("GAMES-CAVEATS.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type object = map[string]any
+	var got, want []object
+	for _, m := range regexp.MustCompile("(?s)```json\n(.*?)```").FindAllStringSubmatch(string(b), -1) {
+		var o object
+		if err := json.Unmarshal([]byte(m[1]), &o); err != nil {
+			t.Fatal(err)
+		}
+		delete(o, "packages")
+		got = append(got, o)
+	}
+	for _, r := range lostRules {
+		o := object{"kind": "app", "choices": "joined"}
+		var marks, speakers []object
+		for _, c := range r.Checkpoints {
+			marks = append(marks, object{"label": c[0], "passage": cmp.Or(c[1], "start")})
+		}
+		o["checkpoints"] = marks
+		for _, s := range r.Speakers {
+			speakers = append(speakers, object{"tag": s[0], "name": s[1]})
+		}
+		if speakers != nil {
+			o["speakers"] = speakers
+		}
+		for k, ids := range map[string][2]string{"busy": r.Busy, "waiting": r.Waiting} {
+			if r.Name != "" {
+				o[k] = object{"variable": r.Name, "value": r.Value, "equal": ids[0], "other": ids[1]}
+			} else {
+				o[k] = object{"word": r.Fills[0][0], "name": r.Fills[0][1]}
+			}
+		}
+		if m := r.Map; m != nil && m.People != nil {
+			o["map"] = object{"people": m.People, "both": m.Both, "until": m.Until, "places": m.Places}
+		} else if m != nil {
+			o["map"] = object{"var": m.Var, "title": m.Title, "base": m.Base, "here": m.Here, "places": m.Places}
+		}
+		want = append(want, o)
+	}
+	b, _ = json.Marshal(want)
+	want = nil
+	if err := json.Unmarshal(b, &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("GAMES-CAVEATS.md says %v, want %v", got, want)
 	}
 }

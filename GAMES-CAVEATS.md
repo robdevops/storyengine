@@ -13,7 +13,7 @@ lists every one. Only this file, `GAMES.md` and `series.go` name games
 
 | Game | Built in, beside its heading and release date |
 |------|-----------------------------------------------|
-| Lifeline, Lifeline: Silent Night | for their App Store copies, the rules their encrypted code holds |
+| Lifeline, Lifeline: Silent Night, Lifeline: Beside You in Time | for their App Store copies, the rules their encrypted code holds |
 | Lifeline: Crisis Line | its full title; marks for four pictures |
 | Lifeline: Flatline, Lifeline: Whiteout | their full titles |
 | Lifeline 2: Bloodline | its Signal sticker pack |
@@ -66,21 +66,150 @@ each maker, how its apps' package ids start, its games' titles, for an app
 under another id, and the certificates' SHA-256 digests. CLAUDE.md lists
 the same certificates; a test compares the two.
 
-### Rules of encrypted iPhone apps (`lostrules.go`, `lostRules`)
+### Support for your own iOS purchases (`lostrules.go`, `lostRules`)
 
-The code of an iPhone app from the App Store is encrypted, so what
-storyengine reads from other copies' code can't be read there. For
-Lifeline (v2.2) it is built in: that choices are only of links joined by
-`|`, the variable that picks between its two busy lines and its two
-reminders, and its four checkpoints. For Lifeline: Silent Night (v2.1)
-it is that same rule of its choices, the string its code puts in its busy
-lines and reminder in the place of a word, its five checkpoints, and, for
-its map, which of the app's own pictures its map screen shows for
-each value of one variable. The rules are used when no rules can be
-read from the app's code and every name of them is in its story and strings
-files. The names are kept as hashes; the texts come from the package. The
-web player has the same list (`LOST` in `web/player.html`), and a test
-compares the two.
+The code of an iPhone app from the App Store is encrypted, so the few
+rules that are only in it are hidden. They are built in, for the
+versions below. Nothing is decrypted, and none of a game's text is kept:
+each name is the first 16 hex digits of its SHA-256, matched with the
+names in the package, and every text, picture and sound comes from the
+package. The rules are used when none can be read from the app's code and
+every name of them is in its story and strings files.
+
+| Part | What it says |
+|------|--------------|
+| `packages` | the version tested; the rules are found by the app's id |
+| `choices` | `joined`: only links joined by `\|` are a choice |
+| `checkpoints` | the passage to go back to (`start`: the story's first) and the string with its label |
+| `speakers` | who speaks: the tag in the story and the string with the name; the first speaks the lines with no tag |
+| `busy` | the line shown during a wait: the string `equal` if the story's `variable` has the `value`, else `other`; or the `word` in the one line there is that a speaker's name takes the place of, and the string with that `name` |
+| `waiting` | the same for the reminder that a choice is waiting |
+| `map` | what the map screen shows: the story's variables that say where somebody is, the views of the screen that change, and the picture for each place |
+
+Of a map of one person, `title`, `base` and `here` are the views of the
+title, of the map's texts and of the place, with what goes in the first
+two, and `places` has each value of `var` with its picture, empty for
+none. Of a map of two people, each of `people` has their variable, the
+string with their name, the views of their picture (`pic`) and of their
+line (`text`), and how their pictures' names start (`pre`); `both` is how
+the names of the pictures start that show them in one place, and one of
+the passages in `until` opens the map. The places' names are read from
+the package.
+
+#### Lifeline
+
+```json
+{
+  "kind": "app",
+  "packages": [{ "version": "v2.2", "build": "33" }],
+  "choices": "joined",
+  "checkpoints": [
+    { "passage": "start", "label": "d51b14bf2b306c59" },
+    { "passage": "d443849c2eae5811", "label": "63f8c197ac3ceb59" },
+    { "passage": "3f07717a8cb7effe", "label": "f773c687c735b8a3" },
+    { "passage": "17223c3366de3cf8", "label": "b7067b07bf8d4125" }
+  ],
+  "busy": { "variable": "210741c1f91cadf4", "value": "b5bea41b6c623f7c", "equal": "95b8cd6ff090526b", "other": "4f5db6245819c325" },
+  "waiting": { "variable": "210741c1f91cadf4", "value": "b5bea41b6c623f7c", "equal": "b2f3ca04e1f02098", "other": "ec02a52a72db518f" }
+}
+```
+
+#### Lifeline: Silent Night
+
+```json
+{
+  "kind": "app",
+  "packages": [{ "version": "v2.1", "build": "37" }],
+  "choices": "joined",
+  "checkpoints": [
+    { "passage": "start", "label": "1edd50b60e4372cc" },
+    { "passage": "270035985fcd7894", "label": "2587275785fb3463" },
+    { "passage": "dbbd379bb430713f", "label": "5561cd07fcb0f9b1" },
+    { "passage": "27a6a5ac3c184df9", "label": "0bbcbd95f670d1b6" },
+    { "passage": "fc16edadfc0793bb", "label": "c2d8cc0ba0170eeb" }
+  ],
+  "busy": { "word": "30c927237f792abe", "name": "3d4f6b7a58cc8d89" },
+  "waiting": { "word": "30c927237f792abe", "name": "3d4f6b7a58cc8d89" },
+  "map": {
+    "var": "74fbb2da76064b53",
+    "title": ["42fb2add44fb8a7b", "bd3777bd87e4d2d3"],
+    "base": ["943ce5240cd15326", "2a2f18f0210cfa7e"],
+    "here": ["2da5fae3146bf995", "c62106e0d648a65d"],
+    "places": [
+      ["de7a01436fab2d1a", "c0f90b83ce2b6922"],
+      ["1f4f4954cb64b172", "58e80364d51ae291"],
+      ["66c440a57ab28f76", "805cbb05d24e609d"],
+      ["b76419d9ad059fdf", "f03df23c0fa98ef4"],
+      ["dd3458ae5fe653c9", "41346b2141721737"],
+      ["c7e11cd6357f4179", "c39fb8db36a46ea3"],
+      ["049c287ed3e2d554", "25dafe3204912959"],
+      ["b24d6d33736ecd56", "ac6a845f4ab53ef9"],
+      ["3cbaeb57c64020ee", ""]
+    ]
+  }
+}
+```
+
+#### Lifeline: Halfway to Infinity
+
+Nothing is built in: v1.0 needs no rule that is only in its code.
+
+#### Lifeline: Beside You in Time
+
+```json
+{
+  "kind": "app",
+  "packages": [{ "version": "v1.1.2", "build": "60" }],
+  "choices": "joined",
+  "checkpoints": [
+    { "passage": "start", "label": "ff36c4157c5b561c" },
+    { "passage": "918fd5a4885cd17b", "label": "a2e83c87ec08c2c2" },
+    { "passage": "cd08ee8ecc6bcbaf", "label": "f5f540fef28004a4" },
+    { "passage": "6fe7cb6076b78dca", "label": "f052c276ef87aa0e" },
+    { "passage": "a114e34884d647f4", "label": "a65c46212a78f9c3" },
+    { "passage": "760855d4d724a416", "label": "a1cea7a972f6dfb4" }
+  ],
+  "speakers": [
+    { "tag": "6e533337bd970a97", "name": "5e77f1314cca3787" },
+    { "tag": "b1c619553bbff3a2", "name": "3d4f6b7a58cc8d89" },
+    { "tag": "c44474038d459e40", "name": "640295f0a32e9d83" }
+  ],
+  "busy": { "word": "30c927237f792abe", "name": "3d4f6b7a58cc8d89" },
+  "waiting": { "word": "30c927237f792abe", "name": "3d4f6b7a58cc8d89" },
+  "map": {
+    "people": [
+      { "var": "4bf3ce1e57a7d1b6", "name": "3d4f6b7a58cc8d89", "pic": "12b5f56edb270752", "text": "e480182d6d4df0af", "pre": "b1c619553bbff3a2" },
+      { "var": "791ac17e182323dc", "name": "640295f0a32e9d83", "pic": "0fb33e5e728a9469", "text": "dcf8da202b3bfa1d", "pre": "c44474038d459e40" }
+    ],
+    "both": "ff7772053abf7d81",
+    "until": ["683cfeaea8771f3c"],
+    "places": [
+      ["664ed4d600d52fad", "e2920ebee0ff1fc6"],
+      ["08d33503ee27d4c1", "08d33503ee27d4c1"],
+      ["f23eece213e88448", "fc006dcee34f0fc3"],
+      ["49a25f9feefaffec", "02336f00d1712d11"],
+      ["6e8e490651b5aa17", "6e8e490651b5aa17"],
+      ["e0998e4f80554aca", "a417a05ea77cf9fc"],
+      ["dd3458ae5fe653c9", "c0715bad5d488b28"],
+      ["9c7cefd14a308941", "9c7cefd14a308941"],
+      ["9135dc85a8022b56", "9135dc85a8022b56"],
+      ["ba4788b226aa8dc2", "d3698db2beb86b50"],
+      ["af6d3fa2b25d4414", "61a9a2818181d30e"],
+      ["b24d6d33736ecd56", "baf7fa7ac48e97d1"],
+      ["6452979e009ccf78", "e0253e1deb08c4b0"],
+      ["eb58b32323bdf309", "eb58b32323bdf309"],
+      ["fbc79718210e2cd2", "fbc79718210e2cd2"],
+      ["24027c256493e52a", "24027c256493e52a"],
+      ["e2920ebee0ff1fc6", "e2920ebee0ff1fc6"],
+      ["f593bc9d53045f49", "61a9a2818181d30e"],
+      ["74234e98afe7498f", ""]
+    ]
+  }
+}
+```
+
+The web player has the same rules (`LOST` in `web/player.html`), and
+tests compare the two, and this page, with them.
 
 ### Long-wait factor (`internal/inkchat/clock.go`, `longWaitFactor`)
 

@@ -293,6 +293,37 @@ func short(lo, hi uint64) string {
 	return string(b[:n])
 }
 
+// maxPairs is the most pairs a list Pairs reads has.
+const maxPairs = 256
+
+// Pairs gives each list of pairs of short Swift strings that lies ready
+// in the executable b, like the names of some keys: the number of
+// pairs and twice it, then their strings. These lie beside the code, not
+// in it, so one encrypted has them too.
+func Pairs(b []byte) [][][2]string {
+	var out [][][2]string
+	word := binary.LittleEndian.Uint64
+	for at := 0; len(b)-at >= 16; at += 8 {
+		n := word(b[at:])
+		if n < 2 || n > maxPairs || word(b[at+8:]) != 2*n || uint64(len(b)-at-16) < 32*n {
+			continue
+		}
+		list := make([][2]string, 0, n)
+		for p := b[at+16:]; uint64(len(list)) < n; p = p[32:] {
+			k, v := short(word(p), word(p[8:])), short(word(p[16:]), word(p[24:]))
+			if k == "" || v == "" {
+				break
+			}
+			list = append(list, [2]string{k, v})
+		}
+		if uint64(len(list)) == n {
+			out = append(out, list)
+			at += int(8 + 32*n)
+		}
+	}
+	return out
+}
+
 // value is what a register or a place in memory holds: the number n, or,
 // if of isn't 0, n more than an unknown one, of, each unknown its own.
 type value struct {

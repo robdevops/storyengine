@@ -4,24 +4,22 @@ The games storyengine has been tested with, and the versions tested.
 Another version of the same game will most likely play too:
 `storyengine check` says whether it can be read.
 
-| Game | Android | iPhone | Computer | Languages | Web player |
-|------|---------|--------|----------|-----------|:----------:|
-| Lifeline | v2.3.4 | v2.2 | | de, en, es, fr, ja, ko, ru, zh | yes |
-| Lifeline: Silent Night | v1.8.4 | v2.1 | | de, en, fr, ja, ko, ru, zh | yes |
-| Lifeline: Halfway to Infinity | v1.3.2 | v1.0 | | de, en, es, fr, it, ja, ru, zh | yes |
-| Lifeline: Beside You in Time | v1.2.3 | v1.1.2 | | en | yes |
-| Lifeline 2: Bloodline | v1.3 | v1.4, v2.0 | | de, en, fr, ja, ru, zh (iPhone only) | yes |
-| Lifeline: Crisis Line | v1.2, v1.3 | v1.0.0 | | de, en, fr, ja, ru, zh | yes |
-| Lifeline: Flatline | v1.4 | v1.0.2 | | de, en, fr, ja, ru, zh | yes |
-| Lifeline: Whiteout | v1.1.0 | v1.0.4 | | de, en, es, fr, it, ja, ru, zh | yes |
-| Bury Me, My Love | v1.0.27, v2.0.312 | | | de, en, es, fr, it, ja (v2.0.312 only) | yes |
-| Dead City | v1.7.14, v1.8.4 | v1.7.12 | | de, en, pt, ru | yes |
-| Duskwood | v1.10.25 | v1.10.17 | | de, en, es, fr, it, ja, ko, pl, pt, ru | yes |
-| Emily is Away | | | macOS | en | no |
+| Game | Android | iPhone | Languages |
+|------|---------|--------|-----------|
+| Lifeline | v2.3.4 | v2.2 | de, en, es, fr, ja, ko, ru, zh |
+| Lifeline: Silent Night | v1.8.4 | v2.1 | de, en, fr, ja, ko, ru, zh |
+| Lifeline: Halfway to Infinity | v1.3.2 | v1.0 | de, en, es, fr, it, ja, ru, zh |
+| Lifeline: Beside You in Time | v1.2.3 | v1.1.2 | en |
+| Lifeline 2: Bloodline | v1.3 | v1.4, v2.0 | de, en, fr, ja, ru, zh (iPhone only) |
+| Lifeline: Crisis Line | v1.2, v1.3 | v1.0.0 | de, en, fr, ja, ru, zh |
+| Lifeline: Flatline | v1.4 | v1.0.2 | de, en, fr, ja, ru, zh |
+| Lifeline: Whiteout | v1.1.0 | v1.0.4 | de, en, es, fr, it, ja, ru, zh |
+| Bury Me, My Love | v1.0.27, v2.0.312 | | de, en, es, fr, it, ja (v2.0.312 only) |
+| Dead City | v1.7.14, v1.8.4 | v1.7.12 | de, en, pt, ru |
+| Duskwood | v1.10.25 | v1.10.17 | de, en, es, fr, it, ja, ko, pl, pt, ru |
 
-- **The web player and the Android app** open only some of these, and
-  only on some devices: see [below](#what-the-web-player-and-app-open).
-  The bots open any package.
+- **The web player** opens only some of these, and only on some devices:
+  see [below](#what-the-web-player-and-app-open).
 - **iPhone packages** must be 64-bit. A 32-bit one is refused, such
   as Lifeline v1.10, Lifeline: Silent Night v1.2 and some copies of
   Lifeline 2: Bloodline v1.4.
@@ -41,10 +39,17 @@ versions play as they do from any other copy:
 | Lifeline | v2.2 |
 | Lifeline: Silent Night | v2.1 |
 | Lifeline: Halfway to Infinity | v1.0 |
+| Lifeline: Beside You in Time | v1.1.2 |
 
-App Store copies of the other games haven't been tested.
+App Store copies of the other games haven't been tested. Illegitimate
+copies are refused, unless the game is abandonware on the platform it is
+being run on.
 
 ### What the web player and app open
+
+We want to do right by the original developers. A game is only opened
+where it has become difficult to buy or to play, because newer
+devices can't run it, its servers have been shut down, or the like.
 
 | Game | Android | iPhone and iPad | Computer |
 |------|---------|-----------------|----------|
@@ -65,19 +70,17 @@ App Store copies of the other games haven't been tested.
   unchanged since.
 - **no**: not opened. A copy kept from before doesn't start either.
 
-The Lifeline games are no longer sold for Android; they are for iPhone.
-The device is the one the player runs on, not the one the package was
-made for. A game that isn't listed is opened nowhere. The player has the
-same list, `ALLOWED` in `web/player.html`: change both together.
+The Lifeline games are no longer available for purchase on modern
+Android; they are for iPhone. The device is the one the player runs on,
+not the one the package was made for. A game that isn't listed is opened
+nowhere.
 
 ### What is left out
 
-| Game | Not played |
+| Game | Not in the web player |
 |------|------------|
-| Duskwood | the levels between chats, and the puzzles that are drawn, dragged, timed or searched for in a picture: each is skipped, and the story goes on. Those answered by typing or by a choice are played. The web player plays most of the scenes beside the chats too |
-| Dead City | its statistics and contact panels |
-| Emily is Away | the side buddies, the clock, achievements, profiles and hints; it plays only in a chat that can edit posts and strike words out |
-| All, in a chat | music; the web player plays it |
+| Duskwood | the levels between chats, a few of the scenes beside them, and the puzzles that are drawn, dragged, timed or searched for in a picture: each is skipped, and the story goes on. The in-app shop, and the music of puzzles and of the scenes beside the chats |
+| Dead City | its statistics, adverts and purchases |
 
 What is built in for single games, and how each package's playthroughs
 came out, is in [GAMES-CAVEATS.md](GAMES-CAVEATS.md).

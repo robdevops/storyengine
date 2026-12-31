@@ -2059,6 +2059,20 @@ async function machJoined(blob) {
   }
   return false;
 }
+// The lists of pairs of short Swift texts that lie ready beside an iPhone app's compiled code, in its data, which
+// isn't encrypted: how many pairs, twice that, then the texts, 16 bytes each (as internal/machocode's Pairs).
+function machPairs(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), num = (o) => (v.getUint32(o + 4, true) ? 0 : v.getUint32(o, true)), out = [];
+  const short = (o) => { const n = b[o + 15] - 0xe0; return n > 0 && n < 16 && b.subarray(o + n, o + 15).every((x) => !x) && b.subarray(o, o + n).every((x) => x > 31 && x < 127) ? utf8(b.subarray(o, o + n)) : ""; };
+  for (let at = 0; at + 16 <= b.length; at += 8) {
+    const n = num(at);
+    if (n < 2 || n > 256 || num(at + 8) !== 2 * n || at + 16 + 32 * n > b.length) continue;
+    const list = [];
+    for (let o = at + 16; list.length < n; o += 32) { const p = [short(o), short(o + 16)]; if (!p[0] || !p[1]) break; list.push(p); }
+    if (list.length === n) { out.push(list); at += 8 + 32 * n; }
+  }
+  return out;
+}
 // The music tables an iPhone app's compiled code has, as readAppCode's: lists of {key, file}, the first the
 // default. sizes: the size of each sound file by its name. Two forms are read: a dictionary its code builds of
 // texts (Objective-C), and one laid out in its data whose values number the cases of a list of names (Swift).
@@ -3165,17 +3179,40 @@ async function readPhoneSkin(all, mach, progress) {
     return out;
   }
   // the app's map screen, if LOST has what its code sets of its views, each name there by its print:
-  // {items: what is drawn, places, base: its pictures by language, colour, and the prints of the variable and the title}
+  // {items: what is drawn, places, base: its pictures by language, colour, and the prints of the variable and the title};
+  // or, of a map of more than one person, {items, people: [{var, name, pics}], both, places, rooms: the places' names,
+  // until, colour}, places the print of a picture's part for each place, which pics and both have the pictures of
   async function readMap() {
     let names = null;
+    const files = () => new Set([...car ? Object.keys(car.named) : [], ...mine.filter((x) => x.cls === "image").map((x) => x.path.replace(/^.*\/|(@[23]x)?(~iphone)?\.\w+$/g, ""))]);
     for (const { map: r } of LOST) for (const c of r ? near(NIB_SCREEN) : []) {
       const m = new Nib(await bytes(c)), outs = new Map();
       m.objs.forEach((o, k) => { if (o.cls === "UIRuntimeOutletConnection") outs.set(textPrint(m.text(k, "UILabel") || ""), m.to(k, "UIDestination")); });
-      const [title, base, here, name] = [r.title[0], r.base[0], ...r.here].map((x) => outs.get(x)), top = outs.get(textPrint("view"));
-      if ([title, base, here, name, top].some((k) => k == null || !m.nums(k, "UIBounds", 4))) continue;
+      const top = outs.get(textPrint("view")), out = (k) => k == null || !m.nums(k, "UIBounds", 4);
+      if (r.people) {
+        const views = r.people.map((x) => [outs.get(x.pic), outs.get(x.text)]);
+        if (out(top) || views.flat().some(out)) continue;
+        const list = machPairs(await bytes(mach)).find((l) => { const has = new Set(l.map((x) => textPrint(x[0]))); return r.places.every((x) => has.has(x[0])); });
+        if (!list) return null;
+        progress("Reading the app's map …");
+        const map = { places: Object.fromEntries(r.places), rooms: Object.fromEntries(list.map((x) => [textPrint(x[0]), x[1]])), until: r.until, both: {}, colour: nibColour(m, m.to(top, "UIBackgroundColor")) };
+        map.people = r.people.map((x) => ({ var: x.var, name: x.name, pics: {} }));
+        const starts = new Map([[r.both, map.both], ...r.people.map((x, k) => [x.pre, map.people[k].pics])]), parts = new Set(r.places.map((x) => x[1]));
+        for (const n of files()) { // (a picture's name: whose it is, then "-", then the place's part)
+          const cut = n.indexOf("-"), at = cut > 0 && starts.get(textPrint(n.slice(0, cut))), part = textPrint(n.slice(cut + 1));
+          if (at && parts.has(part)) at[part] = await packedPic(n).catch(() => null);
+        }
+        if ([...starts.values()].some((x) => !Object.keys(x).length)) return null;
+        map.ratio = nibRatio(m, top);
+        map.items = await drawn(m, nibViews(m, top, { show: views.flat(), ratio: map.ratio }), new Map(views.flatMap(([a, b], k) => [[a, "pic" + k], [b, "text" + k]])));
+        for (const it of map.items) { if (it.as && it.text) it.words = m.text(it.k, "UIText") || ""; delete it.k; delete it.name; }
+        return map;
+      }
+      const [title, base, here, name] = [r.title[0], r.base[0], ...r.here].map((x) => outs.get(x));
+      if ([title, base, here, name, top].some(out)) continue;
       if (!names) { // (a picture with a text in it is a file for each language: "NAME-EN")
         names = new Map();
-        for (const n of new Set([...car ? Object.keys(car.named) : [], ...mine.filter((x) => x.cls === "image").map((x) => x.path.replace(/^.*\/|(@[23]x)?(~iphone)?\.\w+$/g, ""))])) {
+        for (const n of files()) {
           const [, stem, lang = ""] = /^(.*?)(?:-([A-Z]{2}))?$/.exec(n), p = textPrint(stem);
           if (!names.has(p)) names.set(p, {});
           names.get(p)[lang] = n;
@@ -4898,7 +4935,7 @@ function newTweeEngine(story, opts) {
   // change, and _speaker, the speaker of the last line before node n; null if empty or malformed.
   const special = (ps, n) => {
     const b = story.passages.get(ps), l = story.said && story.said[ps]; // (l: an app's line, or its two, chosen by a variable)
-    if (!b) return l ? (l.text ? l.text : tweeTruthy(tweeEval(tweeCond(`$${l.name} is ${l.value}`), { vars: st.vars, seen: st.seen, temp: {}, here: '', rand: Math.random })) ? l.so : l.not) : null;
+    if (!b) return l ? (l.by ? l.by((n && n.spk) || "") : l.text ? l.text : tweeTruthy(tweeEval(tweeCond(`$${l.name} is ${l.value}`), { vars: st.vars, seen: st.seen, temp: {}, here: '', rand: Math.random })) ? l.so : l.not) : null;
     try { const r = tweeRender(story, b, { vars: Object.assign({}, st.vars), seen: st.seen, temp: { speaker: (n && n.spk) || '' }, here: '', rand: Math.random }); return r.lines.join('\n') || null; }
     catch (e) { return null; }
   };
@@ -7840,6 +7877,14 @@ const LOST = [
     "map": { "var": "74fbb2da76064b53", "title": ["42fb2add44fb8a7b", "bd3777bd87e4d2d3"], "base": ["943ce5240cd15326", "2a2f18f0210cfa7e"], "here": ["2da5fae3146bf995", "c62106e0d648a65d"],
       "places": [["de7a01436fab2d1a", "c0f90b83ce2b6922"], ["1f4f4954cb64b172", "58e80364d51ae291"], ["66c440a57ab28f76", "805cbb05d24e609d"], ["b76419d9ad059fdf", "f03df23c0fa98ef4"], ["dd3458ae5fe653c9", "41346b2141721737"],
         ["c7e11cd6357f4179", "c39fb8db36a46ea3"], ["049c287ed3e2d554", "25dafe3204912959"], ["b24d6d33736ecd56", "ac6a845f4ab53ef9"], ["3cbaeb57c64020ee", ""]] } },
+  { "app": "c0226d18f99ba96f", "fills": [["30c927237f792abe", "3d4f6b7a58cc8d89"]],
+    "speakers": [["6e533337bd970a97", "5e77f1314cca3787"], ["b1c619553bbff3a2", "3d4f6b7a58cc8d89"], ["c44474038d459e40", "640295f0a32e9d83"]],
+    "checkpoints": [["ff36c4157c5b561c", ""], ["a2e83c87ec08c2c2", "918fd5a4885cd17b"], ["f5f540fef28004a4", "cd08ee8ecc6bcbaf"], ["f052c276ef87aa0e", "6fe7cb6076b78dca"], ["a65c46212a78f9c3", "a114e34884d647f4"], ["a1cea7a972f6dfb4", "760855d4d724a416"]],
+    "map": { "people": [{ "var": "4bf3ce1e57a7d1b6", "name": "3d4f6b7a58cc8d89", "pic": "12b5f56edb270752", "text": "e480182d6d4df0af", "pre": "b1c619553bbff3a2" },
+      { "var": "791ac17e182323dc", "name": "640295f0a32e9d83", "pic": "0fb33e5e728a9469", "text": "dcf8da202b3bfa1d", "pre": "c44474038d459e40" }], "both": "ff7772053abf7d81", "until": ["683cfeaea8771f3c"],
+      "places": [["664ed4d600d52fad", "e2920ebee0ff1fc6"], ["08d33503ee27d4c1", "08d33503ee27d4c1"], ["f23eece213e88448", "fc006dcee34f0fc3"], ["49a25f9feefaffec", "02336f00d1712d11"], ["6e8e490651b5aa17", "6e8e490651b5aa17"], ["e0998e4f80554aca", "a417a05ea77cf9fc"],
+        ["dd3458ae5fe653c9", "c0715bad5d488b28"], ["9c7cefd14a308941", "9c7cefd14a308941"], ["9135dc85a8022b56", "9135dc85a8022b56"], ["ba4788b226aa8dc2", "d3698db2beb86b50"], ["af6d3fa2b25d4414", "61a9a2818181d30e"], ["b24d6d33736ecd56", "baf7fa7ac48e97d1"],
+        ["6452979e009ccf78", "e0253e1deb08c4b0"], ["eb58b32323bdf309", "eb58b32323bdf309"], ["fbc79718210e2cd2", "fbc79718210e2cd2"], ["24027c256493e52a", "24027c256493e52a"], ["e2920ebee0ff1fc6", "e2920ebee0ff1fc6"], ["f593bc9d53045f49", "61a9a2818181d30e"], ["74234e98afe7498f", ""]] } },
 ];
 // The rules of LOST for the app this story is from, if it has them all: its choices, checkpoints, busy line and reminder.
 function lostRules(story, strs) {
@@ -7848,26 +7893,39 @@ function lostRules(story, strs) {
   const names = new Map();
   for (const n of story.passages.keys()) names.set(textPrint(n), n);
   for (const n of Object.keys(strs)) if (strs[n]) names.set(textPrint(n), n);
+  // (a speaker's tag: one the story has, or, if it never names them, the end of the name's id)
+  if (r.speakers) for (const n of Object.keys(strs)) { const tag = n.slice(n.lastIndexOf("_") + 1), p = textPrint(tag); if (strs[n] && !names.has(p)) names.set(p, tag); }
   const looked = new Map(), print = (t) => { if (!looked.has(t)) looked.set(t, textPrint(t)); return looked.get(t); };
   const word = /\$[A-Za-z_]\w*/g;
   if (r.fills) for (const t of Object.values(strs)) for (const [w] of String(t).matchAll(word)) names.set(print(w), w);
+  const tagged = new Map(); // (how many times the story uses each tag)
+  if (r.speakers) for (const p of story.passages.values()) {
+    const paired = tweePaired(p.body);
+    for (const m of p.body.matchAll(/<<\s*d\s+(\w+)\s*>>|<(\w+)>/g)) { const tag = (m[1] || m[2]).toLowerCase(); names.set(print(tag), tag); if (m[1] || paired.has(tag)) tagged.set(tag, (tagged.get(tag) || 0) + 1); }
+  }
   if (r.name) for (const p of story.passages.values()) {
     for (const m of p.body.matchAll(/<<\s*set\s+(\$[A-Za-z_]\w*)\s*(?:=|to\s)\s*["']?(\w+)["']?\s*>>/g)) {
       if (print(m[1]) === r.name && print(m[2]) === r.value) names.set(r.name, m[1].slice(1)).set(r.value, m[2]);
     }
   }
   const fills = (r.fills || []).filter(([w]) => names.has(w)); // (some languages do without the word)
-  if (![r.name, r.value, ...r.busy || [], ...r.waiting || [], ...fills.flat(), ...r.checkpoints.flat()].every((x) => !x || names.has(x))) return;
+  if (![r.name, r.value, ...r.busy || [], ...r.waiting || [], ...fills.flat(), ...(r.speakers || []).flat(), ...r.checkpoints.flat()].every((x) => !x || names.has(x))) return;
   const text = (x) => strs[names.get(x)], line = (two) => ({ name: names.get(r.name), value: names.get(r.value), so: text(two[0]), not: text(two[1]) });
   story.joined = true;
+  if (r.speakers) {
+    story.speakers = Object.fromEntries(r.speakers.map(([tag, name]) => [names.get(tag), text(name)]));
+    story.defSpeaker = names.get(r.speakers[0][0]);
+  }
+  const often = (t) => tagged.get(t) || 0, most = Object.keys(story.speakers || {}).filter((t) => often(t) || t === story.defSpeaker).sort().reduce((a, b) => (often(b) > often(a) ? b : a), story.defSpeaker);
   if (r.name) story.said = { StoryBusy: line(r.busy), StoryWaiting: line(r.waiting) };
   else {
     story.said = {};
     for (const [ps, re] of [["StoryBusy", /^story_.+_is_busy$/], ["StoryBusyLong", /^story_.+_is_busy_long$/], ["StoryWaiting", /^story_.+_is_waiting_for_you$/]]) {
       const ids = Object.keys(strs).filter((k) => re.test(k));
       let known = ids.length === 1;
-      const says = known && String(strs[ids[0]]).replace(word, (w) => { const f = fills.find((x) => names.get(x[0]) === w); if (!f) known = false; return f ? text(f[1]) : w; });
-      if (known && says.trim()) story.said[ps] = { text: says };
+      const says = (who) => String(strs[ids[0]]).replace(word, (w) => { const f = fills.find((x) => names.get(x[0]) === w); if (!f) known = false; return f ? ((r.speakers || []).some((x) => x[1] === f[1]) && (story.speakers[who] || story.speakers[most])) || text(f[1]) : w; });
+      // (with a speaker's name in it: the last line's, or, if that has none, the one's with the most lines)
+      if (known && says("").trim() && known) story.said[ps] = r.speakers ? { by: says } : { text: says("") };
     }
   }
   story.checkpoints = r.checkpoints.map(([label, to], i) => ({ text: text(label), target: to ? names.get(to) : story.start, no: i + 1 }));
@@ -11193,6 +11251,11 @@ function skCorners() {
   if (!SK || ![...document.querySelectorAll(".sk-corner")].some((b) => b._skUntil)) return;
   const pd = E && E.getPlayerData ? engineCall("reading the progress", () => E.getPlayerData()) : null, seen = (pd && pd.seen) || {};
   for (const b of document.querySelectorAll(".sk-corner")) {
+    if (b._skUntil && SK.map && b._skUntil === SK.map.until) { // (known by their prints: none of them in the story never opens it)
+      if (b._skOf !== G.tweePassages) { b._skOf = G.tweePassages; b._skNames = [...(G.tweePassages || new Map()).keys()].filter((p) => SK.map.until.includes(textPrint(p))); }
+      b.hidden = SK.map.until.length > 0 && !(b._skNames || []).some((p) => seen[p]);
+      continue;
+    }
     const ps = (b._skUntil || []).filter((p) => G.tweePassages && G.tweePassages.has(p));
     b.hidden = ps.length > 0 && !ps.some((p) => seen[p]);
   }
@@ -12865,24 +12928,34 @@ async function unpackPic(i) {
   return picCanvas(m);
 }
 // the map's title in the story's language, from the app's strings
-const nibMapTitle = () => { const k = Object.keys(G.strings || {}).find((x) => textPrint(x) === SK.map.title); return k ? oneLine(String(G.strings[k])) : ""; };
+const nibSays = (print) => { const k = print && Object.keys(G.strings || {}).find((x) => textPrint(x) === print); return k ? oneLine(String(G.strings[k])) : ""; };
+const nibMapTitle = () => nibSays(SK.map.title);
+// what a map of more than one person shows at vars, {pic0: a picture, text0: a text, …}: each one's place, or, if all
+// are in one, a picture for that, the first's; null, the layout as it is, until each is somewhere it knows
+function nibPeople(vars) {
+  const M = SK.map, out = {}, at = M.people.map((x) => { const k = Object.keys(vars).find((v) => textPrint(v) === x.var); return k == null ? null : textPrint(tweeFormat(vars[k])); });
+  if (at.some((x) => x == null || M.places[x] == null)) return null;
+  const parts = at.map((x) => M.places[x]), one = parts.every((x) => x === parts[0]);
+  M.people.forEach((x, k) => { out["pic" + k] = one ? (k ? null : M.both[parts[k]]) : x.pics[parts[k]]; out["text" + k] = nibSays(x.name) + ": " + M.rooms[at[k]]; });
+  return out;
+}
 // the app's map screen in box, as its code shows it at the story's variables vars; its buttons close it
 function nibMapDraw(box, vars, close) {
   const M = SK.map, T = G.tr && G.tr.get(G.lang), code = (l) => String(l || "").toUpperCase().replace(/^JA$/, "JP");
-  const lang = [G.lang, T && T.from].map(code).find((l) => M.base[l] != null); // (a fan translation can be into a language the app has no pictures in)
-  const k = Object.keys(vars).find((x) => textPrint(x) === M.var), at = k == null ? null : M.places[textPrint(tweeFormat(vars[k]))];
-  const pics = { base: M.base[lang], here: at && at[""], name: at && at[lang] }, own = (it) => !at && it.as !== "base" ? it.pic : pics[it.as], frame = el("div", "sk-frame back sk-map"), wait = [];
+  const who = M.people && nibPeople(vars), lang = M.people ? "" : [G.lang, T && T.from].map(code).find((l) => M.base[l] != null); // (a fan translation can be into a language the app has no pictures in)
+  const k = Object.keys(vars).find((x) => textPrint(x) === M.var), at = M.people ? who : k == null ? null : M.places[textPrint(tweeFormat(vars[k]))];
+  const pics = M.people ? who || {} : { base: M.base[lang], here: at && at[""], name: at && at[lang] }, own = (it) => !at && it.as !== "base" ? it.pic : pics[it.as], frame = el("div", "sk-frame back sk-map"), wait = [];
   box.style.background = skColour(M.colour) || "#000";
   if (M.ratio) frame.style.cssText = "inset: 0; margin: auto; aspect-ratio: " + M.ratio + "; width: min(100%, 100cqh * " + M.ratio + "); height: auto; max-height: 100%;";
   box.style.containerType = "size";
   box.appendChild(frame);
   for (const it of M.items) {
-    if (it.as && it.as !== "title" && own(it) == null) continue;
+    if (it.as && !it.text && own(it) == null) continue;
     const p = it.as && !it.text ? own(it) : null, packed = p != null && SK.imgs[p].pack;
     const e = nibBox(it, it.btn ? "button" : "div", p != null && !packed ? { pic: p } : null);
     e.style.cssText += nibPlace(it);
     if (packed) wait.push(unpackPic(p).then((c) => { if (c) { c.style.cssText = "display: block; width: 100%; height: 100%; object-fit: " + (it.mode === 1 ? "contain" : it.mode === 2 ? "cover" : "fill") + ";"; e.appendChild(c); } }).catch((err) => console.warn("map:", err && err.message)));
-    if (it.as === "title") { e.textContent = nibMapTitle(); e.style.cssText += "display: grid; align-content: center; line-height: normal; color: var(--fg); font-size: calc(var(--fz) * var(--dp));"; }
+    if (it.as && it.text) { e.textContent = it.as === "title" ? nibMapTitle() : who ? who[it.as] : it.words; e.style.cssText += "display: grid; align-content: center; line-height: normal; color: var(--fg); font-size: calc(var(--fz) * var(--dp));"; }
     if (!it.btn) { frame.appendChild(e); continue; }
     e.className += " sk-corner";
     e.type = "button"; e.setAttribute("aria-label", "Back"); e.addEventListener("click", close);
@@ -12904,6 +12977,7 @@ function nibScreen(phone) {
       const says = () => { const w = nibMapTitle() || "Map"; e.setAttribute("aria-label", w); e.title = w; return w; };
       says(); for (const x of ["pointerenter", "focus"]) e.addEventListener(x, says);
       e.addEventListener("click", () => { playSfx("tap"); skScreenOpen({ nib: true }, says()); });
+      if (SK.map.until) e._skUntil = SK.map.until;
     }
     else e.setAttribute("aria-hidden", "true");
     phone.appendChild(e);

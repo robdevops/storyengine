@@ -207,6 +207,9 @@ func mapFor(v variant, st *story.Story) *storyMap {
 		return nil
 	}
 	ms := m.ms
+	if ms.ios != nil && ms.ios.lost != nil && ms.ios.lost.People != nil { // its variables and places are known to be the map's
+		return m
+	}
 	// a marker, for one of the values the story's <<set>>s give
 	values := map[string][]any{}
 	for _, n := range ms.vars {
