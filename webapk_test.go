@@ -1020,8 +1020,8 @@ func TestAppPage(t *testing.T) {
 }
 
 // TestAppKeyKept checks the app page's other way to keep an app's key: with the
-// author's passkey, which finds it again for an update. The passkey and the
-// library are stood in for.
+// author's account, which gives it again for an update by itself. The passkey and
+// the library are stood in for.
 func TestAppKeyKept(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no Node")
@@ -1048,11 +1048,12 @@ func TestAppKeyKept(t *testing.T) {
   const put = (title, file) => setStory([{ file: new File([":: StoryTitle\n" + title + "\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending The end: Done.]\n"], file), path: file }]);
   const idle = async (f) => { for (let n = 0; n < 200; n++) { if (f()) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error("waited: " + f); };
   const make = async () => { $("make").click(); await idle(() => !now.busy && !$("make").disabled); if (!$("made").hidden && $("made").textContent) throw new Error($("made").textContent); }, free = () => $("saveApp").href.startsWith("blob:"), offers = () => ["saveKey", "keyNew", "keyKept", "keyAgain", "keepUse"].filter((id) => $(id).offsetParent !== null).join();
+  const found = () => idle(() => !$("keySaid").textContent.startsWith("Looking")), ways = () => [$("keyPass"), $("keyFile"), $("keyWhich")].filter((e) => e.offsetParent !== null).map((e) => e.id === "keyWhich" ? "which" : e.textContent).join(", ");
   await put("The gate", "gate_en.twee"); await make(); out.push("held " + !free()); $("keepUse").click(); await idle(() => !$("keepUse").disabled); out.push("free " + free() + ", offers " + offers());
   await put("The lamp", "lamp_en.twee"); await make(); out.push("kept " + boxes.length + ", logged in " + used + ", free " + free() + ", offers " + offers());
-  await put("The gate", "gate_en.twee"); document.querySelector("[name=way][value=update]").click(); $("keyPass").click(); await idle(() => !$("keyPass").disabled);
+  await put("The gate", "gate_en.twee"); document.querySelector("[name=way][value=update]").click(); await found(); out.push(ways());
   out.push([...$("keyWhich").options].map((o) => o.text) + ": " + $("keyWhich").selectedOptions[0].text + " " + (now.key === boxes[1])); await make(); out.push("asks " + !$("doneKey").hidden);
-  const was = now.key; await put("The bell", "bell_en.twee"); $("keyPass").click(); await idle(() => !$("keyPass").disabled); out.push($("keyWhich").selectedOptions[0].text + " " + (now.key === was) + " " + !$("keyWhichRow").hidden);
+  await put("The bell", "bell_en.twee"); await found(); out.push($("keyWhich").selectedOptions[0].text + " " + (now.key === "") + " " + !$("keyWhichRow").hidden);
   // an update whose key file changes: the account has it, and its file is offered only if the account can't take it
   $("keyWhich").value = 1; $("keyWhich").dispatchEvent(new Event("change")); let n = boxes.length; await make(); out.push("up " + (boxes.length - n) + " " + apkbuild.readKey(boxes[0]).story.title + " " + free() + ", offers " + offers());
   full = true; await put("The horn", "horn_en.twee"); await make(); out.push("full " + free() + ", offers " + offers() + " " + $("keepSaid").textContent);
@@ -1062,10 +1063,16 @@ func TestAppKeyKept(t *testing.T) {
   full = false; { const real = passkey.keep; passkey.keep = async (...a) => { $("name").value = "Else"; changed(); return real(...a); }; $("make").click(); await idle(() => !now.busy); out.push($("done").hidden + " " + $("made").textContent); passkey.keep = real; }
   full = true; document.querySelector("[name=way][value=new]").click(); await put("The drum", "drum_en.twee"); await make(); out.push("new " + free() + ", offers " + offers());
   document.querySelector("[name=way][value=update]").click();
-  boxes.length = 0; $("keyPass").click(); await idle(() => !$("keyPass").disabled); out.push($("keySaid").textContent);
+  const kept = boxes.splice(0); $("keyPass").click(); await idle(() => !$("keyPass").disabled); out.push($("keySaid").textContent + " " + ways());
+  // the library doesn't answer; then a key file, and back to the account; logged out, its key goes, and comes back with the author
+  const real = passkey.apps; passkey.apps = async () => { throw new Error("no answer"); }; $("keyPass").click(); await idle(() => !$("keyPass").disabled); out.push($("keySaid").textContent + ": " + ways());
+  passkey.apps = real; boxes.push(...kept); await put("The lamp", "lamp_en.twee"); await found(); out.push(apkbuild.readKey(now.key).story.title + ": " + ways());
+  useKey(kept[0], "file"); out.push(ways()); await put("The lamp", "lamp_en.twee"); out.push("file " + (now.key === kept[0])); $("keyPass").click(); await idle(() => !$("keyPass").disabled); out.push(apkbuild.readKey(now.key).story.title);
+  await account.out(); await idle(() => !now.key); out.push(ways()); $("keyPass").click(); await idle(() => now.key); out.push(apkbuild.readKey(now.key).story.title);
   return { out };`, &got)
-	want := []string{"held true", "free true, offers saveKey,keyKept", "kept 2, logged in 1, free true, offers saveKey,keyKept", "The lamp,The gate: The gate true", "asks false", "Choose the app true true",
-		"up 1 The bell true, offers ", "full true, offers saveKey,keyAgain,keepUse full", "then  It is in your account.", "quiet true, offers keepUse full", "true Something was changed meanwhile. Make the app again.", "new false, offers saveKey,keyNew,keepUse", "No app's key is kept in your account. Choose the key file."}
+	want := []string{"held true", "free true, offers saveKey,keyKept", "kept 2, logged in 1, free true, offers saveKey,keyKept", "Use a key file instead, which", "The lamp,The gate: The gate true", "asks false", "Choose the app true true",
+		"up 1 The bell true, offers ", "full true, offers saveKey,keyAgain,keepUse full", "then  It is in your account.", "quiet true, offers keepUse full", "true Something was changed meanwhile. Make the app again.", "new false, offers saveKey,keyNew,keepUse", "No app's key is kept in your account. Choose the key file. Choose the key file",
+		"no answer: Get it from my account, Choose the key file", "The lamp: Use a key file instead, which", "Get it from my account, Choose the key file", "file true", "The lamp", "Log in to get it, Choose the key file", "The lamp"}
 	if got.Error != "" || !reflect.DeepEqual(got.Out, want) {
 		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Out, want)
 	}

@@ -59,7 +59,7 @@
 <fieldset><legend class="soft">Android takes an update only if it is signed with the same key as the app before.</legend>
 <label class="way"><input type="radio" name="way" value="new" checked><span><b>A new app.</b> You get a key file with it, to keep.</span></label>
 <label class="way"><input type="radio" name="way" value="update"><span><b>An update</b> of an app you made here. You need its key<!-- library -->: kept in your account, or its file.<!-- /library --><!-- alone --> file.<!-- /alone --></span></label></fieldset>
-<div class="icon" id="keyRow" hidden><!-- library --><button type="button" id="keyPass" hidden>Get it from my account</button><!-- /library --><span><input type="file" id="key" accept=".p12,.txt,application/x-pkcs12,text/plain"><label for="key">Choose the key file</label></span></div>
+<div class="icon" id="keyRow" hidden><!-- library --><button type="button" id="keyPass" hidden>Log in to get it</button><!-- /library --><span><input type="file" id="key" accept=".p12,.txt,application/x-pkcs12,text/plain"><label for="key" id="keyFile">Choose the key file</label></span></div>
 <!-- library --><label class="field" for="keyWhich" id="keyWhichRow" hidden>Which app?<select id="keyWhich"></select></label>
 <!-- /library --><div class="said" id="keySaid" role="status"></div>
 <div class="said bad" id="iconLost" role="status" hidden><p>The key doesn't hold the app's icon. Choose it again above, or the app gets the campfire.</p></div>
@@ -120,7 +120,7 @@
 <div class="more">
 <div><h3>Install it</h3><p>Send the <code>.apk</code> file to an Android phone and open it there. It needs Android 8 or later. The phone asks once whether to allow apps from where you opened it, and can warn that it doesn't know the developer. That is normal for an app from outside a store.</p></div>
 <div><h3>Share it</h3><p><!-- library -->Send the link, if you published it to the web too. Or send the same file to your readers, or put it on a web page or on <a href="https://itch.io">itch.io</a>. Never share the key file.<!-- /library --><!-- alone -->Send the same file to your readers, or put it on a web page or on <a href="https://itch.io">itch.io</a>. Never share the key file.<!-- /alone --></p></div>
-<div><h3>Update it</h3><p>Change your story, open this page again, choose <em>An update</em>, and give the key file and the icon. The new app installs over the old one and keeps your readers' place, as long as the story's title and file name stay the same.</p></div>
+<div><h3>Update it</h3><p>Change your story, open this page again, and choose <em>An update</em>. The new app installs over the old one and keeps your readers' place, as long as the story's title and file name stay the same.</p></div>
 <div><h3>Google Play and iPhone</h3><p>People install this app from the file you give them. For Google Play, press <em>Make the .aab</em> after you have made the app, and upload that file there. iPhones can't open either: for those, <a href="../#share">share your story as a web page</a>.</p></div>
 </div>
 </section>
@@ -154,7 +154,7 @@ function ready() {
   $("homeName").textContent = $("name").value.trim() || $t("My story");
 }
 // a change after the app was made: what is offered would no longer be what the page shows
-function changed() { $("done").hidden = true; say("made", ""); ready(); }
+function changed() { $("done").hidden = true; say("made", ""); ready(); if (window.keyWays) keyWays(); }
 
 async function setIcon(blob, own, plain = false) {
   const png = await square(blob, 512, "image/png");
@@ -172,7 +172,7 @@ const setStory = takeStory(() => { now.turn++; now.story = null; changed(); }, a
     if (!$("name").value.trim() || $("name").dataset.from === "story") { $("name").value = s.title.slice(0, 50); $("name").dataset.from = "story"; }
     if (!now.iconOwn) await setIcon(s.icon || flame(), false, !s.icon).catch(() => setIcon(flame(), false, true));
   }
-  ready();
+  ready(); if (s && window.keyFor) keyFor();
 });
 
 $("name").addEventListener("input", () => { $("name").dataset.from = ""; changed(); });
@@ -184,10 +184,10 @@ for (const r of document.querySelectorAll("[name=way]")) r.addEventListener("cha
 $("key").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   const turn = ++useKey.turn; let text, no; try { text = await apkbuild.openKey(await bytes(f)); } catch (x) { no = x; } if (turn !== useKey.turn || !update()) return; // (another was chosen meanwhile)
-  if (no) { now.key = ""; say("keySaid", no.message, [], true); return changed(); }
+  if (no) { now.key = ""; now.from = "file"; say("keySaid", no.message, [], true); return changed(); }
   useKey(text, "file");
 });
-// the key of the app that is updated, from its file or by a passkey
+// the key of the app that is updated, from its file or from the account
 useKey.turn = 0;
 function useKey(text, from) { // from: "file", or "account"
   useKey.turn++; now.key = ""; now.from = from;
@@ -240,7 +240,7 @@ $("make").addEventListener("click", async () => {
 });
 setIcon(flame(), false, true).catch(() => {});
 fromEditor(setStory, async (rec) => {
-  if (rec.app) { now.key = rec.app; now.from = "browser"; document.querySelector("[name=way][value=update]").checked = true; $("keyRow").hidden = $("keySaid").hidden = false; say("keySaid", $t("This is the key of {name}, kept in this browser.", { name: apkbuild.readKey(now.key).name })); }
+  if (rec.app) { useKey.turn++; now.key = rec.app; now.from = "browser"; document.querySelector("[name=way][value=update]").checked = true; $("keyRow").hidden = $("keySaid").hidden = false; say("keySaid", $t("This is the key of {name}, kept in this browser.", { name: apkbuild.readKey(now.key).name })); if (window.keyWays) keyWays(); }
   ready();
 }).catch((e) => say("story", e.message || String(e), [], true));
 </script>
@@ -251,13 +251,14 @@ fromEditor(setStory, async (rec) => {
   const { AT } = account, busy = (yes) => { for (const id of ["keyPass", "keepUse"]) $(id).disabled = yes; };
   const press = (id, at, run) => $(id).addEventListener("click", async () => { busy(true); say(at, ""); try { if (await account.need()) await run(account.me); } catch (e) { say(at, e.message || String(e), [], true); } busy(false); });
   let mine = "", old = false; // the key file of the app just made, and whether that was an update
+  let apps = null, who = "", state = "", shown = [], picked = false; // the account's keys (kept till they change), whose they are, where that stands: "", "asking", "some", "none" or "failed", those in the list, and whether the app was chosen by hand
   // Logged in, the key goes into the account by itself. Its file is offered for a new app only; after that the settings give it
   const held = () => {
     const up = old; $("keyKept").hidden = $("doneKey").hidden = up; $("keyNew").hidden = $("keyAgain").hidden = true; $("saveKey").hidden = up; $("keep").hidden = true; $("doneApp").textContent = $t("Save the app");
     if (!up && now.made && now.made.key === mine) now.made.saved = true; lockApp(false);
   };
   window.keepFor = async (text, up, asks) => {
-    mine = text; old = up; $("keyKept").hidden = true; $("keep").hidden = !asks || !passkey.can; say("keepSaid", ""); $("keepUse").hidden = false;
+    mine = text; old = up; apps = null; /* (the account has a newer one from now on) */ $("keyKept").hidden = true; $("keep").hidden = !asks || !passkey.can; say("keepSaid", ""); $("keepUse").hidden = false;
     $("keepWords").textContent = up ? $t("Or keep it in your account, in place of the one before.") : $t("Or keep it in your account: it is there for the next update, on all your devices. The library keeps it locked, and can't open it.");
     if (account.me && passkey.can) try {
       await Promise.race([passkey.keep(AT, account.me, text), new Promise((_, no) => setTimeout(() => no(new Error($t("The key couldn't be kept in your account: the library doesn't answer."))), 12000))]); held(); // (the app isn't held up for longer)
@@ -267,21 +268,42 @@ fromEditor(setStory, async (rec) => {
     }
   };
   press("keepUse", "keepSaid", async (me) => {
-    const text = mine; await passkey.keep(AT, me, text); if (text !== mine) return;
+    const text = mine; await passkey.keep(AT, me, text); apps = null; if (text !== mine) return;
     held(); if (old) { $("doneKey").hidden = $("keep").hidden = false; $("keepWords").textContent = ""; $("keepUse").hidden = true; say("keepSaid", $t("It is in your account.")); }
   });
-  let apps = [];
-  press("keyPass", "keySaid", async (me) => {
-    apps = await passkey.apps(AT, me); $("keyWhichRow").hidden = apps.length < 2; if (!apps.length) throw new Error($t("No app's key is kept in your account. Choose the key file."));
-    const read = apps.map(apkbuild.readKey), at = read.findIndex((k) => k.story && now.told.some((t) => t.file === k.story.file && apkbuild.line(t.title) === apkbuild.line(k.story.title)));
-    $("keyWhich").replaceChildren(...read.map((k, n) => new Option(k.name, n)));
-    if (at >= 0) { $("keyWhich").value = at; useKey(apps[at], "account"); }
-    else { const none = new Option($t("Choose the app"), "", true, true); none.disabled = true; $("keyWhich").prepend(none); $("keyWhichRow").hidden = false; say("keySaid", $t("None of the apps in your account has this story. Choose which one it is, or its key file."), [], true); }
+  // What is offered. The account's key comes by itself, so its button is there to log in, to repeat a failed try, and to go back from a file
+  window.keyWays = () => {
+    const me = account.me, file = now.from === "file", small = now.from === "browser" && !!now.key || !!me && !file && (state === "asking" || state === "some");
+    $("keyPass").hidden = !passkey.can || (me ? !file && state !== "failed" : now.from === "browser" && !!now.key); $("keyPass").textContent = me ? $t("Get it from my account") : $t("Log in to get it");
+    $("keyFile").className = small ? "words" : ""; $("keyFile").textContent = small ? $t("Use a key file instead") : $t("Choose the key file");
+    $("keyWhichRow").hidden = !update() || !me || file || now.from === "browser" || state !== "some" || $("keyWhich").options.length < 2;
+  };
+  // the key of this story's app, out of the account. again: also in place of the one that is there
+  async function find(again) {
+    const me = account.me; if (!me || !passkey.can || !update()) return keyWays();
+    if (!again && now.key && (now.from === "file" || now.from === "browser" && shelved)) return keyWays();
+    if (again) apps = null; const turn = ++useKey.turn, had = now.from === "account" && picked && !again ? now.key : ""; now.key = now.from = ""; state = "asking"; say("keySaid", $t("Looking for its key in your account …")); changed();
+    try {
+      const mark = me.by, asked = apps = apps || passkey.apps(AT, me); asked.catch(() => { if (apps === asked) apps = null; });
+      const list = await asked; if (turn !== useKey.turn || !account.me || account.me.by !== mark) return;
+      if (!list.length) { state = "none"; apps = null; say("keySaid", $t("No app's key is kept in your account. Choose the key file.")); return changed(); }
+      const read = list.map(apkbuild.readKey), fits = read.findIndex((k) => k.story && now.told.some((t) => t.file === k.story.file && apkbuild.line(t.title) === apkbuild.line(k.story.title))), at = fits < 0 ? list.indexOf(had) : fits;
+      state = "some"; shown = list; $("keyWhich").replaceChildren(...read.map((k, n) => new Option(k.name, n))); picked = fits < 0 && at >= 0;
+      if (at >= 0) { $("keyWhich").value = at; return useKey(list[at], "account"); }
+      const none = new Option($t("Choose the app"), "", true, true); none.disabled = true; $("keyWhich").prepend(none);
+      say("keySaid", now.story ? $t("None of the apps in your account has this story. Choose which one it is, or its key file.") : "", [], !!now.story); changed();
+    } catch (e) { if (turn === useKey.turn) { state = "failed"; say("keySaid", e.message || String(e), [], true); changed(); } }
+  }
+  window.keyFor = () => find(false);
+  let inside = false; $("keyPass").addEventListener("click", () => { inside = !!account.me; });
+  press("keyPass", "keySaid", () => (inside || !state ? find(true) : null)); // (who logs in just now has it looked for already)
+  $("keyWhich").addEventListener("change", (e) => { picked = true; useKey(shown[e.target.value], "account"); });
+  for (const r of document.querySelectorAll("[name=way]")) r.addEventListener("change", () => { if (!now.key) find(false); else keyWays(); });
+  account.on((me) => {
+    const by = me ? me.by : ""; if (by === who) return keyWays(); who = by; apps = null; state = ""; picked = false;
+    if (now.from === "account") { useKey.turn++; now.key = now.from = ""; say("keySaid", ""); changed(); }
+    if (me && update() && !now.key) find(false); else keyWays();
   });
-  $("keyWhich").addEventListener("change", (e) => useKey(apps[e.target.value], "account"));
-  $("key").addEventListener("change", () => { $("keyWhichRow").hidden = true; });
-  for (const r of document.querySelectorAll("[name=way]")) r.addEventListener("change", () => { $("keyWhichRow").hidden = !update() || apps.length < 2; });
-  $("keyPass").hidden = !passkey.can; account.on((me) => { if (!me) { if (now.from === "account" && now.key) { now.key = now.from = ""; say("keySaid", ""); changed(); } apps = []; $("keyWhichRow").hidden = true; } });
 }
 /* publishing the app that was just made, with its story, to the stories library */
 {
