@@ -19,14 +19,39 @@ Another version of the same game will most likely play too:
 | Duskwood | v1.10.25 | v1.10.17 | | de, en, es, fr, it, ja, ko, pl, pt, ru | yes |
 | Emily is Away | | | macOS | en | no |
 
-- **The web player and the Android app** open only official Android
-  packages, signed by the game's maker and unchanged. On Android they
-  open any copy of the eight Lifeline games too, iPhone packages
-  included. The bots open any package.
+- **The web player and the Android app** open only some of these, and
+  only on some devices: see [below](#what-the-web-player-and-app-open).
+  The bots open any package.
 - **iPhone packages** must be 64-bit. A 32-bit one is refused, such
   as Lifeline v1.10, Lifeline: Silent Night v1.2 and some copies of
   Lifeline 2: Bloodline v1.4.
 - **Languages** are those in the game itself.
+
+### What the web player and app open
+
+| Game | Android | iPhone and iPad | Computer |
+|------|---------|-----------------|----------|
+| Lifeline | any | no | no |
+| Lifeline: Silent Night | any | no | no |
+| Lifeline: Halfway to Infinity | any | no | no |
+| Lifeline: Beside You in Time | any | no | no |
+| Lifeline 2: Bloodline | any | no | no |
+| Lifeline: Crisis Line | any | no | no |
+| Lifeline: Flatline | any | no | no |
+| Lifeline: Whiteout | any | no | no |
+| Bury Me, My Love | no | no | no |
+| Dead City | no | no | no |
+| Duskwood | no | no | no |
+
+- **any**: every copy of the game, Android or iPhone package.
+- **official**: only its Android package, signed by the game's maker and
+  unchanged since.
+- **no**: not opened. A copy kept from before doesn't start either.
+
+The Lifeline games are no longer sold for Android; they are for iPhone.
+The device is the one the player runs on, not the one the package was
+made for. A game that isn't listed is opened nowhere. The player has the
+same list, `ALLOWED` in `web/player.html`: change both together.
 
 ### What is left out
 

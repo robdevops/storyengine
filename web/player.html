@@ -1587,10 +1587,11 @@ body.scn #chat, body.scn #live { display: block; }
     </div>
     <div id="welcome" class="pane" role="tabpanel" aria-labelledby="tab-import">
 <!-- [GAMES -->
-    <p>Plays a chat-style story game from the game's own package. Drop in the game's official Android package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b> or <b>.apkm</b>), or a <b>.zip</b> of its split APKs. Or drop a story of your own: a Twee file (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>), or a chat story, from Twine or Inky, with its folder of pictures and sounds.</p>
+    <p id="gamesHow">Plays a chat-style story game from the game's own package. Drop in the package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b>, <b>.apkm</b> or <b>.ipa</b>), or a <b>.zip</b> of its split APKs.</p>
+    <p>Drop a story of your own: a Twee file (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>), or a chat story, from Twine or Inky, with its folder of pictures and sounds.</p>
     <div class="drop" id="drop">
-      <strong>Drop the game's package here</strong>
-      <p>The package's story, for each language <code>XX</code>: a Twee story, <code>StoryData_XX.txt</code>, or <code>engine.js</code> with <code>waypoints_XX.json</code> and <code>categories_XX.json</code>. Used if present: the strings files, <code>styles.json</code>, fonts, music, images, and the app's own code and resources, for its look. A story file of your own ending <code>_XX</code> is that language's. A game made with MonoGame runs from its own program, <code>libassemblies</code>, and its <code>Content</code> folder; a fan translation of one (<code>.json</code>) is dropped with the package or added later.</p>
+      <strong id="dropHere">Drop the game's package here</strong>
+      <p id="gamesFiles">The package's story, for each language <code>XX</code>: a Twee story, <code>StoryData_XX.txt</code>, or <code>engine.js</code> with <code>waypoints_XX.json</code> and <code>categories_XX.json</code>. Used if present: the strings files, <code>styles.json</code>, fonts, music, images, and the app's own code and resources, for its look. A story file of your own ending <code>_XX</code> is that language's. A game made with MonoGame runs from its own program, <code>libassemblies</code>, and its <code>Content</code> folder; a fan translation of one (<code>.json</code>) is dropped with the package or added later.</p>
 <!-- GAMES] -->
 <!-- [STORY-ONLY
     <div class="drop" id="drop">
@@ -2152,32 +2153,56 @@ function authorTwee(bn) {
 }
 
 /* [GAMES */
-// ----- only official packages are opened (the bots open any): Android ones, signed with a certificate of a
-// supported game's maker and unchanged since. On Android, any copy of a game that is no longer sold there is opened too, an iPhone one as well.
+// ----- which games are opened where (the bots open any, everywhere): GAMES.md has this list with the games' names, and
+// TestWebAllowed keeps the two in step. "any": every copy of it, an iPhone one as well; "official": its Android package,
+// signed with a certificate of its maker and unchanged since; "": none. A game that isn't listed is opened nowhere.
 const OFFICIAL = true;
 const MAKER_CERTS = new Set(["a4dd76ae38372ec5f5c8e41db7d9bbd398d31135a0c93b8ef22ea5eaf17367d2", "94d52eb8f9bd9537167a34f820bb79ca59a48a46122a267679c8d86133bc272f", "e9c1cab7c3dc4310c9ed920cbefce5301086c84aa99c70527b17914a6ec70be8", "60fe9e2da91fe7058ff16f76bd8f3d9ea3368cdc7bb873e5b24470ae53b50c15", "f1a04da42d194cec5cf801b2fde424e6f8e9dc5f0f69f04fbc258a55b548a9b0"]); // (series.go's: keep both in step)
-const MAKER_APPS = new Set(["d85130c25f18087d", "5758ea917c76170e", "9bd72324d8383673", "685d411496cadc38"]), GONE_APPS = new Set(["09b8edf929bfa4eb", "cf62aa4c4783956f"]); // (prints of how the app ids start: textPrint)
+const ALLOWED = [ // (apps: prints of how the app ids start, by textPrint)
+  { apps: new Set(["d85130c25f18087d", "cf62aa4c4783956f"]), android: "any", iphone: "", computer: "" },
+  { apps: new Set(["5758ea917c76170e"]), android: "", iphone: "", computer: "" },
+  { apps: new Set(["685d411496cadc38", "1ed93577f8d5c3ab"]), android: "", iphone: "", computer: "" },
+  { apps: new Set(["9bd72324d8383673"]), android: "", iphone: "", computer: "" },
+];
 const idIn = (id, set) => { id = id.toLowerCase(); for (let n = 8; n <= id.length; n++) if (set.has(textPrint(id.slice(0, n)))) return true; return false; };
 const onAndroid = () => /Android/.test(navigator.userAgent) || (navigator.userAgentData || {}).platform === "Android" || (/^Linux (arm|aarch)/.test(navigator.platform) && navigator.maxTouchPoints > 0); // (a tablet asks for the computer's page)
+// (an iPad's browser says it is a Mac's)
+const onDevice = () => (onAndroid() ? "android" : /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1) ? "iphone" : "computer");
+const refuse = (why) => { throw Object.assign(new Error(why), { refused: true }); };
+// How the game with this app id is opened here: "any" or "official"; it throws if it isn't.
+function allowedHere(id) {
+  const game = ALLOWED.find((g) => idIn(id, g.apps)), how = game && game[onDevice()];
+  return how || refuse(game ? "campfires doesn't open this game on " + { android: "Android", iphone: "an iPhone or iPad", computer: "a computer" }[onDevice()] : "campfires doesn't open this game");
+}
+const gamesHere = () => !OFFICIAL || ALLOWED.some((g) => g[onDevice()]);
+// The same for the files of a story about to start, kept ones too: of a game's package its id is kept, and a game with none isn't opened.
+async function allowedStart(files, v) {
+  const inside = [...files.values()].some((f) => /^assets\//.test(f.path)); // (a file from inside a package)
+  if (!OFFICIAL || !(files.has(PACK) || files.has(APPCODE) || files.has("engine.js") || inside || v.net || v.uni || v.scn)) return; // (an author's own)
+  let id = ""; for (const n of [PACK, "scn/package.json"]) try { const p = JSON.parse(await files.get(n).blob.text()); id = id || p.id || p.pkg || ""; } catch (e) { /* none */ }
+  if (!id && gamesHere()) refuse("which game this is can't be told: open its package again");
+  allowedHere(id);
+}
 // What the archive blob, of these entries, is: "app", a phone's app that is opened, "outer", one that only holds apps, "slim", a slim copy of such a one, or "data", an app's
 // expansion file. It throws if it is refused.
 async function officialKind(blob, entries, name, slim) { // (slim: it is in a slim copy)
-  const no = (why) => { throw Object.assign(new Error(why), { refused: true }); }, has = (n) => entries.find((en) => en.name === n);
+  const has = (n) => entries.find((en) => en.name === n);
   const plist = entries.find((en) => /^(?:Payload\/[^/]+\.app\/)?Info\.plist$/.test(en.name)), man = has("AndroidManifest.xml"), ext = extOf(name), end = await zipEnd(blob);
   slim = slim || (!!end && latin(end.tail.subarray(22)).startsWith("storyengine slim revision "));
   if (!plist && !man && !has("classes.dex") && ext !== "apk") {
     if (ext === "obb") return "data";
     if (entries.some((en) => extOf(en.name) === "apk" || UNI_MEDIA.test(en.name))) return slim ? "slim" : "outer";
-    no("not an official copy: it isn't signed");
+    refuse(gamesHere() ? "this isn't a game's package" : "campfires opens no games' packages on this device");
   }
   let id = "";
   try { if (plist) id = plistText(new Uint8Array(await (await extractZip(plist)).arrayBuffer()), "CFBundleIdentifier"); else if (man) id = readAxml(await (await extractZip(man)).arrayBuffer()).a.package.s || ""; } catch (e) { /* none */ }
-  if (onAndroid() && idIn(id, GONE_APPS)) return "app";
-  if (plist) no("an iPhone package: campfires opens a game's official Android package");
-  if (slim) { if (id ? !idIn(id, MAKER_APPS) : entries.some((en) => en.name.startsWith("assets/"))) no("a slim copy of a game with no known maker"); return "app"; } // (it has no signature to check)
-  if (!(globalThis.crypto && crypto.subtle)) no("whether it is an official copy can't be checked on this page: open campfires at an https address");
-  let why; try { why = await signedWrong(blob, entries, end); } catch (e) { if (!(e instanceof BadSignature || /^(TypeError|DataError|InvalidCharacterError)$/.test(e.name))) no("can't tell whether it is an official copy: " + e.message); why = "its signature is damaged"; }
-  if (why) no("not an official copy: " + why);
+  if (!id && slim && !entries.some((en) => en.name.startsWith("assets/"))) return "app"; // (one of a game's split packages, cut down to nothing that says so)
+  if (allowedHere(id) === "any") return "app";
+  if (plist) refuse("an iPhone package: campfires opens this game's official Android package");
+  if (slim) return "app"; // (it has no signature to check)
+  if (!(globalThis.crypto && crypto.subtle)) refuse("whether it is an official copy can't be checked on this page: open campfires at an https address");
+  let why; try { why = await signedWrong(blob, entries, end); } catch (e) { if (!(e instanceof BadSignature || /^(TypeError|DataError|InvalidCharacterError)$/.test(e.name))) refuse("can't tell whether it is an official copy: " + e.message); why = "its signature is damaged"; }
+  if (why) refuse("not an official copy: " + why);
   return "app";
 }
 // Where a zip's end record is, and it with what follows; null if more follows than it says.
@@ -15190,6 +15215,7 @@ async function startGame(files, stored) {
   if (isChatFiles(files)) return startChat(files, stored); // (an author's chat story)
   const v0 = validate(files), { missing, langs, partial } = v0;
   if (missing.length) throw new Error('Some required files are missing:\n• ' + missing.join('\n• '));
+  await allowedStart(files, v0); // GAMES
   chatStop();
 /* [GAMES */
   if (v0.net) { uniStop(); return startNet(files, stored); }
@@ -23995,7 +24021,7 @@ async function handleInput(list, pub = "") {
       await uniVideos(cands); startMsg(''); return;
     }
 /* GAMES] */
-    if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, or a .zip of its split APKs), or a story of your own (.twee, .tw or .txt; from Inky, a .json file with a line like [chat Alice]).'); // GAMES
+    if (!cands.length) throw new Error('None of these files is a story. ' + (gamesHere() ? 'Drop the game\'s package (.apk, .xapk, .apks or .apkm, or a .zip of its split APKs), or a story' : 'Drop a story') + ' of your own (.twee, .tw or .txt; from Inky, a .json file with a line like [chat Alice]).'); // GAMES
 /* [STORY-ONLY
     if (!cands.length) throw new Error('None of these files is a story. Drop a .twee, .tw or .txt file or, from Inky, a .json file with a line like [chat Alice].');
 STORY-ONLY] */
@@ -24016,6 +24042,7 @@ STORY-ONLY] */
     // (the open story was put away before the new one failed: it is started again)
     if (openFiles() !== was) { E = null; try { if (was) await startGame(was, true); } catch (x) { /* no way back */ } showStart(); }
     startMsg(e && e.message ? e.message : String(e), true);
+    if (e && e.refused && $('#start').hidden) toast(e.message); // GAMES
   } finally {
     loading = false; tabSeen(); if (!pub) libPicture();
   }
@@ -24033,6 +24060,9 @@ function bindStart() {
   // a drop anywhere else on the start screen should not navigate away
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => { if (!drop.contains(e.target)) e.preventDefault(); });
+/* [GAMES */
+  if (!gamesHere()) { for (const x of ["#gamesHow", "#gamesFiles", "[for=pickArchive]"]) $(x).hidden = true; $("#dropHere").textContent = "Drop your story here"; }
+/* GAMES] */
   if ($("#pickArchive")) $("#pickFiles").accept += "," + $("#pickArchive").accept; // (one button for all of them, in the library)
   for (const id of ['pickArchive', 'pickFiles', 'pickFolder']) {
     const inp = $("#" + id); if (!inp) continue;
@@ -24355,7 +24385,7 @@ STORY-ONLY] */
     $('#start').hidden = false;
     startMsg('Opening the stored game files …');
     try { await startGame(files, true); await libSeen(files); libPicture(); keepSaves(); notifyBack(); return; }
-    catch (e) { showStart(e.message + '\n\nOpen the files again.', true); return; }
+    catch (e) { showStart(e.message + (e.refused ? '' : '\n\nOpen the files again.'), true); return; }
   }
   showStart('');
 }

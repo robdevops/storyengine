@@ -30,7 +30,7 @@ How the first two kinds look comes from the app itself:
 
 Any of these, onto the drop area or through the buttons:
 
-- the game's [official](#official-packages) Android package: an `.apk`, or an `.xapk`, `.apks` or
+- the game's [package](#which-games-are-opened-where): an `.apk`, or an `.xapk`, `.apks` or
   `.apkm` holding its split APKs (it is unpacked in the browser);
 - a `.zip` of the split APKs, or a slim copy of the package;
 - an `.obb` expansion file, dropped with its `.apk`;
@@ -62,33 +62,31 @@ doesn't fit this version of the game stays as it was. The site and the page
 that the editor exports have no such field: they play authors' own stories,
 whose translations are files beside the story.
 
-### Official packages
+### Which games are opened where
 
-Only a game's official Android package is opened: one signed with the
-certificate of a supported game's maker, and unchanged since. The player
+[GAMES.md](../../../GAMES.md#what-the-web-player-and-app-open) lists, for
+each game, the devices the player opens it on. Now that is only games no
+longer sold for Android, on an Android phone or tablet, in the app or the
+browser: any copy of them, for Android or iPhone. No game is opened on an
+iPhone, an iPad or a computer. What counts is the device the player runs
+on. The game is told by its app id, and a game kept in the library from
+before is looked at again each time it starts.
+
+Where the list says *official*, only the game's Android package is opened,
+signed with the certificate of its maker and unchanged since. The player
 checks this in the browser as it reads the package; nothing is sent
 anywhere. A slim copy has no signature, so only its app id is looked at.
+Of a `.zip`, `.xapk`, `.apks` or `.apkm`, every APK in it is checked.
 
-These are refused, with a line that says why:
+Of any such file, loose files beside the packages are left out, but for
+videos and `.obb` files. A package that isn't opened gets a line that says
+why.
 
-- an Android package signed by anyone else, by no one, or changed after it
-  was signed. Of a `.zip`, `.xapk`, `.apks` or `.apkm`, every APK in it is
-  checked, and loose files that no signature covers are left out, but for
-  videos and `.obb` files;
-- an iPhone package, an `.ipa`, or a slim copy of one: nothing in it shows
-  whether it is official;
-- any package on a page without `https`, where the browser can't check it.
-
-Some games are no longer sold for Android. On an Android phone or tablet,
-in the app or the browser, the player opens any copy of those, for Android
-or iPhone; a 32-bit iPhone app is refused there too.
-
-Stories of your own, `.twee`, `.zip` or a folder, need no signature.
+Stories of your own, `.twee`, `.zip` or a folder, open everywhere.
 
 ### iPhone packages
 
-Only those of the [games above that are no longer sold for Android](#official-packages) are opened, on Android. An
-`.ipa` is read as the Android package of the same game: the files of
+They are opened where the [list](#which-games-are-opened-where) says *any*. An `.ipa` is read as the Android package of the same game: the files of
 its app's folder, `Payload/NAME.app/`, are taken for those in `assets/`,
 `lle.js` for `engine.js`, `_jp` for `_ja`, and a Twee story's
 `strings_XX.json` for its `strings_XX.xml`; a watch app inside it, and
