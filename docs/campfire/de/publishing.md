@@ -159,6 +159,10 @@ laden können. Hast du die Geschichte schon veröffentlicht? Wähle sie dort aus
 kommt die App zu ihrem Link dazu. Erstell danach jedes Update auf der App-Seite: Eins
 von der Seite „Veröffentlichen“ enthält keine App, und unter dem Link fehlt sie danach.
 
+Ist die Geschichte zusammen mit der App veröffentlicht, zählen auch die in der App
+erreichten Enden für ihren Platz unter *Top*. Dafür teilt die App der Bibliothek ihre eigene Kennung und die Anzahl
+der Entscheidungen mit, sonst nichts.
+
 Zu einer neuen App bekommst du eine Schlüsseldatei. Bewahre sie an einem sicheren,
 privaten Ort auf: Jedes Update braucht den Schlüssel. Bist du angemeldet, kommt er auch
 von selbst in dein Konto und ist beim nächsten Update auf allen deinen Geräten da, für

@@ -158,6 +158,10 @@ cet endroit, et l’appli rejoint son lien. Ensuite, faites chaque mise à jour 
 créateur d’applis : une mise à jour depuis la page Publier n’a pas d’appli, et le lien
 cesse alors de la proposer.
 
+Si l’histoire est publiée avec l’appli, les fins atteintes dans l’appli comptent aussi pour sa place
+dans *Top*. Pour cela, l’appli envoie à la bibliothèque son propre identifiant et le
+nombre de choix faits, rien d’autre.
+
 Avec une nouvelle appli, vous recevez un fichier de clé. Gardez-le en lieu sûr : chaque
 mise à jour a besoin de la clé. Si vous êtes connecté, elle va aussi d’elle-même dans
 votre compte, prête pour la prochaine mise à jour sur tous vos appareils, avec de la

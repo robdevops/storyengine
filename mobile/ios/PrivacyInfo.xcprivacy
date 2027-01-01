@@ -9,7 +9,7 @@
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
-		<!-- library: an ending reached in a story published at campfires.ink, which its page counts: the story and the number of choices, and nothing of who read it. ios.sh takes this out of an app with its own story, which sends nothing -->
+		<!-- library: an ending reached in a story published at campfires.ink, which its page counts: the story and the number of choices, and nothing of who read it. ios.sh takes this out of an app that sends nothing: one with its own story, and an id that the app builder did not make -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeProductInteraction</string>

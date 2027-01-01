@@ -24173,9 +24173,10 @@ function csEnd(t) {
 // Tells the stories library that a reader got to an ending of a published story, and after how many choices, which its Top
 // goes by (ending, in library/worker.js): nothing else, and only when it is further than before in this browser.
 async function csEndTell() {
-  const id = G.home ? G.place : !G.only && !APP?.only ? (LIB.list.find((x) => x.id === G.gameId) || {}).pub : "", at = G.home ? "" : LIBRARY; if (!id || !(G.home || at) || CS.tester || (G.home && new URLSearchParams(location.search).get("test"))) return;
+  const app = APP?.only ? /^story\./.exec(await APP.id())?.input : ""; // (an app of this story alone says its own id: the library knows which story that is, once it is published)
+  const id = app || (G.home ? G.place : !G.only ? (LIB.list.find((x) => x.id === G.gameId) || {}).pub : ""), at = G.home ? "" : LIBRARY; if (!id || !(G.home || at) || CS.tester || (G.home && new URLSearchParams(location.search).get("test"))) return;
   const picks = Math.max(1, CS.st.path.filter((p) => !("g" in p) && !("k" in p)).length), key = "told:" + id; if (picks <= +(lsGet(key) || 0)) return;
-  try { const r = await fetch(at + "/api/ending", { method: "POST", body: JSON.stringify({ story: id, picks }), keepalive: true }); if (r.ok && picks > +(lsGet(key) || 0)) lsSet(key, String(picks)); } catch (e) { /* no connection: the next time it is opened */ }
+  try { const r = await fetch(at + "/api/ending", { method: "POST", body: JSON.stringify({ [app ? "app" : "story"]: id, picks }), keepalive: true }); if (r.ok && picks > +(lsGet(key) || 0)) lsSet(key, String(picks)); } catch (e) { /* no connection: the next time it is opened */ }
 }
 addEventListener("online", () => { if (CS.on && CS.end && !CS.T.broken) csEndTell(); });
 // The reminders of a question left open: its line in the chat, shown once, and a notification for each time.

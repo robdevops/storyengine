@@ -470,6 +470,25 @@ return out;`
 	}
 }
 
+// TestWebAppEnds checks what an app that holds one story tells the library of
+// an ending: its own id and the number of choices, once, and again after an
+// answer that it isn't published; and nothing under an id that the app
+// builder didn't make.
+func TestWebAppEnds(t *testing.T) {
+	const script = `
+let status = 404; const real = window.fetch, sent = [], ways = []; window.fetch = async (url, o) => { if (!String(url).endsWith("/api/ending")) return real(url, o); sent.push(url + " " + o.body); return new Response("{}", { status }); };
+const end = async () => { for (let n = 0; n < 200 && !(CS.K && CS.T.choices && CS.K.n === CS.T.events.length); n++) await sleep(100); csAnswer(0); for (let n = 0; n < 200 && !CS.end; n++) await sleep(100); await sleep(300); ways.push(sent.splice(0).join()); };
+await boot(); await end(); status = 200; csAgain(null); await end(); csAgain(null); await end();
+window.STORY_APP.id = async () => "com.example.gate"; lsDel("told:story.gate.k1"); csAgain(null); await end();
+return ways;`
+	var got []string
+	webPage(t, `window.STORY_APP = { ready: null, library: "https://library.test", id: async () => "story.gate.k1", link: async () => "", linked() {}, story: async () => new File([":: StoryTitle\nGate\n\n:: Start\n[chat Alice]\nAlice: Is it open?\n* [[Yes->End]]\n\n:: End\nAlice: Good.\n[ending The end]\n"], "gate.twee"), ahead() {}, opened() {} };`, script, &got)
+	told := `https://library.test/api/ending {"app":"story.gate.k1","picks":1}`
+	if want := []string{told, told, "", ""}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 // TestWebUniList checks the chats a Unity game lists: a line of the story
 // with nobody on it is none, while nothing is said there; and the preview of
 // a picture of the player's own has their name, and a short colour tag goes.

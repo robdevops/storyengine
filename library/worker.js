@@ -345,6 +345,8 @@ async function upload(req, env, id) {
       genre = CASE WHEN adult = 1 THEN 'adult' ELSE (SELECT genre FROM uploads WHERE id = ?1) END, words = ?7,
       (sha, size, title, author, about, langs, tags, app, unlisted, support, cover) = (SELECT sha, size, title, COALESCE(${CALLED}, author), about, langs, tags, app, unlisted, support, COALESCE(cover, stories.cover) FROM uploads WHERE id = ?1)
       WHERE id = ?1 AND status <> 'deleted' AND EXISTS (SELECT 1 FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3)`).bind(id, up.sha, up.signed, Date.now(), trusted, env.AUTO_APPROVE === "yes" ? 1 : 0, wordsOf(up.title, up.tags)),
+    // whose endings the app's are: that stays when a later update has no app, and the app moves only to another story of the same author
+    env.DB.prepare("INSERT INTO apps SELECT app ->> 'id', id, key FROM stories WHERE id = ?1 AND file = ?2 AND app IS NOT NULL ON CONFLICT DO UPDATE SET story = excluded.story WHERE key = excluded.key").bind(id, up.signed),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?1 AND sha = ?2 AND signed = ?3").bind(id, up.sha, up.signed),
     ...(old && old.status === "wait" ? setCowriters(env, id, [], up.signed, "file") : []), // (whoever accepted a story that was deleted since didn't accept this one)
     ...setCowriters(env, id, up.others && JSON.parse(up.others), up.signed, "file"),
@@ -477,6 +479,8 @@ async function erase(env, s, down = false) {
   const [sent] = await env.DB.batch([
     env.DB.prepare("SELECT signed AS file FROM uploads WHERE id = ?").bind(s.id),
     env.DB.prepare("UPDATE stories SET status = 'deleted', listed = CASE WHEN ?2 = 1 OR listed < 0 THEN -1 ELSE 0 END, title = '', author = '', about = '', langs = '', genre = '', tags = '', words = '', sha = '', file = 0, size = 0, cover = NULL, app = NULL, unlisted = 0, support = NULL, changed = MAX(?3, changed + 1) WHERE id = ?1").bind(s.id, down ? 1 : 0, Date.now()),
+    // (an app that the author published with another story too goes back to that one)
+    env.DB.prepare("UPDATE apps SET story = COALESCE((SELECT id FROM stories WHERE key = apps.key AND app ->> 'id' = apps.app AND status = 'live' ORDER BY changed DESC LIMIT 1), story) WHERE story = ?").bind(s.id),
     env.DB.prepare("DELETE FROM uploads WHERE id = ?").bind(s.id), env.DB.prepare("DELETE FROM reports WHERE id = ?1 AND ?2 = 1").bind(s.id, down ? 1 : 0)]); // (its author can bring it back, and what was said of it with it)
   if (sent.results.length) await env.FILES.delete(sent.results.map((x) => `${s.id}/${x.file}`)); // (the bucket refuses an empty list, though not on a developer's machine)
   if (down) await env.DB.batch([env.DB.prepare("DELETE FROM jots WHERE tester IN (SELECT id FROM testers WHERE story = ?)").bind(s.id), env.DB.prepare("DELETE FROM testers WHERE story = ?").bind(s.id), env.DB.prepare("DELETE FROM coauthors WHERE story = ? AND yes >= 0").bind(s.id)]);
@@ -617,12 +621,14 @@ async function index(req, env, ctx) {
 }
 
 // A reader got to an ending of a story, after so many choices: the player says no more than that (web/player.html, csEndTell).
+// An app that holds one story says its own id instead of the story's, as it is made before the story is published.
 // An address counts once a day for a story, with the longest way it went. What a story is ranked by are the endings that
 // aren't early ones: a quarter of its readers went some way or further, and an ending counts from half of that way on.
 async function ending(req, env) {
   if (![env.SITE, ...INAPPS, new URL(req.url).origin].includes(req.headers.get("origin"))) refuse(403, "This is for the player at campfires.ink.");
   let r; try { r = JSON.parse(await body(req, 500)); } catch (e) { if (e instanceof Refused) throw e; refuse(400, "This request is damaged."); }
-  const s = r && typeof r.story === "string" && Number.isSafeInteger(r.picks) && r.picks > 0 ? await story(env, r.story) : refuse(400, "This request is damaged.");
+  if (!r || typeof (r.app || r.story) !== "string" || !Number.isSafeInteger(r.picks) || r.picks < 0x01) refuse(400, "This request is damaged.");
+  const s = await story(env, r.app ? (await env.DB.prepare("SELECT story FROM apps WHERE app = ?").bind(r.app).first())?.story ?? "" : r.story);
   if (!s || s.status !== "live") refuse(404, "There is nothing here.");
   await countAddress(req, env, "ending", LIMITS.ending);
   const picks = Math.min(r.picks, 1000), day = Math.floor(Date.now() / DAY), from = await who(req, env, 4), what = "end " + s.id, run = (q, ...x) => env.DB.prepare(q).bind(...x);
@@ -979,7 +985,7 @@ export default {
     await discard(env, past.results.flatMap((v) => { const all = JSON.parse(v.all_).map((x) => ({ ...x, id: v.id })); return v.over ? all : spare(all, Date.now()); }));
     await env.DB.prepare("DELETE FROM reports WHERE id IN (SELECT id FROM stories WHERE status = 'deleted') AND id NOT IN (SELECT id FROM versions)").run();
     await env.DB.batch([env.DB.prepare("DELETE FROM ends WHERE n = 0 OR story IN (SELECT id FROM stories WHERE status = 'deleted' AND id NOT IN (SELECT id FROM versions))"), env.DB.prepare("UPDATE stories SET ends = 0 WHERE ends > 0 AND id NOT IN (SELECT story FROM ends)"),
-      env.DB.prepare("DELETE FROM coauthors WHERE story NOT IN (SELECT id FROM stories WHERE status <> 'deleted' UNION SELECT id FROM versions)")]);
+      ...["coauthors", "apps"].map((x) => env.DB.prepare(`DELETE FROM ${x} WHERE story NOT IN (SELECT id FROM stories WHERE status <> 'deleted' UNION SELECT id FROM versions)`))]);
     // notes the author is long done with, and tester links of no use any more
     for (const [q, ...with_] of [["DELETE FROM jots WHERE done > 0 AND done < ?", Date.now() - JOT_DONE], ["DELETE FROM testers WHERE story NOT IN (SELECT id FROM stories WHERE status <> 'deleted' UNION SELECT id FROM versions)"], ["DELETE FROM jots WHERE tester NOT IN (SELECT id FROM testers)"], ["DELETE FROM testers WHERE ended > 0 AND id NOT IN (SELECT tester FROM jots)"]]) await env.DB.prepare(q).bind(...with_).run();
     // drafts that were deleted long ago, and files that belong to none

@@ -12,6 +12,7 @@
 -- One whose "keys" were made before they had "alone": ALTER TABLE keys ADD COLUMN alone INTEGER NOT NULL DEFAULT 0;
 -- One made before there was "others": ALTER TABLE uploads ADD COLUMN others TEXT;
 -- One made before there was "ends": ALTER TABLE stories ADD COLUMN ends INTEGER NOT NULL DEFAULT 0; then the table and the index of that name.
+-- One made before there was "apps": that table, then INSERT OR IGNORE INTO apps SELECT app ->> 'id', id, key FROM stories WHERE app IS NOT NULL ORDER BY changed DESC;
 -- One made before there was "versions": first that table, then the new worker.js, then the trigger, as an older worker.js deletes the files it would name.
 CREATE TABLE IF NOT EXISTS stories (
   id TEXT PRIMARY KEY,
@@ -36,6 +37,8 @@ CREATE INDEX IF NOT EXISTS stories_index ON stories (listed, status, changed);
 CREATE INDEX IF NOT EXISTS stories_top ON stories (ends, changed, id);
 -- counters of the endings that readers of a story got to, by how many choices they had made
 CREATE TABLE IF NOT EXISTS ends (story TEXT NOT NULL, picks INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (story, picks)) WITHOUT ROWID;
+-- which story each published Android app holds, by the app's id, and that story's author: what the app tells of its endings counts for it
+CREATE TABLE IF NOT EXISTS apps (app TEXT PRIMARY KEY, story TEXT NOT NULL, key TEXT NOT NULL) WITHOUT ROWID;
 -- who else made a story, as its author says: nth is their place in the list. -1 once the author took them off. yes 0: they were asked, and nobody else sees it until they accept and it is 1. Below 0, they said no, and aren't asked again
 CREATE TABLE IF NOT EXISTS coauthors (story TEXT NOT NULL, key TEXT NOT NULL, nth INTEGER NOT NULL, yes INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, PRIMARY KEY (story, key)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS coauthors_key ON coauthors (key);

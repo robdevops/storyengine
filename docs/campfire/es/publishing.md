@@ -151,6 +151,10 @@ pueden leer la historia u obtener esta app. ¿Ya publicaste la historia? Elígel
 la app se suma a su enlace. Después, haz cada actualización en el creador de apps: las
 que se hacen desde la página para publicar no llevan app, y el enlace deja de ofrecerla.
 
+Si la historia está publicada con la app, los finales alcanzados en la app también cuentan para su
+lugar en *Top*. Para eso, la app le envía a la biblioteca su propio identificador y el
+número de decisiones, y nada más.
+
 Con una app nueva recibes un archivo de clave. Guárdalo bien y en privado: toda
 actualización necesita la clave. Si iniciaste sesión, la clave también se guarda sola en
 tu cuenta, lista para la próxima actualización en todos tus dispositivos, con lugar para

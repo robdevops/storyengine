@@ -159,7 +159,9 @@ What is different from Android:
 - **Privacy:** [PrivacyInfo.xcprivacy](ios/PrivacyInfo.xcprivacy) tells Apple
   what the app keeps and sends: saves stay in the app; an ending reached in a
   story published at campfires.ink sends the story and the number of choices,
-  nothing of who read it. An app with its own story sends nothing. The App
+  nothing of who read it. An app with its own story sends its id in place
+  of the story, and only if that begins with `story.`, as the
+  [app builder](https://campfires.ink/app/) makes them: with any other it sends nothing. The App
   Store asks the same questions once more in a form of its own.
 
 The `ios` workflow builds the project on one of GitHub's Macs when these files

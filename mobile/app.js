@@ -78,7 +78,7 @@
   let opens; const links = async (o) => { try { opens = ((await call("Notes", "links", o)) || {}).on; } catch (e) { /* as it was */ } }; if (!IOS) links();
 
   window.STORY_APP = {
-    library: LIBRARY,
+    library: LIBRARY, id: async () => ((await call("App", "getInfo")) || {}).id || "", // (the app's own)
     get opens() { return opens; }, setOpens(on) { opens = on; links({ on }); },
     // the link the app was started with: once, as the page can be loaded again
     link: async () => { const url = ((await call("App", "getLaunchUrl")) || {}).url || ""; if (sessionStorage.getItem("link") === url) return ""; sessionStorage.setItem("link", url); const id = idOf(url); if (id) first = url; return id; },

@@ -307,6 +307,23 @@ test("searching the list", async (t) => {
   await L.db.prepare("UPDATE hits SET n = 1000 WHERE what = 'search'").run(); assert.equal((await L.go(`${AT}/api/stories?q=another`)).status, 429); assert.equal((await L.go(`${AT}/api/stories`)).status, 200);
 });
 
+test("endings reached in a story's own app", async (t) => {
+  const ready = enc.encode("a ready-made app"), sum = Buffer.from(await crypto.subtle.digest("SHA-256", ready)).toString("hex"); let from = 0;
+  const L = await open({ outside: async () => new Response(ready, { headers: { "content-length": String(ready.length) } }), vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose());
+  const app = { id: "story.thegate.k1234", name: "The gate", version: 7, skin: "", base: sum, block: Buffer.from("signed APK Sig Block 42").toString("base64") }, ends = async (id) => (await L.row(id)).ends;
+  const end = async (x) => { L.from(++from); const r = await L.go(`${AT}/api/ending`, { method: "POST", body: JSON.stringify({ picks: 5, ...x }), headers: { origin: "https://localhost" } }); assert.equal(r.headers.get("access-control-allow-origin"), "https://localhost"); await r.text(); return r.status; };
+  // one that isn't published counts for nothing, and nothing is kept of it
+  assert.equal(await end({ app: app.id }), 404); for (const bad of [{ app: 5 }, { app: {} }, { app: "" }, {}]) assert.equal(await end(bad), 400); assert.equal((await L.db.prepare("SELECT COUNT(*) AS n FROM hits WHERE what LIKE 'end%'").first()).n, 0);
+  const { id } = await library.publish(AT, alice, { ...story(), app }); assert.equal(await end({ app: app.id }), 200); assert.equal(await end({ story: id }), 200); assert.equal(await ends(id), 2); assert.equal(await end({ app: "story.other.k1234" }), 404);
+  // an update without the app: those who have it still count; and nobody else's story gets them
+  await library.publish(AT, alice, { ...story({ words: "More." }), id }); assert.equal(await end({ app: app.id }), 200); assert.equal(await ends(id), 3);
+  const his = (await library.publish(AT, bob, { ...story({ said: { title: "Bob's gate" } }), app })).id; await end({ app: app.id }); assert.deepEqual([await ends(id), await ends(his)], [4, 0]);
+  const second = (await library.publish(AT, alice, { ...story({ said: { title: "The second gate" } }), app })).id; await end({ app: app.id }); assert.deepEqual([await ends(id), await ends(second)], [4, 1]);
+  await library.call(AT, "author", alice, { do: "delete", id: second }); assert.equal(await end({ app: app.id }), 404); // (the first has no app any more)
+  await library.publish(AT, alice, { ...story({ words: "Again." }), id, app }); const third = (await library.publish(AT, alice, { ...story({ said: { title: "The third gate" } }), app })).id; await end({ app: app.id }); assert.deepEqual([await ends(id), await ends(third)], [4, 1]);
+  await library.call(AT, "author", alice, { do: "delete", id: third }); assert.equal(await end({ app: app.id }), 200); assert.equal(await ends(id), 5);
+});
+
 test("ranked by the endings readers get to", async (t) => {
   const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose()); let from = 0;
   const put = async (title, said = {}) => { L.from(++from); return (await library.publish(AT, alice, story({ said: { title, ...said } }))).id; };

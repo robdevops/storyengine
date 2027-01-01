@@ -31,7 +31,7 @@ node -e '
     + `\t<key>UTImportedTypeDeclarations</key>\n\t<array><dict><key>UTTypeIdentifier</key><string>${TWEE}</string><key>UTTypeDescription</key><string>Twee story</string><key>UTTypeConformsTo</key>${list(["public.plain-text"])}<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key>${list(["twee", "tw"])}</dict></dict></array>\n`;
   // (The window is SceneDelegate.swift\x27s, not a storyboard\x27s. The key at the end: the app has no encryption of its own, which the App Store asks at each upload)
   put(plist, [/\s*<key>UISceneStoryboardFile<\/key>\s*<string>.*<\/string>/, ""], [/(?<=<key>CFBundleDisplayName<\/key>\s*)<string>.*<\/string>/, `<string>${name}</string>`], [/<\/dict>\s*<\/plist>\s*$/, "\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<false/>\n" + (own ? "" : files) + "</dict>\n</plist>\n"]);
-  if (own) put(privacy, [/\s*<!-- library:[^]*<!-- library end -->/, ""]);
+  if (own && !id.startsWith("story.")) put(privacy, [/\s*<!-- library:[^]*<!-- library end -->/, ""]);
   const at = (n) => "CA3F12E00000000000000" + n, form = "PrivacyInfo.xcprivacy"; // (any numbers that the project has not got yet)
   put(project, [/(?=\/\* End PBXBuildFile section)/, `\t\t${at("0A1")} /* ${form} in Resources */ = {isa = PBXBuildFile; fileRef = ${at("0A2")} /* ${form} */; };\n`],
     [/(?=\/\* End PBXFileReference section)/, `\t\t${at("0A2")} /* ${form} */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = ${form}; sourceTree = "<group>"; };\n`],

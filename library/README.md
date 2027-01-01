@@ -147,7 +147,9 @@ is locked with the author's own key, so one passkey opens them all.
 - A story its author ticked *Unlisted* for is never in the list, approved or not.
 - Three reports hide a story the owner hasn't approved, until they look.
 - When a reader gets to an ending, the player says how many choices they had
-  made (`POST /api/ending`), and nothing else. The library keeps counters of
+  made (`POST /api/ending`), and nothing else. An app of that story alone says its
+  own id, which the library knows once the story is published with it (`apps`);
+  before that it answers 404 and keeps nothing. The library keeps counters of
   that (`ends`), one a day from an address for a story. `?order=top` lists the
   stories with the most endings, leaving out early ones: those that come after
   less than half the choices of the longer ways its readers go.

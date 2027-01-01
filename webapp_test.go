@@ -57,7 +57,7 @@ class Storage { constructor(o) { Object.assign(this, o); } getItem(k) { return k
 globalThis.Storage = Storage;
 globalThis.window = globalThis; globalThis.localStorage = new Storage(JSON.parse(process.argv[3]));
 globalThis.document = { hidden: false, addEventListener: (k, f) => { on[k] = f; } }; globalThis.addEventListener = () => {}; globalThis.location = { reload: () => log.push("reload") };
-globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { if (m === "keys") return { keys: Object.keys(kept) }; if (m === "get") return { value: kept[o.key] }; if (m === "set" && p === "Preferences") kept[o.key] = o.value; if (m === "remove") delete kept[o.key]; if (o.list) log.push("notes " + o.list.map((n) => n.title + ": " + n.body + (n.loud ? "!" : "")) + (o.pic ? " " + o.pic : "")); return { display: "granted" }; } };
+globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { if (m === "keys") return { keys: Object.keys(kept) }; if (m === "get") return { value: kept[o.key] }; if (m === "set" && p === "Preferences") kept[o.key] = o.value; if (m === "remove") delete kept[o.key]; if (o.list) log.push("notes " + o.list.map((n) => n.title + ": " + n.body + (n.loud ? "!" : "")) + (o.pic ? " " + o.pic : "")); return { display: "granted", id: "story.gate.k1" }; } };
 `
 
 // TestMobileSaves checks the mobile app's saves: each of the player's writes
@@ -77,6 +77,7 @@ func TestMobileSaves(t *testing.T) {
 	const after = `
 (async () => {
   await Promise.race([STORY_APP.ready, new Promise((r) => setTimeout(r, 50))]);
+  if (await STORY_APP.id() !== "story.gate.k1") throw new Error("the app has another id");
   if (!log.includes("reload")) { localStorage.setItem("save", "2"); localStorage.removeItem("old"); }
   new Notification("Alice", { body: "Hi" }); STORY_APP.picture("data:1"); new Notification("Bob", { body: "Hi", silent: true }); on.visibilitychange();
   console.log(JSON.stringify({ kept, page: { ...localStorage }, log }));

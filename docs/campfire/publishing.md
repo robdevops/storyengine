@@ -136,6 +136,9 @@ play the story or get this app. Published the story already? Choose it
 there, and the app joins its link. After that, make each update in the app
 builder: one from the publish page has no app, and the link stops offering it.
 
+Once the story is published with the app, endings reached in the app count for it under *Top*.
+For this the app sends the library its own id and the number of choices made, and nothing else.
+
 With a new app you get a key file. Keep it safe and private: every update needs the key.
 While you are logged in, the key also goes into your account, ready for the next update
 on all your devices, with room for the keys of up to 100 apps. The builder then offers
