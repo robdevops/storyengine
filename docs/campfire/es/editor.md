@@ -73,7 +73,7 @@ El mapa no se mueve. *Mostrar en el árbol de la historia*, encima del texto, ll
 mapa hasta el pasaje. *Qué lleva aquí* muestra los pasajes que enlazan con este: haz
 clic en uno para ir a él, o en la papelera de al lado para eliminar
 su enlace. La barra del mapa tiene ese mismo botón. Su +
-crea cerca un pasaje nuevo ya conectado, y con su menú *Punto de regreso*
+crea cerca un pasaje nuevo ya conectado. Con el menú *Punto de regreso*
 la historia empieza o termina en el pasaje, o se le añade un punto de regreso. *Conectar* crea un enlace a otro pasaje o cambia el enlace
 donde está el cursor: escribe unas letras de un nombre y presiona Tab para completar la
 primera coincidencia. O pasa el ratón sobre un pasaje del
