@@ -1439,12 +1439,13 @@ func TestWriteConnect(t *testing.T) {
   got.dots = [$("knobs").children.length === P.filter((p) => !ends(p)).length, $("linehits").tagName].join();
   pulls(mid(card(key[0x01])), false); got.aims = [card(key[0x01]).classList.contains("to"), $("wire").hasAttribute("hidden")].join(); hit("Escape"); at("pointerup", $("map"), mid(card(key[0x01]))); got.escape = [leads(A(), Z()), tug, A().text === first].join();
   pulls(mid(card(key[0x01]))); got.joined = [leads(A(), Z()), card(key[0x01]).classList.contains("to"), $("wire").hasAttribute("hidden")].join(); const full = A().text; pulls(mid(card(key[0x01]))); got.once = String(A().text === full);
+  { const e = knob(key[0]), m = mid(e); at("pointerdown", e, m); at("pointerup", $("map"), m); const was = A().text; at("pointerdown", card(key[0]), m); at("pointerup", $("map"), m); got.twice = [A().text === was, joining === key[0]].join(); way = [...key]; cutLine(); got.busy = [joining, $("join").hidden].join(); $("bUndo").click(); }
   const line = () => { sel.clear(); way = [...key]; draw(); }; line(); got.named = [$("at").querySelectorAll("[data-go]").length, $("at").querySelectorAll("[data-cut]").length].join(); hit("Delete"); got.key = [leads(A(), Z()), way].join(); $("bUndo").click(); got.undone = String(leads(A(), Z()));
   line(); $("at").querySelector("[data-cut]").click(); got.bin = [leads(A(), Z()), A().text === first].join(); $("bUndo").click();
   sel = new Set([key[0x01]]); draw(); $("bar").querySelector("[data-do=into]").click(); const rows = () => $("pop").querySelectorAll("[data-from]").length, n = rows(); $("pop").querySelector("[data-cut='" + key[0] + "']").click(); got.list = [leads(A(), Z()), n - rows(), $("pop").hidden].join(); $("bUndo").click();
   openIt(key[0x01]); const q = (x) => win(key[0x01]).el.querySelector(x); q(".winto").click(); const m = q(".pinto").querySelectorAll("[data-from]").length; q(".pinto [data-cut='" + key[0] + "']").click(); got.window = [leads(A(), Z()), m - q(".pinto").querySelectorAll("[data-from]").length, q(".pinto").hidden].join();
   return got;`, &got, "--window-size=1500,900")
-	want := map[string]string{"dots": "true,g", "aims": "true,false", "escape": "false,,true", "joined": "true,false,true", "once": "true", "named": "2,1", "key": "false,", "undone": "true", "bin": "false,true", "list": "false,1,false", "window": "false,1,false"}
+	want := map[string]string{"dots": "true,g", "aims": "true,false", "escape": "false,,true", "joined": "true,false,true", "once": "true", "twice": "true,true", "busy": "0,true", "named": "2,1", "key": "false,", "undone": "true", "bin": "false,true", "list": "false,1,false", "window": "false,1,false"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
 	}
@@ -1468,9 +1469,10 @@ func TestWriteUnder(t *testing.T) {
   while (row.length) shut(row[0].id); keepSize(0); await new Promise((r) => setTimeout(r, 100)); const tall = live.offsetHeight, m = map.getBoundingClientRect(); openIt(P[0].id); openIt(P[1].id); got.full = String(below().length);
   const w = win(P[0].id), r = live.getBoundingClientRect(); drag2(w, [r.x, r.y + r.height * .7]); got.dragged = [ids() === String(w.id), live.offsetHeight <= tall, apart2(), w.el.offsetWidth >= LEAST, w.el.offsetTop > live.offsetTop, w.el.offsetTop + w.el.offsetHeight <= map.clientHeight - foot() + 2].join();
   w.text.value = "Alice: Hi\n".repeat(90); w.text.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((r) => setTimeout(r, 200)); layout(); got.long = [ids() === String(w.id), live.offsetHeight >= 320, w.el.offsetTop + w.el.offsetHeight <= map.clientHeight - foot() + 2, apart2()].join();
+  arrive(P[1], true); got.kept = String(wins.includes(w) && ids() === String(w.id)); openIt(P[1].id);
   takeOver(w.id, P[2].id, [w.id]); got.taken = String(ids() === String(P[2].id)); drag2(win(P[2].id), [m.x + 20, m.y + 80]); got.out = [ids() !== String(P[2].id), apart2()].join();
   return got;`, &got, "--window-size=1500,1300")
-	want := map[string]string{"itself": "1,true,true,true,true", "panel": "true,true", "shut": ",r", "back": "true,b", "full": "0", "dragged": "true,true,true,true,true,true", "long": "true,true,true,true", "taken": "true", "out": "true,true"}
+	want := map[string]string{"itself": "1,true,true,true,true", "panel": "true,true", "shut": ",r", "back": "true,b", "full": "0", "dragged": "true,true,true,true,true,true", "long": "true,true,true,true", "kept": "true", "taken": "true", "out": "true,true"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
 	}

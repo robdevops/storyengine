@@ -164,7 +164,9 @@ function linkAt(t, at) { for (const m of t.matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))
 // asks where a passage leads. l: a link in it that is to lead elsewhere, else one is added
 function join(a, l = null) { joining = a.id; chosen = l; aim(false); $("join").hidden = false; $("joinSay").textContent = l ? $t("\"{choice}\" leads to", { choice: l.say.trim() }) : $t("Link \"{title}\" to", { title: a.title }); $("joinTo").value = l && named(l.to) ? l.to : ""; $("joinTo").setAttribute("list", "names"); place(); $("joinTo").focus(); $("joinTo").select(); }
 function aim(on) { aiming = on; $("map").classList.toggle("pick", !!joining); $("map").classList.toggle("aim", on); $("joinRow").hidden = $("joinTip").hidden = on; if (on) $("joinSay").textContent = $t("Click the passage it leads to"); }
+let dotted = -1e4; // (when a dot was last clicked: the second press of a double click picks nothing)
 function joined(b) {
+  if (b?.id === joining && performance.now() - dotted < TWICE) return;
   const a = by(joining), l = chosen; joining = 0; chosen = null; aim(false); $("join").hidden = true; let at = -1;
   if (a && b) { step(); if (typeof b === "string") { b = b.replace(/[[\]|]/g, "").trim() || a.title; b = named(b) || add(b, a); }
     if (l) { const w = l.say.trim() === b.title ? `[[${b.title}]]` : `[[${l.say}|${b.title}]]`; a.text = a.text.slice(0, l.at) + w + a.text.slice(l.end); at = l.at + w.length; toast($t("\"{choice}\" now leads to \"{title}\".", { choice: l.say.trim(), title: b.title })); }
@@ -186,7 +188,7 @@ function nudge(now) {
   tug.at = now; if (dx || dy) { view.x += dx; view.y += dy; place(); } requestAnimationFrame(nudge);
 }
 function wiredUp(e) {
-  const { id, moved } = tug; if (e.type === "pointercancel") { unwire(); return; } if (moved) { tug.x = e.clientX; tug.y = e.clientY; } const a = by(id), b = moved && led(); unwire(); lifted = { at: e.pointerType === "touch" ? e.timeStamp : -1e4, pick: true }; if (!a) return; if (!moved) { join(a); return; } if (!b) return;
+  const { id, moved } = tug; if (e.type === "pointercancel") { unwire(); return; } if (moved) { tug.x = e.clientX; tug.y = e.clientY; } const a = by(id), b = moved && led(); unwire(); lifted = { at: e.pointerType === "touch" ? e.timeStamp : -1e4, pick: true }; if (!a) return; if (!moved) { dotted = performance.now(); join(a); return; } if (!b) return;
   sel = new Set([a.id]); open = 0; way = null; if (leads(a, b)) { draw(); toast($t("\"{from}\" leads to \"{title}\" already.", { from: a.title, title: b.title })); return; } joining = a.id; chosen = null; joined(b);
 }
 function tidy() {
@@ -312,7 +314,7 @@ const intoList = (n) => {
   return `<b>${esc($t("What links here"))}</b>` + (from.map(([p, l]) => `<div class="leads"><button data-from="${p.id}">${dot(p)}${esc(p.title)}<small>${esc(l.join(", "))}</small></button>${ib("trash", $t("Delete"), `data-cut="${p.id}"`)}</div>`).join("") || `<span class="soft">${esc(start === n ? $t("The story starts here") : $t("Nothing leads here"))}</span>`);
 };
 // Escape and the arrow keys in such a list
-const intoKeys = (k, box, shut) => { const all = [...box.querySelectorAll("button:enabled:not([data-cut])")], to = { ArrowDown: 1, ArrowUp: -1 }[k.key]; if (k.key === "Escape") { k.stopPropagation(); shut(); } else if (to && all.length) { k.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } };
+const intoKeys = (k, box, shut) => { const all = [...box.querySelectorAll("button:enabled:not([data-cut])")], to = { ArrowDown: 1, ArrowUp: -1 }[k.key]; if (k.key === "Escape") { k.stopPropagation(); shut(); } else if (to && all.length) { k.preventDefault(); const on = document.activeElement, at = all.indexOf(on.dataset.cut ? on.parentNode.querySelector("[data-from]") : on); all[(at + to + all.length) % all.length].focus(); } };
 const looks = (p) => `<b>${$t("Size")}</b>${sizes(p.size)}<b>${$t("Colour")}</b>${swatches(p.colour)}<p class="note">${$t("Endings are always black")}</p>`;
 // opening a passage grows out of its card (or its place in the task bar) and closing goes back into it. Faked: an empty box moves
 // and scales, which the graphics card does alone, and the real window only fades in over it; nothing is laid out anew on the way
@@ -436,7 +438,7 @@ function layout() {
   all.forEach((g, nth) => { for (const w of g) { w.el.style.width = wide[nth] + "px"; w.el.style.zIndex = ""; w.el.style.left = standsAt(w.side, take(0, nth), take(nth + 0x01), wide[nth]) + "px"; w.el.dataset.side = "lrm"[w.side]; w.placed = true; } });
   // under the preview: with a keyboard on the screen the one in use has the height of the preview too
   for (const w of under) { w.el.dataset.side = "b"; w.placed = true; w.el.style.zIndex = tight ? 7 : ""; w.el.classList.toggle("wait", tight && w.id !== open); }
-  if (under.length) { if (tight) { for (const w of under) if (w.id === open) stand([w]); } else if (!stand(under, under0(), map.clientHeight - foot() - under0(), true)) { const old = under.find((w) => w.id !== open) || under[0]; old.below = false; if (n < max) { old.col = colNext++; old.high = 0; } else lower(old.id); layout(); return; } for (const w of under) w.short = !!w.high && w.high - needs(w) < SPARES[0]; }
+  if (under.length) { if (tight) { for (const w of under) if (w.id === open) stand([w]); } else if (!stand(under, under0(), map.clientHeight - foot() - under0(), true) && !LIVE.now && !pull && !under.some((w) => w.el.classList.contains("held"))) { const old = under.find((w) => w.id !== open) || under[0]; old.below = false; if (n < max) { old.col = colNext++; old.high = 0; } else lower(old.id); layout(); return; } for (const w of under) w.short = !!w.high && w.high - needs(w) < SPARES[0]; }
   // a column that has grown too tall: with a keyboard on the screen the one in use has it alone for the while, else the one unused longest goes beside it, or into the bar
   for (const g of all) { for (const w of g) w.el.classList.remove("wait"); if (stand(g) || LIVE.now || pull) continue; // (nothing is put away while the preview or a window is being resized)
     if (g.some((w) => w.el.classList.contains("held"))) continue; const busy = tight && (g.find((w) => w.id === open) || wins.findLast((w) => g.includes(w))); if (busy) { for (const w of g) w.el.classList.toggle("wait", w !== busy); stand([busy]); continue; }
@@ -521,12 +523,12 @@ function dragging(e, n) {
     // the places: those the windows have, and while there's room for it, one more on each side and the middle
     const w = win(n), had = d.row.map(([q]) => q), me = had.indexOf(w), count = (s) => new Set(d.row.filter((q) => q[1] === s).map((q) => q[2])).size, take = (s) => [...new Map(d.row.filter((q) => q[1] === s).map((q) => [q[2], q[5] + GAP])).values()].reduce((a, b) => a + b, 0), mine = d.row[me]?.[1]; if (me < 0 || !w) return;
     // changing places, or going under another, only where each still has its white space
-    const alone = d.row.filter((q) => q[2] === d.row[me][2]).length < 2, group = (c) => d.row.filter((q) => q[2] === c).map(([q]) => q), swap = (c, out, into) => d.down.includes(out) || together(group(c).map((q) => (q === out ? into : q)));
+    const alone = d.row.filter((q) => q[2] === d.row[me][2]).length < 2, group = (c) => d.row.filter((q) => q[2] === c).map(([q]) => q), fits = (l) => { if (l.length < 2) return true; const was = l.map((q) => q.el.style.width); for (const q of l) q.el.style.width = paneWide() + "px"; const ok = sumOf(l, SPARES[0]) <= Math.max(LIVE.free, Math.min((high() - GAP) / 2, high() - GAP - Math.ceil(LIVE.least * 2.06))); l.forEach((q, i) => { q.el.style.width = was[i]; }); return ok; }, swap = (c, out, into) => d.down.includes(out) ? fits(d.down.map((q) => (q === out ? into : q))) : together(group(c).map((q) => (q === out ? into : q)));
     d.can ||= d.row.map(([q, , c], nth) => nth === me || c === d.row[me][2] || swap(c, q, w) && swap(d.row[me][2], w, q)); d.under ||= [...new Set(d.row.map((q) => q[2]))].filter((c) => c !== d.row[me][2] && !d.row.some((q) => q[2] === c && q[1] < 0) && together([...group(c), w]));
     const top = over() + 2, spots = d.row.map(([, , , x, y], nth) => [nth, x, y]).filter(([nth]) => d.can[nth]); for (const c of d.under) { const g = d.row.filter((q) => q[2] === c), z = g.at(-1); spots.push(["u" + c, z[3], z[4] + (z[0].high || high()) + GAP]); }
     const low = d.down.includes(w), others = new Set(d.row.filter((q) => q[1] >= 0 && q[0] !== w).map((q) => q[2])).size; // (columns beside this one)
-    if (roomy() && !squeezed() && !low) { const z = d.down.at(-1); if (!z || (d.low ??= (() => { const was = e.style.width; e.style.width = paneWide() + "px"; const ok = sumOf([...d.down, w], SPARES[0]) <= Math.max(LIVE.free, (high() - GAP) / 2); e.style.width = was; return ok; })())) spots.push(["b", map.clientWidth - GAP - paneWide(), z ? z.el.offsetTop + z.el.offsetHeight + GAP : Math.min(d.at ??= under0(), top + high() / 2)]); }
-    if (others + 1 <= most() && (!alone || low || had.length - d.down.length < most()) && (d.free ??= alone || (() => { // (one more column makes them all narrower, so a stack can stop fitting)
+    if (roomy() && !squeezed() && !low) { const z = d.down.at(-1); if (!z || (d.low ??= fits([...d.down, w]))) spots.push(["b", map.clientWidth - GAP - paneWide(), z ? z.el.offsetTop + z.el.offsetHeight + GAP : Math.min(d.at ??= under0(), top + high() / 2)]); }
+    if (others + 1 <= most() && (!alone || low || had.length - d.down.length < most()) && (d.free ??= alone && !low || (() => { // (one more column makes them all narrower, so a stack can stop fitting)
       const cols_ = stacks().map((g) => g.filter((q) => q !== w)), was = row.map((q) => [q, q.el.style.width]); widths([...cols_, [w]]).forEach((x, i) => { for (const q of cols_[i] || []) q.el.style.width = x + "px"; }); const ok = cols_.every((g) => together(g)); for (const [q, x] of was) q.el.style.width = x; return ok; })())) { if (mine !== LEFT || !alone) spots.push(["l", standsAt(LEFT, take(LEFT), 0, d.wide), top]); if (mine !== RIGHT || !alone) spots.push(["r", standsAt(RIGHT, 0, take(RIGHT), d.wide), top]); if (!count(MIDDLE)) spots.push(["m", standsAt(MIDDLE, take(LEFT) - (alone && mine === LEFT ? d.wide + GAP : 0), take(RIGHT) - (alone && mine === RIGHT ? d.wide + GAP : 0), d.wide), top]); }
     const far = (q) => Math.hypot(q[1] - d.left - dx, (q[2] - d.top - dy) / 2), to = spots.reduce((a, b) => (far(b) < far(a) ? b : a))[0]; // (sideways counts for more)
     if (to !== d.to) { const was = row.map((q) => [q, q.el.offsetLeft, q.el.offsetTop]), now = [...had]; d.to = to; for (const [q, , c, , , , s, b] of d.row) { q.side = s; q.col = c; q.below = b; } // (the others as they stood at the start, so one it only passed over goes back)
@@ -804,7 +806,7 @@ const TWICE = 400; let drag = null, tap = {}; const free = (e) => e.target.close
 const both2 = (l) => { for (const n of l) openIt(n); };
 // (twice on one opens it, as on the map)
 // the line that is picked goes, with every choice that makes it
-const cutLine = (a = by(way[0]), b = by(way[1])) => { step(); a.text = unlink(a.text, (to) => named(to) === b); draw(); replay(); toast($t("Deleted. Undo brings it back.")); };
+const cutLine = (a = by(way[0]), b = by(way[1])) => { if (joining) { joining = 0; chosen = null; aim(false); $("join").hidden = true; } /* (the place of the choice being linked would be off) */ step(); a.text = unlink(a.text, (to) => named(to) === b); draw(); replay(); toast($t("Deleted. Undo brings it back.")); };
 let named3 = {}; $("state").onclick = (e) => { if (e.target.closest("[data-cut]")) { if (way) cutLine(); return; } const p = by(+e.target.closest("[data-go]")?.dataset.go), twice = p && named3.id === p.id && e.timeStamp - named3.at < TWICE; named3 = p && !twice ? { id: p.id, at: e.timeStamp } : {}; if (twice) { twiceOn(p, e); return; } if (p && way) { way.on = p.id; sel = new Set([p.id]); open = 0; draw(); sail(...centred(p)); } };
 map.addEventListener("pointerdown", (e) => { if (tug) { unwire(); return; } const dot = e.button === 0 && !joining && !fingers.size && e.target.closest("#knobs i"); if (dot) { const on = document.activeElement; tug = { id: +dot.dataset.from, n: e.pointerId, x: e.clientX, y: e.clientY, moved: false }; tap = {}; $("pop").hidden = true; map.setPointerCapture(e.pointerId); if (on?.closest(".edit")) on.blur(); return; }
   if (free(e)) return; const hit = lineAt(e) /* (before what follows draws the lines anew) */, c = e.button === 0 && e.target.closest(".card"), p = c && by(+c.dataset.id), idle = e.button !== 0 || !$("menu").hidden || !$("pop").hidden; $("pop").hidden = true; if (document.activeElement && document.activeElement.closest(".edit")) document.activeElement.blur();
@@ -1284,7 +1286,7 @@ function hop(step) {
 // shows a passage, selected. On a phone a window hides the map, so the passage opens in it, or with bare the windows make way; so they do where they leave no room
 function arrive(to, bare) {
   tab(false); const small = broad() < 700; if (covers()) noPanels(); if (small && wins.length && !aiming && !bare) { const b = box(to); view.x = broad() / 2 - b.cx * view.z; view.y = map.clientHeight / 2 - b.cy * view.z; openIt(to.id); return; }
-  gap(); while (bare && wins.length && (small || !clear.wide)) { lower(wins[0].id); settle(); gap(); } visit(to);
+  gap(); const aside2 = () => wins.find((w) => !below().includes(w)); while (bare && aside2() && (small || !clear.wide)) { lower(aside2().id); settle(); gap(); } visit(to);
 }
 // to the ending that is the most choices away from the passage selected, or from the start
 function deepest() {
