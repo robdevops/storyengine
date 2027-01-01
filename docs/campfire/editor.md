@@ -68,8 +68,8 @@ that lead to this one: click one to go there, or the bin
 beside it to delete its link. The map's toolbar has it as well.
 Its + adds a new passage nearby with a link to it, and its *Checkpoint* menu starts or
 ends the story at the passage or puts a checkpoint in it. *Link* makes a link to another passage, or changes the one the cursor
-is in: type a few letters of a name and press Tab to fill in the topmost match. Or drag the dot under a passage on the map to the passage it
-leads to. A button under the text, *Choice* → *One reply, then the next line*,
+is in: type a few letters of a name and press Tab to fill in the topmost match. Or point at a passage on the map, or select it, and drag the
+dot that appears under it to the passage it leads to. A button under the text, *Choice* → *One reply, then the next line*,
 writes a `You:` line: a single button that needs no new passage.
 
 Your browser's spell checker underlines words it doesn't know, in the story's language.

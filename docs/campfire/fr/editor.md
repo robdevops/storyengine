@@ -77,8 +77,8 @@ corbeille à côté pour supprimer son lien. La barre de la carte a aussi ce bou
 Son + crée tout près un nouveau passage déjà relié, et son menu *Point de reprise* fait commencer ou finir l’histoire à ce passage,
 ou y ajoute un point de reprise. *Relier* crée un lien vers un
 autre passage, ou change celui où se trouve le curseur : tapez quelques lettres d’un
-nom, puis Tab pour compléter avec la proposition du haut. Ou faites glisser le point sous un passage de la carte
-jusqu’au passage où il mène. Sous le texte, *Choix* → *Une
+nom, puis Tab pour compléter avec la proposition du haut. Ou survolez un passage de la carte,
+ou sélectionnez-le, et faites glisser le point qui apparaît dessous jusqu’au passage où il mène. Sous le texte, *Choix* → *Une
 seule réponse, puis la ligne suivante* écrit une ligne `You:` : un seul bouton, sans
 nouveau passage.
 

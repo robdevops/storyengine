@@ -10,6 +10,7 @@ const svg = (i) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[
 const face = (b, icon, words) => { b.dataset.i = icon; b.innerHTML = svg(icon); b.setAttribute("aria-label", words); }; document.querySelectorAll("button[data-i]").forEach((b) => face(b, b.dataset.i, b.getAttribute("aria-label")));
 const $ = (i) => document.getElementById(i), esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt()};`);
 const SIZE = { Small: [170, 112], Wide: [270, 112], Tall: [170, 220], Large: [270, 200] }, SIZED = { Small: $n("Small"), Wide: $n("Wide"), Tall: $n("Tall"), Large: $n("Large") }, COLOURS = ["#dfe6f7", "#2f5fd0", "#f08a3c", "#f3c64e", "#3e9c77", "#c2548a", "#7b5cc4", "#4b5670"];
+let hovered = 0; // (the passage the mouse is over on the map)
 let id = 0, P = [], start = 0, sel = new Set(), open = 0, joining = 0, aiming = false, chosen = null;
 let past = [], next = [], lastKind = "", lastAt = 0, view = { x: 0, y: 0, z: 1 };
 // the passages by their number and by their name, looked up in lists that are made anew when P is another list or longer, or a name changes (rename)
@@ -96,7 +97,7 @@ function fill() {
   const d = drawn = { all, far, x: x - W / 2, y: y - H / 2, x2: x + W * 1.5, y2: y + H * 1.5, w: W * 2 }, seen = (l, t, r, b) => all || (l < d.x2 && r > d.x && t < d.y2 && b > d.y);
   const at = !all && document.activeElement?.closest?.(".card")?.dataset.id; $("world").classList.toggle("far", far);
   $("cards").innerHTML = P.filter((p) => { const b = box(p); return seen(b.x, b.y, b.x + b.w, b.y + b.h); }).map(far ? block : card).join(""); if (at) $("cards").querySelector(`[data-id="${at}"]`)?.focus({ preventScroll: true });
-  $("knobs").innerHTML = far ? "" : P.filter((p) => { const b = box(p); return seen(b.x, b.y, b.x + b.w, b.y + b.h) && !ends(p); }).map((p) => `<i class="${sel.has(p.id) ? "on" : ""}" data-from="${p.id}" title="${esc($t("Drag to the passage it leads to"))}" style="left:${box(p).cx}px;top:${p.y + box(p).h}px"></i>`).join("");
+  $("knobs").innerHTML = far ? "" : P.filter((p) => { const b = box(p); return seen(b.x, b.y, b.x + b.w, b.y + b.h) && !ends(p); }).map((p) => `<i class="${sel.has(p.id) ? "on" : ""}${p.id === hovered ? " near" : ""}" data-from="${p.id}" title="${esc($t("Drag to the passage it leads to"))}" style="left:${box(p).cx}px;top:${p.y + box(p).h}px"></i>`).join("");
   lines = pairs.filter(([p, q]) => { const a = box(p), b = box(q); return seen(Math.min(a.x, b.x) - 60, Math.min(a.y, b.y) - 60, Math.max(a.x + a.w, b.x + b.w) + 60, Math.max(a.y + a.h, b.y + b.h) + 60); });
   const hot = ([p, q]) => sel.has(p.id) || !!way && way[0] === p.id && way[1] === q.id; lines.sort((a, b) => hot(a) - hot(b)); // (those in colour lie over the others, their heads too)
   const d1 = lines.map(([p, q]) => line(p, q)); $("lines").innerHTML = lines.map((l, n) => `<path d="${d1[n]}" marker-end="url(#${hot(l) ? "tipHot" : "tip"})" class="${hot(l) ? "hot" : ""}"/>`).join(""); $("linehits").innerHTML = d1.map((x) => `<path d="${x}"/>`).join("");
@@ -177,6 +178,12 @@ $("aim").onclick = () => aim(true);
 // The dot under a passage on the map: a line dragged from it to another passage, or to its window, links the two. Clicked, it asks
 // where to, as Link does; let go anywhere else, or with Escape, nothing changes. At the map's edge the map moves along
 let tug = null; const led = () => { const at = document.elementFromPoint(tug.x, tug.y), e = at?.closest("#cards .card,#knobs i,.edit"), p = e && by(+(e.dataset.id || e.dataset.from || e.dataset.win)); return p && p.id !== tug.id ? p : null; };
+// it shows only under the passage that is pointed at, and under selected ones: with a finger, a tap selects the passage first
+function hover(e) {
+  if (tug) return; const at = e.type === "pointerover" && e.pointerType !== "touch" && e.target.closest("#cards .card,#knobs i"); hovered = at ? +(at.dataset.id || at.dataset.from) : 0;
+  for (const k of $("knobs").children) k.classList.toggle("near", +k.dataset.from === hovered);
+}
+$("map").addEventListener("pointerover", hover); $("map").addEventListener("pointerleave", hover);
 function wired() {
   const a = by(tug.id); if (!a) { unwire(); return; } if (!tug.moved) return; const b = box(a), M = $("map").getBoundingClientRect(), x = (tug.x - M.left - view.x) / view.z, y = (tug.y - M.top - view.y) / view.z, from = b.y + b.h; tug.to = led();
   $("wire").setAttribute("d", `M${b.cx} ${from}Q${b.cx} ${from + Math.min(90, Math.hypot(x - b.cx, y - from) / 2)} ${x} ${y}`); $("wire").toggleAttribute("hidden", false); marks(tug.to);

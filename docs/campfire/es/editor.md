@@ -75,8 +75,8 @@ su enlace. La barra del mapa tiene ese mismo botón. Su +
 crea cerca un pasaje nuevo ya conectado, y con su menú *Punto de regreso*
 la historia empieza o termina en el pasaje, o se le añade un punto de regreso. *Conectar* crea un enlace a otro pasaje o cambia el enlace
 donde está el cursor: escribe unas letras de un nombre y presiona Tab para completar la
-primera coincidencia. También puedes arrastrar el punto que hay bajo un
-pasaje del mapa hasta el pasaje al que lleva. Debajo del texto, *Opción* → *Una respuesta y sigue la próxima
+primera coincidencia. O pasa el puntero sobre un pasaje del
+mapa, o selecciónalo, y arrastra el punto que aparece debajo hasta el pasaje al que lleva. Debajo del texto, *Opción* → *Una respuesta y sigue la próxima
 línea* escribe una línea `You:`: un solo botón que no necesita otro pasaje.
 
 El corrector ortográfico del navegador subraya las palabras que no conoce, en el idioma
