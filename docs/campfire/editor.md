@@ -70,7 +70,7 @@ beside it to delete its link. The map's toolbar has it as well.
 Its + adds a new passage nearby with a link to it. The *Checkpoint* menu starts or
 ends the story at the passage or puts a checkpoint in it. *Link* makes a link to another passage, or changes the one the cursor
 is in: type a few letters of a name and press Tab to fill in the topmost match. Or point at a passage on the map with the mouse, and drag the
-dot that appears under it to the passage it leads to. A button under the text, *Choice* → *One reply, then the next line*,
+dot that appears under it to the passage it leads to, or click the dot and then that passage. A button under the text, *Choice* → *One reply, then the next line*,
 writes a `You:` line: a single button that needs no new passage.
 
 Your browser's spell checker underlines words it doesn't know, in the story's language.

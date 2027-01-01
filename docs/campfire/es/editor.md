@@ -77,7 +77,7 @@ crea cerca un pasaje nuevo ya conectado. Con el menú *Punto de regreso*
 la historia empieza o termina en el pasaje, o se le añade un punto de regreso. *Conectar* crea un enlace a otro pasaje o cambia el enlace
 donde está el cursor: escribe unas letras de un nombre y presiona Tab para completar la
 primera coincidencia. O pasa el ratón sobre un pasaje del
-mapa y arrastra el punto que aparece debajo hasta el pasaje al que lleva. Debajo del texto, *Opción* → *Una respuesta y sigue la próxima
+mapa y arrastra el punto que aparece debajo hasta el pasaje al que lleva, o haz clic en el punto y luego en ese pasaje. Debajo del texto, *Opción* → *Una respuesta y sigue la próxima
 línea* escribe una línea `You:`: un solo botón que no necesita otro pasaje.
 
 El corrector ortográfico del navegador subraya las palabras que no conoce, en el idioma
