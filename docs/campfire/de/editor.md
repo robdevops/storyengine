@@ -16,12 +16,12 @@ Tutorial zeigen* unter *Hilfe* im Zahnrad-Menü siehst du es wieder. Die Geschic
 beginnt mit dem Abschnitt, der das Haus trägt: dem ersten, bis du mit *Geschichte hier
 beginnen* einen anderen wählst.
 
-Die Tasten über dem Handy sind zum Ausprobieren da. Links startet die erste den
+Die Tasten unter dem Handy sind zum Ausprobieren da. Links startet die erste den
 laufenden Abschnitt neu, mit den Variablen wie beim Betreten, die zweite startet die
 ganze Geschichte neu, und die Ortsmarke zeigt den Abschnitt im Geschichtenbaum. Rechts
 überspringt die erste das Warten, und mit der zweiten bleiben die Variablen bei einem
 Neustart erhalten. `[$]` (*Variablen*) erscheint, wenn die Geschichte Variablen hat, und
-blendet sie unter dem Handy ein oder aus; dort lassen sie sich auch von Hand setzen.
+blendet sie unter den Tasten ein oder aus; dort lassen sie sich auch von Hand setzen.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, dazu die

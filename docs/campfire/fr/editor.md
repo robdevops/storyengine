@@ -16,12 +16,12 @@ tutoriel interactif* sous *Aide*, dans le menu de l’engrenage. L’histoire co
 le passage qui porte la maison : le tout premier, jusqu’à ce que vous en choisissiez un
 autre avec *Commencer l’histoire ici*.
 
-Les boutons au-dessus du téléphone servent aux essais. Côté gauche, l’un relance le
+Les boutons sous le téléphone servent aux essais. Côté gauche, l’un relance le
 passage en cours, avec les variables telles qu’à l’entrée du passage, le suivant relance
 toute l’histoire, et le repère montre le passage dans l’arbre de l’histoire. Côté droit,
 l’un passe les attentes et le suivant conserve les variables au redémarrage. `[$]`
 (*Variables*), présent quand l’histoire a des variables, les affiche ou les masque sous
-le téléphone, où elles se règlent à la main.
+les boutons, où elles se règlent à la main.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les
