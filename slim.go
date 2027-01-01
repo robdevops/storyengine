@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/robdevops/storyengine/internal/axml"
+	"github.com/robdevops/storyengine/internal/nodechat"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -873,6 +874,7 @@ func playPrintStep(step func(done, total int64), alias []string, vs []variant, n
 		}
 	}
 	out = append(out, slimCheck{label: "its stories' files", sum: sha256.Sum256([]byte(norm(b.String())))})
+	sums := map[string]string{}
 	for i, v := range vs {
 		step(int64(i), int64(len(vs)))
 		st, err := readVariant(v)
@@ -909,7 +911,7 @@ func playPrintStep(step func(done, total int64), alias []string, vs []variant, n
 			continue
 		}
 		b.Reset()
-		n, unreadable := pictureCheck(&b, v, st, uses.pics)
+		n, unreadable := pictureCheck(&b, v, st, uses.pics, sums)
 		uses.unreadablePictures += unreadable
 		out = append(out, slimCheck{label: fmt.Sprintf("%d pictures of the story %s", n, v.id), sum: sha256.Sum256(b.Bytes())})
 		if clips := st.Sounds(); len(clips) > 0 {
@@ -977,24 +979,41 @@ func inkFilesCheck(b *bytes.Buffer, v variant, files map[string]bool) {
 // pictureCheck writes to b each picture story st, of variant v, may
 // show, by its file, and its bytes' hash, or that it can't be read, and
 // adds each file to pics. It counts the pictures and any it cannot read.
-func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]bool) (n, unreadable int) {
-	check := func(file string, open func(string) ([]byte, error)) {
+// What it found of a picture that every language's story reads the same is
+// kept in sums, and not read again for the next.
+func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]bool, sums map[string]string) (n, unreadable int) {
+	check := func(file string, open func(string) ([]byte, error), same string) {
 		pics[file] = true
 		n++
-		if data, err := open(file); err != nil {
-			unreadable++
-			fmt.Fprintf(b, "%q: can't be read\n", file)
-		} else {
-			fmt.Fprintf(b, "%q: %x\n", file, sha256.Sum256(data))
+		key := same + "\x00" + file
+		sum := sums[key]
+		if same == "" || sum == "" {
+			sum = "can't be read"
+			if data, err := open(file); err == nil {
+				sum = fmt.Sprintf("%x", sha256.Sum256(data))
+			}
+			if same != "" {
+				sums[key] = sum
+			}
 		}
+		if sum == "can't be read" {
+			unreadable++
+		}
+		fmt.Fprintf(b, "%q: %s\n", file, sum)
 	}
 	voices, files := storyPictures(v, st, st.Imgs())
 	for _, f := range voices {
-		check(f, st.Voices.Open)
+		check(f, st.Voices.Open, "")
 	}
 	if p := st.Picture; p != nil && p.Open != nil {
+		same := "" // where each language's story reads its pictures by their names alone: xnbOpener's, nodesPicture's
+		if v.readerEngine() == inkEngine {
+			same = v.archive
+		} else if _, ok := st.Engine.(*nodechat.Engine); ok {
+			same = v.unity
+		}
 		for _, f := range files {
-			check(f, p.Open)
+			check(f, p.Open, same)
 		}
 	} else {
 		for _, f := range files {

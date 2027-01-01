@@ -5,6 +5,11 @@ import (
 	"image"
 )
 
+// PVRTC decodes the PVRTC blocks of 4 bits a pixel of a w by h picture,
+// its rows in the order the blocks have them; nil if its sides aren't the
+// same power of 2, of 8 or more, or data is short.
+func PVRTC(data []byte, w, h int) *image.NRGBA { return decodePVRTC(data, w, h) }
+
 // decodePVRTC decodes PVRTC blocks of 4 bits a pixel of a square image
 // whose side is a power of 2, its rows in the order the blocks have them;
 // nil if it isn't, or data is short. Each block has two colors, for all

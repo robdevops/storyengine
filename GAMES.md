@@ -14,7 +14,7 @@ Another version of the same game will most likely play too:
 | Lifeline: Crisis Line | v1.2, v1.3 | v1.0.0 | de, en, fr, ja, ru, zh |
 | Lifeline: Flatline | v1.4 | v1.0.2 | de, en, fr, ja, ru, zh |
 | Lifeline: Whiteout | v1.1.0 | v1.0.4 | de, en, es, fr, it, ja, ru, zh |
-| Bury Me, My Love | v1.0.27, v2.0.312 | | de, en, es, fr, it, ja (v2.0.312 only) |
+| Bury Me, My Love | v1.0.27, v2.0.312 | v2.0.320 | de, en, es, fr, it, ja (not v1.0.27) |
 | Dead City | v1.7.14, v1.8.4 | v1.7.8, v1.7.12 | de, en, pt, ru |
 | Duskwood | v1.10.25 | v1.10.17, v1.10.23 | de, en, es, fr, it, ja, ko, pl, pt, ru |
 
@@ -45,6 +45,7 @@ These versions play as they do from any other copy:
 | Lifeline 2: Bloodline | v2.0 |
 | Lifeline: Flatline | v1.0.2 |
 | Lifeline: Whiteout | v1.0.4 |
+| Bury Me, My Love | v2.0.320 (bots only) |
 | Dead City | v1.7.8 |
 | Duskwood | v1.10.23 |
 

@@ -2377,6 +2377,7 @@ async function gather(list, progress) {
       if (sp && SCN_EXT.test(ln)) { cands.push({ name: 'scn/' + sp[1].toLowerCase(), path: en.name, size: en.uncomp, cls: 'scn', alt: cls, depth: depth + 1, pkg, get: () => extractZip(en) }); continue; }
       // (the content of a .NET game, and the library its program is in: kept by path too)
       const np = NET_PATH.exec(en.name);
+      if (np && phone && plist && !cands.some((c) => c.name === 'net/phone')) cands.push({ name: 'net/phone', path: 'Info.plist', size: plist.uncomp, cls: 'net', depth: depth + 1, pkg, get: () => extractZip(plist) }); // (an iPhone app's, whose program is emptied)
       if (np || NET_CODE.test(en.name) || NET_OLD.test(en.name)) { cands.push({ name: np ? 'net/' + np[1] : NET_OLD.test(en.name) ? 'net/old' : 'net/code', path: en.name, size: en.uncomp, cls: 'net', alt: cls === 'archive' ? null : cls, depth: depth + 1, pkg, get: () => extractZip(en) }); continue; }
       const up = UNI_PATH.exec(en.name), um = UNI_MEDIA.exec(en.name);
       if (up || um || UNI_CODE.test(en.name)) { cands.push({ name: 'uni/' + (um ? 'media/' + um[1] : up ? up[1] || up[2] : baseName(en.name)), path: en.name, size: en.uncomp, cls: 'uni', alt: cls === 'archive' ? null : cls, depth: depth + 1, pkg, get: () => extractZip(en) }); continue; }
@@ -3407,7 +3408,7 @@ function validate(files) {
     return { missing, langs, partial: [], twee: true, scn: true };
   }
   if (isNet([...files.keys()])) {
-    if (!files.has('net/code')) missing.push(files.has('net/old') ? 'a newer version of the game: this one keeps its program in an older form, which the player cannot run' : 'libassemblies.*.blob.so: the game\'s program, in the package\'s split for a kind of processor (for example split_config.arm64_v8a.apk). Drop the whole .xapk, .apks or .apkm, or a .zip of all the split APKs');
+    if (!files.has('net/code')) missing.push(files.has('net/phone') ? 'the game\'s program: an iPhone app does not hold it in a form the player can run. The Android package does' : files.has('net/old') ? 'a newer version of the game: this one keeps its program in an older form, which the player cannot run' : 'libassemblies.*.blob.so: the game\'s program, in the package\'s split for a kind of processor (for example split_config.arm64_v8a.apk). Drop the whole .xapk, .apks or .apkm, or a .zip of all the split APKs');
     return { missing, langs: netLangs(files), partial: [], net: true };
   }
   if (uniIs(files)) {

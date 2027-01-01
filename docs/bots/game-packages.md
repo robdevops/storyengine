@@ -219,6 +219,12 @@ game's classes (below). For the games listed in
 ([GAMES-CAVEATS.md](../../GAMES-CAVEATS.md)); for another,
 if you have its Android package too, use that one.
 
+**A game made with MonoGame** keeps its story, pictures and sounds in
+`Payload/NAME.app/Content`, and plays as its Android package does. Its
+pictures can be in PVRTC, an iPhone's own format. The code of its .NET
+program is only in the executable, so the dates its days start on are
+known only where they are built in; otherwise the days are numbered.
+
 **A Unity game's** data folder is `Payload/NAME.app/Data`, and its code
 `Frameworks/UnityFramework.framework/UnityFramework`, where Unity
 2019.3 and later put it. It is read as an Android build is, in full, as

@@ -301,6 +301,9 @@ func buildInkWith(v variant, conf []byte, more []string) (inkBuild, error) {
 	table := inkStrings(v)
 	opt := inkchat.Options{Lang: lang, Strings: table, Pictures: x.pictures, Voices: x.voices,
 		Title: v.title, Dates: appDates(v.archive, files)}
+	if opt.Dates == nil {
+		opt.Dates = v.app.lostDates()
+	}
 	if assets := fileLang(stemOf(v.ink[0])); assets != lang { // a translation's: the parts it is made from are another's
 		opt.Assets = assets
 	}

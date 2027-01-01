@@ -119,6 +119,7 @@ every name of them is in its story and strings files.
 | `map` | what the map screen shows: the story's variables that say where somebody is, the views of the screen that change, and the picture for each place |
 | `macro` | the macro that moves a story `variable` by the number after it: by all of it with the variable in the `middle`, by less the farther it is from there |
 | `picture` | the `line` of the story shown as a picture: the first of `of` whose `variable` `is` the number, or is that `orMore`, taking `unset` for one the story hasn't set |
+| `parts` | the day and time each part of the story starts at (bots only) |
 | `music` | the passages a track starts at, each with the track's file name without its ending; the first track plays from the start (web player and app only) |
 
 Of a map of one person, `title`, `base` and `here` are the views of the
@@ -322,6 +323,20 @@ The header above the story, which only the bots show:
 
 Nothing is built in: v1.0.4 needs no rule that is only in its code.
 
+#### Bury Me, My Love
+
+The day and time each of the three parts starts at, as the code of the
+Android app gives them. Only the bots play this copy: the web player runs
+the game's own program, which an iPhone app holds only encrypted.
+
+```json
+{
+  "kind": "app",
+  "packages": [{ "version": "v2.0.320", "build": "320" }],
+  "parts": ["2015-09-30 10:32:01", "2015-10-01 11:27:01", "2016-03-04 09:25:00"]
+}
+```
+
 The web player has the same rules (`LOST` in `web/player.html`), and
 tests compare the two, and this page, with them.
 
@@ -335,7 +350,8 @@ cache kept the result); that calibration is gone and the number is fixed
 in the code, an exception to keeping a game's numbers out of it. Every
 compiled-ink story with clock lines uses it.
 
-No other game-specific data is in the code for Bury Me, My Love.
+No other game-specific data is in the code for Bury Me, My Love, but for
+the dates of its parts in an [iPhone copy](#bury-me-my-love).
 Everything else its stories need is worked out from its package, by
 the shape of its contents.
 
@@ -370,6 +386,12 @@ computer.
 | 6e2b999ad4d1 | fr | Bury Me, My Love | 18 of 32 | 0 | 0 | 238 |
 | 6e2b999ad4d1 | it | Bury Me, My Love | 18 of 32 | 0 | 0 | 245 |
 | 6e2b999ad4d1 | ja | Bury Me, My Love | 18 of 32 | 0 | 0 | 245 |
+| fc5221eb5bdf | de | Bury Me, My Love (iPhone, App Store) | 18 of 32 | 0 | 0 | 245 |
+| fc5221eb5bdf | en | Bury Me, My Love (iPhone, App Store) | 18 of 32 | 0 | 0 | 245 |
+| fc5221eb5bdf | es | Bury Me, My Love (iPhone, App Store) | 18 of 32 | 0 | 0 | 245 |
+| fc5221eb5bdf | fr | Bury Me, My Love (iPhone, App Store) | 18 of 32 | 0 | 0 | 238 |
+| fc5221eb5bdf | it | Bury Me, My Love (iPhone, App Store) | 18 of 32 | 0 | 0 | 245 |
+| fc5221eb5bdf | ja | Bury Me, My Love (iPhone, App Store) | 18 of 32 | 0 | 0 | 245 |
 | ad0ef9a396de | zh | Lifeline: Halfway to Infinity | 1 of 2 | 0 | 0 | 722 |
 | ad0ef9a396de | de | Lifeline: Halfway to Infinity | 1 of 2 | 0 | 0 | 722 |
 | ad0ef9a396de | en | Lifeline: Halfway to Infinity | 1 of 2 | 0 | 0 | 722 |

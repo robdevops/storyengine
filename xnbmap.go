@@ -193,6 +193,21 @@ type mapFile struct {
 	paths   pathTable
 }
 
+// jsonCommaRE is a string of JSON, or a comma after the last thing of an
+// object or array.
+var jsonCommaRE = regexp.MustCompile(`"(?:[^"\\]|\\.)*"|,(\s*[}\]])`)
+
+// noLastCommas is b without the commas after the last thing of an object
+// or array, which a .NET app's own JSON reader takes.
+func noLastCommas(b []byte) []byte {
+	return jsonCommaRE.ReplaceAllFunc(b, func(m []byte) []byte {
+		if m[0] == 0x2c { // a comma
+			return m[1:]
+		}
+		return m
+	})
+}
+
 // readMapFile reads b as a map's tables, by shape; false if it isn't
 // one: a top-level object with point tables and exactly one path table,
 // with at least mapEndpointShare of the path keys' numeric parts ids of
@@ -200,7 +215,7 @@ type mapFile struct {
 func readMapFile(b []byte) (mapFile, bool) {
 	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
 	var top map[string]json.RawMessage
-	if json.Unmarshal(b, &top) != nil {
+	if json.Unmarshal(b, &top) != nil && json.Unmarshal(noLastCommas(b), &top) != nil {
 		return mapFile{}, false
 	}
 	var points []pointTable

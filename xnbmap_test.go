@@ -8,6 +8,8 @@ import (
 	"image"
 	"image/png"
 	"maps"
+	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -284,6 +286,22 @@ func edgesOf(img *image.RGBA) tileEdges {
 		e.bottom = append(e.bottom, px(i, s-1)...)
 	}
 	return e
+}
+
+// TestMapLastComma: a map file with a comma after the last thing of an
+// object or list, as a .NET app's own reader takes it, is read the same;
+// one in a text stays.
+func TestMapLastComma(t *testing.T) {
+	f := newMapFixture()
+	const name = "assets/g/data/world.json"
+	want, ok := readMapFile(f.jsons[name])
+	loose := regexp.MustCompile(`([}\]])`).ReplaceAll(f.jsons[name], []byte(",\n $1"))
+	if got, ok2 := readMapFile(loose); !ok || !ok2 || !reflect.DeepEqual(got, want) {
+		t.Errorf("read %t, with commas %t, or not the same", ok, ok2)
+	}
+	if got := string(noLastCommas([]byte(`{"a\",}": "b,]", "c": [1, 2, ], }`))); got != `{"a\",}": "b,]", "c": [1, 2 ] }` {
+		t.Errorf("%s", got)
+	}
 }
 
 // TestFindMapNone: what makes the map unclear gives no map, with a

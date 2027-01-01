@@ -93,6 +93,42 @@ func TestStoreDates(t *testing.T) {
 	}
 }
 
+// TestLostDates: the dates of an iPhone app whose code holds none are
+// those kept for its id, whatever the case of its letters; not an Android
+// app's, nor another's.
+func TestLostDates(t *testing.T) {
+	want := []time.Time{time.Date(2030, 6, 1, 8, 0, 0, 0, time.UTC), time.Date(2030, 6, 2, 9, 30, 0, 0, time.UTC)}
+	was := lostRules
+	defer func() { lostRules = was }()
+	lostRules = append(slices.Clone(was), lostRule{App: namePrint("com.example.garden"), Dates: want})
+	if got := (&pkgApp{id: "com.example.Garden", iphone: true}).lostDates(); !slices.Equal(got, want) {
+		t.Errorf("got %v", got)
+	}
+	for _, p := range []*pkgApp{nil, {id: "com.example.garden"}, {id: "com.example.other", iphone: true}} {
+		if got := p.lostDates(); got != nil {
+			t.Errorf("%+v: %v", p, got)
+		}
+	}
+	files := map[string]string{"Picnic": string(arm64Code(true))}
+	for n, b := range inkAPKFiles() {
+		if n, ok := strings.CutPrefix(n, "assets/"); ok {
+			files[n] = b
+		}
+	}
+	months := `{"month-01":"January"`
+	for m := time.February; m <= time.December; m++ {
+		months += `,"month-` + time.Date(2000, m, 1, 0, 0, 0, 0, time.UTC).Format("01") + `":"` + m.String() + `"`
+	}
+	files["x/strings/strings-en.json"] = months + "," + strings.TrimPrefix(files["x/strings/strings-en.json"], "{")
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"garden.ipa": ipaOf(t, "com.example.garden", files)})
+	st, _ := readInkVariant(t, dir, "garden_en")
+	tr, err := st.Engine.Step(nil, story.EngineStart, story.Vars{})
+	if err != nil || len(tr.Lines) == 0 || tr.Lines[0] != "[June 1, 2030, 8:00 AM]" {
+		t.Errorf("%q, %v", tr.Lines, err)
+	}
+}
+
 // TestInkDates: a compiled-ink story's dates are read from the code in
 // its package's split for a processor, or its one APK, and slim keeps
 // that code.

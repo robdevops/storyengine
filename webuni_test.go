@@ -723,6 +723,18 @@ const D = { audio: new Map(), w: { set: { v: { sound: 1, music: 1 } }, music: { 
 	}
 }
 
+// TestWebNetPhone: an iPhone copy of a .NET game is refused with words of
+// its own.
+func TestWebNetPhone(t *testing.T) {
+	var got []string
+	webParts(t, []string{"function validate("}, `
+const SCN_STORY = /^none$/, isNet = () => true, netLangs = () => ["en"];
+console.log(JSON.stringify([["net/phone"], ["net/old"], ["net/x"], ["net/code"]].map((l) => String(validate(new Map(l.map((k) => [k, {}]))).missing[0] || "").slice(0, 30))));`, &got)
+	if len(got) != 4 || !strings.Contains(got[0], "the game's program: an iPhone") || got[1] == got[0] || got[2] == got[0] || got[3] != "" {
+		t.Errorf("%q", got)
+	}
+}
+
 // TestWebUniNoTexts: a game with no texts to read is refused as it is dropped,
 // before the open one is closed.
 func TestWebUniNoTexts(t *testing.T) {

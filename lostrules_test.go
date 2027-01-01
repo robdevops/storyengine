@@ -402,7 +402,7 @@ func TestLostRulesSame(t *testing.T) {
 	if m == nil {
 		t.Fatal("no LOST in the web player")
 	}
-	kept := slices.DeleteFunc(slices.Clone(lostRules), func(r lostRule) bool { return r.Status != nil || r.Faces }) // (the header, and the word on pictures, are the bots' alone)
+	kept := slices.DeleteFunc(slices.Clone(lostRules), func(r lostRule) bool { return r.Status != nil || r.Faces || r.Dates != nil }) // (the header, and the word on pictures, are the bots' alone)
 	for i := range kept {
 		if m := kept[i].Map; m != nil {
 			c := *m
@@ -679,6 +679,14 @@ func TestLostDoc(t *testing.T) {
 		if r.Faces {
 			f := lostStyleFaces[0]
 			want = append(want, object{"kind": "app", "speakerPictures": object{"style": f.key, "usual": f.standard[0]}})
+			continue
+		}
+		if r.Dates != nil {
+			var ds []string
+			for _, d := range r.Dates {
+				ds = append(ds, d.Format("2006-01-02 15:04:05"))
+			}
+			want = append(want, object{"kind": "app", "parts": ds})
 			continue
 		}
 		if h := r.Status; h != nil {

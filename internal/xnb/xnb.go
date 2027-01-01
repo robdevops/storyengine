@@ -1,6 +1,6 @@
 // Package xnb reads the pictures of XNB files, the content files of
 // XNA and MonoGame: a Texture2D, uncompressed or compressed with LZ4,
-// in the Color or Bgra4444 surface format.
+// in the Color, Bgra4444 or RgbaPvrtc4Bpp surface format.
 package xnb
 
 import (
@@ -10,6 +10,7 @@ import (
 	"image"
 	"strings"
 
+	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/lz4"
 )
 
@@ -30,7 +31,8 @@ var (
 const (
 	// MaxSide is the widest and tallest texture read.
 	MaxSide = 8192
-	// MaxPayload is the largest payload read, once decompressed.
+	// MaxPayload is the largest payload read, once decompressed, and the
+	// most a compressed texture's pixels can take.
 	MaxPayload = 64 << 20
 
 	flagHiDef = 0x01
@@ -39,6 +41,7 @@ const (
 
 	formatColor    = 0
 	formatBgra4444 = 3
+	formatPVRTC4   = 53 // RgbaPvrtc4Bpp, an iPhone app's
 
 	// headPrefix is how much of a compressed payload Header decodes
 	// first; it holds the reader table and the dimensions unless the
@@ -72,6 +75,15 @@ func Decode(b []byte) (*image.RGBA, error) {
 			px[1] = uint8(v>>4&15) * 17
 			px[2] = uint8(v&15) * 17
 			px[3] = uint8(v>>12) * 17
+		}
+	case formatPVRTC4:
+		m := crunch.PVRTC(t.data, t.w, t.h)
+		if m == nil {
+			return nil, fmt.Errorf("%w: %dx%d in PVRTC", ErrFormat, t.w, t.h)
+		}
+		for i := 0; i < len(m.Pix); i += 4 {
+			a := m.Pix[i+3] // (the blocks are of premultiplied colors, which lose a little: none is kept above its alpha)
+			img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = min(m.Pix[i], a), min(m.Pix[i+1], a), min(m.Pix[i+2], a), a
 		}
 	}
 	return img, nil
@@ -181,19 +193,21 @@ func parse(p []byte, data bool) (texture, error) {
 	if r.err != nil {
 		return texture{}, r.err
 	}
-	var bpp int
+	var bits int
 	switch t.format {
 	case formatColor:
-		bpp = 4
+		bits = 32
 	case formatBgra4444:
-		bpp = 2
+		bits = 16
+	case formatPVRTC4:
+		bits = 4
 	default:
 		return texture{}, fmt.Errorf("%w %d", ErrSurface, t.format)
 	}
 	if t.w < 1 || t.h < 1 {
 		return texture{}, fmt.Errorf("%w: %dx%d", ErrFormat, t.w, t.h)
 	}
-	if t.w > MaxSide || t.h > MaxSide {
+	if t.w > MaxSide || t.h > MaxSide || bits == 4 && t.w*t.h*4 > MaxPayload {
 		return texture{}, fmt.Errorf("%w: %dx%d", ErrTooLarge, t.w, t.h)
 	}
 	if levels < 1 {
@@ -203,7 +217,7 @@ func parse(p []byte, data bool) (texture, error) {
 		return t, nil
 	}
 	size := int(r.u32())
-	if r.err == nil && size != t.w*t.h*bpp {
+	if r.err == nil && size != t.w*t.h*bits/8 {
 		return texture{}, fmt.Errorf("%w: %d bytes for %dx%d", ErrFormat, size, t.w, t.h)
 	}
 	t.data = r.bytes(size)

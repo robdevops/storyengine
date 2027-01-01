@@ -138,6 +138,50 @@ func TestDecode4444(t *testing.T) {
 	}
 }
 
+// TestDecodePVRTC: an iPhone app's picture, of blocks each of one color,
+// in Z order, its rows from the top; no color is above its alpha.
+func TestDecodePVRTC(t *testing.T) {
+	const side = 16
+	// of 5 bits a color, both colors of a block the same: solid red, solid blue, and white of an alpha of 6 of 15
+	red, blue, faint := uint32(0xfc00fc00), uint32(0x801f803e), uint32(0x3fff3ffe)
+	data := make([]byte, 0, side*side/2)
+	for i := range 16 { // the first 4 of the order are the top left's, the next 4 the bottom left's, then the right's
+		c := []uint32{red, blue, faint, faint}[i/4]
+		data = binary.LittleEndian.AppendUint32(data, 0)
+		data = binary.LittleEndian.AppendUint32(data, c)
+	}
+	b := tex(53, side, side, data).bytes()
+	if w, h, err := Header(b); w != side || h != side || err != nil {
+		t.Errorf("header %dx%d, %v", w, h, err)
+	}
+	img, err := Decode(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := img.RGBAAt(4, 4); c.R < 240 || c.G > 8 || c.B > 8 || c.A != 255 {
+		t.Errorf("top left %v", c)
+	}
+	if c := img.RGBAAt(4, 12); c.B < 240 || c.R > 8 || c.G > 8 || c.A != 255 {
+		t.Errorf("bottom left %v", c)
+	}
+	if c := img.RGBAAt(12, 8); c.A < 80 || c.A > 120 || c.R != c.A || c.G != c.A {
+		t.Errorf("right %v", c)
+	}
+	if _, err := Decode(tex(53, 8192, 8192, nil).bytes()); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("8192x8192: %v", err)
+	}
+	for name, f := range map[string]file{
+		"short":          tex(53, side, side, data[8:]),
+		"sides":          tex(53, side, side/2, data[:64]),
+		"no power of 2":  tex(53, 12, 12, data[:72]),
+		"the data of 16": tex(53, side, side, make([]byte, side*side*2)),
+	} {
+		if _, err := Decode(f.bytes()); !errors.Is(err, ErrFormat) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestDecodeRefused(t *testing.T) {
 	good := tex(0, 2, 2, colorData)
 	with := func(change func(*file)) []byte { f := good; change(&f); return f.bytes() }

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/robdevops/storyengine/internal/dexvm"
 	"github.com/robdevops/storyengine/internal/objc"
@@ -42,6 +43,7 @@ type lostRule struct {
 	Picture     *lostRow          `json:"picture"`     // the line it shows as a picture; nil if none
 	Faces       bool              `json:"-"`           // whether its list shows the picture a line's style names, by lostStyleFaces, which the web player needs no telling of
 	Status      *story.StatusRule `json:"-"`           // the header above a waypoints story, which only the bots show; nil if none is kept
+	Dates       []time.Time       `json:"-"`           // the day and time each part of a compiled-ink story starts (appDates), which only the bots can play of such a copy
 	Music       [][2]string       `json:"music"`       // each passage a track starts at, with the track's file without its ending, the first of them playing from the start; the web player's alone
 }
 
@@ -231,7 +233,28 @@ var lostRules = []lostRule{{
 		FlagTitle: "bc1f11c63805bc83", On: "3eb405a0f5fceeb7", Off: "8e7f488ba95d69ff",
 		Set: []string{"c26da328532fcb88"}, Clear: []string{"51298d9a13698889"},
 	},
+}, {
+	App: "68c39465fe13442a",
+	Dates: []time.Time{
+		time.Date(2015, 9, 30, 10, 32, 1, 0, time.UTC),
+		time.Date(2015, 10, 1, 11, 27, 1, 0, time.UTC),
+		time.Date(2016, 3, 4, 9, 25, 0, 0, time.UTC),
+	},
 }}
+
+// lostDates is the dates lostRules keeps of p, an iPhone app whose code
+// holds none that can be read.
+func (p *pkgApp) lostDates() []time.Time {
+	if p == nil || !p.iphone {
+		return nil
+	}
+	for _, r := range lostRules {
+		if r.Dates != nil && r.App == namePrint(strings.ToLower(p.id)) {
+			return r.Dates
+		}
+	}
+	return nil
+}
 
 // namePrint stands for a name: the first 16 hex digits of its SHA-256.
 func namePrint(s string) string {

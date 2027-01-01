@@ -215,7 +215,8 @@ seconds, at the story's speed:
 
 ## Pictures and voice messages
 
-- **Pictures** are the package's XNB textures, found by the name a
+- **Pictures** are the package's XNB textures (32-bit color, 16-bit
+  color, or PVRTC of 4 bits a pixel in an iPhone app), found by the name a
   picture line gives, case aside and a trailing `@…` cut off: the one
   texture of that name, from the folder that holds the most of the
   story's pictures; else, for `a-b`, the textures `a` and `b` in two

@@ -109,7 +109,9 @@ such a copy:
   speaks is built in;
 - a Unity game plays as from any other copy when the descriptions of its
   classes lie outside the encrypted part, as they do with a newer engine;
-  otherwise it is refused.
+  otherwise it is refused;
+- a game made with MonoGame is refused: the player runs the game's own
+  program, which an iPhone app holds only encrypted.
 
 A Unity chat game's plays as its Android package does, with the same look
 ([Unity chat games](unity.md)).
