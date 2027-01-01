@@ -421,7 +421,7 @@ function layout() {
 // the preview's size: its left edge changes the width, its lower edge the height, that corner both, as far as there's room and the map keeps some for a
 // passage. The phone in it has the same shape. Until one is moved it has the usual width and a phone's shape. The size is kept for this browser, and a
 // double click on an edge brings back the usual one
-const LIVE = { usual: 324, least: 160, low: 240, own: 0, now: 0 }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
+const LIVE = { usual: 324, least: 160, low: 240, own: 0, now: 0, full: 0, cap: Infinity }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
 // how tall the list of variables is with all of it shown
 const listHigh = () => { const l = $("facts").children; return l.length ? l[l.length - 1].offsetTop + l[l.length - 1].offsetHeight - l[0].offsetTop + 20 : 0; };
 // want: the phone's width, and its height or 0 for a phone's shape. Its buttons lie over what is beside it, and take no room; for the variables it is as
@@ -429,7 +429,7 @@ const listHigh = () => { const l = $("facts").children; return l.length ? l[l.le
 function sized(want = LIVE.now || LIVE.own) {
   const a = $("live"); if (slim.matches || !a.offsetWidth) return; const top = parseFloat(getComputedStyle(a).marginTop), tall = map.clientHeight - top - foot(), [W, H] = want || [];
   const most = Math.floor(Math.max(LIVE.least, Math.min(H ? Infinity : tall / 2.06, Math.max(LIVE.least, map.clientWidth - LEAST - 3 * GAP)))), w = Math.round(Math.max(LIVE.least, Math.min(most, W || LIVE.usual))), h = H ? Math.round(Math.max(LIVE.low, Math.min(tall, H))) : 0;
-  document.body.style.setProperty("--live", w + "px"); const full = h || Math.round(w * 2.06), need = a.classList.contains("drawn") ? Math.min(listHigh(), tall * .4) : 0, shown = need ? Math.min(full, Math.max(LIVE.low, Math.floor(tall - need - 6))) : full;
+  document.body.style.setProperty("--live", w + "px"); const full = h || Math.round(w * 2.06), need = a.classList.contains("drawn") ? Math.min(listHigh(), tall * .4) : 0, cap = need ? Math.max(LIVE.low, Math.floor(tall - need - 6)) : Infinity, shown = Math.min(full, cap); LIVE.full = full; LIVE.cap = cap;
   a.classList.toggle("free", !!h || shown < full); a.style.setProperty("--wide", w + "px"); a.style.setProperty("--tall", shown + "px"); a.style.setProperty("--below", Math.max(44, Math.ceil(tall - shown - 6)) + "px");
   const g = $("gripX"); g.setAttribute("aria-valuemin", LIVE.least); g.setAttribute("aria-valuemax", most); g.setAttribute("aria-valuenow", w); LIVE.high = h; LIVE.wide = w; LIVE.most = most; return [w, h];
 }
@@ -458,11 +458,13 @@ pinches($("live"));
   for (const b of both) b.onclick = () => { const on = !a.classList.contains("drawn"); to(on); try { localStorage.setItem(KEY, on ? "open" : ""); } catch (e) { /* no storage: until the page closes */ } sized(); };
   new ResizeObserver(() => a.style.setProperty("--bar", both[0].offsetHeight + "px")).observe(both[0]); } // (the edge that resizes the phone starts below it)
 for (const g of document.querySelectorAll(".grip")) {
-  let d = null; const way = g.dataset.way, by2 = (x, y) => kept2(sized([LIVE.wide + x, $("hold").offsetHeight + y]), x, y);
+  let d = null; const way = g.dataset.way, by2 = (x, y) => kept2(sized([LIVE.wide + x, meant($("hold").offsetHeight + y, LIVE)]), x, y);
+  // a phone that is only shorter because the variables are open keeps the height it was given, unless it's made shorter still
+  const meant = (h, { full, cap }) => full > cap && h > cap - 4 ? full : h;
   // the side that isn't moved keeps the size it's meant to have, also while there's less room for it
   const kept2 = ([w, h], x, y) => { const [W, H] = LIVE.own || [LIVE.usual, 0]; return [x ? w : W, y ? h : H || Math.round(W * 2.06)]; };
-  g.onpointerdown = (e) => { if (e.button || !e.isPrimary) return; e.preventDefault(); g.setPointerCapture(e.pointerId); d = { x: e.clientX, y: e.clientY, w: LIVE.wide, h: $("hold").offsetHeight }; $("live").classList.add("sizing"); };
-  g.onpointermove = (e) => { if (!d) return; const x = d.x - e.clientX, y = e.clientY - d.y; if (!LIVE.now && Math.hypot(x, y) < 3) return; LIVE.now = sized([d.w + (way === "y" ? 0 : x), d.h + (way === "x" ? 0 : y)]); };
+  g.onpointerdown = (e) => { if (e.button || !e.isPrimary) return; e.preventDefault(); g.setPointerCapture(e.pointerId); d = { x: e.clientX, y: e.clientY, w: LIVE.wide, h: $("hold").offsetHeight, full: LIVE.full, cap: LIVE.cap }; $("live").classList.add("sizing"); };
+  g.onpointermove = (e) => { if (!d) return; const x = d.x - e.clientX, y = e.clientY - d.y; if (!LIVE.now && Math.hypot(x, y) < 3) return; LIVE.now = sized([d.w + (way === "y" ? 0 : x), meant(d.h + (way === "x" ? 0 : y), d)]); };
   g.onpointerup = g.onpointercancel = () => { if (!d) return; const size = LIVE.now; d = null; $("live").classList.remove("sizing"); if (size) keepSize(kept2(size, way !== "y", way !== "x")); };
   g.ondblclick = () => keepSize(0);
   g.onkeydown = (e) => { const n = { ArrowLeft: [20, 0], ArrowRight: [-20, 0], ArrowDown: [0, 20], ArrowUp: [0, -20] }[e.key]; if (!n && e.key !== "Home" || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); keepSize(n ? by2(...n) : 0); };
