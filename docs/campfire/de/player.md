@@ -62,7 +62,7 @@ Kopie.
   den Einstellungen schaltet sie aus. Vor dem ersten Tippen auf die Seite spielt ein Browser
   keinen ab.
 - **Die Einstellungen** öffnest du mit dem Zahnrad über der Liste der Chats, bei manchen
-  Designs darunter: *Ton*, *Musik* (nur bei einer Geschichte mit Musik), *Mitteilungen*,
+  Designs darunter: *Ton* und *Musik* (jeweils nur bei einer Geschichte, die so etwas hat), *Mitteilungen*,
   *Nachrichtentöne*, *Vollbild* (nur in der Android-App), *Wartezeiten*, *Nachtmodus*,
   *Sprache* (nur bei einer Geschichte in mehreren Sprachen) und *Design* (nur bei einer
   Geschichte, die es wählen lässt).
@@ -70,9 +70,9 @@ Kopie.
   Geschichte oder sonst nach dem Gerät. Mit *an* und *aus* bleibt jede Geschichte dunkel
   oder hell. Eine Geschichte, die einen `mode` setzt und das Design nicht wählen lässt,
   bietet ihn nicht an.
-- **Neue Nachrichten machen keinen Ton**, und ihre Mitteilungen auch nicht, bis du
-  *Nachrichtentöne* einschaltest. Bei einer Geschichte mit eigenem `message sound` sind sie
-  von Anfang an eingeschaltet; ohne ihn ist es ein kurzer Klang.
+- **Neue Nachrichten machen nur bei einer Geschichte mit eigenem `message sound` einen Ton**,
+  ebenso ihre Mitteilungen, bis du *Nachrichtentöne* ausschaltest. Ist *Ton* aus, sind sie
+  es auch; schaltest du sie ein, geht *Ton* mit an.
 - **Designs:** *Standard*, zehn eigene (*Bubblegum*, *Paper*, *Wildflower*, *Night garden*,
   *Neon*, *Terminal*, *Riot*, *Brick*, *Orbit* und *Walnut*), acht nach dem Vorbild
   bekannter Chat-Apps (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
@@ -116,9 +116,9 @@ sehen oder geschlossen ist.
 - **Antippen** holt die Seite nach vorn und öffnet bei einer Chat-Geschichte den Chat der
   Nachricht.
 - Der Titel nennt, wer spricht, oder die Gruppe (dann steht der Name vor dem Text), sonst
-  die Geschichte, und der Text ist die Zeile ohne ihre Formatierung. Sie ist stumm, außer
-  *Nachrichtentöne* ist in den Einstellungen an. Das ist erst so, wenn du es einschaltest,
-  oder bei einer Geschichte mit `message sound`.
+  die Geschichte, und der Text ist die Zeile ohne ihre Formatierung. Sie ist stumm in einer Chat-Geschichte ohne
+  `message sound` und überall, wo *Nachrichtentöne* in den Einstellungen aus ist, wie am
+  Anfang bei jeder Geschichte, die kein Chat ist.
 - **Von Anfang an eingeschaltet** und für jede Geschichte einzeln gemerkt. Beim ersten
   Tippen in einer Geschichte fragt der Browser um Erlaubnis. Sagst du Nein oder hat der
   Browser keine Mitteilungen, steht es in den Einstellungen, und die Geschichte geht

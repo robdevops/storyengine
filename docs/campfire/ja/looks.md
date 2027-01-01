@@ -31,7 +31,7 @@ message sound: tap.mp3
 | `light 名前`、`dark 名前` | 明るいときと暗いときの、下の色のどれか。`rgb`か`rrggbb`で書く。inkではタグの始まりになるので、`#`は付けない |
 | `bubbles`、`pictures` | メッセージとプロフィール画像の角：`round`、`soft`、`square` |
 | `text font`、`title font` | 2 MBまでのWOFF2、WOFF、TTF、OTF |
-| `message sound`、`sent sound`、`choice sound` | メッセージが届いたとき、送ったとき、選択肢が出たときの音。2 MBまでのMP3。`message sound`があると、読者の「メッセージ音」は最初からオンになり、メッセージと通知で音が鳴る。なければ、読者がオンにするまで鳴らない |
+| `message sound`、`sent sound`、`choice sound` | メッセージが届いたとき、送ったとき、選択肢が出たときの音。2 MBまでのMP3。`message sound`があると、読者の「メッセージ音」は最初からオンになり、メッセージと通知で音が鳴る。なければこの設定は出ず、音は鳴らない |
 | `layout` | `log`にすると、トークの一覧の代わりに文章が1列に並ぶ。ヘッダーはなく、選択肢は下に出る。すべてのトークのメッセージが順に並ぶので、トークがひとつだけの物語に向いている |
 
 色の名前：`background`（背景）、`panel`（パネル）、`text`（文字）、`muted`（小さい文字）、`line`（線）、`button`（ボタン）、`bubble`と`bubble text`（相手のメッセージ）、`mine`と`mine text`（読者のメッセージ）、`accent`と`accent text`（ボタンと目印）、`active`（リンク、オンラインの人）、`wait`と`wait text`（待ち時間のカード）。

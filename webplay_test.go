@@ -284,6 +284,22 @@ prefs.sound = false; csAgain(null); pass(20); see("off"); return out;`
 	}
 }
 
+// TestWebChatSoundRows checks that a chat story's settings show Sound, Music and Message sounds only where there is something to hear,
+// and that Message sounds follow Sound.
+func TestWebChatSoundRows(t *testing.T) {
+	const script = `
+const mp3 = (n) => ["cst/media/" + n, { blob: new Blob(["ID3 " + n]) }], load = async (head, line, ...files) => { chatStop(); await startChat(new Map([["cst/gate.twee", { blob: new Blob([":: StorySettings\nskin: paper\n" + head + "\n\n:: Start\n[chat Alice]\nAlice: Listen.\n" + line + "\n[[Yes|Two]]\n\n:: Two\nBye.\n"]) }], ...files.map(mp3)]), true); };
+const out = [], row = (k) => [...document.querySelectorAll("#panel button")].find((b) => b.textContent.startsWith(word(k))), rows = () => { CSM.settings(); const l = ["sound", "music", "chime"].filter(row).join("+"); history.back(); return l; };
+prefs.sound = true; for (const a of [["", ""], ["", "[sound lamp.mp3]"], ["", "[sound lamp.mp3]", "lamp.mp3"], ["music: rain.mp3", "", "rain.mp3"], ["message sound: tap.mp3", ""], ["message sound: tap.mp3", "", "tap.mp3"], ["sent sound: tap.mp3", "", "tap.mp3"]]) { await load(...a); out.push(rows()); await sleep(2000); }
+await load("message sound: tap.mp3", "", "tap.mp3"); CSM.settings(); const is = () => [prefs.sound, chimes()].join(); out.push(is()); row("sound").click(); out.push(is()); row("chime").click(); out.push(is()); row("chime").click(); out.push(is()); return out;`
+	var got []string
+	webPage(t, "", script, &got)
+	want := []string{"", "", "sound", "music", "", "sound+chime", "sound", "true,true", "false,false", "true,true", "true,false"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 // TestWebChatBack checks that each press of the back button does something:
 // after a reload or a restart with screens open, and after a notification has
 // closed them.

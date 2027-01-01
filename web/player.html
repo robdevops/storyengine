@@ -14765,8 +14765,9 @@ function notifyMode() {
   if (v === 'grouped' || v === 'separate' || v === 'off') return v;
   return 'grouped';
 }
-// whether a message that comes, and a notification, makes a sound: not until the reader turns it on, but in a chat story with a message sound of its own
-const chimeOn = () => (typeof prefs.chime === "boolean" ? prefs.chime : !!(CS.on && CS.skin.own && CS.skin.own.sounds.message));
+// whether a message that comes, and a notification, makes a sound: in a chat story only where its theme has a message sound, and then until the reader turns it off; elsewhere once the reader turns it on
+const chimeHas = () => !CS.on || csHears([csThemeSounds().message]);
+const chimeOn = () => chimeHas() && (typeof prefs.chime === "boolean" ? prefs.chime : !!CS.on);
 const chimes = () => prefs.sound && chimeOn();
 const ownPage = (() => { let z = document.getElementById("ownStory"); try { z ||= window.parent !== window && window.parent.campfireLook ? window.parent.document.getElementById("ownStory") : null; } catch (e) { /* another site's page around this one */ } return z; })(); // the story inside this page (the editor's Export web page), or in the page of the phone around it
 // (a page opened from a file can't keep the permission; Chrome on Android, and the browsers made from it, show a page's notifications only through a service worker)
@@ -17447,7 +17448,7 @@ function netMenu() {
   const row = (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
   row("Translations" + (NET.tr.size ? ": " + [...NET.tr.keys()].map(netLangName).join(", ") : ""), "list", [["Add a translation file", () => $("#pickFiles").click()]]);
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); NET.O.$mute(!prefs.sound); netMenu(); }, prefs.sound ? "on" : ""]]);
-  uniNotify(row, netMenu);
+  uniNotify(row, netMenu, () => NET.O.$mute(false));
   if (NET.days.done && NET.days.list.length) row("Go back to", "seg", NET.days.list.map((d) => ["Day " + d.n, () => netDayBack(d)]));
   row("Game files", "list", [["My library", () => showStart()],
     ["Reset progress", async () => { const D = NET.days; closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true)) || !NET.on || NET.days !== D) return; netStop(true); NET.fs.clear(); NET.days = { done: false, over: false, list: [] }; NET.over = undefined; NET.seen = []; if (NET.db) kvKeep(NET.db, NET.key + ":days", NET.days); NET.dirty = true; netKeep(true); try { netStart(); } catch (e) { showStart(e.message, true); } }, "danger"], ...updateKey()]);
@@ -20283,7 +20284,8 @@ const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title
 /* GAMES] */
 // The player's own switch of the notifications, for a game whose settings have none: a row of PANEL, and the same in a menu.
 const notifyRow = () => ({ label: chatSay("notify", "Notifications"), note: notifySays(), on: notifyOn(), set: (v) => setNotifyMode(v ? "grouped" : "off", v) });
-const chimeRow = () => ({ label: chatSay("chime", "Message sounds"), get on() { return chimeOn(); }, set(v) { prefs.chime = v; savePrefs(); } });
+// Message sounds are off while Sound is, and bring it back when they are turned on; then loud() does what the switch of Sound does.
+const chimeRow = (loud) => ({ label: chatSay("chime", "Message sounds"), get on() { return chimes(); }, set(v) { prefs.chime = v; const was = prefs.sound; prefs.sound ||= v; savePrefs(); if (!was && v && loud) loud(); } });
 // In the mobile app: whether the phone's status bar is hidden. A web page can't.
 const fullRow = () => (APP ? [{ label: chatSay("full", "Full screen"), get on() { return !!prefs.full; }, set(v) { prefs.full = v; savePrefs(); APP.full(v); } },
   ...(APP.opens === undefined ? [] : [{ label: chatSay("opens", "Open campfires.ink links"), get on() { return APP.opens; }, set(v) { APP.setOpens(v); } }])] : []); // (links to published stories: in our own Android app only)
@@ -20296,9 +20298,9 @@ async function updateLook(then) { if (!APP || !APP.update) return; const at = aw
 updateLook(); document.addEventListener("visibilitychange", () => { if (!document.hidden) updateLook(); });
 /* [GAMES */
 const chatOn = (on) => (on ? chatSay("on", "on") : chatSay("off", "off"));
-const uniNotify = (row, again) => { const r = notifyRow(); row(r.label + ": " + r.note[0].toLowerCase() + r.note.slice(1), "seg", [[r.label + ": " + chatOn(r.on), () => { r.set(!r.on); again(); }, r.on ? "on" : ""], chimeKey(again), ...fullKey(again)]); };
+const uniNotify = (row, again, loud) => { const r = notifyRow(); row(r.label + ": " + r.note[0].toLowerCase() + r.note.slice(1), "seg", [[r.label + ": " + chatOn(r.on), () => { r.set(!r.on); again(); }, r.on ? "on" : ""], chimeKey(again, loud), ...fullKey(again)]); };
 const rowKey = (r, again) => [r.label + ": " + chatOn(r.on), () => { r.set(!r.on); again(); }, r.on ? "on" : ""];
-const chimeKey = (again) => rowKey(chimeRow(), again), fullKey = (again) => fullRow().map((r) => rowKey(r, again)), updateKey = () => updateRow().map((r) => [r.label, r.act]);
+const chimeKey = (again, loud) => rowKey(chimeRow(loud), again), fullKey = (again) => fullRow().map((r) => rowKey(r, again)), updateKey = () => updateRow().map((r) => [r.label, r.act]);
 // (what was waited for can have come while the menu was open)
 function uniSkip() { const q = UC.P.next(); if (q) UC.from -= Math.max(0, q.due - uniNow()); }
 // The game's code for its studio's next one, once the story is over: to read, and to copy.
@@ -20319,7 +20321,7 @@ function uniMenu() {
   if (UC.langs.length > 1) row(chatSay("language", "Language"), "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
   row(chatSay("sound", "Audio"), "seg", [[chatSay("sound", "Sound") + ": " + chatOn(prefs.sound), () => { prefs.sound = !prefs.sound; savePrefs(); uniHush(); uniMenu(); }, prefs.sound ? "on" : ""],
     [chatSay("music", "Music") + ": " + chatOn(prefs.music), () => { prefs.music = !prefs.music; savePrefs(); uniTune(); uniMenu(); }, prefs.music ? "on" : ""]]);
-  uniCodeRow(sh, row); uniThemeRow(row); uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row(chatSay("map", "Map"), "list", [[chatSay("openMap", "Open the map"), () => { closeMenu(); uniMap(); }]]);
+  uniCodeRow(sh, row); uniThemeRow(row); uniNotify(row, uniMenu, uniHush); if (Object.keys(UC.S.places).length && uniMapOf()) row(chatSay("map", "Map"), "list", [[chatSay("openMap", "Open the map"), () => { closeMenu(); uniMap(); }]]);
   { const j = filmMenu(); if (j) row("Videos", "list", [[j.label, () => { closeMenu(); j.act(); }]]); } sideRows(row);
   row(chatSay("files", "Game files"), "list", [[chatSay("other", "My library"), () => showStart()],
     [chatSay("restart", "Reset progress"), async () => { closeMenu(); if (!(await confirmBox(chatSay("eraseAsk", "Erase all progress in this story and start again?"), chatSay("restartYes", "Reset"), chatSay("cancel", ""), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"], ...updateKey()]);
@@ -21489,9 +21491,9 @@ function dayMenu() {
   const sh = $("#sheet"), row = uniRow(sh), P = UC.P, D = UC.day, S = UC.S, t = P.times(), wait = t && !P.s.stop ? P.s.at + t.delay - Date.now() : 0; sh.textContent = "";
   if (wait > 0) row("Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min"), "list", [["Skip the wait", () => { closeMenu(); daySkip(); }]]);
   if (UC.langs.length > 1) row("Language", "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
-  const flip = (k) => { prefs[k] = !prefs[k]; savePrefs(); const c = D.w && UC.ui.ref(D.w.set, D.w.set.v[k]); if (c) dayToggle(c, prefs[k], true); uniHush(); dayMusic(); dayMenu(); }, on = notifyOn();
+  const turned = (k) => { const c = D.w && UC.ui.ref(D.w.set, D.w.set.v[k]); if (c) dayToggle(c, prefs[k], true); uniHush(); dayMusic(); }, flip = (k) => { prefs[k] = !prefs[k]; savePrefs(); turned(k); dayMenu(); }, on = notifyOn();
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => flip("sound"), prefs.sound ? "on" : ""]].concat(D.w && D.w.music ? [["Music: " + (prefs.music ? "on" : "off"), () => flip("music"), prefs.music ? "on" : ""]] : []));
-  row("Notifications", "seg", [["Notifications: " + (on ? "on" : "off") + notifyBut(), () => { setNotifyMode(on ? "off" : "grouped", true); dayMenu(); }, on ? "on" : ""], chimeKey(dayMenu), ...fullKey(dayMenu)]);
+  row("Notifications", "seg", [["Notifications: " + (on ? "on" : "off") + notifyBut(), () => { setNotifyMode(on ? "off" : "grouped", true); dayMenu(); }, on ? "on" : ""], chimeKey(dayMenu, () => turned("sound")), ...fullKey(dayMenu)]);
   const days = Object.keys(P.s.days).map(Number).filter((d) => d <= P.s.d).sort((a, b) => a - b); if (S.done && days.length) row("Go back to", "seg", days.map((d) => [dayWord() + " " + (d + 1), () => dayBack(d)]));
   row("Game files", "list", [["My library", () => showStart()], ["Reset progress", dayReset, "danger"], ...updateKey()]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
@@ -22665,7 +22667,7 @@ const CHATS = (() => {
      passed: the checkpoints passed since the last choice, answer or going back}; play() takes a step and reads on to where it stops. */
   class Story {
     constructor(src, lang) {
-      Object.assign(this, { src, title: src.title, digest: src.digest, lang: lang || "", cast: [], chats: [], groups: [], ends: [], labels: [], countdown: false, away: false, skip: false, quiet: false, always: false, reminders: REMIND, music: "", tracks: [], faces: [], skin: [] });
+      Object.assign(this, { src, title: src.title, digest: src.digest, lang: lang || "", cast: [], chats: [], groups: [], ends: [], labels: [], countdown: false, away: false, skip: false, quiet: false, always: false, reminders: REMIND, music: "", tracks: [], effects: [], faces: [], skin: [] });
       for (const l of src.settings) {
         const i = l.indexOf(":");
         if (i < 0) continue;
@@ -22687,7 +22689,7 @@ const CHATS = (() => {
       for (const l of src.lines) { const e = readLine(l, nobody); if (e.k === "chat") { add(this.chats, e.text); if (!this.groups.includes(e.text)) add(this.cast, e.text); } }
       // who is brought in first, second …: each has a colour of their own by it (the editor counts the same way)
       this.order = []; for (const l of src.lines) { const e = readLine(l, nobody); for (const n of e.k === "group" ? e.people || [] : e.k === "chat" ? [e.text] : e.k === "joined" ? [e.name] : []) if (this.cast.includes(n)) add(this.order, n); }
-      for (const l of src.lines) { const e = readLine(l, (n) => this.speaks(n), this.chats); if (e.k === "ending") add(this.ends, e.name); else if (e.k === "checkpoint") add(this.labels, e.text); else if (e.k === "music") add(this.tracks, e.file); else if (e.k === "profile") add(this.faces, e.file); }
+      for (const l of src.lines) { const e = readLine(l, (n) => this.speaks(n), this.chats); if (e.k === "ending") add(this.ends, e.name); else if (e.k === "checkpoint") add(this.labels, e.text); else if (e.k === "music") add(this.tracks, e.file); else if (e.k === "sound") add(this.effects, e.file); else if (e.k === "profile") add(this.faces, e.file); }
       add(this.tracks, this.music);
     }
     speaks(n) { return this.cast.includes(n); }
@@ -24136,7 +24138,8 @@ function csSound(name) {
 }
 function csHush() { for (const a of soundEls) if (a.src) { a.pause(); a.removeAttribute("src"); } }
 document.addEventListener("visibilitychange", () => { for (const a of soundEls) if (a.src && !a.ended) { if (document.hidden) a.pause(); else a.play().catch(() => {}); } });
-const csHasMusic = () => CS.S.tracks.some((n) => { const m = csMedia(n); return !!m && (m.kind === "sound" || m.kind === "music"); });
+const csHears = (names) => names.some((n) => { const m = n && csMedia(n); return !!m && (m.kind === "sound" || m.kind === "music"); }); // (whether one of these files is here)
+const csThemeSounds = () => { const l = csLook().own; return (l && l.sounds) || {}; };
 const csWaitLen = (t) => (CS.S.skip ? Math.min(t.full, CHATS.MAX_SKIP) : t.full);
 function csRun() {
   if (!CS.on) return; clearTimeout(CS.timer); const K = CS.K, told = []; let dirty = false;
@@ -24282,7 +24285,7 @@ const CSM = {
   aloud: soundOver, answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
   get more() { return G.more && (() => { location.href = G.more; }); },
   get foot() { return [...(G.tw ? G.tw.foot : []), ...(G.place ? [[word("report"), reportStory]] : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...(G.home && onHome() ? [] : G.home ? [[word("other"), () => { top.location.href = G.home + "/play/#library"; }]] : (APP && APP.only) || G.only ? [] : [[word("other"), () => showStart()]])]; },
-  settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: [
+  settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, quiet: !csHears([...CS.S.effects, ...Object.values(csThemeSounds())]), music: csHears(CS.S.tracks), own: CS.skin.own, more: [
     CS.langs.length > 1 ? [{ label: word("language"), value: csLangName(CS.code), page: { title: word("language"), groups: () => [CS.langs.map((l) => ({ label: csLangName(l), picked: l === CS.code, pick: () => csLang(l) }))] } }] : [],
     CSM.look.own && CSM.look.own.layout ? CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } })) : [], ...csNoteRows()], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
@@ -24342,7 +24345,7 @@ function csLook() {
   const p = !(CS.on && CS.skin.lock) && prefs.look && prefs.look[G.gameId]; return p && LOOKS[p] ? { id: p, own: null } : G.ask && LOOKS[G.ask] && !(CS.on && CS.skin.lock === "on") ? { id: G.ask, own: null } : CS.on ? { id: CS.skin.id, own: CS.skin.own } : { id: LOOK_DEFAULT, own: null };
 }
 // The settings of a chat story, or of another game shown with these screens: o.delays {on, set} for its waits, o.music
-// if it has music, o.sound(): its sound was turned off or on, o.own its own skin, o.more its own rows.
+// if it has music, o.quiet if it has no other sounds, o.sound(): its sound was turned off or on, o.own its own skin, o.more its own rows.
 function chatSettings(o) {
   const pick = (v) => { prefs.look = prefs.look || {}; prefs.look[G.gameId] = v; savePrefs(); CHATLOOK.dress(); CHATLOOK.draw(); }, is = (v) => { const l = csLook(); return v === "own" ? !!l.own : !l.own && l.id === v; };
   // a skin without a doodle (Default, the story's own) is shown by two of its colours
@@ -24354,8 +24357,8 @@ function chatSettings(o) {
   const nights = () => ["auto", "on", "off"].map((k) => ({ label: said(k), picked: night() === k, pick() { if (k === "auto") delete prefs.night; else prefs.night = k; savePrefs(); CHATLOOK.turn(); } }));
   const flip = (l, k, after) => ({ label: l, get on() { return prefs[k]; }, set(v) { prefs[k] = v; savePrefs(); if (after) after(); } });
   PANEL.open({ title: word("settings"), vars: CHATLOOK.vars, groups: () => [
-    [flip(word("sound"), "sound", o.sound), ...(o.music ? [flip(word("music"), "music", () => (prefs.music ? playMusic() : musicEl.pause()))] : []),
-      notifyRow(), chimeRow(), ...fullRow()],
+    [...(o.quiet ? [] : [flip(word("sound"), "sound", o.sound)]), ...(o.music ? [flip(word("music"), "music", () => (prefs.music ? playMusic() : musicEl.pause()))] : []),
+      notifyRow(), ...(chimeHas() ? [chimeRow(o.sound)] : []), ...fullRow()],
     o.delays ? [{ label: word("delays"), on: o.delays.on, set(v) { o.delays.on = v; o.delays.set(v); } }] : [],
     [...(CS.on && CSM.modeLock ? [] : [{ label: word("night"), value: said(night()), page: { title: word("night"), groups: () => [nights()] } }]), ...(CS.on && CS.skin.lock ? [] : [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [ours.map(theme), Object.keys(LOOKS).slice(ours.length).map(theme), [...(o.own ? [{ label: o.own.name, icon: swatch(CS.on && CS.skin.id, o.own), note: word("ownTheme"), picked: is("own"), pick: () => pick("own") }] : [])]] } }])],
     ...(o.more || []),
@@ -24861,7 +24864,7 @@ function openMenu() {
     nb.addEventListener('click', () => { playSfx('tap'); setNotifyMode(on ? 'off' : 'grouped', true); openMenu(); });
     aud.appendChild(nb);
   }
-  for (const r of [chimeRow(), ...fullRow()]) {
+  for (const r of [chimeRow(scnLoopsSync), ...fullRow()]) {
     const b = el('button', r.on ? 'btn on' : 'btn', `${r.label}: ${r.on ? 'on' : 'off'}`);
     b.addEventListener('click', () => { playSfx('tap'); r.set(!r.on); openMenu(); });
     aud.appendChild(b);

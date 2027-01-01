@@ -31,7 +31,7 @@ message sound: tap.mp3
 | `light 名称`、`dark 名称` | 下面某种颜色在浅色或深色模式下的值：`rgb` 或 `rrggbb`，不加 `#`，因为它在 ink 里表示标签的开头 |
 | `bubbles`、`pictures` | 消息和头像的边角：`round`（圆形）、`soft`（圆角）或 `square`（方形） |
 | `text font`、`title font` | WOFF2、WOFF、TTF 或 OTF，最大 2 MB |
-| `message sound`、`sent sound`、`choice sound` | 收到消息、发出消息、出现选项时的声音：MP3，最大 2 MB。有 `message sound` 时，读者的*消息提示音*一开始就是开的：消息和通知都有声音。没有的话就是静音，直到读者打开它 |
+| `message sound`、`sent sound`、`choice sound` | 收到消息、发出消息、出现选项时的声音：MP3，最大 2 MB。有 `message sound` 时，读者的*消息提示音*一开始就是开的：消息和通知都有声音。没有的话就不显示这项设置，也没有声音 |
 | `layout` | `log`：用一栏文字代替聊天列表，没有顶栏，选项在文字下方。所有聊天的消息按顺序排在一起，所以适合只有一个聊天的故事 |
 
 颜色有：`background`（背景）、`panel`（面板）、`text`（文字）、`muted`（小字）、`line`（线条）、`button`（按钮）、`bubble` 和 `bubble text`（别人的消息）、`mine` 和 `mine text`（读者的消息）、`accent` 和 `accent text`（按钮、醒目标记）、`active`（链接、在线的人）、`wait` 和 `wait text`（等待卡片）。

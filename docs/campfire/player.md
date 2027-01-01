@@ -61,16 +61,18 @@ It also opens [some commercial chat games](games/README.md), from your own copy.
   *Sound* in the settings turns them off. A browser plays none before the
   first tap on the page.
 - **Settings** open with the gear over the list of chats, or under it in
-  some skins: *Sound*, *Music* (only in a story that has some),
-  *Notifications*, *Message sounds*, *Full screen* (only in the mobile
-  app), *Delays*, *Night mode*, *Language* (only in a story with several)
+  some skins: *Sound* and *Music* (each only in a story that has some),
+  *Notifications*, *Message sounds* (only with a `message sound`),
+  *Full screen* (only in the mobile app), *Delays*, *Night mode*,
+  *Language* (only in a story with several)
   and *Theme* (only in a story that lets readers choose it).
 - **Night mode** is *Auto* at first: dark or light as the story's own `mode`
   has it, or else as the device has it. *On* and *Off* keep every story dark or
   light. A story that sets a `mode` and doesn't let readers choose the skin doesn't offer it.
-- **A message makes no sound** when it comes, nor does its notification,
-  until the reader turns *Message sounds* on. A story with a `message
-  sound` of its own starts with it on; without one, it is a short chime.
+- **A message makes a sound** when it comes, as does its notification, only
+  in a story with a `message sound` of its own, until the reader turns
+  *Message sounds* off. It is off while *Sound* is; turning it on turns
+  *Sound* on as well.
 - **Skins:** *Default*, ten themes of our own (*Bubblegum*, *Paper*,
   *Wildflower*, *Night garden*, *Neon*, *Terminal*, *Riot*, *Brick*,
   *Orbit* and *Walnut*), eight inspired by chat apps people know
@@ -118,9 +120,9 @@ or closed.
   chat.
 - The title is who speaks (for a group its name, with the speaker's
   before the text), else the story's title, and the text is the line
-  without its marks. It is silent unless *Message sounds* is on in the
-  settings, which it isn't until the reader turns it on, or in a story
-  with a `message sound`.
+  without its marks. It is silent in a chat story without a `message
+  sound`, and wherever *Message sounds* is off in the settings, as it is at
+  first in a story that isn't a chat.
 - **On from the start**, and kept per story. At your first tap in a story the
   browser asks for its permission. Refused, or with no notifications in the
   browser, the settings say so and the story goes on. Turn them off with
