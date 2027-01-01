@@ -36,7 +36,7 @@ message sound: tap.mp3
 | `light NOM`, `dark NOM` | Une des couleurs ci-dessous, pour le mode clair ou sombre : `rgb` ou `rrggbb`, sans `#`, qui commence un tag en ink |
 | `bubbles`, `pictures` | Les coins des messages et des photos de profil : `round`, `soft` ou `square` |
 | `text font`, `title font` | WOFF2, WOFF, TTF ou OTF, 2 Mo au plus |
-| `message sound`, `sent sound`, `choice sound` | Pour un message qui arrive, un message envoyé et des choix qui apparaissent : MP3, 2 Mo au plus. Avec un `message sound`, le réglage *Sons des messages* est activé au départ : on entend les messages et les notifications. Sans lui, ils sont muets jusqu’à ce qu’on l’active |
+| `message sound`, `sent sound`, `choice sound` | Pour un message qui arrive, un message envoyé et des choix qui apparaissent : MP3, 2 Mo au plus. Avec un `message sound`, le réglage *Sons des messages* est activé au départ : on entend les messages et les notifications. Sans lui, ce réglage n’apparaît pas et ils sont muets |
 | `layout` | `log` : une seule colonne de texte au lieu de la liste des discussions, sans en-tête, avec les choix en dessous. Les messages de toutes les discussions y sont, dans l’ordre : cela convient à une histoire avec une seule discussion |
 
 Les couleurs : `background`, `panel`, `text`, `muted` (petit texte), `line`, `button`,

@@ -34,7 +34,7 @@ message sound: tap.mp3
 | `light NAME`, `dark NAME` | 아래 색 중 하나를 밝은 모드나 어두운 모드에 맞게 정해요. `rgb`나 `rrggbb`로 쓰고 `#`은 빼세요. ink에서는 태그의 시작이거든요 |
 | `bubbles`, `pictures` | 메시지와 프로필 사진의 모서리: `round`(둥글게), `soft`(부드럽게), `square`(각지게) |
 | `text font`, `title font` | WOFF2, WOFF, TTF, OTF. 2MB까지 |
-| `message sound`, `sent sound`, `choice sound` | 메시지가 올 때, 보낼 때, 선택지가 나올 때 나는 소리: MP3, 2MB까지. `message sound`가 있으면 독자의 *메시지 소리*가 켜진 채로 시작해서 메시지와 알림에서 소리가 나요. 없으면 독자가 켤 때까지 소리가 나지 않아요 |
+| `message sound`, `sent sound`, `choice sound` | 메시지가 올 때, 보낼 때, 선택지가 나올 때 나는 소리: MP3, 2MB까지. `message sound`가 있으면 독자의 *메시지 소리*가 켜진 채로 시작해서 메시지와 알림에서 소리가 나요. 없으면 이 설정이 나오지 않고 소리도 나지 않아요 |
 | `layout` | `log`: 채팅 목록 대신 글을 한 단으로 보여 줘요. 머리글이 없고 선택지는 글 아래에 나와요. 모든 채팅의 메시지가 순서대로 나와서 채팅이 하나인 이야기에 어울려요 |
 
 색 이름은 이래요. `background`(배경), `panel`(패널), `text`(텍스트), `muted`(작은 텍스트), `line`(선),

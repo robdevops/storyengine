@@ -34,7 +34,7 @@ message sound: tap.mp3
 | `light NAME`, `dark NAME` | Eine der Farben unten, für hell oder dunkel: `rgb` oder `rrggbb`, ohne `#`, das in ink ein Tag beginnt |
 | `bubbles`, `pictures` | Die Ecken der Nachrichten und der Profilbilder: `round`, `soft` oder `square` |
 | `text font`, `title font` | WOFF2, WOFF, TTF oder OTF, bis 2 MB |
-| `message sound`, `sent sound`, `choice sound` | Für eine ankommende Nachricht, eine gesendete und für erscheinende Antworten: MP3, bis 2 MB. Mit einem `message sound` ist die Einstellung *Nachrichtentöne* im Player von Anfang an eingeschaltet: Nachrichten und Mitteilungen sind zu hören. Ohne ihn bleiben sie stumm, bis man sie dort einschaltet |
+| `message sound`, `sent sound`, `choice sound` | Für eine ankommende Nachricht, eine gesendete und für erscheinende Antworten: MP3, bis 2 MB. Mit einem `message sound` ist die Einstellung *Nachrichtentöne* im Player von Anfang an eingeschaltet: Nachrichten und Mitteilungen sind zu hören. Ohne ihn gibt es diese Einstellung nicht, und sie bleiben stumm |
 | `layout` | `log`: eine einzige Textspalte statt einer Liste von Chats, ohne Kopfzeile, die Antworten darunter. Darin stehen die Nachrichten aller Chats der Reihe nach, darum passt es zu einer Geschichte mit einem Chat |
 
 Die Farben: `background` (Hintergrund), `panel` (Leisten), `text` (Text), `muted`

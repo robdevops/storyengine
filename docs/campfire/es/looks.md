@@ -34,7 +34,7 @@ message sound: tap.mp3
 | `light NOMBRE`, `dark NOMBRE` | Uno de los colores de abajo, para el modo claro u oscuro: `rgb` o `rrggbb`, sin `#`, que empieza una etiqueta en ink |
 | `bubbles`, `pictures` | Las esquinas de los mensajes y de las fotos de perfil: `round`, `soft` o `square` |
 | `text font`, `title font` | WOFF2, WOFF, TTF u OTF, de hasta 2 MB |
-| `message sound`, `sent sound`, `choice sound` | Para un mensaje que llega, uno que se envía y opciones que aparecen: MP3, de hasta 2 MB. Con un `message sound`, el ajuste *Sonidos de mensajes* del lector empieza activado: los mensajes y las notificaciones se oyen. Sin él, no suenan hasta que el lector lo active |
+| `message sound`, `sent sound`, `choice sound` | Para un mensaje que llega, uno que se envía y opciones que aparecen: MP3, de hasta 2 MB. Con un `message sound`, el ajuste *Sonidos de mensajes* del lector empieza activado: los mensajes y las notificaciones se oyen. Sin él, ese ajuste no aparece y no suenan |
 | `layout` | `log`: una columna de texto en lugar de una lista de chats, sin encabezado y con las opciones debajo. Incluye los mensajes de todos los chats, en orden, así que va bien para una historia con un solo chat |
 
 Los colores: `background` (fondo), `panel`, `text` (texto), `muted` (texto pequeño), `line`

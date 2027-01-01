@@ -62,7 +62,7 @@ votre propre exemplaire.
   masquée. *Son*, dans les réglages, les désactive. Un navigateur n’en joue aucun avant le
   premier appui sur la page.
 - **Les réglages** s’ouvrent avec la roue dentée au-dessus de la liste des discussions, ou
-  en dessous avec certains habillages : *Son*, *Musique* (seulement si l’histoire en a),
+  en dessous avec certains habillages : *Son* et *Musique* (chacun seulement si l’histoire en a),
   *Notifications*, *Sons des messages*, *Plein écran* (seulement dans l’appli mobile),
   *Temps d’attente*, *Mode nuit*, *Langue* (seulement si l’histoire en a plusieurs) et
   *Thème* (seulement si l’histoire permet de le choisir).
@@ -70,9 +70,9 @@ votre propre exemplaire.
   l’histoire, ou sinon selon l’appareil. *activé* et *désactivé* gardent toutes les
   histoires sombres ou claires. Une histoire qui règle un `mode` et ne laisse pas
   choisir l’habillage ne le propose pas.
-- **Un message ne fait aucun son** en arrivant, sa notification non plus, tant que *Sons
-  des messages* n’est pas activé. Une histoire qui a son propre `message sound` commence
-  avec ce réglage activé ; sinon, c’est un court carillon.
+- **Un message fait un son** en arrivant, comme sa notification, seulement dans une
+  histoire qui a son propre `message sound`, tant que *Sons des messages* reste activé.
+  Ce réglage est désactivé quand *Son* l’est ; l’activer active aussi *Son*.
 - **Habillages :** *Par défaut*, dix thèmes à nous (*Bubblegum*, *Paper*, *Wildflower*,
   *Night garden*, *Neon*, *Terminal*, *Riot*, *Brick*, *Orbit* et *Walnut*), huit inspirés
   de messageries connues (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
@@ -117,8 +117,9 @@ quand la page est visible ou fermée.
   discussion du message.
 - Le titre est la personne qui parle (pour un groupe, le nom du groupe, et celui de la
   personne avant le texte), sinon le titre de l’histoire, et le texte est la ligne sans sa
-  mise en forme. Elle est muette, sauf si *Sons des messages* est activé dans les
-  réglages. Au départ, il ne l’est que dans une histoire avec un `message sound`.
+  mise en forme. Elle est muette dans une histoire-chat sans `message sound`, et partout où
+  *Sons des messages* est désactivé dans les réglages, comme au départ dans une histoire
+  qui n’est pas un chat.
 - **Activées d’emblée**, et réglées histoire par histoire. Au premier toucher dans
   une histoire, le navigateur demande son autorisation. En cas de refus, ou si le
   navigateur n’a pas de notifications, les réglages le disent et l’histoire continue. On

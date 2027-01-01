@@ -61,10 +61,10 @@ func webCode(t *testing.T, starts []string) string {
 
 // notifyParts are the player's shared notifications, and notifyStubs what
 // they use of the page.
-var notifyParts = []string{"const NT = ", "function notifyMode(", "const canNotify = ", "const notifyOn = ", "const notifyCan = ", "function notifySays(", "const chimeOn = ", "const chimes = ", "function setNotifyMode(", "const notifyFailed = ", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
+var notifyParts = []string{"const NT = ", "function notifyMode(", "const canNotify = ", "const notifyOn = ", "const notifyCan = ", "function notifySays(", "const chimeHas = ", "const chimeOn = ", "const chimes = ", "const chimeRow = ", "function setNotifyMode(", "const notifyFailed = ", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
 
 const notifyStubs = `
-const APP = null, ownPage = null, prefs = { sound: true }, CS = { on: false }, G = { gameId: "made up", app: null, title: null }, appNotifyRow = () => false, savePrefs = () => {}, notifyIcon = () => undefined, decodeEntities = (s) => s, oneLine = (s) => s, toast = () => {};
+const csHears = (names) => names.some(Boolean), csThemeSounds = () => (CS.skin.own && CS.skin.own.sounds) || {}; const APP = null, ownPage = null, prefs = { sound: true }, CS = { on: false }, G = { gameId: "made up", app: null, title: null }, appNotifyRow = () => false, savePrefs = () => {}, notifyIcon = () => undefined, decodeEntities = (s) => s, oneLine = (s) => s, toast = () => {};
 const shown = []; class Notification { static permission = "granted"; constructor(title, o) { this.title = title; this.body = o.body; this.silent = o.silent; this.shut = false; shown.push(this); } close() { this.shut = true; } }
 const window = { Notification, focus() { document.hidden = false; notifyClear(); } }, document = { hidden: false }; globalThis.Notification = Notification;
 const told = () => shown.splice(0).map((n) => n.title + ": " + n.body);
@@ -76,11 +76,12 @@ const told = () => shown.splice(0).map((n) => n.title + ": " + n.body);
 func TestWebChimes(t *testing.T) {
 	var got []bool
 	webParts(t, notifyParts, notifyStubs+`
-const out = [], show = () => { notifyShow("Alice", { body: "Hi" }); out.push(!shown.pop().silent); }, story = (sounds) => { CS.on = true; CS.skin = { own: sounds && { sounds } }; };
+const chatSay = (k, t) => t, out = [], show = () => { notifyShow("Alice", { body: "Hi" }); out.push(!shown.pop().silent); }, story = (sounds) => { CS.on = true; CS.skin = { own: sounds && { sounds } }; };
 show(); story(null); show(); story({}); show(); story({ message: "tap.mp3" }); show();
-prefs.chime = false; show(); story(null); prefs.chime = true; show(); prefs.sound = false; show();
+prefs.chime = false; show(); prefs.chime = true; show(); story(null); show(); out.push(chimeHas()); CS.on = false; out.push(chimeHas()); show(); prefs.sound = false; show();
+let loud = 0; const row = chimeRow(() => { loud++; }); out.push(row.on); row.set(true); out.push(row.on, prefs.sound, loud === 1); row.set(false); out.push(row.on); prefs.sound = false; prefs.chime = true; out.push(row.on); prefs.sound = true; out.push(row.on && loud === 1);
 console.log(JSON.stringify(out));`, &got)
-	if want := []bool{false, false, false, true, false, true, false}; !reflect.DeepEqual(got, want) {
+	if want := []bool{false, false, false, true, false, true, false, false, true, true, false, false, true, true, true, false, false, true}; !reflect.DeepEqual(got, want) {
 		t.Errorf("heard: %v, want %v", got, want)
 	}
 }

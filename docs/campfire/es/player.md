@@ -61,16 +61,16 @@ copia.
   oculta. *Sonido*, en los ajustes, los desactiva. Un navegador no reproduce ninguno antes
   del primer toque en la página.
 - **Los ajustes** se abren con el engranaje que está sobre la lista de chats, o debajo en
-  algunos temas: *Sonido*, *Música* (solo en una historia que la tenga), *Notificaciones*,
+  algunos temas: *Sonido* y *Música* (cada uno solo en una historia que los tenga), *Notificaciones*,
   *Sonidos de mensajes*, *Pantalla completa* (solo en la app para teléfonos), *Esperas*,
   *Modo noche*, *Idioma* (solo en una historia con varios) y *Tema* (solo en una historia
   que deje elegirlo).
 - **Modo noche** empieza en *automático*: oscuro o claro según el `mode` de la historia
   o, si no, según el dispositivo. *activado* y *desactivado* mantienen todas las historias
   oscuras o claras. Una historia que define un `mode` y no deja elegir el tema no lo ofrece.
-- **Un mensaje no suena** cuando llega, y su notificación tampoco, hasta que el lector
-  activa *Sonidos de mensajes*. Una historia con su propio `message sound` empieza con el
-  ajuste activado; sin él, el sonido es un timbre corto.
+- **Un mensaje suena** cuando llega, igual que su notificación, solo en una historia con su
+  propio `message sound`, hasta que el lector desactiva *Sonidos de mensajes*. Está
+  desactivado mientras lo esté *Sonido*; al activarlo se activa también *Sonido*.
 - **Temas:** *Predeterminado*, diez temas nuestros (*Bubblegum*, *Paper*, *Wildflower*,
   *Night garden*, *Neon*, *Terminal*, *Riot*, *Brick*, *Orbit* y *Walnut*), ocho inspirados
   en apps de chat conocidas (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
@@ -114,9 +114,9 @@ salvo en los casos de abajo.
 - **Un toque** trae la página al frente y, en una historia de chat, abre el chat del
   mensaje.
 - El título es quien habla o, si no, el título de la historia; en un grupo es el nombre del
-  grupo, y quien habla va antes del texto. El texto es la línea sin sus marcas. No suena a
-  menos que *Sonidos de mensajes* esté activado en los ajustes: no lo está hasta que el
-  lector lo activa, salvo en una historia con `message sound`.
+  grupo, y quien habla va antes del texto. El texto es la línea sin sus marcas. No suena en una historia
+  de chat sin `message sound`, ni donde *Sonidos de mensajes* esté desactivado en los
+  ajustes, como lo está al principio en las historias que no son un chat.
 - **Activadas desde el principio**, y se guardan para cada historia. Con el primer toque
   en una historia, el navegador pide permiso. Si se rechaza, o el navegador no tiene
   notificaciones, los ajustes lo dicen y la historia continúa. Se desactivan con

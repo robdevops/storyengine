@@ -258,7 +258,7 @@ the app's times, day or night.
   without its markup; the icon is the app's launcher icon (the picture
   of the manifest's icon Android would pick for a phone). It is silent
   unless *Message sounds* is on in the settings, which it isn't until
-  the reader turns it on, or in a chat story with a `message sound`.
+  the reader turns it on.
 - A click on one comes back to the page; coming back closes it,
   as the apps clear theirs.
 - The setting is the app's own when its settings have a notifications
