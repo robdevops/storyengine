@@ -84,7 +84,7 @@ Alice: Stay on the line.
 | `[Bob joined]`, `[Bob left]` | Someone comes into the group, or goes. In a private chat such a line is left out, and the check says so |
 | `[wait 8s]` | A wait. From 30 seconds, in a private chat, it shows `[Alice is busy]`: see *A wait's busy line* |
 | `[Alice is asleep 8h]` | A status of your own, shown while it waits: any words that end in a length. In a private chat, a plain `[wait …]` says "is busy" by itself; in a group, write `[Alice is busy 25m]` |
-| `[Alice is offline]`, `[Alice is busy]` | A status with no length: shown, with no wait, in a private chat or a group |
+| `[Alice is offline]`, `[Alice is busy]` | A status with no length: shown, with no wait, in a private chat or a group. A private chat's top bar shows it beside a dot until the next message: amber or the like for away or busy, grey or empty for other words, and `[Alice is online]` takes it back |
 | `[Friday]`, `[signal lost]` | A system message: a new day, or any other words of your own in brackets |
 | `[ask pet Name the hedgehog]` | Asks for a typed answer, kept in `$pet` (in ink, `pet`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | From here on, this music plays, over and over; or once, and then the music before it again |

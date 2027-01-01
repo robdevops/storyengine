@@ -485,10 +485,15 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .kwho {flex:none;border-radius:var(--rface)}
 #cs #csWho b {font:700 19px/1.15 var(--khead);display:block}
 #cs #csWho small {font-size:14px;color:var(--mut)}
-#cs #csWho u {display:inline-block;width:12px;height:12px;border-radius:50%;background:#2f5fd0;margin-right:7px;vertical-align:-1px}
-@media(prefers-color-scheme:dark){#cs #csWho u {background:#6f9aff}}
-#cs:is(.umessage,.wegossip,.bookface,.instasham,.crapchat,.bubblegum,.wildflower,.riot,.brick,.orbit,.walnut) #csWho u {width:8px;height:8px;border-radius:3px;background:var(--live);margin-right:6px;vertical-align:baseline}
-#cs #csWho u.off {background:var(--mut)}
+/* the bead beside what someone is: online, away (or busy), or whatever the story says. Each theme has its own three; away is a
+   warm one, unless that is how the theme shows online */
+#cs #csWho u {--on:var(--live);--aw:#e8980c;--of:var(--mut);--now:var(--bead,var(--on));display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--now);margin-right:6px}
+#cs #csWho u.away {--now:var(--aw)}
+#cs #csWho u.off {--now:var(--of)}
+/* where that one would look like online: only its edge */
+#cs:is(.bubblegum,.wildflower,.walnut,.telegrim) #csWho u.off {background:none;box-shadow:inset 0 0 0 1.5px var(--now)}
+#cs.default #csWho u {--on:#2f5fd0;width:12px;height:12px;margin-right:7px;vertical-align:-1px}
+@media(prefers-color-scheme:dark){#cs #csWho u {--aw:#ffb340} #cs.default #csWho u {--on:#6f9aff}}
 #cs .kmid {flex:1;min-height:0;position:relative}
 #cs #csLog {height:100%;overflow-y:auto;overscroll-behavior:contain;padding:8px 12px 12px}
 #cs #csMsgs {min-height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:9px;max-width:760px;margin:auto}
@@ -705,7 +710,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.whazzup #csFace {margin-left:-6px}
 #cs.whazzup #csWho b {font-size:17px}
 #cs.whazzup #csWho small {font-size:13px}
-#cs.whazzup #csWho u {display:none}
 #cs.whazzup #csChat {--dot:color-mix(in srgb,var(--ink) 10%,transparent);background:radial-gradient(circle at 12px 14px,var(--dot) 2.6px,#0000 3.2px) 0 0/52px 46px,radial-gradient(circle at 38px 35px,#0000 5.400px,var(--dot) 5.800px 7px,#0000 7.500px) 0 0/52px 46px,var(--bg)}
 #cs.whazzup #csMsgs {gap:8px}
 #cs.whazzup .kg {align-items:flex-start}
@@ -750,7 +754,8 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.bookface #csFaces:has(.kfav:not(.kdo)) {display:flex;gap:4px;overflow-x:auto;padding:4px 10px 8px}
 #cs.bookface .kfav {width:76px;flex:none;border-radius:14px;padding:6px 0}
 #cs:is(.bookface,.instasham) .kfav.kdo {display:none}
-#cs.bookface .kfav.here::after {content:"";position:absolute;left:50px;top:46px;width:12px;height:12px;border-radius:50%;background:#2a9b48;box-shadow:0 0 0 3px var(--bg)}
+#cs.bookface .kfav.here::after {content:"";position:absolute;left:50px;top:46px;width:12px;height:12px;border-radius:50%;background:var(--bead,#2a9b48);box-shadow:0 0 0 3px var(--bg)}
+#cs.bookface .kfav.away::after {background:#e8980c}
 #cs.bookface .krow {min-height:74px;padding:6px 10px;margin:0 6px;width:calc(100% - 12px);border-radius:14px;gap:12px}
 #cs.bookface .krow b.kn {font-size:16px;font-weight:500}
 #cs:is(.bookface,.instasham) .krow.un :is(.kn,.kp) {font-weight:700}
@@ -765,8 +770,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.bookface #csChat>header {box-shadow:0 1px 6px #0002}
 #cs.bookface #csWho b {font-size:17px}
 #cs.bookface #csWho small {font-size:13px}
-#cs:is(.bookface,.instasham) #csWho u {border-radius:50%;background:#2a9b48}
-#cs:is(.bookface,.instasham) #csWho u.off {background:var(--mut)}
+#cs:is(.bookface,.instasham) #csWho u {--on:#2a9b48}
 #cs.bookface .kg>div {gap:2px}
 #cs.bookface .km, #cs.bookface .me .km {border-radius:18px;padding:8px 13px 9px}
 #cs.bookface .kg:not(.me) .km:not(:first-child) {border-top-left-radius:5px}
@@ -897,7 +901,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.crapchat .kbar :focus-visible {outline-color:currentColor}
 #cs.crapchat #csChat>header {border-bottom:1px solid var(--line)}
 #cs.crapchat #csWho b {font-size:18px}
-#cs.crapchat #csWho u {border-radius:50%}
 #cs.crapchat #csMsgs {gap:14px}
 #cs.crapchat .kg.me {justify-content:flex-start}
 #cs.crapchat .kwho {display:none}
@@ -943,7 +946,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.telegrim .krow time {font-size:13px}
 #cs.telegrim #csWho b {font-size:16.5px;font-weight:650}
 #cs.telegrim #csWho small {font-size:13px;color:inherit}
-#cs.telegrim #csWho u {display:none}
+/* (the bar is in the accent colour: the bead goes with its text) */
+#cs.telegrim #csWho u {--bead:var(--on);--on:var(--keyink);--aw:#ffc247;--of:var(--keyink)}
+#cs.telegrim #csWho u.away {box-shadow:0 0 0 1.5px var(--keyink)}
 #cs.telegrim #csChat {background:linear-gradient(155deg,var(--bg),color-mix(in srgb,var(--bg) 74%,#a98ad0) 55%,color-mix(in srgb,var(--bg) 74%,#e0a07a))}
 #cs.telegrim #csMsgs:not(.kgrp) .kwho {display:none}
 #cs.telegrim .kg>div {max-width:min(85%,460px)}
@@ -1001,7 +1006,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.xitter #csFace>* {width:34px;height:34px}
 #cs.xitter #csWho b {font-size:17px;font-weight:800}
 #cs.xitter #csWho small {font-size:13px}
-#cs.xitter #csWho u {display:none}
 #cs.xitter .kint {display:flex;border-bottom:1px solid var(--line);padding-bottom:22px}
 #cs.xitter .kint button {display:none}
 #cs.xitter #csMsgs:not(.kgrp) .kwho {display:none}
@@ -1046,7 +1050,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.bubblegum #csChat>header {margin:max(8px,env(safe-area-inset-top)) 10px 4px;padding:5px 8px 5px 4px;border-radius:32px;background:linear-gradient(#fff,#ffeaf4 48%,#ffdbea 52%,#ffe9f3);border:1.5px solid var(--line);box-shadow:var(--shine),var(--lift)}
 #cs.bubblegum #csFace {order:1;margin:0 4px}
 #cs.bubblegum #csFace~i {display:none}
-#cs.bubblegum #csWho u {border-radius:50%;box-shadow:0 0 0 3px color-mix(in srgb,var(--live) 24%,#0000)}
+#cs.bubblegum #csWho u:not(.off) {box-shadow:0 0 0 3px color-mix(in srgb,var(--now) 24%,#0000)}
+#cs.bubblegum #csWho u {--aw:#f2a100}
+@media(prefers-color-scheme:dark){#cs.bubblegum #csWho u {--aw:#ffd35c}}
 #cs.bubblegum .km:not(.big) {border:1.5px solid var(--line);box-shadow:var(--lift)}
 #cs.bubblegum .me .km:not(.big) {border-color:#f27fb4;background:linear-gradient(#ffd3e7,#ffb3d5 46%,var(--out) 54%,#ffaed3);box-shadow:var(--shine),var(--lift)}
 #cs.bubblegum .km.typ {color:var(--live)}
@@ -1102,7 +1108,11 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.paper #csFace~i {display:none}
 #cs.paper #csWho b {font-size:21px}
 #cs.paper #csWho small {font-size:13px}
-#cs.paper #csWho u {display:none}
+/* ink on paper: a full dot, a half one in ochre, an empty ring */
+#cs.paper #csWho u {--aw:#b0720f;width:9px;height:9px;background:none;box-shadow:inset 0 0 0 1.5px var(--now);vertical-align:-1px}
+#cs.paper #csWho u:not(.off) {background:var(--now)}
+#cs.paper #csWho u.away {background:linear-gradient(90deg,var(--now) 50%,#0000 0)}
+@media(prefers-color-scheme:dark){#cs.paper #csWho u {--aw:#dfa544}}
 #cs.paper #csLog {padding:22px 24px 26px}
 #cs.paper #csMsgs {gap:20px}
 #cs.paper #csMsgs:not(.kgrp) .kwho {display:none}
@@ -1150,7 +1160,8 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.wildflower .kfoot button {text-decoration:underline;text-decoration-color:var(--gilt);text-underline-offset:4px}
 #cs.wildflower #csChat>header {background:var(--card);border-bottom:1px solid var(--gilt);box-shadow:0 3px 0 var(--card),0 4px 0 color-mix(in srgb,var(--gilt) 45%,var(--card));z-index:1}
 #cs.wildflower :is(#csFace,.kbig) {box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--gilt)}
-#cs.wildflower #csWho u {border-radius:50%;border-bottom-left-radius:0}
+#cs.wildflower #csWho u {--aw:#d98200;border-bottom-left-radius:0}
+@media(prefers-color-scheme:dark){#cs.wildflower #csWho u {--aw:#f3b04a}}
 #cs.wildflower #csLog {padding-top:16px}
 #cs.wildflower .km {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gilt) 55%,var(--in))}
 #cs.wildflower .me .km, #cs.wildflower .km.big {box-shadow:none}
@@ -1188,8 +1199,10 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.nightgarden #csQ {border-radius:4px;box-shadow:inset 0 0 0 1px var(--au)}
 #cs.nightgarden .kfoot {justify-content:center}
 #cs.nightgarden #csChat>header {background:var(--card);border-bottom:1px solid var(--au);box-shadow:0 2px 0 var(--card),0 3px 0 color-mix(in srgb,var(--au) 55%,var(--card));z-index:1}
-#cs.nightgarden #csWho u {width:10px;height:10px;border-radius:50%;background:none;box-shadow:inset 3px -1px 0 var(--live)}
-#cs.nightgarden #csWho u.off {box-shadow:inset 0 0 0 1px var(--mut)}
+/* a thin moon; its own is gold at night, so away is a rose one */
+#cs.nightgarden #csWho u {--aw:#b85a12;width:10px;height:10px;background:none;box-shadow:inset 3px -1px 0 var(--now)}
+#cs.nightgarden #csWho u.off {box-shadow:inset 0 0 0 1px var(--now)}
+@media(prefers-color-scheme:dark){#cs.nightgarden #csWho u {--aw:#ff8f6b}}
 #cs.nightgarden #csLog {padding-top:16px}
 #cs.nightgarden .km {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--au) 40%,var(--in))}
 #cs.nightgarden .me .km {box-shadow:inset 0 0 0 1px var(--au)}
@@ -1224,6 +1237,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.neon #csQ {border:2px solid var(--ink);border-radius:12px}
 #cs.neon #csChat>header {background:var(--card);border-bottom:2px solid var(--ink);box-shadow:0 4px 0 #ff9d7a,0 8px 0 #ffd447,0 12px 0 #7fd6bd;position:relative;z-index:1;margin-bottom:12px}
 #cs.neon #csWho b {font-style:italic;font-weight:800}
+#cs.neon #csWho u {--aw:#d98a00}
+#cs.neon #csWho u:not(.off) {box-shadow:0 0 7px var(--now)}
+@media(prefers-color-scheme:dark){#cs.neon #csWho u {--aw:#ffe14a}}
 #cs.neon #csLog {padding-top:14px}
 #cs.neon .km {border:2px solid var(--ink);padding:7px 12px 8px}
 #cs.neon .kg:not(.me) .km:last-child:not(.big) {box-shadow:3px 3px 0 #7fd6bd}
@@ -1303,7 +1319,11 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.terminal #csChat>header {-webkit-backdrop-filter:none;backdrop-filter:none;margin:0 12px;padding-inline:0;border-bottom:3px double var(--line)}
 #cs.terminal #csWho b {font-size:17px}
 #cs.terminal #csWho small {font-size:13.5px}
-#cs.terminal #csWho u {background:var(--live);width:9px;height:13px;border-radius:0;vertical-align:-1px}
+/* a full block, half of one, an empty one */
+#cs.terminal #csWho u {--aw:#c98700;width:9px;height:13px;border-radius:0;vertical-align:-1px}
+#cs.terminal #csWho u.away {background:linear-gradient(#0000 50%,var(--now) 0)}
+#cs.terminal #csWho u.off {background:none;box-shadow:inset 0 0 0 1.5px var(--now)}
+@media(prefers-color-scheme:dark){#cs.terminal #csWho u {--aw:#ffc53d}}
 #cs.terminal .km {border:1px solid var(--line);padding:6px 11px 8px}
 #cs.terminal .kg:not(.me) .km {border-left:4px solid var(--line)}
 #cs.terminal .me .km {border-color:var(--out);background:repeating-linear-gradient(#0000 0 2px,#0000000f 2px 3px),var(--out);text-shadow:none}
@@ -1357,8 +1377,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.riot #csChat>header button.kib:hover {background:#3a3734}
 #cs.riot #csWho b {font-size:20px;line-height:1.35;padding:1px 0 2px}
 #cs.riot #csWho small {display:block;color:#cdc7b9;margin-top:3px}
-#cs.riot #csWho u {background:#d6ee2b;border-radius:0;transform:rotate(12deg)}
-#cs.riot #csWho u.off {background:#97917f}
+#cs.riot #csWho u {--bead:var(--on);--on:#d6ee2b;--aw:#ff7a2e;--of:#97917f;border-radius:0;transform:rotate(12deg)}
 #cs.riot .kg>div {gap:7px}
 #cs.riot #csMsgs {gap:13px}
 #cs.riot .km:not(.big) {padding:9px 15px 10px}
@@ -1413,7 +1432,10 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.brick #csChat>header {padding:4px 8px 8px 6px;border-bottom:2px solid var(--ink)}
 #cs.brick #csWho b {font-size:18px}
 #cs.brick #csWho small {font-size:13px}
+/* four squares, two of them, or only the edge: the screen has one colour */
 #cs.brick #csWho u {border-radius:0}
+#cs.brick #csWho u.away {--now:var(--live);width:9px;height:9px;background:conic-gradient(var(--now) 25%,#0000 0 50%,var(--now) 0 75%,#0000 0)}
+#cs.brick #csWho u.off {background:none;box-shadow:inset 0 0 0 1.5px var(--now)}
 #cs.brick #csLog {padding:12px 14px 14px}
 #cs.brick .kg>div {gap:10px}
 #cs.brick #csMsgs {gap:14px}
@@ -1461,7 +1483,8 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.orbit .kbad {border-radius:7px;font-weight:650}
 #cs.orbit #csChat>header {padding:max(10px,env(safe-area-inset-top)) 10px 14px 6px;background:var(--tick) 18px 100%/calc(100% - 36px) 5px no-repeat,linear-gradient(var(--line),var(--line)) 18px 100%/calc(100% - 36px) 1px no-repeat}
 #cs.orbit #csFace {margin:0 8px 0 5px}
-#cs.orbit #csWho u {border-radius:50%;box-shadow:0 0 0 3px color-mix(in srgb,var(--live) 26%,#0000)}
+#cs.orbit #csWho u {--aw:#d17a00;box-shadow:0 0 0 3px color-mix(in srgb,var(--now) 26%,#0000)}
+@media(prefers-color-scheme:dark){#cs.orbit #csWho u {--aw:#ffb04d}}
 #cs.orbit #csWho u.off {box-shadow:none}
 #cs.orbit .km:not(.big) {box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 color-mix(in srgb,var(--live) 34%,var(--line))}
 #cs.orbit .me .km:not(.big) {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--live) 32%,var(--out));background:linear-gradient(160deg,color-mix(in srgb,var(--live) 9%,var(--out)),var(--out) 60%)}
@@ -1480,6 +1503,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.orbit dialog:not(.kprof,#csView) {border-radius:18px 18px 0 0}
 /* Walnut: cream paper by day, a tuning dial's glow by night; three stripes, answers as the set's push keys */
 #cs.walnut {--a:#d8952b;--b:#c4591c;--c:#7d3115;--rays:linear-gradient(var(--a) 0 5px,var(--b) 0 10px,var(--c) 0);background:radial-gradient(120% 55% at 50% 0,color-mix(in srgb,var(--key) 13%,var(--bg)),var(--bg))}
+/* its lamp is amber at night when someone is online: away is an ember then */
+#cs.walnut #csWho u {--aw:#db8f00}
+@media(prefers-color-scheme:dark){#cs.walnut #csWho u {--aw:#f2683c}}
 #cs.walnut h1, #cs.walnut #csWho b, #cs.walnut .kq, #cs.walnut dialog h2, #cs.walnut .kint b {font-family:"Cooper Black","Cooper Std",ChatBri,"Bookman Old Style",serif;font-weight:800;font-synthesis:none;letter-spacing:-.025em}
 #cs.walnut h1 {font-size:31px;line-height:1.02}
 #cs.walnut .ktop {padding-bottom:29px;position:relative;margin-bottom:8px}
@@ -1495,7 +1521,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.walnut #csChat>header {position:relative;background:var(--card);padding-bottom:20px}
 #cs.walnut #csChat>header::after {content:"";position:absolute;left:0;right:0;bottom:0;height:12px;background:linear-gradient(var(--a) 0 4px,var(--b) 0 8px,var(--c) 0)}
 #cs.walnut #csFace {margin:0 6px}
-#cs.walnut #csWho u {border-radius:50%}
 #cs.walnut .km:not(.big) {box-shadow:0 1px 2px #2a14052e,inset 0 0 0 1px color-mix(in srgb,var(--line) 70%,#0000)}
 #cs.walnut .me .km:not(.big) {box-shadow:0 1px 2px #2a140540,inset 0 1px 0 #ffd9a03d}
 #cs.walnut #csTray {background:linear-gradient(var(--card),color-mix(in srgb,var(--opt) 45%,var(--card)));box-shadow:inset 0 1px var(--line);padding-top:13px}
@@ -22142,8 +22167,39 @@ const CHATWORDS = (() => {
     if (!close && !t.startsWith(" ")) return null;
     t = l === "ja" ? t.replace(/^[はが]\s*/, "") : l === "ko" ? t.replace(/^\s*(?:님)?(?:[은는이가])?\s+/, "") : t.trim(); const is = IS[l] && IS[l] + " "; return is && t.startsWith(is) ? t.slice(is.length) : t.trim() || null;
   }
+  // what a status says of someone: "on" (online), "away" (away or busy), or "off" for all other words. For the story's
+  // language and English, in this order: words for online; for away, after up to two others ("still very busy"); for away
+  // though they say no (any other no is "off", and so is the past); and the words that can stand beside online, like "now"
+  const SEEN = {
+    en: ["online|available", "away|busy|idle|afk|brb|(?:be )?right back|stepp(?:ed|ing) (?:away|out)|unavailable|occupied", "not available|no longer available|do(?: not|n't) disturb|can(?:not|'t| not) (?:talk|answer|reply)", "now|back|again|still|finally|currently|is"],
+    de: ["online|verfügbar|erreichbar", "abwesend|beschäftigt|weg|gleich (?:zurück|wieder da)|inaktiv", "nicht (?:\\p{L}+ )?(?:verfügbar|erreichbar|ansprechbar|stören)", "jetzt|wieder|noch|gerade|immer|endlich"],
+    fr: ["en ligne|connectée?|disponible", "absente?|occupée?|indisponible|inactif|inactive|revient vite", "(?:pas|plus) disponible|(?:pas|plus) répondre|ne pas déranger", "maintenant|de|nouveau|toujours|enfin|à"],
+    es: ["en línea|conectad[oa]|disponible", "ausente|ocupad[oa]|inactiv[oa]", "no (?:está )?disponible|no puede responder|no molestar", "ahora|de|nuevo|otra|vez|ya|sigue|todavía|por|fin"],
+    it: ["online|in linea|conness[oa]|disponibile", "assente|occupat[oa]|impegnat[oa]|inattiv[oa]", "non (?:è |più |è più )?disponibile|non può rispondere|non disturbare", "ora|adesso|di|nuovo|ancora|finalmente"],
+    pt: ["online|em linha|conectad[oa]|disponível", "ausente|ocupad[oa]|indisponível|inativ[oa]", "não (?:está )?disponível|não pode responder|não (?:perturbe|incomodar|perturbar)", "agora|de|novo|ainda|já|finalmente"],
+    nl: ["online|beschikbaar|bereikbaar", "afwezig|bezig|druk|weg|zo terug|inactief", "niet (?:meer )?(?:beschikbaar|bereikbaar|storen)", "nu|weer|nog|steeds|eindelijk"],
+    pl: ["online|dostępn[ya]", "zaraz wraca|zajęt[ya]|nieobecn[ya]|niedostępn[ya]|nieaktywn[ya]", "nie (?:jest |jest już )?dostępn[ya]|nie może (?:teraz )?(?:odpisać|odpowiedzieć|rozmawiać)|nie przeszkadzać", "teraz|znowu|znów|już|jest|nadal"],
+    sv: ["online|uppkopplad|tillgänglig", "borta|upptagen|strax tillbaka|otillgänglig|inaktiv", "(?:inte|ej) (?:tillgänglig|anträffbar)|stör (?:inte|ej)|kan inte svara", "nu|igen|åter|fortfarande|äntligen"],
+    tr: ["çevrimiçi|müsait", "uzakta|meşgul|boşta", "müsait değil|rahatsız etme\\p{L}*", "şu|an|şimdi|yine|yeniden|tekrar|hâlâ|hala"],
+    ru: ["в сети|онлайн|доступ(?:ен|на)", "отош[её]л|отошла|занята?|недоступ(?:ен|на)|неактив(?:ен|на)", "не[та]* на месте|не может (?:сейчас )?(?:ответить|говорить)|не беспокоить", "сейчас|снова|опять|уже|ещё|еще|теперь"],
+    uk: ["у мережі|в мережі|онлайн|доступн(?:ий|а)", "відійшов|відійшла|зайнят(?:ий|а)|недоступн(?:ий|а)|неактивн(?:ий|а)", "не[має]* на місці|не може (?:зараз )?(?:відповісти|говорити)|не турбувати", "зараз|знову|вже|ще|тепер"],
+    ja: ["オンライン", "離席|退席|取り込み中|忙し|多忙|留守|席を外", "手が離せ", "今は?|現在は?|また|再び|やっと|中|です|に(?:なりました|なった)|、"],
+    ko: ["온라인|접속 ?중", "자리 ?비움|자리를 비|바빠|바쁨|바쁘|바쁜|부재중|다른 용무|방해 ?금지", "받을 수 없|답할 수 없", "지금은?|현재|다시|이제|상태|이에요|예요|입니다|이다"],
+    zh: ["在线|在線|上线|上線", "离开|離開|暂离|暫離|(?<![帮幫急])忙|离席|離席|勿扰|勿擾|请勿打扰|請勿打擾", "不方便|不在电脑前|不便", "现在|現在|目前|刚刚|剛剛|刚|剛|又|重新|已经|已經|已|正|了|中"],
+  };
+  const NOT = "not|no|never|neither|nor|\\p{L}+n't|hardly|barely|was|were|last|ago|until|nicht|nie|niemals|kein|war|zuletzt|pas|plus|jamais|était|nunca|tampoco|estaba|estuvo|non|mai|nemmeno|neanche|era|não|nem|estava|niet|nooit|laatst|nie|nigdy|był[ao]?|ostatnio|inte|ej|aldrig|senast|değil|не|ни|никогда|был[ао]?|ні|ніколи|був|була|більше";
+  const NOT_CJK = /ない|ません|なかった|でした|ではな|않|아니|아님|안 |못 |였|었|不|没|沒|未|曾/;
+  function mood(text, name) {
+    if (text === fill(ALL.busy[L], { name })) return "away";
+    const t = (state(text, name) || text).normalize("NFC").toLowerCase().replace(/\u2019/g, "\x27").replace(/[\s.!\u2026\u3002\uff01]+$/, ""), all = [...new Set([LANGS[L], "en"])].map((l) => [SEEN[l], ["ja", "ko", "zh"].includes(l)]);
+    const has = (re) => new RegExp(re, "u").test(t), word = (w, cjk) => (cjk ? `(?:${w})` : `(?<![\\p{L}\x27])(?:${w})(?![\\p{L}\x27])`);
+    if (all.some(([w, cjk]) => has(word(w[2], cjk)))) return "away";
+    if (has(word(NOT, false)) || (all[0][1] && NOT_CJK.test(t))) return "off";
+    if (all.some(([w, cjk]) => has(cjk ? word(w[1], true) : `^(?:is )?(?:[\\p{L}\x27]+ ){0,2}(?:${w[1]})(?!\\p{L})`))) return "away";
+    return all.some(([w, cjk]) => { const by = cjk ? `(?:(?:${w[3]})\\s*)*` : ""; return has(cjk ? `^${by}(?:${w[0]})\\s*${by}$` : `^(?:(?:${w[3]}) )*(?:${w[0]})(?: (?:${w[3]}))*$`); }) ? "on" : "off";
+  }
   return {
-    LANGS, ALL, state,
+    LANGS, ALL, state, mood,
     // the language the words are in from here on
     use(code) { L = at(code); tag = String(code).toLowerCase() === "es-419" ? "es-419" : LANGS[L]; rules = new Intl.PluralRules(tag); },
     of: (k, code) => ALL[k][at(code)],
@@ -23440,6 +23496,7 @@ const CHATLOOK = (() => {
   function vars() {
     const t = M.look.own || {}, c = Object.assign({}, L[dark ? "dark" : "light"], t.light && !dark ? t.light : t.dark && dark ? t.dark : {}), v = {};
     for (const k of Object.keys(LOOK_VARS)) v["--" + LOOK_VARS[k]] = c[k];
+    const mine = (dark ? t.dark : t.light) || {}; if (mine.active) v["--bead"] = mine.active; // (who is online, in the story's own colour)
     const [r, rs] = LOOK_SHAPES[t.bubbles || L.bubbles], sys = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", own = (k) => (t.fonts && t.fonts[k] && fonts.includes(k) ? "ChatOwn" + k + ", " : "");
     v["--r"] = r; v["--rs"] = rs; v["--rface"] = FACE_SHAPES[t.pictures || L.pictures]; v["--rkey"] = (t.bubbles || L.bubbles) === "square" ? "3px" : L.key || "12px";
     v["--ktext"] = own("text") + L.text + ", " + sys; v["--khead"] = own("title") + (own("text") && !own("title") ? own("text") : "") + L.title + ", " + sys;
@@ -23505,7 +23562,7 @@ const CHATLOOK = (() => {
       return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${esc(c.id)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b>${t || (m && m.time) ? `<time>${esc(t ? word("now") : m.time)}</time>` : ""}</span><span class="kl">${st}${p}${n}</span></span></button>`;
     };
     // a face that opens its chat; .kdo is a group's, .here someone who is there now, .knt what they say of themselves
-    const fav = (c) => { const { u, p, n } = of(c), bio = !c.group && M.bio && M.bio(c.people[0] || c.title); return `<button class="kfav ${u ? "un" : ""} ${c.group ? "kdo" : c.state || (M.wait && c.people.includes(M.wait.who)) ? "" : "here"} ${open === c.id && wide.matches ? "on" : ""}" data-open="${esc(c.id)}">${icon(c, 56)}<b>${esc(c.title)}</b>${bio ? `<span class="knt">${esc(bio)}</span>` : ""}${p}${n}</button>`; };
+    const fav = (c) => { const { u, p, n } = of(c), bio = !c.group && M.bio && M.bio(c.people[0] || c.title); return `<button class="kfav ${u ? "un" : ""} ${c.group ? "kdo" : { on: "here", away: "here away" }[presence(c)] || ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${esc(c.id)}">${icon(c, 56)}<b>${esc(c.title)}</b>${bio ? `<span class="knt">${esc(bio)}</span>` : ""}${p}${n}</button>`; };
     const many = M.chats.length > 3, faces = M.chats.length > 4 && !s ? M.chats.map(fav).join("") : "", tabs = !many || s ? [] : ["all", "unread", ...(M.chats.some((c) => c.group) && !M.chats.every((c) => c.group) ? ["groups"] : [])];
     if (!s && !tabs.includes(tab)) tab = "all";
     const wanted = (c) => tab === "all" || (tab === "groups" ? c.group : unread(c.id) || open === c.id), them = M.chats.filter(wanted);
@@ -23563,14 +23620,16 @@ const CHATLOOK = (() => {
     blocks = out;
     if (fresh) { const e = ID("csm" + fresh); if (e) e.classList.add("knew"); }
     ID("csLog").scrollTop = stick ? 1e9 : y; paintVoice(); lengths();
-    const w = M.wait && M.wait.who && c.people.includes(M.wait.who) ? M.wait : null, state = w ? w.text : c.state;
-    const small = c.group ? esc([...c.people, word("andYou")].join(", ")) : M.typing[open] ? esc(word("typing")) : state ? `<u class="off"></u>${esc(plain(bare(state, c.title)))}` : "<u></u>" + esc(word("online"));
+    const state = said(c);
+    const small = c.group ? esc([...c.people, word("andYou")].join(", ")) : M.typing[open] ? esc(word("typing")) : state ? `<u class="${CHATWORDS.mood(state, c.title)}"></u>${esc(plain(bare(state, c.title)))}` : "<u></u>" + esc(word("online"));
     ID("csFace").innerHTML = icon(c, 42); ID("csFace").setAttribute("aria-label", word("profile", { name: c.title }));
     ID("csWho").innerHTML = `<span><b>${esc(c.title)}</b><small>${small}</small></span>`;
     ID("csWho").setAttribute("aria-label", word("details", { name: c.title }));
   }
   // A status beside the name it starts with: "Alice is busy" is "busy".
   const bare = (t, n) => CHATWORDS.state(t, n) || t;
+  // what a private chat's person is shown as: "on", "away" or "off", by their last status or the wait they are in
+  const said = (c) => (M.wait && M.wait.who && c.people.includes(M.wait.who) ? M.wait.text : c.state), presence = (c) => (said(c) ? CHATWORDS.mood(said(c), c.title) : "on");
   const endLine = () => M.end.stuck || (M.end.title ? word("endIs", { title: M.end.title }) : word("end"));
   // The choices, those that are pictures side by side.
   function options(Q) {

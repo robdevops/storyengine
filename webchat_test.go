@@ -822,6 +822,41 @@ console.log(JSON.stringify(bad));`, &bad)
 	}
 }
 
+// TestWebChatMood checks what the bead beside a person's status says: away for
+// those who are away or busy, in the story's language or English, online for
+// those who are, and neither for any other words.
+func TestWebChatMood(t *testing.T) {
+	var bad []string
+	webChat(t, `
+const { LANGS, ALL, mood } = CHATWORDS, bad = [], SAID = {
+  en: ["online|back online|now online|available", "away|busy|still busy|idle|be right back|Do not disturb|very busy right now|not available|no longer available", "offline|not busy|isn't busy|isn\u2019t away|no longer away|not online|isn't online|last seen online|was online|online 2 hours ago|asleep|busybody"],
+  de: ["online|wieder online|verfügbar", "abwesend|beschäftigt|noch beschäftigt|gerade nicht verfügbar|bitte nicht stören", "offline|nicht beschäftigt|nicht online|niemals online|zuletzt online um 5|war online"],
+  fr: ["en ligne|de nouveau en ligne|disponible", "absente|absent|occupé|toujours occupée|n'est plus disponible|ne pas déranger", "hors ligne|pas occupée|n'est jamais en ligne|était en ligne"],
+  es: ["en línea|conectada|disponible", "ausente|ocupada|ocupado|muy ocupado|ya no está disponible|no molestar", "desconectada|no está ocupada|nunca está en línea|estaba en línea"],
+  it: ["online|connessa", "assente|occupata|impegnato|non disponibile", "offline|mai online|nemmeno online|era online"],
+  pt: ["online|conectada", "ausente|ocupada|indisponível|não disponível", "offline|nunca está online|estava online"],
+  nl: ["online|weer online", "afwezig|bezig|nog bezig|niet bereikbaar|niet storen", "offline|niet bezig|laatst online"],
+  pl: ["online|dostępna", "zajęta|nieobecny|niedostępna|nie jest dostępna|nie może odpisać", "offline|nigdy online|była online|ostatnio online"],
+  sv: ["online|tillgänglig", "borta|upptagen|otillgänglig|stör ej", "offline|inte upptagen|ej online|senast online"],
+  tr: ["çevrimiçi|şu an çevrimiçi", "uzakta|meşgul|çok meşgul|müsait değil", "çevrimdışı|çevrimiçi değil|artık çevrimiçi değil|meşgul değil"],
+  ru: ["в сети|снова в сети|онлайн", "отошла|занята|занят|очень занята|сейчас не может ответить|не беспокоить|нет на месте", "не в сети|не занята|была в сети 5 минут назад|был онлайн"],
+  uk: ["у мережі|онлайн", "відійшла|зайнята|зайнятий|зараз не може відповісти|не на місці|немає на місці", "не в мережі|не у мережі|була в мережі 5 хвилин тому"],
+  ja: ["オンライン|オンラインです|再びオンライン", "離席中|取り込み中|まだ取り込み中|とても忙しい|今ちょっと忙しい", "オフライン|オンラインではありません|オンラインじゃない|忙しくない"],
+  ko: ["온라인|다시 온라인|현재 온라인", "자리 비움|지금 바빠요|너무 바빠요|현재 바쁨|방해 금지", "오프라인|온라인이 아니에요|온라인 아님|바쁘지 않아요"],
+  zh: ["在线|目前在线|刚上线", "离开|忙碌|正在忙|很忙|非常忙|还在忙|暂时离开|请勿打扰", "已离线|离线|不在线|不忙|在帮忙"],
+};
+LANGS.forEach((l, i) => {
+  CHATWORDS.use(l); if (!SAID[l]) return bad.push(l + ": not tried");
+  const own = ALL.busy[i].replace("{name}", "Alice"); if (mood(own, "Alice") !== "away") bad.push(l + ": its own busy line, " + own);
+  SAID[l].forEach((all, k) => { const want = ["on", "away", "off"][k]; for (const t of all.split("|")) for (const f of ["NFC", "NFD"]) if (mood(t.normalize(f), "Alice") !== want) bad.push(l + " " + f + ": " + t + " is " + mood(t, "Alice")); });
+  for (const [t, want] of [["Alice is away", "away"], ["Alice is offline", "off"], ["Alice is online", "on"]]) if (mood(t, "Alice") !== want) bad.push(l + ": in English, " + t + " is " + mood(t, "Alice"));
+});
+console.log(JSON.stringify(bad));`, &bad)
+	if len(bad) > 0 {
+		t.Errorf("the bead beside a status:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
 // webChatCarry takes the steps before of each case's play in the web
 // player, reads the play again on the story as edited, and takes those
 // after, as chatCarry does in storyengine.
