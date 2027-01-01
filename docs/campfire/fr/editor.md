@@ -79,7 +79,7 @@ Son + crée tout près un nouveau passage déjà relié. Le menu *Point de repri
 ou y ajoute un point de reprise. *Relier* crée un lien vers un
 autre passage, ou change celui où se trouve le curseur : tapez quelques lettres d’un
 nom, puis Tab pour compléter avec la proposition du haut. Ou survolez un passage de la carte
-avec la souris, et faites glisser le point qui apparaît dessous jusqu’au passage où il mène. Sous le texte, *Choix* → *Une
+avec la souris, et faites glisser le point qui apparaît dessous jusqu’au passage où il mène, ou cliquez sur le point, puis sur ce passage. Sous le texte, *Choix* → *Une
 seule réponse, puis la ligne suivante* écrit une ligne `You:` : un seul bouton, sans
 nouveau passage.
 

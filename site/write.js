@@ -165,9 +165,7 @@ function linkAt(t, at) { for (const m of t.matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))
 // asks where a passage leads. l: a link in it that is to lead elsewhere, else one is added
 function join(a, l = null) { joining = a.id; chosen = l; aim(false); $("join").hidden = false; $("joinSay").textContent = l ? $t("\"{choice}\" leads to", { choice: l.say.trim() }) : $t("Link \"{title}\" to", { title: a.title }); $("joinTo").value = l && named(l.to) ? l.to : ""; $("joinTo").setAttribute("list", "names"); place(); $("joinTo").focus(); $("joinTo").select(); }
 function aim(on) { aiming = on; $("map").classList.toggle("pick", !!joining); $("map").classList.toggle("aim", on); $("joinRow").hidden = $("joinTip").hidden = on; if (on) $("joinSay").textContent = $t("Click the passage it leads to"); }
-let dotted = -1e4; // (when a dot was last clicked: the second press of a double click picks nothing)
 function joined(b) {
-  if (b?.id === joining && performance.now() - dotted < TWICE) return;
   const a = by(joining), l = chosen; joining = 0; chosen = null; aim(false); $("join").hidden = true; let at = -1;
   if (a && b) { step(); if (typeof b === "string") { b = b.replace(/[[\]|]/g, "").trim() || a.title; b = named(b) || add(b, a); }
     if (l) { const w = l.say.trim() === b.title ? `[[${b.title}]]` : `[[${l.say}|${b.title}]]`; a.text = a.text.slice(0, l.at) + w + a.text.slice(l.end); at = l.at + w.length; toast($t("\"{choice}\" now leads to \"{title}\".", { choice: l.say.trim(), title: b.title })); }
@@ -175,15 +173,15 @@ function joined(b) {
   else if (a && l) at = l.end; if (a) remake(a); draw(); replay(); if (at >= 0 && win(a.id)) setTimeout(() => { const w = win(a.id); if (w) { w.text.focus(); w.text.setSelectionRange(at, at); } }, 30); // (after the click that picked it)
 }
 $("aim").onclick = () => aim(true);
-// The dot under a passage on the map: a line dragged from it to another passage, or to its window, links the two. Clicked, it asks
-// where to, as Link does; let go anywhere else, or with Escape, nothing changes. At the map's edge the map moves along
+// The dot under a passage on the map: a line dragged from it to another passage, or to its window, links the two. Clicked,
+// the line follows the mouse until the next click. Let go or clicked anywhere else, or with Escape, nothing changes. At the map's edge the map moves along
 let tug = null; const led = () => { const at = document.elementFromPoint(tug.x, tug.y), e = at?.closest("#cards .card,#knobs i,.edit"), p = e && by(+(e.dataset.id || e.dataset.from || e.dataset.win)); return p && p.id !== tug.id ? p : null; };
 // it shows only under the passage the mouse is over (with a finger, the toolbar's Link does the same)
 function hover(e) {
   if (tug) return; const at = e.type === "pointerover" && e.pointerType !== "touch" && e.target.closest("#cards .card,#knobs i"); hovered = at ? +(at.dataset.id || at.dataset.from) : 0;
   for (const k of $("knobs").children) k.classList.toggle("near", +k.dataset.from === hovered);
 }
-$("map").addEventListener("pointerover", hover); $("map").addEventListener("pointerleave", hover);
+$("map").addEventListener("pointerover", hover); $("map").addEventListener("pointerleave", (e) => { if (tug?.loose) tug.out = true; hover(e); });
 function wired() {
   const a = by(tug.id); if (!a) { unwire(); return; } if (!tug.moved) return; const b = box(a), M = $("map").getBoundingClientRect(), x = (tug.x - M.left - view.x) / view.z, y = (tug.y - M.top - view.y) / view.z, from = b.y + b.h; tug.to = led();
   $("wire").setAttribute("d", `M${b.cx} ${from}Q${b.cx} ${from + Math.min(90, Math.hypot(x - b.cx, y - from) / 2)} ${x} ${y}`); $("wire").toggleAttribute("hidden", false); marks(tug.to);
@@ -191,11 +189,20 @@ function wired() {
 const marks = (p) => { for (const e of document.querySelectorAll(".card,.edit")) e.classList.toggle("to", !!p && +(e.dataset.id || e.dataset.win) === p.id); };
 function unwire() { tug = null; $("wire").toggleAttribute("hidden", true); $("map").classList.remove("wiring"); marks(null); draw(); }
 function nudge(now) {
-  if (!tug?.moved) return; const M = $("map").getBoundingClientRect(), s = Math.min(50, now - (tug.at || now)) / 1000, x = tug.x - M.left, y = tug.y - M.top, near = (d) => Math.max(0, Math.min(1, (36 - d) / 36)) * 700 * s, dx = near(x) - near(broad() - x), dy = near(y - over()) - near(M.height - y);
+  if (!tug?.moved) return; if (tug.out) { tug.at = now; requestAnimationFrame(nudge); return; } const M = $("map").getBoundingClientRect(), s = Math.min(50, now - (tug.at || now)) / 1000, x = tug.x - M.left, y = tug.y - M.top, near = (d) => Math.max(0, Math.min(1, (36 - d) / 36)) * 700 * s, dx = near(x) - near(broad() - x), dy = near(y - over()) - near(M.height - y);
   tug.at = now; if (dx || dy) { view.x += dx; view.y += dy; place(); } requestAnimationFrame(nudge);
 }
 function wiredUp(e) {
-  const { id, moved } = tug; if (e.type === "pointercancel") { unwire(); return; } if (moved) { tug.x = e.clientX; tug.y = e.clientY; } const a = by(id), b = moved && led(); unwire(); lifted = { at: e.pointerType === "touch" ? e.timeStamp : -1e4, pick: true }; if (!a) return; if (!moved) { dotted = performance.now(); join(a); return; } if (!b) return;
+  const { id, moved } = tug; if (e.type === "pointercancel") { unwire(); return; } lifted = { at: e.pointerType === "touch" ? e.timeStamp : -1e4, pick: true };
+  if (!moved) { Object.assign(tug, { moved: true, loose: true, since: e.timeStamp }); $("map").classList.add("wiring"); requestAnimationFrame(nudge); place(); return; } tug.x = e.clientX; tug.y = e.clientY; const b = led(); unwire(); wiredTo(by(id), b);
+}
+// the press that ends a line which follows the mouse: it is for nothing else, except on a button or panel, where it only lets go of the line
+function pressed(e) {
+  if (!$("map").contains(e.target) || (free(e) && !e.target.closest(".edit"))) { unwire(); return; } e.preventDefault(); e.stopPropagation(); lifted = { at: Infinity, pick: true };
+  if (e.target.closest("#knobs i") && e.timeStamp - tug.since < TWICE) return; /* (the second of a double click) */ tug.x = e.clientX; tug.y = e.clientY; const a = by(tug.id), b = e.button === 0 && led(); unwire(); wiredTo(a, b);
+}
+function wiredTo(a, b) {
+  if (!a || !b) return;
   sel = new Set([a.id]); open = 0; way = null; if (leads(a, b)) { draw(); toast($t("\"{from}\" leads to \"{title}\" already.", { from: a.title, title: b.title })); return; } joining = a.id; chosen = null; joined(b);
 }
 function tidy() {
@@ -831,7 +838,7 @@ map.addEventListener("mousedown", (e) => { if (e.detail > 1 && !free(e)) e.preve
 // a drag on the map or by a window's frame selects no text on its way: only one that starts in a text field does
 document.addEventListener("selectstart", (e) => { const t = e.target.closest ? e.target : e.target.parentElement; if (t && t.closest("#map,.edit") && !t.closest("textarea,input,select,pre")) e.preventDefault(); });
 // the click that a tap sends once the finger is off isn't for a window or button the tap has just brought there; after one that picks a passage, it is for nothing
-let lifted = { at: -1e4 }; addEventListener("pointerdown", () => { lifted = { at: -1e4 }; }, true);
+let lifted = { at: -1e4 }; addEventListener("pointerdown", (e) => { lifted = { at: -1e4 }; if (tug?.loose) pressed(e); }, true); addEventListener("pointerup", (e) => { if (lifted.at === Infinity) lifted.at = e.timeStamp; }, true);
 for (const k of ["mousedown", "mouseup", "click", "dblclick"]) addEventListener(k, (e) => { if (e.timeStamp - lifted.at > 700 || !(lifted.pick || !map.contains(e.target) || free(e))) return; e.preventDefault(); e.stopPropagation(); }, true);
 // touch: a finger moves the map, or the passages that are selected; two zoom it. Held on any passage, it then moves that one, with the
 // others selected if it is one of them; lifted without a move, it adds the passage to those selected or takes it out
@@ -842,9 +849,9 @@ function finger(e, p, l) {
   const on = p && !joining && sel.has(p.id) ? p : null, d = drag = { x: e.clientX, y: e.clientY, p: on, hit: p, line: l, was: on ? [...sel].map(by).filter(Boolean).map((q) => ({ q, x: q.x, y: q.y })) : { ...view }, moved: false };
   if (p && !joining) holding = setTimeout(() => { if (drag !== d || d.moved) return; d.held = true; d.p = p; tap = {}; d.had = sel.has(p.id); sel.add(p.id); open = 0; navigator.vibrate?.(12); draw(); }, 450);
 }
-map.addEventListener("pointermove", (e) => { if (tug) { if (e.pointerId !== tug.n || (!tug.moved && Math.hypot(e.clientX - tug.x, e.clientY - tug.y) < 5)) return; tug.x = e.clientX; tug.y = e.clientY; if (!tug.moved) { tug.moved = true; map.classList.add("wiring"); requestAnimationFrame(nudge); place(); } else wired(); return; } if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && fingers.size === 2) { const n = spread(), z = Math.max(pinch.least, Math.min(2, pinch.was.z * n.d / pinch.d)), k = z / pinch.was.z; view = { z, x: n.x - (pinch.x - pinch.was.x) * k, y: n.y - (pinch.y - pinch.was.y) * k }; place(); return; } } if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < (drag.held ? 8 : 5)) return; if (!drag.moved && drag.held) { if (!drag.had) { sel = new Set([drag.p.id]); draw(); } drag.was = [...sel].map(by).filter(Boolean).map((q) => ({ q, x: q.x, y: q.y })); } if (!drag.moved && drag.p) step(); drag.moved = true; clearTimeout(holding);
+map.addEventListener("pointermove", (e) => { if (tug) { if (tug.loose) tug.out = free(e) && !e.target.closest(".edit"); else if (e.pointerId !== tug.n || (!tug.moved && Math.hypot(e.clientX - tug.x, e.clientY - tug.y) < 5)) return; tug.x = e.clientX; tug.y = e.clientY; if (!tug.moved) { tug.moved = true; map.classList.add("wiring"); requestAnimationFrame(nudge); place(); } else wired(); return; } if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && fingers.size === 2) { const n = spread(), z = Math.max(pinch.least, Math.min(2, pinch.was.z * n.d / pinch.d)), k = z / pinch.was.z; view = { z, x: n.x - (pinch.x - pinch.was.x) * k, y: n.y - (pinch.y - pinch.was.y) * k }; place(); return; } } if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < (drag.held ? 8 : 5)) return; if (!drag.moved && drag.held) { if (!drag.had) { sel = new Set([drag.p.id]); draw(); } drag.was = [...sel].map(by).filter(Boolean).map((q) => ({ q, x: q.x, y: q.y })); } if (!drag.moved && drag.p) step(); drag.moved = true; clearTimeout(holding);
   if (drag.p) { for (const { q, x, y } of drag.was) { q.x = x + dx / view.z; q.y = y + dy / view.z; } moveCards(drag.was.map((w) => w.q)); $("bar").hidden = true; } else { map.classList.add("pan"); view.x = drag.was.x + dx; view.y = drag.was.y + dy; place(); } });
-const drop = (e) => { if (tug) { if (e.pointerId === tug.n) wiredUp(e); return; } clearTimeout(holding); if (fingers.delete(e.pointerId)) { pinch = null; const d = drag; lifted = { at: e.timeStamp }; if (d && e.type === "pointercancel") d.moved = true; if (d && d.hit) { drag = null; map.classList.remove("pan"); if (!d.moved && joining) { lifted.pick = true; joined(d.hit); return; } if (!d.moved && !d.held) { sel = new Set([d.hit.id]); open = 0; } if (d.held && !d.moved && d.had) sel.delete(d.hit.id); draw(); return; } } if (!drag) return; if (drag.p && !drag.moved && !joining && !e.ctrlKey && !e.metaKey && sel.size > 1) sel = new Set([drag.p.id]); if (!drag.p && !drag.moved && !joining) way = drag.line || null; if (!drag.p && !drag.moved && !joining && !drag.line && !$("side").hidden) { if ($("side").contains(document.activeElement)) document.activeElement.blur(); /* (what was typed there counts) */ $("side").hidden = true; layout(); } /* (the panels of the bar's buttons stay) */ else if (!drag.p && !drag.moved && !joining) { sel.clear(); open = 0; } drag = null; map.classList.remove("pan"); draw(); }; map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop);
+const drop = (e) => { if (tug) { if (e.pointerId === tug.n && !tug.loose) wiredUp(e); return; } clearTimeout(holding); if (fingers.delete(e.pointerId)) { pinch = null; const d = drag; lifted = { at: e.timeStamp }; if (d && e.type === "pointercancel") d.moved = true; if (d && d.hit) { drag = null; map.classList.remove("pan"); if (!d.moved && joining) { lifted.pick = true; joined(d.hit); return; } if (!d.moved && !d.held) { sel = new Set([d.hit.id]); open = 0; } if (d.held && !d.moved && d.had) sel.delete(d.hit.id); draw(); return; } } if (!drag) return; if (drag.p && !drag.moved && !joining && !e.ctrlKey && !e.metaKey && sel.size > 1) sel = new Set([drag.p.id]); if (!drag.p && !drag.moved && !joining) way = drag.line || null; if (!drag.p && !drag.moved && !joining && !drag.line && !$("side").hidden) { if ($("side").contains(document.activeElement)) document.activeElement.blur(); /* (what was typed there counts) */ $("side").hidden = true; layout(); } /* (the panels of the bar's buttons stay) */ else if (!drag.p && !drag.moved && !joining) { sel.clear(); open = 0; } drag = null; map.classList.remove("pan"); draw(); }; map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop);
 map.addEventListener("contextmenu", (e) => { if (!free(e)) e.preventDefault(); });
 map.addEventListener("wheel", (e) => { if (e.target.closest(".edit,#side,.dock,#join,#tray")) return; e.preventDefault(); const M = map.getBoundingClientRect(); if (e.ctrlKey || e.metaKey) zoom(Math.exp(-e.deltaY * .008), e.clientX - M.left, e.clientY - M.top); else { view.x -= e.deltaX; view.y -= e.deltaY; place(); } }, { passive: false });
 // The arrow keys go to the next passage that way, as the map lies, and the space bar to the one the first choice leads to. With Shift (or
