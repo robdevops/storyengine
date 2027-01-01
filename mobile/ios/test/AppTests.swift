@@ -56,7 +56,7 @@ final class AppTests: XCTestCase {
         let banner = home.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 200, dy: 74))
         let begun = Date()
         var said = "banner:"
-        while Date().timeIntervalSince(begun) < 60 { // (the story's waits are of 40 seconds)
+        while Date().timeIntervalSince(begun) < 120 { // (the story's waits are of 40 seconds, and a slow simulator has taken 70)
             let before = XCUIScreen.main.screenshot()
             banner.tap()
             if app.wait(for: .runningForeground, timeout: 2) { // (a tap too many would land in the app)
@@ -83,7 +83,8 @@ final class AppTests: XCTestCase {
             ("held", { note.press(forDuration: 1.2) })
         ]
         for (name, way) in ways where note.exists {
-            said += "\n\(name): type \(note.elementType.rawValue), \(note.frame), hittable \(note.isHittable)"
+            guard let seen = try? note.snapshot() else { continue } // (a banner can go between two looks at it)
+            said += "\n\(name): type \(seen.elementType.rawValue), \(seen.frame)"
             way()
             let opened = app.wait(for: .runningForeground, timeout: 8)
             picture("\(name) " + words)

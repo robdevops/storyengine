@@ -67,8 +67,8 @@ Link führt, und dieser Abschnitt öffnet sich in einem eigenen Fenster. Das geh
 den Namen unten links, wo ein ausgewählter Pfeil die beiden Abschnitte zeigt, die er
 verbindet. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich an Stelle des
 jetzigen; *Zurück* über dem Text führt dann zum vorigen. *Abschnitte in neuen Fenstern
-öffnen*, im Menü mit dem Zahnrad oben rechts, tauscht beides. Ein einfacher Klick auf
-den Namen im Text kopiert ihn. In diesem Menü sind auch
+öffnen*, im Menü mit dem Zahnrad oben rechts, tauscht beides. *Titel kopieren*, neben
+dem Titel und in der Leiste auf der Karte, kopiert den Titel des Abschnitts. In diesem Menü sind auch
 der Regler *Deckkraft* (für Fenster und Leisten), die Sprache und die Hilfe. Zieh den
 Rand eines Fensters neben der Karte, um seine Breite zu ändern; ein Doppelklick darauf
 stellt die übliche wieder her. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
