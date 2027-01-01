@@ -209,7 +209,7 @@ npx wrangler secret put ADMIN_KEY             # the mark that admin/ shows for t
 npm run deploy
 ```
 
-`.github/workflows/nightly.yml` builds the site with
+`.github/workflows/site.yml` builds the site with
 `LIBRARY=https://stories.campfires.ink`. Without `LIBRARY` the site has no trace of the library. After a change to the player, the Worker or the translations,
 `npm run deploy` again. An older database needs the `ALTER TABLE` lines at the top
 of `schema.sql` that it hasn't had yet, and then the whole file once more for new

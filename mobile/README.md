@@ -80,7 +80,8 @@ as an app bundle for Google Play, which the app builder
 ([`site/app.html`](../site/app.html)) starts from. The browser puts the
 author's story, name, icon and id into it, and signs it with a key made there
 for that author ([`site/apk.js`](../site/apk.js)). The base is unsigned and
-has neither our app's id nor our key. The `nightly` workflow puts it on the site.
+has neither our app's id nor our key. The `site` workflow puts it on the site, and
+builds it again only when a file it is made from has changed.
 
 ## What the app adds
 

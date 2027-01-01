@@ -81,10 +81,10 @@ is its `<h1>`. Once a story is open, the tab shows the story's own title.
 `node scripts/site.js OUT` (Node 22) builds <https://campfires.ink> into the
 folder `OUT`: the home page (`site/index.html`), the player for your own stories
 (`play/`), the same on the starter story and on Between floors (`starter/` and
-`example/`, each with its `story.zip`), and the format for Twine. The nightly
-build publishes it from `main`. To look at it: `python3 -m http.server -d OUT`.
+`example/`, each with its `story.zip`), and the format for Twine. The `site`
+workflow publishes it whenever `main` changes. To look at it: `python3 -m http.server -d OUT`.
 With `LIBRARY` set to where the [stories library](../library/README.md) runs, it
-gets that library's pages too, as the nightly build does.
+gets that library's pages too, as that workflow does.
 
 `write/` is the story editor: `site/write.html`, `write.css` and `write.js`,
 with `twee.js`, which reads and writes Twee 3, `translate.js`, which keeps a
@@ -134,7 +134,7 @@ indentation and changes nothing else. So comment as much as the code needs.
 
 `node scripts/twineformat.js web/player.html > campfire.js` writes the same copy
 as a story format, so that Twine itself plays a chat story and colours its
-lines. The nightly build puts it at `https://campfires.ink/campfire.js`: give
+lines. The site has it at `https://campfires.ink/campfire.js`: give
 Twine that address under *Twine → Story Formats → Add*. (For a copy of your own,
 use a web server that compresses what it sends, as Twine waits two seconds for
 it.)

@@ -1,0 +1,105 @@
+name: site
+# Puts the site (scripts/site.js) on GitHub Pages as soon as main changes, once Pages is on in the repo's settings (Pages,
+# Source: GitHub Actions). In it is the Twine story format, whose address authors give Twine: Twine reads it there each time it opens:
+#   https://campfires.ink/campfire.js
+# It runs no tests: run them before a push to main. ci.yml runs them too, beside this.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      pages: ${{ steps.pages.outputs.on }}
+      name: ${{ steps.pages.outputs.name }}
+    steps:
+      - name: skip if Pages is off
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT" # (a re-run can't take the first try's)
+          if gh api "repos/$GITHUB_REPOSITORY/pages" > /dev/null 2> err; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          elif grep -q "HTTP 404" err; then
+            echo "::notice::GitHub Pages is off, so the site isn't published"
+          else
+            cat err
+            exit 1
+          fi
+      - uses: actions/checkout@v5
+        if: steps.pages.outputs.on
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        if: steps.pages.outputs.on
+        with:
+          node-version: 22
+      # What the site's app builder makes authors' apps from (mobile/base.sh). It is unsigned, and nothing here has a key. The
+      # last one is used again until a file it is made from changes: list each of those here.
+      - name: the last app base
+        id: base
+        if: steps.pages.outputs.on
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            mobile/base.apk
+            mobile/base.aab
+          key: appbase-${{ hashFiles('mobile/**', 'web/**', 'starter/**', 'scripts/strip.js', 'scripts/storyonly.js', 'scripts/applock.js', 'site/oneskin.js') }}
+      - uses: actions/setup-java@v5
+        if: steps.pages.outputs.on && steps.base.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: app base
+        if: steps.pages.outputs.on && steps.base.outputs.cache-hit != 'true'
+        run: mobile/base.sh
+      - uses: actions/cache/save@v4
+        if: steps.pages.outputs.on && steps.base.outputs.cache-hit != 'true'
+        with:
+          path: |
+            mobile/base.apk
+            mobile/base.aab
+          key: ${{ steps.base.outputs.cache-primary-key }}
+      - name: build
+        if: steps.pages.outputs.on
+        env:
+          LIBRARY: https://stories.campfires.ink # (library/README.md)
+        run: |
+          node scripts/site.js out mobile/base.apk
+          for f in out/*.js; do node --check "$f"; done
+      # (as actions/upload-pages-artifact does, but with .well-known, which that leaves out)
+      - name: pack
+        if: steps.pages.outputs.on
+        run: tar --dereference --hard-dereference --owner=0 --group=0 -cf "$RUNNER_TEMP/artifact.tar" -C out .
+      - uses: actions/upload-artifact@v4
+        if: steps.pages.outputs.on
+        with:
+          name: ${{ steps.pages.outputs.name }}
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+  # A job of its own, as only this one can change the site
+  deploy:
+    needs: build
+    if: needs.build.outputs.pages
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.build.outputs.name }}
