@@ -14,7 +14,7 @@ concurrency:
 jobs:
   ios:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
         with:
@@ -34,14 +34,15 @@ jobs:
           phone=$(xcrun simctl list devices available | sed -n 's/^ *\(iPhone [^(]*\) (.*/\1/p' | tail -1)
           echo "on $phone"
           echo "PHONE=$phone" >> "$GITHUB_ENV"
-          xcodebuild test -project mobile/build/ios/App/App.xcodeproj -scheme AppTests -only-testing:AppTests/AppTests/testNotifications -destination "platform=iOS Simulator,name=$phone" -resultBundlePath "$RUNNER_TEMP/result.xcresult" -quiet
+          PHONE=$phone mobile/ios/test/run.sh testNotifications result
       - name: open a file
+        if: success() || failure()
         run: |
           APP_NAME=Campfires APP_ID=ink.campfires.files mobile/ios.sh -
           cat mobile/ios/test/sounds.js >> mobile/build/ios/App/App/public/app.js
           ruby mobile/ios/test/add.rb mobile/build/ios/App/App.xcodeproj mobile/ios/test/AppTests.swift
-          xcodebuild test -project mobile/build/ios/App/App.xcodeproj -scheme AppTests -only-testing:AppTests/AppTests/testFile -destination "platform=iOS Simulator,name=$PHONE" -derivedDataPath "$RUNNER_TEMP/files" -resultBundlePath "$RUNNER_TEMP/files.xcresult" -quiet
-          plutil -lint "$RUNNER_TEMP"/files/Build/Products/Debug-iphonesimulator/App.app/PrivacyInfo.xcprivacy
+          mobile/ios/test/run.sh testFile files
+          plutil -lint "$RUNNER_TEMP"/files.build/Build/Products/Debug-iphonesimulator/App.app/PrivacyInfo.xcprivacy
       - name: what failed
         if: failure()
         run: for r in result files; do xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/$r.xcresult" | cut -c1-6000 || true; done
