@@ -342,7 +342,7 @@ const spotOf = (p) => { const b = box(p); return [view.x + b.x * view.z, view.y 
 const chipOf = (n) => { const c = $("tray").querySelector(`[data-up="${n}"]`); if (!c) return null; const a = c.parentNode.getBoundingClientRect(), M = map.getBoundingClientRect(); return [a.left - M.left, a.top - M.top, a.width, a.height]; };
 // the width there is beside an open side panel, and how many windows fit in it
 // (the live preview stands furthest right, over the map, unless the window is so narrow that it has the whole of it)
-const slim = matchMedia("(max-width:860px)"), playing = () => !slim.matches && !document.body.classList.contains("fold"), pane = () => (playing() ? $("live").offsetWidth + GAP + juts() : 0), broad = () => map.clientWidth - pane();
+const slim = matchMedia("(max-width:860px)"), playing = () => !slim.matches && !document.body.classList.contains("fold"), pane = () => (playing() ? $("live").offsetWidth + GAP : 0), broad = () => map.clientWidth - pane();
 const room = () => broad() - (broad() > 700 ? cols.reduce((n, c) => n + (!c.live && c.has.some((x) => !$(x).hidden) ? c.w + GAP : 0), 0) : 0), holds = (w) => Math.floor((room() - GAP) / (w + GAP)), most = () => Math.max(1, Math.min(3, holds(LEAST)), holds(EASY)); // (up to three can be narrow; a wide screen takes more)
 // The panels: those with DOCKS' names stay open side by side, and "side" shows one of all the others. Each is as tall as what is in it, at most as the map.
 // They stand from the right, one under the other in a column (the live preview is the first) while they fit there, then in a new column left of it.
@@ -354,13 +354,13 @@ const panels = () => order.filter((n) => !$(n).hidden), noPanels = () => { for (
 function tile() {
   const up = panels(); if (!up.length) { cols = []; kept_ = ""; return; } const live = $("live"), first = over() + 2, H = map.clientHeight - first - (document.body.classList.contains("short") ? 14 : foot());
   const tall = (n, w) => { const s = $(n); s.style.width = w + "px"; return s.scrollHeight + s.offsetHeight - s.clientHeight; }, likely = (n, w) => Math.max(tall(n, w), n === "pFind" ? 320 : 0); // (a search that has found nothing yet will need more)
-  const plan = (names) => { const cols = playing() ? [{ live, w: live.offsetWidth, out: juts(), at: GAP, used: live.offsetHeight + (juts() && listHigh()), has: [] }] : []; cols.tight = false;
+  const plan = (names) => { const cols = playing() ? [{ live, w: live.offsetWidth, at: GAP, used: live.offsetHeight, has: [] }] : []; cols.tight = false;
     for (const n of names) {
-      const w = Math.min(n === "side" || slim.matches ? 400 : 348, broad() - 2 * GAP), last = cols.at(-1), at = last ? last.at + last.w + (last.out || 0) + GAP : GAP, own = cols.filter((c) => !c.live); let c = cols.find((c) => c.w >= w && c.used + GAP + likely(n, c.w) <= H);
+      const w = Math.min(n === "side" || slim.matches ? 400 : 348, broad() - 2 * GAP), last = cols.at(-1), at = last ? last.at + last.w + GAP : GAP, own = cols.filter((c) => !c.live); let c = cols.find((c) => c.w >= w && c.used + GAP + likely(n, c.w) <= H);
       if (!c && (!own.length || map.clientWidth - at - w >= SPARE)) cols.push(c = { w, at, used: -GAP, has: [] }); if (!c) { c = own.at(-1); cols.tight = true; } c.w = Math.max(c.w, w); c.has.push(n); c.used += GAP + likely(n, c.w);
     } return cols; };
   // as they were opened; if that doesn't fit, the tallest first, which often does
-  if (!LIVE.now) LIVE.stood = [live.offsetWidth, LIVE.high]; const key = [up, playing(), juts(), map.clientWidth, map.clientHeight, LIVE.stood].join(), fresh = key !== kept_; kept_ = key;
+  if (!LIVE.now) LIVE.stood = [live.offsetWidth, LIVE.high]; const key = [up, playing(), map.clientWidth, map.clientHeight, LIVE.stood].join(), fresh = key !== kept_; kept_ = key;
   if (fresh) cols = plan(up); if (fresh && cols.tight) { const other = plan([...up].sort((a, b) => likely(b, 348) - likely(a, 348))); if (!other.tight) cols = other; }
   if (cols[0]?.live) { const more = live.offsetWidth - cols[0].w; for (const c of cols) if (c.live) c.w += more; else c.at += more; } // (while the preview is being resized they only move along with its edge)
   for (const c of cols) { if (!c.has.length) continue; let y = first + (c.live ? live.offsetHeight + GAP : 0), left = first + H - y - GAP * (c.has.length - 1), k = c.has.length; const high = new Map(c.has.map((n) => [n, tall(n, c.w)])), gets = new Map();
@@ -405,8 +405,6 @@ function edges(e) {
     g.ondblclick = () => { if (of()) { keep(0); layout(); } };
   }
 }
-// how far the drawer of buttons stands out beside the phone: the panels and windows keep clear of it
-function juts() { const a = $("live"); return slim.matches || !a.classList.contains("drawn") ? 0 : $("pull").parentNode.offsetWidth + 7; }
 function layout() {
   if (pull && !wins.includes(pull)) pull = null; // (closed while its edge was held)
   for (const [b, n] of Object.entries(SHOWS)) $(b).setAttribute("aria-pressed", !$(n).hidden); $("bPlay").setAttribute("aria-pressed", playing());
@@ -423,16 +421,13 @@ function layout() {
 // the preview's size: its left edge changes the width, its lower edge the height, that corner both, as far as there's room and the map keeps some for a
 // passage. The phone in it has the same shape. Until one is moved it has the usual width and a phone's shape. The size is kept for this browser, and a
 // double click on an edge brings back the usual one
-const LIVE = { usual: 324, least: 160, low: 240, own: 0, now: 0, full: 0, cap: Infinity }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
-// how tall the list of variables is with all of it shown
-const listHigh = () => { const l = $("facts").children; return l.length ? l[l.length - 1].offsetTop + l[l.length - 1].offsetHeight - l[0].offsetTop + 20 : 0; };
-// want: the phone's width, and its height or 0 for a phone's shape. Panels and windows keep clear of its buttons; for the variables it is as
-// much shorter as they need, so that they cover none of the bars below
+const LIVE = { usual: 324, least: 160, low: 240, own: 0, now: 0 }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
+// want: the phone's width, and its height or 0 for a phone's shape.
 function sized(want = LIVE.now || LIVE.own) {
   const a = $("live"); if (slim.matches || !a.offsetWidth) return; const top = parseFloat(getComputedStyle(a).marginTop), tall = map.clientHeight - top - foot(), [W, H] = want || [];
-  const most = Math.floor(Math.max(LIVE.least, Math.min(H ? Infinity : tall / 2.06, Math.max(LIVE.least, map.clientWidth - LEAST - 3 * GAP - juts())))), w = Math.round(Math.max(LIVE.least, Math.min(most, W || LIVE.usual))), h = H ? Math.round(Math.max(LIVE.low, Math.min(tall, H))) : 0;
-  document.body.style.setProperty("--live", w + "px"); const full = h || Math.round(w * 2.06), need = a.classList.contains("drawn") ? Math.min(listHigh(), tall * .4) : 0, cap = need ? Math.max(LIVE.low, Math.floor(tall - need - 6)) : Infinity, shown = Math.min(full, cap); LIVE.full = full; LIVE.cap = cap;
-  a.classList.toggle("free", !!h || shown < full); a.style.setProperty("--wide", w + "px"); a.style.setProperty("--tall", shown + "px"); a.style.setProperty("--below", Math.max(44, Math.ceil(tall - shown - 6)) + "px");
+  const most = Math.floor(Math.max(LIVE.least, Math.min(H ? Infinity : tall / 2.06, Math.max(LIVE.least, map.clientWidth - LEAST - 3 * GAP)))), w = Math.round(Math.max(LIVE.least, Math.min(most, W || LIVE.usual))), h = H ? Math.round(Math.max(LIVE.low, Math.min(tall, H))) : 0;
+  document.body.style.setProperty("--live", w + "px"); const full = h || Math.round(w * 2.06);
+  a.classList.toggle("free", !!h); a.style.setProperty("--wide", w + "px"); a.style.setProperty("--tall", full + "px");
   const g = $("gripX"); g.setAttribute("aria-valuemin", LIVE.least); g.setAttribute("aria-valuemax", most); g.setAttribute("aria-valuenow", w); LIVE.high = h; LIVE.wide = w; LIVE.most = most; return [w, h];
 }
 // the page in the phone is at least 390 wide and 560 tall, and drawn larger only where the phone is larger both ways
@@ -454,19 +449,22 @@ function pinches(on) {
   if (!navigator.maxTouchPoints) { on.addEventListener("gesturestart", (e) => { if (!none(e)) { stop(e); from(); } }, tap); on.addEventListener("gesturechange", (e) => { if (p) { stop(e); to(e.scale); } }, tap); on.addEventListener("gestureend", (e) => { if (p) { stop(e); end(); } }, tap); } // (Safari on a Mac)
 }
 pinches($("live"));
-// the phone's buttons are in a drawer at its side, and the variables in one under it. Each has a grip of the same length, and either grip opens and shuts both; they
-// stay as they were left. (On a narrow page both are always there)
-{ const KEY = "campfires-tools", a = $("live"), both = [$("pull"), $("pull2")], to = (on) => { a.classList.toggle("drawn", on); for (const b of both) b.setAttribute("aria-expanded", on); }; try { to(localStorage.getItem(KEY) === "open"); } catch (e) { /* no storage: shut */ }
-  for (const b of both) b.onclick = () => { const on = !a.classList.contains("drawn"); to(on); try { localStorage.setItem(KEY, on ? "open" : ""); } catch (e) { /* no storage: until the page closes */ } settle(); };
-  new ResizeObserver(() => a.style.setProperty("--bar", both[0].offsetHeight + "px")).observe(both[0]); } // (the edge that resizes the phone starts below it)
+// on a wide page the phone's buttons are in a toolbar that comes down over its screen, with the variables below it. Each has a handle:
+// a click opens or closes it, and so does pulling it down or pushing it up
+const drawer = (b, is, set) => { let y = null, by = 0;
+  b.onpointerdown = (e) => { if (e.button) return; y = e.clientY; by = 0; b.setPointerCapture(e.pointerId); };
+  b.onpointermove = (e) => { if (y === null) return; by = Math.abs(by) > 8 ? by : e.clientY - y; const now = e.clientY - y; if (Math.abs(now) > 8 && is() !== now > 0) set(now > 0); };
+  b.onpointerup = b.onpointercancel = () => { y = null; };
+  b.onclick = (e) => { const pulled = e.detail && Math.abs(by) > 8; by = 0; if (!pulled) set(!is()); }; }; // (the click that ends a pull does nothing more)
+{ const KEY = "campfires-tools", a = $("live"), b = $("pull"), is = () => a.classList.contains("drawn"), to = (on) => { a.classList.toggle("drawn", on); b.setAttribute("aria-expanded", on); }; try { to(localStorage.getItem(KEY) === "open"); } catch (e) { /* no storage: shut */ }
+  drawer(b, is, (on) => { to(on); try { localStorage.setItem(KEY, on ? "open" : ""); } catch (e) { /* no storage: until the page closes */ } });
+  new ResizeObserver(() => a.style.setProperty("--bar", b.parentNode.offsetHeight + "px")).observe(b.parentNode); } // (the variables begin below it)
 for (const g of document.querySelectorAll(".grip")) {
-  let d = null; const way = g.dataset.way, by2 = (x, y) => kept2(sized([LIVE.wide + x, meant($("hold").offsetHeight + y, LIVE)]), x, y);
-  // a phone that is only shorter because the variables are open keeps the height it was given, unless it's made shorter still
-  const meant = (h, { full, cap }) => full > cap && h > cap - 4 ? full : h;
+  let d = null; const way = g.dataset.way, by2 = (x, y) => kept2(sized([LIVE.wide + x, $("hold").offsetHeight + y]), x, y);
   // the side that isn't moved keeps the size it's meant to have, also while there's less room for it
   const kept2 = ([w, h], x, y) => { const [W, H] = LIVE.own || [LIVE.usual, 0]; return [x ? w : W, y ? h : H || Math.round(W * 2.06)]; };
-  g.onpointerdown = (e) => { if (e.button || !e.isPrimary) return; e.preventDefault(); g.setPointerCapture(e.pointerId); d = { x: e.clientX, y: e.clientY, w: LIVE.wide, h: $("hold").offsetHeight, full: LIVE.full, cap: LIVE.cap }; $("live").classList.add("sizing"); };
-  g.onpointermove = (e) => { if (!d) return; const x = d.x - e.clientX, y = e.clientY - d.y; if (!LIVE.now && Math.hypot(x, y) < 3) return; LIVE.now = sized([d.w + (way === "y" ? 0 : x), meant(d.h + (way === "x" ? 0 : y), d)]); };
+  g.onpointerdown = (e) => { if (e.button || !e.isPrimary) return; e.preventDefault(); g.setPointerCapture(e.pointerId); d = { x: e.clientX, y: e.clientY, w: LIVE.wide, h: $("hold").offsetHeight }; $("live").classList.add("sizing"); };
+  g.onpointermove = (e) => { if (!d) return; const x = d.x - e.clientX, y = e.clientY - d.y; if (!LIVE.now && Math.hypot(x, y) < 3) return; LIVE.now = sized([d.w + (way === "y" ? 0 : x), d.h + (way === "x" ? 0 : y)]); };
   g.onpointerup = g.onpointercancel = () => { if (!d) return; const size = LIVE.now; d = null; $("live").classList.remove("sizing"); if (size) keepSize(kept2(size, way !== "y", way !== "x")); };
   g.ondblclick = () => keepSize(0);
   g.onkeydown = (e) => { const n = { ArrowLeft: [20, 0], ArrowRight: [-20, 0], ArrowDown: [0, 20], ArrowUp: [0, -20] }[e.key]; if (!n && e.key !== "Home" || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); keepSize(n ? by2(...n) : 0); };
@@ -699,13 +697,14 @@ const begin = (p, been) => { const old = run.from || start; run.left = [...run.f
 const force = (k, v) => { run.forced[k] = v; run.within[k] = new Set(run.through); run.fresh.add(k); clearTimeout(due); due = setTimeout(show, 250, true); };
 function facts() {
   if ($("facts").contains(document.activeElement) && document.activeElement.type !== "checkbox") return; const all = [...vars().values()];
-  $("debug").hidden = !all.length; const was = listHigh(); $("debug").setAttribute("aria-pressed", !noFacts); $("facts").hidden = (noFacts && slim.matches) || !all.length; $("facts").innerHTML = all.map((v) => { const x = (run.fresh.has(v.name) ? run.forced : run.vars)[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}><span>${esc(v.name)}</span>` : `<span>${esc(v.name)}</span> <input data-v="${v.name}" data-kind="${esc(v.kind)}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join(""); if (listHigh() !== was) sized();
+  $("debug").hidden = !all.length; $("debug").setAttribute("aria-pressed", !noFacts()); $("pull2").setAttribute("aria-expanded", !noFacts()); $("live").classList.toggle("listed", !noFacts() && !!all.length); $("facts").hidden = (noFacts() && slim.matches) || !all.length; $("facts").innerHTML = all.map((v) => { const x = (run.fresh.has(v.name) ? run.forced : run.vars)[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}><span>${esc(v.name)}</span>` : `<span>${esc(v.name)}</span> <input data-v="${v.name}" data-kind="${esc(v.kind)}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join("");
 }
 $("facts").onchange = (e) => { const i = e.target, k = i.dataset.v; if (!k) return; if (i.type === "checkbox") force(k, i.checked); else if (i.dataset.kind === "number") { const n = parseFloat(i.value); if (Number.isFinite(n)) force(k, n); } else force(k, i.value); };
 const lit = (k) => $(k).getAttribute("aria-pressed") === "true"; // (a button that stays down)
-let noFacts = false; try { noFacts = localStorage.getItem("campfires-debug") === "shut"; } catch (e) { /* no storage: shown */ }
-slim.addEventListener("change", facts); // (a wide page has no such button: there the drawer is what shows them)
-$("debug").onclick = () => { noFacts = !noFacts; try { localStorage.setItem("campfires-debug", noFacts ? "shut" : "open"); } catch (e) { /* no storage: until the page closes */ } facts(); };
+// the variables are shown until they're put away on a small screen, and put away until they're asked for on a wide one
+let wanted2 = null; try { wanted2 = localStorage.getItem("campfires-debug"); } catch (e) { /* no storage: as usual */ }
+const noFacts = () => wanted2 ? wanted2 === "shut" : !slim.matches, toFacts = (on) => { wanted2 = on ? "open" : "shut"; try { localStorage.setItem("campfires-debug", wanted2); } catch (e) { /* no storage: until the page closes */ } facts(); };
+slim.addEventListener("change", facts); $("debug").onclick = () => toFacts(noFacts()); drawer($("pull2"), () => !noFacts(), toFacts);
 $("again").onclick = () => begin(); $("anew").onclick = () => { const p = by(run.at); if (!p) return; const c = run.came, b = run.been; begin(p, c && !c.chat && b && b.id === p.id ? { ...c, chat: b.chat, people: b.people } : c); }; for (const k of ["skip", "survive"]) $(k).onclick = () => { $(k).setAttribute("aria-pressed", !lit(k)); show(true); };
 $("lamp").onclick = () => { run.night = !run.night; $("lamp").setAttribute("aria-pressed", run.night); face($("lamp"), run.night ? "sun" : "moon", run.night ? $t("Day") : $t("Night")); show(true); };
 $("loud").onclick = () => { run.loud = !run.loud; $("loud").setAttribute("aria-pressed", run.loud); face($("loud"), run.loud ? "sound" : "quiet", run.loud ? $t("Sound is on") : $t("Sound is off")); show(true); };

@@ -16,16 +16,16 @@ Tutorial zeigen* unter *Hilfe* im Zahnrad-Menü siehst du es wieder. Die Geschic
 beginnt mit dem Abschnitt, der das Haus trägt: dem ersten, bis du mit *Geschichte hier
 beginnen* einen anderen wählst.
 
-Der Griff oben links am Handy öffnet eine Schublade mit Tasten zum Ausprobieren und
-schließt sie wieder; auf kleinen Bildschirmen stehen sie immer unter dem Handy. In der
-ersten Gruppe startet die erste Taste den laufenden Abschnitt neu, mit den Variablen wie
-beim Betreten, die zweite startet die ganze Geschichte neu, und die Ortsmarke zeigt den
-Abschnitt im Geschichtenbaum. In der zweiten Gruppe überspringt die erste das Warten,
-und mit der nächsten bleiben die Variablen bei einem Neustart erhalten. Unter dem Handy
-listet eine zweite Schublade die Variablen der Geschichte auf, eine pro Zeile; dort
-lassen sie sich auch von Hand setzen. Sie hat einen eigenen Griff, und jeder der beiden
-Griffe öffnet und schließt beide Schubladen. Auf kleinen Bildschirmen schaltet `{x}`
-(*Variablen*) die Liste ein oder aus.
+Der Griff oben im Bildschirm des Handys zieht eine Leiste mit Tasten zum Ausprobieren
+herunter: zieh daran oder klick darauf, und schieb ihn hoch oder klick noch einmal, um
+sie zu schließen; auf kleinen Bildschirmen stehen die Tasten immer unter dem Handy. In
+der ersten Gruppe startet die erste Taste den laufenden Abschnitt neu, mit den Variablen
+wie beim Betreten, die zweite startet die ganze Geschichte neu, und die Ortsmarke zeigt
+den Abschnitt im Geschichtenbaum. In der zweiten Gruppe überspringt die erste das
+Warten, und mit der nächsten bleiben die Variablen bei einem Neustart erhalten. Die
+letzte, `{x}` (*Variablen*), zeigt unter der Leiste die Variablen der Geschichte, eine pro
+Zeile; dort lassen sie sich auch von Hand setzen, und eine lange Liste lässt sich
+scrollen. Sie haben einen eigenen Griff und bleiben offen, wenn die Leiste zu ist.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, dazu die

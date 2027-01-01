@@ -14,16 +14,16 @@ pasaje, dónde van su nombre y su texto, qué hacen los botones bajo el texto, y
 interactivo* en *Ayuda*, en el menú del engranaje. La historia empieza en el pasaje que
 lleva la casa: el primero, hasta que elijas otro con *Empezar la historia aquí*.
 
-La pestaña del borde superior izquierdo del teléfono abre un cajón con botones para
-hacer pruebas, y lo vuelve a cerrar; en pantallas pequeñas están siempre debajo del
-teléfono. En el primer grupo, el primer botón reinicia el pasaje en marcha, con las
+El tirador de la parte superior de la pantalla del teléfono baja una barra con botones
+para hacer pruebas: tira de él hacia abajo o haz clic en él, y empújalo hacia arriba o
+haz clic otra vez para cerrarla; en pantallas pequeñas los botones están siempre debajo
+del teléfono. En el primer grupo, el primer botón reinicia el pasaje en marcha, con las
 variables como estaban al entrar en él, el segundo reinicia toda la historia y el
 marcador muestra el pasaje en el árbol de la historia. En el segundo grupo, el primero
-salta las esperas y el siguiente conserva las variables al reiniciar. Debajo del
-teléfono, un segundo cajón muestra las variables de la historia, una por línea, para
-cambiarlas a mano. Tiene su propio tirador, y cualquiera de los dos tiradores abre y
-cierra ambos cajones. En pantallas pequeñas, `{x}` (*Variables*) muestra u oculta la
-lista.
+salta las esperas y el siguiente conserva las variables al reiniciar. El último, `{x}`
+(*Variables*), muestra debajo de la barra las variables de la historia, una por línea,
+para cambiarlas a mano; si la lista es larga, se desplaza. Tienen su propio tirador y
+siguen abiertas al cerrar la barra.
 
 En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes
 de voz, ubicaciones, sonidos, música, esperas y puntos de regreso, las variables que

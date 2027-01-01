@@ -16,15 +16,16 @@ tutoriel interactif* sous *Aide*, dans le menu de l’engrenage. L’histoire co
 le passage qui porte la maison : le tout premier, jusqu’à ce que vous en choisissiez un
 autre avec *Commencer l’histoire ici*.
 
-La poignée en haut du bord gauche du téléphone ouvre un tiroir de boutons pour les
-essais, et le referme ; sur un petit écran, ils sont toujours affichés sous le
+La poignée en haut de l’écran du téléphone fait descendre une barre de boutons pour les
+essais : tirez-la vers le bas ou cliquez dessus, puis repoussez-la ou cliquez de nouveau
+pour la fermer ; sur un petit écran, les boutons sont toujours affichés sous le
 téléphone. Avant le trait, l’un relance le passage en cours, avec les variables telles
 qu’à l’entrée du passage, le suivant relance toute l’histoire, et le repère montre le
 passage dans l’arbre de l’histoire. Après le trait, l’un passe les attentes et le
-suivant conserve les variables au redémarrage. Sous le téléphone, un second tiroir
-présente les variables de l’histoire, une par ligne, pour les régler à la main. Il a sa
-propre poignée, et chaque poignée ouvre et ferme les deux tiroirs. Sur un petit écran,
-`{x}` (*Variables*) affiche ou masque cette liste.
+suivant conserve les variables au redémarrage. Le dernier, `{x}` (*Variables*), affiche
+sous la barre les variables de l’histoire, une par ligne, pour les régler à la
+main ; une longue liste défile. Elles ont leur propre poignée et restent ouvertes quand
+la barre est fermée.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les
