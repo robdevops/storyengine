@@ -2177,7 +2177,7 @@ const ALLOWED = [ // (apps: prints of how the app ids start, by textPrint)
   { apps: new Set(["d85130c25f18087d", "cf62aa4c4783956f"]), android: "any", iphone: "", computer: "" },
   { apps: new Set(["5758ea917c76170e"]), android: "", iphone: "", computer: "" },
   { apps: new Set(["685d411496cadc38", "1ed93577f8d5c3ab"]), android: "", iphone: "", computer: "" },
-  { apps: new Set(["9bd72324d8383673"]), android: "", iphone: "", computer: "" },
+  { apps: new Set(["9bd72324d8383673"]), android: "official", iphone: "", computer: "" },
   { apps: new Set(["3739b13328e0604e"]), android: "", iphone: "", computer: "" }, // (not played yet: its maker is known)
 ];
 const idIn = (id, set) => { id = id.toLowerCase(); for (let n = 8; n <= id.length; n++) if (set.has(textPrint(id.slice(0, n)))) return true; return false; };

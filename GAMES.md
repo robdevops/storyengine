@@ -52,9 +52,10 @@ being run on.
 
 ### What the web player and app open
 
-We want to do right by the original developers. A game is only opened
-where it has become difficult to buy or to play, because newer
-devices can't run it, its servers have been shut down, or the like.
+We want to do right by the original developers. Any copy of a game is only
+opened where it has become difficult to buy or to play, because newer
+devices can't run it, its servers have been shut down, or the like. Of a
+game still on sale, at most the maker's own package is.
 
 | Game | Android | iPhone and iPad | Computer |
 |------|---------|-----------------|----------|
@@ -68,7 +69,7 @@ devices can't run it, its servers have been shut down, or the like.
 | Lifeline: Whiteout | any | no | no |
 | Bury Me, My Love | no | no | no |
 | Dead City | no | no | no |
-| Duskwood | no | no | no |
+| Duskwood | official | no | no |
 
 - **any**: every copy of the game, Android or iPhone package.
 - **official**: only its Android package, signed by the game's maker and

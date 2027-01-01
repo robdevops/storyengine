@@ -65,10 +65,11 @@ whose translations are files beside the story.
 ### Which games are opened where
 
 [GAMES.md](../../../GAMES.md#what-the-web-player-and-app-open) lists, for
-each game, the devices the player opens it on. Now that is only games no
-longer available for purchase on modern Android, on an Android phone or tablet, in the app or the
-browser: any copy of them, for Android or iPhone. No game is opened on an
-iPhone, an iPad or a computer. What counts is the device the player runs
+each game, the devices the player opens it on. Now that is only an Android
+phone or tablet, in the app or the browser: any copy, for Android or iPhone,
+of games no longer available for purchase on modern Android, and the official
+Android package of one that is. No game is opened on an iPhone, an iPad or a
+computer. What counts is the device the player runs
 on. The game is told by its app id, and a game kept in the library from
 before is looked at again each time it starts.
 
