@@ -18,14 +18,14 @@ beginnen* einen anderen wählst.
 
 Der Griff oben links am Handy öffnet eine Schublade mit Tasten zum Ausprobieren und
 schließt sie wieder; auf kleinen Bildschirmen stehen sie immer unter dem Handy. In der
-ersten Gruppe startet die erste Taste den laufenden Abschnitt neu, mit den Variablen wie beim
-Betreten, die zweite startet die ganze Geschichte neu, und die Ortsmarke zeigt den
+ersten Gruppe startet die erste Taste den laufenden Abschnitt neu, mit den Variablen wie
+beim Betreten, die zweite startet die ganze Geschichte neu, und die Ortsmarke zeigt den
 Abschnitt im Geschichtenbaum. In der zweiten Gruppe überspringt die erste das Warten,
-und mit der nächsten bleiben die Variablen bei einem Neustart erhalten. `{x}`
-(*Variablen*) erscheint, wenn die Geschichte Variablen hat, und schaltet ihr Feld unter
-dem Handy ein oder aus; dort lassen sie sich auch von Hand setzen. Das Feld ist zu sehen,
-wenn du die Maus über das Handy bewegst oder es antippst, und verschwindet nach 3
-Sekunden; auf kleinen Bildschirmen bleibt es.
+und mit der nächsten bleiben die Variablen bei einem Neustart erhalten. Unter dem Handy
+listet eine zweite Schublade die Variablen der Geschichte auf, eine pro Zeile; dort
+lassen sie sich auch von Hand setzen. Sie hat einen eigenen Griff, und jeder der beiden
+Griffe öffnet und schließt beide Schubladen. Auf kleinen Bildschirmen schaltet `{x}`
+(*Variablen*) die Liste ein oder aus.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, dazu die

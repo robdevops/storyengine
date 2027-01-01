@@ -21,10 +21,10 @@ essais, et le referme ; sur un petit écran, ils sont toujours affichés sous 
 téléphone. Avant le trait, l’un relance le passage en cours, avec les variables telles
 qu’à l’entrée du passage, le suivant relance toute l’histoire, et le repère montre le
 passage dans l’arbre de l’histoire. Après le trait, l’un passe les attentes et le
-suivant conserve les variables au redémarrage. `{x}` (*Variables*), présent quand
-l’histoire a des variables, active ou désactive leur panneau sous le téléphone, où elles
-se règlent à la main. Ce panneau apparaît quand la souris survole le téléphone ou quand
-vous le touchez, et disparaît après 3 secondes ; sur un petit écran, il reste affiché.
+suivant conserve les variables au redémarrage. Sous le téléphone, un second tiroir
+présente les variables de l’histoire, une par ligne, pour les régler à la main. Il a sa
+propre poignée, et chaque poignée ouvre et ferme les deux tiroirs. Sur un petit écran,
+`{x}` (*Variables*) affiche ou masque cette liste.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les

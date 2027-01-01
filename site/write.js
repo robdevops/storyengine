@@ -422,12 +422,15 @@ function layout() {
 // passage. The phone in it has the same shape. Until one is moved it has the usual width and a phone's shape. The size is kept for this browser, and a
 // double click on an edge brings back the usual one
 const LIVE = { usual: 324, least: 160, low: 240, own: 0, now: 0 }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
-// want: the phone's width, and its height or 0 for a phone's shape. Its buttons and variables lie over what is beside and under it, and take no room
+// how tall the list of variables is with all of it shown
+const listHigh = () => { const l = $("facts").children; return l.length ? l[l.length - 1].offsetTop + l[l.length - 1].offsetHeight - l[0].offsetTop + 20 : 0; };
+// want: the phone's width, and its height or 0 for a phone's shape. Its buttons lie over what is beside it, and take no room; for the variables it is as
+// much shorter as they need, so that they cover none of the bars below
 function sized(want = LIVE.now || LIVE.own) {
   const a = $("live"); if (slim.matches || !a.offsetWidth) return; const top = parseFloat(getComputedStyle(a).marginTop), tall = map.clientHeight - top - foot(), [W, H] = want || [];
   const most = Math.floor(Math.max(LIVE.least, Math.min(H ? Infinity : tall / 2.06, Math.max(LIVE.least, map.clientWidth - LEAST - 3 * GAP)))), w = Math.round(Math.max(LIVE.least, Math.min(most, W || LIVE.usual))), h = H ? Math.round(Math.max(LIVE.low, Math.min(tall, H))) : 0;
-  document.body.style.setProperty("--live", w + "px"); a.classList.toggle("free", !!h); a.style.setProperty("--wide", w + "px"); a.style.setProperty("--tall", (h || Math.round(w * 2.06)) + "px");
-  a.style.setProperty("--below", Math.max(44, map.clientHeight - top - a.offsetHeight - 16) + "px");
+  document.body.style.setProperty("--live", w + "px"); const full = h || Math.round(w * 2.06), need = a.classList.contains("drawn") ? Math.min(listHigh(), tall * .4) : 0, shown = need ? Math.min(full, Math.max(LIVE.low, Math.floor(tall - need - 6))) : full;
+  a.classList.toggle("free", !!h || shown < full); a.style.setProperty("--wide", w + "px"); a.style.setProperty("--tall", shown + "px"); a.style.setProperty("--below", Math.max(44, Math.ceil(tall - shown - 6)) + "px");
   const g = $("gripX"); g.setAttribute("aria-valuemin", LIVE.least); g.setAttribute("aria-valuemax", most); g.setAttribute("aria-valuenow", w); LIVE.high = h; LIVE.wide = w; LIVE.most = most; return [w, h];
 }
 // the page in the phone is at least 390 wide and 560 tall, and drawn larger only where the phone is larger both ways
@@ -449,18 +452,11 @@ function pinches(on) {
   if (!navigator.maxTouchPoints) { on.addEventListener("gesturestart", (e) => { if (!none(e)) { stop(e); from(); } }, tap); on.addEventListener("gesturechange", (e) => { if (p) { stop(e); to(e.scale); } }, tap); on.addEventListener("gestureend", (e) => { if (p) { stop(e); end(); } }, tap); } // (Safari on a Mac)
 }
 pinches($("live"));
-// the variables are there while the mouse moves over the phone, or after a tap on it, and for NEAR ms after that. They stay while the mouse is over them or
-// the buttons, or the keyboard is there. (On a narrow page they and the buttons have room of their own, and are always there)
-const NEAR = 3000; let nears = 0, byTouch = false;
-function near(e) {
-  if (e?.pointerType) byTouch = e.pointerType === "touch"; const a = $("live"), on = (x) => (!byTouch && x.matches(":hover")) || !!x.querySelector(":focus-visible"); a.classList.add("near"); clearTimeout(nears);
-  nears = setTimeout(() => { if (on(a.querySelector(".row")) || on($("facts"))) near(); else a.classList.remove("near"); }, NEAR);
-}
-for (const k of ["pointerover", "pointermove", "pointerdown", "focusin"]) $("live").addEventListener(k, near); for (const x of [$("live").querySelector(".row"), $("facts")]) x.addEventListener("pointerleave", near);
-// the phone's buttons are in a drawer, which the grip as tall as they are opens and closes; it stays as it was left
-{ const KEY = "campfires-tools", a = $("live"), b = $("pull"), to = (on) => { a.classList.toggle("drawn", on); b.setAttribute("aria-expanded", on); }; try { to(localStorage.getItem(KEY) === "open"); } catch (e) { /* no storage: shut */ }
-  b.onclick = () => { const on = !a.classList.contains("drawn"); to(on); try { localStorage.setItem(KEY, on ? "open" : ""); } catch (e) { /* no storage: until the page closes */ } };
-  new ResizeObserver(() => a.style.setProperty("--bar", b.offsetHeight + "px")).observe(b); } // (the edge that resizes the phone starts below it)
+// the phone's buttons are in a drawer at its side, and the variables in one under it. Each has a grip of the same length, and either grip opens and shuts both; they
+// stay as they were left. (On a narrow page both are always there)
+{ const KEY = "campfires-tools", a = $("live"), both = [$("pull"), $("pull2")], to = (on) => { a.classList.toggle("drawn", on); for (const b of both) b.setAttribute("aria-expanded", on); }; try { to(localStorage.getItem(KEY) === "open"); } catch (e) { /* no storage: shut */ }
+  for (const b of both) b.onclick = () => { const on = !a.classList.contains("drawn"); to(on); try { localStorage.setItem(KEY, on ? "open" : ""); } catch (e) { /* no storage: until the page closes */ } sized(); };
+  new ResizeObserver(() => a.style.setProperty("--bar", both[0].offsetHeight + "px")).observe(both[0]); } // (the edge that resizes the phone starts below it)
 for (const g of document.querySelectorAll(".grip")) {
   let d = null; const way = g.dataset.way, by2 = (x, y) => kept2(sized([LIVE.wide + x, $("hold").offsetHeight + y]), x, y);
   // the side that isn't moved keeps the size it's meant to have, also while there's less room for it
@@ -699,11 +695,12 @@ const begin = (p, been) => { const old = run.from || start; run.left = [...run.f
 const force = (k, v) => { run.forced[k] = v; run.within[k] = new Set(run.through); run.fresh.add(k); clearTimeout(due); due = setTimeout(show, 250, true); };
 function facts() {
   if ($("facts").contains(document.activeElement) && document.activeElement.type !== "checkbox") return; const all = [...vars().values()];
-  $("debug").hidden = !all.length; $("debug").setAttribute("aria-pressed", !noFacts); $("facts").hidden = noFacts || !all.length; $("facts").innerHTML = all.slice(0, 8).map((v) => { const x = (run.fresh.has(v.name) ? run.forced : run.vars)[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}> ${esc(v.name)}` : `${esc(v.name)} <input data-v="${v.name}" data-kind="${esc(v.kind)}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join("");
+  $("debug").hidden = !all.length; const was = listHigh(); $("debug").setAttribute("aria-pressed", !noFacts); $("facts").hidden = (noFacts && slim.matches) || !all.length; $("facts").innerHTML = all.map((v) => { const x = (run.fresh.has(v.name) ? run.forced : run.vars)[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}><span>${esc(v.name)}</span>` : `<span>${esc(v.name)}</span> <input data-v="${v.name}" data-kind="${esc(v.kind)}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join(""); if (listHigh() !== was) sized();
 }
 $("facts").onchange = (e) => { const i = e.target, k = i.dataset.v; if (!k) return; if (i.type === "checkbox") force(k, i.checked); else if (i.dataset.kind === "number") { const n = parseFloat(i.value); if (Number.isFinite(n)) force(k, n); } else force(k, i.value); };
 const lit = (k) => $(k).getAttribute("aria-pressed") === "true"; // (a button that stays down)
 let noFacts = false; try { noFacts = localStorage.getItem("campfires-debug") === "shut"; } catch (e) { /* no storage: shown */ }
+slim.addEventListener("change", facts); // (a wide page has no such button: there the drawer is what shows them)
 $("debug").onclick = () => { noFacts = !noFacts; try { localStorage.setItem("campfires-debug", noFacts ? "shut" : "open"); } catch (e) { /* no storage: until the page closes */ } facts(); };
 $("again").onclick = () => begin(); $("anew").onclick = () => { const p = by(run.at); if (!p) return; const c = run.came, b = run.been; begin(p, c && !c.chat && b && b.id === p.id ? { ...c, chat: b.chat, people: b.people } : c); }; for (const k of ["skip", "survive"]) $(k).onclick = () => { $(k).setAttribute("aria-pressed", !lit(k)); show(true); };
 $("lamp").onclick = () => { run.night = !run.night; $("lamp").setAttribute("aria-pressed", run.night); face($("lamp"), run.night ? "sun" : "moon", run.night ? $t("Day") : $t("Night")); show(true); };
@@ -893,7 +890,7 @@ function keys(e) {
   if (!go) return; e.preventDefault(); if (e.repeat && k !== "z" && k !== "y") return; $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", false); noTongues(); go();
 }
 player.then(() => { if (P.length) draw(); }); // (now the loops can be told)
-addEventListener("keydown", keys); { const f = () => { const w = $("frame").contentWindow; [keys, steer].forEach((g) => w.addEventListener("keydown", g)); if (w.playStory && !w.pinched) { w.pinched = true; pinches(w); for (const k of ["pointermove", "pointerdown"]) w.addEventListener(k, near, { capture: true, passive: true }); } }; $("frame").addEventListener("load", f); player.then(f); }
+addEventListener("keydown", keys); { const f = () => { const w = $("frame").contentWindow; [keys, steer].forEach((g) => w.addEventListener("keydown", g)); if (w.playStory && !w.pinched) { w.pinched = true; pinches(w); } }; $("frame").addEventListener("load", f); player.then(f); }
 $("menu").addEventListener("keydown", (e) => { const all = [...$("menu").querySelectorAll("button")], i = all.indexOf(document.activeElement), to = { ArrowDown: all[i + 1] || all[0], ArrowUp: all[i - 1] || all.at(-1) }[e.key]; if (to && !e.ctrlKey && !e.metaKey) { e.preventDefault(); to.focus(); } });
 // Tab goes from one open passage's text to the next, as they lie from the left, and with Shift the other way. From a button in one it goes on as usual
 addEventListener("keydown", (e) => {
@@ -1292,7 +1289,7 @@ async function themePanel(more) {
 const fileOf2 = (n) => n && fileOf(n);
 async function clearTheme() { for (const k of THEMED()) setTo(k, ""); D.rest = D.rest.filter((q) => !q.tags.includes("stylesheet")); const n = fileOf("skin.css"); if (n) await dropMedia(n); }
 // the slips in the whole story, before it goes out; each leads to its passage
-const worth = () => { const all = P.flatMap((p) => Object.entries(slips(p)).map(([n, why]) => [p, p.text.split("\n")[n].trim(), why])), left = Object.keys(rec.tr || {}).map((c) => [c, tally(rec.tr[c])]).filter(([, t]) => t.done < t.n || t.old).map(([c, t]) => `<button type="button" data-tongue="${c}"><b>${esc(tongueName(c))}</b><span>${[t.done < t.n ? $t("{n} line not translated yet. Readers see {language} there.|{n} lines not translated yet. Readers see {language} there.", { n: t.n - t.done, language: esc(tongueName(D.lang)) }) : "", t.old ? $t("{n} line changed in the story since.|{n} lines changed in the story since.", { n: t.old }) : ""].filter(Boolean).join(" ")}</span></button>`).join(""); return (left ? `<div class="worth"><b>${$t("Translations")}</b>${left}</div>` : "") + (all.length ? `<div class="worth"><b>${$t("Worth a look first")}</b>${all.slice(0, 8).map(([p, l, why]) => `<button type="button" data-slip="${p.id}"><b>${esc(p.title)}</b><code>${esc(l)}</code><span>${esc(why)}</span></button>`).join("")}${all.length > 8 ? `<small>${$t("… and {n} more", { n: all.length - 8 })}</small>` : ""}</div>` : ""); };
+const worth = () => { const all = P.flatMap((p) => Object.entries(slips(p)).map(([n, why]) => [p, p.text.split("\n")[n].trim(), why])), left = Object.keys(rec.tr || {}).map((c) => [c, tally(rec.tr[c])]).filter(([, t]) => t.done < t.n || t.old).map(([c, t]) => `<button type="button" data-tongue="${c}"><b>${esc(tongueName(c))}</b><span>${[t.done < t.n ? $t("{n} line not translated yet. Readers see {language} there.|{n} lines not translated yet. Readers see {language} there.", { n: t.n - t.done, language: esc(tongueName(D.lang)) }) : "", t.old ? $t("{n} line changed in the story since.|{n} lines changed in the story since.", { n: t.old }) : ""].filter(Boolean).join(" ")}</span></button>`).join(""); return (left ? `<div class="worth"><b>${$t("Translations")}</b>${left}</div>` : "") + (all.length ? `<div class="worth"><b>${$t("Worth a look first")}</b>${all.map(([p, l, why]) => `<button type="button" data-slip="${p.id}"><b>${esc(p.title)}</b><code>${esc(l)}</code><span>${esc(why)}</span></button>`).join("")}${all.length > 8 ? `<small>${$t("… and {n} more", { n: all.length - 8 })}</small>` : ""}</div>` : ""); };
 $("side").addEventListener("click", (e) => { const b = e.target.closest("[data-slip]"); if (b) { $("side").hidden = true; const p = by(+b.dataset.slip); if (p) twiceOn(p, e); } const l = e.target.closest("[data-tongue]"); if (l) langPanel(l.dataset.tongue); });
 /* the story in other languages (translate.js): rec.tr, by language. Each goes out as a story file of its own, made anew from the story and the words kept here */
 const TONGUES = "en de fr es it pt nl pl sv tr ru uk ja ko zh".split(" "), OF = "translation-of", tongueName = languageName;
