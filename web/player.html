@@ -485,7 +485,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .kwho {flex:none;border-radius:var(--rface)}
 #cs #csWho b {font:700 19px/1.15 var(--khead);display:block}
 #cs #csWho small {font-size:14px;color:var(--mut)}
-#cs #csWho u {display:inline-block;width:8px;height:8px;border-radius:3px;background:var(--live);margin-right:6px}
+#cs #csWho u {display:inline-block;width:12px;height:12px;border-radius:50%;background:#2f5fd0;margin-right:7px;vertical-align:-1px}
+@media(prefers-color-scheme:dark){#cs #csWho u {background:#6f9aff}}
+#cs:is(.umessage,.wegossip,.bookface,.instasham,.crapchat,.bubblegum,.wildflower,.riot,.brick,.orbit,.walnut) #csWho u {width:8px;height:8px;border-radius:3px;background:var(--live);margin-right:6px;vertical-align:baseline}
 #cs #csWho u.off {background:var(--mut)}
 #cs .kmid {flex:1;min-height:0;position:relative}
 #cs #csLog {height:100%;overflow-y:auto;overscroll-behavior:contain;padding:8px 12px 12px}
@@ -1301,7 +1303,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.terminal #csChat>header {-webkit-backdrop-filter:none;backdrop-filter:none;margin:0 12px;padding-inline:0;border-bottom:3px double var(--line)}
 #cs.terminal #csWho b {font-size:17px}
 #cs.terminal #csWho small {font-size:13.5px}
-#cs.terminal #csWho u {width:9px;height:13px;border-radius:0;vertical-align:-1px}
+#cs.terminal #csWho u {background:var(--live);width:9px;height:13px;border-radius:0;vertical-align:-1px}
 #cs.terminal .km {border:1px solid var(--line);padding:6px 11px 8px}
 #cs.terminal .kg:not(.me) .km {border-left:4px solid var(--line)}
 #cs.terminal .me .km {border-color:var(--out);background:repeating-linear-gradient(#0000 0 2px,#0000000f 2px 3px),var(--out);text-shadow:none}
