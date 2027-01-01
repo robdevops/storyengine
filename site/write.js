@@ -453,7 +453,7 @@ pinches($("live"));
 // the pointer: it catches at the toolbar, and pulled on past that it has the variables below it too. Pushed up it is the same the other
 // way. A click shuts all, or opens what was open when it was last shut; with the keyboard, the arrows go down and up a step
 { const CATCH = 40, a = $("live"), b = $("pull"), box = $("under"), f = $("facts"), is = () => a.classList.contains("drawn"), set = (on) => { a.classList.toggle("drawn", on); b.setAttribute("aria-expanded", on); }; let d = null, pulled = false, both = false;
-  const put = () => { both = listed2; toFacts(false); set(false); };
+  const put = () => { if (is()) both = listed2; toFacts(false); set(false); };
   // bar and full: how far down the toolbar reaches, and with the variables. was: where it stood (0 shut, 1 the toolbar, 2 both)
   const begun = () => { const some = f.childElementCount > 0, bar = $("anew").parentNode.offsetHeight; d.was = !is() ? 0 : f.hidden ? 1 : 2; a.classList.add("pulling"); f.hidden = !some; d.bar = bar; d.full = bar + (some ? f.offsetHeight : 0); },
     reach = (by) => { const { was, bar, full } = d, to = was === 1 ? bar + by : (was ? full + CATCH : 0) + by; return Math.max(0, Math.min(full, was === 1 || to < bar ? to : Math.max(bar, to - CATCH))); },
