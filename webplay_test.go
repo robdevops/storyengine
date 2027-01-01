@@ -862,3 +862,24 @@ return out;`
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// TestWebChatOnline checks the top bar of a private chat: online, typing too,
+// and the person's own status only while the story waits.
+func TestWebChatOnline(t *testing.T) {
+	var got []string
+	webPage(t, "", `
+const seen = [], see = () => { const s = $("#csWho small"), u = s && s.querySelector("u"); if (!u) return; const x = (u.className || "online") + ": " + s.innerText.trim(); if (seen.at(-0x01) !== x) seen.push(x); };
+const draw = CHATLOOK.draw; CHATLOOK.draw = (...a) => { const r = draw.apply(CHATLOOK, a); see(); return r; };
+chatStop(); prefs.lang = {};
+await startChat(new Map([["cst/gate.twee", { blob: new Blob([":: Start\n[chat Alice]\nAlice: Hello.\n[Alice is offline]\nAlice: Or so it says.\n[Alice is away]\n[wait 2m]\nAlice: Home again.\n[Alice is asleep 1m]\nAlice: Morning.\n[Alice is away]\n[[Wave->End]]\n\n:: End\n[ending Done]\n"]) }]]), true);
+CHATLOOK.go("Alice"); see();
+for (let i = 0; i < 90 && !(CS.T.choices && CS.K.n === CS.T.events.length); i++) { await sleep(5000); see(); }
+await sleep(3000); see(); csAnswer(0); for (let i = 0; i < 90 && !CS.end; i++) await sleep(5000); see();
+return [...seen.filter((x, n) => x !== "online: online" || n === seen.length - 1), // (between two lines it is seen or not)
+   CS.end ? "ended" : "going"];
+`, &got)
+	want := []string{"online: typing", "away: away", "online: typing", "off: asleep", "online: typing", "online: online", "ended"}
+	if !slices.Equal(got, want) {
+		t.Errorf("the top bar showed\n%q, want\n%q", got, want)
+	}
+}

@@ -85,7 +85,7 @@ Alice: No cuelgues.
 | `[Bob joined]`, `[Bob left]` | Alguien entra al grupo o sale. En un chat privado, esa línea se omite y la revisión lo avisa |
 | `[wait 8s]` | Una espera. Desde 30 segundos, en un chat privado, muestra `[Alice no puede responder ahora]`: consulta *El aviso de una espera* |
 | `[Alice está durmiendo 8h]` | Un estado tuyo, que se muestra durante la espera: cualquier texto que termine en una duración. En un chat privado, un `[wait …]` ya muestra su aviso automáticamente; en un grupo, escribe `[Alice está ocupada 25m]` |
-| `[Alice está desconectada]`, `[Alice está ocupada]` | Un estado sin duración: se muestra, sin espera, en un chat privado o en un grupo. En un chat privado se ve arriba, junto a un punto, hasta el siguiente mensaje: ámbar o similar si está ausente u ocupada, gris o vacío con cualquier otro estado. `[Alice está en línea]` lo quita |
+| `[Alice está desconectada]`, `[Alice está ocupada]` | Un estado sin duración: se muestra, sin espera, en un chat privado o en un grupo. Arriba, un chat privado dice «en línea», y el estado solo se ve durante una espera, hasta el siguiente mensaje de esa persona. Su punto es ámbar o similar si está ausente u ocupada, gris o vacío con cualquier otro estado. `[Alice está en línea]` lo quita |
 | `[Viernes]`, `[se perdió la señal]` | Un mensaje del sistema: un nuevo día u otro texto tuyo entre corchetes |
 | `[ask pet Ponle nombre al erizo]` | Pide una respuesta escrita, que se guarda en `$pet` (en ink, `pet`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | Desde aquí suena esta música, una y otra vez; o una sola vez, y luego vuelve la anterior |

@@ -23621,15 +23621,15 @@ const CHATLOOK = (() => {
     if (fresh) { const e = ID("csm" + fresh); if (e) e.classList.add("knew"); }
     ID("csLog").scrollTop = stick ? 1e9 : y; paintVoice(); lengths();
     const state = said(c);
-    const small = c.group ? esc([...c.people, word("andYou")].join(", ")) : M.typing[open] ? esc(word("typing")) : state ? `<u class="${CHATWORDS.mood(state, c.title)}"></u>${esc(plain(bare(state, c.title)))}` : "<u></u>" + esc(word("online"));
+    const small = c.group ? esc([...c.people, word("andYou")].join(", ")) : M.typing[open] ? "<u></u>" + esc(word("typing")) : state ? `<u class="${CHATWORDS.mood(state, c.title)}"></u>${esc(plain(bare(state, c.title)))}` : "<u></u>" + esc(word("online"));
     ID("csFace").innerHTML = icon(c, 42); ID("csFace").setAttribute("aria-label", word("profile", { name: c.title }));
     ID("csWho").innerHTML = `<span><b>${esc(c.title)}</b><small>${small}</small></span>`;
     ID("csWho").setAttribute("aria-label", word("details", { name: c.title }));
   }
   // A status beside the name it starts with: "Alice is busy" is "busy".
   const bare = (t, n) => CHATWORDS.state(t, n) || t;
-  // what a private chat's person is shown as: "on", "away" or "off", by their last status or the wait they are in
-  const said = (c) => (M.wait && M.wait.who && c.people.includes(M.wait.who) ? M.wait.text : c.state), presence = (c) => (said(c) ? CHATWORDS.mood(said(c), c.title) : "on");
+  // what a private chat's person is shown as: "on", "away" or "off". In a chat story they are online but for a wait, which says its own status or has the last one.
+  const said = (c) => (M.typing[c.id] ? "" : M.wait && M.wait.who && c.people.includes(M.wait.who) ? M.wait.text : M.waits === false ? "" : c.state), presence = (c) => (said(c) ? CHATWORDS.mood(said(c), c.title) : "on");
   const endLine = () => M.end.stuck || (M.end.title ? word("endIs", { title: M.end.title }) : word("end"));
   // The choices, those that are pictures side by side.
   function options(Q) {
@@ -24023,7 +24023,7 @@ const csDelays = () => { const p = prefs.delays && prefs.delays[G.gameId]; retur
 
 /* the play */
 const csBy = (...o) => Object.assign(Object.create(null), ...o); // (by chat: one can be called constructor)
-function csClean() { Object.assign(CS, { log: csBy(), chats: [], at: "", next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: csBy(), who: new Map(), wait: null, end: null, shown: false, last: "", said: 0, pend: [] }); }
+function csClean() { Object.assign(CS, { log: csBy(), chats: [], at: "", next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: csBy(), who: new Map(), wait: null, waits: false, end: null, shown: false, last: "", said: 0, pend: [] }); }
 // K is what is kept: seed, start (the variables set from the start: the editor's preview only), path, n (lines of the last turn shown), at (when the
 // last of them was, or the answer), read (messages seen, by chat), own (answers in the reader's own words, by number), lone (a link
 // alone was a button when it was kept; not in older ones; 2 since stories have no clock).
@@ -24138,8 +24138,8 @@ function csRun() {
     } else if (t.on) {
       if (t.wait !== null) {
         const due = K.at + csWaitLen(t);
-        if (now < due) { const said = t.events.filter((x) => x.k === "status" && x.waits), e = said[said.length - 1], w = t.ownBusy && e ? { chat: e.chat, who: csWho(e), text: e.text, from: K.at, until: due } : null; if (JSON.stringify(w) !== JSON.stringify(CS.wait)) { CS.wait = w; CHATLOOK.draw(); } later(due); break; }
-        CS.wait = null; if (csStep({ g: 1 })) { K.at = due; csBack(t); }
+        if (now < due) { const said = t.events.filter((x) => x.k === "status" && x.waits), e = said[said.length - 1], w = t.ownBusy && e ? { chat: e.chat, who: csWho(e), text: e.text, from: K.at, until: due } : null; if (!CS.waits || JSON.stringify(w) !== JSON.stringify(CS.wait)) { CS.waits = true; CS.wait = w; CHATLOOK.draw(); } later(due); break; }
+        CS.wait = null; CS.waits = false; if (csStep({ g: 1 })) { K.at = due; csBack(t); }
       } else csStep({ g: 1 });
       dirty = true; CHATLOOK.draw();
     } else { if (t.end !== null && !CS.end) csEnd(t); if (dirty || !CS.shown) CHATLOOK.ask(dirty && Date.now() - K.at < 4000); CS.shown = true; csRemind(); break; }
@@ -24252,7 +24252,7 @@ function csAhead() {
 
 // What the chats' screens show of the story.
 const CSM = {
-  get title() { return CS.S.title; }, get lang() { return CS.code; }, get chats() { return CS.chats; }, get read() { return CS.K.read; }, get typing() { return CS.typing; }, get wait() { return CS.wait; }, get end() { return CS.end; }, get countdown() { return CS.S.countdown; },
+  get title() { return CS.S.title; }, get lang() { return CS.code; }, get chats() { return CS.chats; }, get read() { return CS.K.read; }, get typing() { return CS.typing; }, get wait() { return CS.wait; }, get waits() { return CS.waits; }, get end() { return CS.end; }, get countdown() { return CS.S.countdown; },
   log: (id) => CS.log[id] || [],
   get asks() { const t = CS.T; if (!t || CS.K.n < t.events.length || !(t.choices || t.input)) return []; csOpen(t.chat); return [{ chat: t.chat, question: "", choices: t.choices ? csNames(t.choices) : null, pics: t.choices ? t.choices.map((c) => (c.pic ? c.pic.file : "")) : [], bare: t.choices ? t.choices.map((c) => !!c.pic && !c.pic.text) : [], input: t.input ? t.input.text : null }]; },
   get look() { return csLook(); },

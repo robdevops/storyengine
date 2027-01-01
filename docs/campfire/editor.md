@@ -23,7 +23,7 @@ tree map. In the second group, the first skips the waits, and the next lets the
 variables survive a restart. Pulled further down than the toolbar, the handle shows the
 story's variables as well, one to a line, for setting them by hand; a long list scrolls.
 Pushed back up as far as the toolbar, it puts only them away; pushed all the way up, or
-clicked, it closes everything.
+clicked, it closes everything, and the next click opens it again as it was.
 
 On the map, the icons on a passage show what is in it: pictures, videos, voice memos,
 locations, sounds, music, waits and checkpoints, with the variables it sets (`{x}`) or

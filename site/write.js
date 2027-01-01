@@ -451,19 +451,20 @@ function pinches(on) {
 pinches($("live"));
 // on a wide page the phone's buttons are in a toolbar over its screen, shut until its handle is clicked or pulled. The handle goes with
 // the pointer: it catches at the toolbar, and pulled on past that it has the variables below it too. Pushed up it is the same the other
-// way. A click opens the toolbar alone, and shuts all; with the keyboard, the arrows go down and up a step
-{ const CATCH = 40, a = $("live"), b = $("pull"), box = $("under"), f = $("facts"), is = () => a.classList.contains("drawn"), set = (on) => { a.classList.toggle("drawn", on); b.setAttribute("aria-expanded", on); }; let d = null, pulled = false;
+// way. A click shuts all, or opens what was open when it was last shut; with the keyboard, the arrows go down and up a step
+{ const CATCH = 40, a = $("live"), b = $("pull"), box = $("under"), f = $("facts"), is = () => a.classList.contains("drawn"), set = (on) => { a.classList.toggle("drawn", on); b.setAttribute("aria-expanded", on); }; let d = null, pulled = false, both = false;
+  const put = () => { both = listed2; toFacts(false); set(false); };
   // bar and full: how far down the toolbar reaches, and with the variables. was: where it stood (0 shut, 1 the toolbar, 2 both)
   const begun = () => { const some = f.childElementCount > 0, bar = $("anew").parentNode.offsetHeight; d.was = !is() ? 0 : f.hidden ? 1 : 2; a.classList.add("pulling"); f.hidden = !some; d.bar = bar; d.full = bar + (some ? f.offsetHeight : 0); },
     reach = (by) => { const { was, bar, full } = d, to = was === 1 ? bar + by : (was ? full + CATCH : 0) + by; return Math.max(0, Math.min(full, was === 1 || to < bar ? to : Math.max(bar, to - CATCH))); },
     ended = () => { if (!d) return; const { was, by, bar, full } = d; d = null; if (was === undefined) return; const at = now3, to = by > 0 ? (at > bar ? 2 : 1) : at < bar ? 0 : at < full ? 1 : was; a.classList.remove("pulling"); box.style.translate = box.style.clipPath = f.style.height = "";
-      set(to > 0); toFacts(to === 2); if (to === 2 && at < full) f.animate([{ height: at - bar + "px" }, { height: full - bar + "px" }], calm.matches ? 0 : 150); }; let now3 = 0;
+      if (to) { set(true); toFacts(to === 2); } else put(); if (to === 2 && at < full) f.animate([{ height: at - bar + "px" }, { height: full - bar + "px" }], calm.matches ? 0 : 150); }; let now3 = 0;
   const calm = matchMedia("(prefers-reduced-motion:reduce)");
   b.onpointerdown = (e) => { if (e.button) return; d = { y: e.clientY, by: 0 }; pulled = false; b.setPointerCapture(e.pointerId); };
   b.onpointermove = (e) => { if (!d) return; d.by = e.clientY - d.y; if (d.was === undefined) { if (Math.abs(d.by) < 5) return; pulled = true; begun(); } now3 = reach(d.by); const up = Math.max(0, d.bar - now3); box.style.translate = `0 ${-up}px`; box.style.clipPath = `inset(${up}px 0 -40px round 27px 27px 0 0)`; f.hidden = now3 <= d.bar; f.style.height = now3 - d.bar + "px"; };
   b.onpointerup = b.onpointercancel = ended;
-  b.onclick = (e) => { const was = e.detail && pulled; pulled = false; if (!was) { toFacts(false); set(!is()); } };
-  b.onkeydown = (e) => { if (e.key === "ArrowDown") { if (is()) toFacts(true); else set(true); } else if (e.key === "ArrowUp") { if (!$("facts").hidden) toFacts(false); else set(false); } else return; e.preventDefault(); e.stopPropagation(); }; } // (the click that ends a pull does nothing more)
+  b.onclick = (e) => { const was = e.detail && pulled; pulled = false; if (was) return; if (is()) put(); else { set(true); toFacts(both); } };
+  b.onkeydown = (e) => { if (e.key === "ArrowDown") { if (is()) toFacts(true); else set(true); } else if (e.key === "ArrowUp") { if (!$("facts").hidden) toFacts(false); else put(); } else return; e.preventDefault(); e.stopPropagation(); }; } // (the click that ends a pull does nothing more)
 for (const g of document.querySelectorAll(".grip")) {
   let d = null; const way = g.dataset.way, by2 = (x, y) => kept2(sized([LIVE.wide + x, $("hold").offsetHeight + y]), x, y);
   // the side that isn't moved keeps the size it's meant to have, also while there's less room for it

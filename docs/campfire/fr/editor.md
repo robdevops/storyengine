@@ -25,7 +25,8 @@ repère montre le passage dans l’arbre de l’histoire. Après le trait, l’u
 attentes et le suivant conserve les variables au redémarrage. Tirée plus bas que la
 barre, la poignée affiche aussi les variables de l’histoire, une par ligne, pour les
 régler à la main ; une longue liste défile. Repoussée jusqu’à la barre, elle ne range
-que les variables ; repoussée jusqu’en haut, ou d’un clic, elle referme tout.
+que les variables ; repoussée jusqu’en haut, ou d’un clic, elle referme tout, et le clic
+suivant rouvre le tout tel quel.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les

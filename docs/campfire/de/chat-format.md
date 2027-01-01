@@ -88,7 +88,7 @@ Alice: Bleib dran.
 | `[Bob joined]`, `[Bob left]` | Jemand kommt in die Gruppe oder geht. In einem privaten Chat wird so eine Zeile weggelassen, und die Prüfung sagt es |
 | `[wait 8s]` | Eine Wartezeit. Ab 30 Sekunden zeigt sie in einem privaten Chat `[Alice ist beschäftigt]`: siehe *Die Beschäftigt-Zeile* |
 | `[Alice schläft 8h]` | Ein eigener Status, der beim Warten zu sehen ist: beliebige Wörter mit einer Dauer am Ende. In einem privaten Chat sagt ein einfaches `[wait …]` von selbst „ist beschäftigt“; in einer Gruppe schreibst du `[Alice ist beschäftigt 25m]` |
-| `[Alice ist offline]`, `[Alice ist beschäftigt]` | Ein Status ohne Dauer: Er wird ohne Warten gezeigt, in einem privaten Chat oder einer Gruppe. Oben im privaten Chat steht er bis zur nächsten Nachricht neben einem Punkt: bernsteinfarben oder ähnlich bei „abwesend“ und „beschäftigt“, sonst grau oder leer. `[Alice ist online]` hebt ihn auf |
+| `[Alice ist offline]`, `[Alice ist beschäftigt]` | Ein Status ohne Dauer: Er wird ohne Warten gezeigt, in einem privaten Chat oder einer Gruppe. Oben im privaten Chat steht „online“, der Status nur während einer Wartezeit, bis zur nächsten Nachricht der Person. Sein Punkt ist bernsteinfarben oder ähnlich bei „abwesend“ und „beschäftigt“, sonst grau oder leer. `[Alice ist online]` hebt ihn auf |
 | `[Freitag]`, `[kein Netz]` | Eine Systemnachricht: ein neuer Tag oder beliebige andere eigene Wörter in Klammern |
 | `[ask pet Wie heißt der Igel?]` | Fragt nach einer eingetippten Antwort und merkt sie sich in `$pet` (in ink `pet`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | Ab hier läuft diese Musik, immer wieder; oder einmal, und dann wieder die Musik davor |
