@@ -31,7 +31,8 @@ locations, sounds, music, waits and checkpoints, with the variables it sets (`{x
 uses (a fork) and who speaks. Rest the pointer on one to read what it is.
 
 Click a line to see which two passages it joins, named at the bottom left; click a name
-and that passage is highlighted on the map. A double click on the line opens both. The
+and that passage is highlighted on the map. A double click on the line opens both. The bin beside the names, or the
+Delete key, deletes the line, with the choice that makes it. The
 play button in the top bar plays the story from its start; pressed again, it closes
 the preview.
 
@@ -63,10 +64,12 @@ of the passage you are in; *Back*, above the text, then returns to the one befor
 The *Opacity* slider, *Language* and *Help* are there as well. Drag a window's edge
 beside the map to change its width; a double click there brings the usual one back.
 The map stays where it is. *Show on the tree map*, above the text, moves the map to the passage. *What links here* lists the passages
-that lead to this one: click one to go there. The map's toolbar has it as well.
+that lead to this one: click one to go there, or the bin
+beside it to delete its link. The map's toolbar has it as well.
 Its + adds a new passage nearby with a link to it, and its *Checkpoint* menu starts or
 ends the story at the passage or puts a checkpoint in it. *Link* makes a link to another passage, or changes the one the cursor
-is in: type a few letters of a name and press Tab to fill in the topmost match. A button under the text, *Choice* → *One reply, then the next line*,
+is in: type a few letters of a name and press Tab to fill in the topmost match. Or drag the dot under a passage on the map to the passage it
+leads to. A button under the text, *Choice* → *One reply, then the next line*,
 writes a `You:` line: a single button that needs no new passage.
 
 Your browser's spell checker underlines words it doesn't know, in the story's language.

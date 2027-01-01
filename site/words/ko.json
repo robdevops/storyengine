@@ -394,6 +394,8 @@
  "\"{choice}\" leads to": "“{choice}” 선택지가 이어질 구절",
  "Link \"{title}\" to": "“{title}” 구절을 연결할 곳",
  "Click the passage it leads to": "이어질 구절을 클릭하세요",
+ "Drag to the passage it leads to": "이어질 구절까지 끌어 놓으세요",
+ "\"{from}\" leads to \"{title}\" already.": "“{from}” 구절은 이미 “{title}” 구절로 이어져 있어요.",
  "\"{choice}\" now leads to \"{title}\".": "이제 “{choice}” 선택지는 “{title}” 구절로 이어져요.",
  "\"{from}\" now leads to \"{title}\". Change the choice's words in \"{from}\".": "이제 “{from}” 구절은 “{title}” 구절로 이어져요. 선택지의 말은 “{from}” 구절에서 바꾸세요.",
  "The story ends below, so this choice is never offered.": "아래에서 이야기가 끝나서 이 선택지는 나오지 않아요.",

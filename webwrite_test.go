@@ -403,7 +403,7 @@ func TestWriteLinks(t *testing.T) {
     back(attic).dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); got.apart = [ids(), back(hall).disabled]; shut(hall.id); use(attic.id);
     got.back.push(ids(), hall.text.includes("Climb")); back(attic).click(); got.back.push(ids(), side() === slot); openIt(attic.id); back(hall).click(); got.back.push(ids(), back(gate).disabled);
     // what links here: a passage in the list takes this one's place, and Back returns. With Ctrl it gets a window
-    { while (wins.length) shut(wins[0].id); openIt(hall.id); const q = (of) => win(hall.id).el.querySelector(of), list = () => [...q(".pinto").querySelectorAll("button")]; q(".winto").click(); got.into = [q(".pinto").hidden, list().map((b) => b.textContent).join("; "), list().length === P.filter((p) => links(p.text).some((l) => named(l.to) === hall)).length];
+    { while (wins.length) shut(wins[0].id); openIt(hall.id); const q = (of) => win(hall.id).el.querySelector(of), list = () => [...q(".pinto").querySelectorAll("[data-from]")]; q(".winto").click(); got.into = [q(".pinto").hidden, list().map((b) => b.textContent).join("; "), list().length === P.filter((p) => links(p.text).some((l) => named(l.to) === hall)).length];
       q(".winto").click(); got.into.push(q(".pinto").hidden); q(".winto").click(); list()[0].click(); got.into.push(ids(), back(gate).disabled); back(gate).click(); got.into.push(ids()); q(".winto").click(); list()[0].dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); got.into.push(ids());
       while (wins.length) shut(wins[0].id); openIt(attic.id); }
     // one that is deleted, or open elsewhere, is passed over, and a window opened anew begins anew
@@ -1417,6 +1417,34 @@ func TestWriteWidth(t *testing.T) {
   function pull0() { return document.querySelector(".pulled"); }
   return got;`, &got, "--window-size=1500,900")
 	want := map[string]string{"shown": "r,l", "usual": "true", "left": "60,true,0:14,1:14", "right": "50,1:14", "least": "true", "most": "true,true", "kept": "true", "back": "true", "none": "false", "used": "true", "clicked": "false", "again": "true", "shut": "true", "sheet": "rgba(0, 0, 0, 0)"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
+// TestWriteConnect draws a link by dragging the dot under a passage, and deletes it in each of the three ways.
+func TestWriteConnect(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]string
+	sitePage(t, out, "write", `
+  while (!run.at) await new Promise((r) => setTimeout(r, 50));
+  HTMLElement.prototype.setPointerCapture = () => {}; document.querySelector("dialog[open]")?.close(); const got = {}; paned(false); shutAll(); while (row.length) shut(row[0].id); fit();
+  const pair = P.filter((x) => !ends(x)).flatMap((a) => P.filter((z) => a !== z && !leads(a, z)).map((z) => [a, z]))[0], [a, z] = pair, key = [a.id, z.id], first = a.text;
+  const mid = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, knob = (n) => $("knobs").querySelector("[data-from='" + n + "']"), card = (n) => $("cards").querySelector("[data-id='" + n + "']"), A = () => by(key[0]), Z = () => by(key[0x01]);
+  const at = (k, e, [x, y]) => e.dispatchEvent(new PointerEvent(k, { pointerId: 7, isPrimary: true, button: 0, clientX: x, clientY: y, bubbles: true })), pulls = (to, done = true) => { const e = knob(key[0]), m = mid(e); at("pointerdown", e, m); at("pointermove", $("map"), [m[0] + 9, m[0x01] + 9]); at("pointermove", $("map"), to); if (done) at("pointerup", $("map"), to); };
+  const hit = (k) => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  got.dots = [$("knobs").children.length === P.filter((p) => !ends(p)).length, $("linehits").tagName].join();
+  pulls(mid(card(key[0x01])), false); got.aims = [card(key[0x01]).classList.contains("to"), $("wire").hasAttribute("hidden")].join(); hit("Escape"); at("pointerup", $("map"), mid(card(key[0x01]))); got.escape = [leads(A(), Z()), tug, A().text === first].join();
+  pulls(mid(card(key[0x01]))); got.joined = [leads(A(), Z()), card(key[0x01]).classList.contains("to"), $("wire").hasAttribute("hidden")].join(); const full = A().text; pulls(mid(card(key[0x01]))); got.once = String(A().text === full);
+  const line = () => { sel.clear(); way = [...key]; draw(); }; line(); got.named = [$("at").querySelectorAll("[data-go]").length, $("at").querySelectorAll("[data-cut]").length].join(); hit("Delete"); got.key = [leads(A(), Z()), way].join(); $("bUndo").click(); got.undone = String(leads(A(), Z()));
+  line(); $("at").querySelector("[data-cut]").click(); got.bin = [leads(A(), Z()), A().text === first].join(); $("bUndo").click();
+  sel = new Set([key[0x01]]); draw(); $("bar").querySelector("[data-do=into]").click(); const rows = () => $("pop").querySelectorAll("[data-from]").length, n = rows(); $("pop").querySelector("[data-cut='" + key[0] + "']").click(); got.list = [leads(A(), Z()), n - rows(), $("pop").hidden].join(); $("bUndo").click();
+  openIt(key[0x01]); const q = (x) => win(key[0x01]).el.querySelector(x); q(".winto").click(); const m = q(".pinto").querySelectorAll("[data-from]").length; q(".pinto [data-cut='" + key[0] + "']").click(); got.window = [leads(A(), Z()), m - q(".pinto").querySelectorAll("[data-from]").length, q(".pinto").hidden].join();
+  return got;`, &got, "--window-size=1500,900")
+	want := map[string]string{"dots": "true,g", "aims": "true,false", "escape": "false,,true", "joined": "true,false,true", "once": "true", "named": "2,1", "key": "false,", "undone": "true", "bin": "false,true", "list": "false,1,false", "window": "false,1,false"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
 	}

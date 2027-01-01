@@ -394,6 +394,8 @@
  "\"{choice}\" leads to": "«{choice}» lleva a",
  "Link \"{title}\" to": "Conectar «{title}» con",
  "Click the passage it leads to": "Haz clic en el pasaje al que lleva",
+ "Drag to the passage it leads to": "Arrastra hasta el pasaje al que lleva",
+ "\"{from}\" leads to \"{title}\" already.": "«{from}» ya lleva a «{title}».",
  "\"{choice}\" now leads to \"{title}\".": "«{choice}» ahora lleva a «{title}».",
  "\"{from}\" now leads to \"{title}\". Change the choice's words in \"{from}\".": "«{from}» ahora lleva a «{title}». Cambia el texto de la opción en «{from}».",
  "The story ends below, so this choice is never offered.": "La historia termina más abajo, así que esta opción nunca se ofrece.",

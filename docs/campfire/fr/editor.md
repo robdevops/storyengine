@@ -36,7 +36,8 @@ pointeur sur une icône pour lire ce que c’est.
 
 Cliquez sur une ligne pour voir, en bas à gauche, quels passages elle relie ; un clic
 sur un nom met ce passage en évidence sur la carte. Un double clic sur la ligne ouvre
-les deux. Le bouton de lecture de la barre du haut joue l’histoire depuis le début ;
+les deux. La corbeille à côté des noms, ou la
+touche Suppr, supprime la ligne et le choix qui la crée. Le bouton de lecture de la barre du haut joue l’histoire depuis le début ;
 un second appui ferme l’aperçu.
 
 Une étiquette rouge sur un passage est un avertissement. *Boucle infinie* signale des
@@ -71,11 +72,13 @@ fenêtres et des panneaux, la langue et l’aide s’y trouvent aussi. Faites gl
 d’une fenêtre, côté carte, pour changer sa largeur ; un double-clic rétablit la
 largeur habituelle. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
 texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un
-lien vers celui-ci : cliquez sur l’un d’eux pour y aller. La barre de la carte a aussi ce bouton.
+lien vers celui-ci : cliquez sur l’un d’eux pour y aller, ou sur la
+corbeille à côté pour supprimer son lien. La barre de la carte a aussi ce bouton.
 Son + crée tout près un nouveau passage déjà relié, et son menu *Point de reprise* fait commencer ou finir l’histoire à ce passage,
 ou y ajoute un point de reprise. *Relier* crée un lien vers un
 autre passage, ou change celui où se trouve le curseur : tapez quelques lettres d’un
-nom, puis Tab pour compléter avec la proposition du haut. Sous le texte, *Choix* → *Une
+nom, puis Tab pour compléter avec la proposition du haut. Ou faites glisser le point sous un passage de la carte
+jusqu’au passage où il mène. Sous le texte, *Choix* → *Une
 seule réponse, puis la ligne suivante* écrit une ligne `You:` : un seul bouton, sans
 nouveau passage.
 

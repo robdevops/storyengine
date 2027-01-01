@@ -394,6 +394,8 @@
  "\"{choice}\" leads to": "“{choice}”通向",
  "Link \"{title}\" to": "将“{title}”连接到",
  "Click the passage it leads to": "点一下它要通向的片段",
+ "Drag to the passage it leads to": "拖到它要通向的片段",
+ "\"{from}\" leads to \"{title}\" already.": "“{from}”已经通向“{title}”。",
  "\"{choice}\" now leads to \"{title}\".": "“{choice}”现在通向“{title}”。",
  "\"{from}\" now leads to \"{title}\". Change the choice's words in \"{from}\".": "“{from}”现在通向“{title}”。可以在“{from}”里改选项文字。",
  "The story ends below, so this choice is never offered.": "故事紧接着就结束了，这个选项不会出现。",

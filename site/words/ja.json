@@ -394,6 +394,8 @@
  "\"{choice}\" leads to": "「{choice}」の行き先",
  "Link \"{title}\" to": "「{title}」のつなぎ先",
  "Click the passage it leads to": "行き先のパッセージをクリック",
+ "Drag to the passage it leads to": "行き先のパッセージまでドラッグ",
+ "\"{from}\" leads to \"{title}\" already.": "「{from}」はすでに「{title}」につながっています。",
  "\"{choice}\" now leads to \"{title}\".": "「{choice}」の行き先を「{title}」にしました。",
  "\"{from}\" now leads to \"{title}\". Change the choice's words in \"{from}\".": "「{from}」から「{title}」につなぎました。選択肢の言葉は「{from}」で変えられます。",
  "The story ends below, so this choice is never offered.": "この下で物語が終わるため、この選択肢は表示されません。",

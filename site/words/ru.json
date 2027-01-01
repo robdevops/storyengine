@@ -394,6 +394,8 @@
  "\"{choice}\" leads to": "«{choice}» ведёт к",
  "Link \"{title}\" to": "Связать «{title}» с",
  "Click the passage it leads to": "Нажмите на параграф, к которому он ведёт",
+ "Drag to the passage it leads to": "Перетащите к параграфу, к которому он ведёт",
+ "\"{from}\" leads to \"{title}\" already.": "«{from}» уже ведёт к «{title}».",
  "\"{choice}\" now leads to \"{title}\".": "«{choice}» теперь ведёт к «{title}».",
  "\"{from}\" now leads to \"{title}\". Change the choice's words in \"{from}\".": "«{from}» теперь ведёт к «{title}». Слова варианта можно изменить в «{from}».",
  "The story ends below, so this choice is never offered.": "Ниже история заканчивается, поэтому этот вариант никогда не появится.",

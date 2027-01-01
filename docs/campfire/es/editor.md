@@ -33,7 +33,8 @@ define (`{x}`) o usa (una bifurcación) y qué personajes hablan. Deja el punter
 uno para leer qué es.
 
 Haz clic en una línea para ver abajo a la izquierda qué dos pasajes une; un clic en un
-nombre resalta ese pasaje en el mapa. Con doble clic en la línea se abren los dos. El
+nombre resalta ese pasaje en el mapa. Con doble clic en la línea se abren los dos. La papelera junto a los nombres,
+o la tecla Supr, elimina la línea y la opción que la crea. El
 botón de reproducir de la barra superior muestra la historia desde el inicio; si
 lo pulsas otra vez, cierra la vista previa.
 
@@ -69,11 +70,13 @@ borde de una ventana junto al mapa para cambiar su ancho; con doble clic vuelve 
 habitual.
 El mapa no se mueve. *Mostrar en el árbol de la historia*, encima del texto, lleva el
 mapa hasta el pasaje. *Qué lleva aquí* muestra los pasajes que enlazan con este: haz
-clic en uno para ir a él. La barra del mapa tiene ese mismo botón. Su +
+clic en uno para ir a él, o en la papelera de al lado para eliminar
+su enlace. La barra del mapa tiene ese mismo botón. Su +
 crea cerca un pasaje nuevo ya conectado, y con su menú *Punto de regreso*
 la historia empieza o termina en el pasaje, o se le añade un punto de regreso. *Conectar* crea un enlace a otro pasaje o cambia el enlace
 donde está el cursor: escribe unas letras de un nombre y presiona Tab para completar la
-primera coincidencia. Debajo del texto, *Opción* → *Una respuesta y sigue la próxima
+primera coincidencia. También puedes arrastrar el punto que hay bajo un
+pasaje del mapa hasta el pasaje al que lleva. Debajo del texto, *Opción* → *Una respuesta y sigue la próxima
 línea* escribe una línea `You:`: un solo botón que no necesita otro pasaje.
 
 El corrector ortográfico del navegador subraya las palabras que no conoce, en el idioma

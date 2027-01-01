@@ -37,7 +37,8 @@ Mauszeiger auf eines, um zu lesen, was es ist.
 
 Klicke auf eine Linie, und unten links steht, welche beiden Abschnitte sie verbindet;
 ein Klick auf einen Namen hebt den Abschnitt auf der Karte hervor. Ein Doppelklick auf
-die Linie öffnet beide. Der Abspielknopf in der oberen Leiste spielt die Geschichte von
+die Linie öffnet beide. Der Papierkorb neben den Namen oder die
+Entf-Taste löscht die Linie samt der Antwort, aus der sie entsteht. Der Abspielknopf in der oberen Leiste spielt die Geschichte von
 Anfang an; noch einmal gedrückt, schließt er die Vorschau.
 
 Ein rotes Schild an einem Abschnitt ist eine Warnung. *Endlosschleife* steht an
@@ -71,12 +72,14 @@ der Regler *Deckkraft* (für Fenster und Leisten), die Sprache und die Hilfe. Zi
 Rand eines Fensters neben der Karte, um seine Breite zu ändern; ein Doppelklick darauf
 stellt die übliche wieder her. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
 bewegt die Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link
-zu diesem: Klick auf einen, um hinzugehen. Die Leiste auf der Karte hat den Knopf ebenfalls.
+zu diesem: Klick auf einen, um hinzugehen,
+oder auf den Papierkorb daneben, um seinen Link zu löschen. Die Leiste auf der Karte hat den Knopf ebenfalls.
 Ihr + legt daneben einen neuen Abschnitt an und verbindet ihn. Mit dem Menü
 *Wiedereinstieg* beginnt oder endet die Geschichte bei diesem Abschnitt, oder er bekommt
 einen Wiedereinstieg. *Verbinden* fügt einen Link zu einem weiteren
 Abschnitt ein oder ändert den, in dem der Cursor steht: Tipp ein paar Buchstaben eines
-Namens und drück Tab, um den obersten Treffer zu übernehmen. Unter dem Text schreibt
+Namens und drück Tab, um den obersten Treffer zu übernehmen. Oder zieh auf der Karte den Punkt unter einem
+Abschnitt zu dem Abschnitt, zu dem es weitergeht. Unter dem Text schreibt
 *Antwort* → *Eine Antwort, dann die nächste Zeile* eine `You:`-Zeile: einen einzelnen
 Knopf, der keinen neuen Abschnitt braucht.
 
