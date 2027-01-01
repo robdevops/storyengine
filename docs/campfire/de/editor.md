@@ -203,6 +203,9 @@ Ein Fenster ist so hoch wie sein Text, mit etwas freiem Platz darunter. Passen z
 übereinander, stehen sie untereinander; wird der freie Platz knapp, rückt eins zur
 Seite.
 
+Ein Abschnitt kann auch unter der Vorschau stehen: Ist dort Platz, öffnet er sich
+dort, oder du ziehst ihn hin, und die Vorschau wird passend kleiner.
+
 ## Seitenleiste
 
 Die fünf Knöpfe, die in der oberen Leiste eine eigene Gruppe bilden, öffnen und

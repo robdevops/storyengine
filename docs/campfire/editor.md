@@ -184,6 +184,9 @@ A window is as tall as its text, with some white space under it. Where two fit l
 that, they stand one under the other; when the white space runs out, one moves to the
 side.
 
+A passage can also stand under the preview: it opens there when there's room, or drag
+it there, and the preview gets smaller to fit.
+
 ## Panels
 
 The five buttons in a group of their own in the top bar open and close *Search*,

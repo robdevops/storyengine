@@ -204,6 +204,9 @@ Une fenêtre a la hauteur de son texte, avec un peu d’espace libre en dessous.
 tiennent ainsi, elles se placent l’une sous l’autre ; quand l’espace libre s’épuise,
 l’une se décale sur le côté.
 
+Un passage peut aussi se placer sous l’aperçu : il s’y ouvre quand la place suffit, ou
+faites-le glisser dessous, et l’aperçu rétrécit pour lui.
+
 ## Les panneaux
 
 Les cinq boutons groupés à part dans la barre du haut ouvrent et ferment *Rechercher*,

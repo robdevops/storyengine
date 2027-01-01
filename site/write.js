@@ -327,7 +327,9 @@ let row = []; // the open windows from left to right
 // Windows stand at the two sides of the map, each beside the last on its side, so that the middle of the map stays in view. One can be dragged
 // to the middle (row: all of them, from the left)
 // One is as tall as its text needs with some lines to spare, and those with the same col stand under each other, as long as each keeps some
-const stacks = () => { const l = []; for (const w of row) if (wins.includes(w)) { if (l.length && l.at(-1)[0].col === w.col) l.at(-1).push(w); else l.push([w]); } return l; }, stackOf = (w) => stacks().find((g) => g.includes(w)) || [w];
+// below: a window that stands under the live preview, at least as wide as LEAST; while there's no preview it has a column like the others
+const roomy = () => playing() && (!always() && high() >= 560 || squeezed()), below = () => (row.some((w) => w.below) && roomy() ? row.filter((w) => w.below && wins.includes(w)) : []), paneWide = () => Math.max($("live").offsetWidth, LEAST), under0 = () => over() + 2 + $("live").offsetHeight + GAP;
+const stacks = () => { const l = [], not = below(); for (const w of row) if (wins.includes(w) && !not.includes(w)) { if (l.length && l.at(-1)[0].col === w.col) l.at(-1).push(w); else l.push([w]); } return l; }, stackOf = (w) => [...stacks(), below()].find((g) => g.includes(w)) || [w];
 const on = (side) => stacks().filter((g) => g[0].side === side).length;
 const SPARES = [48, 72, 200]; let colNext = 1; // the white space under a text: at least, at first, and at most before the window shrinks
 // (what stands along the bottom of the map has this height, and none while a keyboard on the screen hides it)
@@ -337,22 +339,23 @@ function needs(w) {
   const pre = w.el.querySelector(".code pre"), code = pre.parentNode, was = w.el.style.cssText, at = pre.scrollTop; if (code.offsetHeight <= 120) { w.el.style.top = w.el.style.height = ""; }
   const rest = w.el.offsetHeight - code.offsetHeight; w.el.style.cssText = was; pre.style.bottom = pre.style.height = "auto"; const text = pre.offsetHeight; pre.style.bottom = pre.style.height = ""; pre.scrollTop = at; return Math.ceil(rest + Math.max(120 - SPARES[0], text)); }
 const sumOf = (l, spare) => l.reduce((n, w) => n + needs(w) + spare + GAP, -GAP), together = (l, spare = SPARES[0]) => l.length < 2 || !always() && sumOf(l, spare) <= high();
-// the heights in one column; false when they don't fit under each other
-function stand(l) {
-  const H = high(), need = l.map(needs), put = (w, top, h) => { w.el.style.top = h ? top + "px" : ""; w.el.style.height = h ? h + "px" : ""; w.high = h;
+const wishOf = (w, need) => { const now = w.high ? w.high - need : 0; return need + (now >= SPARES[0] && now <= SPARES[2] ? now : SPARES[1]); };
+// the heights in one column, from that far down; false when they don't fit under each other. One alone under the preview scrolls when it must
+function stand(l, from = over() + 2, H = high(), low = false) {
+  const need = l.map(needs), put = (w, top, h) => { w.el.style.top = h ? top + "px" : ""; w.el.style.height = h ? h + "px" : ""; w.high = h;
     // its menus at the bottom open upwards, or down where there's more room
     const foot = w.el.offsetTop + w.el.offsetHeight, up = foot - 60 - over(), down = map.clientHeight - foot - 12, less = !!h && up < 340 && down > up; w.el.classList.toggle("low", !!h); w.el.classList.toggle("down", less); w.el.style.setProperty("--free", (less ? down : up) + "px"); };
   if (always()) { for (const w of l) put(w, 0, 0); return l.length < 2; }
-  const wish = l.map((w, i) => { const now = w.high ? w.high - need[i] : 0; return need[i] + (now >= SPARES[0] && now <= SPARES[2] ? now : SPARES[1]); }), left = H - GAP * (l.length - 1);
-  if (l.length < 2) { put(l[0], over() + 2, wish[0] < left ? wish[0] : 0); return true; }
+  const wish = l.map((w, i) => wishOf(w, need[i])), left = H - GAP * (l.length - 1);
+  if (l.length < 2) { put(l[0], from, wish[0] < left ? wish[0] : low ? left : 0); return true; }
   const least = need.reduce((a, b) => a + b, 0) + SPARES[0] * l.length; if (least > left) return false; const all = wish.reduce((a, b) => a + b, 0), k = all > left ? (left - least) / (all - least) : 1;
-  let top = over() + 2; l.forEach((w, i) => { const m = need[i] + SPARES[0], h = Math.floor(m + (wish[i] - m) * k); put(w, top, h); top += h + GAP; }); return true;
+  let top = from; l.forEach((w, i) => { const m = need[i] + SPARES[0], h = Math.floor(m + (wish[i] - m) * k); put(w, top, h); top += h + GAP; }); return true;
 }
 // the text of a window has changed: when its white space has run out, or there's a lot of it, the windows are measured anew
 let pressing = false, tallest = [0, 0]; for (const [type, on] of [["pointerdown", true], ["pointerup", false], ["pointercancel", false], ["dragend", false]]) addEventListener(type, () => { pressing = on; }, true);
 // a keyboard on the screen has taken some of the height
 function squeezed() { const W = map.clientWidth, H = map.clientHeight; tallest = [W, Math.max(H, tallest[0] === W ? tallest[1] : 0)]; return matchMedia("(pointer:coarse)").matches && H < tallest[1] - 120; }
-function grown(w) { if (pressing) { setTimeout(() => grown(w), 60); return; } if (!wins.includes(w) || always() || w.el.classList.contains("held")) return; const free = w.el.offsetHeight - needs(w), full = !w.high; if (full ? high() - needs(w) > SPARES[1] : free < SPARES[0] || free > SPARES[2]) layout(); }
+function grown(w) { if (pressing) { setTimeout(() => grown(w), 60); return; } if (!wins.includes(w) || always() || w.el.classList.contains("held")) return; const free = w.el.offsetHeight - needs(w), full = !w.high; if (w.below && roomy() ? free < SPARES[0] && !w.short || free > SPARES[2] : full ? high() - needs(w) > SPARES[1] : free < SPARES[0] || free > SPARES[2]) layout(); }
 // where a column begins; l, r: what the columns left and right of it take, with the gaps
 const standsAt = (side, l, r, wide) => { const R = room(), last = R - r - wide - GAP; return side === LEFT ? GAP + l : side === RIGHT ? last : Math.max(GAP + l, Math.min(last, (R - wide) / 2)); };
 let wins = [], tray = [], trayed = "", tucked = null; // open windows, the one not used for longest first; passages in the task bar; the windows that Minimise all put there
@@ -361,7 +364,7 @@ const spotOf = (p) => { const b = box(p); return [view.x + b.x * view.z, view.y 
 const chipOf = (n) => { const c = $("tray").querySelector(`[data-up="${n}"]`); if (!c) return null; const a = c.parentNode.getBoundingClientRect(), M = map.getBoundingClientRect(); return [a.left - M.left, a.top - M.top, a.width, a.height]; };
 // the width there is beside an open side panel, and how many windows fit in it
 // (the live preview stands furthest right, over the map, unless the window is so narrow that it has the whole of it)
-const slim = matchMedia("(max-width:860px)"), playing = () => !slim.matches && !document.body.classList.contains("fold"), pane = () => (playing() ? $("live").offsetWidth + GAP : 0), broad = () => map.clientWidth - pane();
+const slim = matchMedia("(max-width:860px)"), playing = () => !slim.matches && !document.body.classList.contains("fold"), pane = () => (playing() ? (below().length ? paneWide() : $("live").offsetWidth) + GAP : 0), broad = () => map.clientWidth - pane();
 const room = () => broad() - (broad() > 700 ? cols.reduce((n, c) => n + (!c.live && c.has.some((x) => !$(x).hidden) ? c.w + GAP : 0), 0) : 0), holds = (w) => Math.floor((room() - GAP) / (w + GAP)), most = () => Math.max(1, Math.min(3, holds(LEAST)), holds(EASY)); // (up to three can be narrow; a wide screen takes more)
 // The panels: those with DOCKS' names stay open side by side, and "side" shows one of all the others. Each is as tall as what is in it, at most as the map.
 // They stand from the right, one under the other in a column (the live preview is the first) while they fit there, then in a new column left of it.
@@ -373,15 +376,15 @@ const panels = () => order.filter((n) => !$(n).hidden), noPanels = () => { for (
 function tile() {
   const up = panels(); if (!up.length) { cols = []; kept_ = ""; return; } const live = $("live"), first = over() + 2, H = map.clientHeight - first - (document.body.classList.contains("short") ? 14 : foot());
   const tall = (n, w) => { const s = $(n); s.style.width = w + "px"; return s.scrollHeight + s.offsetHeight - s.clientHeight; }, likely = (n, w) => Math.max(tall(n, w), n === "pFind" ? 320 : 0); // (a search that has found nothing yet will need more)
-  const plan = (names) => { const cols = playing() ? [{ live, w: live.offsetWidth, at: GAP, used: live.offsetHeight, has: [] }] : []; cols.tight = false;
+  const plan = (names) => { const cols = playing() ? [{ live, w: pane() - GAP, at: GAP, used: below().length ? Infinity : live.offsetHeight, has: [] }] : []; cols.tight = false;
     for (const n of names) {
       const w = Math.min(n === "side" || slim.matches ? 400 : 348, broad() - 2 * GAP), last = cols.at(-1), at = last ? last.at + last.w + GAP : GAP, own = cols.filter((c) => !c.live); let c = cols.find((c) => c.w >= w && c.used + GAP + likely(n, c.w) <= H);
       if (!c && (!own.length || map.clientWidth - at - w >= SPARE)) cols.push(c = { w, at, used: -GAP, has: [] }); if (!c) { c = own.at(-1); cols.tight = true; } c.w = Math.max(c.w, w); c.has.push(n); c.used += GAP + likely(n, c.w);
     } return cols; };
   // as they were opened; if that doesn't fit, the tallest first, which often does
-  if (!LIVE.now) LIVE.stood = [live.offsetWidth, LIVE.high]; const key = [up, playing(), map.clientWidth, map.clientHeight, LIVE.stood].join(), fresh = key !== kept_; kept_ = key;
+  if (!LIVE.now) LIVE.stood = [live.offsetWidth, LIVE.high]; const key = [up, playing(), below().length > 0, map.clientWidth, map.clientHeight, LIVE.stood].join(), fresh = key !== kept_; kept_ = key;
   if (fresh) cols = plan(up); if (fresh && cols.tight) { const other = plan([...up].sort((a, b) => likely(b, 348) - likely(a, 348))); if (!other.tight) cols = other; }
-  if (cols[0]?.live) { const more = live.offsetWidth - cols[0].w; for (const c of cols) if (c.live) c.w += more; else c.at += more; } // (while the preview is being resized they only move along with its edge)
+  if (cols[0]?.live) { const more = pane() - GAP - cols[0].w; for (const c of cols) if (c.live) c.w += more; else c.at += more; } // (while the preview is being resized they only move along with its edge)
   for (const c of cols) { if (!c.has.length) continue; let y = first + (c.live ? live.offsetHeight + GAP : 0), left = first + H - y - GAP * (c.has.length - 1), k = c.has.length; const high = new Map(c.has.map((n) => [n, tall(n, c.w)])), gets = new Map();
     for (const n of [...c.has].sort((a, b) => high.get(a) - high.get(b))) { const h = Math.min(high.get(n), Math.floor(left / k--)); gets.set(n, h); left -= h; }
     if (fresh && c.has.length > 1 && c.has.some((n) => gets.get(n) < Math.min(high.get(n), LOW))) { const least = up.slice(0, -1).find((n) => c.has.includes(n) && !$(n).contains(document.activeElement)); if (least) { $(least).hidden = true; tile(); return; } }
@@ -400,7 +403,7 @@ for (const n of Object.keys(DOCKS)) { $(n).addEventListener("focusout", relist);
 const named2 = (n) => { const a = document.activeElement; if (a?.matches(".dock .name")) a.blur(); return n.value; };
 // the middle of the widest part of the map that no window covers; clear: the last found, whether it has any width, and the height
 let clear = { x: 0, y: 0, wide: true };
-function gap() { const f = wins.map(frameOf).sort((a, b) => a[0] - b[0]); let at = 0, best = [0, 0]; const free = []; for (const [x, , w] of [...f, [room(), 0, 0]]) { free.push([at, x]); if (x - at > best[1] - best[0]) best = [at, x]; at = x + w; } const wide = best[1] - best[0] > 150, x = wide ? (best[0] + best[1]) / 2 : room() / 2; clear = { x, y: (map.clientHeight + over()) / 2, wide, free, best }; return x; }
+function gap() { const not = below(), f = wins.filter((w) => !not.includes(w)).map(frameOf).sort((a, b) => a[0] - b[0]); let at = 0, best = [0, 0]; const free = []; for (const [x, , w] of [...f, [room(), 0, 0]]) { free.push([at, x]); if (x - at > best[1] - best[0]) best = [at, x]; at = x + w; } const wide = best[1] - best[0] > 150, x = wide ? (best[0] + best[1]) / 2 : room() / 2; clear = { x, y: (map.clientHeight + over()) / 2, wide, free, best }; return x; }
 // where the map lies when a passage is centred there; the button for it is off while it is there and can be seen
 const centred = (p) => { const b = box(p); return [clear.x - b.cx * view.z, clear.y - b.cy * view.z]; };
 function there() { for (const w of wins) { const p = by(w.id), b = w.el.querySelector(".wmap"); if (!p || !b) continue; const [x, y] = centred(p); b.disabled = clear.wide && Math.hypot(x - view.x, y - view.y) < 2; } }
@@ -427,9 +430,13 @@ function edges(e) {
 function layout() {
   if (pull && !wins.includes(pull)) pull = null; // (closed while its edge was held)
   for (const [b, n] of Object.entries(SHOWS)) $(b).setAttribute("aria-pressed", !$(n).hidden); $("bPlay").setAttribute("aria-pressed", playing());
-  sized(); map.style.setProperty("--pane", pane() + "px"); if (!map.clientWidth) return; tile(); const max = most(), R = room(); const tight = squeezed(); while (!LIVE.now && !pull && stacks().length > max) lower((wins.find((w) => w.id !== open) || wins[0]).id); row = row.filter((w) => wins.includes(w));
+  const under = below(); for (let k = 0; k < 2; k++) { for (const w of under) { w.el.style.width = paneWide() + "px"; w.el.style.left = map.clientWidth - GAP - paneWide() + "px"; } sized(); if (!under.length) break; }
+  map.style.setProperty("--pane", pane() + "px"); if (!map.clientWidth) return; tile(); const max = most(), R = room(); const tight = squeezed(); while (!LIVE.now && !pull && stacks().length > max) lower((wins.find((w) => w.id !== open && !under.includes(w)) || stacks()[0][0]).id); row = row.filter((w) => wins.includes(w));
   const all = stacks(), n = all.length, wide = widths(all), take = (from, to) => wide.slice(from, to).reduce((a, b) => a + b + GAP, 0);
-  all.forEach((g, nth) => { for (const w of g) { w.el.style.width = wide[nth] + "px"; w.el.style.left = standsAt(w.side, take(0, nth), take(nth + 0x01), wide[nth]) + "px"; w.el.dataset.side = "lrm"[w.side]; w.placed = true; } });
+  all.forEach((g, nth) => { for (const w of g) { w.el.style.width = wide[nth] + "px"; w.el.style.zIndex = ""; w.el.style.left = standsAt(w.side, take(0, nth), take(nth + 0x01), wide[nth]) + "px"; w.el.dataset.side = "lrm"[w.side]; w.placed = true; } });
+  // under the preview: with a keyboard on the screen the one in use has the height of the preview too
+  for (const w of under) { w.el.dataset.side = "b"; w.placed = true; w.el.style.zIndex = tight ? 7 : ""; w.el.classList.toggle("wait", tight && w.id !== open); }
+  if (under.length) { if (tight) { for (const w of under) if (w.id === open) stand([w]); } else if (!stand(under, under0(), map.clientHeight - foot() - under0(), true)) { const old = under.find((w) => w.id !== open) || under[0]; old.below = false; if (n < max) { old.col = colNext++; old.high = 0; } else lower(old.id); layout(); return; } for (const w of under) w.short = !!w.high && w.high - needs(w) < SPARES[0]; }
   // a column that has grown too tall: with a keyboard on the screen the one in use has it alone for the while, else the one unused longest goes beside it, or into the bar
   for (const g of all) { for (const w of g) w.el.classList.remove("wait"); if (stand(g) || LIVE.now || pull) continue; // (nothing is put away while the preview or a window is being resized)
     if (g.some((w) => w.el.classList.contains("held"))) continue; const busy = tight && (g.find((w) => w.id === open) || wins.findLast((w) => g.includes(w))); if (busy) { for (const w of g) w.el.classList.toggle("wait", w !== busy); stand([busy]); continue; }
@@ -443,7 +450,9 @@ function layout() {
 const LIVE = { usual: 324, least: 160, low: 240, own: 0, now: 0 }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
 // want: the phone's width, and its height or 0 for a phone's shape.
 function sized(want = LIVE.now || LIVE.own) {
-  const a = $("live"); if (slim.matches || !a.offsetWidth) return; const top = parseFloat(getComputedStyle(a).marginTop), tall = map.clientHeight - top - foot(), [W, H] = want || [];
+  const a = $("live"); if (slim.matches || !a.offsetWidth) return; const top = parseFloat(getComputedStyle(a).marginTop), all = map.clientHeight - top - foot(), [W, H] = want || [], held2 = squeezed() ? [] : below(), its = H ? Math.round(Math.max(LIVE.low, H)) : Math.round(Math.max(LIVE.least, W || LIVE.usual) * 2.06); LIVE.free = all - its - GAP;
+  // (what stands under it takes the height that's left, or up to half of it all where that's too little)
+  const tall = held2.length ? all - GAP - Math.min(held2.reduce((n, w) => n + wishOf(w, needs(w)) + GAP, -GAP), Math.max(LIVE.free, Math.min((all - GAP) / 2, all - GAP - Math.ceil(LIVE.least * 2.06)))) : all;
   const most = Math.floor(Math.max(LIVE.least, Math.min(H ? Infinity : tall / 2.06, Math.max(LIVE.least, map.clientWidth - LEAST - 3 * GAP)))), w = Math.round(Math.max(LIVE.least, Math.min(most, W || LIVE.usual))), h = H ? Math.round(Math.max(LIVE.low, Math.min(tall, H))) : 0;
   document.body.style.setProperty("--live", w + "px"); const full = h || Math.round(w * 2.06);
   a.classList.toggle("free", !!h); a.style.setProperty("--wide", w + "px"); a.style.setProperty("--tall", full + "px");
@@ -504,22 +513,24 @@ const slide = (w, dx, dy = 0) => { if ((dx || dy) && !matchMedia("(prefers-reduc
 let dragged = false;
 function dragging(e, n) {
   let d = null; const grip = (on) => on === e || on.matches(".head,.top,.name"), name = e.querySelector(".name");
-  name.addEventListener("mousedown", (m) => { if (name !== document.activeElement && most() > 1) m.preventDefault(); });
+  name.addEventListener("mousedown", (m) => { if (name !== document.activeElement && (most() > 1 || roomy())) m.preventDefault(); });
   name.addEventListener("click", () => { if (!dragged && name !== document.activeElement) { name.focus(); name.setSelectionRange(name.value.length, name.value.length); } });
-  e.addEventListener("pointerdown", (m) => { if (m.button || !m.isPrimary || most() < 2 || !grip(m.target) || m.target === document.activeElement) return; d = { x: m.clientX, y: m.clientY, left: e.offsetLeft, top: e.offsetTop, wide: e.offsetWidth, row: row.map((w) => [w, w.side, w.col, w.el.offsetLeft, w.el.offsetTop, w.el.offsetWidth]), on: false }; });
+  e.addEventListener("pointerdown", (m) => { if (m.button || !m.isPrimary || most() < 2 && !roomy() || !grip(m.target) || m.target === document.activeElement) return; d = { x: m.clientX, y: m.clientY, left: e.offsetLeft, top: e.offsetTop, wide: e.offsetWidth, down: below(), row: row.map((w) => [w, below().includes(w) ? -0x01 : w.side, w.col, w.el.offsetLeft, w.el.offsetTop, w.el.offsetWidth, w.side, w.below]), on: false }; });
   e.addEventListener("dragstart", (m) => { if (d) m.preventDefault(); }); // (the browser's own drag, of selected text, would end this one)
   e.addEventListener("pointermove", (m) => { if (!d) return; const dx = m.clientX - d.x, dy = m.clientY - d.y; if (!d.on) { if (Math.hypot(dx, dy) < 6) return; d.on = true; e.setPointerCapture(m.pointerId); e.classList.add("held"); }
     // the places: those the windows have, and while there's room for it, one more on each side and the middle
     const w = win(n), had = d.row.map(([q]) => q), me = had.indexOf(w), count = (s) => new Set(d.row.filter((q) => q[1] === s).map((q) => q[2])).size, take = (s) => [...new Map(d.row.filter((q) => q[1] === s).map((q) => [q[2], q[5] + GAP])).values()].reduce((a, b) => a + b, 0), mine = d.row[me]?.[1]; if (me < 0 || !w) return;
     // changing places, or going under another, only where each still has its white space
-    const alone = d.row.filter((q) => q[2] === d.row[me][2]).length < 2, group = (c) => d.row.filter((q) => q[2] === c).map(([q]) => q), swap = (c, out, into) => together(group(c).map((q) => (q === out ? into : q)));
-    d.can ||= d.row.map(([q, , c], nth) => nth === me || c === d.row[me][2] || swap(c, q, w) && swap(d.row[me][2], w, q)); d.under ||= [...new Set(d.row.map((q) => q[2]))].filter((c) => c !== d.row[me][2] && together([...group(c), w]));
+    const alone = d.row.filter((q) => q[2] === d.row[me][2]).length < 2, group = (c) => d.row.filter((q) => q[2] === c).map(([q]) => q), swap = (c, out, into) => d.down.includes(out) || together(group(c).map((q) => (q === out ? into : q)));
+    d.can ||= d.row.map(([q, , c], nth) => nth === me || c === d.row[me][2] || swap(c, q, w) && swap(d.row[me][2], w, q)); d.under ||= [...new Set(d.row.map((q) => q[2]))].filter((c) => c !== d.row[me][2] && !d.row.some((q) => q[2] === c && q[1] < 0) && together([...group(c), w]));
     const top = over() + 2, spots = d.row.map(([, , , x, y], nth) => [nth, x, y]).filter(([nth]) => d.can[nth]); for (const c of d.under) { const g = d.row.filter((q) => q[2] === c), z = g.at(-1); spots.push(["u" + c, z[3], z[4] + (z[0].high || high()) + GAP]); }
-    if (new Set(d.row.map((q) => q[2])).size + (alone ? 0 : 1) <= most() && (!alone || had.length < most()) && (d.free ??= alone || (() => { // (one more column makes them all narrower, so a stack can stop fitting)
+    const low = d.down.includes(w), others = new Set(d.row.filter((q) => q[1] >= 0 && q[0] !== w).map((q) => q[2])).size; // (columns beside this one)
+    if (roomy() && !squeezed() && !low) { const z = d.down.at(-1); if (!z || (d.low ??= (() => { const was = e.style.width; e.style.width = paneWide() + "px"; const ok = sumOf([...d.down, w], SPARES[0]) <= Math.max(LIVE.free, (high() - GAP) / 2); e.style.width = was; return ok; })())) spots.push(["b", map.clientWidth - GAP - paneWide(), z ? z.el.offsetTop + z.el.offsetHeight + GAP : Math.min(d.at ??= under0(), top + high() / 2)]); }
+    if (others + 1 <= most() && (!alone || low || had.length - d.down.length < most()) && (d.free ??= alone || (() => { // (one more column makes them all narrower, so a stack can stop fitting)
       const cols_ = stacks().map((g) => g.filter((q) => q !== w)), was = row.map((q) => [q, q.el.style.width]); widths([...cols_, [w]]).forEach((x, i) => { for (const q of cols_[i] || []) q.el.style.width = x + "px"; }); const ok = cols_.every((g) => together(g)); for (const [q, x] of was) q.el.style.width = x; return ok; })())) { if (mine !== LEFT || !alone) spots.push(["l", standsAt(LEFT, take(LEFT), 0, d.wide), top]); if (mine !== RIGHT || !alone) spots.push(["r", standsAt(RIGHT, 0, take(RIGHT), d.wide), top]); if (!count(MIDDLE)) spots.push(["m", standsAt(MIDDLE, take(LEFT) - (alone && mine === LEFT ? d.wide + GAP : 0), take(RIGHT) - (alone && mine === RIGHT ? d.wide + GAP : 0), d.wide), top]); }
     const far = (q) => Math.hypot(q[1] - d.left - dx, (q[2] - d.top - dy) / 2), to = spots.reduce((a, b) => (far(b) < far(a) ? b : a))[0]; // (sideways counts for more)
-    if (to !== d.to) { const was = row.map((q) => [q, q.el.offsetLeft, q.el.offsetTop]), now = [...had]; d.to = to; for (const [q, s, c] of d.row) { q.side = s; q.col = c; } // (the others as they stood at the start, so one it only passed over goes back)
-      if (to[0] === "u") { now.splice(me, 1); const z = now.findLastIndex((q) => "u" + q.col === to); w.side = now[z].side; w.col = now[z].col; now.splice(z + 1, 0, w); } else if (typeof to === "string") { w.col = alone ? w.col : d.col ||= colNext++; w.side = { l: LEFT, r: RIGHT, m: MIDDLE }[to]; now.splice(me, 1); const at = now.findIndex((q) => (to === "r" ? q.side === RIGHT : q.side !== LEFT)); now.splice(at < 0 ? now.length : at, 0, w); } else { const q = had[to]; now[to] = w; now[me] = q; [w.side, q.side, w.col, q.col] = [q.side, w.side, q.col, w.col]; }
+    if (to !== d.to) { const was = row.map((q) => [q, q.el.offsetLeft, q.el.offsetTop]), now = [...had]; d.to = to; for (const [q, , c, , , , s, b] of d.row) { q.side = s; q.col = c; q.below = b; } // (the others as they stood at the start, so one it only passed over goes back)
+      if (typeof to === "string") w.below = to === "b"; if (to === "b") { now.splice(me, 1); w.side = RIGHT; w.col = d.down[0]?.col || (alone ? w.col : d.col ||= colNext++); now.push(w); } else if (to[0] === "u") { now.splice(me, 1); const z = now.findLastIndex((q) => "u" + q.col === to); w.side = now[z].side; w.col = now[z].col; now.splice(z + 1, 0, w); } else if (typeof to === "string") { w.col = alone ? w.col : d.col ||= colNext++; w.side = { l: LEFT, r: RIGHT, m: MIDDLE }[to]; now.splice(me, 1); const at = now.findIndex((q) => (to === "r" ? q.side === RIGHT : q.side !== LEFT)); now.splice(at < 0 ? now.length : at, 0, w); } else { const q = had[to]; now[to] = w; now[me] = q; [w.side, q.side, w.col, q.col, w.below, q.below] = [q.side, w.side, q.col, w.col, q.below, w.below]; }
       row = now.filter((q) => wins.includes(q)); layout(); for (const [q, x, y] of was) if (q !== w) slide(q, x - q.el.offsetLeft, y - q.el.offsetTop); }
     d.dx = d.left + dx - e.offsetLeft; d.dy = d.top + dy - e.offsetTop; e.style.transform = `translate(${d.dx}px,${d.dy}px)`; });
   const drop = () => { if (!d) return; const was = d; d = null; if (!was.on) return; e.style.transform = ""; e.classList.remove("held"); const w = win(n); if (w) slide(w, was.dx, was.dy); layout(); dragged = true; setTimeout(() => { dragged = false; }); };
@@ -549,10 +560,12 @@ function openIt(n) {
   tucked = null; if (covers()) noPanels(); if (win(n)) { use(n); if (win(n).el.classList.contains("wait")) layout(); return; } const p = by(n), from = chipOf(n) || spotOf(p), max = most(); tray = tray.filter((id) => id !== n);
   row = row.filter((w) => wins.includes(w)); const w = make(p); w.el.style.width = (wins.at(-1)?.el.offsetWidth || Math.min(430, room() - 2 * GAP)) + "px"; w.el.style.visibility = "hidden";
   // under another, the one used last first, where all of a column keep their white space
-  const under = () => { for (const q of [...wins].reverse()) { const g = stackOf(q); if (together([...g, w], SPARES[1])) { w.side = q.side; w.col = q.col; row.splice(row.indexOf(g.at(-1)) + 0x01, 0, w); return true; } } return false; };
+  const under = () => { for (const q of [...wins].reverse()) { const g = stackOf(q); if (!q.below && together([...g, w], SPARES[1])) { w.side = q.side; w.col = q.col; row.splice(row.indexOf(g.at(-1)) + 0x01, 0, w); return true; } }
+    // or under the preview, where that leaves it its size
+    const g = below(); if (!wins.length || !roomy() || squeezed() || cols.some((c) => c.live && c.has.some((x) => !$(x).hidden))) return false; const was = w.el.style.width; w.el.style.width = paneWide() + "px"; sized(); if (sumOf([...g, w], SPARES[0]) > LIVE.free) { w.el.style.width = was; return false; } w.side = RIGHT; w.below = true; w.col = g[0]?.col || colNext++; row.push(w); return true; };
   // else on the left unless more are there than on the right, next to the middle; so they fill up from both edges. No room: the oldest one's place
   for (;;) { if (under()) break; w.col = colNext++; if (stacks().length < max) { const l = on(LEFT), r = on(RIGHT), many = (s) => row.filter((q) => q.side === s).length; w.side = l > r ? RIGHT : LEFT; row.splice(w.side === LEFT ? many(LEFT) : row.length - many(RIGHT), 0, w); break; }
-    const old = wins[0], own = stackOf(old).length < 2; if (own) { w.side = old.side; row.splice(row.indexOf(old) + 1, 0, w); } lower(old.id); row = row.filter((q) => q === w || wins.includes(q)); if (own) break; }
+    const old = wins.find((q) => !below().includes(q)) || wins[0], own = stackOf(old).length < 2; if (own) { w.side = old.side; row.splice(row.indexOf(old) + 1, 0, w); } lower(old.id); row = row.filter((q) => q === w || wins.includes(q)); if (own) break; }
   w.el.style.visibility = "";
   wins.push(w); open = n; sel = new Set([n]); draw(); settle(w); place(); fly(p, frameOf(w), from, w.el);
 }
@@ -560,7 +573,7 @@ function openIt(n) {
 function takeOver(n, to, past) {
   const w = win(n), on = document.activeElement, keyed = on.matches(".wback"); if (!w) return; if (w.el.contains(on)) on.blur(); if (!by(to) || win(to)) { if (by(to)) use(to); return; }
   tucked = null; if (covers()) noPanels(); remake(by(n)); tray = tray.filter((id) => id !== to); if (wideBy.has(n)) wideBy.set(to, wideBy.get(n)); else wideBy.delete(to); // (the window keeps its width)
-  const v = Object.assign(make(by(to)), { side: w.side, col: w.col, past }), b = v.el.querySelector(".wback"); row[row.indexOf(w)] = v; wins = [...wins.filter((q) => q !== w), v]; w.el.remove(); open = to; sel = new Set([to]); draw(); layout(); place(); if (keyed) (b.disabled ? v.text : b).focus({ preventScroll: true });
+  const v = Object.assign(make(by(to)), { side: w.side, col: w.col, below: w.below, past }), b = v.el.querySelector(".wback"); row[row.indexOf(w)] = v; wins = [...wins.filter((q) => q !== w), v]; w.el.remove(); open = to; sel = new Set([to]); draw(); layout(); place(); if (keyed) (b.disabled ? v.text : b).focus({ preventScroll: true });
 }
 // whether twice on a passage opens a window of its own: as the gear menu says (it does unless that was switched off), and with Ctrl or ⌘ the other way
 const windowed = () => { let v = null; try { v = localStorage.getItem("campfires-window"); } catch (e) {} return v === null ? !slim.matches : v !== ""; /* (a phone shows one at a time, where one goes back from a link followed) */ };
@@ -576,14 +589,14 @@ function canvas() {
   if (joining) return; if (!wins.length && !tucked) { for (const n of tray.slice(-most())) openIt(n); return; }
   if (!tucked) { const had = { wins: [...wins], row: row.filter((w) => wins.includes(w)), open }; for (const w of had.wins) lower(w.id); tucked = had; settle(); replay(); sync(); return; }
   const had = tucked; const from = new Map(had.wins.map((w) => [w, chipOf(w.id)])); tucked = null; if (covers()) noPanels();
-  const back = new Map(had.wins.map((w) => [w, Object.assign(make(by(w.id)), { side: w.side, col: w.col, past: w.past })])); wins = [...back.values()].sort((a, b) => (a.id === had.open) - (b.id === had.open)); row = had.row.filter((w) => back.has(w)).map((w) => back.get(w));
+  const back = new Map(had.wins.map((w) => [w, Object.assign(make(by(w.id)), { side: w.side, col: w.col, below: w.below, past: w.past })])); wins = [...back.values()].sort((a, b) => (a.id === had.open) - (b.id === had.open)); row = had.row.filter((w) => back.has(w)).map((w) => back.get(w));
   tray = tray.filter((id) => !win(id)); open = win(had.open) ? had.open : wins.at(-1).id; sel = new Set([open]); draw(); layout(); place(); replay(); for (const [w, v] of back) if (wins.includes(v)) fly(by(v.id), frameOf(v), from.get(w) || spotOf(by(v.id)), v.el);
 }
 // how the windows stand, and putting them back so after something moved them
-const stoodAs = () => ({ rec, wins: wins.map((w) => ({ w, id: w.id, side: w.side, col: w.col, past: w.past })), row: row.filter((w) => wins.includes(w)), tray: [...tray], tucked, open, sel });
+const stoodAs = () => ({ rec, wins: wins.map((w) => ({ w, id: w.id, side: w.side, col: w.col, below: w.below, past: w.past })), row: row.filter((w) => wins.includes(w)), tray: [...tray], tucked, open, sel });
 function standAgain(s) {
   if (rec !== s.rec) return; // (another story, or a newer version of it, has come meanwhile)
-  const back = new Map(s.wins.filter((x) => by(x.id)).map(({ w, id, side, col, past }) => [w, Object.assign(wins.includes(w) ? w : make(by(id)), { side, col, past })])), all = [...back.values()];
+  const back = new Map(s.wins.filter((x) => by(x.id)).map(({ w, id, side, col, below: under, past }) => [w, Object.assign(wins.includes(w) ? w : make(by(id)), { side, col, below: under, past })])), all = [...back.values()];
   for (const w of wins) if (!all.includes(w)) w.el.remove(); wins = all; row = s.row.filter((w) => back.has(w)).map((w) => back.get(w));
   tray = s.tray.filter((id) => by(id) && !win(id)); tucked = s.tucked; open = win(s.open) ? s.open : 0; sel = new Set([...s.sel].filter(by)); draw(); layout(); place(); replay();
 }

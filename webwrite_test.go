@@ -1449,3 +1449,29 @@ func TestWriteConnect(t *testing.T) {
 		t.Errorf("got  %v\nwant %v", got, want)
 	}
 }
+
+// TestWriteUnder puts a passage's window under the live preview: by itself where there's room, and by dragging, which makes the preview smaller.
+func TestWriteUnder(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]string
+	sitePage(t, out, "write", `
+  while (!run.at) await new Promise((r) => setTimeout(r, 50));
+  HTMLElement.prototype.setPointerCapture = () => {}; document.querySelector("dialog[open]")?.close(); const got = {}; paned(true); shutAll(); while (row.length) shut(row[0].id); for (const p of P) p.text = "Alice: Hi"; draw();
+  const ids = () => below().map((w) => w.id).join(), live = $("live"), apart2 = () => wins.every((a) => [a.el, live].every((e) => [...wins.map((w) => w.el), live].every((o) => o === e || o.offsetLeft >= e.offsetLeft + e.offsetWidth || e.offsetLeft >= o.offsetLeft + o.offsetWidth || o.offsetTop >= e.offsetTop + e.offsetHeight || e.offsetTop >= o.offsetTop + o.offsetHeight)));
+  const drag2 = (w, to) => { const e = w.el, r = e.getBoundingClientRect(), x = r.x + 4, y = r.y + 4, at = (k, a, b) => e.dispatchEvent(new PointerEvent(k, { pointerId: 7, isPrimary: true, button: 0, clientX: a, clientY: b, bubbles: true })); at("pointerdown", x, y); at("pointermove", x + 9, y + 9); at("pointermove", ...to); at("pointerup", ...to); };
+  keepSize([180, 0]); const own2 = live.offsetWidth; for (const p of P.slice(0, 7)) { openIt(p.id); if (below().length) break; } got.itself = [below().length, below()[0]?.id === open, wins.length > 1, live.offsetWidth === own2, apart2()].join();
+  const one = below()[0]; $("bCast").click(); got.panel = [$("pCast").offsetLeft + $("pCast").offsetWidth <= map.clientWidth - pane(), apart2()].join(); $("bCast").click();
+  paned(false); got.shut = [ids(), wins.includes(one) && one.el.dataset.side].join(); paned(true); got.back = [ids() === String(one.id), one.el.dataset.side].join();
+  while (row.length) shut(row[0].id); keepSize(0); await new Promise((r) => setTimeout(r, 100)); const tall = live.offsetHeight, m = map.getBoundingClientRect(); openIt(P[0].id); openIt(P[1].id); got.full = String(below().length);
+  const w = win(P[0].id), r = live.getBoundingClientRect(); drag2(w, [r.x, r.y + r.height * .7]); got.dragged = [ids() === String(w.id), live.offsetHeight <= tall, apart2(), w.el.offsetWidth >= LEAST, w.el.offsetTop > live.offsetTop, w.el.offsetTop + w.el.offsetHeight <= map.clientHeight - foot() + 2].join();
+  w.text.value = "Alice: Hi\n".repeat(90); w.text.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((r) => setTimeout(r, 200)); layout(); got.long = [ids() === String(w.id), live.offsetHeight >= 320, w.el.offsetTop + w.el.offsetHeight <= map.clientHeight - foot() + 2, apart2()].join();
+  takeOver(w.id, P[2].id, [w.id]); got.taken = String(ids() === String(P[2].id)); drag2(win(P[2].id), [m.x + 20, m.y + 80]); got.out = [ids() !== String(P[2].id), apart2()].join();
+  return got;`, &got, "--window-size=1500,1300")
+	want := map[string]string{"itself": "1,true,true,true,true", "panel": "true,true", "shut": ",r", "back": "true,b", "full": "0", "dragged": "true,true,true,true,true,true", "long": "true,true,true,true", "taken": "true", "out": "true,true"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}

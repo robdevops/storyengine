@@ -194,6 +194,9 @@ y conserva su forma.
 Cada ventana es tan alta como su texto, con algo de espacio libre debajo. Si así caben
 dos, se ponen una debajo de otra; cuando se acaba el espacio libre, una pasa a un lado.
 
+Un pasaje también cabe debajo de la vista previa: se abre ahí si hay sitio, o
+arrástralo hasta ahí y la vista previa se hace más pequeña.
+
 ## Paneles
 
 Los cinco botones agrupados aparte en la barra superior abren y cierran *Buscar*,
