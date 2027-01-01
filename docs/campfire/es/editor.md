@@ -65,7 +65,9 @@ la izquierda, donde una flecha seleccionada muestra los dos pasajes que une. Con
 presionada (⌘ en una Mac), se abre en lugar del actual; *Volver*, encima del texto,
 regresa entonces al anterior. *Abrir pasajes en ventanas nuevas*, en el menú del
 engranaje de arriba a la derecha, lo invierte. Ahí están también
-el control *Opacidad* de ventanas y paneles, el idioma y la ayuda. Arrastra el
+el control *Opacidad* de ventanas y paneles, el idioma y la ayuda. Debajo del
+control eliges qué parte de la ventana de un pasaje deja ver el mapa: alrededor del
+texto, o solo detrás del título y del texto. Arrastra el
 borde de una ventana junto al mapa para cambiar su ancho; con doble clic vuelve el
 habitual.
 El mapa no se mueve. *Mostrar en el árbol de la historia*, encima del texto, lleva el
