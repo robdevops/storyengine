@@ -107,8 +107,8 @@ one needs it.
 A passage has the same buttons over it on the map and in its window. The
 shared ones are the same in both, in the same order: the list is `tools`
 in `site/write.js`, and both toolbars are made from it. Dividers mark off
-what is a toolbar's own: *+* (a new passage, linked), *Edit*, the
-*Checkpoint* menu and *Copy title* before the shared ones on the map
+what is a toolbar's own: *+* (a new passage, linked), *Edit* and
+*Copy title* before the shared ones on the map
 (in the window that one stands in the title field); *Back* and *Show on
 the tree map* before them, and *Undo* and *Redo* after a second divider,
 in the window. Add, remove or move a shared button in `tools`, never in

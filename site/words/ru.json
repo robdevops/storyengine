@@ -1224,6 +1224,5 @@
  "A pause before the next message.": "Пауза перед следующим сообщением.",
  "Lines shown only when a condition is met.": "Строки, которые видны только при выполнении условия.",
  "Sets a value for 'If' to check.": "Задаёт значение, которое проверит «Если».",
- "The start, an ending, or a point to return to.": "Начало, концовка или точка, к которой можно вернуться.",
  "The guides, the keyboard shortcuts and this tutorial are here, in the gear menu.": "Здесь, в меню с шестерёнкой, собраны руководства, сочетания клавиш и это обучение."
 }

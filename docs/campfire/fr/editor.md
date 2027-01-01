@@ -75,7 +75,7 @@ largeur habituelle. La carte reste en place. *Voir dans l’arbre de l’histoir
 texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un
 lien vers celui-ci : cliquez sur l’un d’eux pour y aller, ou sur la
 corbeille à côté pour supprimer son lien. La barre de la carte a aussi ce bouton.
-Son + crée tout près un nouveau passage déjà relié, et son menu *Point de reprise* fait commencer ou finir l’histoire à ce passage,
+Son + crée tout près un nouveau passage déjà relié. Le menu *Point de reprise* fait commencer ou finir l’histoire à ce passage,
 ou y ajoute un point de reprise. *Relier* crée un lien vers un
 autre passage, ou change celui où se trouve le curseur : tapez quelques lettres d’un
 nom, puis Tab pour compléter avec la proposition du haut. Ou survolez un passage de la carte

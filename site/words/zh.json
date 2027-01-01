@@ -1224,6 +1224,5 @@
  "A pause before the next message.": "下一条消息之前的停顿。",
  "Lines shown only when a condition is met.": "只在条件成立时显示的内容。",
  "Sets a value for 'If' to check.": "设置一个值，供“如果”检查。",
- "The start, an ending, or a point to return to.": "开头、结局，或可以返回的地方。",
  "The guides, the keyboard shortcuts and this tutorial are here, in the gear menu.": "指南、键盘快捷键和本教程都在这里，在齿轮菜单中。"
 }

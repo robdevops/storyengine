@@ -1224,6 +1224,5 @@
  "A pause before the next message.": "次のメッセージまで間を置きます。",
  "Lines shown only when a condition is met.": "条件に合うときだけ表示する行です。",
  "Sets a value for 'If' to check.": "「条件」で確かめる値を設定します。",
- "The start, an ending, or a point to return to.": "始まり、エンディング、または戻れる地点です。",
  "The guides, the keyboard shortcuts and this tutorial are here, in the gear menu.": "ガイド、キーボードショートカット、このチュートリアルは、歯車メニューのここにあります。"
 }
