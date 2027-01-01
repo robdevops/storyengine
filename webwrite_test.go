@@ -395,6 +395,10 @@ func TestWriteLinks(t *testing.T) {
   openIt(gate.id); await nap(50); const had = whole(), was = at(); dbl("Hall]]", { ctrlKey: true }); await nap(300); got.open = [$("join").hidden, !!joining, !!win(named("Hall").id), open === named("Hall").id, at() === was, whole() === had];
   dbl("Gate]]"); got.open.push(open === gate.id, whole() === had);
   { const t = win(gate.id).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); document.execCommand("insertText", false, "\n[[Up|Attic]]"); dbl("Attic]]", { metaKey: true }); got.open.push(!!named("Attic"), open === named("Attic")?.id, wins.length); }
+  // one click copies the name; not a click with text marked, nor one on what the link says, nor a second one
+  { const sent = []; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (x) => { sent.push(x); } } });
+    close(); openIt(gate.id); const t = win(gate.id).text, tap = (of, more = {}, long = 0) => { const n = t.value.indexOf(of) + 1; t.setSelectionRange(n, n + long); t.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, ...more })); };
+    tap("Hall]]"); tap("Go in"); tap("Alice"); tap("Hall]]", {}, 2); tap("Hall]]", { detail: 2 }); tap("Hall]]", { shiftKey: true }); tap("Gate]]"); got.copied = sent; }
   // with the gear menu's switch off it takes this one's place without Ctrl or ⌘, and the button back goes the way it came
   { const ids = () => wins.map((w) => by(w.id).title).join("+"), back = (n) => win(n.id).el.querySelector(".wback"), hall = named("Hall"), lamp = named("Lamp"), side = () => { const w = wins.at(-1); return [w.side, w.el.offsetLeft, w.el.offsetWidth].join(); };
     close(); openIt(lamp.id); openIt(gate.id); await nap(300); const slot = side(), old = whole(); got.back = [back(gate).ariaLabel, back(gate).disabled]; dbl("Hall]]"); got.back.push(ids(), side() === slot, back(hall).disabled, tray.length, at() === was);
@@ -428,6 +432,7 @@ func TestWriteLinks(t *testing.T) {
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
 	want := []string{
 		"open true,false,true,true,true,true,true,true,true,true,3",
+		"copied Hall,Gate",
 		"back Back,true,Lamp+Hall,true,false,0,true,Lamp+Attic,true,Lamp+Hall,true,Lamp+Attic+Gate,true,true,false,true",
 		"apart Lamp+Attic+Hall,false", "into false,GateGo in,true,true,Gate,false,Hall,Hall+Gate",
 		"map2 Gate,true,Gate+Lamp,Lamp+Hall,false,true,true,0,Hall+Lamp,true,Lamp+Gate",

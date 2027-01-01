@@ -67,8 +67,9 @@ lien : ce passage s’ouvre dans sa propre fenêtre. Cela marche aussi avec les
 à gauche, où une flèche sélectionnée montre les deux passages qu’elle relie. Avec Ctrl
 enfoncée (⌘ sur un Mac), il s’ouvre en remplaçant l’actuel ; *Retour*, au-dessus du
 texte, ramène alors au précédent. *Ouvrir les passages dans de nouvelles fenêtres*, dans
-le menu de l’engrenage en haut à droite, inverse les deux. Le curseur *Opacité* des
-fenêtres et des panneaux, la langue et l’aide s’y trouvent aussi. Faites glisser le bord
+le menu de l’engrenage en haut à droite, inverse les deux. Un simple clic sur le nom
+dans le texte le copie. Le curseur *Opacité* des fenêtres et des panneaux, la langue et
+l’aide se trouvent aussi dans ce menu. Faites glisser le bord
 d’une fenêtre, côté carte, pour changer sa largeur ; un double-clic rétablit la
 largeur habituelle. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
 texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un
