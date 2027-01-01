@@ -14,14 +14,15 @@ passage, where its name and text go, what the buttons under the text do, and *Li
 *Help* in the gear menu. The story starts with the passage that has the house on it: the
 first one, until you choose another with *Start the story here*.
 
-The buttons beside the phone help with trying things out. They and the variables show
-while you move the mouse over the phone, or after a tap on it, and hide after 3 seconds;
-on a small screen they always show, under the phone. In the first group, the first
-button restarts the passage that plays, with the variables as they were when the story
-got there, the second starts the whole story over, and the pin shows the passage on the
-tree map. In the second group, the first skips the waits, and the next lets the
-variables survive a restart. `{x}` (*Vars*), there when the story has variables, shows
-or hides them below the phone, for setting them by hand.
+The grip at the phone's upper left edge opens a drawer of buttons for trying things
+out, and closes it again; on a small screen the buttons are always under the phone. In
+the first group, the first button restarts the passage that plays, with the variables as
+they were when the story got there, the second starts the whole story over, and the pin
+shows the passage on the tree map. In the second group, the first skips the waits, and
+the next lets the variables survive a restart. `{x}` (*Vars*), there when the story has
+variables, turns their panel below the phone on or off, for setting them by hand. The
+panel shows while you move the mouse over the phone, or after a tap on it, and hides
+after 3 seconds; on a small screen it stays.
 
 On the map, the icons on a passage show what is in it: pictures, videos, voice memos,
 locations, sounds, music, waits and checkpoints, with the variables it sets (`{x}`) or

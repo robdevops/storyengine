@@ -449,14 +449,18 @@ function pinches(on) {
   if (!navigator.maxTouchPoints) { on.addEventListener("gesturestart", (e) => { if (!none(e)) { stop(e); from(); } }, tap); on.addEventListener("gesturechange", (e) => { if (p) { stop(e); to(e.scale); } }, tap); on.addEventListener("gestureend", (e) => { if (p) { stop(e); end(); } }, tap); } // (Safari on a Mac)
 }
 pinches($("live"));
-// the phone's two bars, its buttons and the variables, are there while the mouse moves over the phone, or after a tap on it, and for NEAR ms after that. They
-// stay while the mouse is over one of them, or the keyboard is in it. (On a narrow page they have room of their own, and are always there)
+// the variables are there while the mouse moves over the phone, or after a tap on it, and for NEAR ms after that. They stay while the mouse is over them or
+// the buttons, or the keyboard is there. (On a narrow page they and the buttons have room of their own, and are always there)
 const NEAR = 3000; let nears = 0, byTouch = false;
 function near(e) {
   if (e?.pointerType) byTouch = e.pointerType === "touch"; const a = $("live"), on = (x) => (!byTouch && x.matches(":hover")) || !!x.querySelector(":focus-visible"); a.classList.add("near"); clearTimeout(nears);
   nears = setTimeout(() => { if (on(a.querySelector(".row")) || on($("facts"))) near(); else a.classList.remove("near"); }, NEAR);
 }
 for (const k of ["pointerover", "pointermove", "pointerdown", "focusin"]) $("live").addEventListener(k, near); for (const x of [$("live").querySelector(".row"), $("facts")]) x.addEventListener("pointerleave", near);
+// the phone's buttons are in a drawer, which the grip as tall as they are opens and closes; it stays as it was left
+{ const KEY = "campfires-tools", a = $("live"), b = $("pull"), to = (on) => { a.classList.toggle("drawn", on); b.setAttribute("aria-expanded", on); }; try { to(localStorage.getItem(KEY) === "open"); } catch (e) { /* no storage: shut */ }
+  b.onclick = () => { const on = !a.classList.contains("drawn"); to(on); try { localStorage.setItem(KEY, on ? "open" : ""); } catch (e) { /* no storage: until the page closes */ } };
+  new ResizeObserver(() => a.style.setProperty("--bar", b.offsetHeight + "px")).observe(b); } // (the edge that resizes the phone starts below it)
 for (const g of document.querySelectorAll(".grip")) {
   let d = null; const way = g.dataset.way, by2 = (x, y) => kept2(sized([LIVE.wide + x, $("hold").offsetHeight + y]), x, y);
   // the side that isn't moved keeps the size it's meant to have, also while there's less room for it
@@ -631,8 +635,8 @@ function make(p) {
   // a new chat: with one person, or a group and who is in it
   const newChat = (c, all, g) => {
     const f = document.createElement("form"), clean = (v) => v.replace(/[[\]|:]/g, "").trim(), folks = cast(); let group = false; const inIt = new Set();
-    f.className = "newchat"; f.innerHTML = `<div class="two" role="group" aria-label="${esc($t("Private or group"))}"><button type="button" data-kind="0">${svg("person")}${$t("Private")}</button><button type="button" data-kind="1">${svg("people")}${$t("Group")}</button></div><input name="name" autocomplete="off" maxlength="60"><div class="in">${folks.map((x, i) => `<button type="button" data-in="${i}" aria-pressed="false">${head(x)}<span>${esc(x.name)}</span></button>`).join("")}<input name="more" autocomplete="off" placeholder="${esc(folks.length ? $t("Others: {names}", { names: "Bob, Carol" }) : "Bob, Carol")}" aria-label="${esc($t("People new to the story, with commas between"))}"></div><button class="go">${$t("Add")}</button>`;
-    const box = f.elements.name, kind = () => { box.placeholder = group ? $t("Friends") : "Bob"; box.setAttribute("aria-label", group ? $t("The group's name") : $t("Who the chat is with")); f.querySelector(".in").hidden = !group; f.querySelectorAll("[data-kind]").forEach((b) => b.setAttribute("aria-pressed", (b.dataset.kind === "1") === group)); }; kind(); c.replaceChildren(f); box.focus();
+    f.className = "newchat"; f.innerHTML = `<div class="two" role="group" aria-label="${esc($t("Private or group"))}"><button type="button" data-kind="0">${svg("person")}${$t("Private")}</button><button type="button" data-kind="1">${svg("people")}${$t("Group")}</button></div><input name="name" autocomplete="off" maxlength="60"><div class="in">${folks.map((x, i) => `<button type="button" data-in="${i}" aria-pressed="false">${head(x)}<span>${esc(x.name)}</span></button>`).join("")}<input name="more" autocomplete="off" placeholder="Bob, Carol" aria-label="${esc($t("People new to the story, with commas between"))}"></div><button class="go">${$t("Add")}</button>`;
+    const box = f.elements.name, kind = () => { box.placeholder = group ? $t("Group name") : "Bob"; box.setAttribute("aria-label", group ? $t("The group's name") : $t("Who the chat is with")); f.querySelector(".in").hidden = !group; f.querySelectorAll("[data-kind]").forEach((b) => b.setAttribute("aria-pressed", (b.dataset.kind === "1") === group)); }; kind(); c.replaceChildren(f); box.focus();
     f.onclick = (v) => { const b = v.target.closest("button"); if (!b) return; if (b.dataset.kind) { group = b.dataset.kind === "1"; kind(); box.focus(); } else if (b.dataset.in) { const x = folks[b.dataset.in].name, on = !inIt.has(x); on ? inIt.add(x) : inIt.delete(x); b.setAttribute("aria-pressed", on); } };
     f.onsubmit = (v) => { v.preventDefault(); const n = clean(box.value), old = all.find((x) => low(x) === low(n)), more = clean(f.elements.more.value).split(/[,、，]/).map((x) => x.trim()).filter(Boolean), who = [...new Map([...inIt, ...more].map((x) => [low(x), folks.find((y) => low(y.name) === low(x))?.name || x])).values()];
       const no = (t, at) => { toast(t); at.focus(); }; if (!n) { no(group ? $t("The group needs a name.") : $t("Who is the chat with?"), box); return; } if (old && group !== g.has(low(old))) { no(group ? $t("{name} is a private chat already. Pick another name.", { name: old }) : $t("{name} is a group already. Pick another name.", { name: old }), box); return; } if (group && !old && !who.length) { no($t("Who is in the group?"), f.elements.more); return; }
