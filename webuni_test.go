@@ -624,7 +624,7 @@ func TestWebUniSilentCall(t *testing.T) {
 	var got []string
 	webParts(t, []string{"function uniSpeak(", "function uniCallOver(", "function uniHangUp(", "function uniAccept("}, `
 let now = 0, look = null; const performance = { now: () => now }, setInterval = (f) => { look = f; return 1; }, clearInterval = () => { look = null; }, setTimeout = () => {};
-const prefs = { sound: true }, uniVideo = () => null, uniTell = () => {}, uniDraw = () => {}, uniSubs = () => {}, uniTick = () => {}, uniKeep = () => {}, uniPic = () => null, out = [];
+const prefs = { sound: true }, FILM_GONE = "", uniVideo = () => null, uniTell = () => {}, uniDraw = () => {}, uniSubs = () => {}, uniTick = () => {}, uniKeep = () => {}, uniPic = () => null, out = [];
 let file; const UC = { on: true, V: { game: { f: { name: "scene" } } }, P: { text: (t) => t, speaker: () => "Alice" }, E: { fileOf: () => file, called() {} }, from: 0 };
 for (const [kind, said] of [["video", []], ["phone", []], ["phone", [{ at: 0, to: 5, term: "Hello Bob" }]]]) {
   now = 0; file = { said }; UC.call = { m: { kind }, w: 0, k: "a", state: "ring", since: 0, again: true }; const l = []; uniAccept();
@@ -656,7 +656,7 @@ UniSounds.prototype.samples = async (x) => x; const prefs = { sound: true, music
 func TestWebUniMuted(t *testing.T) {
 	var got []string
 	webParts(t, []string{"class UniSounds {", "function uniMenu(", "function uniSpeak(", "function uniHush(", "function uniQuiet(", "function uniCallOver(", "function uniHangUp(", "function uniCallShut(", "function uniAccept(", "function chatSettings(", "const UPM = {"}, uniSoundStubs+`
-const page = { appendChild() {}, addEventListener() {} }, $ = () => page, el = () => page, closeMenu = () => {}, none = () => {}, uniThemeRow = none, uniNotify = none, sideRows = none, uniMapOf = none, uniDraw = none, uniTick = none, uniTune = none, uniTell = none, uniCode = none, uniCodeRow = none;
+const page = { appendChild() {}, addEventListener() {} }, $ = () => page, el = () => page, closeMenu = () => {}, none = () => {}, uniThemeRow = none, uniNotify = none, sideRows = none, filmMenu = none, uniMapOf = none, uniDraw = none, uniTick = none, uniTune = none, uniTell = none, uniCode = none, uniCodeRow = none;
 let flip, words = ""; const chatSay = (k, t) => t, chatOn = (x) => (x ? "on" : "off"), uniNow = () => 0, uniRow = () => (h, k, l) => { for (const [t, f] of l) if (/^Sound/.test(t)) flip = f; }, uniSubs = (t) => { words = t; }, uniPic = (x) => x;
 const PANEL = { open: (p) => { flip = () => p.groups()[0][0].set(!prefs.sound); } }, G = {}, CS = {}, CHATLOOK = {}, word = (k) => k, csLook = () => ({}), lookName = none, chimeRow = () => ({}), notifyRow = none, fullRow = () => [], updateKey = () => [], updateRow = () => [], updateLook = none, LOOKS = {};
 const film = { film: true, currentTime: 0, duration: 5, muted: false, addEventListener(n, f) { this.over = f; }, pause: none, remove: none }, uniVideo = () => film, uniHold = none;
@@ -749,10 +749,10 @@ console.log(JSON.stringify(out));`, &got)
 // each time it is opened.
 func TestWebUniAgain(t *testing.T) {
 	var got []string
-	webParts(t, []string{"const UNI_LOOSE = ", "const UNI_READ = ", "async function uniAgain(", "async function startUni("}, `
+	webParts(t, []string{"const UNI_LOOSE = ", "const UNI_READ = ", "const FILM_GOT = ", "async function uniAgain(", "async function startUni("}, `
 let read = 0; const NODES = { Reader: class { read() { read++; return { media: [], people: [] }; } } }, b = { list: () => [] }, UNI = { Build: { open: async () => b } }, dbRun = async () => {};
 const none = () => {}, netStop = none, uniStop = none, setupStyles = none, setupAssets = async () => {}, applySkin = none, uniLangs = () => [], kvGet = async () => null, uniPrint = none, uniResume = none, tabTakes = none, fanTake = none, uniTerms = none, fanAdded = () => [], fanPlan = async () => [], openDb = async () => null, SC = {}, G = {}, UC = {}; let E;
-(async () => { const reads = []; for (const v of [3, 4, 5]) {
+(async () => { const reads = []; for (const v of [4, 5, 6]) {
   read = 0; const files = new Map([["uni/story.json", { name: "uni/story.json", blob: new Blob([JSON.stringify({ v, pkg: "garden", scene: "", game: { media: [], people: [] }, nodes: {}, lines: {} })]) }]]);
   for (const stored of [true, true, true]) await startUni(files, stored); reads.push(read === 0 ? "never" : read === 1 ? "once" : "often");
 } console.log(JSON.stringify(reads)); })();`, &got)

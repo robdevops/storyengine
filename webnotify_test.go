@@ -205,18 +205,18 @@ console.log(JSON.stringify(out));
 // the reminder of the choice after it.
 func TestWebUniAhead(t *testing.T) {
 	const script = aheadStubs + `
-const uniName = (w) => ["Alice", "Bob"][w] || "", uniTitle = (k) => k, uniText = (t) => t, uniShort = (e) => e.say, sideHeld = () => null, ring = { kind: "call" };
+const FILM_WAIT = "Videos.", filmLacks = (e) => e; const uniName = (w) => ["Alice", "Bob"][w] || "", uniTitle = (k) => k, uniText = (t) => t, uniShort = (e) => e.say, sideHeld = () => null, ring = { kind: "call" };
 class Play {
   constructor(s) { this.s = s; this.lines = []; this.now = 0; }
   next() { return this.s.q.length ? this.s : null; } offers() { return this.s.ask ? [1] : []; } release() { return false; }
   step() { const x = this.s.q.shift(); this.now = x.at; if (x.end) return true; this.lines.push(x); return false; }
-  chapter() { this.s = { q: this.s.later, later: [] }; return this.s.q.length > 0; } begin() {}
+  chapter() { this.s = { q: this.s.later, later: [], e: this.s.q.length + this.s.later.filter((x) => x.film).length }; return this.s.q.length > 0; } begin() {}
 }
 const play = (q, later) => { const s = { q, later: later || [] }, P = new Play(s); UC = { on: true, from: now, P, E: { play: (x) => new Play(x) }, S: { log: {} }, V: { phone: { v: { regularPhonecallText: "Incoming call" } } }, st: { game: { media: [ring] } } }; const l = told(); return UC.P === P && P.s === s && s.q === q ? l.concat(String(q.length)) : ["the play moved"]; };
 const say = (min, k, who, words, more) => ({ at: min * 60000, k, who, words, ...more }), out = {};
 out.next = play([say(1, "a", -1, "Mine.", { me: true }), { at: 2, status: 1, who: 0 }, say(3, "a", null, "Bob left.", { sys: true }), say(40, "b", 1, "Back soon."), say(41, "a", 0, "Hello.")]);
 out.call = play([say(9, "a", 0, "Call", { sys: true, call: ring, dialled: true }), say(10, "a", 0, "Call", { sys: true, call: ring })]);
-out.chapter = play([{ at: 1, end: true }], [say(30, "a", 0, "Morning.")]); out.over = play([{ at: 1, end: true }]); out.ask = play([]);
+out.chapter = play([{ at: 1, end: true }], [say(30, "a", 0, "Morning.")]); out.videos = play([{ at: 60000, end: true }], [say(30, "a", 0, "Morning.", { film: 1 })]); out.over = play([{ at: 1, end: true }]); out.ask = play([]);
 const DAYS = { plain: (t) => t, Play: class {
   constructor(g, tr, s) { this.s = s; } due() { return this.s.q[0][0] * 60000 + now; }
   step() { const [at, text] = this.s.q.shift(); this.s.at = at * 60000 + now; if (!this.s.q.length) this.s.stop = this.s.then; return text ? { text } : null; }
@@ -226,7 +226,7 @@ out.day = day({ q: [[1, ""], [30, "Hi."], [31, "Tea?"]], then: "ask" }); out.hel
 console.log(JSON.stringify(out));
 `
 	got, want := map[string][]string{}, map[string][]string{
-		"next": {"40 / Bob / Back soon. / b", "5"}, "call": {"10 / Alice / Incoming call / a", "2"}, "chapter": {"30 / Alice / Morning. / a", "1"}, "over": {"1"}, "ask": {"0"},
+		"next": {"40 / Bob / Back soon. / b", "5"}, "call": {"10 / Alice / Incoming call / a", "2"}, "chapter": {"30 / Alice / Morning. / a", "1"}, "videos": {"1 / campfires / Videos. / ", "1"}, "over": {"1"}, "ask": {"0"},
 		"day": {"30 / Bob / Hi. / ", "56 / Tea / Are you there? / "}, "held": {"20 / Tea / Are you there? / "}, "dayEnd": {"30 / Bob / Bye. / "}, "none": {},
 	}
 	webParts(t, []string{"function gameAhead(", "function uniAhead(", "function dayAhead(", "const uniTells = ", "function uniRinging(", "const notifyNote = "}, script, &got)

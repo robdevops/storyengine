@@ -17648,6 +17648,11 @@ const IL2 = (() => {
       im.kept = new Map(); im.refs = new Map(); im.index = null;
       return im;
     }
+    // the strings written in the program
+    *literals() {
+      const v = this.v, at = v.getInt32(8, true), n = v.getInt32(12, true), from = v.getInt32(16, true), most = v.getInt32(20, true), t = new TextDecoder();
+      for (let p = at; p + 8 <= at + n; p += 8) { const z = v.getUint32(p, true), o = v.getInt32(p + 4, true); if (o >= 0 && o + z <= most) yield t.decode(this.b.subarray(from + o, from + o + z)); }
+    }
     fits(reg) {
       const n = this.bin.U64(reg + 48), t = this.bin.U64(reg + 56);
       if (!(n > this.typ.n && n < 1 << 22) || t % 8 || !this.bin.seg(t) || !this.bin.seg(t + n * 8 - 8)) return false;
@@ -17805,13 +17810,14 @@ const NODES = (() => {
     read() {
       const m = this.manager(), g = this.g, files = new Map(); if (!m) return null;
       for (const s of this.b.scenes()) files.set(stemOf(s.path), s.file);
-      this.shared();
-      for (const c of m[1].chapters) {
+      this.shared(); const libs = []; g.online = null;
+      for (const [k, c] of m[1].chapters.entries()) {
         const h = this.at(m[0].f, c.chapterTarget), v = h && this.decode(h), file = v && files.get(v.sceneRefName);
         if (!v) throw UNI.bad("a chapter with no holder");
         if (!file) continue;
-        const ep = this.episode(this.b.file(file)); this.holder(ep, h.f, v); g.episodes.push(ep);
+        const ep = this.episode(this.b.file(file)); this.holder(ep, h.f, v); g.episodes.push(ep); libs.push(k);
       }
+      this.online(libs); // (last: what a play keeps of the media are their places in the list)
       return g.episodes.length ? g : null;
     }
     // what belongs to no episode: the characters, the media, the writing speeds and the texts replaced as they are shown
@@ -17835,6 +17841,33 @@ const NODES = (() => {
       const c = { format: v.serializationFormat || "", size: l.possibilitiesToCover, facts: (f.toRemember || []).filter((x) => x.type).map((x) => [x.type, x.reference || ""]), letters: {} }, n = c.facts.length;
       for (const x of l.possibilityConversionList || []) if (!c.letters["b" + x.poss]) c.letters["b" + x.poss] = String.fromCharCode(x.rep);
       if (c.size >= 1 && c.size <= 16 && n && n <= 10000 && n % c.size === 0 && c.format.includes("{0}")) this.g.code = c;
+    }
+    // Where the app gets the media its package lacks: the folders of the info page on its servers by language, "" for the rest,
+    // where the media is if none of them says, and each episode's media and zip. at: each episode's place in the list of chapters.
+    online(at) {
+      const g = this.g, on = (g.online = { info: null, base: "", page: "", word: "" }); let libs = null;
+      for (const n of this.b.list()) for (const o of this.objects(this.b.file(n))) {
+        if (o.cls === "GameLibrary" && !(libs && libs.length)) libs = this.libraries(o); else if (o.cls === "MultiLanguageLinkManager" && !on.info) this.links(o, on);
+      }
+      at.forEach((k, i) => { const l = (libs || [])[k]; if (l) Object.assign(g.episodes[i], l); });
+    }
+    links(o, on) {
+      const v = this.decode(o); if (!v) return; on.info = {};
+      const read = (lang, x) => {
+        for (const p of (x && x.langLinksToContact) || []) {
+          const t = this.at(o.f, p), y = t && this.decode(t), host = ((y && y.linkTarget) || "").replace(/\/+$/, ""); if (!host) continue;
+          for (const a of y.triggerAdditions || []) { const to = host + "/" + (a.b || "").replace(/^\/+|\/+$/g, "") + "/"; if (a.a === "download_info") uniq(on.info[lang] || (on.info[lang] = []), to); else if (a.a === "media_download") on.base = to; }
+        }
+      };
+      for (const l of v.targetLangLinks || []) read(l.langRef || "", l); read("", v.defaultLangLinks);
+    }
+    libraries(o) {
+      const v = this.decode(o), zip = (t) => (t && t.episodeMediaUrl ? { path: t.episodeMediaUrl, mb: t.episodeMediaMbSize } : { path: (t && t.fullMediaUrl) || "", mb: (t && t.fullMediaMbSize) || 0 }); // (the chapter's alone, or with those before it)
+      return ((v && v.mediaLibs) || []).map((p) => {
+        const m = this.at(o.f, p), y = m && this.decode(m); if (!y) return { media: [], zips: {} };
+        const t = y.languageTargets || {}, l = { media: (y.dataList || []).map((q) => this.pack(this.at(m.f, q))).filter((x) => x >= 0), zips: { "": zip(t.defaultTarget) } };
+        for (const x of t.langTargets || []) l.zips[x.langCode || ""] = zip(x.target); return l;
+      });
     }
     times(o) {
       const v = this.decode(o), s = v && v.textSpeeds && v.textSpeeds[v.useableSpeed]; if (!s) return;
@@ -17983,6 +18016,11 @@ const NODES = (() => {
       });
     }
   }
+  // The info page's name, with the start of its query, and the word the query ends in the MD5 of, among the strings of the program: known by their shapes, and only if there is one of each.
+  function asks(on, texts) {
+    const pages = [], words = []; for (const t of texts) if (/^[\w-]+\.php\?\w+=$/.test(t)) uniq(pages, t); else if (/^\w*download\w*server\w*$/i.test(t)) uniq(words, t);
+    if (pages.length === 1 && words.length === 1) { on.page = pages[0]; on.word = words[0]; }
+  }
   const pic = (f, p) => (none(p) ? null : [p.f ? f.ext[p.f - 1] || "" : f.name, 0, p.id]); // (its file and its id there)
   const cut = (s, by) => { s = s || ""; const i = s.indexOf(by); return i < 0 ? [s, "", false] : [s.slice(0, i), s.slice(i + by.length), true]; };
 
@@ -18076,6 +18114,16 @@ const NODES = (() => {
       for (const [k, c] of ep.chats) if (c.partner < 0) { let best = 0; for (const [w, n] of [...(count.get(k) || [])].sort((a, b) => a[0] - b[0])) if (n > best) { best = n; c.partner = w; } }
     }
     fileOf(m) { const rest = m.files[""] || {}, f = m.files[this.o.lang]; return !f ? rest : (f.said || []).length ? f : { ...f, said: rest.said || [] }; }
+    // the name file f's video is kept by, "" for none: the app adds an extension to a name with none in its last letters
+    video(f) { let n = f.video || ""; if (!n) return ""; const dot = n.lastIndexOf("."); if (dot < 0 || dot < n.length - 7) n += ".mp4"; return "uni/" + (f.packed ? "" : "media/") + n; }
+    // the videos of episode i, and the zip the app gets those its package lacks from: {path, mb}. (Not those only a side scene shows: they come in the same zip.)
+    chapter(i) {
+      const ep = this.eps[i] || {}, all = new Set(), videos = [], add = (l) => { for (const k of l || []) if (!all.has(k)) { all.add(k); const m = this.g.media[k], n = this.video(this.fileOf(m)); if (n) uniq(videos, n); add(m.parts); } };
+      add(ep.media); return { videos, zip: this.inLang(ep.zips) || { path: "", mb: 0 } };
+    }
+    // where the app asks for them in the story's language: the info pages, in its order, and where they are if none says
+    online() { const on = this.g.online || {}; return { lang: this.o.lang, pages: on.page ? (this.inLang(on.info) || []).map((x) => x + on.page) : [], word: on.word || "", base: on.base || "" }; }
+    inLang(m) { m = m || {}; return this.o.lang in m ? m[this.o.lang] : m[""]; }
     // a new play, or the one of state s
     play(s) { return new Play(this, s || { e: 0, n: "", b: {}, r: {}, on: false, p: [], l: {}, o: {}, i: "" }); }
     // the places of the map that node n of a chapter opens: {place, quiet: with no note of it}
@@ -18432,7 +18480,7 @@ const NODES = (() => {
     solved(p, yes) { const i = p.w - 1, z = this.puzzle(this.node(i)); Object.assign(p, { w: 0, z: false, by: 0, len: 0 }); if (z.kind === "hub") delete this.s.l["\x02hub" + i]; if (yes && z.media) this.call(p, z.media, true); this.settle(p, { n: i, from: -1, prev: -1 }, yes); }
   }
   const firstIn = (n) => (n.group && n.group.length ? n.group[0] : -1);
-  return { Reader, tables, languages, texts, lookup, Engine, SAY, isAside };
+  return { Reader, tables, languages, texts, lookup, asks, Engine, SAY, isAside };
 })();
 
 /* ---------- chat stories kept as a canvas of nodes for each day in a Unity build (as internal/scenecanvas and story/scenecanvas.go) ---------- */
@@ -19561,7 +19609,7 @@ async function uniSelect(cands, progress) {
   for (const n of b.list()) await b.load(n);
   progress("Reading the story …"); await new Promise((r) => setTimeout(r));
   if (days && !DAYS.is(b)) return null;
-  const screens = days ? new Set(DAY_SCREENS) : UNI_SCREENS, game = days ? DAYS.read(b, lay) : new NODES.Reader(b, lay).read(), set = NODES.tables(b, lay), langs = NODES.languages(set); let scene = "", most = 0;
+  const screens = days ? new Set(DAY_SCREENS) : UNI_SCREENS, game = days ? DAYS.read(b, lay) : new NODES.Reader(b, lay).read(), set = NODES.tables(b, lay), langs = NODES.languages(set); if (game && game.online) NODES.asks(game.online, im.literals()); let scene = "", most = 0;
   for (const n of b.list()) { const f = b.file(n), has = new Set(); for (const o of f.objects) if (o.cls === 114) { const s = b.script(f, f.mono(o).script); if (!s) continue; const k = id(s); if (!(k in lines)) { lines[k] = L.line(s); try { lay(s); } catch (e) { nodes[k] = null; } } if (screens.has(s.cls)) has.add(s.cls); } if (has.size > most) { most = has.size; scene = n; } } // (the scene with most of the chat's screens)
   if (days && most < screens.size) scene = ""; // (its talk is shown in the player's own plain look)
   else if (most < screens.size) scene = ""; // (likewise: uniPlain)
@@ -19627,16 +19675,185 @@ class UniPictures {
 
 // Videos of the folder the app downloads, dropped once the game is open: kept with its files.
 async function uniVideos(cands) {
-  let n = 0; for (const c of cands) { const f = { name: c.name, path: c.path, blob: await c.get() }; UC.files.set(c.name, f); n++; try { await storeFile(f); } catch (e) { toast("The videos do not all fit in this browser's storage; they play until the page is closed."); for (const d of cands.slice(n)) UC.files.set(d.name, { name: d.name, path: d.path, blob: await d.get() }); break; } }
-  toast((cands.length === 1 ? "A video" : cands.length + " videos") + " added.", true); $("#start").hidden = true; uniShow();
+  await uniKeepVideos(cands); toast((cands.length === 1 ? "A video" : cands.length + " videos") + " added.", true); $("#start").hidden = true; uniShow();
+}
+async function uniKeepVideos(cands, live = () => true) {
+  let full = false; for (const c of cands) {
+    const f = { name: c.name, path: c.path, blob: await c.get() }; if (!live()) return false; UC.files.set(c.name, f); if (full) continue;
+    try { await storeFile(f); } catch (e) { full = true; toast("The videos do not all fit in this browser's storage; they play until the page is closed."); }
+  }
+  if (UC.plain) for (const [k, u] of [...UC.plain.films]) if (!u) UC.plain.films.delete(k); // (those looked for before they were there)
+  return !full;
 }
 
-const UNI_READ = 5; // how a game's story is read: one kept with less is read again
+/* the videos of the later episodes, which the game's app downloads: got from where the app gets them, as the bot does
+   (mediafetch.go), when their episode begins and the reader says yes. The story waits for them, or goes on without. */
+const FILM_GONE = "This video is not in the package. The player's menu can download this episode's videos; a .zip of the media folder the game downloads, dropped on the start screen, adds them too.";
+const FILM_WAIT = "The next episode is waiting for its videos.";
+const FILM_GOT = "uni/got.json"; // the zips that have been read, by path: one that lacks a video is not asked for again
+const FILM = { stall: APP && APP.net ? 240000 : 60000, wait: 2000, tries: 8, spare: 50e6, piece: 16 << 20, files: 20000, part: null }; // (part: what has come of a zip not done)
+const filmGot = () => (UC.got || (UC.got = new Set()));
+function md5(text) {
+  const b = new TextEncoder().encode(text), n = ((b.length + 8) >> 6) + 1, w = new Uint32Array(16 * n), h = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476], turn = [[7, 12, 17, 22], [5, 9, 14, 20], [4, 11, 16, 23], [6, 10, 15, 21]];
+  b.forEach((x, i) => { w[i >> 2] |= x << (8 * (i & 3)); }); w[b.length >> 2] |= 0x80 << (8 * (b.length & 3)); w[16 * n - 2] = 8 * b.length;
+  for (let p = 0; p < w.length; p += 16) {
+    let [A, B, C, D] = h; for (let i = 0; i < 64; i++) {
+      const q = i >> 4, [f, g] = [[(B & C) | (~B & D), i], [(D & B) | (~D & C), (5 * i + 1) % 16], [B ^ C ^ D, (3 * i + 5) % 16], [C ^ (B | ~D), (7 * i) % 16]][q], x = (A + f + Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) + w[p + g]) | 0, k = turn[q][i % 4];
+      A = D; D = C; C = B; B = (B + ((x << k) | (x >>> (32 - k)))) | 0;
+    }
+    [A, B, C, D].forEach((x, i) => { h[i] = (h[i] + x) | 0; });
+  }
+  return h.map((x) => [0, 8, 16, 24].map((k) => ((x >>> k) & 255).toString(16).padStart(2, "0")).join("")).join("");
+}
+// an address the game or its server gives, if it is one to fetch: https only, which one given as http is made; "" for another
+function filmUrl(raw) { try { const u = new URL(raw.replace(/^http:\/\//, "https://")); return u.protocol === "https:" && u.hostname && !u.username && !u.password ? u.href : ""; } catch (e) { return ""; } }
+// the address an info page's reply gives for a language on Android: its entries are parted by ";", each a platform's, "~platform*NAME", then "~LANG*ADDRESS" for each language
+function filmBase(reply, lang) {
+  const e = reply.replace(/^\ufeff/, "").split(";").map((x) => x.trim()).find((x) => x.startsWith("~platform*android")); if (!e) return "";
+  for (const x of e.slice(17).split("~")) { const at = x.indexOf("*"); if (at >= 0 && x.slice(0, at).trim() === lang) return x.slice(at + 1).trim(); } return "";
+}
+// The zip episode i waits for, null if none: some of its videos aren't there, and the game says where a zip not read yet is. That is
+// the episode's own, then that of an earlier one that has a video of it too, for a play that didn't come by there.
+function filmLacks(i) {
+  if (!UC.st || UC.st.days || !UC.files || !(UC.st.game.online || {}).base || (UC.S && UC.S.noVideos === i + 1)) return null;
+  return filmFor(i);
+}
+function filmShort(i) { const here = new Set([...UC.files.keys()].map((n) => n.toLowerCase())), l = UC.E.chapter(i).videos.filter((n) => !here.has(n.toLowerCase())); return l.length ? new Set(l) : null; }
+function filmFor(i) {
+  const gone = filmShort(i); if (!gone) return null;
+  for (let k = i; k >= 0; k--) {
+    const { videos, zip } = UC.E.chapter(k), name = zip.path.split("/").pop();
+    if (/^\w[\w.-]*\.zip$/i.test(name) && zip.mb > 0 && zip.mb < 1e5 && !filmGot().has(zip.path) && videos.some((n) => gone.has(n))) return { path: zip.path, mb: Math.ceil(zip.mb), name, gone: new Set([...gone].map((n) => n.toLowerCase())), ...UC.E.online() };
+  }
+  return null;
+}
+const filmBad = (kind, text) => Object.assign(new Error(text || kind), { kind });
+// (in the app a request goes by the phone itself: a page can read another site only where that allows it)
+const filmAsk = (url, o) => (APP && APP.net ? APP.net(url, o) : fetch(url, { ...o, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" }));
+// The addresses to look for a zip under: what the first server to answer says, then the game's own.
+async function filmBases(j, signal) {
+  const out = [];
+  for (const page of j.pages) {
+    const at = filmUrl(page + md5(j.word)), c = new AbortController(), t = setTimeout(() => c.abort(), 20000), off = () => c.abort(); signal.addEventListener("abort", off); let said = "";
+    try { const r = at && await filmAsk(at, { signal: c.signal }); if (r && r.status === 200) said = (await r.text()).slice(0, 65536); } catch (e) { /* the next */ } finally { clearTimeout(t); signal.removeEventListener("abort", off); }
+    if (signal.aborted) throw filmBad("stopped"); if (!said.includes("~platform*")) continue;
+    const b = filmUrl(filmBase(said, j.lang)); if (b) out.push(b); break;
+  }
+  const own = filmUrl(j.base); if (own) uniqTo(out, own); return out.map((b) => b.replace(/\/+$/, "") + "/" + j.path.replace(/^\/+/, ""));
+}
+const uniqTo = (l, x) => { if (!l.includes(x)) l.push(x); };
+// The zip at an address, as a Blob, taken up again where it broke off. In the app it is asked for in pieces, as an iPhone's hands over
+// each answer only when it is whole. told(have, total) is called as it comes.
+async function filmGet(...o) {
+  const was = FILM.turn; let done; FILM.turn = new Promise((ok) => { done = ok; }); await was; // (one at a time: one stopped puts away what it has first)
+  try { return await filmPull(...o); } finally { done(); }
+}
+async function filmPull(url, mb, signal, told) {
+  const p = FILM.part && FILM.part.url === url ? FILM.part : (FILM.part = { url, parts: [], have: 0, total: -1, tag: "" }), app = !!(APP && APP.net), most = 1.5e6 * mb + FILM.spare; let most1 = p.have, wait = FILM.wait, news = 0;
+  const anew = () => { if (p.have) news++; p.parts = []; p.have = 0; p.total = -1; p.tag = ""; };
+  for (let n = 1; ; n++) {
+    const c = new AbortController(), off = () => c.abort(), was = p.have; let timer = 0, buf = [], held = 0, answered = false; const stall = () => { clearTimeout(timer); timer = setTimeout(off, FILM.stall); }, flush = () => { if (held) p.parts.push(new Blob(buf)); buf = []; held = 0; };
+    signal.addEventListener("abort", off);
+    try {
+      if (signal.aborted) throw filmBad("stopped"); stall();
+      const h = {}; if (app) h.Range = "bytes=" + p.have + "-" + (p.have + FILM.piece - 1); else if (p.have) h.Range = "bytes=" + p.have + "-"; if (app && p.have && p.tag) h["If-Range"] = p.tag;
+      const r = await filmAsk(url, { headers: h, signal: c.signal }), size = +(r.headers.get("content-length") || -1), tag = r.headers.get("etag") || "", mark = tag && !tag.startsWith("W/") ? tag : r.headers.get("last-modified") || ""; answered = true;
+      if (r.status === 404 || r.status === 410) throw filmBad("gone"); if (r.status === 416) { anew(); throw new Error("another file now"); }
+      let end = -1;
+      if (r.status === 200) { anew(); p.total = r.headers.get("content-encoding") ? -1 : size; end = p.total; }
+      else if (r.status === 206) {
+        const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get("content-range") || "");
+        if (m ? +m[1] !== p.have || (p.total > 0 && +m[3] !== p.total) : app || !(p.total > 0) || size !== p.total - p.have) { anew(); throw new Error("another part than was asked for"); } // (a page is not always let to see that line)
+        if (p.have && p.tag && mark && mark !== p.tag) { anew(); throw new Error("another file now"); }
+        if (m) p.total = +m[3]; end = m ? 1 + +m[2] : p.total;
+      } else throw r.status < 500 && r.status !== 408 && r.status !== 429 ? filmBad("bad", "the server answered " + r.status) : new Error("the server answered " + r.status);
+      if (!p.tag) p.tag = mark;
+      if (p.total > most) { anew(); throw filmBad("bad", "a file larger than the game says"); }
+      if (p.total > 0 && navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate().catch(() => ({})), need = 2 * p.total + FILM.spare; /* (the .zip, and what is in it) */ if (e.quota && e.quota - e.usage < need) throw filmBad("room", String(Math.ceil(need / 1e6))); }
+      const rd = r.body.getReader(); for (;;) {
+        const { done, value } = await rd.read(); if (done) break; stall(); buf.push(value); held += value.length; p.have += value.length; if (held > 4e6) flush(); told(p.have, p.total);
+        if (p.have > most || (p.total > 0 && p.have > p.total)) { anew(); buf = []; held = 0; c.abort(); throw filmBad("bad", "more than the server said"); }
+      }
+      flush(); if (end >= 0 && p.have < end) throw new Error("cut short");
+      if (p.total < 0 || p.have === p.total) { FILM.part = null; return new Blob(p.parts); }
+      n = 0; wait = FILM.wait; most1 = Math.max(most1, p.have);
+    } catch (e) {
+      flush(); if (signal.aborted) throw filmBad("stopped"); if (e.kind) throw e; if (e.name === "QuotaExceededError") throw filmBad("room", String(mb));
+      if (p.have > most1) { most1 = p.have; n = 1; wait = FILM.wait; } // (else it only brought again what a try before did)
+      if (!answered && !app && !was && n > 1) throw filmBad("shut"); if (n >= FILM.tries || news >= FILM.tries) throw filmBad(answered ? "bad" : "net", e.message);
+      await new Promise((ok) => { const t = setTimeout(ok, wait); signal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); }); wait = Math.min(2 * wait, 16 * FILM.wait);
+    } finally { clearTimeout(timer); signal.removeEventListener("abort", off); }
+  }
+}
+// Keeps the videos of a zip, each by its path in the media folder; the rest of it isn't needed.
+async function filmKeep(blob, j, live, given) {
+  let l; try { l = await listZip(blob); } catch (e) { throw filmBad("bad", e.message); } if (!l.length || l.length > FILM.files) throw filmBad("bad", "not a zip of videos");
+  const here = new Set([...UC.files.keys()].map((n) => n.toLowerCase())), all = [];
+  for (const e of l) { const k = "uni/media/" + e.name.replace(/\\/g, "/"); if (/\.mp4$/i.test(k) && e.uncomp > 0 && !here.has(k.toLowerCase())) { here.add(k.toLowerCase()); all.push({ name: k, path: k, get: () => extractZip(e) }); } }
+  if (all.length === 0 && !l.some((e) => /\.mp4$/i.test(e.name))) throw filmBad("bad", "a zip with no videos"); if (given && !all.some((c) => j.gone.has(c.name.toLowerCase()))) throw filmBad("bad", "another zip");
+  if (l.reduce((n, e) => n + e.uncomp, 0) > 3e6 * j.mb + 4 * FILM.spare) throw filmBad("bad", "a zip that unpacks to more than the game says");
+  const kept = await uniKeepVideos(all, live); if (!live()) return; filmGot().add(j.path); if (!kept) return; // (gone with the page: asked for again the next time)
+  const f = { name: FILM_GOT, path: FILM_GOT, blob: new Blob([JSON.stringify([...filmGot()])], { type: "application/json" }) }; UC.files.set(f.name, f); try { await storeFile(f); } catch (e) { /* asked for again the next time */ }
+}
+// The story stops as the episode it is in begins, till its videos are there, or the reader goes on without.
+function filmHold() { UC.held = true; notifyLines([{ who: UC.st.title || "campfires", text: FILM_WAIT }]); filmRun(UC.P.s.e, true); }
+function filmGo(late) {
+  if (!UC.held) return; const P = UC.P; UC.held = false; if (late) P.now = P.last = Math.max(P.now, uniNow()); P.begin(); if (P.s.e) uniChapter(); uniKeep(); uniTick();
+}
+function filmStop() { if (UC.film) { UC.film.ctl.abort(); UC.film.bar.remove(); } UC.film = null; UC.held = false; }
+// What the player's menu offers: this episode's videos, if some are missing.
+function filmMenu() {
+  if (!UC.on || UC.film || UC.held || !UC.P || UC.P.s.d || UC.st.days || !(UC.st.game.online || {}).base) return null; const j = filmFor(UC.P.s.e);
+  return j && { label: "Download this episode's videos (about " + j.mb + " MB)", act: () => filmRun(UC.P.s.e, false) };
+}
+// Downloads what episode e lacks; hold: the story waits for it, and the reader is asked first.
+async function filmRun(e, hold) {
+  const S = UC.S, was = !!S && UC.filming === S; while (UC.S === S && UC.filming === S) await new Promise((r) => setTimeout(r, 300)); // (one for the menu can still be on)
+  if (UC.S !== S || (hold && !UC.held)) return; UC.filming = S; try { await filmDo(e, hold, was); } finally { if (UC.filming === S) UC.filming = null; }
+}
+async function filmDo(e, hold, late) {
+  const S = UC.S, live = () => UC.on !== false && UC.S === S, quiet = async () => { while (live() && (!$("#modalWrap").hidden || !$("#start").hidden)) await new Promise((r) => setTimeout(r, 300)); return live(); };
+  const say = async (text, l) => ((await quiet()) ? ask(text, l) : null), skip = { label: hold ? "Skip the videos" : "Cancel", value: "skip" }; let came = false;
+  const without = () => { if (!live()) return; delete S.getting; if (hold) { S.noVideos = e + 1; filmGo(late); } };
+  for (let j; live() && (j = filmFor(e)); ) {
+    if (hold && S.getting !== e + 1) {
+      late = true; if (!(await quiet())) return; if (!filmFor(e)) break; const a = await say("This episode's videos are not in the package. Download them from the game's server (about " + j.mb + " MB)?", [skip, { label: "Download", value: "get", cls: "primary" }]); if (!live()) return; if (a !== "get") return without();
+    }
+    late = true; S.getting = e + 1; uniKeep(); let bad = null, urls = [];
+    const ctl = new AbortController(), bar = el("div", "toast info", "Downloading the videos \u2026"), film = (UC.film = { ctl, bar }), mine = () => live() && UC.film === film && !ctl.signal.aborted; let asked = false;
+    bar.setAttribute("role", "status"); $("#toasts").appendChild(bar);
+    bar.addEventListener("click", async () => { if (asked) return; asked = true; const a = await say("The videos are being downloaded." + (hold ? " The story goes on when they are here." : ""), [{ label: hold ? "Skip the videos" : "Stop", value: "stop" }, { label: "Keep downloading", value: "keep", cls: "primary" }]); asked = false; if (a === "stop") ctl.abort(); });
+    try {
+      urls = await filmBases(j, ctl.signal); let b = null; if (!urls.length) throw filmBad("gone");
+      for (const u of urls) { try { b = await filmGet(u, j.mb, ctl.signal, (n, of) => { bar.textContent = "Downloading the videos: " + Math.floor(n / 1e6) + " of " + (of > 0 ? "" : "about ") + (of > 0 ? Math.ceil(of / 1e6) : j.mb) + " MB"; }); break; } catch (x) { if (!["gone", "shut"].includes(x.kind)) throw x; bad = bad && bad.kind === "shut" ? bad : x; } }
+      if (b) { bad = null; bar.textContent = "Unpacking the videos \u2026"; await filmKeep(b, j, mine); came = true; } else throw bad;
+    } catch (x) { bad = x; }
+    bar.remove(); if (!live() || UC.film !== film) return; UC.film = null;
+    if (ctl.signal.aborted) return without();
+    if (bad && !(await filmFailed(bad, urls, j, say, skip, live))) return without(); came = true;
+  }
+  if (!live()) return; delete S.getting; uniKeep(); if (came) toast(filmShort(e) ? "Some of this episode's videos were not in the download." : "The episode's videos are here.", true); if (hold) filmGo(late); else uniDraw();
+}
+// Says why a download failed, and what the reader can do; true to ask the server once more (or with the zip given by hand, kept already).
+async function filmFailed(x, urls, j, say, skip, live) {
+  console.warn("videos:", x.message); const again = { label: "Retry", value: "again", cls: "primary" }, hand = x.kind === "shut" && navigator.onLine !== false;
+  const why = hand ? "This page could not get the videos: their server is out of reach, or lets no web page read them. Your browser might download the .zip itself; then open it here."
+    : x.kind === "room" ? "The videos need " + x.message + " MB of free storage, and there is not that much." : x.kind === "gone" ? "The game's server does not have this episode's videos any more." : "The videos of this episode could not be downloaded.";
+  for (;;) {
+    const a = await say(why, hand ? [skip, { label: "Retry", value: "again" }, { label: "Download the .zip", value: "link" }, { label: "Open the .zip", value: "open", cls: "primary" }] : [skip, again]);
+    if (!live() || !a || a === "skip") return false; if (a === "again") return true;
+    if (a === "link") { window.open(urls[urls.length - 1], "_blank", "noopener,noreferrer"); continue; }
+    const f = await new Promise((r) => { const i = el("input"); i.type = "file"; i.accept = ".zip,application/zip"; i.addEventListener("change", () => r(i.files[0])); i.addEventListener("cancel", () => r(null)); if (!("oncancel" in i)) window.addEventListener("focus", () => setTimeout(() => r(null), 5000), { once: true }); i.click(); });
+    if (!f || !live()) continue; try { await filmKeep(f, j, live, true); return true; } catch (e) { toast("That file is not this episode's .zip."); }
+  }
+}
+
+const UNI_READ = 6; // how a game's story is read: one kept with less is read again
 // Reads the story of a game kept by an older page again, for what that one passed over; its places and numbers stay.
 async function uniAgain(files, st, b) {
   try {
     for (const n of b.list()) await b.load(n);
-    const g = new NODES.Reader(b, (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm]).read(); if (!g || g.media.length !== st.game.media.length || g.people.length !== st.game.people.length) return;
+    const g = new NODES.Reader(b, (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm]).read(); if (!g || g.media.length < st.game.media.length || g.people.length !== st.game.people.length) return;
     st.game = g; st.v = UNI_READ; const f = { ...files.get("uni/story.json"), blob: new Blob([JSON.stringify(st)], { type: "application/json" }) }; files.set(f.name, f); await storeFile(f);
   } catch (e) { console.warn("story:", e && e.message); } // (it plays as it was kept)
 }
@@ -19663,6 +19880,7 @@ async function startUni(files, stored) {
   for (const n of b.list()) if (!chapters.has(n) && (n === st.scene || !/^level\d+$/.test(n))) await b.load(n);
   if (!st.days && !(st.v >= UNI_READ)) await uniAgain(files, st, b);
   Object.assign(UC, { files, st, b, key: "uni:" + st.pkg, langs: uniLangs([...files.keys()]), lay: (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm], line: (s) => st.lines[s.cls + "|" + s.ns + "|" + s.asm] || [] });
+  UC.got = new Set(); { const f = files.get(FILM_GOT); if (f) try { UC.got = new Set(JSON.parse(await f.blob.text())); } catch (e) { /* read again */ } }
   UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
   const own = UC.langs; UC.fresh = await fanPlan(UC.key, files, own, fanTake(files), (p) => { UC.tr = p; }, uniTerms); UC.langs = [...own, ...fanAdded(UC.tr)]; G.langs = UC.langs; tabTakes(); let kept = null; try { UC.db = await openDb(); kept = await kvKept(UC.key); } catch (e) { /* told at the first save */ }
   UC.print = uniPrint(st.game); await uniResume(kept);
@@ -19685,14 +19903,14 @@ async function uniStart(kept, lang) {
   uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {}); UC.snd.awake = uniTune; lang = uniPick(lang); CHATWORDS.use(lang); await uniTexts();
   UC.E = new NODES.Engine(UC.st.game, { text: UC.term, lang, now: () => new Date(), live: true, words: UC.st.scene ? null : CHATWORDS.own, shown: (ref) => !!UC.side && UC.side.all.some((L) => L.kind === "desktop") && !!(UC.side.eps[UC.P.s.e] || { first: new Set() }).first.has(ref) });
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
-  const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
+  const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); if (!filmLacks(P.s.e)) P.begin(); }
   if (!S.places) S.places = uniPlaces(); uniShelfOld(); S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false; UC.placed = 0;
   if (UC.st.scene) { await uniMapRead(); if (UC.S !== S) return; uniStoreAdd(); await sideRead(); if (UC.S !== S) return; }
-  UC.opened = Date.now(); UC.news = null; if (UC.st.scene) uniScreen(); else uniPlain(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
+  UC.opened = Date.now(); UC.news = null; if (UC.st.scene) uniScreen(); else uniPlain(); $("#start").hidden = true; $("#app").hidden = true; if (!P.s.on && !P.s.d) filmHold(); uniTick(); uniShow();
 }
 function uniStop(again) {
   if (UC.on) uniKeep(true);
-  dayStop(); sideStop(); if (UC.plain) { UC.plain = null; CHATLOOK.stop(); } UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
+  filmStop(); dayStop(); sideStop(); if (UC.plain) { UC.plain = null; CHATLOOK.stop(); } UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
   if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, map: null, over: 0, overH: 0 });
   UC.tune = null; if (again) return; if (UC.db) UC.db.close(); Object.assign(UC, { db: null, files: null, st: null, b: null, begun: false });
 }
@@ -19705,12 +19923,12 @@ function uniKeep(now) {
 function uniTick() {
   if (!UC.on) return; clearTimeout(UC.timer); const P = UC.P, now = uniNow(); let n = 0, dirty = false;
   for (;;) {
-    if (UC.call) break; // (a call is on: the story goes on after it)
+    if (UC.call || UC.held) break; // (a call is on, or the episode's videos are awaited: the story goes on after it)
     const p = P.next();
     if (!p) { if (!P.offers().length && !P.s.d) { if (P.release(sideHeld())) { dirty = true; uniLines(); continue; } } break; }
     if (p.due > now || ++n > 5000) break;
     dirty = true; const end = P.step(p); uniLines();
-    if (end) { if (P.chapter()) { UC.S.s = P.s; P.begin(); uniChapter(); } else { uniLines(); uniEnd(); } }
+    if (end) { if (P.chapter()) { UC.S.s = P.s; if (filmLacks(P.s.e)) filmHold(); else { P.begin(); uniChapter(); } } else { uniLines(); uniEnd(); } }
   }
   if (dirty) uniKeep(); uniNews();
   const p = P.next(); uniDraw();
@@ -19743,10 +19961,10 @@ const uniTells = (x, l) => (x.call ? !x.dialled : !(x.sys || x.me)) && !l.some((
 function uniRinging(m) { const c = UC.V && UC.V.phone; return (c && uniText(m.kind === "video" ? c.v.videoPhonecallText : c.v.regularPhonecallText)) || "\u2026"; }
 // The next message or call to come, for gameAhead: the play goes on in a copy, which stands in for it meanwhile.
 function uniAhead() {
-  const own = UC.P, P = UC.E.play(structuredClone(own.s)); if (UC.call) return []; P.now = own.now; P.last = own.last; UC.P = P;
+  const own = UC.P, P = UC.E.play(structuredClone(own.s)); if (UC.call || UC.held) return []; P.now = own.now; P.last = own.last; UC.P = P;
   try {
     for (let i = 0; i < 5000; i++) {
-      const p = P.next(); if (!p) { if (P.offers().length || P.s.d || !P.release(sideHeld())) return []; } else if (P.step(p)) { if (!P.chapter()) return []; P.begin(); }
+      const p = P.next(); if (!p) { if (P.offers().length || P.s.d || !P.release(sideHeld())) return []; } else if (P.step(p)) { if (!P.chapter()) return []; if (filmLacks(P.s.e)) return [{ at: UC.from + P.now, who: UC.st.title || "campfires", text: FILM_WAIT, chat: "" }]; P.begin(); }
       const l = P.lines, x = l.find((y) => y.at !== undefined && y.status === undefined && !y.shelf && !y.place && !y.side && !y.glitch && y.profile == null && y.k && uniTells(y, l)); P.lines = []; if (!x) continue;
       const e = { say: x.words == null ? "" : x.words, at: UC.from + x.at, w: x.who }; if (x.media || x.call) e.m = UC.st.game.media.indexOf(x.media || x.call); if (x.pic) e.p = x.pic; if (x.call) e.v = "call";
       const by = uniName(x.who), title = uniTitle(x.k); if (!UC.plain) return [{ at: e.at, who: by || title, text: x.call ? uniRinging(x.call) : uniShort(e), chat: x.k }];
@@ -20030,7 +20248,7 @@ function uniMenu() {
   row(chatSay("sound", "Audio"), "seg", [[chatSay("sound", "Sound") + ": " + chatOn(prefs.sound), () => { prefs.sound = !prefs.sound; savePrefs(); uniHush(); uniMenu(); }, prefs.sound ? "on" : ""],
     [chatSay("music", "Music") + ": " + chatOn(prefs.music), () => { prefs.music = !prefs.music; savePrefs(); uniTune(); uniMenu(); }, prefs.music ? "on" : ""]]);
   uniCodeRow(sh, row); uniThemeRow(row); uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row(chatSay("map", "Map"), "list", [[chatSay("openMap", "Open the map"), () => { closeMenu(); uniMap(); }]]);
-  sideRows(row);
+  { const j = filmMenu(); if (j) row("Videos", "list", [[j.label, () => { closeMenu(); j.act(); }]]); } sideRows(row);
   row(chatSay("files", "Game files"), "list", [[chatSay("other", "My library"), () => showStart()],
     [chatSay("restart", "Reset progress"), async () => { closeMenu(); if (!(await confirmBox(chatSay("eraseAsk", "Erase all progress in this story and start again?"), chatSay("restartYes", "Reset"), chatSay("cancel", ""), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"], ...updateKey()]);
   const c = el("button", "btn close", chatSay("close", "Close")); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
@@ -20267,17 +20485,17 @@ function uniLook(e, m) {
     const t = UC.P.written(m); if (!t) return; const s = ui.node(c, c.v.storyCanvas), head = UC.P.text(m.title) || t.split("\n")[0]; ui.say(ui.ref(c, c.v.headerText), head); ui.say(ui.ref(c, c.v.storyContent), t.startsWith(head + "\n") ? t.slice(head.length + 1) : t); s.extra = "pointer-events:auto"; uniOn(s); UC.look = { n: s }; return;
   }
   const n = ui.node(c, c.v.watchingCanvas), im = ui.ref(c, c.v.pictureTarget), vt = ui.node(c, c.v.videoTarget), bg = ui.node(c, c.v.videoTargetBackground), l = (UC.look = { n });
-  const file = m && m.kind === "video" ? uniVideo(UC.E.fileOf(m)) : null, s = uniPic(e.p); if (!file && !s) { if (m && m.kind === "video") { uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); const f = UC.E.fileOf(m); if ((f.said || []).length) { if (UC.voice) UC.voice.x.stop(); UC.voice = { r: null, show() {}, x: uniSpeak({ ...f, sound: null }, {}) }; } } return; }
+  const file = m && m.kind === "video" ? uniVideo(UC.E.fileOf(m)) : null, s = uniPic(e.p); if (!file && !s) { if (m && m.kind === "video") { uniTell(FILM_GONE); const f = UC.E.fileOf(m); if ((f.said || []).length) { if (UC.voice) UC.voice.x.stop(); UC.voice = { r: null, show() {}, x: uniSpeak({ ...f, sound: null }, {}) }; } } return; }
   if (im) { im.v.m_PreserveAspect = true; im.n.show(!file && !!s); if (s) ui.put(im, s); } if (vt) vt.show(!!file); if (bg) bg.show(!!file);
   if (file && vt) { uniHold(vt, file); l.v = file; l.x = uniSpeak(UC.E.fileOf(m), { own: file, done: () => {} }); }
-  else if (m && m.kind === "video") { uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); const f = UC.E.fileOf(m); if ((f.said || []).length) l.x = uniSpeak({ ...f, sound: null }, {}); }
+  else if (m && m.kind === "video") { uniTell(FILM_GONE); const f = UC.E.fileOf(m); if ((f.said || []).length) l.x = uniSpeak({ ...f, sound: null }, {}); }
   n.extra = "pointer-events:auto"; uniOn(n); if (vt) vt.show(!!file); // (a tap on it is not one on the chat under it)
 }
 function uniHold(n, v) { const g = n.comps.find((c) => c.cls === "RawImage" || c.cls === "Image"); if (g) g.on = false; n.holds = v; v.playsInline = true; v.muted = !prefs.sound; v.controls = true; const p = v.play(); if (p) p.catch(() => {}); UC.ui.stale(); }
 function uniShut(quiet) { const l = UC.look; if (!l) return; UC.look = null; if (l.x) l.x.stop(); if (l.v) { l.v.pause(); l.v.remove(); const c = UC.V.media, n = UC.ui.node(c, c.v.videoTarget); if (n) n.holds = null; } l.n.show(false); if (!quiet) uniDraw(); }
 // A video of the game's: in its package, or in a folder of those it downloads, named by the language or as for all.
 function uniVideo(f) {
-  let n = f.video || ""; if (!n) return null; const dot = n.lastIndexOf("."); if (dot < 0 || dot < n.length - 7) n += ".mp4"; const k = ("uni/" + (f.packed ? "" : "media/") + n).toLowerCase(), x = [...UC.files.values()].find((y) => y.name.toLowerCase() === k); if (!x) return null;
+  const k = UC.E.video(f).toLowerCase(), x = k && [...UC.files.values()].find((y) => y.name.toLowerCase() === k); if (!x) return null;
   const v = el("video"); v.src = UC.pics.link(x.blob.slice(0, x.blob.size, "video/mp4")); return v;
 }
 
@@ -20289,7 +20507,7 @@ function uniCallDraw() {
 }
 function uniAccept() {
   const { call, V, ui } = UC; if (!call || call.state === "on") return; if (UC.ring) UC.ring.stop(); UC.ring = null; call.state = "on"; const f = UC.E.fileOf(call.m);
-  if (call.m.kind === "video") { call.v = uniVideo(f); if (call.v) { const n = ui.node(V.phone, V.phone.v.videoTarget); if (n) { uniHold(n, call.v); call.v.controls = false; } } else uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); }
+  if (call.m.kind === "video") { call.v = uniVideo(f); if (call.v) { const n = ui.node(V.phone, V.phone.v.videoTarget); if (n) { uniHold(n, call.v); call.v.controls = false; } } else uniTell(FILM_GONE); }
   call.x = uniSpeak(f, { own: call.v, least: 3, done: () => uniCallOver(call) }); uniDraw();
 }
 // What there is of a call has been heard. Where the game has a sound go on after it, the line stays open till the player hangs up.
@@ -20695,7 +20913,7 @@ function sideForum(A, m) {
 function sideFilms(A) {
   const { ui, w } = A, stop = (t) => { if (t.none) t.none = t.none(); if (t.film0) { t.film0.pause(); t.film0.remove(); t.n.holds = null; t.film0 = null; ui.stale(); } }, was = A.woke; let told = false;
   const film = (t) => {
-    stop(t); const im = t.n.get("RawImage"); if (im) im.on = false; const v = t.film ? uniVideo(t.film) : null; if (!v) { if (!told) { told = true; uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); } t.none = sideAfter(0, () => { t.none = null; if (!A.over) w.run(t, t.v.onEndReached); }); return; }
+    stop(t); const im = t.n.get("RawImage"); if (im) im.on = false; const v = t.film ? uniVideo(t.film) : null; if (!v) { if (!told) { told = true; uniTell(FILM_GONE); } t.none = sideAfter(0, () => { t.none = null; if (!A.over) w.run(t, t.v.onEndReached); }); return; }
     v.playsInline = true; v.muted = !prefs.sound; v.loop = !SIDE.list(t.v.onEndReached).length; v.onended = () => { stop(t); if (!A.over) w.run(t, t.v.onEndReached); }; v.style.cssText = "width:100%;height:100%;object-fit:cover"; v.onloadedmetadata = () => { const r = ui.ref(t, t.v.videoRectChanger), x = r && (v.videoWidth > v.videoHeight ? r.v.horizontalModi : r.v.normalModi), n = r && ui.node(r, r.v.targetRect); if (n && x) { n.sc = [x.scale.x, x.scale.y]; n.rot = x.rotation.z; ui.stale(); } };
     t.film0 = v; t.n.holds = v; w.run(t, t.v.onVideoStart); const p = v.play(); if (p) p.catch(() => {}); ui.stale();
   };
@@ -24070,7 +24288,7 @@ function uniPlainCame(k, e) {
 }
 const UPM = {
   get title() { return word("chats"); }, get lang() { return UC.lang; }, get read() { return UC.S.read; }, wait: null, end: null, countdown: false,
-  get over() { return !UC.call && !uniOffers().length && !UC.P.next(); }, // (nothing is asked or due any more)
+  get over() { return !UC.call && !UC.held && !uniOffers().length && !UC.P.next(); }, // (nothing is asked or due any more)
   get chats() { return Object.keys(UC.S.log).filter((k) => !uniNobody(k)).map((k) => ({ id: k, title: uniTitle(k), group: !!uniMany(k), people: uniMany(k) ? uniIn(k).map(uniName) : [uniName(uniTalk(k).w)], state: uniMany(k) ? "" : uniText(uniState(uniTalk(k).w)) })).sort((a, b) => { const at = (c) => { const l = UC.S.log[c.id]; return l.length ? l[l.length - 1].at : 0; }; return at(b) - at(a); }); },
   // (every entry is counted, as what was read is a number of entries; one with nothing to show is hidden)
   log: (k) => (UC.S.log[k] || []).map(uniPlainLine),
@@ -24098,6 +24316,7 @@ const UPM = {
     const p = UC.P.next(), wait = p ? p.due - uniNow() : 0;
     chatSettings({ sound: () => UC.snd.mute(!prefs.sound), more: [
       UC.langs.length > 1 ? [{ label: word("language"), value: uniLangName(UC.lang), page: { title: word("language"), groups: () => [UC.langs.map((l) => ({ label: uniLangName(l), picked: l === UC.lang, async pick() { uniKeep(true); await uniStart(UC.S, l); uniKeep(); } }))] } }] : [],
+      filmMenu() ? [{ label: filmMenu().label, act() { PANEL.close(); filmMenu().act(); } }] : [],
       uniCode() ? [{ label: word("code"), note: uniCode() }, { label: word("copy"), act() { uniCopy(uniCode()); } }] : [],
       [...(wait > 20000 ? [{ label: word("skipWait"), act() { uniSkip(); PANEL.close(); uniTick(); } }] : []),
         { label: word("restart"), danger: true, async act() { if (!(await confirmBox(word("eraseAsk"), word("restartYes"), word("cancel"), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); } }],

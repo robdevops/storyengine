@@ -2,6 +2,7 @@
   "appId": "org.robstevens.campfire",
   "appName": "Campfires",
   "webDir": "build/www",
+  "plugins": { "CapacitorHttp": { "enabled": true } },
   "android": { "path": "build/android" },
   "ios": { "path": "build/ios", "backgroundColor": "#121B35", "handleApplicationNotifications": false }
 }

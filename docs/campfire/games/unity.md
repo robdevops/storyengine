@@ -37,12 +37,31 @@ package it needs are read from it.
   from before the profiles were filled gets what its chats hold and what
   the story had put there by then. The story of a game kept by such a
   page is read again once from the kept package.
-- **Video files** the package lacks, those the app gets later, are never asked
-  for from the net: zip the game's `media` folder (laid out as on a phone:
-  `media/en/Chapter_2/garden_en.mp4`, a folder for each language and `universal`
-  for all) and drop the `.zip` once the game is open. It is kept in this browser
-  with the game. Where a video is missing its line says so, and its subtitles
-  are shown.
+- **Video files** the package lacks, those the app gets later, are downloaded
+  an episode at a time, from where the app gets them:
+  - Where an episode begins and its videos are missing, the story waits and
+    the player asks, with the size the game gives. *Skip the videos* plays the
+    episode without; the player's menu then offers them for as long as the
+    episode lasts. A save in the middle of an episode is not asked: the menu
+    has them.
+  - The address is read from the package: its servers' answer first, then its
+    own. Only `https` is used, and nothing about the reader is sent. For a game
+    kept since before the player could do this, only its own is known till its
+    package is opened again.
+  - A download cut off goes on from where it was while the page is open.
+    After the page was closed, one the story waits for starts again when the
+    story is opened; one begun from the menu is offered there again.
+  - A web page can read another site only where that site allows it. Where
+    the game's doesn't, the player offers the `.zip` as a link for the browser
+    to download, and a button to open it then. The Campfires app has no such
+    limit.
+  - The videos are kept in this browser with the game, until the game is
+    deleted from the library.
+
+  By hand: zip the game's `media` folder (laid out as on a phone:
+  `media/en/Chapter_2/garden_en.mp4`, a folder for each language and
+  `universal` for all) and drop the `.zip` once the game is open. Where a
+  video is missing its line says so, and its subtitles are shown.
 - **Its sounds** are Vorbis without the tables needed to decode it, which
   Unity keeps in its own library. The player finds them there, in the
   package, and writes an Ogg file in memory. Where the browser can't play

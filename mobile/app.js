@@ -4,6 +4,11 @@
   const C = window.Capacitor, call = (plugin, method, o) => C.nativePromise(plugin, method, o || {}), store = window.localStorage;
   const IOS = !!C.getPlatform && C.getPlatform() === "ios"; // (else Android)
 
+  // The config turns Capacitor's requests by the phone on for `net` below alone: the page's own go as in any browser.
+  if (window.CapacitorWebFetch) window.fetch = window.CapacitorWebFetch;
+  const X = window.CapacitorWebXMLHttpRequest;
+  if (X) { window.XMLHttpRequest = X.fullObject; for (const k of ["abort", "open", "send", "setRequestHeader", "getAllResponseHeaders", "getResponseHeader"]) X.prototype[k] = X[k]; }
+
   // Saves: what the page stores is kept in the app's own storage (Preferences), too, as the phone can close the app
   // before the page's is on disk. At the start what the app kept goes back in, before the player reads any.
   const set = Storage.prototype.setItem, remove = Storage.prototype.removeItem; let open = false;
@@ -79,6 +84,8 @@
     full: (on) => call("SystemBars", on ? "hide" : "show", { bar: "StatusBar" }), // the phone's status bar
     update: () => { if (!told || Date.now() - asked > 600000) { asked = Date.now(); told = newer().catch(() => { told = null; return ""; }); } return told; },
     ready, leave, ahead: show, picture(url) { pic = url; }, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)
+    // a request by the phone itself, as a page can read another site only where that allows it
+    net: (url, o) => fetch("/_capacitor_http_interceptor_?u=" + encodeURIComponent(url), o),
     story: async () => { const r = await fetch("default.zip").catch((e) => { if (IOS) return {}; throw e; }); return r.ok ? new File([await r.blob()], "default.zip") : null; },
   };
 })();
