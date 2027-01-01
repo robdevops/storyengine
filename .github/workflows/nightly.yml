@@ -150,12 +150,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: steps.pages.outputs.on
         with:
-          name: github-pages
+          name: github-pages-${{ github.run_attempt }} # (a re-run can't take the first try's)
           path: ${{ runner.temp }}/artifact.tar
           retention-days: 1
           if-no-files-found: error
       - uses: actions/deploy-pages@v4
         if: steps.pages.outputs.on
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
   # The Android app, signed with the key in the repo's secrets (see
   # mobile/README.md) and published as its own release.
   android:
