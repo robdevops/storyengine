@@ -1,5 +1,6 @@
-The setup headers in this folder (*.bin) are made by libvorbis's encoder for
-mono sound at 44.1 kHz, each named by its CRC-32.
+The setup headers in this folder (*.bin) are made by libvorbis's encoder, for
+one or two channels, 44.1 or 48 kHz and one quality each, and named by their
+CRC-32. web/player.html carries them too (SND.known).
 
 Copyright (c) 2002-2020 Xiph.org Foundation
 SPDX-License-Identifier: BSD-3-Clause

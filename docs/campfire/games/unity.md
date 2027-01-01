@@ -62,10 +62,11 @@ package it needs are read from it.
   `media/en/Chapter_2/garden_en.mp4`, a folder for each language and
   `universal` for all) and drop the `.zip` once the game is open. Where a
   video is missing its line says so, and its subtitles are shown.
-- **Its sounds** are Vorbis without the tables needed to decode it, which
-  Unity keeps in its own library. The player finds them there, in the
-  package, and writes an Ogg file in memory. Where the browser can't play
-  that, or the library is missing, subtitles are shown at their pace.
+- **Its sounds** are Vorbis without the tables needed to decode it. The
+  player has those the supported games use, made with the free Vorbis
+  encoder; any other it finds in Unity's own library, in the package. It
+  writes an Ogg file in memory. Where the browser can't play that, or a
+  table is missing, subtitles are shown at their pace.
 - **Its music** has a switch of its own, *Music*, in the player's menu
   beside that for sounds. It turns off:
   - the game's looping theme, which plays from the opening of the game

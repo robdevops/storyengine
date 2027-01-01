@@ -66,6 +66,38 @@ each maker, how its apps' package ids start, its games' titles, for an app
 under another id, and the certificates' SHA-256 digests. CLAUDE.md lists
 the same certificates; a test compares the two.
 
+### Sound tables (`internal/fsb/setup`, and `SND.known` in `web/player.html`)
+
+Unity packs a sound as Vorbis without its setup header, the tables a
+decoder needs, and names the one it was packed with by a CRC-32. Unity's
+own library holds them all, but in an iPhone app from the App Store that
+part is encrypted. So the eleven that the supported games' sounds ask for
+are built in.
+
+They hold nothing of a game. Each is what the free Vorbis encoder,
+libvorbis 1.3.7, writes for the channels, sample rate and quality below,
+and was made with it, not copied from a package. The licence is beside
+them (BSD-3-Clause).
+
+| CRC-32 | Channels | Rate | Quality | Used by |
+|--------|---------:|-----:|--------:|---------|
+| 84199294 | 1 | 44.1 kHz | 0.10 | Dead City, Duskwood |
+| 08474b3b | 1 | 44.1 kHz | 0.12 | Duskwood |
+| d8220d13 | 1 | 44.1 kHz | 0.22 | Duskwood |
+| 41e240a0 | 1 | 44.1 kHz | 0.35 | Duskwood |
+| 61f44196 | 1 | 44.1 kHz | 0.40 | Duskwood |
+| dddcadec | 1 | 44.1 kHz | 0.46 | Duskwood |
+| d6e0bbd4 | 1 | 44.1 kHz | 0.51 | Duskwood |
+| 2ba1a444 | 1 | 48 kHz | 0.40 | Duskwood |
+| f42a8ff1 | 2 | 44.1 kHz | 0.37 | Dead City |
+| a4f666fc | 2 | 44.1 kHz | 0.70 | Duskwood |
+| 6d39bf3e | 2 | 44.1 kHz | 0.90 | Dead City, Duskwood |
+
+The quality is the lowest step of 0.01 that gives that table; those next
+to it can give the same. The bots use them for voice messages, the web
+player for every sound. A sound that asks for another table is left out
+by the bots; the web player looks for the table in Unity's library.
+
 ### Support for your own iOS purchases (`lostrules.go`, `lostRules`)
 
 The code of an iPhone app from the App Store is encrypted, so the few

@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/crc32"
+	"maps"
 	"math/rand"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -508,6 +510,28 @@ process.stdout.write(JSON.stringify({ sum: crc[0], bank: { codec: q.codec, setup
 	}
 	if got.Ogg {
 		t.Error("tables with no kinds of packet were used")
+	}
+}
+
+// TestWebSoundTables: the web player has the same sound tables built in as
+// internal/fsb, and gives only those asked for.
+func TestWebSoundTables(t *testing.T) {
+	files, _ := filepath.Glob("internal/fsb/setup/*.bin")
+	want := map[string]string{}
+	for _, f := range files {
+		b := readBytesOf(t, f)
+		want[strconv.FormatUint(uint64(crc32.ChecksumIEEE(b)), 10)] = base64.StdEncoding.EncodeToString(b)
+	}
+	if len(want) < 11 {
+		t.Fatalf("%d tables", len(want))
+	}
+	got := map[string]string{}
+	webUni(t, `
+const ask = new Set([...process.argv[2].split(" ").map(Number), 7]);
+SND.known(ask).then(async (l) => process.stdout.write(JSON.stringify(Object.fromEntries(Object.entries(l).map(([k, x]) => [k, Buffer.from(x).toString("base64")]).concat(Object.keys(await SND.known(new Set([7]))).map((k) => [k, "unasked"]))))));
+`, &got, strings.Join(slices.Collect(maps.Keys(want)), " "))
+	if !maps.Equal(got, want) {
+		t.Errorf("the web player's %d tables aren't the %d of internal/fsb", len(got), len(want))
 	}
 }
 

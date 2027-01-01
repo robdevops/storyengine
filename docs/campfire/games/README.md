@@ -109,8 +109,7 @@ such a copy:
   speaks is built in;
 - a Unity game plays as from any other copy when the descriptions of its
   classes lie outside the encrypted part, as they do with a newer engine;
-  otherwise it is refused. Its sounds packed as Vorbis are not heard, as
-  the tables they need are in that part.
+  otherwise it is refused.
 
 A Unity chat game's plays as its Android package does, with the same look
 ([Unity chat games](unity.md)).

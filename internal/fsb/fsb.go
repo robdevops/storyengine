@@ -16,7 +16,8 @@ var ErrFormat = errors.New("not a sound clip this can read")
 
 // setups holds the setup headers clips leave out, by their CRC-32, all a
 // clip says of its own: each is made by libvorbis's encoder (setup/LICENSE),
-// for mono sound at 44.1 kHz of one quality.
+// for a number of channels, a rate and a quality. web/player.html has the
+// same ones.
 //
 //go:embed setup/*.bin
 var setups embed.FS
