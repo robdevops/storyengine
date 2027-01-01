@@ -64,7 +64,7 @@ y ese pasaje se abre en su propia ventana. También funciona con los nombres de 
 la izquierda, donde una flecha seleccionada muestra los dos pasajes que une. Con Ctrl
 presionada (⌘ en una Mac), se abre en lugar del actual; *Volver*, encima del texto,
 regresa entonces al anterior. *Abrir pasajes en ventanas nuevas*, en el menú del
-engranaje de arriba a la derecha, lo invierte. *Copiar el título*, junto al título y en la
+engranaje de arriba a la derecha, lo invierte. *Copiar el título*, en el campo del título y en la
 barra del mapa, copia el título del pasaje. En ese menú están también
 el control *Opacidad* de ventanas y paneles, el idioma y la ayuda. Arrastra el
 borde de una ventana junto al mapa para cambiar su ancho; con doble clic vuelve el
