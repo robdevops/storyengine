@@ -349,7 +349,7 @@ const room = () => broad() - (broad() > 700 ? cols.reduce((n, c) => n + (!c.live
 // With no room for one more column they share the last, and scroll; the one opened first makes way when that leaves too little.
 // A panel keeps its column until one comes or goes or the window changes: what is typed in one never moves the others
 let cols = [], kept_ = "";
-const DOCKS = { pCast: castPanel, pVars: varPanel, pFiles: filesPanel, pFind: () => $("look").oninput() }, SHOWS = { bCast: "pCast", bVars: "pVars", bFiles: "pFiles", bFind: "pFind" }, SPARE = 460, LOW = 180; let order = ["side", ...Object.keys(DOCKS)], redoing = false, redo = 0;
+const DOCKS = { pCast: castPanel, pVars: varPanel, pFiles: filesPanel, pFind: () => $("look").oninput() }, SHOWS = { bFind: "pFind", bCast: "pCast", bFiles: "pFiles", bVars: "pVars" }, SPARE = 460, LOW = 180; let order = ["side", ...Object.keys(DOCKS)], redoing = false, redo = 0;
 const panels = () => order.filter((n) => !$(n).hidden), noPanels = () => { for (const n of order) $(n).hidden = true; };
 function tile() {
   const up = panels(); if (!up.length) { cols = []; kept_ = ""; return; } const live = $("live"), first = over() + 2, H = map.clientHeight - first - (document.body.classList.contains("short") ? 14 : foot());
@@ -901,7 +901,6 @@ const shutAll = () => { $("menu").hidden = true; noTongues(); noPanels(); $("pop
 const tab = (play) => { document.body.classList.toggle("play", play); $("tPlay").classList.toggle("on", play); $("tMap").classList.toggle("on", !play); if (!play) place(); }; $("tMap").onclick = () => tab(false); $("tPlay").onclick = () => { tab(true); replay(); };
 // plays the story from its start, in the preview, which comes back for it; while it is there, the button closes it
 $("bPlay").onclick = () => { if (playing()) { paned(false); return; } if (!by(start)) { toast($t("The story has no start. Click a passage, then “Start the story here”.")); return; } if (slim.matches) tab(true); else paned(true); begin(); };
-$("shut").onclick = () => paned(false);
 
 /* the story: kept in this browser as it is written (shelf.js), exported, imported, opened.
    D: what of it isn't on the map. rec: its record. media: its files, by name */

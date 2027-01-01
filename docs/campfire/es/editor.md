@@ -187,8 +187,8 @@ dos, se ponen una debajo de otra; cuando se acaba el espacio libre, una pasa a u
 
 ## Paneles
 
-Los cinco botones a la izquierda del engranaje abren y cierran la vista previa,
-*Personajes*, *Variables*, *Imágenes y sonidos* y *Buscar*. Pueden estar todos abiertos
+Los cinco botones a la izquierda del engranaje abren y cierran *Buscar*,
+*Personajes*, *Imágenes y sonidos*, *Variables* y la vista previa. Pueden estar todos abiertos
 a la vez: cada uno es tan alto como su contenido, y se acomodan solos a la derecha, uno
 debajo de otro y en columnas. Si no caben todos, se cierra el que se abrió primero. En
 un teléfono solo hay uno abierto a la vez.

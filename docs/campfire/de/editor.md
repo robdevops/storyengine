@@ -195,8 +195,8 @@ Seite.
 
 ## Seitenleiste
 
-Die fünf Knöpfe links vom Zahnrad öffnen und schließen die Live-Vorschau, *Figuren*,
-*Variablen*, *Bilder und Töne* und *Suchen*. Alle können zugleich offen sein: Jeder
+Die fünf Knöpfe links vom Zahnrad öffnen und schließen *Suchen*, *Figuren*, *Bilder
+und Töne*, *Variablen* und die Live-Vorschau. Alle können zugleich offen sein: Jeder
 Bereich ist so hoch wie sein Inhalt, und sie ordnen sich am rechten Rand von selbst an,
 untereinander und nebeneinander. Reicht der Platz nicht für alle, schließt sich der
 zuerst geöffnete. Auf dem Handy ist immer nur einer offen.

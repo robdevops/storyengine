@@ -197,8 +197,8 @@ l’une se décale sur le côté.
 
 ## Les panneaux
 
-Les cinq boutons à gauche de l’engrenage ouvrent et ferment l’aperçu en direct,
-*Personnages*, *Variables*, *Images et sons* et *Rechercher*. Tous peuvent rester
+Les cinq boutons à gauche de l’engrenage ouvrent et ferment *Rechercher*,
+*Personnages*, *Images et sons*, *Variables* et l’aperçu en direct. Tous peuvent rester
 ouverts ensemble : chacun est aussi haut que son contenu, et ils se rangent d’eux-mêmes
 à droite, les uns sous les autres et en colonnes. Si la place manque, celui qui était
 ouvert avant les autres se ferme. Sur un téléphone, un seul est ouvert à la fois.

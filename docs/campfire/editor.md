@@ -178,8 +178,8 @@ side.
 
 ## Panels
 
-The five buttons left of the gear open and close the live preview, *Characters*,
-*Variables*, *Pictures and sounds* and *Search*. They can all be open at once: each is
+The five buttons left of the gear open and close *Search*, *Characters*, *Pictures and
+sounds*, *Variables* and the live preview. They can all be open at once: each is
 as tall as what is in it, and they arrange themselves at the right, under each other and
 side by side. With too little room for all of them, the one opened first closes. On a
 phone, one is open at a time.
