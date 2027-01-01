@@ -24,7 +24,8 @@ grupo, el primero salta las esperas y el siguiente conserva las variables al rei
 Si tiras del tirador más abajo que la barra, aparecen también las variables de la
 historia, una por línea, para cambiarlas a mano; si la lista es larga, se desplaza. Si
 lo empujas hasta la barra, se ocultan solo ellas; si lo empujas hasta arriba o haces
-clic en él, se cierra todo, y el siguiente clic lo abre como estaba.
+clic en él, se cierra todo, y el siguiente clic lo abre como estaba. El último botón, `{x}`
+(*Variables*), también muestra y oculta las variables.
 
 En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes
 de voz, ubicaciones, sonidos, música, esperas y puntos de regreso, las variables que

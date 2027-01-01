@@ -702,6 +702,7 @@ const begin = (p, been) => { const old = run.from || start; run.left = [...run.f
 // (after a moment: what was pressed to end the typing stays there until it is let go)
 const force = (k, v) => { run.forced[k] = v; run.within[k] = new Set(run.through); run.fresh.add(k); clearTimeout(due); due = setTimeout(show, 250, true); };
 function facts() {
+  $("debug").hidden = slim.matches || !vars().size; $("debug").setAttribute("aria-pressed", !noFacts()); // (on a narrow page they always show)
   if ($("facts").contains(document.activeElement) && document.activeElement.type !== "checkbox") return; const all = [...vars().values()];
   $("facts").hidden = noFacts() || !all.length; $("facts").innerHTML = all.map((v) => { const x = (run.fresh.has(v.name) ? run.forced : run.vars)[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}><span>${esc(v.name)}</span>` : `<span>${esc(v.name)}</span> <input data-v="${v.name}" data-kind="${esc(v.kind)}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join("");
 }
@@ -709,7 +710,7 @@ $("facts").onchange = (e) => { const i = e.target, k = i.dataset.v; if (!k) retu
 const lit = (k) => $(k).getAttribute("aria-pressed") === "true"; // (a button that stays down)
 // the variables are shown until they're put away on a small screen, and put away until they're asked for on a wide one
 let listed2 = false; // (whether the variables are pulled out, on a wide page; on a narrow one they always show)
-const noFacts = () => !slim.matches && !listed2, toFacts = (on) => { listed2 = on; facts(); };
+const noFacts = () => !slim.matches && !listed2, toFacts = (on) => { listed2 = on; facts(); }; $("debug").onclick = () => toFacts(noFacts());
 slim.addEventListener("change", facts);
 $("again").onclick = () => begin(); $("anew").onclick = () => { const p = by(run.at); if (!p) return; const c = run.came, b = run.been; begin(p, c && !c.chat && b && b.id === p.id ? { ...c, chat: b.chat, people: b.people } : c); }; for (const k of ["skip", "survive"]) $(k).onclick = () => { $(k).setAttribute("aria-pressed", !lit(k)); show(true); };
 $("lamp").onclick = () => { run.night = !run.night; $("lamp").setAttribute("aria-pressed", run.night); face($("lamp"), run.night ? "sun" : "moon", run.night ? $t("Day") : $t("Night")); show(true); };

@@ -26,7 +26,8 @@ attentes et le suivant conserve les variables au redémarrage. Tirée plus bas q
 barre, la poignée affiche aussi les variables de l’histoire, une par ligne, pour les
 régler à la main ; une longue liste défile. Repoussée jusqu’à la barre, elle ne range
 que les variables ; repoussée jusqu’en haut, ou d’un clic, elle referme tout, et le clic
-suivant rouvre le tout tel quel.
+suivant rouvre le tout tel quel. Le dernier bouton, `{x}` (*Variables*), affiche et masque
+aussi les variables.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les

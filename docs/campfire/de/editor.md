@@ -27,7 +27,8 @@ erhalten. Ziehst du den Griff über die Leiste hinaus, erscheinen auch die Varia
 Geschichte, eine pro Zeile; dort lassen sie sich von Hand setzen, und eine lange Liste
 lässt sich scrollen. Schiebst du ihn bis zur Leiste hoch, verschwinden nur sie; bis zum
 Rand geschoben oder angeklickt, schließt er alles, und der nächste Klick öffnet es
-wieder wie zuvor.
+wieder wie zuvor. Auch die letzte Taste, `{x}` (*Variablen*), blendet die Variablen
+ein und aus.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, dazu die
