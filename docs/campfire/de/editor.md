@@ -79,8 +79,8 @@ Ihr + legt daneben einen neuen Abschnitt an und verbindet ihn. Mit dem Menü
 *Wiedereinstieg* beginnt oder endet die Geschichte bei diesem Abschnitt, oder er bekommt
 einen Wiedereinstieg. *Verbinden* fügt einen Link zu einem weiteren
 Abschnitt ein oder ändert den, in dem der Cursor steht: Tipp ein paar Buchstaben eines
-Namens und drück Tab, um den obersten Treffer zu übernehmen. Oder zeig auf der Karte auf einen
-Abschnitt oder wähl ihn aus: Darunter erscheint ein Punkt, den du zu dem Abschnitt ziehst,
+Namens und drück Tab, um den obersten Treffer zu übernehmen. Oder zeig auf der Karte mit der Maus
+auf einen Abschnitt: Darunter erscheint ein Punkt, den du zu dem Abschnitt ziehst,
 zu dem es weitergeht. Unter dem Text schreibt
 *Antwort* → *Eine Antwort, dann die nächste Zeile* eine `You:`-Zeile: einen einzelnen
 Knopf, der keinen neuen Abschnitt braucht.
