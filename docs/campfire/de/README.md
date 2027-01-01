@@ -1,4 +1,4 @@
-# Campfire: Chat-Geschichten schreiben und spielen
+# Campfires: Chat-Geschichten schreiben und spielen
 
 [English](../README.md) · [中文](../zh/README.md) · [Français](../fr/README.md) · **Deutsch** · [Español](../es/README.md) · [日本語](../ja/README.md) · [한국어](../ko/README.md) · [Русский](../ru/README.md)
 

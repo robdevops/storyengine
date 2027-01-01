@@ -182,5 +182,5 @@ dark mine: 8d4a7e
 ## 次に読むもの
 
 - [翻訳する](translations.md)
-- [公開する](publishing.md)：ウェブサイトもアカウントもなしでcampfires.inkに、自分のウェブサイトに、またはAndroidアプリとして
+- [公開する](publishing.md)：ウェブサイトもメールアドレスもパスワードもなしでcampfires.inkに、自分のウェブサイトに、またはAndroidアプリとして
 - Signal、Telegram、Discord、Slackのボットでも動きます。方法は[メインのREADME](../../../README.md)にあります。

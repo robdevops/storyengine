@@ -170,7 +170,7 @@ Alice: Abgeschlossen.
 
 | Zeile | Was sie tut |
 |---|---|
-| `[set has_key]` | Setzt sie auf wahr |
+| `[set has_key]`, `[set has_key to false]` | Setzt sie auf wahr oder auf falsch |
 | `[set trust to 3]`, `[set pet to "Rose"]` | Setzt sie auf eine Zahl oder einen Text; Text steht in geraden doppelten Anführungszeichen |
 | `[set trust + 1]`, `[set trust - 1]` | Zählt zu einer Zahl dazu oder davon ab. Eine nie gesetzte Zahl beginnt bei 0 |
 | `[if has_key]`, `[if not has_key]` | Was folgt, erscheint nur, wenn es gesetzt wurde, oder nur, wenn es fehlt |
@@ -185,7 +185,7 @@ Alice: Abgeschlossen.
   schreib ein `$` davor: `Alice: Komm her, $pet!`
 - **Ein `[if …]` kann in einem anderen stehen**, mit eigenem `[end if]`.
 - Dahinter stecken `<<if $has_key>>`, `<<elseif>>`, `<<else>>`, `<<endif>>` und
-  `<<set $has_key to 1>>` aus SugarCube, die du auch weiterhin schreiben kannst, sogar
+  `<<set $has_key to true>>` aus SugarCube, die du auch weiterhin schreiben kannst, sogar
   mitten in einer Zeile. Die aus Harlowe, `(if: $has_key)[…]`, funktionieren nicht.
 - In ink nimmst du die von ink selbst: `VAR has_key = false` am Anfang,
   `~ has_key = true` und `{has_key: … - else: … }`.
@@ -230,7 +230,8 @@ stories/night-walk/
   **Sprachnachrichten** und **Soundeffekte** MP3-Dateien bis 2 MB, **Musik** MP3-Dateien
   bis 20 MB und **Videos** MP4-Dateien. Eine fehlende, zu große oder falsche Datei wird
   weggelassen: Dann erscheint nur ihre Bildunterschrift oder, ohne eine, `[picture]`, und
-  ein Hinweis oder `storyengine check` sagt, warum. Gelesen werden nur Dateien in `media`.
+  `storyengine check` sagt, warum. Gelesen werden nur Dateien in `media` und eine
+  `skin.css` neben der Geschichte.
 - **Aus Twine**: Nimm *Build → Exportiere als Twee* (Twine 2.6 oder neuer). Die Datei
   beginnt mit dem Abschnitt, den Twine als Anfang markiert, oder mit `Start`, wenn keiner
   markiert ist. Welches Geschichtsformat in Twine gewählt ist, spielt keine Rolle, denn der
@@ -303,8 +304,8 @@ check` findet mehr. Es gehört zum
 storyengine check -v night-walk
 ```
 
-Es meldet, was sich nicht abspielen lässt, Abschnitte, zu denen nichts führt, und, mit der
-Zeile oder dem Knoten:
+Es meldet, was sich nicht abspielen lässt, Abschnitte, zu denen nichts führt,
+Endlosschleifen und, mit der Zeile oder dem Knoten:
 
 - ein Wort, das nach einem falsch geschriebenen Schlüsselwort aussieht (`[pictrue
   gate.png]`), mit einem Vorschlag, und ein Schlüsselwort, nach dem etwas fehlt;

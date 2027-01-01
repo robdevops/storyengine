@@ -1,4 +1,4 @@
-# Campfire: 채팅 이야기 쓰고 재생하기
+# Campfires: 채팅 이야기 쓰고 재생하기
 
 [English](../README.md) · [中文](../zh/README.md) · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · **한국어** · [Русский](../ru/README.md)
 

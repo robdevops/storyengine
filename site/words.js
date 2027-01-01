@@ -36,10 +36,10 @@ const flagOf = (lang) => `<svg class="flag" viewBox="0 0 30 20" aria-hidden="tru
 const languageButtons = (pick) => Object.entries(LANGS).map(([k, v]) => {
   const b = document.createElement("button"), name = document.createElement("span"); b.type = "button"; b.lang = k; b.innerHTML = flagOf(k); name.textContent = v; b.append(name); if (k === LANG) b.setAttribute("aria-current", "true"); b.addEventListener("click", () => pick(k)); return b;
 });
-// the flag of this page's language, for the top of a page: it opens a menu with the others
+// the letters of this page's language, for the top of a page: it opens a menu with the others
 function languagePicker() {
   const at = document.createElement("div"), b = document.createElement("button"), menu = document.createElement("div"), open = (on) => { menu.hidden = !on; b.setAttribute("aria-expanded", on); };
-  at.id = "language"; menu.id = "languageMenu"; b.type = "button"; b.innerHTML = flagOf(LANG); b.title = $t("Language"); b.setAttribute("aria-label", `${$t("Language")}: ${LANGS[LANG]}`); b.setAttribute("aria-controls", menu.id); open(false);
+  at.id = "language"; menu.id = "languageMenu"; b.type = "button"; b.textContent = LANG[0].toUpperCase() + LANG.slice(1); b.title = $t("Language"); b.setAttribute("aria-label", `${$t("Language")}: ${LANGS[LANG]}`); b.setAttribute("aria-controls", menu.id); open(false);
   const all = languageButtons((lang) => { open(false); b.focus(); chooseLanguage(lang); }); menu.append(...all); at.append(b, menu);
   b.addEventListener("click", () => { open(menu.hidden); if (!menu.hidden) (all.find((x) => x.lang === LANG) || all[0]).focus({ focusVisible: false }); });
   menu.addEventListener("keydown", (e) => { const to = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === "Escape") { open(false); b.focus(); } else if (to) { e.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } });

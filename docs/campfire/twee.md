@@ -38,10 +38,13 @@ story too. A first story needs none of this. All the pages are in the
 - **Lengths** are written like `30s`, `15m`, `2h`, `1h30m`, `1.5h` or `1d`, from
   1 second to 30 days. A link is a delay only if its whole text is `delay` and a
   length.
-- **A typed answer** is one line of at most 40 characters, without marks like `*`,
-  `_`, `<` and `[`. A third argument is the reply in place of the question's words:
-  `<<textinput $pet "[[OK|Named]]" "It is called $pet.">>`. The answer of a
-  `<<textinput>>` is always text, as in Twine.
+- **A typed answer** is one line of at most 40 characters, without marks like
+  `*`, `_`, `<` and `[`. A third argument is the reply in place of the
+  question's words: `<<textinput $pet "[[OK|Named]]" "It is called $pet.">>`. In
+  a chat story in the player, an answer can have 60 characters and keeps its
+  marks, but square brackets become round ones, and the reply is always the
+  reader's own words. The answer of a `<<textinput>>` is always text, as in
+  Twine.
 - **`never ask: $age, $email`** in `StorySettings` names variables a `<<textinput>>`
   never asks for, like personal data: it is left out, as if declined.
 

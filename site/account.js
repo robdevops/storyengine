@@ -71,7 +71,7 @@ const account = (() => {
   const logIn = () => dialog($t("Log in"), (d, close) => {
     const said = speaker(); d.append(el("p", "", $t("Your fingerprint, face or screen lock opens your account, on every device that shares your passkeys.")));
     d.append(...(passkey.can ? [press($t("Use my passkey"), doing(d, said, async () => close(await come(await passkey.use(AT)))), "main"), said] : [el("p", "bad", $t("This browser can't make passkeys. Open this page in a newer one."))]),
-      el("p", "", $t("Is your passkey on a different device? Log in there, and press {add} in its settings.", { add: `“${$t("Add another device")}”` })), el("p", "", $t("New here?") + " ", press($t("Sign up"), () => close(signUp), "words")));
+      el("p", "", $t("Is your passkey on a different device? Log in to campfires there, open Settings in the account menu, and press “{add}”.", { add: $t("Add another device") })), el("p", "", $t("New here?") + " ", press($t("Sign up"), () => close(signUp), "words")));
   });
   let asking = null; // (a second press while a window is open)
   const ask = (first) => (asking ||= (async () => { for (let next = first; typeof next === "function";) next = await next(); if (me && lone) { lone = false; await second(); } return me; })().finally(() => { asking = null; }));

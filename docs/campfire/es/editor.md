@@ -16,14 +16,15 @@ lleva la casa: el primero, hasta que elijas otro con *Empezar la historia aquí*
 
 El tirador de la parte superior de la pantalla del teléfono baja una barra con botones
 para hacer pruebas: tira de él hacia abajo o haz clic en él, y empújalo hacia arriba o
-haz clic otra vez para cerrarla; en pantallas pequeñas los botones están siempre debajo
-del teléfono. En el primer grupo, el primer botón reinicia el pasaje en marcha, con las
-variables como estaban al entrar en él, el segundo reinicia toda la historia y el
-marcador muestra el pasaje en el árbol de la historia. En el segundo grupo, el primero
-salta las esperas y el siguiente conserva las variables al reiniciar. El último, `{x}`
-(*Variables*), muestra debajo de la barra las variables de la historia, una por línea,
-para cambiarlas a mano; si la lista es larga, se desplaza. Tienen su propio tirador y
-siguen abiertas al cerrar la barra.
+haz clic otra vez para cerrarla; en pantallas pequeñas los botones y las variables están
+siempre debajo del teléfono. En el primer grupo, el primer botón reinicia el pasaje en
+marcha, con las variables como estaban al entrar en él, el segundo reinicia toda la
+historia y el marcador muestra el pasaje en el árbol de la historia. En el segundo
+grupo, el primero salta las esperas y el siguiente conserva las variables al reiniciar.
+Si tiras del tirador más abajo que la barra, aparecen también las variables de la
+historia, una por línea, para cambiarlas a mano; si la lista es larga, se desplaza. Si
+lo empujas hasta la barra, se ocultan solo ellas; si lo empujas hasta arriba o haces
+clic en él, se cierra todo.
 
 En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes
 de voz, ubicaciones, sonidos, música, esperas y puntos de regreso, las variables que
@@ -124,9 +125,9 @@ finales siempre son negros, y el negro es solo para ellos.
   muestra si tu cuenta la tiene igual que aquí; presiónala para dejar de sincronizar esa
   historia o para volver a hacerlo. En tus otros dispositivos la historia también
   aparece en *Mis historias*. Si la cambiaste en dos dispositivos antes de que se
-  sincronizaran, el editor pregunta qué versión conservar, o si las dos. El ícono de
-  arriba a la izquierda muestra dónde está guardada la historia abierta: un disquete,
-  solo en este navegador; una nube con un disquete, también en tu cuenta.
+  sincronizaran, el editor pregunta qué versión conservar, o si las dos. El ícono junto
+  al engranaje, arriba a la derecha, muestra dónde está guardada la historia abierta: un
+  disquete, solo en este navegador; una nube con un disquete, también en tu cuenta.
 - Una historia eliminada en un dispositivo se borra de todos, y se puede recuperar
   durante 30 días, en *Eliminadas*, dentro de *Mis historias*. Una cuenta guarda hasta
   100 MB, y cada historia puede tener hasta 25 MB. Al cerrar sesión, el editor pregunta
@@ -165,10 +166,10 @@ nunca forman parte de la historia publicada.
 
 ## Historias Twee simples
 
-También se puede importar una historia Twee sin chats, solo con líneas y enlaces. La vista
-previa la muestra como lo hace campfire engine: sus líneas a la izquierda y tus respuestas a
-la derecha. Para publicarla, agrega primero una línea `[chat Alice]`: las historias
-publicadas se cuentan en chats.
+También se puede importar una historia Twee sin chats, solo con líneas y enlaces. La
+vista previa la muestra igual que el reproductor: sus líneas a la izquierda y tus
+respuestas a la derecha. Para publicarla, agrega primero una línea `[chat Alice]`: las
+historias publicadas se cuentan en chats.
 
 ## Uno al lado del otro
 
@@ -191,19 +192,19 @@ dos, se ponen una debajo de otra; cuando se acaba el espacio libre, una pasa a u
 
 ## Paneles
 
-Los cinco botones a la izquierda del engranaje abren y cierran *Buscar*,
-*Personajes*, *Imágenes y sonidos*, *Variables* y la vista previa. Pueden estar todos abiertos
-a la vez: cada uno es tan alto como su contenido, y se acomodan solos a la derecha, uno
-debajo de otro y en columnas. Si no caben todos, se cierra el que se abrió primero. En
-un teléfono solo hay uno abierto a la vez.
+Los cinco botones agrupados aparte en la barra superior abren y cierran *Buscar*,
+*Personajes*, *Imágenes y sonidos*, *Variables* y la vista previa. Pueden estar todos
+abiertos a la vez: cada uno es tan alto como su contenido, y se acomodan solos a la
+derecha, uno debajo de otro y en columnas. Si no caben todos, se cierra el que se abrió
+primero. En un teléfono solo hay uno abierto a la vez.
 
 En *Personajes* y *Variables*, el botón de la flecha inserta ese elemento en el pasaje
 abierto: un personaje en una línea nueva, lista para lo que dice, y una variable como
 `$name` donde está el cursor. El botón de al lado copia el nombre.
 
 Los demás paneles, como *Tema*, también aparecen ahí. Cada uno se cierra con su ×. Un
-clic en un espacio vacío del mapa también cierra un panel de estos, pero deja abiertos
-los cinco. Otro clic ahí minimiza los pasajes abiertos.
+clic en un espacio vacío del mapa también cierra un panel de estos, pero deja como están
+los cinco y los pasajes abiertos.
 
 Haz clic en un pasaje que encuentre la búsqueda y el mapa lo muestra, igual que el botón
 de al lado; con doble clic se abre.

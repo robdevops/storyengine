@@ -16,13 +16,14 @@ first one, until you choose another with *Start the story here*.
 
 The handle on the phone's top edge pulls down a toolbar for trying things out: pull it
 down or click it, and push it up or click it again to close it; on a small screen the
-buttons are always under the phone. In the first group, the first button restarts the
-passage that plays, with the variables as they were when the story got there, the second
-starts the whole story over, and the pin shows the passage on the tree map. In the
-second group, the first skips the waits, and the next lets the variables survive a
-restart. The last one, `{x}` (*Vars*), shows the story's variables below the toolbar,
-one to a line, for setting them by hand; a long list scrolls. They have a handle of
-their own, and stay open when the toolbar is closed.
+buttons and the variables are always under the phone. In the first group, the first
+button restarts the passage that plays, with the variables as they were when the story
+got there, the second starts the whole story over, and the pin shows the passage on the
+tree map. In the second group, the first skips the waits, and the next lets the
+variables survive a restart. Pulled further down than the toolbar, the handle shows the
+story's variables as well, one to a line, for setting them by hand; a long list scrolls.
+Pushed back up as far as the toolbar, it puts only them away; pushed all the way up, or
+clicked, it closes everything.
 
 On the map, the icons on a passage show what is in it: pictures, videos, voice memos,
 locations, sounds, music, waits and checkpoints, with the variables it sets (`{x}`) or
@@ -117,8 +118,8 @@ another. Endings are always black, and black is only for them.
   account has it as it is here; press it to stop syncing that story, or to start again.
   On your other devices the story is in *My stories* too. If you changed it on two
   devices before they could sync, the editor asks which version to keep, or both. The
-  icon at the top left shows where the open story is kept: a disk for this browser
-  only, a cloud with a disk for your account too.
+  icon beside the gear at the top right shows where the open story is kept: a disk for
+  this browser only, a cloud with a disk for your account too.
 - A story deleted on one device goes from all of them, and can be brought back for 30
   days, under *Deleted* in *My stories*. An account holds up to 100 MB, one story up to
   25 MB. When you log out, the editor asks whether your stories should leave that
@@ -157,8 +158,8 @@ they are never part of the published story.
 ## Plain Twee stories
 
 A Twee story with no chat in it, only lines and links, can be imported too. The
-preview plays it as the campfire engine does: its lines on the left, your answers on
-the right. To publish it, add a `[chat Alice]` line first: published stories are
+preview plays it as the player does: its lines on the left, your answers on the
+right. To publish it, add a `[chat Alice]` line first: published stories are
 told in chats.
 
 ## Side by side
@@ -181,19 +182,19 @@ side.
 
 ## Panels
 
-The five buttons left of the gear open and close *Search*, *Characters*, *Pictures and
-sounds*, *Variables* and the live preview. They can all be open at once: each is
-as tall as what is in it, and they arrange themselves at the right, under each other and
-side by side. With too little room for all of them, the one opened first closes. On a
-phone, one is open at a time.
+The five buttons in a group of their own in the top bar open and close *Search*,
+*Characters*, *Pictures and sounds*, *Variables* and the live preview. They can all be
+open at once: each is as tall as what is in it, and they arrange themselves at the
+right, under each other and side by side. With too little room for all of them, the one
+opened first closes. On a phone, one is open at a time.
 
 In *Characters* and *Variables*, the arrow button puts that one into the open passage: a
 character on a new line, ready for their words, and a variable as `$name` at the cursor.
 The button beside it copies the name.
 
 Any other panel, like *Theme*, stands there too. Each closes with its ×. A click on an
-empty spot of the map closes such a panel too, but leaves those five open. Another click
-there minimises the open passages.
+empty spot of the map closes such a panel too, but leaves those five and the open
+passages as they are.
 
 Click a passage that a search finds and the map shows it, as the button beside it does;
 double-click it and it opens.

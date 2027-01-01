@@ -39,8 +39,10 @@ l’[index](README.md).
   jours. Un lien n’est une attente que si tout son texte est `delay` et une durée.
 - **La réponse écrite** est une seule ligne de 40 caractères au plus, sans signes comme `*`, `_`,
   `<` et `[`. Un troisième argument remplace les mots de la question par une réplique :
-  `<<textinput $animal "[[OK|Baptisé]]" "Il s’appelle $animal.">>`. La réponse d’un
-  `<<textinput>>` est toujours du texte, comme dans Twine.
+  `<<textinput $animal "[[OK|Baptisé]]" "Il s’appelle $animal.">>`. Dans une histoire par messages,
+  le lecteur accepte jusqu’à 60 caractères et garde ces signes, mais les crochets deviennent des
+  parenthèses, et la réplique est toujours la réponse écrite par la personne qui lit. La réponse
+  d’un `<<textinput>>` est toujours du texte, comme dans Twine.
 - **`never ask: $age, $email`** dans `StorySettings` nomme des variables qu’un `<<textinput>>` ne
   demande jamais, comme des données personnelles : il est ignoré, comme après un refus.
 

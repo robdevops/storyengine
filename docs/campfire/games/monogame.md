@@ -32,10 +32,10 @@ missing. An older package, its program in `assemblies/*.dll`, isn't played.
   the wheel are touches, Page Up, Page Down and the arrow keys scroll,
   and Escape is Android's back button.
 - **The player's own menu** (hold the screen for a second, or F2) has
-  the translations, the sound, the notifications, the days to go back
-  to, a reset of the progress and other files.
-  Everything else, the language and the speed included, is in the
-  game's own settings.
+  the translations, the sound, the notifications, *Message sounds*, the
+  days to go back to, *Reset progress* and *My library*. Everything
+  else, the language and the speed included, is in the game's own
+  settings.
 - **Saves** are the game's own files, kept in this browser. A story that
   runs in real time goes on by the clock while the page is closed, as in
   the app.
@@ -44,14 +44,15 @@ missing. An older package, its program in `assemblies/*.dll`, isn't played.
   of messages of its own. Once an ending was reached, the player's menu
   has *Go back to* with the days; everything after the chosen one is
   lost. Days played before the player kept them aren't in the list.
-- **Notifications** ([how they come](README.md#notifications)) are the game's
-  own, off until turned on in the player's menu: when the page is hidden the
-  game sets its alarms as it does when a phone puts it away, each a timer of the
-  page's here, which runs the game's own code for it when due, and what that
-  makes is shown with the game's title and text. The game cancels them when the
-  page is back. The first is of the story's next message; one after it, with the
-  story at a stand till the reader is back, counts as a reminder. With the page
-  closed there are none.
+- **Notifications** ([how they come](README.md#notifications)) are the
+  game's own, on until turned off in the player's menu: when the page is
+  hidden the game sets its alarms as it does when a phone puts it away,
+  each a timer of the page's here, which runs the game's own code for it
+  when due, and what that makes is shown with the game's title and text.
+  The game cancels them when the page is back. The first is of the
+  story's next message; one after it, with the story at a stand till the
+  reader is back, counts as a reminder. With the page closed there are
+  none, but in the mobile app they still come.
 - **Fan translations** join the languages in the game's own settings. They come
   in a `.json` file dropped on the page or [from a
   collection](README.md#fan-translations), and the texts it leaves out stay in the

@@ -121,14 +121,14 @@ package it needs are read from it.
   player's own form.
 - **A language** picked in the menu changes the screens, names and what
   comes next; messages already in a chat stay as they came.
-- **Notifications** ([how they come](README.md#notifications)) are off until
-  turned on in the player's menu. One names who wrote and gives the message, or,
-  for a picture and the like, the game's own words for it; an incoming call has
-  the caller's name and the game's words for a call. When several come at once
-  it is of the last one's chat and sender. Notes that a level was passed, what
-  such a level leaves, and the news of a profile or a group give none. A click
-  opens the chat; a call that came while the page was hidden waits there, to be
-  tapped.
+- **Notifications** ([how they come](README.md#notifications)) are on until
+  turned off in the player's menu. One names who wrote and gives the message,
+  or, for a picture and the like, the game's own words for it; an incoming call
+  has the caller's name and the game's words for a call. When several come at
+  once it is of the last one's chat and sender. Notes that a level was passed,
+  what such a level leaves, and the news of a profile or a group give none. A
+  click opens the chat; a call that came while the page was hidden waits there,
+  to be tapped.
 - **The map** is the game's own scene of it, with its camera's height and
   bounds, its places, their marks, and the card each opens. A place is
   there once the story has opened it, with the game's note that it is
@@ -179,13 +179,14 @@ and drawn with the same code, with these differences.
 - **Time:** waits are as long as the game's and go on while the page is
   closed. The game's own button skips one, as does the player's menu.
 - **The player's menu** (a long press, a right click or F2) has the
-  language, sound, music, notifications, different files and a reset,
-  and, once the story has been to an end, each day and each question so
-  far to go back to.
-- **Notifications** are off until turned on
-  ([Notifications](README.md#notifications)). The player offers them once, at
-  the first wait of a minute or more; the switch in its menu changes the answer.
-  A choice left waiting for 25 minutes is reminded of in the game's words.
+  language, sound, music, notifications, *My library* and *Reset
+  progress*, and, once the story has been to an end, each day and each
+  question so far to go back to.
+- **Notifications** are on until turned off
+  ([Notifications](README.md#notifications)). The browser asks for its
+  permission at the first tap; the switch in the player's menu turns them
+  off. A choice left waiting for 25 minutes is reminded of in the game's
+  words.
 - **Music:** the scene's pieces, one after another, from the first tap.
 - **A language** picked changes the whole talk, old messages too.
 - **Left out:** adverts, purchases, links to shops and sites, the

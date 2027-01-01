@@ -41,9 +41,11 @@ der [Übersicht](README.md).
   1 Sekunde bis 30 Tage. Ein Link wartet nur, wenn sein ganzer Text aus `delay` und einer
   Dauer besteht.
 - **Eine eingetippte Antwort** ist eine Zeile mit höchstens 40 Zeichen, ohne Zeichen wie
-  `*`, `_`, `<` und `[`. Eine dritte Angabe ist die Erwiderung anstelle des Texts der Frage:
-  `<<textinput $pet "[[OK|Benannt]]" "Er heißt $pet.">>`. Die Antwort auf ein
-  `<<textinput>>` ist immer Text, wie in Twine.
+  `*`, `_`, `<` und `[`. Eine dritte Angabe ist die Erwiderung anstelle des Texts der
+  Frage: `<<textinput $pet "[[OK|Benannt]]" "Er heißt $pet.">>`. In einer Chat-Geschichte
+  im Player darf eine Antwort 60 Zeichen haben und behält solche Zeichen, nur eckige
+  Klammern werden zu runden, und als Erwiderung erscheint immer genau das, was eingetippt
+  wurde. Die Antwort auf ein `<<textinput>>` ist immer Text, wie in Twine.
 - **`never ask: $age, $email`** in `StorySettings` nennt Variablen, nach denen ein
   `<<textinput>>` nie fragt, etwa persönliche Daten: Es wird weggelassen, als hätte man
   abgelehnt.

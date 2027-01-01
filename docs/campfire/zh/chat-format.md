@@ -124,7 +124,7 @@ Alice: 锁着。
 
 | 写法 | 作用 |
 |---|---|
-| `[set has_key]` | 把它设为真 |
+| `[set has_key]`、`[set has_key to false]` | 把它设为真，或设为假 |
 | `[set trust to 3]`、`[set pet to "阿玫"]` | 把它设为一个数字或一段文字；文字要放在英文双引号里 |
 | `[set trust + 1]`、`[set trust - 1]` | 给数字做加减。没设置过的数字从 0 开始 |
 | `[if has_key]`、`[if not has_key]` | 设置过才显示后面的内容，或没设置过才显示 |
@@ -135,7 +135,7 @@ Alice: 锁着。
 
 - **名称**由字母、数字和 `_` 组成，不能以数字开头，不能有空格：`has_key`。`[ask pet …]` 的回答也存在这样的名称里，所以可以写 `[if pet is "阿玫"]`。要在消息里显示，就在前面加 `$`：`Alice: 过来，$pet！`
 - **`[if …]` 可以套在另一个里面**，各有各的 `[end if]`。
-- 它们相当于 SugarCube 的 `<<if $has_key>>`、`<<elseif>>`、`<<else>>`、`<<endif>>` 和 `<<set $has_key to 1>>`，这些写法仍然可用，写在一行中间也行。Harlowe 的 `(if: $has_key)[…]` 不能用。
+- 它们相当于 SugarCube 的 `<<if $has_key>>`、`<<elseif>>`、`<<else>>`、`<<endif>>` 和 `<<set $has_key to true>>`，这些写法仍然可用，写在一行中间也行。Harlowe 的 `(if: $has_key)[…]` 不能用。
 - 在 ink 里用它自己的写法：开头写 `VAR has_key = false`，然后用 `~ has_key = true` 和 `{has_key: … - else: … }`。
 
 <a id="settings"></a>
@@ -165,7 +165,7 @@ stories/night-walk/
     steps.mp3
 ```
 
-- **图片**（包括头像）用 PNG 或 JPEG，最大 2 MB；**语音消息**和**音效**用 MP3，最大 2 MB；**音乐**用 MP3，最大 20 MB；**视频**用 MP4。文件缺失、太大或类型不对时会被忽略：只发出说明文字，没有说明就显示 `[picture]`，并由提示或 `storyengine check` 说明原因。只读取 `media` 里的文件。
+- **图片**（包括头像）用 PNG 或 JPEG，最大 2 MB；**语音消息**和**音效**用 MP3，最大 2 MB；**音乐**用 MP3，最大 20 MB；**视频**用 MP4。文件缺失、太大或类型不对时会被忽略：只发出说明文字，没有说明就显示 `[picture]`，并由 `storyengine check` 说明原因。只读取 `media` 里的文件，以及故事文件旁边的 `skin.css`。
 - **从 Twine 导出**，用*构建 → 导出为Twee*（Twine 2.6 或更高版本）。故事从 Twine 标为起点的片段开始；没有标记时，从 `Start` 开始。Twine 里选了哪种故事格式都没关系，故事由播放器自己来播放。给 Twine 添加[我们的格式](twine.md)后，它自己的*运行*、*测试*和*发布*也能认出方括号行；用其他格式时，这些行会显示成普通文字。
 - **从 Inky 导出**，用 *File → Export to JSON*，因为 `.ink` 文件无法读取。不是由 ink 故事导出的 `.json` 文件会被忽略。支持的有：节点（knot）、子节点（stitch）、选项、汇合点（gather）、变量、条件、顺序、循环、随机排列、`RANDOM` 和 `SEED_RANDOM`；不支持函数、隧道（tunnel）、线程（thread）、列表和外部函数，故事里有的话，`storyengine check` 会指出来。随机结果遵循 ink 自己的规则：随机排列会先把每一项都显示一遍，再开始重复；重新加载后，结果也不变。行、选项或问题里的粗体、斜体、删除线标签（`<b>`、`<i>`、`<s>`）和 `&amp;` 这样的字符代码，显示效果和 Twee 一样。如果 Twee 文件和 ink 文件同名，就读取 Twee 文件。
 
@@ -207,7 +207,7 @@ stories/night-walk/
 storyengine check -v night-walk
 ```
 
-它会列出无法播放的内容和没有片段通向的片段，并指明是哪一行或哪个节点：
+它会列出无法播放的内容、没有片段通向的片段和无限循环，还会指出下面这些问题在哪一行或哪个节点：
 
 - 像是拼错的关键词（`[pictrue gate.png]`），并给出建议；以及后面缺了内容的关键词；
 - 没有 `[end if]` 的 `[if …]`，或反过来；

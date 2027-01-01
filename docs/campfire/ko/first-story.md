@@ -225,6 +225,7 @@ dark mine: 8d4a7e
 ## 다음
 
 - [번역하기](translations.md)
-- [게시하기](publishing.md): 웹사이트나 계정 없이 campfires.ink에, 내 웹사이트에, 또는 Android 앱으로
+- [게시하기](publishing.md): 웹사이트도, 이메일도, 비밀번호도 없이 campfires.ink에, 내 웹사이트에,
+  또는 Android 앱으로
 - Signal, Telegram, Discord, Slack의 채팅 봇에서도 재생돼요. 방법은
   [메인 README](../../../README.md)에 있어요.

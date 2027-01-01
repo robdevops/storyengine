@@ -2,7 +2,7 @@
 
 Two things for people who like stories told as chats:
 
-- **Campfire** is for writing one and giving it to readers: an editor, a
+- **Campfires** is for writing one and giving it to readers: an editor, a
   web player, an Android app and a library to publish in.
 - **storyengine** is a program for a chat bot. It plays stories, and chat games
   you own, in Signal, Telegram, Discord and Slack.
@@ -10,7 +10,7 @@ Two things for people who like stories told as chats:
 They read the same chat stories, and each works without the other. Pick one
 below: from there on, its pages are about it alone.
 
-## Campfire: write and play chat stories
+## Campfires: write and play chat stories
 
 Start at **[campfires.ink/write](https://campfires.ink/write/)**, the editor: a
 map of the story, and a phone beside it that plays what you write. It runs in
@@ -28,7 +28,7 @@ Stories made in [Twine](docs/campfire/twine.md) and in
 app also open some commercial [chat games](docs/campfire/games/README.md), from
 your own copy of the game: [GAMES.md](GAMES.md) lists those tested.
 
-**[All the Campfire pages](docs/campfire/README.md)**: the chat format, looks,
+**[All the Campfires pages](docs/campfire/README.md)**: the chat format, looks,
 translations, the player, the Android app and the code behind the site.
 
 ## storyengine for chat bots

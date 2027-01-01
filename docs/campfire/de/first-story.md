@@ -251,7 +251,7 @@ dazu steht unter [Aussehen](looks.md).
 ## Wie es weitergeht
 
 - [Übersetzen](translations.md)
-- [Veröffentlichen](publishing.md): auf campfires.ink ohne Website oder Konto, auf deiner
-  eigenen Website oder als Android-App
+- [Veröffentlichen](publishing.md): auf campfires.ink ohne Website, E-Mail oder Passwort,
+  auf deiner eigenen Website oder als Android-App
 - Sie läuft auch in einem Chatbot, auf Signal, Telegram, Discord oder Slack: Wie, steht
   in der [Haupt-README](../../../README.md).

@@ -14,7 +14,7 @@ Hay dos formas, tanto en Twee como en ink:
   traducidas.
 
 Una imagen con palabras puede tener una copia para un idioma, `gate_de.png`, que se muestra
-en lugar de `gate.png`.
+en lugar de `gate.png`. También un mensaje de voz, un video o una música: `steps_de.mp3`.
 
 Si tu historia ya está publicada como página web, ponle al archivo del idioma nuevo el mismo
 título que al primero: de él depende el progreso del lector. El creador de apps se encarga
@@ -25,7 +25,8 @@ de esto solo.
 Nombra cada archivo según su idioma: `night-walk_en.twee` y `night-walk_de.twee`, o
 `night-walk.de.twee`, con el código después del último `_` o `.`. Ponles a todos el mismo
 título. Los códigos son `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `pl`, `sv`, `tr`, `ru`,
-`uk`, `ja`, `ko` y `zh` (o `cn`). La historia aparece una sola vez en la lista.
+`uk`, `ja`, `ko`, `zh` (o `cn`) y `es-419` para el español latinoamericano. La historia
+aparece una sola vez en la lista.
 
 <a id="a-translation-file"></a>
 
@@ -45,9 +46,9 @@ francés:
 - **`lang`** es el idioma de la traducción, y **`kind`** siempre es `translation`: para
   corregir una línea, cambia la historia misma.
 - **`id`** dice qué línea es. `T:Start#2` es la tercera línea del pasaje `Start`: las líneas
-  se cuentan desde 0, sin las vacías. En ink es el tercer texto de ese nudo, contando
-  también los de sus opciones y etiquetas, y `T:#N` es uno del texto anterior al primer
-  nudo.
+  se cuentan desde 0, sin las vacías ni los comentarios `//`. En ink es el tercer texto de
+  ese nudo, contando también los de sus opciones y etiquetas, y `T:#N` es uno del texto
+  anterior al primer nudo.
 - **`en`** es la huella de la línea original, en el idioma que sea, para que una línea que
   cambies después no aparezca con su traducción anterior. Al principio puede quedar vacío
   (`""`), y [el programa `storyengine`](../../../README.md#the-storyengine-program) los
@@ -68,8 +69,8 @@ Ten en cuenta:
 - Una línea sin traducción, o que cambió después, queda como en la historia original, y
   `storyengine check` dice cuántas son.
 - Una línea entre corchetes conserva su primera palabra, su archivo, su variable y su
-  duración, y una línea `[if …]` o `[set …]` se conserva completa. Solo pueden cambiar el
-  texto de una imagen, un título, el nombre de un grupo, un estado o las palabras de un
-  perfil.
+  duración, y una línea `[if …]` o `[set …]` se conserva completa. Lo demás puede cambiar:
+  el texto de una imagen, un título, el nombre de un chat o grupo, una pregunta, un lugar,
+  un punto de regreso, un estado o las palabras de un perfil.
 - El archivo de la historia debe indicar su idioma (`_en`).
 - Si hay un archivo de historia en un idioma, se usa ese y no una traducción a ese idioma.

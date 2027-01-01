@@ -42,8 +42,9 @@ copia.
   Una imagen, de un perfil o enviada, se abre en pantalla completa y se puede ver más de
   cerca: dos dedos, doble toque, la rueda, o `+`, `-` y las flechas. El botón de arriba a la
   izquierda, Escape y el botón Atrás del dispositivo retroceden un paso a la vez.
-- **Volver atrás** solo se ofrece en un final: a los puntos de regreso por los que pasó
-  el lector, o al inicio.
+- **Volver atrás** a un punto de regreso por el que pasó el lector solo se ofrece en un
+  final. *Reiniciar la historia*, debajo de la lista de chats, lleva al inicio en cualquier
+  momento.
 - **Los errores** de una historia, como un enlace a un pasaje que falta, se avisan y no son
   un final. Después de una respuesta, se puede responder otra vez a la pregunta; después de
   una espera, la lectura se detiene ahí, ofrece volver atrás como en un final y lo intenta
@@ -59,9 +60,11 @@ copia.
   página o después de una ausencia. El que está sonando se pausa mientras la página está
   oculta. *Sonido*, en los ajustes, los desactiva. Un navegador no reproduce ninguno antes
   del primer toque en la página.
-- **Los ajustes** se abren con el engranaje sobre la lista de chats: *Sonido*, *Música*
-  (solo en una historia que la tenga), *Notificaciones*, *Sonidos de mensajes*, *Esperas*,
-  *Modo noche* y *Tema* (solo en una historia que deje elegirlo).
+- **Los ajustes** se abren con el engranaje que está sobre la lista de chats, o debajo en
+  algunos temas: *Sonido*, *Música* (solo en una historia que la tenga), *Notificaciones*,
+  *Sonidos de mensajes*, *Pantalla completa* (solo en la app para teléfonos), *Esperas*,
+  *Modo noche*, *Idioma* (solo en una historia con varios) y *Tema* (solo en una historia
+  que deje elegirlo).
 - **Modo noche** empieza en *automático*: oscuro o claro según el `mode` de la historia
   o, si no, según el dispositivo. *activado* y *desactivado* mantienen todas las historias
   oscuras o claras. Una historia que define un `mode` y no deja elegir el tema no lo ofrece.
@@ -95,8 +98,8 @@ reproductor solo conoce las inglesas.
 Mientras la página está abierta pero oculta (en otra pestaña o con la ventana minimizada),
 una línea que la historia envía después de una espera aparece en las notificaciones del
 navegador, igual que el recordatorio de una pregunta pendiente. No aparecen las líneas del
-lector, los botones de un final, nada mientras la página está a la vista ni las líneas que
-llegaron con la página cerrada.
+lector ni los botones de un final. Con la página a la vista o cerrada tampoco aparece nada,
+salvo en los casos de abajo.
 
 - **En la app para teléfonos** ([mobile/README.md](../../../mobile/README.md)) también
   llegan con la app cerrada, en todo tipo de historias y juegos, y están activadas hasta que
@@ -110,12 +113,13 @@ llegaron con la página cerrada.
   ese chat.
 - **Un toque** trae la página al frente y, en una historia de chat, abre el chat del
   mensaje.
-- El título es quien habla o, si no, el título de la historia, y el texto es la línea sin
-  sus marcas. No suena a menos que *Sonidos de mensajes* esté activado en los ajustes: no lo
-  está hasta que el lector lo activa, salvo en una historia con `message sound`.
+- El título es quien habla o, si no, el título de la historia; en un grupo es el nombre del
+  grupo, y quien habla va antes del texto. El texto es la línea sin sus marcas. No suena a
+  menos que *Sonidos de mensajes* esté activado en los ajustes: no lo está hasta que el
+  lector lo activa, salvo en una historia con `message sound`.
 - **Activadas desde el principio**, y se guardan para cada historia. Con el primer toque
   en una historia, el navegador pide permiso. Si se rechaza, o el navegador no tiene
-  notificaciones, una nota lo dice y la historia continúa. Se desactivan con
+  notificaciones, los ajustes lo dicen y la historia continúa. Se desactivan con
   *Notificaciones* en los ajustes.
 - Con el permiso dado, al activarlas se muestra una enseguida, para probar. Si el navegador
   se niega a mostrar una, un aviso da su motivo.
@@ -137,8 +141,8 @@ llegaron con la página cerrada.
 ## Como app web
 
 Una app web tiene su propio ícono, se abre sin las barras del navegador y funciona sin
-conexión cuando la historia ya está ahí. Se obtiene con *Instalar la app web* en la
-página de una historia.
+conexión cuando la historia ya está ahí. Se obtiene con *Instalar la app web* en la página
+de una historia (no en Firefox para computadora).
 
 - **En Android y en computadoras** es Campfires, una sola app para todas las historias.
   En Android, los enlaces a historias de campfires.ink se abren entonces en ella.

@@ -29,7 +29,7 @@
 <header class="head band">
 <nav aria-label="Main">
 <a href="../"><!-- flame -->campfires</a>
-<a href="../write/">Write</a><!-- library --><a href="../publish/">Publish</a><!-- /library --><a href="../#docs">Docs</a>
+<a href="../write/">Write</a><!-- library --><a href="../publish/">Publish</a><a href="../stories/">Stories</a><!-- /library --><a href="../#docs">Docs</a>
 <span id="languages"></span><!-- library --><span id="account"></span><!-- /library -->
 </nav>
 <h1>Make your story an Android app</h1>
@@ -78,7 +78,7 @@
 <div class="said" id="aabSaid" role="status"></div>
 <div id="playKey"></div><!-- library --><p class="soft" id="playLater" hidden>To give Google your own key, get it ready in <a href="../settings/">your settings</a>, under <em>Save my keys</em>.</p><!-- /library --></div>
 <!-- library --><div id="web"><h3>Also publish it to the web? <span class="soft">(optional)</span></h3>
-<p class="soft">You get a link to send. Whoever opens it can play the story right there, get this app, or download the story for their own player.</p>
+<p class="soft">You get a link to send. Whoever opens it can play the story right there, install it as a web app, or get this app.</p>
 <p class="soft" id="webWait">Save the key file first.</p>
 <p><button type="button" class="btn" id="webOpen" aria-expanded="false" aria-controls="webForm">Publish it too</button></p>
 <div id="webForm" hidden>
@@ -95,14 +95,14 @@
 <select id="genre"><option value="">Choose one</option></select>
 <label class="field" for="lang">Language of the story</label>
 <select id="lang"><option value="">Choose one</option></select>
-<label class="field" for="tags">Tags, with commas between them. They are optional.</label>
+<label class="field" for="tags">Tags, with commas between them: up to 10 words that readers can search for. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
 <label class="field" for="with">Up to two co-authors: their names here on campfires, with a comma or space between them. They are optional.</label>
 <input type="text" id="with" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="withTip">
 <p class="soft" id="withTip">Each is asked on their own page first. Once they accept, the story is on that page too, and its own page names them. The story is still yours alone to change.</p>
 <fieldset><legend hidden>Before you publish</legend>
-<div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
+<div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Keep it out of search and ranking</span></span></div>
 <label class="way"><input type="checkbox" id="gifts" checked><span>Include my donation links. <span class="soft">Readers find them on the story's page, under <em>Support the story author</em>. You set them up on <a href="../by/">your page</a>.</span></span></label>
 <label class="way"><input type="checkbox" id="own"><span>I made this story, or have the right to publish all that is in it: words, pictures and sounds.</span></label>
 <label class="way"><input type="checkbox" id="rules"><span>It keeps to <a href="../publish/#what" target="_blank" rel="noopener">the rules</a>.</span></label></fieldset>
@@ -121,13 +121,13 @@
 <div><h3>Install it</h3><p>Send the <code>.apk</code> file to an Android phone and open it there. It needs Android 8 or later. The phone asks once whether to allow apps from where you opened it, and can warn that it doesn't know the developer. That is normal for an app from outside a store.</p></div>
 <div><h3>Share it</h3><p><!-- library -->Send the link, if you published it to the web too. Or send the same file to your readers, or put it on a web page or on <a href="https://itch.io">itch.io</a>. Never share the key file.<!-- /library --><!-- alone -->Send the same file to your readers, or put it on a web page or on <a href="https://itch.io">itch.io</a>. Never share the key file.<!-- /alone --></p></div>
 <div><h3>Update it</h3><p>Change your story, open this page again, and choose <em>An update</em>. The new app installs over the old one and keeps your readers' place, as long as the story's title and file name stay the same.</p></div>
-<div><h3>Google Play and iPhone</h3><p>People install this app from the file you give them. For Google Play, press <em>Make the .aab</em> after you have made the app, and upload that file there. iPhones can't open either: for those, <a href="../#share">share your story as a web page</a>.</p></div>
+<div><h3>Google Play and iPhone</h3><p>People install this app from the file you give them. For Google Play, press <em>Make the .aab</em> after you have made the app, and upload that file there. iPhones can't open either: <!-- library -->for those, <a href="../publish/">publish your story</a>: its page shows how to put it on the Home Screen as a web app.<!-- /library --><!-- alone -->for those, <a href="../#share">share your story as a web page</a>.<!-- /alone --></p></div>
 </div>
 </section>
 </main>
 
 <footer class="band">
-<p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
+<p>campfires is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
 <p>MIT licence. The font is <a href="../figtree-license.txt">Figtree</a>.</p>
 </footer>
 <dialog id="ask"><p id="askText"></p><div class="pick" id="askButtons"></div></dialog>
@@ -323,7 +323,7 @@ fromEditor(setStory, async (rec) => {
   }
   function fill() {
     const s = web.mine.find((x) => x.id === $("which").value); const own = library.langsOf(web.told.map((t) => t.file))[0]; if (s) library.fill($, { ...s, langs: (shelved && shelved.web === s.id && library.newLang(shelved)) || s.langs || own }); else if (!$("lang").value) library.setLang($, own); readyWeb();
-    say("webSaid", s && shelved && shelved.web === s.id && shelf.behind(shelved, s) ? $t("The library has a newer version of this story than the one in this app, and this update would replace it. Open it in the editor from your page to get the newer one.") : "", [], true);
+    say("webSaid", s && shelved && shelved.web === s.id && shelf.behind(shelved, s) ? $t("The library has a newer version of this story than the one in this app, and this update would replace it. To get the newer one, press Edit on your page, then Open in the editor.") : "", [], true);
   }
   const list = async () => { say("webSaid", ""); $("retry").hidden = true; try { await mine(); } catch (e) { say("webSaid", e.message, [], true); $("retry").hidden = !account.me; } readyWeb(); };
   $("lend").addEventListener("click", async () => { await account.device(); await list(); });
@@ -352,7 +352,7 @@ fromEditor(setStory, async (rec) => {
       const r = await library.publish(AT, me, { ...said, id: id || undefined, zip: app.zip, app: app.app, cover: pic }), link = `${HOME}stories/${r.id}`;
       account.published(); web.out[app.app.id] = r.id; await shelve({ web: r.id, about: { about: said.about, genre: said.genre }, by: said.author, webTitle: shelved && shelved.title, webFile: shelved && shelved.file, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() }); say("webSaid", ""); if (app !== web.app) return;
       $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("copy").textContent = $t("Copy the link");
-      $("webMore").textContent = [!r.hidden && $t("Whoever opens it can play the story there, get the app, or download the story as a .zip."), library.found(r)].filter(Boolean).join(" ");
+      $("webMore").textContent = [!r.hidden && $t("Whoever opens it can play the story there, install it as a web app, or get the app."), library.found(r)].filter(Boolean).join(" ");
       $("webForm").hidden = true; $("webDone").hidden = false; $("webDone").scrollIntoView({ block: "nearest" });
     } catch (e) { say("webSaid", e.message || String(e), [], true); } finally { web.busy = false; readyWeb(); }
   });

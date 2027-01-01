@@ -52,12 +52,12 @@ table{width:100%;border-collapse:collapse;margin-top:26px!important}
 td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-child{width:46%;padding-right:24px}td code{color:var(--mark);font-weight:600}
 .out{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px clamp(28px,5vw,72px);margin-top:34px!important}
 .main{margin-top:30px!important;background:var(--code);border:1px solid var(--line);border-radius:22px;padding:clamp(22px,3.4vw,40px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 48px;align-items:center}.main h3{font-size:clamp(23px,2.6vw,29px)}.main p,.main ul{margin-top:10px}.main ul{padding-left:1.2em}.main .btns{flex-direction:column;align-items:center}
-.other{margin-top:44px!important;color:var(--soft)}.other+.out{margin-top:18px!important}
+.own{margin-top:30px!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px clamp(28px,4vw,56px)}
 .out p{margin-top:8px}.out pre{margin-top:12px}.out ol{margin-top:8px;padding-left:1.25em}
 .docs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,72px);margin-top:26px!important}
 .docs li{border-top:1px solid var(--line);padding:15px 0}.docs a{font-weight:750;font-size:19px}.docs span{display:block;color:var(--soft)}
 @media(max-width:940px){.fire{transform:translate(160px)}.cap{width:fit-content;margin-inline:auto;padding:4px 10px;border-radius:16px;background:#121b35b3;color:#fff}.top{padding-bottom:190px;grid-template-columns:minmax(0,1fr)}.phone{width:min(372px,100%);margin-inline:auto}.two{grid-template-columns:minmax(0,1fr)}.ways{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:640px){.main{grid-template-columns:minmax(0,1fr)}.main .btns{align-items:flex-start}.out,.docs{grid-template-columns:minmax(0,1fr)}nav{gap:0 18px}nav a:last-of-type{display:none}nav a:first-child{width:auto}.two pre,pre{font-size:14px}td{display:block;border:0;padding:0}td:first-child{width:auto;border-top:1px solid var(--line);padding:12px 0 2px}td:last-child{padding-bottom:12px}}
+@media(max-width:640px){.main{grid-template-columns:minmax(0,1fr)}.main .btns{align-items:flex-start}.own,.out,.docs{grid-template-columns:minmax(0,1fr)}nav{gap:0 18px}nav a:last-of-type{display:none}nav a:first-child{width:auto}.two pre,pre{font-size:14px}td{display:block;border:0;padding:0}td:first-child{width:auto;border-top:1px solid var(--line);padding:12px 0 2px}td:last-child{padding-bottom:12px}}
 </style>
 </head>
 <body>
@@ -91,11 +91,11 @@ td{padding:12px 0;border-top:1px solid var(--line);vertical-align:top}td:first-c
 <div class="top">
 <div>
 <h1>Write stories told in chat messages</h1>
-<p class="lead">You write plain text. campfire engine plays it as a chat, with choices, pictures, sounds and waits that take real time. <!-- library -->Publish it here and send the link: anyone can play it, on any phone or computer. <!-- /library --><!-- alone -->It runs in any browser, or as an Android app. <!-- /alone -->Free and open source.</p>
+<p class="lead">You write plain text. campfires plays it as a chat, with choices, pictures, sounds and waits that take real time. <!-- library -->Publish it here and send the link: anyone can play it, on any phone or computer. <!-- /library --><!-- alone -->It runs in any browser, or as an Android app. <!-- /alone -->Free and open source.</p>
 <div class="btns"><a class="btn" href="write/">Write your first story</a></div>
 </div>
 <div>
-<div class="phone"><iframe src="starter/" title="The starter story, playing in campfire engine"></iframe>
+<div class="phone"><iframe src="starter/" title="The starter story, playing in campfires"></iframe>
 <svg class="tap" id="tap" viewBox="8 36 62 78" aria-hidden="true"><circle class="ring" cx="38" cy="41" r="17" fill="none" style="stroke:light-dark(#2c4e97,#dfe3ea)" stroke-width="3"/><path class="hand" fill="#dfe3ea" stroke="#3a4256" stroke-width="2.500" stroke-linejoin="round" d="M33 47c0-8 11-8 11 0v19c1-6 10-5 10 1v2c1-5 10-4 10 2v3c2-4 9-3 9 2v12c0 14-8 23-21 23-10 0-15-4-20-12L20 81c-4-7 4-12 9-6l4 5Z"/></svg></div>
 <p class="cap">The starter story, live. Open it and answer.<br><a href="starter/?look=bubblegum">Open full</a></p>
 </div>
@@ -115,7 +115,7 @@ Alice: <b>[picture base-camp.png: Uh... count the tents.]</b>
 
 <i>:: Torch</i>
 <b>[set has_torch]</b>
-Alice: In your left boot, as always. There are four. We brought three.
+Alice: In your left boot, as always.
 <i>[[I'll go and look|Fourth tent]]</i>
 <i>[[I'm staying in here|Stay]]</i></pre>
 <dl>
@@ -161,7 +161,7 @@ Alice: In your left boot, as always. There are four. We brought three.
 </ol></div>
 </div>
 </details>
-<p style="margin-top:32px">Your story stays on your computer: the player reads it in the browser and uploads nothing.<!-- library --> When it is ready for others, <a href="publish/">publish it</a> and send them the link.<!-- /library --></p>
+<p style="margin-top:32px">Your story is kept in your browser.<!-- library --> Log in, and it is also kept in your account, locked so that nobody else can open it, and your other devices can carry on with it. When it is ready for others, <a href="publish/">publish it</a> and send them the link.<!-- /library --></p>
 </section>
 
 <section class="band" id="syntax">
@@ -171,7 +171,7 @@ Alice: In your left boot, as always. There are four. We brought three.
 <tr><td><code>[chat Alice]</code></td><td>Opens a private chat</td></tr>
 <tr><td><code>[group Neighbours: Alice, Bob]</code></td><td>Opens a group chat</td></tr>
 <tr><td><code>[[Ring the bell|Hall]]</code></td><td>A choice, and the part it leads to</td></tr>
-<tr><td><code>[wait 25m]</code></td><td>A pause in real time: seconds, minutes or hours, even with the page closed</td></tr>
+<tr><td><code>[wait 25m]</code></td><td>A pause in real time: seconds, minutes, hours or days, even with the page closed</td></tr>
 <tr><td><code>Alice: [picture gate.png: Our gate]</code></td><td>A picture with a caption. <code>[voice …]</code>, <code>[video …]</code> and <code>[sound …]</code> work alike</td></tr>
 <tr><td><code>[set trust + 1]</code></td><td>Sets a variable, or counts with it</td></tr>
 <tr><td><code>[if trust &gt; 2]</code> … <code>[else]</code> … <code>[end if]</code></td><td>Lines shown only sometimes</td></tr>
@@ -184,22 +184,34 @@ Alice: In your left boot, as always. There are four. We brought three.
 <section class="band tint" id="share">
 <h2>Share it</h2>
 <!-- library --><div class="main"><div><h3>Publish it, and send the link</h3>
-<p>Your story gets an address like <code>campfires.ink/stories/the-gate</code>. There is no account to make. Whoever opens the link can:</p>
-<ul><li>play it right there, on a phone or a computer</li><li>download it for the Campfires app or a storyengine bot</li><li>get its Android app, if you made one</li></ul></div>
+<p>Your story gets an address like <code>campfires.ink/stories/the-gate</code>. You sign up with a fingerprint, a face or a screen lock: no email and no password. Whoever opens the link can:</p>
+<ul><li>play it right there, on a phone or a computer</li><li>install it as a web app, with an icon of its own</li><li>get its Android app, if you made one</li></ul></div>
 <p class="btns"><a class="btn" href="publish/">Publish your story</a><a href="stories/">See the stories</a></p></div>
-<h3 class="other">Other ways</h3>
-<!-- /library --><div class="out">
+<details class="else"><summary>Other ways</summary><!-- /library --><div class="out">
+<div><h3>As a web page, from the editor</h3><p><em>Export web page</em> in the menu gives one file with your story, pictures and sounds in it. It opens with a double click, or from any web host.</p></div>
 <div><h3>As a web page, from Twine</h3><p><em>Build → Publish to File</em> gives one page that plays your story. Put it on any web host, with your <code>media</code> folder beside it.</p></div>
 <div><h3>As a web page, from a folder</h3><p><a href="play/index.html" download="index.html">Download the player</a>, zip your story's folder as <code>story.zip</code>, and put both in one place on any web host. The page opens on your story.</p></div>
 <div><h3>As an Android app</h3><p><a href="app/">Make the app</a> in your browser: give it your story, a name and an icon, and download it. To see one first, install <a href="https://github.com/robdevops/storyengine/releases/download/nightly-android/campfire-engine-example.apk">the example app</a>.</p></div>
 <div><h3>On Signal, Telegram, Discord or Slack</h3><p>The same story plays in a real messenger, through <a href="https://github.com/robdevops/storyengine#readme">storyengine</a> and its bot.</p></div>
 </div>
+<!-- library --></details><!-- /library -->
 </section>
 
-<section class="band" id="docs">
+<section class="band" id="yours">
+<h2>Your story is yours</h2>
+<dl class="own">
+<div><dt>The copyright stays with you</dt><dd>We claim no rights to your story, and we don't make money from it.</dd></div>
+<div><dt>Take it with you</dt><dd>Export it whenever you like, with its pictures and sounds. The text is in Twee, an open format that Twine and other programs can read.</dd></div>
+<div><dt>Run the player yourself</dt><dd>It is free and open source. Put it on your own website, or keep it on your own computer.</dd></div>
+</dl>
+</section>
+
+<section class="band tint" id="docs">
 <h2>Docs</h2>
 <ul class="docs">
-<li><a href="https://github.com/robdevops/storyengine/blob/main/docs/campfire/first-story.md">Your first story</a><span>The guide: IFs, pictures, sounds, checking, publishing</span></li>
+<li><a href="https://github.com/robdevops/storyengine/blob/main/docs/campfire/first-story.md">Your first story</a><span>The guide: IFs, pictures, sounds, checking</span></li>
+<li><a href="https://github.com/robdevops/storyengine/blob/main/docs/campfire/editor.md">The editor</a><span>The map, the preview, saving, notes from test readers</span></li>
+<li><a href="https://github.com/robdevops/storyengine/blob/main/docs/campfire/publishing.md">Publishing</a><span>Your account, updates, a website of your own, an Android app</span></li>
 <li><a href="https://github.com/robdevops/storyengine/blob/main/docs/campfire/chat-format.md">The chat format</a><span>Every line and setting, in full</span></li>
 <li><a href="https://github.com/robdevops/storyengine/blob/main/docs/campfire/looks.md#a-skin">Looks</a><span>Ready skins, your own colours and fonts, or a style sheet</span></li>
 <li><a href="https://github.com/robdevops/storyengine/blob/main/docs/campfire/translations.md">Translations</a><span>One story in several languages</span></li>
@@ -208,7 +220,7 @@ Alice: In your left boot, as always. There are four. We brought three.
 </ul>
 </section>
 
-<section class="band tint" id="build">
+<section class="band" id="build">
 <h2>Build it yourself</h2>
 <p class="lead"><span>You only need this to change the engine, or to build an app from its code. The code is on <a href="https://github.com/robdevops/storyengine">GitHub</a> under the MIT licence.</span></p>
 <div class="out">
@@ -241,7 +253,7 @@ node scripts/twineformat.js web/player.html &gt; campfire.js</pre>
 }
 </script>
 <footer class="band">
-<p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
+<p>campfires is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
 <p>It is built around two free, open source ways to write stories: <a href="https://twinery.org">Twine</a>, begun by Chris Klimas, and <a href="https://www.inklestudios.com/ink/">ink</a>, by inkle.</p>
 <p>MIT licence. The font is <a href="figtree-license.txt">Figtree</a>.</p>
 </footer>

@@ -43,8 +43,8 @@ It also opens [some commercial chat games](games/README.md), from your own copy.
   can be looked at closer: two fingers, a double tap, the wheel, or `+`,
   `-` and the arrow keys. The button at the top left, Escape and the
   device's back button go back a step at a time.
-- **Going back** is offered at an ending only: to the
-  checkpoints passed, or to the start.
+- **Going back** to a checkpoint passed is offered at an ending only. *Start the
+  story again*, under the list of chats, goes back to the start at any time.
 - **Errors** in a story, for instance a link whose passage is missing,
   are told and are no ending. After an answer, the question can be
   answered again; after a wait, the play stops there, offers the ways
@@ -60,10 +60,11 @@ It also opens [some commercial chat games](games/README.md), from your own copy.
   reload or time away. One that is playing pauses while the page is hidden.
   *Sound* in the settings turns them off. A browser plays none before the
   first tap on the page.
-- **Settings** open with the gear over the list of chats: *Sound*,
-  *Music* (only in a story that has some), *Notifications*, *Message
-  sounds*, *Delays*, *Night mode* and *Theme* (only in a story that lets
-  readers choose it).
+- **Settings** open with the gear over the list of chats, or under it in
+  some skins: *Sound*, *Music* (only in a story that has some),
+  *Notifications*, *Message sounds*, *Full screen* (only in the mobile
+  app), *Delays*, *Night mode*, *Language* (only in a story with several)
+  and *Theme* (only in a story that lets readers choose it).
 - **Night mode** is *Auto* at first: dark or light as the story's own `mode`
   has it, or else as the device has it. *On* and *Off* keep every story dark or
   light. A story that sets a `mode` and doesn't let readers choose the skin doesn't offer it.
@@ -97,10 +98,11 @@ English ones.
 
 ## Notifications
 
-While the page is open but hidden (another tab, or the window minimised), a line the
-story delivers after a wait is shown by the browser's notifications, and so is the
-reminder of a question left open. Not shown: the reader's own lines, an ending's row,
-anything while the page is in view, and lines that came due while the page was closed.
+While the page is open but hidden (another tab, or the window minimised), a line
+the story delivers after a wait is shown by the browser's notifications, and so
+is the reminder of a question left open. Not shown: the reader's own lines, an
+ending's row, and, but for the cases below, anything while the page is in view
+or closed.
 
 - **In the mobile app** ([mobile/README.md](../../mobile/README.md)) they
   come with the app closed, too, from every kind of story and game, and
@@ -114,13 +116,15 @@ anything while the page is in view, and lines that came due while the page was c
   stays until that chat is opened.
 - **A tap** brings the page up, and in a chat story opens the message's
   chat.
-- The title is who speaks, else the story's title, and the text is the line
-  without its marks. It is silent unless *Message sounds* is on in the settings,
-  which it isn't until the reader turns it on, or in a story with a `message
-  sound`.
-- **On from the start**, and kept per story. At your first tap in a story the browser
-  asks for its permission. Refused, or with no notifications in the browser, a note says
-  so and the story goes on. Turn them off with *Notifications* in the settings.
+- The title is who speaks (for a group its name, with the speaker's
+  before the text), else the story's title, and the text is the line
+  without its marks. It is silent unless *Message sounds* is on in the
+  settings, which it isn't until the reader turns it on, or in a story
+  with a `message sound`.
+- **On from the start**, and kept per story. At your first tap in a story the
+  browser asks for its permission. Refused, or with no notifications in the
+  browser, the settings say so and the story goes on. Turn them off with
+  *Notifications* in the settings.
 - Once allowed, turning them on shows one at once, to try them. If the
   browser refuses to show one, a toast gives its reason.
 - A phone pauses a page soon after another app is opened (Android 14 and
@@ -139,7 +143,8 @@ anything while the page is in view, and lines that came due while the page was c
 ## As a web app
 
 A web app has an icon of its own, opens without the browser's bars, and works without a
-connection once a story is there. Get one with *Install web app* on a story's page.
+connection once a story is there. Get one with *Install web app* on a story's page (not
+in Firefox on a computer).
 
 - **On Android and computers** it is Campfires, one app for all stories. On Android,
   links to stories on campfires.ink then open in it.

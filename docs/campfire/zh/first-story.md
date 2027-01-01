@@ -182,5 +182,5 @@ dark mine: 8d4a7e
 ## 接下来
 
 - [翻译](translations.md)
-- [发布](publishing.md)：发布到 campfires.ink，不需要网站或账号；也可以放到自己的网站，或做成 Android 应用
+- [发布](publishing.md)：发布到 campfires.ink，不需要网站、邮箱或密码；也可以放到自己的网站，或做成 Android 应用
 - 它还能在 Signal、Telegram、Discord 或 Slack 的聊天机器人里播放：方法见[主 README](../../../README.md)。

@@ -1,6 +1,6 @@
-# campfire engine for the browser
+# campfires for the browser
 
-campfire engine is the web player. The Android app, [Campfires](../mobile/README.md), is the same player.
+campfires is the web player. The Android app, [Campfires](../mobile/README.md), is the same player.
 `player.html` is a single file: no server, no network, no libraries. Open it from disk
 (`file://`) in a current Chrome, Firefox or Safari.
 
@@ -9,7 +9,7 @@ This page is for whoever runs, builds or changes it. For the rest:
 - [What readers can do in it](../docs/campfire/player.md)
 - [How to write a chat story](../docs/campfire/first-story.md)
 - [The commercial games it opens](../docs/campfire/games/README.md)
-- [All the Campfire pages](../docs/campfire/README.md)
+- [All the Campfires pages](../docs/campfire/README.md)
 
 ## On a web server
 

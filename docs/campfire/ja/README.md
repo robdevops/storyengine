@@ -1,4 +1,4 @@
-# Campfire：チャットで進む物語を書く、読む
+# Campfires：チャットで進む物語を書く、読む
 
 [English](../README.md) · [中文](../zh/README.md) · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [Español](../es/README.md) · **日本語** · [한국어](../ko/README.md) · [Русский](../ru/README.md)
 

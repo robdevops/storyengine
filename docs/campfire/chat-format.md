@@ -164,7 +164,7 @@ Alice: Locked.
 
 | Line | What it does |
 |---|---|
-| `[set has_key]` | Sets it to true |
+| `[set has_key]`, `[set has_key to false]` | Sets it to true, or to false |
 | `[set trust to 3]`, `[set pet to "Rose"]` | Sets it to a number or words; words are in double quotes |
 | `[set trust + 1]`, `[set trust - 1]` | Adds to a number, or takes from it. A number never set starts at 0 |
 | `[if has_key]`, `[if not has_key]` | What follows is shown only if it was set, or only if it wasn't |
@@ -179,7 +179,7 @@ Alice: Locked.
   before it: `Alice: Come here, $pet!`
 - **An `[if …]` can be inside another**, with its own `[end if]`.
 - These are SugarCube's `<<if $has_key>>`, `<<elseif>>`, `<<else>>`,
-  `<<endif>>` and `<<set $has_key to 1>>`, which can still be written,
+  `<<endif>>` and `<<set $has_key to true>>`, which can still be written,
   also within a line. Harlowe's, `(if: $has_key)[…]`, don't work.
 - In ink, use ink's own: `VAR has_key = false` at the top,
   `~ has_key = true`, and `{has_key: … - else: … }`.
@@ -216,11 +216,13 @@ stories/night-walk/
     steps.mp3
 ```
 
-- **Pictures**, profile pictures too, are PNG or JPEG files up to 2 MB, **voice
-  messages** MP3 files up to 2 MB, as **sound effects** are, **music** MP3 files
-  up to 20 MB, and **videos** MP4 files. A file missing, too large or of another
-  kind is left out: its caption is posted alone, or `[picture]` if it has none,
-  and a note, or `storyengine check`, says why. Only files in `media` are read.
+- **Pictures**, profile pictures too, are PNG or JPEG files up to 2 MB,
+  **voice messages** MP3 files up to 2 MB, as **sound effects** are,
+  **music** MP3 files up to 20 MB, and **videos** MP4 files. A file
+  missing, too large or of another kind is left out: its caption is
+  posted alone, or `[picture]` if it has none, and `storyengine check`
+  says why. Only files in `media` are read, and a `skin.css` beside the
+  story.
 - **From Twine**, use *Build → Export As Twee* (Twine 2.6 or later). The file
   starts at the passage Twine marks as the start, or at `Start` when none is
   marked. The story format chosen in Twine doesn't matter, as the player plays
@@ -292,8 +294,8 @@ program](../../README.md#the-storyengine-program):
 storyengine check -v night-walk
 ```
 
-It reports what can't be played, passages nothing leads to, and, with the line
-or the knot:
+It reports what can't be played, passages nothing leads to, infinite
+loops, and, with the line or the knot:
 
 - a word that is perhaps a misspelt keyword (`[pictrue gate.png]`), with
   a suggestion, and a keyword with something missing after it;

@@ -26,8 +26,9 @@ compartir está listo enseguida, con el título de la historia:
 `campfires.ink/stories/the-gate`. Si otra historia ya tiene ese nombre, se agregan unas
 letras.
 
-Una historia con un bucle infinito, o sin un final al que se llegue desde el inicio, no
-se acepta: la página indica los pasajes que hay que corregir.
+Una historia puede pesar hasta 25 MB, con sus imágenes y sonidos. No se acepta si tiene
+un bucle infinito o si le falta un final al que se llegue desde el inicio: la página
+indica los pasajes que hay que corregir.
 
 Quien abra el enlace puede instalar la historia como app web o leerla ahí mismo. La app
 Campfires también la abre: pega el enlace en *Importar*. Si creaste [una app de
@@ -67,9 +68,10 @@ computadora no tiene que escanear nada: presiona ahí *Iniciar sesión* y luego 
 llave de acceso* y el navegador muestra un código para tu teléfono, con Bluetooth
 activado en ambos. O copia el enlace y envíatelo. Quien lo abra podrá cambiar tus
 historias: úsalo solo para tus dispositivos. La configuración muestra todas tus llaves
-de acceso, y ahí puedes quitar cualquiera, como la de un dispositivo perdido: desde
-entonces no podrá cambiar nada. Cualquiera de tus llaves de acceso puede quitar las
-demás, así que mantén bloqueados tus dispositivos.
+de acceso, y ahí puedes quitar cualquiera menos la que usaste para iniciar sesión, por
+ejemplo la de un dispositivo perdido: desde entonces esa no podrá cambiar nada.
+Cualquiera de tus llaves de acceso puede quitar las demás, así que mantén bloqueados tus
+dispositivos.
 
 Detrás de tus llaves de acceso está tu clave de publicación. La biblioteca la guarda
 cifrada y no puede abrirla. *Guardar mis claves*, en la configuración, te la da como
@@ -80,12 +82,12 @@ basta con su clave, así que guarda los archivos en privado.
 
 ### Cambiar una historia
 
-Para publicar una versión nueva, abre la historia en el editor y presiona ahí
-*Publicar*, o presiona *Editar* bajo ella en tu página y luego *Actualizar archivos*. Una
-actualización conserva el enlace, incluso con un título nuevo. La historia también
-aparece en [Historias](https://campfires.ink/es/stories/), a menos que marques *No
-listada*: entonces solo la encuentra quien tiene el enlace. Una historia cuyo género
-principal es *Para adultos* nunca aparece en la lista.
+Para publicar una versión nueva, abre la historia en el editor y presiona *Publicar en
+campfires.ink* en el menú, o presiona *Editar* bajo ella en tu página y luego
+*Actualizar archivos*. Una actualización conserva el enlace, incluso con un título
+nuevo. La historia también aparece en [Historias](https://campfires.ink/es/stories/), a
+menos que marques *No listada*: entonces solo la encuentra quien tiene el enlace. Una
+historia cuyo género principal es *Para adultos* nunca aparece en la lista.
 
 Para cambiar el título, las etiquetas, *No listada* o cualquier otro detalle de cómo se
 muestra la historia, presiona *Editar* bajo ella en tu página. Sus archivos
@@ -103,8 +105,9 @@ versión por día durante 7 días, una por semana durante cuatro semanas, una po
 durante un año y una por año durante tres años: siempre la que estuvo más tiempo en
 línea. Al menos tres se conservan, por antiguas que sean. Solo si la biblioteca se
 llena, las versiones anteriores dejan sitio a historias nuevas, así que guarda también
-tu propia copia. Una historia eliminada se puede recuperar durante 90 días. Para
-recuperar una versión, o para eliminar definitivamente las anteriores, necesitas tu
+tu propia copia. *Eliminar*, también ahí, quita de la web la historia y su enlace.
+Durante 90 días puedes recuperarla en *Historias eliminadas*, en tu página. Para
+eliminar una historia, o borrar definitivamente sus versiones anteriores, necesitas tu
 llave de acceso.
 
 En tu página, *Configurar donaciones* tiene lugar para un enlace (como tu página en un

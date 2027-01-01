@@ -44,8 +44,9 @@ Kopie.
   sich im Vollbild und lässt sich vergrößern: mit zwei Fingern, doppelt tippen, dem Mausrad
   oder `+`, `-` und den Pfeiltasten. Der Knopf oben links, Escape und die Zurück-Taste des
   Geräts gehen jeweils einen Schritt zurück.
-- **Zurückgehen** kannst du nur an einem Ende: zu jedem Wiedereinstieg, an dem du
-  vorbeigekommen bist, oder an den Anfang.
+- **Zurückgehen** zu einem Wiedereinstieg, an dem du vorbeigekommen bist, kannst du nur an
+  einem Ende. *Geschichte neu starten*, unter der Liste der Chats, führt jederzeit an den
+  Anfang.
 - **Fehler** in einer Geschichte, etwa ein Link, dessen Abschnitt fehlt, werden gemeldet
   und sind kein Ende. Nach einer Antwort kannst du die Frage noch einmal beantworten; nach
   einer Wartezeit hält die Geschichte dort an, bietet dieselben Wege zurück wie ein Ende
@@ -60,9 +61,11 @@ Kopie.
   oder einer Pause. Ein laufender pausiert, solange die Seite nicht zu sehen ist. *Ton* in
   den Einstellungen schaltet sie aus. Vor dem ersten Tippen auf die Seite spielt ein Browser
   keinen ab.
-- **Die Einstellungen** öffnest du mit dem Zahnrad über der Liste der Chats: *Ton*, *Musik*
-  (nur bei einer Geschichte mit Musik), *Mitteilungen*, *Nachrichtentöne*, *Wartezeiten*,
-  *Nachtmodus* und *Design* (nur bei einer Geschichte, die es wählen lässt).
+- **Die Einstellungen** öffnest du mit dem Zahnrad über der Liste der Chats, bei manchen
+  Designs darunter: *Ton*, *Musik* (nur bei einer Geschichte mit Musik), *Mitteilungen*,
+  *Nachrichtentöne*, *Vollbild* (nur in der Android-App), *Wartezeiten*, *Nachtmodus*,
+  *Sprache* (nur bei einer Geschichte in mehreren Sprachen) und *Design* (nur bei einer
+  Geschichte, die es wählen lässt).
 - **Nachtmodus** steht am Anfang auf *automatisch*: dunkel oder hell nach dem `mode` der
   Geschichte oder sonst nach dem Gerät. Mit *an* und *aus* bleibt jede Geschichte dunkel
   oder hell. Eine Geschichte, die einen `mode` setzt und das Design nicht wählen lässt,
@@ -98,8 +101,8 @@ Wörter in eingetippten Antworten („not“, „the“): Der Player kennt nur d
 Ist die Seite offen, aber nicht zu sehen (ein anderer Tab, oder das Fenster ist
 minimiert), erscheint eine Zeile, die nach einer Wartezeit kommt, als Mitteilung des
 Browsers, ebenso die Erinnerung an eine offene Frage. Nicht gezeigt werden: deine eigenen
-Zeilen, die Knöpfe an einem Ende, alles, solange die Seite zu sehen ist, und Zeilen, die
-fällig waren, als die Seite geschlossen war.
+Zeilen, die Knöpfe an einem Ende und, bis auf die Fälle unten, alles, solange die Seite zu
+sehen oder geschlossen ist.
 
 - **In der Android-App** ([mobile/README.md](../../../mobile/README.md)) kommen sie auch
   bei geschlossener App, bei jeder Art von Geschichte und Spiel, und sind an, bis du sie
@@ -112,14 +115,14 @@ fällig waren, als die Seite geschlossen war.
   verschwindet. Sie bleibt, bis dieser Chat geöffnet wird.
 - **Antippen** holt die Seite nach vorn und öffnet bei einer Chat-Geschichte den Chat der
   Nachricht.
-- Der Titel ist, wer spricht, sonst der Titel der Geschichte, und der Text ist die Zeile
-  ohne ihre Formatierung. Sie ist stumm, außer *Nachrichtentöne* ist in den Einstellungen
-  an. Das ist erst so, wenn du es einschaltest, oder bei einer Geschichte mit `message
-  sound`.
+- Der Titel nennt, wer spricht, oder die Gruppe (dann steht der Name vor dem Text), sonst
+  die Geschichte, und der Text ist die Zeile ohne ihre Formatierung. Sie ist stumm, außer
+  *Nachrichtentöne* ist in den Einstellungen an. Das ist erst so, wenn du es einschaltest,
+  oder bei einer Geschichte mit `message sound`.
 - **Von Anfang an eingeschaltet** und für jede Geschichte einzeln gemerkt. Beim ersten
   Tippen in einer Geschichte fragt der Browser um Erlaubnis. Sagst du Nein oder hat der
-  Browser keine Mitteilungen, sagt es ein Hinweis, und die Geschichte geht weiter.
-  Ausschalten kannst du sie mit *Mitteilungen* in den Einstellungen.
+  Browser keine Mitteilungen, steht es in den Einstellungen, und die Geschichte geht
+  weiter. Ausschalten kannst du sie mit *Mitteilungen* in den Einstellungen.
 - Sind sie erlaubt, erscheint beim Einschalten gleich eine zur Probe. Weigert sich der
   Browser, eine zu zeigen, nennt eine kurze Meldung den Grund.
 - Ein Handy hält eine Seite an, kurz nachdem du eine andere App öffnest (ab Android 14
@@ -141,7 +144,7 @@ fällig waren, als die Seite geschlossen war.
 
 Eine Web-App hat ein eigenes Symbol, öffnet sich ohne die Leisten des Browsers und läuft
 auch ohne Verbindung, sobald eine Geschichte da ist. Du bekommst sie mit *Web-App
-installieren* auf der Seite einer Geschichte.
+installieren* auf der Seite einer Geschichte (nicht in Firefox am Computer).
 
 - **Auf Android und am Computer** ist es Campfires, eine App für alle Geschichten. Auf
   Android öffnen sich Links zu Geschichten auf campfires.ink dann darin.

@@ -166,7 +166,7 @@ Alice: Está cerrado.
 
 | Línea | Qué hace |
 |---|---|
-| `[set has_key]` | La establece como verdadera |
+| `[set has_key]`, `[set has_key to false]` | La establece como verdadera o como falsa |
 | `[set trust to 3]`, `[set pet to "Rosa"]` | Le da un número o un texto; el texto va entre comillas dobles |
 | `[set trust + 1]`, `[set trust - 1]` | Le suma a un número o le resta. Un número sin definir empieza en 0 |
 | `[if has_key]`, `[if not has_key]` | Lo que sigue se muestra solo si se definió, o solo si no |
@@ -179,9 +179,9 @@ Alice: Está cerrado.
   `has_key`. La respuesta a `[ask pet …]` se guarda en uno, así que `[if pet is "Rosa"]`
   funciona. Para mostrarlo en un mensaje, pon `$` delante: `Alice: ¡Ven aquí, $pet!`
 - **Un `[if …]` puede ir dentro de otro**, con su propio `[end if]`.
-- Son los `<<if $has_key>>`, `<<elseif>>`, `<<else>>`, `<<endif>>` y `<<set $has_key to 1>>`
-  de SugarCube, que también se pueden usar, incluso dentro de una línea. Los de Harlowe,
-  `(if: $has_key)[…]`, no funcionan.
+- Son los `<<if $has_key>>`, `<<elseif>>`, `<<else>>`, `<<endif>>` y
+  `<<set $has_key to true>>` de SugarCube, que también se pueden usar, incluso dentro de una
+  línea. Los de Harlowe, `(if: $has_key)[…]`, no funcionan.
 - En ink, usa los propios de ink: `VAR has_key = false` al principio, `~ has_key = true` y
   `{has_key: … - else: … }`.
 
@@ -222,9 +222,10 @@ stories/night-walk/
 
 - **Las imágenes**, también las de perfil, son archivos PNG o JPEG de hasta 2 MB; **los
   mensajes de voz**, MP3 de hasta 2 MB, igual que **los efectos de sonido**; **la música**,
-  MP3 de hasta 20 MB, y **los videos**, MP4. Un archivo que falta, pesa demasiado o es de otro
-  tipo se omite: su texto se envía solo, o `[picture]` si no tiene, y una nota, o
-  `storyengine check`, dice por qué. Solo se leen los archivos de `media`.
+  MP3 de hasta 20 MB, y **los videos**, MP4. Un archivo que falta, pesa demasiado o es de
+  otro tipo se omite: su texto se envía solo, o `[picture]` si no tiene, y `storyengine
+  check` dice por qué. Solo se leen los archivos de `media` y un `skin.css` junto a la
+  historia.
 - **Desde Twine**, usa *Build → Export As Twee* (Twine 2.6 o posterior). El archivo empieza
   en el pasaje que Twine marca como inicio, o en `Start` si no hay ninguno marcado. El
   formato de historia elegido en Twine no influye, porque el reproductor muestra la historia
@@ -296,8 +297,8 @@ encuentra más. Es parte de [el programa
 storyengine check -v night-walk
 ```
 
-Informa lo que no se puede reproducir, los pasajes a los que nada lleva y, con la línea o el
-nudo:
+Informa lo que no se puede reproducir, los pasajes a los que nada lleva, los bucles
+infinitos y, con la línea o el nudo:
 
 - una palabra clave que quizá esté mal escrita (`[pictrue gate.png]`), con una sugerencia, y
   una palabra clave incompleta;

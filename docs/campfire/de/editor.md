@@ -18,14 +18,15 @@ beginnen* einen anderen wählst.
 
 Der Griff oben im Bildschirm des Handys zieht eine Leiste mit Tasten zum Ausprobieren
 herunter: zieh daran oder klick darauf, und schieb ihn hoch oder klick noch einmal, um
-sie zu schließen; auf kleinen Bildschirmen stehen die Tasten immer unter dem Handy. In
-der ersten Gruppe startet die erste Taste den laufenden Abschnitt neu, mit den Variablen
-wie beim Betreten, die zweite startet die ganze Geschichte neu, und die Ortsmarke zeigt
-den Abschnitt im Geschichtenbaum. In der zweiten Gruppe überspringt die erste das
-Warten, und mit der nächsten bleiben die Variablen bei einem Neustart erhalten. Die
-letzte, `{x}` (*Variablen*), zeigt unter der Leiste die Variablen der Geschichte, eine pro
-Zeile; dort lassen sie sich auch von Hand setzen, und eine lange Liste lässt sich
-scrollen. Sie haben einen eigenen Griff und bleiben offen, wenn die Leiste zu ist.
+sie zu schließen; auf kleinen Bildschirmen stehen Tasten und Variablen immer unter dem
+Handy. In der ersten Gruppe startet die erste Taste den laufenden Abschnitt neu, mit
+den Variablen wie beim Betreten, die zweite startet die ganze Geschichte neu, und die
+Ortsmarke zeigt den Abschnitt im Geschichtenbaum. In der zweiten Gruppe überspringt die
+erste das Warten, und mit der nächsten bleiben die Variablen bei einem Neustart
+erhalten. Ziehst du den Griff über die Leiste hinaus, erscheinen auch die Variablen der
+Geschichte, eine pro Zeile; dort lassen sie sich von Hand setzen, und eine lange Liste
+lässt sich scrollen. Schiebst du ihn bis zur Leiste hoch, verschwinden nur sie; bis zum
+Rand geschoben oder angeklickt, schließt er alles.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, dazu die
@@ -130,9 +131,9 @@ du ihm eine andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
   um die Synchronisierung dieser Geschichte aus- oder wieder einzuschalten. Auf deinen
   anderen Geräten steht die Geschichte auch unter *Meine Geschichten*. Hast du sie auf
   zwei Geräten geändert, bevor sie sich abgleichen konnten, fragt der Editor, welche
-  Fassung bleibt, oder ob beide bleiben. Das Symbol oben links zeigt, wo die offene
-  Geschichte liegt: eine Diskette heißt nur in diesem Browser, eine Wolke mit Diskette
-  auch in deinem Konto.
+  Fassung bleibt, oder ob beide bleiben. Das Symbol neben dem Zahnrad oben rechts zeigt,
+  wo die offene Geschichte liegt: eine Diskette heißt nur in diesem Browser, eine Wolke
+  mit Diskette auch in deinem Konto.
 - Löschst du eine Geschichte auf einem Gerät, verschwindet sie von allen. 30 Tage lang
   kannst du sie unter *Gelöscht* in *Meine Geschichten* zurückholen. Ein Konto fasst bis
   zu 100 MB, eine Geschichte bis zu 25 MB. Beim Abmelden fragt der Editor, ob deine
@@ -172,8 +173,8 @@ liest niemand die Notizen, und sie gehören nie zur veröffentlichten Geschichte
 
 ## Einfache Twee-Geschichten
 
-Auch eine Twee-Geschichte ohne Chat, nur mit Zeilen und Links, lässt sich importieren. Die
-Vorschau spielt sie so ab wie campfire engine: links ihre Zeilen, rechts deine Antworten.
+Auch eine Twee-Geschichte ohne Chat, nur mit Zeilen und Links, lässt sich importieren.
+Die Vorschau spielt sie so ab wie der Player: links ihre Zeilen, rechts deine Antworten.
 Zum Veröffentlichen brauchst du vorher eine Zeile `[chat Alice]`: Veröffentlichte
 Geschichten werden als Chat erzählt.
 
@@ -199,11 +200,12 @@ Seite.
 
 ## Seitenleiste
 
-Die fünf Knöpfe links vom Zahnrad öffnen und schließen *Suchen*, *Figuren*, *Bilder
-und Töne*, *Variablen* und die Live-Vorschau. Alle können zugleich offen sein: Jeder
-Bereich ist so hoch wie sein Inhalt, und sie ordnen sich am rechten Rand von selbst an,
-untereinander und nebeneinander. Reicht der Platz nicht für alle, schließt sich der
-zuerst geöffnete. Auf dem Handy ist immer nur einer offen.
+Die fünf Knöpfe, die in der oberen Leiste eine eigene Gruppe bilden, öffnen und
+schließen *Suchen*, *Figuren*, *Bilder und Töne*, *Variablen* und die Live-Vorschau.
+Alle können zugleich offen sein: Jeder Bereich ist so hoch wie sein Inhalt, und sie
+ordnen sich am rechten Rand von selbst an, untereinander und nebeneinander. Reicht der
+Platz nicht für alle, schließt sich der zuerst geöffnete. Auf dem Handy ist immer nur
+einer offen.
 
 In *Figuren* und *Variablen* setzt der Knopf mit dem Pfeil den Eintrag in den offenen
 Abschnitt: eine Figur auf eine neue Zeile, bereit für ihre Worte, eine Variable als
@@ -211,7 +213,7 @@ Abschnitt: eine Figur auf eine neue Zeile, bereit für ihre Worte, eine Variable
 
 Auch die übrigen Bereiche, etwa *Design*, stehen dort. Jeder schließt sich mit seinem ×.
 Ein Klick auf eine leere Stelle der Karte schließt auch einen solchen Bereich, lässt die
-fünf aber offen. Ein weiterer Klick dort minimiert die offenen Abschnitte.
+fünf und die offenen Abschnitte aber, wie sie sind.
 
 Klick auf einen Abschnitt, den die Suche findet, und die Karte zeigt ihn, wie auch der
 Knopf daneben; ein Doppelklick öffnet ihn.

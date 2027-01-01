@@ -23,8 +23,9 @@ genre, check the language and publish. A link to send is ready at once, named af
 story's title: `campfires.ink/stories/the-gate`. If another story has that name, a few
 letters are added.
 
-A story isn't taken while it has an infinite loop, or no ending that can be reached from
-the start: the page names the passages to mend.
+A story can be up to 25 MB, with its pictures and sounds. It isn't taken while it has
+an infinite loop, or no ending that can be reached from the start: the page names the
+passages to mend.
 
 Whoever opens the link can install the story as a web app or play it right there. The
 Campfires app opens it too: paste the link under *Import*. If you made [an Android
@@ -60,9 +61,10 @@ which work once, for 10 minutes. Open either on the other device, and it makes a
 of its own. A computer has no need to scan: press *Log in* and *Use my passkey* on it,
 and its browser shows a code for your phone to scan, with Bluetooth on for both. Or copy
 the link and send it to yourself. Whoever opens it can change your stories, so keep it
-to devices of yours. The settings list all your passkeys, with a button to remove each,
-say of a device that you lost: from then on that one changes nothing. Any passkey of
-yours can remove the others, so keep your devices locked.
+to devices of yours. The settings list all your passkeys, with a button to remove each
+but the one you are logged in with, say of a device that you lost: from then on that one
+changes nothing. Any passkey of yours can remove the others, so keep your devices
+locked.
 
 Behind your passkeys is your publishing key. The library keeps it locked, and can't open
 it. *Save my keys* in the settings gives it to you as a file, along with the keys of your
@@ -72,12 +74,11 @@ it takes to update that app, so keep the files private.
 
 ### Change a story
 
-To publish a new version, open the story in the editor and press *Publish* there, or
-press *Edit* under it on your page, then *Update files*. An update keeps the link, even
-under a new title. The story is also listed under
-[Stories](https://campfires.ink/stories/), unless you tick *Unlisted*: then only
-people with the link can find it. A story whose main genre is *Adult* is always
-unlisted.
+To publish a new version, open the story in the editor and press *Publish to
+campfires.ink* in its menu, or press *Edit* under it on your page, then *Update files*.
+An update keeps the link, even under a new title. The story is also listed under
+[Stories](https://campfires.ink/stories/), unless you tick *Unlisted*: then only people
+with the link can find it. A story whose main genre is *Adult* is always unlisted.
 
 To change the title, the tags, *Unlisted* or anything else about how the story is shown,
 press *Edit* under it on your page. Its files and its link stay as they are.
@@ -93,8 +94,9 @@ somebody changed it on a device of yours. The library keeps one version a day fo
 days, one a week for four weeks, one a month for a year, and one a year for three years:
 always the one readers had the longest. At least three stay, however old they are. Only
 when the library is full do older versions make way for new stories, so keep a copy of
-your own too. A story you deleted can be brought back for 90 days. To bring one back, or
-to delete the older versions for good, you need your passkey.
+your own too. *Delete*, there too, takes the story and its link offline. For 90 days you
+can bring it back, under *Deleted stories* on your page. To delete a story, or its older
+versions for good, you need your passkey.
 
 On your page, *Set up donations* has room for a link (your page on a donation site, say)
 or a wallet's address, and a label that says what it is. Check the address twice: money

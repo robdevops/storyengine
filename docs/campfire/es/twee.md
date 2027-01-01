@@ -41,8 +41,10 @@ de esto. Todas las páginas están en el [índice](README.md).
   duración.
 - **Una respuesta escrita** es una línea de 40 caracteres como máximo, sin marcas como `*`,
   `_`, `<` y `[`. Un tercer argumento es la réplica en lugar del texto de la pregunta:
-  `<<textinput $pet "[[OK|Nombrado]]" "Se llama $pet.">>`. La respuesta de un
-  `<<textinput>>` siempre es texto, como en Twine.
+  `<<textinput $pet "[[OK|Nombrado]]" "Se llama $pet.">>`. En una historia de chat en el
+  reproductor, la respuesta puede tener 60 caracteres y conserva sus marcas, pero los
+  corchetes se convierten en paréntesis, y la réplica es siempre lo que escribió el lector.
+  La respuesta de un `<<textinput>>` siempre es texto, como en Twine.
 - **`never ask: $age, $email`** en `StorySettings` indica variables por las que un
   `<<textinput>>` nunca pregunta, como datos personales: la pregunta se omite, como si el
   lector no quisiera responder.

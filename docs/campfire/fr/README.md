@@ -1,4 +1,4 @@
-# Campfire : écrire et lire des histoires par messages
+# Campfires : écrire et lire des histoires par messages
 
 [English](../README.md) · [中文](../zh/README.md) · **Français** · [Deutsch](../de/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · [한국어](../ko/README.md) · [Русский](../ru/README.md)
 

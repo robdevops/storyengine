@@ -153,7 +153,7 @@ Alice: 잠겼어.
 
 | 줄 | 하는 일 |
 |---|---|
-| `[set has_key]` | 변수를 참으로 설정해요 |
+| `[set has_key]`, `[set has_key to false]` | 변수를 참 또는 거짓으로 설정해요 |
 | `[set trust to 3]`, `[set pet to "장미"]` | 숫자나 말로 설정해요. 말은 큰따옴표로 묶어요 |
 | `[set trust + 1]`, `[set trust - 1]` | 숫자에 더하거나 빼요. 설정한 적 없는 숫자는 0부터 시작해요 |
 | `[if has_key]`, `[if not has_key]` | 기억한 경우에만, 또는 기억하지 않은 경우에만 다음 내용을 보여 줘요 |
@@ -166,7 +166,7 @@ Alice: 잠겼어.
   `[ask pet …]`의 답도 이렇게 저장되니 `[if pet is "장미"]`를 쓸 수 있어요. 메시지에서 보여 주려면 앞에
   `$`를 붙이세요: `Alice: 이리 와, $pet!`
 - **조건 안의 조건:** `[if …]` 안에 `[if …]`를 넣을 수 있고, 각각 `[end if]`가 있어야 해요.
-- SugarCube의 `<<if $has_key>>`, `<<elseif>>`, `<<else>>`, `<<endif>>`, `<<set $has_key to 1>>`과 같은
+- SugarCube의 `<<if $has_key>>`, `<<elseif>>`, `<<else>>`, `<<endif>>`, `<<set $has_key to true>>`과 같은
   뜻이고, 이 문법도 줄 안에서까지 그대로 쓸 수 있어요. Harlowe의 `(if: $has_key)[…]`는 쓸 수 없어요.
 - ink에서는 ink의 문법을 쓰세요. 맨 위에 `VAR has_key = false`, 그다음 `~ has_key = true`와
   `{has_key: … - else: … }`예요.
@@ -205,8 +205,8 @@ stories/night-walk/
 
 - **사진**과 프로필 사진은 2MB까지의 PNG나 JPEG, **음성 메시지**와 **효과음**은 2MB까지의 MP3, **음악**은
   20MB까지의 MP3, **동영상**은 MP4예요. 파일이 없거나, 너무 크거나, 종류가 다르면 빠져요. 설명만 나오고,
-  설명도 없으면 `[picture]`라고 나와요. 이유는 플레이어나 `storyengine check`에서 알려 줘요. `media`에 있는
-  파일만 읽어요.
+  설명도 없으면 `[picture]`라고 나와요. 이유는 `storyengine check`에서 알려 줘요. `media`에 있는 파일과
+  이야기 옆의 `skin.css`만 읽어요.
 - **Twine에서는** *빌드 → Twee로 내보내기*(Twine 2.6 이상)를 쓰세요. 이야기는 Twine에서 시작으로 표시한
   구절에서 시작하고, 표시가 없으면 `Start`에서 시작해요. 플레이어가 이야기를 직접 재생하니 Twine에서 고른
   스토리 형식은 영향을 주지 않아요. [campfire 스토리 형식](twine.md)을 추가하면 Twine의 *재생*, *테스트*,
@@ -268,7 +268,8 @@ stories/night-walk/
 storyengine check -v night-walk
 ```
 
-재생할 수 없는 것과 아무 데서도 이어지지 않는 구절, 그리고 아래 문제를 줄이나 knot과 함께 알려 줘요.
+재생할 수 없는 것, 아무 데서도 이어지지 않는 구절, 무한 반복, 그리고 아래 문제를 줄이나 knot과 함께
+알려 줘요.
 
 - 철자가 틀린 듯한 키워드(`[pictrue gate.png]`)와 고칠 말, 그리고 뒤에 필요한 것이 빠진 키워드
 - `[end if]`가 없는 `[if …]`, 또는 그 반대

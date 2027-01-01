@@ -17,15 +17,15 @@ le passage qui porte la maison : le tout premier, jusqu’à ce que vous en cho
 autre avec *Commencer l’histoire ici*.
 
 La poignée en haut de l’écran du téléphone fait descendre une barre de boutons pour les
-essais : tirez-la vers le bas ou cliquez dessus, puis repoussez-la ou cliquez de nouveau
-pour la fermer ; sur un petit écran, les boutons sont toujours affichés sous le
-téléphone. Avant le trait, l’un relance le passage en cours, avec les variables telles
-qu’à l’entrée du passage, le suivant relance toute l’histoire, et le repère montre le
-passage dans l’arbre de l’histoire. Après le trait, l’un passe les attentes et le
-suivant conserve les variables au redémarrage. Le dernier, `{x}` (*Variables*), affiche
-sous la barre les variables de l’histoire, une par ligne, pour les régler à la
-main ; une longue liste défile. Elles ont leur propre poignée et restent ouvertes quand
-la barre est fermée.
+essais : tirez-la vers le bas ou cliquez dessus, puis repoussez-la ou cliquez de
+nouveau pour la fermer ; sur un petit écran, les boutons et les variables sont toujours
+affichés sous le téléphone. Avant le trait, l’un relance le passage en cours, avec les
+variables telles qu’à l’entrée du passage, le suivant relance toute l’histoire, et le
+repère montre le passage dans l’arbre de l’histoire. Après le trait, l’un passe les
+attentes et le suivant conserve les variables au redémarrage. Tirée plus bas que la
+barre, la poignée affiche aussi les variables de l’histoire, une par ligne, pour les
+régler à la main ; une longue liste défile. Repoussée jusqu’à la barre, elle ne range
+que les variables ; repoussée jusqu’en haut, ou d’un clic, elle referme tout.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les
@@ -130,9 +130,9 @@ en donne une autre. Les fins sont toujours noires, et le noir leur est réservé
   pour ne plus synchroniser cette histoire, ou pour recommencer. Sur vos autres
   appareils, l’histoire est aussi dans *Mes histoires*. Si vous l’avez modifiée sur deux
   appareils avant qu’ils se synchronisent, l’éditeur demande quelle version garder, ou
-  les deux. L’icône en haut à gauche montre où se trouve l’histoire ouverte : une
-  disquette, dans ce navigateur seulement ; un nuage avec une disquette, dans votre
-  compte aussi.
+  les deux. L’icône à côté de l’engrenage, en haut à droite, montre où se trouve
+  l’histoire ouverte : une disquette, dans ce navigateur seulement ; un nuage avec une
+  disquette, dans votre compte aussi.
 - Une histoire supprimée sur un appareil disparaît de tous, et vous pouvez la rétablir
   pendant 30 jours, sous *Supprimées* dans *Mes histoires*. Un compte contient jusqu’à
   100 Mo, une histoire jusqu’à 25 Mo. À la déconnexion, l’éditeur demande si vos
@@ -175,9 +175,9 @@ l’histoire publiée.
 ## Les histoires Twee ordinaires
 
 On peut aussi importer une histoire Twee sans discussion, faite seulement de lignes et
-de liens. L’aperçu la joue comme le fait campfire engine : ses lignes à gauche, vos
-réponses à droite. Pour la publier, ajoutez d’abord une ligne `[chat Alice]` : les
-histoires publiées sont racontées dans des discussions.
+de liens. L’aperçu la joue comme le fait le lecteur : ses lignes à gauche, vos réponses
+à droite. Pour la publier, ajoutez d’abord une ligne `[chat Alice]` : les histoires
+publiées sont racontées dans des discussions.
 
 ## Côte à côte
 
@@ -201,7 +201,7 @@ l’une se décale sur le côté.
 
 ## Les panneaux
 
-Les cinq boutons à gauche de l’engrenage ouvrent et ferment *Rechercher*,
+Les cinq boutons groupés à part dans la barre du haut ouvrent et ferment *Rechercher*,
 *Personnages*, *Images et sons*, *Variables* et l’aperçu en direct. Tous peuvent rester
 ouverts ensemble : chacun est aussi haut que son contenu, et ils se rangent d’eux-mêmes
 à droite, les uns sous les autres et en colonnes. Si la place manque, celui qui était
@@ -212,8 +212,8 @@ passage ouvert : un personnage sur une nouvelle ligne, prête pour ses paroles,
 variable sous la forme `$name` à l’endroit du curseur. Le bouton voisin copie le nom.
 
 Les autres panneaux, comme *Thème*, s’affichent là aussi. Chacun se ferme avec sa croix
-(×). Un clic sur une zone vide de la carte ferme aussi un tel panneau, mais laisse les
-cinq ouverts. Un autre clic au même endroit réduit les passages ouverts.
+(×). Un clic sur une zone vide de la carte ferme aussi un tel panneau, mais ne touche ni
+à ces cinq-là ni aux passages ouverts.
 
 Cliquez sur un passage trouvé par la recherche et la carte le montre, comme le fait le
 bouton d’à côté ; un double-clic l’ouvre.

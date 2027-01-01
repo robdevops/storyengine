@@ -22,7 +22,7 @@
 <span id="languages"></span><span id="account"></span>
 </nav>
 <h1 id="top">Publish your story</h1>
-<p class="lead"><span>One button puts your story on the web, and you get a link to send. Whoever opens it can play the story right there, or download it for their own player.</span></p>
+<p class="lead"><span>One button puts your story on the web, and you get a link to send. Whoever opens it can play the story right there, or install it as a web app.</span></p>
 </header>
 
 <main>
@@ -73,7 +73,7 @@
 <li id="stepOut"><h2 style="font-size:26px" id="last">Publish it</h2>
 <p class="first" id="outFirst" hidden></p>
 <fieldset><legend hidden>Before you publish</legend>
-<div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Exclude from future search and ranking features</span></span></div>
+<div class="tipped"><label class="way"><input type="checkbox" id="unlisted"><span>Unlisted: only people with the link can find it. <span id="grown" class="soft" hidden>A story for adults always is.</span></span></label><span class="tip"><button type="button" aria-label="More about Unlisted" aria-describedby="unlistedTip">i</button><span role="tooltip" id="unlistedTip">Keep it out of search and ranking</span></span></div>
 <label class="way"><input type="checkbox" id="gifts" checked><span>Include my donation links. <span class="soft">Readers find them on the story's page, under <em>Support the story author</em>. You set them up on <a href="../by/">your page</a>.</span></span></label>
 <label class="way"><input type="checkbox" id="own"><span>I made this story, or have the right to publish all that is in it: words, pictures and sounds.</span></label>
 <label class="way"><input type="checkbox" id="rules"><span>It keeps to <a href="#what">the rules</a>.</span></label></fieldset>
@@ -96,13 +96,13 @@
 <div><h3>Your own work</h3><p>Publish only what you made or have the right to use. Nothing from a game, film, book or song that belongs to someone else. Fan fiction can borrow a world and its characters, but its words, pictures and sounds must be your own.</p></div>
 <div><h3>Kind to people</h3><p>No hate, no threats, nothing sexual about anyone under 18, and nothing about a real person that they wouldn't want. Say what a dark story holds in what it is about. The main genre of a sexual or very violent one must be <em>Adult</em>: it is always unlisted, and readers are asked their age first.</p></div>
 <div><h3>Anyone can play it</h3><p>Whoever has the link can play the story and save its files. A photo can hold the place where it was taken: leave out what should stay private.</p></div>
-<div><h3>Reports</h3><p>Every story has a <em>Report</em> button. A story that breaks these rules is taken down.</p></div>
+<div><h3>Reports</h3><p>Every story's page has a <em>Report this story</em> link. A story that breaks these rules is taken down.</p></div>
 </div>
 </section>
 </main>
 
 <footer class="band">
-<p>campfire engine is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
+<p>campfires is part of <a href="https://github.com/robdevops/storyengine">storyengine</a>, a project that keeps interactive stories playable.</p>
 <p>MIT licence. The font is <a href="../figtree-license.txt">Figtree</a>.</p>
 </footer>
 <dialog id="ask"><p id="askText"></p><div class="pick" id="askButtons"></div></dialog>
@@ -169,7 +169,7 @@ const listed = async () => { say("accountSaid", ""); $("retry").hidden = true; t
 $("retry").firstElementChild.addEventListener("click", listed); $("anew").firstElementChild.addEventListener("click", () => { now.auto = ""; $("done").hidden = true; become(null); });
 // what an update would undo: its app (the link would give an app of the version before), or a version newer than the one that is here
 function appNote() {
-  const s = now.update, l = []; if (s && shelved && shelved.web === s.id && shelf.behind(shelved, s)) l.push($t("The library has a newer version of this story than the one you are about to publish, and this update would replace it. Open it in the editor from your page to get the newer one."));
+  const s = now.update, l = []; if (s && shelved && shelved.web === s.id && shelf.behind(shelved, s)) l.push($t("The library has a newer version of this story than the one you are about to publish, and this update would replace it. To get the newer one, press Edit on your page, then Open in the editor."));
   if (s && s.app) l.push($t("Readers can get this story as an Android app now. Published from here, its link stops offering the app. To keep it, make the update on the Android app page and publish it from there.")); say("hasApp", l.join(" "), [], true);
 }
 $("enter").addEventListener("click", () => account.need()); $("sameGo").addEventListener("click", () => { const s = now.mine.find((x) => x.title === $("title").value.trim()); if (s) { now.auto = now.known.title; become(s); } $("top").scrollIntoView({ block: "nearest" }); });
@@ -194,7 +194,7 @@ $("publish").addEventListener("click", async () => {
     const files = []; for (const f of now.story) files.push({ name: f.name, data: await bytes(f.blob) });
     const r = await library.publish(AT, me, { ...said, langs: library.langsWith($("lang").value, library.langsOf(now.told.map((t) => t.file))), files, id: id || undefined, cover: picture.data }), link = `${HOME}stories/${r.id}`;
     account.published(); say("made", ""); $("doneTitle").textContent = id ? $t("The update is out") : $t("Your story is out"); $("link").textContent = link.replace(/^https?:\/\//, ""); $("link").href = link; $("doneMine").href = account.pageOf(me.at);
-    $("doneSaid").textContent = [!r.hidden && $t("Whoever opens the link can play it there or download it as a .zip."), library.found(r)].filter(Boolean).join(" ");
+    $("doneSaid").textContent = [!r.hidden && $t("Whoever opens the link can play it there or install it as a web app."), library.found(r)].filter(Boolean).join(" ");
     await shelve({ web: r.id, about: { about: said.about, genre: said.genre, tags: said.tags.map((t) => t.trim()).filter(Boolean).join(","), support: library.noGifts(said.support) }, by: said.author, webTitle: shelved && shelved.title, webFile: shelved && shelved.file, webSha: r.sha, webDirty: 0, dirty: 0, out: Date.now() });
     if (picture.own) { if (shelved) await shelf.putFile(shelved.id, "icon.png", await square(picture.blob, 512, "image/png")).catch(() => {}); picture.own = false; } // (the story has it from now on)
     typed.clear(); if (!asked()) now.auto = now.known.title; await mine(r.id).catch(() => {}); // (so that the next press updates this story)

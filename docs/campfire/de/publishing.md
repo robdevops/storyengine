@@ -27,8 +27,9 @@ gibt es einen Link zum Verschicken, benannt nach dem Titel der Geschichte:
 `campfires.ink/stories/the-gate`. Heißt schon eine andere Geschichte so, kommen ein paar
 Buchstaben dazu.
 
-Solange eine Geschichte eine Endlosschleife hat oder vom Start aus kein Ende erreichbar
-ist, wird sie nicht angenommen: Die Seite nennt die betroffenen Abschnitte.
+Eine Geschichte darf mit Bildern und Tönen bis zu 25 MB groß sein. Solange sie eine
+Endlosschleife hat oder vom Start aus kein Ende erreichbar ist, wird sie nicht
+angenommen: Die Seite nennt die betroffenen Abschnitte.
 
 Wer den Link öffnet, kann die Geschichte als Web-App installieren oder gleich dort
 spielen. Auch die App Campfires öffnet sie: Füge den Link unter *Import* ein. Hast
@@ -69,9 +70,9 @@ nichts scannen: Klick dort auf *Anmelden* und dann auf *Meinen Passkey verwenden
 der Browser zeigt einen Code für dein Handy, mit Bluetooth an beiden Geräten. Oder
 kopier den Link und schick ihn dir selbst. Wer ihn öffnet, kann deine Geschichten
 ändern: Nutze ihn nur für deine eigenen Geräte. Die Einstellungen listen alle Passkeys
-auf, mit einem Knopf zum Entfernen, etwa für ein verlorenes Gerät: Ab dann ändert es
-nichts mehr. Jeder deiner Passkeys kann die anderen entfernen, also halte deine Geräte
-gesperrt.
+auf und entfernen jeden auf Knopfdruck, außer dem, mit dem du angemeldet bist, etwa den
+eines verlorenen Geräts: Ab dann lässt sich damit nichts mehr ändern. Jeder deiner
+Passkeys kann die anderen entfernen, also halte deine Geräte gesperrt.
 
 Hinter deinen Passkeys steht dein Veröffentlichungsschlüssel. Die Bibliothek bewahrt ihn
 verschlossen auf und kann ihn nicht öffnen. *Meine Schlüssel speichern* in den
@@ -83,9 +84,10 @@ die Dateien privat.
 
 ### Eine Geschichte ändern
 
-Für eine neue Version öffne die Geschichte im Editor und klick dort auf
-*Veröffentlichen*, oder klick auf deiner Seite darunter auf *Bearbeiten*
-und dann auf *Dateien aktualisieren*. Ein Update behält den Link, auch unter neuem Titel. Die Geschichte steht außerdem unter
+Für eine neue Version öffne die Geschichte im Editor und klick in seinem Menü auf *Auf
+campfires.ink veröffentlichen*, oder klick auf deiner Seite darunter auf *Bearbeiten*
+und dann auf *Dateien aktualisieren*. Ein Update behält den Link, auch unter neuem
+Titel. Die Geschichte steht außerdem unter
 [Geschichten](https://campfires.ink/de/stories/), außer du kreuzt *Nicht gelistet* an:
 Dann findet sie nur, wer den Link hat. Eine Geschichte mit dem Hauptgenre *Ab 18* ist
 nie gelistet.
@@ -101,14 +103,16 @@ ablehnen. Wer annimmt, hat die Geschichte auch auf der eigenen Seite, und die Se
 Geschichte nennt euch alle. Nur du hast das Recht, sie zu ändern und zu löschen.
 Co-Autoren können ihren Namen wieder entfernen.
 
-*Ältere Versionen*, ebenfalls dort, bringt die Geschichte auf einen früheren Stand zurück,
-etwa nach einem Fehler oder wenn jemand sie auf einem deiner Geräte geändert hat. Die
-Bibliothek behält eine Version pro Tag für 7 Tage, eine pro Woche für vier Wochen, eine
-pro Monat für ein Jahr und eine pro Jahr für drei Jahre: immer die, die am längsten
-online war. Mindestens drei bleiben, egal wie alt sie sind. Nur wenn die Bibliothek voll
-ist, machen ältere Versionen neuen Geschichten Platz. Behalte also auch selbst eine
-Kopie. Eine gelöschte Geschichte lässt sich 90 Tage lang zurückholen. Zum Zurückholen
-und zum endgültigen Löschen älterer Versionen brauchst du deinen Passkey.
+*Ältere Versionen*, ebenfalls dort, bringt die Geschichte auf einen früheren Stand
+zurück, etwa nach einem Fehler oder wenn jemand sie auf einem deiner Geräte geändert
+hat. Die Bibliothek behält eine Version pro Tag für 7 Tage, eine pro Woche für vier
+Wochen, eine pro Monat für ein Jahr und eine pro Jahr für drei Jahre: immer die, die am
+längsten online war. Mindestens drei bleiben, egal wie alt sie sind. Nur wenn die
+Bibliothek voll ist, machen ältere Versionen neuen Geschichten Platz. Behalte also auch
+selbst eine Kopie. *Löschen*, ebenfalls dort, nimmt die Geschichte und ihren Link vom
+Netz. 90 Tage lang kannst du sie unter *Gelöschte Geschichten* auf deiner Seite
+zurückholen. Zum Löschen einer Geschichte und zum endgültigen Löschen ihrer älteren
+Versionen brauchst du deinen Passkey.
 
 Auf deiner Seite ist unter *Spenden einrichten* Platz für einen Link (etwa zu deiner
 Seite auf einer Spendenplattform) oder die Adresse einer Wallet, mit einer Beschriftung,

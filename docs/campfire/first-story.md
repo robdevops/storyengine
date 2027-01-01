@@ -245,7 +245,7 @@ in [Looks](looks.md).
 ## Next
 
 - [Translate it](translations.md)
-- [Publish it](publishing.md): on campfires.ink with no website or account, on a
-  website of your own, or as an Android app
+- [Publish it](publishing.md): on campfires.ink with no website, email or
+  password, on a website of your own, or as an Android app
 - It plays in a chat bot too, on Signal, Telegram, Discord or Slack: the
   [main README](../../README.md) says how.

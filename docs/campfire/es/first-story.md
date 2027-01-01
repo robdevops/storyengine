@@ -244,7 +244,7 @@ ejemplo](../../../testdata/field-notes) es un cuaderno. Todo está en [Aspecto](
 ## Lo que sigue
 
 - [Tradúcela](translations.md)
-- [Publícala](publishing.md): en campfires.ink, sin sitio web ni cuenta, en tu propio sitio
-  web o como app de Android
+- [Publícala](publishing.md): en campfires.ink, sin sitio web, correo ni contraseña; en tu
+  propio sitio web, o como app de Android
 - También funciona en un bot de chat, en Signal, Telegram, Discord o Slack: el [README
   principal](../../../README.md) explica cómo.

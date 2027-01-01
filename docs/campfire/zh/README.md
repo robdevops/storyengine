@@ -1,4 +1,4 @@
-# Campfire：写聊天故事，读聊天故事
+# Campfires：写聊天故事，读聊天故事
 
 [English](../README.md) · **中文** · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · [한국어](../ko/README.md) · [Русский](../ru/README.md)
 

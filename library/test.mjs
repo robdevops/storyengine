@@ -46,7 +46,7 @@ test("publish, read, update, delete", async (t) => {
   const { id, listed } = await library.publish(AT, alice, story());
   assert.equal(id, "the-gate"); assert.equal(listed, false);
   const front = await L.go(`${AT}/${id}/`), says_ = await front.text();
-  assert.match(says_, /<h1>The gate<\/h1>/); assert.match(says_, /href="play\/">Play in browser/); assert.match(says_, /Please allow notifications.*<span id="ios" hidden> On iPhone/); assert.ok(!says_.includes("story.zip")); assert.ok(!says_.includes('id="get"') && !says_.includes("intent:")); // (no app was made)
+  assert.match(says_, /<h1>The gate<\/h1>/); assert.match(says_, /href="play\/">Play in browser/); assert.match(says_, /please allow notifications.*<span id="ios" hidden> On iPhone/); assert.ok(!says_.includes("story.zip")); assert.ok(!says_.includes('id="get"') && !says_.includes("intent:")); // (no app was made)
   assert.match(front.headers.get("content-security-policy"), /default-src 'none'/); assert.equal(front.headers.get("x-frame-options"), "DENY");
   const page = await L.go(`${AT}/${id}/play/`), html = await page.text();
   assert.equal(page.status, 200); assert.match(html, /<title>The gate<\/title>/); assert.match(html, new RegExp(`campfire-story" content="${id}"`));

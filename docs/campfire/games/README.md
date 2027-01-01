@@ -1,9 +1,12 @@
 # Commercial chat games in the player
 
-Besides chat stories, the player opens some commercial chat games, from your own
-copy of the game. Nothing from any game is built in: the engine, story, choices,
-styles, strings, fonts, music and images all come from the package you drop in.
-All the Campfire pages are in the [index](../README.md). [GAMES.md](../../../GAMES.md) lists the games
+Besides chat stories, the player opens some commercial chat games, from
+your own copy of the game. Nothing from any game is built in: the
+engine, story, choices, styles, strings, fonts, music and images all
+come from the package you drop in. The player at campfires.ink opens no
+games: use the Android app, or your own copy of the [player's
+page](../../../web/README.md). All the Campfires pages are in the
+[index](../README.md). [GAMES.md](../../../GAMES.md) lists the games
 tried.
 
 The kinds of game it plays:
@@ -30,8 +33,9 @@ How the first two kinds look comes from the app itself:
 
 Any of these, onto the drop area or through the buttons:
 
-- the game's [package](#which-games-are-opened-where): an `.apk`, or an `.xapk`, `.apks` or
-  `.apkm` holding its split APKs (it is unpacked in the browser);
+- the game's [package](#which-games-are-opened-where): an `.apk`, an `.ipa` ([iPhone
+  packages](#iphone-packages)), or an `.xapk`, `.apks` or `.apkm` holding its split
+  APKs (it is unpacked in the browser);
 - a `.zip` of the split APKs, or a slim copy of the package;
 - an `.obb` expansion file, dropped with its `.apk`;
 - a Twee story file of your own, `.twee`, `.tw` or `.txt`: one whose
@@ -104,17 +108,17 @@ such a copy:
 - a game whose story is in files of its own (the tables below) plays from
   those files, without what is read from the code. The largest track plays
   throughout, and in a Twee game whose app makes a choice only of links
-  joined by `|`, other links are offered as choices too. For three games
+  joined by `|`, other links are offered as choices too. For four games
   what is lost of these rules, their checkpoints, their busy lines and who
-  speaks is built in;
+  speaks is built in, and for one of them its music and a picture too;
 - a Unity game plays as from any other copy when the descriptions of its
   classes lie outside the encrypted part, as they do with a newer engine;
   otherwise it is refused;
 - a game made with MonoGame is refused: the player runs the game's own
   program, which an iPhone app holds only encrypted.
 
-A Unity chat game's plays as its Android package does, with the same look
-([Unity chat games](unity.md)).
+A Unity chat game's iPhone package plays as its Android one does, with the
+same look ([Unity chat games](unity.md)).
 
 The look of any other is drawn from the app's own files, as an Android
 package's is:
@@ -209,17 +213,18 @@ behind the one you are playing in takes nothing until you look at it.
   else by `dialog_rewind_option_N` for its place in the list.
 - The menu (gear) has speed (the engine's speeds; faster speeds also bring
   forward messages already on their way), rewind, language, music and sound
-  (and, for a story with no app's settings, notifications), load different
-  files, and reset progress. Going back to a chapter is locked as going back to
-  a past choice is: for a game with an app's look, by the app's rule (once the
-  story has reached an ending); for any other story, by its engine's own lock (a
-  Twee story: once it has reached an ending; an engine that says when its game
-  is over: once it is; an engine with neither: at any time). While locked, the
-  chapter list is empty, past choices are not buttons, and the player refuses to
-  go back. "Back to the beginning" and "Reset progress" stay. With the app's own
-  settings ([The app's settings](app-settings.md)), the gear opens those, and
-  the player's menu is a long press (or right click) on the gear away, or F2, or
-  the button beside the phone's column when the window has room for it.
+  (and, for a story with no app's settings, notifications), *Message sounds*,
+  *My library* and *Reset progress*. Going back to a chapter is locked as going
+  back to a past choice is: for a game with an app's look, by the app's rule
+  (once the story has reached an ending); for any other story, by its engine's
+  own lock (a Twee story: once it has reached an ending; an engine that says
+  when its game is over: once it is; an engine with neither: at any time). While
+  locked, the chapter list is empty, past choices are not buttons, and the
+  player refuses to go back. The buttons to start over and to reset the progress
+  stay. With the app's own settings ([The app's settings](app-settings.md)), the
+  gear opens those, and the player's menu is a long press (or right click) on
+  the gear away, or F2, or the button beside the phone's column when the window
+  has room for it.
 
 ## Notifications
 
@@ -256,16 +261,17 @@ the app's times, day or night.
   the reader turns it on, or in a chat story with a `message sound`.
 - A click on one comes back to the page; coming back closes it,
   as the apps clear theirs.
-- The setting is the app's own when its settings have a notifications row ([The
-  app's settings](app-settings.md)): grouped until another choice, as the apps
-  start. The apps' dialogs choose between separate and grouped and have no
-  "off": the browser's own setting for the page turns them off. A story with no
-  such row (with an app's settings or not) has the player's menu's
-  "Notifications" instead, off until turned on. Kept per game.
-- Choosing asks for the browser's permission, from that tap (the app's
-  code writing the setting when its settings open asks nothing);
-  refused, or with no notifications in the browser, a toast says so and
-  the story goes on.
+- The setting is the app's own when its settings have a notifications
+  row ([The app's settings](app-settings.md)): grouped until another
+  choice, as the apps start. The apps' dialogs choose between separate
+  and grouped and have no "off": the browser's own setting for the page
+  turns them off. A story with no such row (with an app's settings or
+  not) has the player's menu's "Notifications" instead, on until turned
+  off. Kept per game.
+- The first tap in a game asks for the browser's permission, and so does
+  choosing (the app's code writing the setting when its settings open
+  asks nothing); refused, or with no notifications in the browser, a
+  toast says so and the story goes on.
 
 ## Music
 
@@ -348,15 +354,16 @@ tracks (in an `.apk` they are in `res/raw/`):
   in the apps that read Twee, so a line opening with `//italic//` markup
   is dropped too.
 
-- Notifications only while the page is open, but at campfires.ink, where they
-  come with it closed too: elsewhere a closed page shows none (waits
-  keep counting, and the lines are there when it is reopened), so a scene-engine
-  game's reminders after an ending, days apart in the app, come only while the
-  page stays open in the background. A hidden tab's timers are slowed by the
-  browser (Chrome runs them at most once a minute after a while), so a
-  notification can come late. There are no buttons to answer from a
-  notification. Chrome on Android shows a page's notifications only through a
-  [service worker](../../../web/README.md#notifications-and-no-connection).
+- Notifications only while the page is open, but in the mobile app,
+  where they come with it closed too: in a browser a closed page shows
+  none (waits keep counting, and the lines are there when it is
+  reopened), so a scene-engine game's reminders after an ending, days
+  apart in the app, come only while the page stays open in the
+  background. A hidden tab's timers are slowed by the browser (Chrome
+  runs them at most once a minute after a while), so a notification can
+  come late. There are no buttons to answer from a notification. Chrome
+  on Android shows a page's notifications only through a [service
+  worker](../../../web/README.md#notifications-and-no-connection).
 - Avatars need image files whose names match the style's `avatar` value;
   Android packages often keep them in compiled resources, which are not
   read.

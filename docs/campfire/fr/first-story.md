@@ -251,7 +251,7 @@ est un carnet. Tout est dans [Apparence](looks.md).
 ## Ensuite
 
 - [La traduire](translations.md)
-- [La publier](publishing.md) : sur campfires.ink sans site ni compte, sur votre propre
-  site ou en appli Android
+- [La publier](publishing.md) : sur campfires.ink sans site, ni e-mail, ni mot de passe,
+  sur votre propre site ou en appli Android
 - Elle se joue aussi dans un bot, sur Signal, Telegram, Discord ou Slack : le
   [README principal](../../../README.md) dit comment.

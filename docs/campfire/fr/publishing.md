@@ -26,8 +26,9 @@ dit d’elle-même est rempli. Choisissez un genre, vérifiez la langue et publi
 `campfires.ink/stories/the-gate`. Si une autre histoire porte ce nom, quelques lettres
 sont ajoutées.
 
-Une histoire qui contient une boucle infinie, ou dont aucune fin n’est accessible depuis
-le début, est refusée : la page indique les passages à corriger.
+Une histoire peut peser jusqu’à 25 Mo, images et sons compris. Elle est refusée si elle
+contient une boucle infinie ou si aucune fin n’est accessible depuis le début : la page
+indique les passages à corriger.
 
 Avec le lien, on peut installer l’histoire comme appli web ou la lire sur place. L’appli
 Campfires l’ouvre aussi : collez le lien sous *Importer*. Si vous en avez créé [une
@@ -69,9 +70,10 @@ d’accès. Un ordinateur n’a rien à scanner : cliquez-y sur *Se connecter*, 
 *Utiliser ma clé d’accès*, et le navigateur affiche un code pour votre téléphone,
 Bluetooth activé sur les deux. Ou copiez le lien et envoyez-le-vous. Quiconque l’ouvre
 peut modifier vos histoires : réservez-le à vos appareils. Les réglages montrent toutes
-vos clés d’accès, et vous pouvez y retirer chacune, par exemple celle d’un appareil
-perdu : il ne peut alors plus rien modifier. Chacune de vos clés d’accès peut retirer
-les autres, alors gardez vos appareils verrouillés.
+vos clés d’accès, et vous pouvez les y retirer, sauf celle avec laquelle vous êtes
+connecté. Si vous perdez un appareil, retirez la sienne : il ne pourra plus rien
+modifier. Chacune de vos clés d’accès peut retirer les autres, alors gardez vos
+appareils verrouillés.
 
 Derrière vos clés d’accès se trouve votre clé de publication. La bibliothèque la garde
 verrouillée et ne peut pas l’ouvrir. *Enregistrer mes clés*, dans les réglages, vous la
@@ -82,12 +84,13 @@ appli suffit pour la mettre à jour, alors gardez ces fichiers en lieu sûr.
 
 ### Modifier une histoire
 
-Pour publier une nouvelle version, ouvrez l’histoire dans l’éditeur et cliquez-y sur
-*Publier*, ou cliquez sur *Modifier* sous elle, sur votre page, puis sur *Mettre à jour les
-fichiers*. Une mise à jour conserve le lien, même avec un nouveau titre. L’histoire est aussi dans la
-liste des [Histoires](https://campfires.ink/fr/stories/), sauf si vous cochez *Non
-répertoriée* : seules les personnes qui ont le lien peuvent alors la trouver. Une
-histoire dont le genre principal est *Adulte* n’est jamais répertoriée.
+Pour publier une nouvelle version, ouvrez l’histoire dans l’éditeur et cliquez sur
+*Publier sur campfires.ink* dans son menu, ou cliquez sur *Modifier* sous elle, sur
+votre page, puis sur *Mettre à jour les fichiers*. Une mise à jour conserve le lien,
+même avec un nouveau titre. L’histoire est aussi dans la liste des
+[Histoires](https://campfires.ink/fr/stories/), sauf si vous cochez *Non répertoriée* :
+seules les personnes qui ont le lien peuvent alors la trouver. Une histoire dont le
+genre principal est *Adulte* n’est jamais répertoriée.
 
 Pour changer le titre, les tags, *Non répertoriée* ou tout autre détail de présentation,
 cliquez sur *Modifier* sous l’histoire, sur votre page. Ses fichiers et
@@ -106,9 +109,10 @@ appareils. La bibliothèque garde une version par jour pendant 7 jours, une par 
 pendant quatre semaines, une par mois pendant un an et une par an pendant trois ans :
 toujours celle restée en ligne le plus longtemps. Au moins trois sont conservées, quel
 que soit leur âge. Si la bibliothèque est pleine, les versions précédentes laissent la
-place aux nouvelles histoires : gardez donc aussi votre propre copie. Une histoire
-supprimée reste récupérable pendant 90 jours. Pour rétablir une version, ou pour
-supprimer définitivement les précédentes, votre clé d’accès est nécessaire.
+place aux nouvelles histoires : gardez donc aussi votre propre copie. *Supprimer*, là
+aussi, retire l’histoire du site, et son lien ne marche plus. Vous pouvez la rétablir
+pendant 90 jours, sous *Histoires supprimées* sur votre page. Pour supprimer une
+histoire, ou ses versions précédentes définitivement, votre clé d’accès est nécessaire.
 
 Sur votre page, sous *Configurer les dons*, vous pouvez mettre un lien (votre page sur
 un site de dons, par exemple) ou l’adresse d’un portefeuille, avec un libellé qui dit ce

@@ -44,8 +44,8 @@ votre propre exemplaire.
   deux doigts, un double appui, la molette, ou `+`, `-` et les flèches. Le bouton en
   haut à gauche, Échap et le bouton Retour de l’appareil reviennent d’un pas à chaque
   fois.
-- **Revenir en arrière** n’est proposé qu’à une fin : aux points de reprise déjà
-  passés, ou au début.
+- **Revenir à un point de reprise** déjà passé n’est proposé qu’à une fin. *Recommencer
+  l’histoire*, sous la liste des discussions, ramène au début à tout moment.
 - **Les erreurs** d’une histoire, par exemple un lien vers un passage manquant, sont
   signalées et ne comptent pas comme des fins. Si l’erreur suit votre réponse, on peut répondre à
   nouveau à la question ; après une attente, l’histoire s’arrête là, propose les mêmes
@@ -61,10 +61,11 @@ votre propre exemplaire.
   rechargement ou une absence. Un effet en cours se met en pause quand la page est
   masquée. *Son*, dans les réglages, les désactive. Un navigateur n’en joue aucun avant le
   premier appui sur la page.
-- **Les réglages** s’ouvrent avec la roue dentée au-dessus de la liste des discussions :
-  *Son*, *Musique* (seulement si l’histoire en a), *Notifications*, *Sons des messages*,
-  *Temps d’attente*, *Mode nuit* et *Thème* (seulement si l’histoire permet de le
-  choisir).
+- **Les réglages** s’ouvrent avec la roue dentée au-dessus de la liste des discussions, ou
+  en dessous avec certains habillages : *Son*, *Musique* (seulement si l’histoire en a),
+  *Notifications*, *Sons des messages*, *Plein écran* (seulement dans l’appli mobile),
+  *Temps d’attente*, *Mode nuit*, *Langue* (seulement si l’histoire en a plusieurs) et
+  *Thème* (seulement si l’histoire permet de le choisir).
 - **Le mode nuit** est sur *auto* au départ : sombre ou clair selon le `mode` de
   l’histoire, ou sinon selon l’appareil. *activé* et *désactivé* gardent toutes les
   histoires sombres ou claires. Une histoire qui règle un `mode` et ne laisse pas
@@ -99,8 +100,8 @@ de départ, les erreurs au chargement d’une histoire et les notes destinées �
 Quand la page est ouverte mais masquée (autre onglet ou fenêtre réduite), une ligne qui
 arrive après une attente s’affiche dans les notifications du navigateur, tout comme le
 rappel d’une question restée ouverte. Ne s’affichent pas : les messages de la personne qui
-lit, la rangée de boutons d’une fin, tout ce qui arrive quand la page est visible, et les
-lignes arrivées pendant que la page était fermée.
+lit, la rangée de boutons d’une fin et, sauf dans les cas ci-dessous, tout ce qui arrive
+quand la page est visible ou fermée.
 
 - **Dans l’appli mobile** ([mobile/README.md](../../../mobile/README.md)), elles arrivent
   aussi quand l’appli est fermée, pour toutes sortes d’histoires et de jeux, et sont
@@ -114,14 +115,14 @@ lignes arrivées pendant que la page était fermée.
   reste jusqu’à l’ouverture de cette discussion.
 - **Toucher une notification** affiche la page et, dans une histoire par messages, ouvre la
   discussion du message.
-- Le titre est la personne qui parle, sinon le titre de l’histoire, et le texte est la ligne
-  sans sa mise en forme. Elle est muette, sauf si *Sons des messages* est activé dans les
-  réglages. Au départ, il ne l’est que dans une histoire avec un `message
-  sound`.
+- Le titre est la personne qui parle (pour un groupe, le nom du groupe, et celui de la
+  personne avant le texte), sinon le titre de l’histoire, et le texte est la ligne sans sa
+  mise en forme. Elle est muette, sauf si *Sons des messages* est activé dans les
+  réglages. Au départ, il ne l’est que dans une histoire avec un `message sound`.
 - **Activées d’emblée**, et réglées histoire par histoire. Au premier toucher dans
   une histoire, le navigateur demande son autorisation. En cas de refus, ou si le
-  navigateur n’a pas de notifications, une note le dit et l’histoire continue. On les
-  coupe avec *Notifications* dans les réglages.
+  navigateur n’a pas de notifications, les réglages le disent et l’histoire continue. On
+  les coupe avec *Notifications* dans les réglages.
 - Une fois autorisées, leur activation en montre une aussitôt, pour essayer. Si le
   navigateur refuse de l’afficher, un court message donne sa raison.
 - Un téléphone met une page en pause peu après l’ouverture d’une autre appli (Android 14 et
@@ -143,7 +144,7 @@ lignes arrivées pendant que la page était fermée.
 
 Une appli web a sa propre icône, s’ouvre sans les barres du navigateur et marche sans
 connexion une fois l’histoire chargée. On l’obtient avec *Installer l’appli web* sur la
-page d’une histoire.
+page d’une histoire (sauf dans Firefox sur ordinateur).
 
 - **Sur Android et sur ordinateur**, c’est Campfires, une seule appli pour toutes les
   histoires. Sur Android, les liens vers les histoires de campfires.ink s’ouvrent alors

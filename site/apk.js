@@ -179,7 +179,7 @@ const apkbuild = (() => {
   }
   const line = (s) => s.replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+/gu, " ").replace(/ +/g, " ").trim(); // (as the library wants a name: library/worker.js)
   // (the lines that begin with App, Id, Story and Title are read again: they are the same in every language)
-  const writeKey = (k, id, name, story) => `${$t("The key of the app \"{name}\"", { name })}\n\n${$t("Keep this file safe, and to yourself. Every update of the app needs it, and there is no other copy.")}\n\nApp: ${name}\nId: ${id}\n${story ? `Story: ${story.file}\nTitle: ${line(story.title)}\n` : ""}\n`
+  const writeKey = (k, id, name, story) => `${$t("The key of the app \"{name}\"", { name })}\n\n${$t("Keep this file safe, and to yourself. Every update of the app needs it, and this can be the only copy.")}\n\nApp: ${name}\nId: ${id}\n${story ? `Story: ${story.file}\nTitle: ${line(story.title)}\n` : ""}\n`
     + pem("PRIVATE KEY", k.secret) + pem("CERTIFICATE", k.cert);
   // the key file of an update: the same, with the story's file and title as they are now
   const rewriteKey = (text, was, story) => !was || !story || (was.file === story.file && line(was.title) === line(story.title)) ? text

@@ -4,7 +4,7 @@ The web player as an Android app, with one story in it, and [for iPhone and
 iPad](#iphone-and-ipad) as an Xcode project. It opens on that
 story; built without one, it opens on the player's file picker.
 
-All the Campfire pages are in the [index](../docs/campfire/README.md).
+All the Campfires pages are in the [index](../docs/campfire/README.md).
 
 The easy way to an app of your own is the [app builder](https://campfires.ink/app/):
 it makes one from your story in the browser, with nothing to install. What

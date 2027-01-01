@@ -64,7 +64,7 @@ const loops = () => paths().rounds.map((r) => r.map(named).filter(Boolean));
 const looped = (l) => $t("Infinite loop: {passages}. No choice, question, ending or [if …] leads out of it.", { passages: [...l, l[0]].map((p) => p.title).join(" → ") });
 // why the story can't be published yet, each with the passages to look at
 function halts() {
-  const out = loops().map((l) => [looped(l), l]); if (!by(start)) out.push([$t("The story has no start. Click a passage, then “Start the story here”."), []]);
+  const out = loops().map((l) => [looped(l), l]); if (!by(start)) out.push([$t("The story has no start. Click a passage, then “Checkpoint” and “Start the story here”."), []]);
   else if (!paths().ending) out.push([$t("No ending can be reached from the start. End the story with a line like {line}.", { line: "[ending The end]" }), [by(start)]]);
   return out;
 }
@@ -449,16 +449,21 @@ function pinches(on) {
   if (!navigator.maxTouchPoints) { on.addEventListener("gesturestart", (e) => { if (!none(e)) { stop(e); from(); } }, tap); on.addEventListener("gesturechange", (e) => { if (p) { stop(e); to(e.scale); } }, tap); on.addEventListener("gestureend", (e) => { if (p) { stop(e); end(); } }, tap); } // (Safari on a Mac)
 }
 pinches($("live"));
-// on a wide page the phone's buttons are in a toolbar that comes down over its screen, with the variables below it. Each has a handle:
-// a click opens or closes it, and so does pulling it down or pushing it up
-const drawer = (b, is, set) => { let y = null, by = 0;
-  b.onpointerdown = (e) => { if (e.button) return; y = e.clientY; by = 0; b.setPointerCapture(e.pointerId); };
-  b.onpointermove = (e) => { if (y === null) return; by = Math.abs(by) > 8 ? by : e.clientY - y; const now = e.clientY - y; if (Math.abs(now) > 8 && is() !== now > 0) set(now > 0); };
-  b.onpointerup = b.onpointercancel = () => { y = null; };
-  b.onclick = (e) => { const pulled = e.detail && Math.abs(by) > 8; by = 0; if (!pulled) set(!is()); }; }; // (the click that ends a pull does nothing more)
-{ const KEY = "campfires-tools", a = $("live"), b = $("pull"), is = () => a.classList.contains("drawn"), to = (on) => { a.classList.toggle("drawn", on); b.setAttribute("aria-expanded", on); }; try { to(localStorage.getItem(KEY) === "open"); } catch (e) { /* no storage: shut */ }
-  drawer(b, is, (on) => { to(on); try { localStorage.setItem(KEY, on ? "open" : ""); } catch (e) { /* no storage: until the page closes */ } });
-  new ResizeObserver(() => a.style.setProperty("--bar", b.parentNode.offsetHeight + "px")).observe(b.parentNode); } // (the variables begin below it)
+// on a wide page the phone's buttons are in a toolbar over its screen, shut until its handle is clicked or pulled. The handle goes with
+// the pointer: it catches at the toolbar, and pulled on past that it has the variables below it too. Pushed up it is the same the other
+// way. A click opens the toolbar alone, and shuts all; with the keyboard, the arrows go down and up a step
+{ const CATCH = 40, a = $("live"), b = $("pull"), box = $("under"), f = $("facts"), is = () => a.classList.contains("drawn"), set = (on) => { a.classList.toggle("drawn", on); b.setAttribute("aria-expanded", on); }; let d = null, pulled = false;
+  // bar and full: how far down the toolbar reaches, and with the variables. was: where it stood (0 shut, 1 the toolbar, 2 both)
+  const begun = () => { const some = f.childElementCount > 0, bar = $("anew").parentNode.offsetHeight; d.was = !is() ? 0 : f.hidden ? 1 : 2; a.classList.add("pulling"); f.hidden = !some; d.bar = bar; d.full = bar + (some ? f.offsetHeight : 0); },
+    reach = (by) => { const { was, bar, full } = d, to = was === 1 ? bar + by : (was ? full + CATCH : 0) + by; return Math.max(0, Math.min(full, was === 1 || to < bar ? to : Math.max(bar, to - CATCH))); },
+    ended = () => { if (!d) return; const { was, by, bar, full } = d; d = null; if (was === undefined) return; const at = now3, to = by > 0 ? (at > bar ? 2 : 1) : at < bar ? 0 : at < full ? 1 : was; a.classList.remove("pulling"); box.style.translate = box.style.clipPath = f.style.height = "";
+      set(to > 0); toFacts(to === 2); if (to === 2 && at < full) f.animate([{ height: at - bar + "px" }, { height: full - bar + "px" }], calm.matches ? 0 : 150); }; let now3 = 0;
+  const calm = matchMedia("(prefers-reduced-motion:reduce)");
+  b.onpointerdown = (e) => { if (e.button) return; d = { y: e.clientY, by: 0 }; pulled = false; b.setPointerCapture(e.pointerId); };
+  b.onpointermove = (e) => { if (!d) return; d.by = e.clientY - d.y; if (d.was === undefined) { if (Math.abs(d.by) < 5) return; pulled = true; begun(); } now3 = reach(d.by); const up = Math.max(0, d.bar - now3); box.style.translate = `0 ${-up}px`; box.style.clipPath = `inset(${up}px 0 -40px round 27px 27px 0 0)`; f.hidden = now3 <= d.bar; f.style.height = now3 - d.bar + "px"; };
+  b.onpointerup = b.onpointercancel = ended;
+  b.onclick = (e) => { const was = e.detail && pulled; pulled = false; if (!was) { toFacts(false); set(!is()); } };
+  b.onkeydown = (e) => { if (e.key === "ArrowDown") { if (is()) toFacts(true); else set(true); } else if (e.key === "ArrowUp") { if (!$("facts").hidden) toFacts(false); else set(false); } else return; e.preventDefault(); e.stopPropagation(); }; } // (the click that ends a pull does nothing more)
 for (const g of document.querySelectorAll(".grip")) {
   let d = null; const way = g.dataset.way, by2 = (x, y) => kept2(sized([LIVE.wide + x, $("hold").offsetHeight + y]), x, y);
   // the side that isn't moved keeps the size it's meant to have, also while there's less room for it
@@ -697,14 +702,14 @@ const begin = (p, been) => { const old = run.from || start; run.left = [...run.f
 const force = (k, v) => { run.forced[k] = v; run.within[k] = new Set(run.through); run.fresh.add(k); clearTimeout(due); due = setTimeout(show, 250, true); };
 function facts() {
   if ($("facts").contains(document.activeElement) && document.activeElement.type !== "checkbox") return; const all = [...vars().values()];
-  $("debug").hidden = !all.length; $("debug").setAttribute("aria-pressed", !noFacts()); $("pull2").setAttribute("aria-expanded", !noFacts()); $("live").classList.toggle("listed", !noFacts() && !!all.length); $("facts").hidden = (noFacts() && slim.matches) || !all.length; $("facts").innerHTML = all.map((v) => { const x = (run.fresh.has(v.name) ? run.forced : run.vars)[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}><span>${esc(v.name)}</span>` : `<span>${esc(v.name)}</span> <input data-v="${v.name}" data-kind="${esc(v.kind)}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join("");
+  $("facts").hidden = noFacts() || !all.length; $("facts").innerHTML = all.map((v) => { const x = (run.fresh.has(v.name) ? run.forced : run.vars)[v.name]; return `<label>${v.kind === "flag" ? `<input type="checkbox" data-v="${v.name}"${x ? " checked" : ""}><span>${esc(v.name)}</span>` : `<span>${esc(v.name)}</span> <input data-v="${v.name}" data-kind="${esc(v.kind)}"${v.kind === "number" ? ' inputmode="decimal"' : ""} value="${esc(x ?? "")}">`}</label>`; }).join("");
 }
 $("facts").onchange = (e) => { const i = e.target, k = i.dataset.v; if (!k) return; if (i.type === "checkbox") force(k, i.checked); else if (i.dataset.kind === "number") { const n = parseFloat(i.value); if (Number.isFinite(n)) force(k, n); } else force(k, i.value); };
 const lit = (k) => $(k).getAttribute("aria-pressed") === "true"; // (a button that stays down)
 // the variables are shown until they're put away on a small screen, and put away until they're asked for on a wide one
-let wanted2 = null; try { wanted2 = localStorage.getItem("campfires-debug"); } catch (e) { /* no storage: as usual */ }
-const noFacts = () => wanted2 ? wanted2 === "shut" : !slim.matches, toFacts = (on) => { wanted2 = on ? "open" : "shut"; try { localStorage.setItem("campfires-debug", wanted2); } catch (e) { /* no storage: until the page closes */ } facts(); };
-slim.addEventListener("change", facts); $("debug").onclick = () => toFacts(noFacts()); drawer($("pull2"), () => !noFacts(), toFacts);
+let listed2 = false; // (whether the variables are pulled out, on a wide page; on a narrow one they always show)
+const noFacts = () => !slim.matches && !listed2, toFacts = (on) => { listed2 = on; facts(); };
+slim.addEventListener("change", facts);
 $("again").onclick = () => begin(); $("anew").onclick = () => { const p = by(run.at); if (!p) return; const c = run.came, b = run.been; begin(p, c && !c.chat && b && b.id === p.id ? { ...c, chat: b.chat, people: b.people } : c); }; for (const k of ["skip", "survive"]) $(k).onclick = () => { $(k).setAttribute("aria-pressed", !lit(k)); show(true); };
 $("lamp").onclick = () => { run.night = !run.night; $("lamp").setAttribute("aria-pressed", run.night); face($("lamp"), run.night ? "sun" : "moon", run.night ? $t("Day") : $t("Night")); show(true); };
 $("loud").onclick = () => { run.loud = !run.loud; $("loud").setAttribute("aria-pressed", run.loud); face($("loud"), run.loud ? "sound" : "quiet", run.loud ? $t("Sound is on") : $t("Sound is off")); show(true); };
@@ -913,7 +918,7 @@ $("kept").onclick = () => tried(stories); slim.addEventListener("change", replay
 const shutAll = () => { $("menu").hidden = true; noTongues(); noPanels(); $("pop").hidden = true; };
 const tab = (play) => { document.body.classList.toggle("play", play); $("tPlay").classList.toggle("on", play); $("tMap").classList.toggle("on", !play); if (!play) place(); }; $("tMap").onclick = () => tab(false); $("tPlay").onclick = () => { tab(true); replay(); };
 // plays the story from its start, in the preview, which comes back for it; while it is there, the button closes it
-$("bPlay").onclick = () => { if (playing()) { paned(false); return; } if (!by(start)) { toast($t("The story has no start. Click a passage, then “Start the story here”.")); return; } if (slim.matches) tab(true); else paned(true); begin(); };
+$("bPlay").onclick = () => { if (playing()) { paned(false); return; } if (!by(start)) { toast($t("The story has no start. Click a passage, then “Checkpoint” and “Start the story here”.")); return; } if (slim.matches) tab(true); else paned(true); begin(); };
 
 /* the story: kept in this browser as it is written (shelf.js), exported, imported, opened.
    D: what of it isn't on the map. rec: its record. media: its files, by name */
@@ -1158,7 +1163,7 @@ const PUTS = [$n("Carries on in another chat, with one person or a group."), $n(
 const SAYS = "Alice: Are you awake?", TOUR = [
   ["", BASICS[0][1], $n("A story is made of passages, and this button adds one."), () => {}, BASICS[0][4]],
   ["", $n("Open a passage"), $n("Double click or double tap a passage to write in it."), (p) => { if (slim.matches) for (const w of [...wins]) lower(w.id); visit(p); }, (p) => [map.querySelector(`.card[data-id="${p.id}"]`)]],
-  ["", $n("Passage name"), $n("Choices lead to the passage by this name. Readers never see it."), (p) => openIt(p.id), (p) => [win(p.id)?.el.querySelector(".name")]],
+  ["", $n("Passage name"), $n("Choices lead to the passage by this name. Readers see it only if a choice has no words of its own."), (p) => openIt(p.id), (p) => [win(p.id)?.el.querySelector(".name")]],
   ["", $n("Text"), $n("Write one message per line, after the name of who says it: {line}"), () => {}, (p) => [win(p.id)?.el.querySelector(".code")]],
   ["", $n("Add to the text"), "", () => {}, (p) => [win(p.id)?.el.querySelector(".ins")]],
   ...BASICS.slice(0x01),
@@ -1256,7 +1261,7 @@ function setTo(k, v) { const t = passageOf("StorySettings")?.text || "", r = new
 const PAINT = [["background", $n("Background")], ["panel", $n("Bars and panels")], ["text", $n("Text")], ["muted", $n("Small text")], ["line", $n("Lines")], ["button", $n("Buttons")], ["bubble", $n("Their messages")], ["bubble text", $n("Words in them")], ["mine", $n("Your messages")], ["mine text", $n("Words in them")], ["accent", $n("Send button and marks")], ["accent text", $n("Words on them")], ["active", $n("Links")], ["wait", $n("Card of a wait")], ["wait text", $n("Words on it")]], ROUGH = { round: $n("Round"), soft: $n("Soft"), square: $n("Square") }, camel = (k) => k.replace(/ (\w)/g, (m, c) => c.toUpperCase());
 const THEMED = () => ["skin", "lock skin", "mode", "skin name", "bubbles", "pictures", "text font", "title font", "message sound", "sent sound", "choice sound", "layout", ...PAINT.flatMap(([k]) => ["light " + k, "dark " + k])];
 const SHEET = `/* Change anything here: the preview shows it at once.
-   .story is the whole screen; every other name is in the docs, behind the question mark. */
+   .story is the whole screen; every other name is in the docs, under Help in the gear menu. */
 .message {
   border-radius: 18px;
 }

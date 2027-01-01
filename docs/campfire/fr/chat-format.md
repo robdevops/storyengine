@@ -168,7 +168,7 @@ Alice: Fermé.
 
 | Ligne | Ce qu’elle fait |
 |---|---|
-| `[set a_cle]` | Rend cette variable vraie |
+| `[set a_cle]`, `[set a_cle to false]` | Rend cette variable vraie, ou fausse |
 | `[set confiance to 3]`, `[set animal to "Rose"]` | Lui donne un nombre ou du texte ; le texte est entre guillemets droits |
 | `[set confiance + 1]`, `[set confiance - 1]` | Ajoute à un nombre, ou en retire. Un nombre jamais défini commence à 0 |
 | `[if a_cle]`, `[if not a_cle]` | La suite s’affiche seulement si ce fait est vrai, ou seulement s’il ne l’est pas |
@@ -183,8 +183,8 @@ Alice: Fermé.
   devant : `Alice: Viens ici, $animal !`
 - **Un `[if …]` peut en contenir un autre**, avec son propre `[end if]`.
 - Ce sont les `<<if $a_cle>>`, `<<elseif>>`, `<<else>>`, `<<endif>>` et `<<set $a_cle to
-  1>>` de SugarCube, qu’on peut toujours écrire, même au milieu d’une ligne. Ceux de Harlowe,
-  `(if: $a_cle)[…]`, ne marchent pas.
+  true>>` de SugarCube, qu’on peut toujours écrire, même au milieu d’une ligne. Ceux de
+  Harlowe, `(if: $a_cle)[…]`, ne marchent pas.
 - En ink, utilisez ceux d’ink : `VAR a_cle = false` en haut, `~ a_cle = true`, et
   `{a_cle: … - else: … }`.
 
@@ -229,8 +229,8 @@ stories/night-walk/
   **les messages vocaux** des MP3 de 2 Mo au plus, tout comme **les effets sonores**, **la
   musique** des MP3 de 20 Mo au plus, et **les vidéos** des MP4. Un fichier manquant, trop
   lourd ou d’un autre type est ignoré : sa légende est envoyée seule, ou `[picture]` s’il n’en
-  a pas, et une note, ou `storyengine check`, dit pourquoi. Seuls les fichiers de `media` sont
-  lus.
+  a pas, et `storyengine check` dit pourquoi. Seuls sont lus les fichiers de `media`, et un
+  `skin.css` à côté de l’histoire.
 - **Depuis Twine**, utilisez *Build → Export As Twee* (Twine 2.6 ou version plus récente). Le
   fichier commence au passage que Twine marque comme départ, ou à `Start` si aucun ne l’est.
   Le format d’histoire choisi dans Twine n’a pas d’importance, car le lecteur joue l’histoire
@@ -302,8 +302,8 @@ trouve davantage. Il fait partie du [programme
 storyengine check -v night-walk
 ```
 
-Il signale ce qui ne peut pas être joué, les passages où rien ne mène et, avec la ligne ou le
-nœud :
+Il signale ce qui ne peut pas être joué, les passages où rien ne mène, les boucles infinies
+et, avec la ligne ou le nœud :
 
 - un mot qui est sans doute un mot-clé mal écrit (`[pictrue gate.png]`), avec une suggestion, et
   un mot-clé auquel il manque la suite ;
