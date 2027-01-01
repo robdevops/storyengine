@@ -119,6 +119,32 @@ func TestStrip(t *testing.T) {
 	}
 }
 
+// TestStripPlayer checks that scripts/strip.js can read the whole player,
+// games and all, as the app's build gives it: no other test does.
+func TestStripPlayer(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no Node")
+	}
+	out, err := exec.Command(node, "scripts/strip.js", "web/player.html").Output()
+	if err != nil {
+		t.Fatalf("%v: %s", err, err.(*exec.ExitError).Stderr)
+	}
+	f := filepath.Join(t.TempDir(), "p.js")
+	m := regexp.MustCompile(`(?s)\n<script>\n(.*?)</script>`).FindAllSubmatch(out, -1)
+	if len(m) == 0 {
+		t.Fatal("no script in the page")
+	}
+	for _, s := range m {
+		if err := os.WriteFile(f, s[1], 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(node, "--check", f).CombinedOutput(); err != nil {
+			t.Errorf("%v: %.400s", err, out)
+		}
+	}
+}
+
 // storyFolder is the files of a folder for the pages' script, by path, in base64.
 func storyFolder(t *testing.T, dir string) string {
 	t.Helper()

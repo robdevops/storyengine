@@ -19825,7 +19825,7 @@ async function filmDo(e, hold, late) {
     bar.addEventListener("click", async () => { if (asked) return; asked = true; const a = await say("The videos are being downloaded." + (hold ? " The story goes on when they are here." : ""), [{ label: hold ? "Skip the videos" : "Stop", value: "stop" }, { label: "Keep downloading", value: "keep", cls: "primary" }]); asked = false; if (a === "stop") ctl.abort(); });
     try {
       urls = await filmBases(j, ctl.signal); let b = null; if (!urls.length) throw filmBad("gone");
-      for (const u of urls) { try { b = await filmGet(u, j.mb, ctl.signal, (n, of) => { bar.textContent = "Downloading the videos: " + Math.floor(n / 1e6) + " of " + (of > 0 ? "" : "about ") + (of > 0 ? Math.ceil(of / 1e6) : j.mb) + " MB"; }); break; } catch (x) { if (!["gone", "shut"].includes(x.kind)) throw x; bad = bad && bad.kind === "shut" ? bad : x; } }
+      for (const u of urls) { try { b = await filmGet(u, j.mb, ctl.signal, (n, full) => { bar.textContent = "Downloading the videos: " + Math.floor(n / 1e6) + " of " + (full > 0 ? "" : "about ") + (full > 0 ? Math.ceil(full / 1e6) : j.mb) + " MB"; }); break; } catch (x) { if (!["gone", "shut"].includes(x.kind)) throw x; bad = bad && bad.kind === "shut" ? bad : x; } }
       if (b) { bad = null; bar.textContent = "Unpacking the videos \u2026"; await filmKeep(b, j, mine); came = true; } else throw bad;
     } catch (x) { bad = x; }
     bar.remove(); if (!live() || UC.film !== film) return; UC.film = null;
