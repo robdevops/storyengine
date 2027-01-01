@@ -149,10 +149,23 @@ What is different from Android:
   one while it is closed. The icon at their left is always the app's, so the
   story's picture is at their right.
 - There is no *Update app*, and links to published stories open in the browser.
+- **Opening files:** in the Files app or anywhere else with a share button,
+  *Share* and then *Campfires* opens a story's `.zip`, `.twee`, `.tw`, `.json`
+  or `.html` file. An app with its own story (`STORY_FOLDER`) takes none.
+- **Sounds** of a story keep to the silent switch and leave another app's music playing.
+  A voice message or a video the reader starts is heard all the same, as in
+  other chat apps, and the story's music is silent meanwhile. The web player
+  does the same in Safari.
+- **Privacy:** [PrivacyInfo.xcprivacy](ios/PrivacyInfo.xcprivacy) tells Apple
+  what the app keeps and sends: saves stay in the app; an ending reached in a
+  story published at campfires.ink sends the story and the number of choices,
+  nothing of who read it. An app with its own story sends nothing. The App
+  Store asks the same questions once more in a form of its own.
 
 The `ios` workflow builds the project on one of GitHub's Macs when these files
 change on a branch, and plays [a story](ios/test/story/test.twee) in the
 simulator: it answers the question about notifications, leaves the app, and
 opens it again from a notification, with the app in the background and with it
-closed. No Apple account is needed for that. The app is still to be tried on a
-real iPhone.
+closed. It then builds the app without a story and sends it two story files. No
+Apple account is needed for that. The app is still to be tried on a real
+iPhone: the silent switch and calls can't be tested in a simulator.

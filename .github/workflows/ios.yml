@@ -1,6 +1,6 @@
 name: ios
 # Builds the iPhone and iPad app (mobile/ios.sh) on one of GitHub's Macs and plays a story in it in the simulator,
-# notifications too. It needs no Apple account, and what it builds runs only in a simulator.
+# notifications too; then makes one without a story and sends it a story's file. It needs no Apple account, and what it builds runs only in a simulator.
 on:
   workflow_dispatch:
   push:
@@ -33,13 +33,23 @@ jobs:
           xcodebuild -version
           phone=$(xcrun simctl list devices available | sed -n 's/^ *\(iPhone [^(]*\) (.*/\1/p' | tail -1)
           echo "on $phone"
-          xcodebuild test -project mobile/build/ios/App/App.xcodeproj -scheme AppTests -destination "platform=iOS Simulator,name=$phone" -resultBundlePath "$RUNNER_TEMP/result.xcresult" -quiet
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcodebuild test -project mobile/build/ios/App/App.xcodeproj -scheme AppTests -only-testing:AppTests/AppTests/testNotifications -destination "platform=iOS Simulator,name=$phone" -resultBundlePath "$RUNNER_TEMP/result.xcresult" -quiet
+      - name: open a file
+        run: |
+          APP_NAME=Campfires APP_ID=ink.campfires.files mobile/ios.sh -
+          cat mobile/ios/test/sounds.js >> mobile/build/ios/App/App/public/app.js
+          ruby mobile/ios/test/add.rb mobile/build/ios/App/App.xcodeproj mobile/ios/test/AppTests.swift
+          xcodebuild test -project mobile/build/ios/App/App.xcodeproj -scheme AppTests -only-testing:AppTests/AppTests/testFile -destination "platform=iOS Simulator,name=$PHONE" -derivedDataPath "$RUNNER_TEMP/files" -resultBundlePath "$RUNNER_TEMP/files.xcresult" -quiet
+          plutil -lint "$RUNNER_TEMP"/files/Build/Products/Debug-iphonesimulator/App.app/PrivacyInfo.xcprivacy
       - name: what failed
         if: failure()
-        run: xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/result.xcresult" | cut -c1-6000
+        run: for r in result files; do xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/$r.xcresult" | cut -c1-6000 || true; done
       - name: pictures
         if: always()
-        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/pictures"
+        run: |
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/pictures"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/files.xcresult" --output-path "$RUNNER_TEMP/pictures/files" && (cd "$RUNNER_TEMP/pictures/files" && mv manifest.json ../files.json && mv *.png ..) || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -51,4 +61,4 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/pictures"
           for f in *.png; do sips -s format jpeg -s formatOptions 45 -Z 700 "$f" --out small.jpg > /dev/null; echo "PIC $f $(base64 -i small.jpg | tr -d '\n')"; done
-          echo "PIC manifest.json $(base64 -i manifest.json | tr -d '\n')"
+          for f in manifest files; do [ ! -f $f.json ] || echo "PIC $f.json $(base64 -i $f.json | tr -d '\n')"; done

@@ -10620,6 +10620,17 @@ musicEl.loop = true;
 musicEl.preload = 'auto';
 const MUSIC_MIN_BYTES = 500000; // sound effects are small; music tracks are large files
 const musicKeyLS = () => 'music:' + G.gameId;
+// On an iPhone or iPad the sounds keep to the silent switch and leave another app's music playing, as a chat app's do. What the
+// reader starts, a voice message or a video, is heard all the same, and the music waits for it, as it would be heard with it.
+// A game with a screen and videos of its own plays as the browser would play it.
+let soundRest = "ambient";
+function soundOver(on, rest = soundRest) {
+  soundRest = rest;
+  const a = navigator.audioSession; if (!a) return; // (only Apple's browsers have it)
+  const kind = on ? "playback" : rest; if (a.type !== kind) a.type = kind;
+  musicEl.muted = on;
+}
+soundOver(false);
 
 function musicCands() {
   const nonSfx = G.audio.filter((a) => !a.sfx);
@@ -15542,6 +15553,7 @@ async function startGame(files, stored) {
   await allowedStart(files, v0); // GAMES
   chatStop();
 /* [GAMES */
+  soundOver(false, v0.net || v0.uni || v0.scn ? "auto" : "ambient");
   if (v0.net) { uniStop(); return startNet(files, stored); }
   if (v0.uni) return startUni(files, stored);
   netStop(); uniStop();
@@ -19398,7 +19410,7 @@ const SND = (() => {
 // A game's sounds as they are played: short ones kept, long ones read when they are asked for.
 class UniSounds {
   constructor(b, tables) { this.b = b; this.tables = tables; this.kept = new Map(); this.on = new Set(); this.ac = null; this.out = null; this.off = false; }
-  wake() { if (!this.ac && typeof AudioContext !== "undefined") { this.ac = new AudioContext(); this.out = this.ac.createGain(); this.out.connect(this.ac.destination); this.mute(this.off); this.ac.onstatechange = () => { if (this.awake) this.awake(); }; if (this.ac.state === "running" && this.awake) this.awake(); } if (this.ac && this.ac.state === "suspended") this.ac.resume().catch(() => {}); }
+  wake() { if (!this.ac && typeof AudioContext !== "undefined") { this.ac = new AudioContext(); this.out = this.ac.createGain(); this.out.connect(this.ac.destination); this.mute(this.off); this.ac.onstatechange = () => { if (this.awake) this.awake(); }; if (this.ac.state === "running" && this.awake) this.awake(); } if (this.ac && this.ac.state !== "running") this.ac.resume().catch(() => {}); }
   async samples(x) {
     const k = x[0].name + ":" + x[1].id; if (this.kept.has(k)) return this.kept.get(k); const c = SND.clip(x[0], x[1]), ac = this.ac; if (!c.n || !ac) return null;
     const q = SND.bank(await this.b.bytes(c.file, c.at, c.n)); let a = null; if (!q) return null;
@@ -19408,7 +19420,7 @@ class UniSounds {
   }
   // Plays clip x: {stop(), pause(), go(), at()}, or null if this browser has no way to. o.done runs after the last of it.
   async play(x, o = {}) {
-    if (!x || !this.ac) return null; if (this.ac.state === "suspended") await Promise.race([this.ac.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]); // (it is till it has started)
+    if (!x || !this.ac) return null; if (this.ac.state !== "running") await Promise.race([this.ac.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]); // (it is till it has started)
     if (!this.ac || this.ac.state !== "running") return null; let a; try { a = await this.samples(x); } catch (e) { return null; } if (!a || !this.ac) return null;
     const ac = this.ac, gain = ac.createGain(); gain.gain.value = o.vol == null ? 1 : o.vol; gain.connect(o.music ? ac.destination : this.out); let src = null, from = 0, off = 0;
     const h = { s: a.duration, going: false, at: () => { const t = h.going ? off + ac.currentTime - from : off; return o.loop ? t % a.duration : Math.min(a.duration, t); }, go: () => { if (h.going) return; src = ac.createBufferSource(); src.buffer = a; src.loop = !!o.loop; src.connect(gain); from = ac.currentTime; const me = src; src.onended = () => { if (src === me && h.going) { h.going = false; off = 0; this.on.delete(h); if (o.done) o.done(); } }; src.start(0, off); h.going = true; this.on.add(h); }, pause: () => { if (!h.going) return; off = h.at(); h.going = false; const s = src; src = null; s.stop(); }, stop: () => { h.pause(); this.on.delete(h); gain.disconnect(); }, music: !!o.music,
@@ -22039,6 +22051,7 @@ const CHATWORDS = (() => {
     fanMiss: ["The fan translations could not be fetched.", "Die Fan-Übersetzungen konnten nicht geladen werden.", "Les traductions de fans n’ont pas pu être chargées.", "No se pudieron cargar las traducciones de fans.", "Impossibile caricare le traduzioni dei fan.", "Não deu para carregar as traduções de fãs.", "De fanvertalingen konden niet worden geladen.", "Nie udało się pobrać tłumaczeń fanów.", "Fanöversättningarna kunde inte hämtas.", "Hayran çevirileri alınamadı.", "Не удалось загрузить фанатские переводы.", "Не вдалося завантажити фанатські переклади.", "ファン翻訳を読み込めませんでした。", "팬 번역을 불러오지 못했어요.", "无法获取玩家翻译。"], // GAMES
     fanNew: ["Added: {language}. Choose it in the settings.", "Neu: {language}. Wähle es in den Einstellungen.", "Ajouté : {language}. À choisir dans les réglages.", "Nuevo idioma: {language}. Elígelo en la configuración.", "Aggiunto: {language}. Sceglilo nelle impostazioni.", "Adicionado: {language}. Escolha nas configurações.", "Toegevoegd: {language}. Kies het in de instellingen.", "Dodano: {language}. Wybierz go w ustawieniach.", "Tillagt: {language}. Välj det i inställningarna.", "Eklendi: {language}. Ayarlardan seçebilirsin.", "Добавлено: {language}. Выбери в настройках.", "Додано: {language}. Вибери в налаштуваннях.", "追加：{language}。設定で選べます。", "추가됨: {language}. 설정에서 고를 수 있어요.", "已添加：{language}。可在设置中选择。"], // GAMES
     pasteLink: ["Or paste a link to a story", "Oder füge einen Link zu einer Geschichte ein", "Ou colle le lien d’une histoire", "O pega el enlace de una historia", "Oppure incolla il link di una storia", "Ou cole o link de uma história", "Of plak een link naar een verhaal", "Albo wklej link do historii", "Eller klistra in en länk till en berättelse", "Ya da bir hikâyenin bağlantısını yapıştır", "Или вставь ссылку на историю", "Або встав посилання на історію", "物語のリンクを貼り付ける", "또는 이야기 링크 붙여넣기", "或粘贴故事链接"],
+    noFile: ["This file couldn’t be read. Send it here again.", "Diese Datei ließ sich nicht lesen. Schick sie noch einmal her.", "Ce fichier n’a pas pu être lu. Envoie-le ici de nouveau.", "No se pudo leer este archivo. Envíalo aquí de nuevo.", "Non è stato possibile leggere questo file. Invialo di nuovo qui.", "Não deu para ler este arquivo. Envie-o para cá de novo.", "Dit bestand kon niet worden gelezen. Stuur het opnieuw hierheen.", "Nie udało się odczytać tego pliku. Wyślij go tu jeszcze raz.", "Filen kunde inte läsas. Skicka hit den igen.", "Bu dosya okunamadı. Buraya yeniden gönder.", "Не удалось прочитать этот файл. Отправь его сюда ещё раз.", "Не вдалося прочитати цей файл. Надішли його сюди ще раз.", "このファイルは読み込めませんでした。もう一度ここに送ってください。", "이 파일을 읽지 못했어요. 여기로 다시 보내 주세요.", "无法读取此文件。请重新发送到这里。"],
     noFetch: ["Nothing could be loaded from this link: there is no connection, or that site doesn’t allow it. Download the file there, then open it here.", "Von diesem Link ließ sich nichts laden: Es gibt keine Verbindung, oder die Website erlaubt es nicht. Lade die Datei dort herunter und öffne sie dann hier.", "Rien n’a pu être chargé depuis ce lien : pas de connexion, ou ce site ne le permet pas. Télécharge le fichier là-bas, puis ouvre-le ici.", "No se pudo cargar nada desde este enlace: no hay conexión o el sitio no lo permite. Descarga el archivo allí y luego ábrelo aquí.", "Non è stato possibile caricare nulla da questo link: manca la connessione o il sito non lo consente. Scarica il file da lì, poi aprilo qui.", "Não deu para carregar nada deste link: sem conexão, ou o site não permite. Baixe o arquivo lá e depois abra aqui.", "Van deze link kon niets worden geladen: er is geen verbinding of die site staat het niet toe. Download het bestand daar en open het hier.", "Nie udało się nic wczytać z tego linku: brak połączenia albo ta strona na to nie pozwala. Pobierz tam plik, a potem otwórz go tutaj.", "Inget kunde laddas från länken: anslutningen saknas eller så tillåter inte webbplatsen det. Ladda ner filen där och öppna den sedan här.", "Bu linkten bir şey yüklenemedi: bağlantı yok ya da o site izin vermiyor. Dosyayı oradan indir, sonra burada aç.", "По этой ссылке ничего не загрузилось: нет подключения или сайт этого не позволяет. Скачай файл там, а потом открой его здесь.", "За цим посиланням нічого не завантажилося: немає з’єднання або сайт цього не дозволяє. Завантаж файл там, а потім відкрий його тут.", "このリンクからは読み込めませんでした。接続がないか、サイトが許可していません。ファイルをダウンロードしてから、ここで開いてください。", "이 링크에서 불러오지 못했어요. 연결이 없거나 그 사이트가 허용하지 않아요. 파일을 내려받은 다음 여기에서 열어 주세요.", "无法从此链接加载：没有网络连接，或该网站不允许。请先在那里下载文件，再在这里打开。"],
     stoppedLast: ["The last story stopped the player twice, so it wasn’t opened by itself.", "Die letzte Geschichte hat den Player zweimal angehalten und wurde deshalb nicht von selbst geöffnet.", "La dernière histoire a bloqué le lecteur deux fois ; elle n’a donc pas été rouverte toute seule.", "La última historia bloqueó el reproductor dos veces, así que no se abrió sola.", "L’ultima storia ha bloccato il lettore due volte, quindi non è stata riaperta da sola.", "A última história travou o player duas vezes, por isso não foi aberta sozinha.", "Het laatste verhaal liet de speler twee keer vastlopen en is daarom niet vanzelf geopend.", "Ostatnia historia dwa razy zawiesiła odtwarzacz, więc nie otworzyła się sama.", "Den senaste berättelsen låste spelaren två gånger, så den öppnades inte av sig själv.", "Son hikâye oynatıcıyı iki kez dondurdu, bu yüzden kendiliğinden açılmadı.", "Последняя история дважды подвесила плеер, поэтому сама не открылась.", "Остання історія двічі підвісила програвач, тому сама не відкрилася.", "前回の物語でプレーヤーが2回止まったため、自動では開きませんでした。", "지난 이야기에서 플레이어가 두 번 멈춰서 자동으로 열지 않았어요.", "上次的故事让播放器卡住了两次，因此没有自动打开。"],
     noStory: ["There is no story at this link. It was taken down, or the link is wrong.", "Unter diesem Link gibt es keine Geschichte. Sie wurde entfernt, oder der Link ist falsch.", "Il n’y a aucune histoire à ce lien. Elle a été retirée, ou le lien est incorrect.", "No hay ninguna historia en este enlace. La retiraron o el enlace es incorrecto.", "A questo link non c’è nessuna storia. È stata rimossa o il link è sbagliato.", "Não há nenhuma história neste link. Ela foi removida ou o link está errado.", "Er staat geen verhaal op deze link. Het is verwijderd of de link klopt niet.", "Pod tym linkiem nie ma historii. Została usunięta albo link jest błędny.", "Det finns ingen berättelse på den här länken. Den har tagits bort eller så är länken fel.", "Bu bağlantıda hikâye yok. Kaldırılmış ya da bağlantı yanlış.", "По этой ссылке нет истории. Её убрали, или ссылка неверна.", "За цим посиланням немає історії. Її прибрали, або посилання хибне.", "このリンクに物語はありません。削除されたか、リンクが間違っています。", "이 링크에는 이야기가 없어요. 삭제되었거나 링크가 잘못되었어요.", "此链接没有故事。它已被移除，或链接有误。"],
@@ -23711,12 +23724,13 @@ const CHATLOOK = (() => {
     for (const e of root.querySelectorAll("[data-len]")) { const f = e.dataset.len; if (heard.has(f)) continue; heard.add(f);
       const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => { if (Number.isFinite(a.duration)) { lens.set(f, a.duration); if (M) for (const x of root.querySelectorAll("[data-len]")) if (x.dataset.len === f) x.textContent = secs(a.duration); } }; a.src = M.url(f, "sound"); }
   }
-  function stopVoice() { if (!V) return; const v = V; V = null; if (v.x) v.x.stop(); paintVoice(v.id); }
+  function stopVoice() { if (!V) return; const v = V; V = null; if (v.x) v.x.stop(); paintVoice(v.id); over(); }
+  const over = () => { if (M && M.aloud) M.aloud(!!V || !!ID("csView").querySelector("video")); };
   function playVoice(id) {
     if (V && V.id === id) { stopVoice(); return; } stopVoice();
     const m = M.chats.flatMap((c) => M.log(c.id)).find((x) => x.id === id), u = m && M.url(m.file, "sound"); if (!u) return;
     if (M.play) { V = { id }; V.x = M.play(m, stopVoice); tick(); return; }
-    const a = new Audio(u); V = { id, x: { at: () => (a.duration ? Math.min(1, a.currentTime / a.duration) : 0), stop: () => a.pause() } }; a.onended = stopVoice; a.onerror = () => { stopVoice(); toast(word("noVoice"), true); }; a.play().catch(() => stopVoice()); tick();
+    const a = new Audio(u); V = { id, a, x: { at: () => (a.duration ? Math.min(1, a.currentTime / a.duration) : 0), stop: () => a.pause() } }; a.onended = stopVoice; a.onpause = () => { if (V && V.a === a && !a.ended) stopVoice(); }; a.onerror = () => { stopVoice(); toast(word("noVoice"), true); }; over(); a.play().catch(() => stopVoice()); tick();
   }
   function paintVoice(off) {
     const id = off || (V && V.id), e = id && ID("csm" + id); if (!e) return;
@@ -23734,7 +23748,7 @@ const CHATLOOK = (() => {
       const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime; o.frequency.setValueAtTime(520, n); o.frequency.exponentialRampToValueAtTime(780, n + 0.09); g.gain.setValueAtTime(0.09, n); g.gain.exponentialRampToValueAtTime(0.001, n + 0.2); o.connect(g).connect(AC.destination); o.start(n); o.stop(n + 0.21);
     } catch (e) { /* silent */ }
   }
-  root.addEventListener("click", () => { if (M && M.tap) M.tap(); try { if (prefs.sound) { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } } catch (e) { /* silent */ } }, true);
+  root.addEventListener("click", () => { if (M && M.tap) M.tap(); try { if (prefs.sound) { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume().catch(() => {}); } /* (after a call it is "interrupted") */ } catch (e) { /* silent */ } }, true);
 
   // the words that stay on the screen
   function labels() {
@@ -23745,7 +23759,7 @@ const CHATLOOK = (() => {
 
   /* sheets and pages over the chat: each a step into the screen, undone one at a time by its button, Escape and back */
   function into(d) { if (d.open) return; d.showModal(); d.up = true; NAV.push(() => { d.up = false; d.close(); }); }
-  root.addEventListener("close", (e) => { const d = e.target; if (d.classList.contains("kprof")) d.remove(); if (d.id === "csView") d.innerHTML = ""; if (d.id === "csSheet" && !d.open) noteEnd(); if (d.up) { d.up = false; NAV.go(); } }, true);
+  root.addEventListener("close", (e) => { const d = e.target; if (d.classList.contains("kprof")) d.remove(); if (d.id === "csView") { d.innerHTML = ""; over(); } if (d.id === "csSheet" && !d.open) noteEnd(); if (d.up) { d.up = false; NAV.go(); } }, true);
   const backKey = () => `<button class="kib kback" data-close aria-label="${esc(word("goBack"))}">${chatIcon("back")}</button>`;
   // A person's profile, or a group's: the picture, the name, the bio or the members.
   function profile(name, c) {
@@ -23769,7 +23783,7 @@ const CHATLOOK = (() => {
   function view(u, k, text) {
     if (!u) return; stopVoice();
     ID("csView").setAttribute("aria-label", word(k === "video" ? "video" : "picture"));
-    ID("csView").innerHTML = backKey() + (k === "video" ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<div class="kzoom"><img src="${esc(u)}" alt="${esc(text)}" draggable="false"></div>`); if (k !== "video") zoom(ID("csView").lastElementChild); into(ID("csView"));
+    ID("csView").innerHTML = backKey() + (k === "video" ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<div class="kzoom"><img src="${esc(u)}" alt="${esc(text)}" draggable="false"></div>`); if (k !== "video") zoom(ID("csView").lastElementChild); over(); into(ID("csView"));
   }
   // Looking closer at the picture in box: two fingers, a double tap, the wheel or + and -; a drag moves it, never past its edges.
   function zoom(box) {
@@ -23861,7 +23875,7 @@ const CHATLOOK = (() => {
       if (at != null && chatOf(at)) go(at); else show(wide.matches && m.chats.length ? m.chats[0].id : null);
       NAV.trim();
     },
-    stop() { if (!M) return; stopVoice(); PANEL.close(); noteKeep(false, true); jot = null; NAV.clear(); for (const d of root.querySelectorAll("dialog")) { d.up = false; if (d.open) d.close(); } if (ID("csBan")) ID("csBan").remove(); M = base = null; open = null; ID("csOut").hidden = true; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
+    stop() { if (!M) return; stopVoice(); PANEL.close(); noteKeep(false, true); jot = null; NAV.clear(); for (const d of root.querySelectorAll("dialog")) { d.up = false; if (d.open) d.close(); } if (ID("csBan")) ID("csBan").remove(); if (M.aloud) M.aloud(false); M = base = null; open = null; ID("csOut").hidden = true; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
     hide(x) { if (M) { root.hidden = x; if (x) ID("csOut").hidden = true; else dress(); if (x) stopVoice(); else { shown = tray = "\0"; draw(); } } },
     dress() { if (!M) return; const was = M; dress(); ownFonts(); ownSheet(); blocks = []; shown = tray = "\0"; if (was !== M) show(wide.matches && M.chats.length ? M.chats[0].id : null); else draw(); },
     draw() { if (!M) return; light(); draw(); },
@@ -23991,7 +24005,7 @@ async function startChat(files, stored) {
   let S; try { S = v.make(); } catch (e) { throw new Error(v.name + ": " + (e && e.message ? e.message : e)); }
   if (!S.chats.length && !S.cast.length) throw new Error($t("{file}: nobody can speak in this story: it needs a [chat Alice] line.", { file: v.name }));
   const here = CS.on && CS.id === id, names = here ? CS.chats.map((c) => c.id) : [], ends = here ? CS.S.ends : []; // (by their names in the language played so far)
-  CHATWORDS.use(v.code); chatStop();
+  CHATWORDS.use(v.code); chatStop(); soundOver(false, "ambient");
   netStop(); uniStop(); if (SC.on) scnReset(); // GAMES
   E = null; clearTimeout(G.timer); G.files = new Map(); G.scn = G.twee = false; G.app = null; G.langs = []; G.strings = {}; G.gameId = id; G.title = S.title; G.started = true;
   setupStyles({ story: { default: true, alignment: "left" } }); await setupAssets(); applySkin(); musicEl.pause();
@@ -24264,7 +24278,7 @@ const CSM = {
   face(n) { const p = CS.who.get(n); return p && p.file ? CSM.url(p.file, "picture") : null; },
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   get testing() { return CS.testing; }, noted: (m) => CS.noted.has(csNoteKey(m)), note: csNote,
-  answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
+  aloud: soundOver, answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
   get more() { return G.more && (() => { location.href = G.more; }); },
   get foot() { return [...(G.tw ? G.tw.foot : []), ...(G.place ? [[word("report"), reportStory]] : []), [word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...(G.home && onHome() ? [] : G.home ? [[word("other"), () => { top.location.href = G.home + "/play/#library"; }]] : (APP && APP.only) || G.only ? [] : [[word("other"), () => showStart()]])]; },
   settings() { chatSettings({ sound: () => { if (!prefs.sound) csHush(); }, music: csHasMusic(), own: CS.skin.own, more: [
@@ -24936,6 +24950,14 @@ async function openLink(id) {
     await libChange((l) => l.filter((x) => !onHome() || x.id !== "link:" + id).map((x) => (x.id === G.gameId ? { ...x, pub: id, ver: s.changed, pic: undefined } : x))).catch(() => {}); libPicture(); return true;
   } catch (e) { if (turn === opening) tell(e.message || String(e), true); return false; }
 }
+// A file the phone was asked to open with the app (mobile/app.js), taken as if it was dropped. What is wrong with it is said over the story that is open.
+async function openFile(get) {
+  const turn = ++opening, wait = () => new Promise((r) => setTimeout(r, 50)); while (loading) await wait();
+  if (turn !== opening) return; const was = openFiles(), say = (t) => { if ($("#start").hidden) { if (![...$("#toasts").children].some((x) => x.textContent.includes(t))) toast(t); } else startMsg(t, true); };
+  let file; try { file = await get(); } catch (e) { say(libWord("noFile")); return; }
+  while (loading) await wait(); if (turn !== opening) return;
+  await handleInput([{ file, path: file.name }]); const t = $("#startMsg").textContent; if (openFiles() === was && t) say(t);
+}
 // A link pasted: to a published story, or to a file anywhere that its site lets other pages read.
 const linkId = (url) => (/^(?:https?:\/\/(?:www\.)?campfires\.ink\/(?:[\w-]+\/)?stories|https?:\/\/stories\.campfires\.ink|campfire:\/\/story)\/([A-Za-z0-9-]{1,80})(?:\/(?:play\/?|story\.zip)?)?(?:[?#]|$)/.exec(url) || [])[1] || "";
 async function openUrl(text) {
@@ -24957,7 +24979,7 @@ function unpackOwn(z) {
   for (let at = 0; at < text.length; at += step) { const raw = atob(text.slice(at, at + step)), a = new Uint8Array(raw.length); for (let j = 0; j < raw.length; j++) a[j] = raw.charCodeAt(j); parts.push(a); }
   return new Blob(parts);
 }
-async function boot() { await bootStory(); tabSeen(); if (APP) { APP.opened(libTap); APP.linked(openLink); } } // (a tap that started the app waits for the story)
+async function boot() { await bootStory(); tabSeen(); if (APP) { APP.opened(libTap); APP.linked(openLink, APP.only ? null : openFile); } } // (a tap that started the app waits for the story)
 // A story can have a part that never ends, and the story last read opens by itself: so that it can't close the player for
 // good, a mark is kept while one opens or goes on, and after two starts that came to nothing the library is shown instead.
 let aliveTimer = 0;

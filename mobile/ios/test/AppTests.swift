@@ -1,7 +1,8 @@
 import XCTest
 
-/// Plays test/story in the simulator as a person would: allows notifications, leaves the app, waits for the next
+/// testNotifications plays test/story in the simulator as a person would: allows notifications, leaves the app, waits for the next
 /// message's notification and opens it, once with the app still open behind the others and once with it closed.
+/// testFile is for an app without a story of its own: it is sent a file, as from Files or a share sheet, closed and open.
 final class AppTests: XCTestCase {
     let app = XCUIApplication(), home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
@@ -92,6 +93,24 @@ final class AppTests: XCTestCase {
             if app.wait(for: .runningForeground, timeout: 5) { return }
         }
         XCTFail("the notification didn't open the app\n\(said)\n\(home.debugDescription)")
+    }
+
+    func testFile() throws {
+        continueAfterFailure = false
+        guard #available(iOS 16.4, *) else { throw XCTSkip("needs iOS 16.4") }
+        func file(_ name: String, _ words: String) throws -> URL {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            try ":: StoryTitle\n\(name)\n\n:: Start\n[chat Alice]\nAlice: \(words)\n[[Good|End]]\n\n:: End\nAlice: See you there.\n[ending You found the gate.]\n".write(to: url, atomically: true, encoding: .utf8)
+            return url
+        }
+        app.open(try file("The gate.twee", "The gate is open."))
+        let allow = home.buttons["Allow"]
+        see("The gate is open", 180)
+        see("sounds ambient") // (sounds.js says so at the top)
+        text("The gate is open").tap()
+        if allow.waitForExistence(timeout: 12) { allow.tap() }
+        app.open(try file("The lamp.twee", "Who lit the lamp?"))
+        see("Who lit the lamp", 60)
     }
 
     func testNotifications() {
