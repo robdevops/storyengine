@@ -422,7 +422,7 @@ function layout() {
 // passage. The phone in it has the same shape. Until one is moved it has the usual width and a phone's shape. The size is kept for this browser, and a
 // double click on an edge brings back the usual one
 const LIVE = { usual: 324, bar: 254, least: 160, low: 240, own: 0, now: 0 }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
-// want: the phone's width, and its height or 0 for a phone's shape. The buttons under it need LIVE.bar: a narrower phone stands in the middle over them
+// want: the phone's width, and its height or 0 for a phone's shape. The buttons under it need LIVE.bar: a narrower phone stands at their right end, as near the edge as they do
 function sized(want = LIVE.now || LIVE.own) {
   const a = $("live"); if (slim.matches || !a.offsetWidth) return; const rest = a.offsetHeight - $("hold").offsetHeight, tall = map.clientHeight - parseFloat(getComputedStyle(a).marginTop) - foot() - rest, [W, H] = want || [];
   const most = Math.floor(Math.max(LIVE.least, Math.min(H ? Infinity : tall / 2.06, Math.max(LIVE.bar, map.clientWidth - LEAST - 3 * GAP)))), w = Math.round(Math.max(LIVE.least, Math.min(most, W || LIVE.usual))), h = H ? Math.round(Math.max(LIVE.low, Math.min(tall, H))) : 0;
