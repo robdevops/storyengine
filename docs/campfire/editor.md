@@ -18,11 +18,11 @@ The buttons under the phone help with trying things out. On the left, the first 
 the passage that plays, with the variables as they were when the story got there, the
 second starts the whole story over, and the pin shows the passage on the tree map. On
 the right, the first skips the waits, and the second lets the variables survive a
-restart. `[$]` (*Vars*), there when the story has variables, shows or hides them below
+restart. `{x}` (*Vars*), there when the story has variables, shows or hides them below
 the buttons, for setting them by hand.
 
 On the map, the icons on a passage show what is in it: pictures, videos, voice memos,
-locations, sounds, music, waits and checkpoints, with the variables it sets (`[$]`) or
+locations, sounds, music, waits and checkpoints, with the variables it sets (`{x}`) or
 uses (a fork) and who speaks. Rest the pointer on one to read what it is.
 
 Click a line to see which two passages it joins, named at the bottom left; click a name

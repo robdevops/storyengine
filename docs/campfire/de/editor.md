@@ -20,12 +20,12 @@ Die Tasten unter dem Handy sind zum Ausprobieren da. Links startet die erste den
 laufenden Abschnitt neu, mit den Variablen wie beim Betreten, die zweite startet die
 ganze Geschichte neu, und die Ortsmarke zeigt den Abschnitt im Geschichtenbaum. Rechts
 überspringt die erste das Warten, und mit der zweiten bleiben die Variablen bei einem
-Neustart erhalten. `[$]` (*Variablen*) erscheint, wenn die Geschichte Variablen hat, und
+Neustart erhalten. `{x}` (*Variablen*) erscheint, wenn die Geschichte Variablen hat, und
 blendet sie unter den Tasten ein oder aus; dort lassen sie sich auch von Hand setzen.
 
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, dazu die
-Variablen, die er setzt (`[$]`) oder nutzt (eine Gabelung), und wer spricht. Halt den
+Variablen, die er setzt (`{x}`) oder nutzt (eine Gabelung), und wer spricht. Halt den
 Mauszeiger auf eines, um zu lesen, was es ist.
 
 Klicke auf eine Linie, und unten links steht, welche beiden Abschnitte sie verbindet;

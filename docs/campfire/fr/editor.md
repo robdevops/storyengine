@@ -19,13 +19,13 @@ autre avec *Commencer l’histoire ici*.
 Les boutons sous le téléphone servent aux essais. Côté gauche, l’un relance le
 passage en cours, avec les variables telles qu’à l’entrée du passage, le suivant relance
 toute l’histoire, et le repère montre le passage dans l’arbre de l’histoire. Côté droit,
-l’un passe les attentes et le suivant conserve les variables au redémarrage. `[$]`
+l’un passe les attentes et le suivant conserve les variables au redémarrage. `{x}`
 (*Variables*), présent quand l’histoire a des variables, les affiche ou les masque sous
 les boutons, où elles se règlent à la main.
 
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les
-variables qu’il définit (`[$]`) ou utilise (une fourche) et qui y parle. Laissez le
+variables qu’il définit (`{x}`) ou utilise (une fourche) et qui y parle. Laissez le
 pointeur sur une icône pour lire ce que c’est.
 
 Cliquez sur une ligne pour voir, en bas à gauche, quels passages elle relie ; un clic

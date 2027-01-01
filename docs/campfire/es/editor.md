@@ -18,12 +18,12 @@ Los botones de debajo del teléfono son para hacer pruebas. A la izquierda, el p
 reinicia el pasaje en marcha, con las variables como estaban al entrar en él, el segundo
 reinicia toda la historia y el marcador muestra el pasaje en el árbol de la historia. A
 la derecha, el primero salta las esperas y el segundo conserva las variables al
-reiniciar. `[$]` (*Variables*) aparece cuando la historia tiene variables, y las muestra
+reiniciar. `{x}` (*Variables*) aparece cuando la historia tiene variables, y las muestra
 u oculta debajo de los botones, donde se cambian a mano.
 
 En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes
 de voz, ubicaciones, sonidos, música, esperas y puntos de regreso, las variables que
-define (`[$]`) o usa (una bifurcación) y qué personajes hablan. Deja el puntero sobre
+define (`{x}`) o usa (una bifurcación) y qué personajes hablan. Deja el puntero sobre
 uno para leer qué es.
 
 Haz clic en una línea para ver abajo a la izquierda qué dos pasajes une; un clic en un
