@@ -16,7 +16,7 @@ Another version of the same game will most likely play too:
 | Lifeline: Whiteout | v1.1.0 | v1.0.4 | de, en, es, fr, it, ja, ru, zh |
 | Bury Me, My Love | v1.0.27, v2.0.312 | | de, en, es, fr, it, ja (v2.0.312 only) |
 | Dead City | v1.7.14, v1.8.4 | v1.7.8, v1.7.12 | de, en, pt, ru |
-| Duskwood | v1.10.25 | v1.10.17 | de, en, es, fr, it, ja, ko, pl, pt, ru |
+| Duskwood | v1.10.25 | v1.10.17, v1.10.23 | de, en, es, fr, it, ja, ko, pl, pt, ru |
 
 - **The web player** opens only some of these, and only on some devices:
   see [below](#what-the-web-player-and-app-open).
@@ -46,6 +46,7 @@ These versions play as they do from any other copy:
 | Lifeline: Flatline | v1.0.2 |
 | Lifeline: Whiteout | v1.0.4 |
 | Dead City | v1.7.8 |
+| Duskwood | v1.10.23 |
 
 App Store copies of the other games haven't been tested. Illegitimate/decrypted
 copies are refused, unless the game is abandonware on the platform it is

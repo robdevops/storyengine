@@ -552,16 +552,16 @@ computer.
 | a15e772af0b2 | ja | Lifeline: Silent Night (iPhone) | 4 of 5 | 0 | 0 | 52 |
 | a15e772af0b2 | ko | Lifeline: Silent Night (iPhone) | 4 of 5 | 0 | 0 | 52 |
 | a15e772af0b2 | ru | Lifeline: Silent Night (iPhone) | 4 of 5 | 0 | 0 | 52 |
-| 41fd39e9d445 | en | Duskwood | 1 of 1 | 0 | 0 | 171 |
-| 41fd39e9d445 | de | Duskwood | 1 of 1 | 0 | 0 | 171 |
-| 41fd39e9d445 | pt | Duskwood | 1 of 1 | 0 | 0 | 171 |
-| 41fd39e9d445 | ru | Duskwood | 1 of 1 | 0 | 0 | 171 |
-| 41fd39e9d445 | es | Duskwood | 1 of 1 | 0 | 0 | 171 |
-| 41fd39e9d445 | it | Duskwood | 1 of 1 | 0 | 0 | 171 |
-| 41fd39e9d445 | fr | Duskwood | 1 of 1 | 0 | 0 | 171 |
-| 41fd39e9d445 | ko | Duskwood | 1 of 1 | 0 | 0 | 171 |
-| 41fd39e9d445 | pl | Duskwood | 1 of 1 | 0 | 0 | 171 |
-| 41fd39e9d445 | ja | Duskwood | 1 of 1 | 0 | 0 | 171 |
+| 41fd39e9d445 | en | Duskwood | 1 of 1 | 0 | 0 | 150 |
+| 41fd39e9d445 | de | Duskwood | 1 of 1 | 0 | 0 | 164 |
+| 41fd39e9d445 | pt | Duskwood | 1 of 1 | 0 | 0 | 164 |
+| 41fd39e9d445 | ru | Duskwood | 1 of 1 | 0 | 0 | 164 |
+| 41fd39e9d445 | es | Duskwood | 1 of 1 | 0 | 0 | 167 |
+| 41fd39e9d445 | it | Duskwood | 1 of 1 | 0 | 0 | 147 |
+| 41fd39e9d445 | fr | Duskwood | 1 of 1 | 0 | 0 | 148 |
+| 41fd39e9d445 | ko | Duskwood | 1 of 1 | 0 | 0 | 148 |
+| 41fd39e9d445 | pl | Duskwood | 1 of 1 | 0 | 0 | 164 |
+| 41fd39e9d445 | ja | Duskwood | 1 of 1 | 0 | 0 | 164 |
 | e1309a289689 | en | Dead City (iPhone, App Store) | 2 of 2 | 0 | 0 | 0 |
 | e1309a289689 | de | Dead City (iPhone, App Store) | 2 of 2 | 0 | 0 | 0 |
 | e1309a289689 | ru | Dead City (iPhone, App Store) | 2 of 2 | 0 | 0 | 0 |
@@ -570,6 +570,16 @@ computer.
 | 7462eb56522e | de | Dead City (iPhone) | 2 of 2 | 0 | 0 | 0 |
 | 7462eb56522e | ru | Dead City (iPhone) | 2 of 2 | 0 | 0 | 0 |
 | 7462eb56522e | pt | Dead City (iPhone) | 2 of 2 | 0 | 0 | 0 |
+| 2b15a19b2854 | en | Duskwood (iPhone, App Store) | 1 of 1 | 0 | 0 | 150 |
+| 2b15a19b2854 | de | Duskwood (iPhone, App Store) | 1 of 1 | 0 | 0 | 164 |
+| 2b15a19b2854 | pt | Duskwood (iPhone, App Store) | 1 of 1 | 0 | 0 | 164 |
+| 2b15a19b2854 | ru | Duskwood (iPhone, App Store) | 1 of 1 | 0 | 0 | 164 |
+| 2b15a19b2854 | es | Duskwood (iPhone, App Store) | 1 of 1 | 0 | 0 | 167 |
+| 2b15a19b2854 | it | Duskwood (iPhone, App Store) | 1 of 1 | 0 | 0 | 147 |
+| 2b15a19b2854 | fr | Duskwood (iPhone, App Store) | 1 of 1 | 0 | 0 | 148 |
+| 2b15a19b2854 | ko | Duskwood (iPhone, App Store) | 1 of 1 | 0 | 0 | 148 |
+| 2b15a19b2854 | pl | Duskwood (iPhone, App Store) | 1 of 1 | 0 | 0 | 164 |
+| 2b15a19b2854 | ja | Duskwood (iPhone, App Store) | 1 of 1 | 0 | 0 | 164 |
 | f2f41d1c4897 | en | Duskwood (iPhone) | 1 of 1 | 0 | 0 | 150 |
 | f2f41d1c4897 | de | Duskwood (iPhone) | 1 of 1 | 0 | 0 | 164 |
 | f2f41d1c4897 | pt | Duskwood (iPhone) | 1 of 1 | 0 | 0 | 164 |
