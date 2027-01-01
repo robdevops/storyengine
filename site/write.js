@@ -421,12 +421,13 @@ function layout() {
 // the preview's size: its left edge changes the width, its lower edge the height, that corner both, as far as there's room and the map keeps some for a
 // passage. The phone in it has the same shape. Until one is moved it has the usual width and a phone's shape. The size is kept for this browser, and a
 // double click on an edge brings back the usual one
-const LIVE = { usual: 324, bar: 254, least: 160, low: 240, own: 0, now: 0 }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
-// want: the phone's width, and its height or 0 for a phone's shape. The buttons under it need LIVE.bar: a narrower phone stands at their right end, as near the edge as they do
+const LIVE = { usual: 324, least: 160, low: 240, own: 0, now: 0 }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
+// want: the phone's width, and its height or 0 for a phone's shape. Its buttons and variables lie over what is beside and under it, and take no room
 function sized(want = LIVE.now || LIVE.own) {
-  const a = $("live"); if (slim.matches || !a.offsetWidth) return; const rest = a.offsetHeight - $("hold").offsetHeight, tall = map.clientHeight - parseFloat(getComputedStyle(a).marginTop) - foot() - rest, [W, H] = want || [];
-  const most = Math.floor(Math.max(LIVE.least, Math.min(H ? Infinity : tall / 2.06, Math.max(LIVE.bar, map.clientWidth - LEAST - 3 * GAP)))), w = Math.round(Math.max(LIVE.least, Math.min(most, W || LIVE.usual))), h = H ? Math.round(Math.max(LIVE.low, Math.min(tall, H))) : 0;
-  document.body.style.setProperty("--live", Math.max(LIVE.bar, w) + "px"); a.classList.toggle("free", !!h); a.style.setProperty("--wide", w + "px"); a.style.setProperty("--tall", (h || Math.round(w * 2.06)) + "px");
+  const a = $("live"); if (slim.matches || !a.offsetWidth) return; const top = parseFloat(getComputedStyle(a).marginTop), tall = map.clientHeight - top - foot(), [W, H] = want || [];
+  const most = Math.floor(Math.max(LIVE.least, Math.min(H ? Infinity : tall / 2.06, Math.max(LIVE.least, map.clientWidth - LEAST - 3 * GAP)))), w = Math.round(Math.max(LIVE.least, Math.min(most, W || LIVE.usual))), h = H ? Math.round(Math.max(LIVE.low, Math.min(tall, H))) : 0;
+  document.body.style.setProperty("--live", w + "px"); a.classList.toggle("free", !!h); a.style.setProperty("--wide", w + "px"); a.style.setProperty("--tall", (h || Math.round(w * 2.06)) + "px");
+  a.style.setProperty("--below", Math.max(44, map.clientHeight - top - a.offsetHeight - 16) + "px");
   const g = $("gripX"); g.setAttribute("aria-valuemin", LIVE.least); g.setAttribute("aria-valuemax", most); g.setAttribute("aria-valuenow", w); LIVE.high = h; LIVE.wide = w; LIVE.most = most; return [w, h];
 }
 // the page in the phone is at least 390 wide and 560 tall, and drawn larger only where the phone is larger both ways
@@ -448,6 +449,14 @@ function pinches(on) {
   if (!navigator.maxTouchPoints) { on.addEventListener("gesturestart", (e) => { if (!none(e)) { stop(e); from(); } }, tap); on.addEventListener("gesturechange", (e) => { if (p) { stop(e); to(e.scale); } }, tap); on.addEventListener("gestureend", (e) => { if (p) { stop(e); end(); } }, tap); } // (Safari on a Mac)
 }
 pinches($("live"));
+// the phone's two bars, its buttons and the variables, are there while the mouse moves over the phone, or after a tap on it, and for NEAR ms after that. They
+// stay while the mouse is over one of them, or the keyboard is in it. (On a narrow page they have room of their own, and are always there)
+const NEAR = 3000; let nears = 0, byTouch = false;
+function near(e) {
+  if (e?.pointerType) byTouch = e.pointerType === "touch"; const a = $("live"), on = (x) => (!byTouch && x.matches(":hover")) || !!x.querySelector(":focus-visible"); a.classList.add("near"); clearTimeout(nears);
+  nears = setTimeout(() => { if (on(a.querySelector(".row")) || on($("facts"))) near(); else a.classList.remove("near"); }, NEAR);
+}
+for (const k of ["pointerover", "pointermove", "pointerdown", "focusin"]) $("live").addEventListener(k, near); for (const x of [$("live").querySelector(".row"), $("facts")]) x.addEventListener("pointerleave", near);
 for (const g of document.querySelectorAll(".grip")) {
   let d = null; const way = g.dataset.way, by2 = (x, y) => kept2(sized([LIVE.wide + x, $("hold").offsetHeight + y]), x, y);
   // the side that isn't moved keeps the size it's meant to have, also while there's less room for it
@@ -880,7 +889,7 @@ function keys(e) {
   if (!go) return; e.preventDefault(); if (e.repeat && k !== "z" && k !== "y") return; $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", false); noTongues(); go();
 }
 player.then(() => { if (P.length) draw(); }); // (now the loops can be told)
-addEventListener("keydown", keys); { const f = () => { const w = $("frame").contentWindow; [keys, steer].forEach((g) => w.addEventListener("keydown", g)); if (w.playStory && !w.pinched) { w.pinched = true; pinches(w); } }; $("frame").addEventListener("load", f); player.then(f); }
+addEventListener("keydown", keys); { const f = () => { const w = $("frame").contentWindow; [keys, steer].forEach((g) => w.addEventListener("keydown", g)); if (w.playStory && !w.pinched) { w.pinched = true; pinches(w); for (const k of ["pointermove", "pointerdown"]) w.addEventListener(k, near, { capture: true, passive: true }); } }; $("frame").addEventListener("load", f); player.then(f); }
 $("menu").addEventListener("keydown", (e) => { const all = [...$("menu").querySelectorAll("button")], i = all.indexOf(document.activeElement), to = { ArrowDown: all[i + 1] || all[0], ArrowUp: all[i - 1] || all.at(-1) }[e.key]; if (to && !e.ctrlKey && !e.metaKey) { e.preventDefault(); to.focus(); } });
 // Tab goes from one open passage's text to the next, as they lie from the left, and with Shift the other way. From a button in one it goes on as usual
 addEventListener("keydown", (e) => {
