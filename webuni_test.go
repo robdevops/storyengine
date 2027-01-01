@@ -130,6 +130,9 @@ func TestWebUniPlays(t *testing.T) { uniBoth(t, nct.Sample()) }
 // TestWebUniIPhone: so do they with the code of an iPhone app.
 func TestWebUniIPhone(t *testing.T) { uniBothOf(t, nct.Sample(), il2cpptest.FromDomainIPhone) }
 
+// TestWebUniAppStore: and with that of one from the App Store.
+func TestWebUniAppStore(t *testing.T) { uniBothOf(t, nct.Sample(), il2cpptest.FromDomainAppStore) }
+
 // TestWebUniCode: both players give the same code at the story's end, for
 // the answers given, in the reader's language.
 func TestWebUniCode(t *testing.T) {

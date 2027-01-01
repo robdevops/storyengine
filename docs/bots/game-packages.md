@@ -213,7 +213,8 @@ is read. A refused package counts for nothing beside others: a 64-bit
 or Android package of the same game in the folder is read.
 
 The executable of an app from the App Store is encrypted; its story files are
-not. From the code of an encrypted one nothing is found. For the games listed in
+not. From the code of an encrypted one nothing is found, but for a Unity
+game's classes (below). For the games listed in
 [GAMES.md](../../GAMES.md) its rules are built in
 ([GAMES-CAVEATS.md](../../GAMES-CAVEATS.md)); for another,
 if you have its Android package too, use that one.
@@ -223,8 +224,10 @@ if you have its Android package too, use that one.
 2019.3 and later put it. It is read as an Android build is, in full, as
 its code's metadata holds the same ([Unity builds](formats/unity.md)), so
 nothing of the list above but its app id, version, build and name
-applies. Its videos and other loose files are in `Data/Raw`. Encrypted
-code can't be read, and check says so.
+applies. Its videos and other loose files are in `Data/Raw`. An app from
+the App Store plays too when the descriptions of its classes lie outside
+the encrypted part of its code, as they do with a newer engine; otherwise
+check says that its code is encrypted.
 
 ## A package in the stories folder itself
 

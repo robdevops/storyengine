@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/i2"
 	"github.com/robdevops/storyengine/internal/i2/i2test"
 	"github.com/robdevops/storyengine/internal/il2cpp/il2cpptest"
@@ -29,7 +30,12 @@ const (
 // file of its own.
 func glueIPA(t *testing.T, loose bool) map[string][]byte {
 	t.Helper()
-	bin, meta := glueCode(t, il2cpptest.FromDomainIPhone)
+	return glueIPAOf(t, loose, il2cpptest.FromDomainIPhone)
+}
+
+func glueIPAOf(t *testing.T, loose bool, build func(*clr.Domain) (bin, meta []byte)) map[string][]byte {
+	t.Helper()
+	bin, meta := glueCode(t, build)
 	langs := glueLangs("de", "en")
 	files := map[string][]byte{
 		phoneApp + "Info.plist": []byte(ipaInfoOf("org.example.alice", "1.0", "1")),
@@ -54,7 +60,8 @@ func glueIPA(t *testing.T, loose bool) map[string][]byte {
 // TestUnityIPA: an iPhone package of a build made with IL2CPP, its data
 // folder's files compressed in a bundle or loose, is a story in each
 // language, titled as the app names itself, and reads as the Android
-// package of the same story does; check finds nothing wrong.
+// package of the same story does; check finds nothing wrong. So is one
+// from the App Store, its code encrypted.
 func TestUnityIPA(t *testing.T) {
 	resetCanvasGames(t)
 	want := map[string]string{}
@@ -66,12 +73,16 @@ func TestUnityIPA(t *testing.T) {
 		}
 		want[v.unityLang] = bodies(st)
 	}
-	for name, loose := range map[string]bool{"a bundle": false, "loose files": true} {
+	for name, files := range map[string]map[string][]byte{
+		"a bundle":           glueIPA(t, false),
+		"loose files":        glueIPA(t, true),
+		"from the App Store": glueIPAOf(t, true, il2cpptest.FromDomainAppStore),
+	} {
 		t.Run(name, func(t *testing.T) {
 			resetCanvasGames(t)
 			dir := t.TempDir()
 			p := filepath.Join(dir, "alice.ipa")
-			writeTree(t, dir, map[string][]byte{"alice.ipa": zipBytes(t, glueIPA(t, loose), true)})
+			writeTree(t, dir, map[string][]byte{"alice.ipa": zipBytes(t, files, true)})
 			vs, notes := scanPackage(p, "alice")
 			if got := ids(vs); !slices.Equal(got, []string{"alice_en", "alice_de"}) || len(notes) != 0 {
 				t.Fatalf("ids %v, notes %q", got, notes)
@@ -133,7 +144,12 @@ func TestSlimUnityIPA(t *testing.T) {
 // graphs, a video in its data folder's Raw, and is its path.
 func phoneChat(t *testing.T, dir string) string {
 	t.Helper()
-	bin, meta := nodesCode(t, il2cpptest.FromDomainIPhone)
+	return phoneChatOf(t, dir, il2cpptest.FromDomainIPhone)
+}
+
+func phoneChatOf(t *testing.T, dir string, build func(*clr.Domain) (bin, meta []byte)) string {
+	t.Helper()
+	bin, meta := nodesCode(t, build)
 	writeTree(t, dir, map[string][]byte{"chat.ipa": zipBytes(t, map[string][]byte{
 		phoneApp + "Info.plist":            []byte(ipaInfoOf("org.example.chat", "1.0", "1")),
 		phoneApp + "Picnic":                []byte("\xcf\xfa\xed\xfe the app"),
@@ -147,7 +163,8 @@ func phoneChat(t *testing.T, dir string) string {
 }
 
 // TestUnityNodesIPA: an iPhone package of a chat story of node graphs
-// is checked as the Android one is, its video and its sound found.
+// is checked as the Android one is, its video and its sound found, one
+// from the App Store too.
 func TestUnityNodesIPA(t *testing.T) {
 	resetCanvasGames(t)
 	lines := func(p string) string {
@@ -163,23 +180,25 @@ func TestUnityNodesIPA(t *testing.T) {
 		}
 		return strings.Join(keep, "\n")
 	}
-	want, got := lines(nodesAPK(t, t.TempDir())), lines(phoneChat(t, t.TempDir()))
-	if want == "" || got != want {
-		t.Errorf("the iPhone package's check:\n%s\nthe Android one's:\n%s", got, want)
+	want := lines(nodesAPK(t, t.TempDir()))
+	for _, build := range []func(*clr.Domain) (bin, meta []byte){il2cpptest.FromDomainIPhone, il2cpptest.FromDomainAppStore} {
+		if got := lines(phoneChatOf(t, t.TempDir(), build)); want == "" || got != want {
+			t.Errorf("the iPhone package's check:\n%s\nthe Android one's:\n%s", got, want)
+		}
 	}
 }
 
 // TestWebUniIPA: the web player takes the same files, and languages, from
-// an iPhone package as from the Android one.
+// an iPhone package as from the Android one, one from the App Store too.
 func TestWebUniIPA(t *testing.T) {
-	var got [2]struct {
+	var got [3]struct {
 		Files, Langs []string
 		Story        bool
 	}
 	b64 := func(p string) string { return base64.StdEncoding.EncodeToString(readBytesOf(t, p)) }
 	webPage(t, "", `
 const out = []; let first;
-for (const [name, b] of [["chat.apk", "`+b64(nodesAPK(t, t.TempDir()))+`"], ["chat.ipa", "`+b64(phoneChat(t, t.TempDir()))+`"]]) {
+for (const [name, b] of [["chat.apk", "`+b64(nodesAPK(t, t.TempDir()))+`"], ["chat.ipa", "`+b64(phoneChat(t, t.TempDir()))+`"], ["store.ipa", "`+b64(phoneChatOf(t, t.TempDir(), il2cpptest.FromDomainAppStore))+`"]]) {
   const f = new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], name), files = await uniSelect(await gather([{ file: f, path: name }], () => {}), () => {});
   const names = [...files.keys()].filter((n) => n !== "uni/sounds.json").sort(), texts = []; // (that is what it finds in Unity's own library, which the Android one here lacks)
   for (const n of names) if (n.endsWith(".json")) { const j = JSON.parse(await files.get(n).blob.text()); texts.push(n + JSON.stringify(j.game || j)); }
@@ -189,8 +208,10 @@ return out;`, &got)
 	if len(got[0].Files) < 4 || !slices.Contains(got[0].Files, "uni/garten.mp4") || !slices.Equal(got[0].Langs, []string{"de", "en"}) {
 		t.Errorf("the Android package: %+v", got[0])
 	}
-	if !slices.Equal(got[1].Files, got[0].Files) || !slices.Equal(got[1].Langs, got[0].Langs) || !got[1].Story {
-		t.Errorf("the iPhone package: %+v, not %+v", got[1], got[0])
+	for _, g := range got[1:] {
+		if !slices.Equal(g.Files, got[0].Files) || !slices.Equal(g.Langs, got[0].Langs) || !g.Story {
+			t.Errorf("the iPhone package: %+v, not %+v", g, got[0])
+		}
 	}
 }
 

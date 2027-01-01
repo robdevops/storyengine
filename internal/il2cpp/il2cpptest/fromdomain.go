@@ -43,6 +43,15 @@ func FromDomainIPhone(d *clr.Domain) (bin, meta []byte) {
 	return b.Bytes()
 }
 
+// FromDomainAppStore is FromDomain for an iPhone app of a newer engine as
+// the App Store sends it: metadata of version 31, the library's pointers
+// in chains and its code encrypted.
+func FromDomainAppStore(d *clr.Domain) (bin, meta []byte) {
+	b := fromDomainOf(d)
+	b.Version, b.Lib.MachO, b.Lib.Chained, b.Lib.AppStore = 31, true, 2, true
+	return b.Bytes()
+}
+
 func fromDomainOf(d *clr.Domain) *Build {
 	f := &fromDomain{
 		d: d, types: map[*clr.Type]*Type{}, stubs: map[[3]string]*Type{}, modules: map[string]*Module{},

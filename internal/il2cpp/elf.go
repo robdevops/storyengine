@@ -67,12 +67,14 @@ type Binary struct {
 
 	r    io.ReaderAt
 	segs []segment // by vaddr, not overlapping
+	shut bool      // one of them is encrypted
 }
 
 type segment struct {
 	vaddr, memsz uint64
 	off, filesz  uint64
 	flags        uint32
+	shut         bool     // encrypted: nothing of it is read
 	data         []byte   // filesz bytes, for a writable segment; nil for the others
 	reloc        []uint64 // for a writable segment, a bit per 8-byte word a relocation wrote
 }
@@ -463,7 +465,7 @@ func (b *Binary) seg(va uint64) *segment {
 // part from there on.
 func (b *Binary) fileAt(va uint64) (off, avail uint64, ok bool) {
 	s := b.seg(va)
-	if s == nil || va-s.vaddr >= s.filesz {
+	if s == nil || s.shut || va-s.vaddr >= s.filesz {
 		return 0, 0, false
 	}
 	return s.off + va - s.vaddr, s.filesz - (va - s.vaddr), true
@@ -483,7 +485,7 @@ func (b *Binary) readFile(va uint64, p []byte) bool {
 // segment's file part read as zero.
 func (b *Binary) read(va uint64, p []byte) bool {
 	s := b.seg(va)
-	if s == nil || s.memsz-(va-s.vaddr) < uint64(len(p)) {
+	if s == nil || s.shut || s.memsz-(va-s.vaddr) < uint64(len(p)) {
 		return false
 	}
 	clear(p)

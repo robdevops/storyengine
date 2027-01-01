@@ -138,6 +138,9 @@ func Open(bin io.ReaderAt, binSize int64, meta []byte) (*Image, error) {
 	}
 	reg, err := findRegistration(b, md)
 	if err != nil {
+		if b.shut {
+			err = fmt.Errorf("%w (its code is encrypted)", err)
+		}
 		return nil, err
 	}
 	im := &Image{

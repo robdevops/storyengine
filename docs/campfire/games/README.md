@@ -107,7 +107,10 @@ such a copy:
   joined by `|`, other links are offered as choices too. For three games
   what is lost of these rules, their checkpoints, their busy lines and who
   speaks is built in;
-- a Unity game doesn't play, as its story can't be read without the code.
+- a Unity game plays as from any other copy when the descriptions of its
+  classes lie outside the encrypted part, as they do with a newer engine;
+  otherwise it is refused. Its sounds packed as Vorbis are not heard, as
+  the tables they need are in that part.
 
 A Unity chat game's plays as its Android package does, with the same look
 ([Unity chat games](unity.md)).

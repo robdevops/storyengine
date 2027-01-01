@@ -316,7 +316,9 @@ SceneCanvas graphs. storyengine's few words of its own (the away
 notice, the waiting reminder and the day word) are taken from the
 game's localization terms by their keys, which are code names, not
 text. The web player (`web/player.html`, `DAY_ACTS`) finds the screens by
-the names of the code's classes, fields and methods too.
+the names of the code's classes, fields and methods too. Its App Store
+copy for iPhone needs nothing either: its classes are described outside
+the encrypted part of its code.
 
 ## Playthrough results
 
@@ -528,6 +530,10 @@ computer.
 | 41fd39e9d445 | ko | Duskwood | 1 of 1 | 0 | 0 | 171 |
 | 41fd39e9d445 | pl | Duskwood | 1 of 1 | 0 | 0 | 171 |
 | 41fd39e9d445 | ja | Duskwood | 1 of 1 | 0 | 0 | 171 |
+| e1309a289689 | en | Dead City (iPhone, App Store) | 2 of 2 | 0 | 0 | 0 |
+| e1309a289689 | de | Dead City (iPhone, App Store) | 2 of 2 | 0 | 0 | 0 |
+| e1309a289689 | ru | Dead City (iPhone, App Store) | 2 of 2 | 0 | 0 | 0 |
+| e1309a289689 | pt | Dead City (iPhone, App Store) | 2 of 2 | 0 | 0 | 0 |
 | 7462eb56522e | en | Dead City (iPhone) | 2 of 2 | 0 | 0 | 0 |
 | 7462eb56522e | de | Dead City (iPhone) | 2 of 2 | 0 | 0 | 0 |
 | 7462eb56522e | ru | Dead City (iPhone) | 2 of 2 | 0 | 0 | 0 |

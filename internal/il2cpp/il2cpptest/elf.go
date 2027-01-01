@@ -61,6 +61,12 @@ type ELF struct {
 	MachO bool      // an iPhone app's library instead: its segments and Cmds alone
 	Cmds  []MachCmd // more of its load commands, for example LCChainedFixups
 
+	// Chained has a Mach-O library's pointers in chains, of this kind (2
+	// or 6). AppStore encrypts its segments of code, as an app from the
+	// App Store has them.
+	Chained  uint16
+	AppStore bool
+
 	relr []uint64
 }
 

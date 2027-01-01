@@ -17587,16 +17587,38 @@ const IL2 = (() => {
     const U32 = (va) => { const s = seg(va); if (!s || !s.v) return -1; const r = va - s.va; return r + 4 > s.fs ? (r + 4 > s.ms ? -1 : 0) : s.v.getUint32(r, true); };
     return { segs, seg, U64, U32 };
   }
-  // An iPhone app's library (Mach-O): its pointers are in the file as they are.
+  // An iPhone app's library (Mach-O): its pointers are in the file as they are, or in chains. In an app from the
+  // App Store the part with its code is encrypted: that one is left alone, and a read there finds nothing.
   async function macho(blob, h) {
     if (h.getUint32(4, true) !== 0x100000c) throw bad("not 64-bit code");
-    const segs = [], n = h.getUint32(16, true), c = new DataView((await readBytes(blob, 32, h.getUint32(20, true))).buffer);
+    const segs = [], order = [], n = h.getUint32(16, true); let list = null, shut = null; const c = new DataView((await readBytes(blob, 32, h.getUint32(20, true))).buffer);
     for (let i = 0, p = 0; i < n && p + 8 <= c.byteLength; i++, p += Math.max(8, c.getUint32(p + 4, true))) {
-      const k = c.getUint32(p, true); if (k === 0x80000034) throw bad("its pointers are in chains"); if ((k === 0x21 || k === 0x2c) && c.getUint32(p + 16, true)) throw bad("its code is encrypted");
+      const k = c.getUint32(p, true); if (k === 0x80000034) list = [c.getUint32(p + 8, true), c.getUint32(p + 12, true)]; if ((k === 0x21 || k === 0x2c) && c.getUint32(p + 16, true)) shut = [c.getUint32(p + 8, true), c.getUint32(p + 12, true)];
       if (k !== 0x19) continue; const [va, ms, off, fs] = [24, 32, 40, 48].map((x) => u64(c, p + x)), w = c.getUint32(p + 60, true) & 2;
-      if (ms) segs.push({ va, ms, off, fs, w, v: new DataView((await readBytes(blob, off, fs)).buffer) }); // (the one of code has data that needs no relocation too)
+      const s = { va, ms, off, fs, w, v: null }; order.push(s); if (ms) segs.push(s);
     }
-    return mapped(segs);
+    for (const s of segs) if (!shut || s.off >= shut[0] + shut[1] || shut[0] >= s.off + s.fs) s.v = new DataView((await readBytes(blob, s.off, s.fs)).buffer); // (the one of code has data that needs no relocation too)
+    for (const s of segs) if (s.w && !s.v) throw bad("its data is encrypted");
+    if (list) chains(new DataView((await readBytes(blob, ...list)).buffer), order);
+    return Object.assign(mapped(segs), { shut: !!shut });
+  }
+  // The pointers in chains, put in place as the loader would: a target's low 36 bits, its high 8, how many steps
+  // of 4 bytes on the next one is, and whether it is in another library.
+  function chains(f, order) {
+    const wrong = () => bad("its chained pointers"), u32 = (p) => { if (p + 4 > f.byteLength) throw wrong(); return f.getUint32(p, true); }, u16 = (p) => { if (p + 2 > f.byteLength) throw wrong(); return f.getUint16(p, true); };
+    const from = u32(4), n = u32(from), base = (order.find((s) => !s.off && s.fs) || { va: 0 }).va; if (u32(0) || n > order.length) throw wrong();
+    for (let k = 0; k < n; k++) {
+      const off = u32(from + 4 + 4 * k), p = from + off, s = order[k]; if (!off) continue;
+      const page = u16(p + 4), kind = u16(p + 6), pages = u16(p + 20); if ((kind !== 2 && kind !== 6) || !s.w || !s.v || (page !== 0x1000 && page !== 0x4000)) throw wrong();
+      for (let i = 0; i < pages; i++) {
+        let at = u16(p + 22 + 2 * i); if (at === 0xffff) continue;
+        for (let next = 1; next; at += 4 * next) {
+          const r = i * page + at; if (at >= page || r + 8 > s.fs) throw wrong();
+          const lo = s.v.getUint32(r, true), hi = s.v.getUint32(r + 4, true), to = lo + (hi & 15) * 4294967296 + (kind === 6 ? base : 0); next = (hi >>> 19) & 0xfff;
+          s.v.setUint32(r, hi >>> 31 ? 0 : to >>> 0, true); s.v.setUint32(r + 4, hi >>> 31 ? 0 : Math.floor(to / 4294967296) + ((hi >>> 4) & 255) * 16777216, true);
+        }
+      }
+    }
   }
   async function elf(blob) {
     const h = new DataView((await readBytes(blob, 0, 64)).buffer); if (h.getUint32(0, true) === 0xfeedfacf) return macho(blob, h);
@@ -17641,7 +17663,7 @@ const IL2 = (() => {
       const n = im.typ.n, hits = [];
       for (const s of bin.segs) if (s.w) for (let r = (8 - s.va % 8) % 8; r + 32 <= s.fs; r += 8)
         if (s.v.getUint32(r, true) === n && s.v.getUint32(r + 16, true) === n && !s.v.getUint32(r + 4, true) && !s.v.getUint32(r + 20, true) && bin.seg(bin.U64(s.va + r + 8)) && bin.seg(bin.U64(s.va + r + 24)) && im.fits(s.va + r - 80)) hits.push(s.va + r - 80);
-      if (hits.length !== 1) throw bad("the table of types");
+      if (hits.length !== 1) throw bad("the table of types" + (bin.shut ? " (its code is encrypted)" : ""));
       im.types = bin.U64(hits[0] + 56); im.count = bin.U64(hits[0] + 48);
       im.imageOf = new Int32Array(n).fill(-1);
       for (let k = 0; k < im.img.n; k++) { const p = im.img.at + k * 40, from = v.getInt32(p + 8, true), c = v.getInt32(p + 12, true); im.imageOf.fill(k, from, from + c); }
@@ -17686,14 +17708,14 @@ const IL2 = (() => {
     type(va, depth) {
       const had = this.refs.get(va); if (had) return had;
       if (depth > 32) throw bad("types nested too deep");
-      const d = this.bin.U64(va), bits = this.bin.U32(va + 8), e = (bits >>> 16) & 255, t = { k: "", at: bits & 0xffff };
+      const d = this.bin.U64(va), bits = this.bin.U32(va + 8), e = (bits >>> 16) & 255, t = { k: "", at: bits & 0xffff }; if (d < 0 || bits < 0) throw bad("a type outside the library");
       const p = PRIM[e]; if (p) { t.k = "prim"; t.p = p; }
       else if (e === 14) t.k = "str";
       else if (e === 0x11 || e === 0x12) { t.k = "cls"; t.def = d; }
       else if (e === 0x1c) { t.k = "obj"; t.def = d; }
       else if (e === 0x1d) { t.k = "arr"; t.of = this.type(d, depth + 1); }
       else if (e === 0x13) { t.k = "var"; t.n = this.v.getUint16(this.gen.at + d * 16 + 12, true); }
-      else if (e === 0x15) { t.k = "cls"; t.def = this.old ? this.bin.U32(d) : this.type(this.bin.U64(d), depth + 1).def; const i = this.bin.U64(d + 8), n = this.bin.U32(i), a = this.bin.U64(i + 8); if (n > 32) throw bad("a generic type"); t.args = []; for (let k = 0; k < n; k++) t.args.push(this.type(this.bin.U64(a + k * 8), depth + 1)); }
+      else if (e === 0x15) { t.k = "cls"; t.def = this.old ? this.bin.U32(d) : this.type(this.bin.U64(d), depth + 1).def; const i = this.bin.U64(d + 8), n = this.bin.U32(i), a = this.bin.U64(i + 8); if (n < 1 || n > 32) throw bad("a generic type"); t.args = []; for (let k = 0; k < n; k++) t.args.push(this.type(this.bin.U64(a + k * 8), depth + 1)); }
       this.refs.set(va, t); return t;
     }
     typeAt(i) { return this.type(this.bin.U64(this.types + i * 8), 0); }
@@ -19300,7 +19322,7 @@ const SND = (() => {
     const file = (a) => { const s = segs.find((x) => x.k === 1 && a >= x.va && a < x.va + x.n); return s ? a - s.va + s.off : -1; }, addr = (o) => { const s = segs.find((x) => x.k === 1 && o >= x.off && o < x.off + x.n); return s ? o - s.off + s.va : -1; };
     const dyn = segs.find((x) => x.k === 2), d = {}; if (!dyn && !mach) return out; if (dyn) for (let p = dyn.off; p < dyn.off + dyn.n; p += 16) { const k = w(p); if (!k) break; d[k] = w(p + 8); }
     for (let p = file(d[7]), end = p + (d[8] || 0); p >= 0 && p < end; p += 24) if (u(p + 8) === 1027) at.set(w(p), w(p + 16));
-    const list = new Uint32Array(b.buffer, b.byteOffset, b.length >> 2), to = (o) => (mach ? w(o) || undefined : at.get(addr(o))); // (an iPhone's pointers are in the file)
+    const list = new Uint32Array(b.buffer, b.byteOffset, b.length >> 2), to = (o) => (mach ? u(o) + (u(o + 4) & 15) * 4294967296 || undefined : at.get(addr(o))); // (an iPhone's pointers are in the file, the low 36 bits of a chained one)
     for (const c of want) for (let i = list.indexOf(c); i >= 0; i = list.indexOf(c, i + 1)) {
       const o = i * 4; if (o < 12 || o + 20 > b.length) continue; const n = u(o - 4), part = file(to(o - 12) ?? -1); if (n > 65536 || part < 0) continue;
       const from = to(o + 4), base = from === undefined ? -1 : file(from); let q;
