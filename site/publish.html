@@ -53,6 +53,8 @@
 <p class="soft">What readers see of your story. What is known already is filled in.</p>
 <div class="said" id="hasApp" role="status"></div>
 <p id="same" hidden><span id="sameSaid"></span> <button type="button" class="words" id="sameGo">Make this an update of it</button></p>
+<div class="icon"><img id="coverNow" alt="Thumbnail"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a thumbnail</label></span><span class="soft">Any square picture, shown beside the story's title. It is optional.</span><span class="soft" id="coverHas" hidden>The story's thumbnail. Change it in the editor, under <em>Info</em>, or later on the story's <em>Edit</em> page.</span></div>
+<div class="said bad" id="coverSaid" role="status"></div>
 <label class="field" for="title">Title</label>
 <input type="text" id="title" maxlength="80" autocomplete="off">
 <label class="field" for="about">What it is about, in a sentence or two</label>
@@ -64,11 +66,11 @@
 <label class="field" for="tags">Tags, with commas between them: up to 10 words that readers can search for. They are optional.</label>
 <input type="text" id="tags" maxlength="320" autocomplete="off" placeholder="ghosts, snow, slow burn">
 <div class="hints" id="tagHints" role="group" aria-label="Tags to add" hidden></div>
+<details class="gifts"><summary>Co-authors</summary>
 <label class="field" for="with">Up to two co-authors: their names here on campfires, with a comma or space between them. They are optional.</label>
 <input type="text" id="with" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="withTip">
 <p class="soft" id="withTip">Each is asked on their own page first. Once they accept, the story is on that page too, and its own page names them. The story is still yours alone to change.</p>
-<div class="icon"><img id="coverNow" alt="Thumbnail"><span><input type="file" id="cover" accept="image/*"><label for="cover">Choose a thumbnail</label></span><span class="soft">Any square picture, shown beside the story's title. It is optional.</span><span class="soft" id="coverHas" hidden>The story's thumbnail. Change it in the editor, under <em>Info</em>, or later on the story's <em>Edit</em> page.</span></div>
-<div class="said bad" id="coverSaid" role="status"></div></li>
+</details></li>
 
 <li id="stepOut"><h2 style="font-size:26px" id="last">Publish it</h2>
 <p class="first" id="outFirst" hidden></p>

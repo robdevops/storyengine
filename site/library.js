@@ -99,6 +99,6 @@ const library = (() => {
   }
   const fillGenres = (select) => { for (const g of GENRES) select.append(new Option(g === "adult" ? $t("Adult (unlisted)") : name(g), g)); };
   const fingerprint = async (who) => sha((typeof who === "string" ? await apkbuild.signer(who) : who).spki);
-  return { send, call, putBit, getBit, publish, edit, fingerprint, GENRES, name, tag, langsOf, languages, fillLangs, setLang, newLang, langsWith, names, answers, said, fill, noGifts, gifts, setGifts, giftHelp, found, fillGenres, tagHelp, grown, listed };
+  return { send, call, putBit, getBit, publish, edit, fingerprint, GENRES, name, tag, tagsOf, langsOf, languages, fillLangs, setLang, newLang, langsWith, names, answers, said, fill, noGifts, gifts, setGifts, giftHelp, found, fillGenres, tagHelp, grown, listed };
 })();
 if (typeof module !== "undefined") module.exports = library; // (for the test)

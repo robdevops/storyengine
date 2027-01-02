@@ -94,24 +94,24 @@ der Geschichte. Auch Namen und Befehle markiert sie.
 
 | Tasten | Auf dem Mac | Was sie tun |
 |---|---|---|
-| **Menü** | | |
-| Strg+L | ⌘L | Öffnet *Meine Geschichten* |
-| Strg+K | ⌘K | Öffnet die Figuren |
+| **Allgemein** | | |
+| Strg+O | ⌘O | Öffnet *Meine Geschichten* |
+| Strg+C | ⌃C | Öffnet die Figuren; markierter Text wird stattdessen kopiert |
 | Strg+V | ⌘V | Öffnet die Variablen |
 | Strg+M | ⌃M | Öffnet die Bilder, Töne und Videos |
 | Strg+F | ⌘F | Öffnet die Suche |
 | Strg+P oder Umschalt+P | ⌘P oder ⇧P | Blendet die Vorschau ein oder aus |
 | Strg+E | ⌘E | Exportiert die Webseite |
-| Strg | ⌘ | Beim Öffnen eines Abschnitts: „Abschnitte in neuen Fenstern öffnen“ umkehren (auf der Karte, bei Namen an Linien, Suchtreffern, Was hierher führt, Links im Text, Zurück) |
+| Strg | ⌘ | Gedrückt halten, um die Einstellung „Neue Fenster“ beim Öffnen eines Abschnitts umzukehren |
 | **Karte** | | |
-| N | N | Legt einen neuen Abschnitt an |
+| Alt+N | ⌃N | Legt einen neuen Abschnitt an |
 | Enter | Enter | Den ausgewählten Abschnitt öffnen, oder beide Abschnitte einer Linie |
 | Alt+↑ oder Pos1 | ⌘↑ oder Pos1 | Zum Anfang der Geschichte |
 | Alt+↓ oder Ende | ⌘↓ oder Ende | Zum fernsten Ende, das vom Abschnitt aus erreichbar ist |
 | Alt+←, Alt+→ oder Bild ↑, Bild ↓ | ⌘←, ⌘→ oder Bild ↑, Bild ↓ | Zum vorigen oder nächsten gemeinsamen Punkt oder Wiedereinstieg |
-| Umschalt oder Strg mit den Pfeiltasten | ⇧ oder ⌃ mit den Pfeiltasten | Bewegen die Karte |
+| Umschalt oder Strg mit den Pfeiltasten | ⇧ oder ⌃ mit den Pfeiltasten | Arbeitsfläche verschieben |
 | Ziehen | Ziehen | Die Abschnitte in einem Rahmen auswählen |
-| Umschalt+Ziehen oder Ziehen mit der mittleren Maustaste | ⇧ Ziehen oder Ziehen mit der mittleren Maustaste | Bewegt die Karte |
+| Umschalt+Ziehen oder Ziehen mit der mittleren Maustaste | ⇧ Ziehen oder Ziehen mit der mittleren Maustaste | Arbeitsfläche verschieben |
 | Strg+Z | ⌘Z | Rückgängig |
 | Strg+Y oder Strg+Umschalt+Z | ⇧⌘Z | Wiederholen |
 | Strg++, Strg+- | ⌘+, ⌘- | Vergrößern oder verkleinern |
@@ -121,9 +121,12 @@ der Geschichte. Auch Namen und Befehle markiert sie.
 | Strg+Klick | ⌘ Klick | Mehrere Abschnitte auswählen |
 | **Abschnitt** | | |
 | Strg+S | ⌘S | Spielt ab dem Abschnitt |
-| Strg+J | ⌘J | Verbindet den Abschnitt mit einem weiteren |
-| Strg+E | ⌘E | Zwischen Titel und Text wechseln; Enter oder Tab im Titel führt in den Text |
-| Strg+C | ⌘C | Zwischen Abschnitt und Karte wechseln; markierter Text wird stattdessen kopiert |
+| Strg+L | ⌘L | Verbindet den Abschnitt mit einem weiteren |
+| Strg+R oder Strg+E | ⌃R oder ⌘E | Zwischen Titel und Text wechseln; Enter oder Tab im Titel führt in den Text |
+| Alt+T | ⌃T | Zwischen Abschnitt und Karte wechseln |
+| Strg+B, I | ⌘B, I | Macht die markierten Wörter oder das Wort am Cursor fett oder kursiv |
+| Strg+Umschalt+X | ⇧⌘X | Streicht sie durch |
+| Pos1, Ende | Pos1, Ende | Zum Anfang oder Ende der Zeile, auch wenn sie umbrochen ist |
 | Esc | Esc | Schließt den Abschnitt |
 | Tab, Umschalt+Tab | Tab, ⇧Tab | Zum nächsten oder vorigen offenen Abschnitt |
 | Strg+Ziehen | ⌘ Ziehen | Abschnitt, Bereich oder Vorschau verschieben |
@@ -275,6 +278,6 @@ unter dem Text zu sehen bleiben. Die Leiste unten auf der Karte ist so lange aus
 *Design* legt Farben, Schriften und Töne fest, und [eine
 Design-Datei](looks.md#a-theme-file) bringt sie in eine andere Geschichte.
 
-*Infos* im Menü enthält Titel, Vorschaubild und Sprache der Geschichte und ihre
+*Infos* im Menü enthält Titel, Vorschaubild, Schlagwörter und Sprache der Geschichte und ihre
 [Einstellungen](chat-format.md#settings): Erinnerungen, „beschäftigt“ und mehr. Ein Bild
 namens `icon`, unter *Bilder und Töne* hinzugefügt, wird zum Vorschaubild.
