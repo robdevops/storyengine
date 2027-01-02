@@ -536,7 +536,7 @@ func TestAddDevice(t *testing.T) {
   // logged out, the page still has what is kept in this browser
   await idle(() => !$("outside").hidden); out.push("outside " + (box() === null));
   // a new author: first the passkey, then their name
-  $("enter").click(); await idle(box); main().click(); await idle(() => box()?.querySelector("input")); out.push(["nameless", boxes.size, account.me].join(" ")); box().close(); await idle(() => !box()); $("enter").click(); await idle(() => box()?.querySelector("input")); main().click(); await idle(() => box().querySelector(".bad").textContent && !main().disabled); out.push(box().querySelector(".bad").textContent); box().querySelector("input").value = " Alice "; main().click(); await idle(() => !$("inside").hidden); const mine = account.me;
+  $("enter").click(); await idle(box); main().click(); await idle(() => box()?.querySelector("input")); out.push(["nameless", boxes.size, account.me].join(" ")); box().close(); await idle(() => !box()); $("enter").click(); await idle(() => box()?.querySelector("input")); main().click(); await idle(() => box().querySelector(".bad").textContent && !main().disabled); out.push(box().querySelector(".bad").textContent); box().querySelector("input").value = " Alice "; main().click(); await idle(() => !$("inside").hidden && !box()); const mine = account.me;
   out.push(["one", boxes.size, account.me.name, box() === null, $("alone").hidden, $("newName").value].join(" ")); const text = (await account.again()).text;
   // going on with this one device
   $("risk").click(); await idle(() => $("risk").parentElement.hidden && !$("risk").disabled); out.push(["risk", alone, $("alone").hidden].join(" "));
