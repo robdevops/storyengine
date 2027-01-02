@@ -6,7 +6,8 @@
      node scripts/storyonly.js web/player.html [STORY_FOLDER] > index.html
 
    The comments and the indentation are taken out too (scripts/strip.js).
-   With the folder of a story, the page has no skin but its own, unless it says "lock skin: off".
+   With the folder of a story, the page has no skin but its own, unless it says "lock skin: off",
+   and plays ink only if the story is ink.
 
    The marks in the page, each on a line of its own, but for the last:
      [GAMES ... GAMES]            in a comment each: what is between them is cut
@@ -15,7 +16,7 @@
    It fails on a mark without its pair, and when what is left still uses a name
    that only a cut part declares. */
 "use strict";
-const { strip } = require("./strip.js");
+const { strip } = require("./strip.js"), { inkIn, storyPage } = require("../site/oneskin.js");
 
 const OPEN = /^\s*(?:\/\*|<!--) \[GAMES (?:\*\/|-->)$/, CLOSE = /^\s*(?:\/\*|<!--) GAMES\] (?:\*\/|-->)$/;
 const OWN = /^\s*(?:\/\*|<!--) \[STORY-ONLY$/, OWN_END = /^\s*STORY-ONLY\] (?:\*\/|-->)$/;
@@ -82,12 +83,18 @@ function lockedIn(page, dir) {
   } catch (e) { console.error("storyonly: the story can't be read, so every skin stays: " + e.message); return ""; }
 }
 
+// Whether the stories in a folder need the player of ink: one is ink, or KEEP_INK is set, for a ready-made app whose story is put in later (mobile/base.sh).
+function inkAt(dir) {
+  const fs = require("fs"), path = require("path");
+  return !!process.env.KEEP_INK || inkIn(fs.readdirSync(dir, { recursive: true }).filter((n) => /\.json$/i.test(n)).map((n) => ({ name: n, data: fs.readFileSync(path.join(dir, n)) })));
+}
+
 if (require.main === module) {
   if (process.argv.length < 3 || process.argv.length > 4) { console.error("usage: storyonly.js player.html [STORY_FOLDER] > index.html"); process.exit(2); }
   try {
-    const whole = require("fs").readFileSync(process.argv[2], "utf8"), page = cut(whole), skin = process.argv[3] ? lockedIn(whole, process.argv[3]) : "";
-    process.stdout.write(skin ? require("../site/oneskin.js").oneSkin(page, skin) : page);
+    const whole = require("fs").readFileSync(process.argv[2], "utf8"), page = cut(whole), dir = process.argv[3], one = dir && storyPage({ skin: lockedIn(whole, dir), ink: inkAt(dir) });
+    process.stdout.write(one ? one(page) : page);
   }
   catch (e) { console.error("storyonly: " + e.message); process.exit(1); }
 }
-module.exports = { cut, only };
+module.exports = { cut, only, inkAt };

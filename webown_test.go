@@ -244,7 +244,9 @@ func TestStoryOnlyOneSkin(t *testing.T) {
 		t.Helper()
 		dir := t.TempDir()
 		writeFiles(t, dir, map[string]string{"gate_en.twee": skinStory(set)})
-		b, err := exec.Command("node", "scripts/storyonly.js", "web/player.html", dir).Output()
+		c := exec.Command("node", "scripts/storyonly.js", "web/player.html", dir)
+		c.Env = append(os.Environ(), "KEEP_INK=1")
+		b, err := c.Output()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -304,6 +306,42 @@ return out;`
 					}
 				}
 				t.Errorf("%s: the cut page looks unlike the whole one", id)
+			}
+		})
+	}
+}
+
+// TestStoryOnlyInk checks that the page made for one story has the player of
+// ink and its licence only when the story is ink, and plays either.
+func TestStoryOnlyInk(t *testing.T) {
+	ink := `{"inkVersion":21,"root":[["^[chat Alice]","\n","^Alice: Hi from ink.","\n",["done",{"#n":"g-0"}],null],"done",null],"listDefs":{}}`
+	for _, c := range []struct{ name, file, text, says string }{
+		{"twee", "gate.twee", skinStory("skin: neon"), "Hi."},
+		{"ink", "gate.json", ink, "Hi from ink."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeFiles(t, dir, map[string]string{c.file: c.text, "notes.json": `{"note":"inkVersion"}`})
+			page, err := exec.Command("node", "scripts/storyonly.js", "web/player.html", dir).Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if has := bytes.Contains(page, []byte(`id="inklicence"`)); has != (c.name == "ink") || bytes.Contains(page, []byte("const INKPLAY = null;")) == has {
+				t.Errorf("ink's licence is in the page: %v", has)
+			}
+			var got struct {
+				Error, Said string
+				Ink, Fonts  bool
+			}
+			story, _ := json.Marshal(c.text)
+			webPageOf(t, page, "", strings.NewReplacer("STORY", string(story), "FILE", c.file).Replace(`
+await handleInput([{ file: new File([STORY], "FILE"), path: "FILE" }]); if (!CS.on) return { error: $("#startMsg").textContent };
+await sleep(20000); CHATLOOK.go("Alice"); await sleep(5000);
+const names = THIRD_PARTY.filter((x) => document.getElementById(x.text) && (!x.font || CHAT_FONTS[x.font])).map((x) => x.name);
+return { said: $("#csMsgs").textContent, ink: names.includes("ink"), fonts: names.includes("Figtree") && names.includes("Inter") && names.includes("Bricolage Grotesque") };`), &got)
+			if got.Error != "" || !strings.Contains(got.Said, c.says) || got.Ink != (c.name == "ink") || got.Fonts {
+				t.Errorf("%+v", got)
 			}
 		})
 	}

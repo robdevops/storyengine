@@ -9,7 +9,7 @@ trap 'rm -rf "$story"' EXIT
 cp ../starter/*.twee "$story/"
 cp ../web/og.png "$story/icon.png"
 # (its files keep their names, so that the icon is always at the same place)
-RELEASE=1 KEEP_NAMES=1 APP_NAME="campfire story name" APP_ID=ink.campfires.story ./build.sh "$story"
+RELEASE=1 KEEP_NAMES=1 KEEP_INK=1 APP_NAME="campfire story name" APP_ID=ink.campfires.story ./build.sh "$story"
 mv build/campfire-engine.apk base.apk
 (cd build/android && ./gradlew -q bundleRelease)
 mv build/android/app/build/outputs/bundle/release/app-release.aab base.aab

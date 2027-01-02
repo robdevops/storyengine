@@ -32,7 +32,7 @@ if (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) docum
       if (!made) {
         said.textContent = $t("Getting the app ready …");
         const [base, story] = await Promise.all([fetched(`/app/${app.base}.apk`), fetched("story.zip")]);
-        const apk = await apkbuild.remake({ base, story, app, page: app.skin ? (p) => oneSkin(p, app.skin) : null });
+        const apk = await apkbuild.remake({ base, story, app, page: storyPage(app) });
         made = URL.createObjectURL(new Blob([apk], { type: "application/vnd.android.package-archive" }));
       }
       const a = document.createElement("a"); a.href = made; a.download = at.dataset.file + ".apk"; document.body.append(a); a.click(); a.remove();

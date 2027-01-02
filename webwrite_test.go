@@ -975,6 +975,38 @@ func TestWriteDrafts(t *testing.T) {
 	}
 }
 
+// TestWriteSaved checks what the button at the top right tells of where the open
+// story is kept: its icon, its look and its words.
+func TestWriteSaved(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	got := map[string]string{}
+	sitePage(t, out, "write", `
+  for (let n = 0; !run.at && n < 400; n++) await new Promise((r) => setTimeout(r, 25));
+  const got = {}, k = $("kept"), is = (at, says = "", broken = "") => { cloud.of = () => at; cloud.why = () => says; Object.defineProperty(cloud, "broken", { value: broken, configurable: true }); };
+  const see = (n) => { tell(); got[n] = [Object.keys(ICON).find((i) => k.querySelector("path").getAttribute("d") === ICON[i]), ["bad", "warn", "idle"].filter((c) => k.classList.contains(c)).join(), k.getAttribute("aria-label"), $("state").className].join("|"); };
+  is("wait"); stored = false; see("new"); stored = true; see("wait"); is("out"); see("out"); is("off"); see("off"); is("ok"); see("ok"); is("ask"); see("ask");
+  is("wait", "", "no line"); see("line"); is("bad", "It is too large."); see("large"); is("ok"); trouble = "NOT saved"; see("trouble"); readOnly = true; see("tab"); return got;`, &got)
+	want := map[string]string{
+		"new": "disk|idle|Nothing to save yet|", "wait": "cloudwait||Saving to your account …|",
+		"out": "disk||Saved in this browser only|", "off": "disk||Saved in this browser only|",
+		"ok": "cloudok||Saved to your account|", "ask": "cloudbad|warn|Changed on two devices. Press to choose|",
+		"line":    "cloudoff|warn|Saved in this browser only. Couldn't reach your account|",
+		"large":   "cloudoff|warn|Saved in this browser only. It is too large.|",
+		"trouble": "diskbad|bad|NOT saved|bad", "tab": "padlock|warn|Read only: open in another tab|warn",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
 // Every icon that the editor's buttons ask for is there.
 func TestWriteIcons(t *testing.T) {
 	page, err := os.ReadFile("site/write.html")

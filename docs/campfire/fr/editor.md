@@ -106,7 +106,7 @@ la langue de l’histoire. Il marque aussi les noms et les commandes.
 | Ctrl+Z | ⌘Z | Annuler |
 | Ctrl+Y ou Ctrl+Maj+Z | ⇧⌘Z | Rétablir |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom avant ou arrière sur la carte |
-| Ctrl+0 | ⌘0 | Montre toute l’histoire |
+| Ctrl+0 | ⌘0 | Ajuste à la fenêtre |
 | **Passage** | | |
 | Ctrl+S | ⌘S | Joue à partir du passage |
 | Ctrl+J | ⌘J | Relie le passage à un autre |
@@ -138,7 +138,7 @@ en donne une autre. Les fins sont toujours noires, et le noir leur est réservé
   appareils avant qu’ils se synchronisent, l’éditeur demande quelle version garder, ou
   les deux. L’icône à côté de l’engrenage, en haut à droite, montre où se trouve
   l’histoire ouverte : une disquette, dans ce navigateur seulement ; un nuage avec une
-  disquette, dans votre compte aussi.
+  coche, dans votre compte aussi.
 - Une histoire supprimée sur un appareil disparaît de tous, et vous pouvez la rétablir
   pendant 30 jours, sous *Supprimées* dans *Mes histoires*. Un compte contient jusqu’à
   100 Mo, une histoire jusqu’à 25 Mo. À la déconnexion, l’éditeur demande si vos

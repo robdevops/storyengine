@@ -961,8 +961,8 @@ func TestAppPage(t *testing.T) {
   const png = now.icon.slice();
   await setStory([f("gate/gate.twee", twee("The gate", "Alice: [picture a.webp: A]\nAlice: [picture b.png: B]\nAlice: [picture c.png: C]\n")), f("gate/media/b.png", png, new Uint8Array(2097152))]); got.said = [...$("story").querySelectorAll("li")].map((l) => l.textContent);
   const z = await fetch("../starter/story.zip"); await setStory([{ file: new File([await z.blob()], "s.zip"), path: "s.zip" }]); got.zip = text("iconLost") === ""; // (its icon is found in the zip)
-  const cut = window.oneSkin, build = apkbuild.build; let skin = ""; window.oneSkin = (p, id) => { skin = id; return p; };
-  apkbuild.build = (o) => { got.page = o.page ? o.page("p") + skin : ""; return build({ ...o, page: null }); };
+  const cut = window.oneSkin, build = apkbuild.build; let skin = ""; window.oneSkin = (p, id) => { skin = id; return p; }; const stub = (o) => { skin = ""; got.page = o.page ? o.page("p") + skin : ""; return build({ ...o, page: null }); };
+  apkbuild.build = stub;
   await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nskin: neon\n")]); $("name").value = "Gate"; document.querySelector("[name=way]:not([value=update])").click(); changed(); await make(); got.locked = got.page;
   await setStory([f("gate/gate_en.twee", twee("The gate") + "\n:: StorySettings\nlock skin: off\n")]); await make(); got.open = got.page; window.oneSkin = cut; apkbuild.build = build;
   // an icon chosen here stays with a story that came from the editor, which has a thumbnail from then on
@@ -1008,7 +1008,7 @@ func TestAppPage(t *testing.T) {
 	if !got.Anew || got.Next != "" {
 		t.Errorf("an update with a new title gives its key file: %v; the next update hears %q", got.Anew, got.Next)
 	}
-	if got.Locked != "pneon" || got.Open != "" {
+	if got.Locked != "pneon" || got.Open != "p" { // (without ink, that one too)
 		t.Errorf("the app of a story that keeps to its skin is cut to %q, of another to %q", got.Locked, got.Open)
 	}
 	if len(got.Said) != 3 || !strings.HasPrefix(got.Said[0], "a.webp can't be played") || !strings.HasPrefix(got.Said[1], "b.png can't be used") || !strings.HasPrefix(got.Said[2], "c.png isn't in") {

@@ -278,7 +278,7 @@ const apkbuild = (() => {
   // web/player.html), so the key file remembers it, and an update puts the same file first, whatever is added beside it.
   // Where an update's story has another file or title, the keyFile it gives has them.
   // Gives the app, and for publishing it: zip, the story's files with the icon beside them, and app, what remake needs.
-  async function build({ base, files, name, icon, keyFile, story, page, skin }) {
+  async function build({ base, files, name, icon, keyFile, story, page, skin, ink }) {
     name = line(name);
     if (!name) throw new Error($t("The app needs a name."));
     const old = keyFile ? readKey(keyFile) : null, made = old || await newKey(name), key = await signer(made);
@@ -286,7 +286,7 @@ const apkbuild = (() => {
     // the id: the name for people to know it by, and the key's mark so that no two authors' apps share one
     const id = old ? old.id : await idOf(name, key.spki), version = Math.floor(Date.now() / 60000); // (minutes, so that each build is newer than the last)
     const all = pack([...files.filter((f) => f.name !== "icon.png"), { name: "icon.png", data: icon }]), parts = await assemble({ base, story: all, id, name, icon, version, page }), block = await sign(parts, key);
-    return { id, apk: join(parts, block), keyFile: old ? rewriteKey(keyFile, old.story, story) : writeKey(made, id, name, story), zip: all, app: { id, name, version, skin: skin || "", base: hex(await sha(base)), block: base64(block) } };
+    return { id, apk: join(parts, block), keyFile: old ? rewriteKey(keyFile, old.story, story) : writeKey(made, id, name, story), zip: all, app: { id, name, version, skin: skin || "", ink, base: hex(await sha(base)), block: base64(block) } };
   }
   // The app that build made (its zip and app) as an app bundle, for Google Play. base: the ready-made one (.aab); keyFile: the
   // one build gave, whose key Google Play then knows the author by; page: as for build

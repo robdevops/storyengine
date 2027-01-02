@@ -153,7 +153,8 @@ example: drop that folder on the page.
 **Third party components**, the last line of the settings panel in every
 game that opens it, lists what of others' work is in the page. A new one
 is one line in `THIRD_PARTY`, with its licence in a block of the page.
-Those whose block isn't there (the mobile app's) aren't listed.
+Those whose block isn't there (the mobile app's) aren't listed, nor are
+fonts that a page with one look was made without.
 
 The looks' fonts are in the page, Latin letters only: Figtree, Bricolage
 Grotesque and Inter. [OFL.txt](OFL.txt) has their authors and licence,
@@ -161,7 +162,11 @@ and the page carries the same text, so it can be passed on alone.
 Other letters use the device's font.
 
 Playing ink stories is a port of ink's own runtime, under the MIT
-licence. [Its notice](../internal/ink/LICENSE) is in the page too.
+licence. [Its notice](../internal/ink/LICENSE) is in the page too. A page
+made for one story has both only if the story is ink: `noInk` in
+`site/oneskin.js` takes out what lies between the `INK-BEGIN` and `INK-END`
+marks. `mobile/base.sh`'s ready-made app keeps them, and the app builder
+takes them out of an app whose story isn't ink.
 
 **In the code**, these parts lie together near the end of the page's script:
 `INKPLAY` (ink), `CHATWORDS` (the player's words, one table: a test checks each

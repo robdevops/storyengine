@@ -7,6 +7,18 @@
 
    It fails when a part isn't where it was, or the page has no such skin. */
 "use strict";
+/* storyPage({ skin, ink }) gives what makes the page of one story from the player's: skin is the one it keeps to, "" for
+   them all; ink is false for a story that isn't ink. null when nothing goes. */
+function storyPage({ skin, ink }) { return skin || ink === false ? (page) => { if (skin) page = oneSkin(page, skin); return ink === false ? noInk(page) : page; } : null; }
+// Whether an ink story is among files, [{name, data: its bytes}].
+function inkIn(files) { return files.some((f) => /\.json$/i.test(f.name) && /^\ufeff?\s*\{\s*"inkVersion"\s*:/.test(new TextDecoder().decode(f.data.subarray(0, 4096)))); }
+/* The page without its player of ink stories and ink's licence. A page whose parts aren't marked, as in an older
+   ready-made app, stays as it is. What this takes out must not change for a page once made: readers' browsers make published apps again (library/open.js). */
+function noInk(page) {
+  const parts = page.split(/\/\* INK-(?:BEGIN|END) \*\//); if (parts.length === 1) return page;
+  const licence = /<script type="text\/plain" id="inklicence">[^]*?<\/script>\n?/; if (parts.length !== 7 || !licence.test(page)) throw new Error("the player's ink isn't where it was");
+  return [parts[0], "const INKPLAY = null;", parts[2], "const ink = () => null;", parts[4], parts[6]].join("").replace(licence, "");
+}
 function oneSkin(page, id) {
   const cutAt = (text, from, to) => {
     const a = text.indexOf(from), b = a < 0 ? -1 : text.indexOf(to, a + from.length);
@@ -74,4 +86,4 @@ function oneSkin(page, id) {
     return gone ? "" : s;
   }
 }
-if (typeof module !== "undefined") module.exports = { oneSkin };
+if (typeof module !== "undefined") module.exports = { oneSkin, noInk, inkIn, storyPage };

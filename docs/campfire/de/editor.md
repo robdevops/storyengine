@@ -108,7 +108,7 @@ der Geschichte. Auch Namen und Befehle markiert sie.
 | Strg+Z | ⌘Z | Rückgängig |
 | Strg+Y oder Strg+Umschalt+Z | ⇧⌘Z | Wiederholen |
 | Strg++, Strg+- | ⌘+, ⌘- | Vergrößern oder verkleinern |
-| Strg+0 | ⌘0 | Ganze Geschichte zeigen |
+| Strg+0 | ⌘0 | Alles einpassen |
 | **Abschnitt** | | |
 | Strg+S | ⌘S | Spielt ab dem Abschnitt |
 | Strg+J | ⌘J | Verbindet den Abschnitt mit einem weiteren |
@@ -140,7 +140,7 @@ du ihm eine andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
   zwei Geräten geändert, bevor sie sich abgleichen konnten, fragt der Editor, welche
   Fassung bleibt, oder ob beide bleiben. Das Symbol neben dem Zahnrad oben rechts zeigt,
   wo die offene Geschichte liegt: eine Diskette heißt nur in diesem Browser, eine Wolke
-  mit Diskette auch in deinem Konto.
+  mit Häkchen auch in deinem Konto.
 - Löschst du eine Geschichte auf einem Gerät, verschwindet sie von allen. 30 Tage lang
   kannst du sie unter *Gelöscht* in *Meine Geschichten* zurückholen. Ein Konto fasst bis
   zu 100 MB, eine Geschichte bis zu 25 MB. Beim Abmelden fragt der Editor, ob deine

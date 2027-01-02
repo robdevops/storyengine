@@ -185,10 +185,10 @@ async function join(env, m, key) {
 // The Android app an author made of the story on the site (site/apk.js). Only what a reader's browser needs to make the same
 // one is kept: its name and number, which ready-made app it was made from, and its author's signature. No app is taken in.
 function appOf(a) {
-  const { id, name, version, skin, base, block } = a;
+  const { id, name, version, skin, ink, base, block } = a; // (ink: whether the app plays ink stories; not in older ones, which do)
   if (typeof id !== "string" || id.length > 100 || !/^story(\.[a-z][a-z0-9]*){2}$/.test(id) || line(name, 50) !== name || !name || !Number.isSafeInteger(version) || version < 1 || version > 2e9
-    || !/^\w{0,30}$/.test(skin) || !/^[0-9a-f]{64}$/.test(base) || typeof block !== "string" || block.length > 8e3 || !atobSafe(block).endsWith("APK Sig Block 42")) refuse(400, "The app can't be used. Make it once more.");
-  return JSON.stringify({ id, name, version, skin, base, block });
+    || !/^\w{0,30}$/.test(skin) || !["undefined", "boolean"].includes(typeof ink) || !/^[0-9a-f]{64}$/.test(base) || typeof block !== "string" || block.length > 8e3 || !atobSafe(block).endsWith("APK Sig Block 42")) refuse(400, "The app can't be used. Make it once more.");
+  return JSON.stringify({ id, name, version, skin, ink, base, block });
 }
 // Where an author takes donations, as JSON: a list, or the only one by itself.
 const GIFTS = 10; // (the pages stop at 5, but join those typed before the key was opened with those the story has)

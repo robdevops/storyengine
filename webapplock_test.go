@@ -31,12 +31,16 @@ func TestAppLock(t *testing.T) {
 		return out
 	}
 	locked := run(string(player), `return require("./scripts/applock.js").applock(i);`)
-	one := run(apkBase(t, "x", string(locked)), `const a = require("./site/apk.js"), { oneSkin } = require("./site/oneskin.js"), enc = new TextEncoder(), page = (p) => oneSkin(p, "neon"), base = new Uint8Array(Buffer.from(i, "base64"));
-const files = [{ name: "gate_en.twee", data: enc.encode(":: Start\n[chat Alice]\nAlice: Hi.\n") }], r = await a.build({ base, files, name: "Gate", icon: enc.encode("icon"), skin: "neon", page }), again = await a.remake({ base, story: r.zip, app: r.app, page });
+	one := run(apkBase(t, "x", string(locked)), `const a = require("./site/apk.js"), { inkIn, storyPage } = require("./site/oneskin.js"), enc = new TextEncoder(), base = new Uint8Array(Buffer.from(i, "base64"));
+const files = [{ name: "gate_en.twee", data: enc.encode(":: Start\n[chat Alice]\nAlice: Hi.\n") }], r = await a.build({ base, files, name: "Gate", icon: enc.encode("icon"), skin: "neon", ink: inkIn(files), page: storyPage({ skin: "neon", ink: inkIn(files) }) }), again = await a.remake({ base, story: r.zip, app: r.app, page: storyPage(r.app) });
+if (r.app.ink !== false) throw new Error("the app plays ink");
 if (Buffer.compare(Buffer.from(r.apk), Buffer.from(again))) throw new Error("a reader's browser makes another app");
 const b = Buffer.from(r.apk), at = b.indexOf("<!DOCTYPE html>"), end = b.indexOf("</html>", at); return b.subarray(at, end + 7);`)
 	if len(one) >= len(locked) {
 		t.Error("the other skins are still there")
+	}
+	if bytes.Contains(one, []byte("inkVersion\" in")) || bytes.Contains(one, []byte(`id="inklicence"`)) {
+		t.Error("the player of ink is still there")
 	}
 	for name, page := range map[string][]byte{"whole": locked, "one skin": one} {
 		dir := t.TempDir()

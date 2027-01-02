@@ -96,7 +96,7 @@ It marks names and commands too.
 | Ctrl+Z | ⌘Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | ⇧⌘Z | Redo |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom the map in or out |
-| Ctrl+0 | ⌘0 | Show the whole story |
+| Ctrl+0 | ⌘0 | Zoom to fit |
 | **Passage** | | |
 | Ctrl+S | ⌘S | Play from the passage |
 | Ctrl+J | ⌘J | Link the passage to another |
@@ -124,7 +124,7 @@ another. Endings are always black, and black is only for them.
   On your other devices the story is in *My stories* too. If you changed it on two
   devices before they could sync, the editor asks which version to keep, or both. The
   icon beside the gear at the top right shows where the open story is kept: a disk for
-  this browser only, a cloud with a disk for your account too.
+  this browser only, a cloud with a tick for your account too.
 - A story deleted on one device goes from all of them, and can be brought back for 30
   days, under *Deleted* in *My stories*. An account holds up to 100 MB, one story up to
   25 MB. When you log out, the editor asks whether your stories should leave that
