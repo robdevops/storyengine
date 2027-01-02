@@ -60,6 +60,16 @@ func testSite(t *testing.T, library string, names ...string) {
 			t.Errorf("%s: plays ink %v, want %v", name, got, want)
 		}
 	}
+	// a page names the player in its frame by its version, or a reload shows a browser's older one
+	for _, name := range []string{"write/index.html", "de/write/index.html", "app/index.html", "de/app/index.html"} {
+		b, err := os.ReadFile(filepath.Join(out, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !regexp.MustCompile(`<iframe [^>]*src="[./a-z]*(?:play|reader)\.html\?v=[0-9a-f]{10}"`).Match(b) {
+			t.Errorf("%s: no version on the player in its frame", name)
+		}
+	}
 	page := pages["index.html"]
 	for name, page := range pages {
 		ids := map[string]bool{} // (a script finds only the first of two parts with one id)
