@@ -122,7 +122,7 @@ der Geschichte. Auch Namen und Befehle markiert sie.
 | **Abschnitt** | | |
 | Strg+S | ⌘S | Spielt ab dem Abschnitt |
 | Strg+J | ⌘J | Verbindet den Abschnitt mit einem weiteren |
-| Strg+E | ⌘E | Zwischen Titel und Text wechseln; Enter im Titel führt in den Text |
+| Strg+E | ⌘E | Zwischen Titel und Text wechseln; Enter oder Tab im Titel führt in den Text |
 | Strg+C | ⌘C | Zwischen Abschnitt und Karte wechseln; markierter Text wird stattdessen kopiert |
 | Esc | Esc | Schließt den Abschnitt |
 | Tab, Umschalt+Tab | Tab, ⇧Tab | Zum nächsten oder vorigen offenen Abschnitt |

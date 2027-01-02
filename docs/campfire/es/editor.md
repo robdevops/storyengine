@@ -117,7 +117,7 @@ del relato. También marca nombres y comandos.
 | **Pasaje** | | |
 | Ctrl+S | ⌘S | Reproduce desde el pasaje |
 | Ctrl+J | ⌘J | Une el pasaje con otro |
-| Ctrl+E | ⌘E | Cambiar entre editar el título y el texto; Enter en el título lleva al texto |
+| Ctrl+E | ⌘E | Cambiar entre editar el título y el texto; Enter o Tab en el título lleva al texto |
 | Ctrl+C | ⌘C | Cambiar entre el pasaje y el mapa; si hay texto seleccionado, lo copia |
 | Esc | Esc | Cierra el pasaje |
 | Tab, Shift+Tab | Tab, ⇧Tab | Va al siguiente pasaje abierto o al anterior |
