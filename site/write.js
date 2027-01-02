@@ -353,7 +353,7 @@ const intoList = (n, map) => {
   return `<b>${esc($t("What links here"))}</b>` + (from.map(([p, l]) => `<div class="leads"><button data-from="${p.id}">${dot(p)}${esc(p.title)}<small>${esc(l.join(", "))}</small></button>${map ? ib("pen", $t("Open the passage"), `data-open="${p.id}"`) : ib("pin", $t("Show on the tree map"), `data-pin="${p.id}"`)}${ib("trash", $t("Delete"), `data-cut="${p.id}"`)}</div>`).join("") || `<span class="soft">${esc(start === n ? $t("The story starts here") : $t("Nothing leads here"))}</span>`);
 };
 // Escape and the arrow keys in such a list
-const COARSE = matchMedia("(pointer:coarse)"), intoKeys = (k, box, shut, go) => { const all = [...box.querySelectorAll("button:enabled:not(.leads [data-i])")], to = { ArrowDown: 1, ArrowUp: -1 }[k.key]; if (k.key === "Escape") { k.stopPropagation(); shut(); } else if (to && all.length) { k.preventDefault(); const on = document.activeElement, at = all.indexOf(on.closest(".leads")?.querySelector("[data-from]") || on); all[at < 0 && to < 0 ? all.length - 1 : (at + to + all.length) % all.length].focus(); } else if (k.key === "Enter" && go && !k.isComposing) { const b = document.activeElement.closest("[data-from]"); if (b) { k.preventDefault(); if (!k.repeat) go(b); } } };
+const COARSE = matchMedia("(pointer:coarse)"), /* (the space bar counts as it goes down: these lists are made anew when the story changes, and a button that is gone by the time it comes up gets no click) */ spaced = (k, show) => { if (k.key !== " " || k.isComposing || k.ctrlKey || k.metaKey || k.altKey) return false; k.preventDefault(); if (!k.repeat) show(); return true; }, intoKeys = (k, box, shut, go, show) => { const row = show && document.activeElement.closest("[data-from]"); if (row && spaced(k, () => show(row))) return; const all = [...box.querySelectorAll("button:enabled:not(.leads [data-i])")], to = { ArrowDown: 1, ArrowUp: -1 }[k.key]; if (k.key === "Escape") { k.stopPropagation(); shut(); } else if (to && all.length) { k.preventDefault(); const on = document.activeElement, at = all.indexOf(on.closest(".leads")?.querySelector("[data-from]") || on); all[at < 0 && to < 0 ? all.length - 1 : (at + to + all.length) % all.length].focus(); } else if (k.key === "Enter" && go && !k.isComposing) { const b = document.activeElement.closest("[data-from]"); if (b) { k.preventDefault(); if (!k.repeat) go(b); } } };
 const looks = (p) => `<b>${$t("Size")}</b>${sizes(p.size)}<b>${$t("Colour")}</b>${swatches(p.colour)}<p class="note">${$t("Endings are always black")}</p>`;
 // opening a passage grows out of its card (or its place in the task bar) and closing goes back into it. Faked: an empty box moves
 // and scales, which the graphics card does alone, and the real window only fades in over it; nothing is laid out anew on the way
@@ -398,7 +398,9 @@ let pressing = false, tallest = [0, 0]; for (const [type, on] of [["pointerdown"
 function squeezed() { const W = map.clientWidth, H = map.clientHeight; tallest = [W, Math.max(H, tallest[0] === W ? tallest[1] : 0)]; return matchMedia("(pointer:coarse)").matches && H < tallest[1] - 120; }
 function grown(w) { if (pressing) { setTimeout(() => grown(w), 60); return; } if (!wins.includes(w) || always() || w.el.classList.contains("held")) return; const free = w.el.offsetHeight - needs(w), full = !w.high; if (w.below && roomy() ? free < SPARES[0] && !w.short || free > SPARES[2] : full ? high() - needs(w) > SPARES[1] : free < SPARES[0] || free > SPARES[2]) layout(); }
 // where a column begins; l, r: what the columns left and right of it take, with the gaps
-const standsAt = (side, l, r, wide) => { const R = room(), last = R - r - wide - GAP; return side === LEFT ? GAP + l : side === RIGHT ? last : Math.max(GAP + l, Math.min(last, (R - wide) / 2)); };
+// (port: the width of the panels that were moved to the left side, where the windows begin)
+const port = () => cols.reduce((n, c) => n + (c.left && c.has.some((x) => !$(x).hidden) ? c.w + GAP : 0), 0);
+const standsAt = (side, l, r, wide) => { const R = room(), last = R - r - wide - GAP; return port() + (side === LEFT ? GAP + l : side === RIGHT ? last : Math.max(GAP + l, Math.min(last, (R - wide) / 2))); };
 let wins = [], tray = [], trayed = "", tucked = null; // open windows, the one not used for longest first; passages in the task bar; the windows that Minimise all put there
 const map = $("map"), win = (n) => wins.find((w) => w.id === n), frameOf = (w) => [w.el.offsetLeft, w.el.offsetTop, w.el.offsetWidth, w.el.offsetHeight];
 const spotOf = (p) => { const b = box(p); return [view.x + b.x * view.z, view.y + b.y * view.z, b.w * view.z, b.h * view.z]; };
@@ -410,26 +412,31 @@ const room = () => broad() - (broad() > 700 ? cols.reduce((n, c) => n + (!c.live
 // The panels: those with DOCKS' names stay open side by side, and "side" shows one of all the others. Each is as tall as what is in it, at most as the map.
 // They stand from the right, one under the other in a column (the live preview is the first) while they fit there, then in a new column left of it.
 // With no room for one more column they share the last, and scroll; the one opened first makes way when that leaves too little.
+// One that was moved (moved: the columns from each side of the map, under: what stands under the preview) stays where it was put, as long as it fits there.
 // A panel keeps its column until one comes or goes or the window changes: what is typed in one never moves the others
-let cols = [], kept_ = "";
+let cols = [], kept_ = "", moved = null;
 const DOCKS = { pCast: castPanel, pVars: varPanel, pFiles: filesPanel, pFind: () => $("look").oninput() }, SHOWS = { bFind: "pFind", bCast: "pCast", bFiles: "pFiles", bVars: "pVars" }, SPARE = 460, LOW = 180; let order = ["side", ...Object.keys(DOCKS)], redoing = false, redo = 0;
 const panels = () => order.filter((n) => !$(n).hidden), noPanels = () => { for (const n of order) $(n).hidden = true; };
 function tile() {
   const up = panels(); if (!up.length) { cols = []; kept_ = ""; return; } const live = $("live"), first = over() + 2, H = map.clientHeight - first - (document.body.classList.contains("short") ? 14 : foot());
   const tall = (n, w) => { const s = $(n); s.style.width = w + "px"; return s.scrollHeight + s.offsetHeight - s.clientHeight; }, likely = (n, w) => Math.max(tall(n, w), n === "pFind" ? 320 : 0); // (a search that has found nothing yet will need more)
   const plan = (names) => { const cols = playing() ? [{ live, w: pane() - GAP, at: GAP, used: below().length ? Infinity : live.offsetHeight, has: [] }] : []; cols.tight = false;
-    for (const n of names) {
-      const w = Math.min(n === "side" || slim.matches ? 400 : 348, broad() - 2 * GAP), last = cols.at(-1), at = last ? last.at + last.w + GAP : GAP, own = cols.filter((c) => !c.live); let c = cols.find((c) => c.w >= w && c.used + GAP + likely(n, c.w) <= H);
-      if (!c && (!own.length || map.clientWidth - at - w >= SPARE)) cols.push(c = { w, at, used: -GAP, has: [] }); if (!c) { c = own.at(-1); cols.tight = true; } c.w = Math.max(c.w, w); c.has.push(n); c.used += GAP + likely(n, c.w);
+    // those that were moved, in their places, while the map keeps room beside them
+    const put = new Set(), wish = (n) => Math.min(n === "side" ? 400 : 348, broad() - 2 * GAP), fill = (c, l) => { for (const n of l) if (wish(n) <= c.w && c.used + GAP + likely(n, c.w) <= H) { c.has.push(n); c.used += GAP + likely(n, c.w); put.add(n); } };
+    if (moved && broad() > 700) { const here = (l) => l.filter((n) => names.includes(n)); if (cols[0]) fill(cols[0], here(moved.under));
+      for (const [left, l] of [[false, moved.right], [true, moved.left]]) for (const g of l) { const has = here(g); if (!has.length) continue; const w = Math.max(...has.map(wish)), last = cols.findLast((c) => !!c.left === left), at = last ? last.at + last.w + GAP : GAP; if (map.clientWidth - cols.reduce((a, c) => a + c.w + GAP, GAP) - w < SPARE) continue; const c = { w, at, left, used: -GAP, has: [] }; cols.push(c); fill(c, has); } }
+    for (const n of names) { if (put.has(n)) continue;
+      const w = Math.min(n === "side" || slim.matches ? 400 : 348, broad() - 2 * GAP), last = cols.findLast((c) => !c.left), at = last ? last.at + last.w + GAP : GAP, own = cols.filter((c) => !c.live && !c.left), port = cols.reduce((n, c) => n + (c.left ? c.w + GAP : 0), 0); let c = cols.find((c) => !c.left && c.w >= w && c.used + GAP + likely(n, c.w) <= H);
+      if (!c && (!own.length || map.clientWidth - port - at - w >= SPARE)) cols.push(c = { w, at, used: -GAP, has: [] }); if (!c) { c = own.at(-1); cols.tight = true; } c.w = Math.max(c.w, w); c.has.push(n); c.used += GAP + likely(n, c.w);
     } return cols; };
   // as they were opened; if that doesn't fit, the tallest first, which often does
-  if (!LIVE.now) LIVE.stood = [live.offsetWidth, LIVE.high]; const key = [up, playing(), below().length > 0, map.clientWidth, map.clientHeight, LIVE.stood].join(), fresh = key !== kept_; kept_ = key;
+  if (!LIVE.now) LIVE.stood = [live.offsetWidth, LIVE.high]; const key = [up, playing(), below().length > 0, map.clientWidth, map.clientHeight, LIVE.stood, JSON.stringify(moved)].join(), fresh = key !== kept_; kept_ = key;
   if (fresh) cols = plan(up); if (fresh && cols.tight) { const other = plan([...up].sort((a, b) => likely(b, 348) - likely(a, 348))); if (!other.tight) cols = other; }
-  if (cols[0]?.live) { const more = pane() - GAP - cols[0].w; for (const c of cols) if (c.live) c.w += more; else c.at += more; } // (while the preview is being resized they only move along with its edge)
+  if (cols[0]?.live) { const more = pane() - GAP - cols[0].w; for (const c of cols) if (c.live) c.w += more; else if (!c.left) c.at += more; } // (while the preview is being resized they only move along with its edge)
   for (const c of cols) { if (!c.has.length) continue; let y = first + (c.live ? live.offsetHeight + GAP : 0), left = first + H - y - GAP * (c.has.length - 1), k = c.has.length; const high = new Map(c.has.map((n) => [n, tall(n, c.w)])), gets = new Map();
     for (const n of [...c.has].sort((a, b) => high.get(a) - high.get(b))) { const h = Math.min(high.get(n), Math.floor(left / k--)); gets.set(n, h); left -= h; }
     if (fresh && c.has.length > 1 && c.has.some((n) => gets.get(n) < Math.min(high.get(n), LOW))) { const least = up.slice(0, -1).find((n) => c.has.includes(n) && !$(n).contains(document.activeElement)); if (least) { $(least).hidden = true; tile(); return; } }
-    for (const n of c.has) { const s = $(n); s.style.right = c.at + "px"; s.style.top = y + "px"; s.style.maxHeight = gets.get(n) + left + "px"; y += gets.get(n) + GAP; }
+    for (const n of c.has) { const s = $(n); s.style.left = c.left ? c.at + "px" : ""; s.style.right = c.left ? "auto" : c.at + "px"; s.style.top = y + "px"; s.style.maxHeight = gets.get(n) + left + "px"; y += gets.get(n) + GAP; }
   }
 }
 // whether a panel lies over the passages, on a map too narrow to have them beside it (one under the preview doesn't)
@@ -444,7 +451,7 @@ for (const n of Object.keys(DOCKS)) { $(n).addEventListener("focusout", relist);
 const named2 = (n) => { const a = document.activeElement; if (a?.matches(".dock .name")) a.blur(); return n.value; };
 // the middle of the widest part of the map that no window covers; clear: the last found, whether it has any width, and the height
 let clear = { x: 0, y: 0, wide: true };
-function gap() { const not = below(), f = wins.filter((w) => !not.includes(w)).map(frameOf).sort((a, b) => a[0] - b[0]); let at = 0, best = [0, 0]; const free = []; for (const [x, , w] of [...f, [room(), 0, 0]]) { free.push([at, x]); if (x - at > best[1] - best[0]) best = [at, x]; at = x + w; } const wide = best[1] - best[0] > 150, x = wide ? (best[0] + best[1]) / 2 : room() / 2; clear = { x, y: (map.clientHeight + over()) / 2, wide, free, best }; return x; }
+function gap() { const not = below(), f = wins.filter((w) => !not.includes(w)).map(frameOf).sort((a, b) => a[0] - b[0]); let at = port(), best = [at, at]; const end = at + room(), free = []; for (const [x, , w] of [...f, [end, 0, 0]]) { free.push([at, x]); if (x - at > best[1] - best[0]) best = [at, x]; at = x + w; } const wide = best[1] - best[0] > 150, x = wide ? (best[0] + best[1]) / 2 : end - room() / 2; clear = { x, y: (map.clientHeight + over()) / 2, wide, free, best }; return x; }
 // where the map lies when a passage is centred there; the button for it is off while it is there and can be seen
 const centred = (p) => { const b = box(p); return [clear.x - b.cx * view.z, clear.y - b.cy * view.z]; };
 function there() { for (const w of wins) { const p = by(w.id), b = w.el.querySelector(".wmap"); if (!p || !b) continue; const [x, y] = centred(p); b.disabled = clear.wide && Math.hypot(x - view.x, y - view.y) < 2; } }
@@ -488,14 +495,16 @@ function layout() {
 // the preview's size: its left edge changes the width, its lower edge the height, that corner both, as far as there's room and the map keeps some for a
 // passage. The phone in it has the same shape. Until one is moved it has the usual width and a phone's shape. The size is kept for this browser, and a
 // double click on an edge brings back the usual one
-const LIVE = { usual: 324, least: 160, low: 240, own: 0, now: 0 }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
+// (shape: how much taller than wide the preview is, so that the screen in its frame has an iPhone Pro's proportions. usual: as wide as the toolbars above it)
+const SHAPE = 2.13, barWide = () => { const w = Math.round(map.getBoundingClientRect().right - GAP - $("shows").getBoundingClientRect().left); return $("shows").offsetWidth ? Math.max(324, Math.min(430, w)) : 324; };
+const LIVE = { usual: 378, least: 160, low: 240, own: 0, now: 0 }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
 // want: the phone's width, and its height or 0 for a phone's shape.
 function sized(want = LIVE.now || LIVE.own) {
-  const a = $("live"); if (slim.matches || !a.offsetWidth) return; const top = parseFloat(getComputedStyle(a).marginTop), all = map.clientHeight - top - foot(), [W, H] = want || [], held2 = squeezed() ? [] : below(), its = H ? Math.round(Math.max(LIVE.low, H)) : Math.round(Math.max(LIVE.least, W || LIVE.usual) * 2.06); LIVE.free = all - its - GAP;
+  const a = $("live"); if (slim.matches || !a.offsetWidth) return; LIVE.usual = barWide(); const top = parseFloat(getComputedStyle(a).marginTop), all = map.clientHeight - top - foot(), [W, H] = want || [], held2 = squeezed() ? [] : below(), its = H ? Math.round(Math.max(LIVE.low, H)) : Math.round(Math.max(LIVE.least, W || LIVE.usual) * SHAPE); LIVE.free = all - its - GAP;
   // (what stands under it takes the height that's left, or up to half of it all where that's too little)
-  const tall = held2.length ? all - GAP - Math.min(held2.reduce((n, w) => n + wishOf(w, needs(w)) + GAP, -GAP), Math.max(LIVE.free, Math.min((all - GAP) / 2, all - GAP - Math.ceil(LIVE.least * 2.06)))) : all;
-  const most = Math.floor(Math.max(LIVE.least, Math.min(H ? Infinity : tall / 2.06, Math.max(LIVE.least, map.clientWidth - LEAST - 3 * GAP)))), w = Math.round(Math.max(LIVE.least, Math.min(most, W || LIVE.usual))), h = H ? Math.round(Math.max(LIVE.low, Math.min(tall, H))) : 0;
-  document.body.style.setProperty("--live", w + "px"); const full = h || Math.round(w * 2.06);
+  const tall = held2.length ? all - GAP - Math.min(held2.reduce((n, w) => n + wishOf(w, needs(w)) + GAP, -GAP), Math.max(LIVE.free, Math.min((all - GAP) / 2, all - GAP - Math.ceil(LIVE.least * SHAPE)))) : all;
+  const most = Math.floor(Math.max(LIVE.least, Math.min(H ? Infinity : tall / SHAPE, Math.max(LIVE.least, map.clientWidth - LEAST - 3 * GAP)))), w = Math.round(Math.max(LIVE.least, Math.min(most, W || LIVE.usual))), h = H ? Math.round(Math.max(LIVE.low, Math.min(tall, H))) : 0;
+  document.body.style.setProperty("--live", w + "px"); const full = h || Math.round(w * SHAPE);
   a.classList.toggle("free", !!h); a.style.setProperty("--wide", w + "px"); a.style.setProperty("--tall", full + "px");
   const g = $("gripX"); g.setAttribute("aria-valuemin", LIVE.least); g.setAttribute("aria-valuemax", most); g.setAttribute("aria-valuenow", w); LIVE.high = h; LIVE.wide = w; LIVE.most = most; return [w, h];
 }
@@ -537,7 +546,7 @@ pinches($("live"));
 for (const g of document.querySelectorAll(".grip")) {
   let d = null; const way = g.dataset.way, by2 = (x, y) => kept2(sized([LIVE.wide + x, $("hold").offsetHeight + y]), x, y);
   // the side that isn't moved keeps the size it's meant to have, also while there's less room for it
-  const kept2 = ([w, h], x, y) => { const [W, H] = LIVE.own || [LIVE.usual, 0]; return [x ? w : W, y ? h : H || Math.round(W * 2.06)]; };
+  const kept2 = ([w, h], x, y) => { const [W, H] = LIVE.own || [LIVE.usual, 0]; return [x ? w : W, y ? h : H || Math.round(W * SHAPE)]; };
   g.onpointerdown = (e) => { if (e.button || !e.isPrimary) return; e.preventDefault(); g.setPointerCapture(e.pointerId); d = { x: e.clientX, y: e.clientY, w: LIVE.wide, h: $("hold").offsetHeight }; $("live").classList.add("sizing"); };
   g.onpointermove = (e) => { if (!d) return; const x = d.x - e.clientX, y = e.clientY - d.y; if (!LIVE.now && Math.hypot(x, y) < 3) return; LIVE.now = sized([d.w + (way === "y" ? 0 : x), d.h + (way === "x" ? 0 : y)]); };
   g.onpointerup = g.onpointercancel = () => { if (!d) return; const size = LIVE.now; d = null; $("live").classList.remove("sizing"); if (size) keepSize(kept2(size, way !== "y", way !== "x")); };
@@ -550,19 +559,31 @@ function settle(but) {
   for (const [w, x, y, wide] of was) { if (!wins.includes(w)) continue; const [nx, ny, nw] = frameOf(w), a = x - nx, b = x + wide - nx - nw; slide(w, a * b > 0 ? (Math.abs(a) < Math.abs(b) ? a : b) : 0, y - ny); }
 }
 const slide = (w, dx, dy = 0) => { if ((dx || dy) && !matchMedia("(prefers-reduced-motion:reduce)").matches) w.el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.2,.8,.3,1)" }); };
+// the outline of the place where what is dragged will land
+const land = document.createElement("i"); land.id = "land"; land.hidden = true; map.append(land);
+function landing(e) { land.hidden = !e; if (e) Object.assign(land.style, { left: e.offsetLeft + "px", top: e.offsetTop + "px", width: e.offsetWidth + "px", height: e.offsetHeight + "px" }); }
+// With Ctrl (⌘) held a window or a panel is dragged by any part of it. What is pressed then does nothing by itself, but a click without moving still does.
+// (In a text the cursor goes there, as a click on a link's name needs it; a drag selects nothing)
+const cmdOf = (m) => (MAC ? m.metaKey : m.ctrlKey) && m.pointerType !== "touch";
+function anywhere(e, on) {
+  e.addEventListener("mousedown", (m) => { if (cmdOf(m) && !m.button && on(m) && !m.target.matches("textarea")) m.preventDefault(); }, true);
+  e.addEventListener("click", (m) => { if (dragged) { m.preventDefault(); m.stopImmediatePropagation(); } }, true);
+}
 // a window dragged by its title or its toolbar: let go, it slides into the place nearest to it. If a window has that place, the two change places
 let dragged = false;
 function dragging(e, n) {
   let d = null; const grip = (on) => on === e || on.matches(".head,.top,.name"), name = e.querySelector(".name");
   name.addEventListener("mousedown", (m) => { if (name !== document.activeElement && (most() > 1 || roomy())) m.preventDefault(); });
   name.addEventListener("click", () => { if (!dragged && name !== document.activeElement) { name.focus(); name.setSelectionRange(name.value.length, name.value.length); } });
-  e.addEventListener("pointerdown", (m) => { if (m.button || !m.isPrimary || most() < 2 && !roomy() || !grip(m.target) || m.target === document.activeElement) return; d = { x: m.clientX, y: m.clientY, left: e.offsetLeft, top: e.offsetTop, wide: e.offsetWidth, down: below(), row: row.map((w) => [w, below().includes(w) ? -0x01 : w.side, w.col, w.el.offsetLeft, w.el.offsetTop, w.el.offsetWidth, w.side, w.below]), on: false }; });
+  e.addEventListener("pointerdown", (m) => { if (m.button || !m.isPrimary || most() < 2 && !roomy() || m.target.matches(".wside") || !cmdOf(m) && (!grip(m.target) || m.target === document.activeElement)) return; const t = cmdOf(m) && m.target.matches("textarea") && m.target; d = { text: t, x: m.clientX, y: m.clientY, left: e.offsetLeft, top: e.offsetTop, wide: e.offsetWidth, down: below(), row: row.map((w) => [w, below().includes(w) ? -0x01 : w.side, w.col, w.el.offsetLeft, w.el.offsetTop, w.el.offsetWidth, w.side, w.below]), on: false }; });
+  anywhere(e, () => most() > 1 || roomy());
   e.addEventListener("dragstart", (m) => { if (d) m.preventDefault(); }); // (the browser's own drag, of selected text, would end this one)
   e.addEventListener("pointermove", (m) => { if (!d) return; const dx = m.clientX - d.x, dy = m.clientY - d.y; if (!d.on) { if (Math.hypot(dx, dy) < 6) return; d.on = true; e.setPointerCapture(m.pointerId); e.classList.add("held"); }
+    if (d.text) { const t = d.text; d.caret ??= t.selectionDirection === "backward" ? t.selectionEnd : t.selectionStart; t.setSelectionRange(d.caret, d.caret); }
     // the places: those the windows have, and while there's room for it, one more on each side and the middle
     const w = win(n), had = d.row.map(([q]) => q), me = had.indexOf(w), count = (s) => new Set(d.row.filter((q) => q[1] === s).map((q) => q[2])).size, take = (s) => [...new Map(d.row.filter((q) => q[1] === s).map((q) => [q[2], q[5] + GAP])).values()].reduce((a, b) => a + b, 0), mine = d.row[me]?.[1]; if (me < 0 || !w) return;
     // changing places, or going under another, only where each still has its white space
-    const alone = d.row.filter((q) => q[2] === d.row[me][2]).length < 2, group = (c) => d.row.filter((q) => q[2] === c).map(([q]) => q), fits = (l) => { if (l.length < 2) return true; const was = l.map((q) => q.el.style.width); for (const q of l) q.el.style.width = paneWide() + "px"; const ok = sumOf(l, SPARES[0]) <= Math.max(LIVE.free, Math.min((high() - GAP) / 2, high() - GAP - Math.ceil(LIVE.least * 2.06))); l.forEach((q, i) => { q.el.style.width = was[i]; }); return ok; }, swap = (c, out, into) => d.down.includes(out) ? fits(d.down.map((q) => (q === out ? into : q))) : together(group(c).map((q) => (q === out ? into : q)));
+    const alone = d.row.filter((q) => q[2] === d.row[me][2]).length < 2, group = (c) => d.row.filter((q) => q[2] === c).map(([q]) => q), fits = (l) => { if (l.length < 2) return true; const was = l.map((q) => q.el.style.width); for (const q of l) q.el.style.width = paneWide() + "px"; const ok = sumOf(l, SPARES[0]) <= Math.max(LIVE.free, Math.min((high() - GAP) / 2, high() - GAP - Math.ceil(LIVE.least * SHAPE))); l.forEach((q, i) => { q.el.style.width = was[i]; }); return ok; }, swap = (c, out, into) => d.down.includes(out) ? fits(d.down.map((q) => (q === out ? into : q))) : together(group(c).map((q) => (q === out ? into : q)));
     d.can ||= d.row.map(([q, , c], nth) => nth === me || c === d.row[me][2] || swap(c, q, w) && swap(d.row[me][2], w, q)); d.under ||= [...new Set(d.row.map((q) => q[2]))].filter((c) => c !== d.row[me][2] && !d.row.some((q) => q[2] === c && q[1] < 0) && together([...group(c), w]));
     const top = over() + 2, spots = d.row.map(([, , , x, y], nth) => [nth, x, y]).filter(([nth]) => d.can[nth]); for (const c of d.under) { const g = d.row.filter((q) => q[2] === c), z = g.at(-1); spots.push(["u" + c, z[3], z[4] + (z[0].high || high()) + GAP]); }
     const low = d.down.includes(w), others = new Set(d.row.filter((q) => q[1] >= 0 && q[0] !== w).map((q) => q[2])).size; // (columns beside this one)
@@ -573,10 +594,40 @@ function dragging(e, n) {
     if (to !== d.to) { const was = row.map((q) => [q, q.el.offsetLeft, q.el.offsetTop]), now = [...had]; d.to = to; for (const [q, , c, , , , s, b] of d.row) { q.side = s; q.col = c; q.below = b; } // (the others as they stood at the start, so one it only passed over goes back)
       if (typeof to === "string") w.below = to === "b"; if (to === "b") { now.splice(me, 1); w.side = RIGHT; w.col = d.down[0]?.col || (alone ? w.col : d.col ||= colNext++); now.push(w); } else if (to[0] === "u") { now.splice(me, 1); const z = now.findLastIndex((q) => "u" + q.col === to); w.side = now[z].side; w.col = now[z].col; now.splice(z + 1, 0, w); } else if (typeof to === "string") { w.col = alone ? w.col : d.col ||= colNext++; w.side = { l: LEFT, r: RIGHT, m: MIDDLE }[to]; now.splice(me, 1); const at = now.findIndex((q) => (to === "r" ? q.side === RIGHT : q.side !== LEFT)); now.splice(at < 0 ? now.length : at, 0, w); } else { const q = had[to]; now[to] = w; now[me] = q; [w.side, q.side, w.col, q.col, w.below, q.below] = [q.side, w.side, q.col, w.col, q.below, w.below]; }
       row = now.filter((q) => wins.includes(q)); layout(); for (const [q, x, y] of was) if (q !== w) slide(q, x - q.el.offsetLeft, y - q.el.offsetTop); }
-    d.dx = d.left + dx - e.offsetLeft; d.dy = d.top + dy - e.offsetTop; e.style.transform = `translate(${d.dx}px,${d.dy}px)`; });
-  const drop = () => { if (!d) return; const was = d; d = null; if (!was.on) return; e.style.transform = ""; e.classList.remove("held"); const w = win(n); if (w) slide(w, was.dx, was.dy); layout(); dragged = true; setTimeout(() => { dragged = false; }); };
+    d.dx = d.left + dx - e.offsetLeft; d.dy = d.top + dy - e.offsetTop; e.style.transform = `translate(${d.dx}px,${d.dy}px)`; landing(e); });
+  const drop = () => { if (!d) return; const was = d; d = null; if (!was.on) return; e.style.transform = ""; e.classList.remove("held"); landing(); const w = win(n); if (w) slide(w, was.dx, was.dy); layout(); dragged = true; setTimeout(() => { dragged = false; }); };
   e.addEventListener("pointerup", drop); e.addEventListener("pointercancel", drop);
 }
+// A panel dragged by its title, or with Ctrl (⌘) by any part of it: let go, it settles in the nearest place. That is where another panel stands (the two
+// change places), under a column, under the preview, or a column of its own at either side of the map. Only places where all still fit
+function carrying(n) {
+  const e = $(n); let d = null; const all = () => panels().map((p) => [$(p), $(p).offsetLeft, $(p).offsetTop]);
+  // what is where now, and the places there are: each is tried, which shows nothing yet
+  const places = () => {
+    const was = moved, stood = [cols, kept_], first = [e.offsetLeft, e.offsetTop], shut_ = (l) => l.map((g) => g.filter((p) => $(p).hidden)).filter((g) => g.length), copy = (a) => ({ under: [...a.under], right: a.right.map((g) => [...g]), left: a.left.map((g) => [...g]) });
+    const now = { under: [...(cols.find((c) => c.live)?.has || [])], right: cols.filter((c) => !c.live && !c.left).map((c) => c.has), left: cols.filter((c) => c.left).map((c) => c.has) }, of = (a) => [a.under, ...a.right, ...a.left], l = [];
+    const swap = (q) => { const a = copy(now); for (const g of of(a)) g.forEach((p, i) => { g[i] = p === n ? q : p === q ? n : p; }); return a; }, without = () => { const a = copy(now); for (const g of of(a)) if (g.includes(n)) g.splice(g.indexOf(n), 1); return a; };
+    l.push(copy(now)); for (const q of panels()) if (q !== n) l.push(swap(q)); of(now).forEach((g, i) => { if (g.includes(n) || !i && !playing()) return; const a = without(); of(a)[i].push(n); l.push(a); }); for (const side of ["right", "left"]) { const a = without(); a[side].push([n]); l.push(a);
+      // (with no room for one more column, the others arrange themselves anew, but for those that were moved)
+      const b = { under: [], right: [], left: [], ...was && copy(was) }; for (const g of of(b)) if (g.includes(n)) g.splice(g.indexOf(n), 1); b[side].push([n]); b.loose = side; l.push(b); }
+    const up = panels(), shown = () => JSON.stringify([cols.find((c) => c.live)?.has || [], cols.filter((c) => !c.live && !c.left).map((c) => c.has), cols.filter((c) => c.left).map((c) => c.has)]), held = [], windows = stacks().length;
+    for (const a of l) { a.right = a.right.filter((g) => g.length); a.left = a.left.filter((g) => g.length); const loose = a.loose, want = loose || JSON.stringify([a.under, a.right, a.left]); delete a.loose; if (loose && held.some((h) => h.a[loose].some((g) => g[0] === n && !g[1]))) continue; if (held.some((h) => h.want === want)) continue; moved = a; tile(); const fits = up.every((p) => !$(p).hidden) && (loose ? cols.some((c) => !c.live && !!c.left === (loose === "left") && c.has[0] === n) : shown() === want) && !cols.tight && (most() >= windows || !held.length);
+      if (fits || !held.length) held.push({ a, want, x: held.length ? e.offsetLeft : first[0], y: held.length ? e.offsetTop : first[1] }); for (const p of up) $(p).hidden = false; }
+    for (const h of held) { h.a.under.push(...(was?.under || []).filter((p) => $(p).hidden)); h.a.right.push(...shut_(was?.right || [])); h.a.left.push(...shut_(was?.left || [])); } // (a closed one comes back where it was put)
+    held[0].back = () => { moved = was; [cols, kept_] = stood; }; held[0].back(); tile(); return held; };
+  const grip = (m) => cmdOf(m) || m.target === e.firstElementChild || m.target === e.querySelector("h2");
+  anywhere(e, () => broad() > 700);
+  e.addEventListener("pointerdown", (m) => { if (m.button || !m.isPrimary || broad() <= 700 || !grip(m) || m.target === e && m.offsetX >= e.clientWidth) return; d = { x: m.clientX, y: m.clientY, left: e.offsetLeft, top: e.offsetTop, text: cmdOf(m) && m.target.matches("textarea") && m.target }; });
+  e.addEventListener("dragstart", (m) => { if (d) m.preventDefault(); });
+  e.addEventListener("pointermove", (m) => { if (!d) return; const dx = m.clientX - d.x, dy = m.clientY - d.y; if (!d.on) { if (Math.hypot(dx, dy) < 6) return; if (e.hidden) { d = null; return; } d.on = true; d.places = places(); d.at = d.places[0]; e.setPointerCapture(m.pointerId); e.classList.add("held"); }
+    if (d.text) { const t = d.text; d.caret ??= t.selectionStart; t.setSelectionRange(d.caret, d.caret); }
+    const far = (q) => Math.hypot(q.x - d.left - dx, (q.y - d.top - dy) / 2), to = d.places.reduce((a, b) => (far(b) < far(a) ? b : a));
+    if (to !== d.at) { const was = all(); d.at = to; if (to.back) to.back(); else moved = to.a; settle(); for (const [p, x, y] of was) if (p !== e) slide({ el: p }, x - p.offsetLeft, y - p.offsetTop); }
+    d.dx = d.left + dx - e.offsetLeft; d.dy = d.top + dy - e.offsetTop; e.style.transform = `translate(${d.dx}px,${d.dy}px)`; landing(e); });
+  const drop = () => { if (!d) return; const was = d; d = null; if (!was.on) return; e.style.transform = ""; e.classList.remove("held"); landing(); slide({ el: e }, was.dx, was.dy); layout(); dragged = true; setTimeout(() => { dragged = false; }); };
+  e.addEventListener("pointerup", drop); e.addEventListener("pointercancel", drop);
+}
+for (const n of order) carrying(n);
 // the windows and the task bar follow the story, whoever changed it: another window, undo, the bar over the map
 function sync() {
   if (open) lately = open; { const w = win(open); if (w && w !== wins.at(-1)) wins = [...wins.filter((q) => q !== w), w]; }
@@ -682,7 +733,7 @@ function make(p) {
     box.hidden = false; q(".winto").setAttribute("aria-expanded", "true"); if (keyed) box.querySelector("button")?.focus({ preventScroll: true }); else if (!COARSE.matches) box.focus({ preventScroll: true }); // (so that the arrow keys go through it)
   };
   q(".pinto").onclick = (k) => { const x = by(+k.target.closest("[data-cut]")?.dataset.cut); if (x) { const box = q(".pinto"); cutLine(x, me()); box.innerHTML = intoList(n); if (!k.detail) (box.querySelector("button") || q(".winto")).focus({ preventScroll: true }); return; } const pinned = by(+k.target.closest("[data-pin]")?.dataset.pin); if (pinned) { sel = new Set([pinned.id]); draw(); onMap(pinned); return; } const b = k.target.closest("[data-from]"), w = win(n), to = b && +b.dataset.from; if (!b || !w || !by(to)) return; tops(); if (to === n) { t.focus(); return; } if (!apart(k)) takeOver(n, to, [...w.past, n]); else { wins = [...wins.filter((x) => x !== w), w]; openIt(to); } if (!k.detail) win(to)?.el.querySelector(".winto").focus({ preventScroll: true }); };
-  q(".pinto").onkeydown = (k) => intoKeys(k, q(".pinto"), () => { tops(); q(".winto").focus(); }, (b) => q(".pinto").onclick({ target: b, detail: 0, ctrlKey: k.ctrlKey, metaKey: k.metaKey }));
+  q(".pinto").onkeydown = (k) => intoKeys(k, q(".pinto"), () => { tops(); q(".winto").focus(); }, (b) => q(".pinto").onclick({ target: b, detail: 0, ctrlKey: k.ctrlKey, metaKey: k.metaKey }), (b) => q(".pinto").onclick({ target: b.closest(".leads")?.querySelector("[data-pin]") || b, detail: 0 }));
   const tops = () => { q(".ppal").hidden = q(".pinto").hidden = q(".pmark").hidden = true; for (const c of [".winto", ".wmark"]) q(c).setAttribute("aria-expanded", "false"); };
   // the start, an ending, or a checkpoint after the line the cursor is in
   q(".wmark").onclick = (k) => { const box = q(".pmark"); q(".pchat").hidden = q(".pmedia").hidden = q(".pform").hidden = true; box.innerHTML = rowsOf(MARKS, me()); flip(".pmark", ".wmark"); if (box.hidden) return; q(".wmark").setAttribute("aria-expanded", "true"); if (!k.detail) box.querySelector("button:enabled")?.focus({ preventScroll: true }); };
@@ -848,7 +899,7 @@ $("desk").onclick = () => toDesk(true); $("roomNo").onclick = () => toDesk(false
 // (Escape closes it while the room has the focus; in the phone it is the story's. No other key reaches the editor behind it)
 addEventListener("keydown", (e) => { if (!desked() || e.isComposing) return; e.stopImmediatePropagation(); if (e.key === "Escape") { e.preventDefault(); toDesk(false); } }, true);
 $("loud").onclick = () => { run.loud = !run.loud; $("loud").setAttribute("aria-pressed", run.loud); face($("loud"), run.loud ? "sound" : "quiet", run.loud ? $t("Sound is on") : $t("Sound is off")); show(true); };
-$("find").onclick = () => { const p = by(run.at); if (!p) return; tab(false); const q = box(p); view.x = room() / 2 - q.cx * view.z; view.y = (map.clientHeight + over()) / 2 - q.cy * view.z; sel = new Set([p.id]); draw(); };
+$("find").onclick = () => { const p = by(run.at); if (!p) return; tab(false); const q = box(p); view.x = port() + room() / 2 - q.cx * view.z; view.y = (map.clientHeight + over()) / 2 - q.cy * view.z; sel = new Set([p.id]); draw(); };
 // a text's Markdown, as the players and the bots read it: **bold**, *italics* or _italics_, ~~strike~~; bare: without the marks
 function spans(r, wrap, text) {
   const word = (c) => c !== undefined && /^[\p{L}\p{Nd}_]$/u.test(c), blank = (c) => /^\s$/.test(c), runOf = (i) => { let n = 1; while (r[i + n] === r[i]) n++; return n; }; let out = "", flat = "";
@@ -1002,7 +1053,7 @@ addEventListener("keyup", (e) => { const k = held.get(e.key); if (k) k.up = true
 document.addEventListener("click", (e) => { const b = e.detail && e.target.closest("header button,#bar button,#zoom button,#lineBar button,aside button"); if (b) b.blur(); });
 addEventListener("keydown", (e) => { if (e.key !== "Enter" || document.querySelector("dialog[open]") || open || joining || e.target.closest?.("button,input,textarea,select,a,summary")) return; const c = e.target.closest?.(".card"), n = c ? +c.dataset.id : sel.size === 1 ? [...sel][0] : 0; if (!n && !way) return; e.preventDefault(); if (n) twiceOn(by(n), e); else both2(way); const t = (win(n) || win(open)).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
 // the map's list of what links to a passage: one clicked is selected, and the map goes there
-let intoWas = ""; const popList = (n) => ($("pop").dataset.kind === "mark" ? rowsOf(MARKS, by(n), true) : intoList(n, true)), into2 = (n, kind = "into") => { const pop = $("pop"), but = () => $("bar").querySelector(`[data-do=${kind}]`); pop.dataset.into = n || ""; pop.dataset.kind = kind; pop.classList.toggle("pmark", !!n && kind === "mark"); pop.classList.toggle("pinto", !!n); pop.classList.remove("black"); pop.hidden = !n; if (n) { pop.innerHTML = intoWas = popList(n); pop.onclick = (e) => { const m = pop.dataset.into && e.target.closest("[data-m]"); if (m) { pop.hidden = true; ({ first: beginHere, end: endHere }[MARKS[m.dataset.m][2].act] || markHere)(by(n)); if (!e.detail) but()?.focus({ preventScroll: true }); return; } const x = by(+e.target.closest("[data-cut]")?.dataset.cut); if (x && pop.dataset.into) { cutLine(x, by(n)); if (!e.detail) (pop.querySelector("button") || but())?.focus({ preventScroll: true }); return; } const inner = by(+e.target.closest("[data-open]")?.dataset.open); if (inner && pop.dataset.into) { pop.hidden = true; twiceOn(inner, e); return; } const to = by(+e.target.closest("[data-from]")?.dataset.from); if (!to || !pop.dataset.into) return; pop.hidden = true; visit(to); if (!e.detail) but()?.focus({ preventScroll: true }); }; pop.onkeydown = (e) => { if (pop.dataset.into) intoKeys(e, pop, () => { pop.hidden = true; but()?.focus(); }, (b) => { const p = by(+b.dataset.from); pop.hidden = true; if (!p) return; twiceOn(p, e); win(p.id)?.text.focus({ preventScroll: true }); }); }; } place(); };
+let intoWas = ""; const popList = (n) => ($("pop").dataset.kind === "mark" ? rowsOf(MARKS, by(n), true) : intoList(n, true)), into2 = (n, kind = "into") => { const pop = $("pop"), but = () => $("bar").querySelector(`[data-do=${kind}]`); pop.dataset.into = n || ""; pop.dataset.kind = kind; pop.classList.toggle("pmark", !!n && kind === "mark"); pop.classList.toggle("pinto", !!n); pop.classList.remove("black"); pop.hidden = !n; if (n) { pop.innerHTML = intoWas = popList(n); pop.onclick = (e) => { const m = pop.dataset.into && e.target.closest("[data-m]"); if (m) { pop.hidden = true; ({ first: beginHere, end: endHere }[MARKS[m.dataset.m][2].act] || markHere)(by(n)); if (!e.detail) but()?.focus({ preventScroll: true }); return; } const x = by(+e.target.closest("[data-cut]")?.dataset.cut); if (x && pop.dataset.into) { cutLine(x, by(n)); if (!e.detail) (pop.querySelector("button") || but())?.focus({ preventScroll: true }); return; } const inner = by(+e.target.closest("[data-open]")?.dataset.open); if (inner && pop.dataset.into) { pop.hidden = true; twiceOn(inner, e); return; } const to = by(+e.target.closest("[data-from]")?.dataset.from); if (!to || !pop.dataset.into) return; pop.hidden = true; visit(to); if (!e.detail) but()?.focus({ preventScroll: true }); }; pop.onkeydown = (e) => { if (pop.dataset.into) intoKeys(e, pop, () => { pop.hidden = true; but()?.focus(); }, (b) => { const p = by(+b.dataset.from); pop.hidden = true; if (!p) return; twiceOn(p, e); win(p.id)?.text.focus({ preventScroll: true }); }, (b) => pop.onclick({ target: b, detail: 0 })); }; } place(); };
 $("bar").onclick = (e) => { const d = e.target.dataset.do, ids = [...sel], p = by(ids.at(-1)), pop = $("pop"); if (!d) return; if (d === "edit") twiceOn(p, e); if (d === "grow") { growHere(p); if (!e.detail) $("bar").querySelector("[data-do=grow]")?.focus({ preventScroll: true }); } if (d === "play") from(p); if (d === "copy") copied(p.title); if (d === "del") ask(ids); if (d === "join") both(); if (d === "into" || d === "mark") { const was = !pop.hidden && !!pop.dataset.into && pop.dataset.kind === d; into2(was ? 0 : p.id, d); if (!was) (e.detail ? !COARSE.matches && pop : pop.querySelector("button:enabled"))?.focus?.({ preventScroll: true }); } if (d === "looks") { into2(0); pop.innerHTML = looks(p); pop.classList.toggle("black", ids.every((i) => ends(by(i)))); pop.hidden = false; dress(pop, ids); } };
 // of two passages the one closer to Start first: by choices from it, then by place on the map
 function nearer(a, b) {
@@ -1101,7 +1152,7 @@ function lay(text) {
   for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = null; tucked = null; open = joining = 0; sel = new Set(); way = null; lastOn = 0; trail = []; own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, within: {}, through: [], left: [], last: "" }); run.fresh.clear();
   if (s.placed < P.length) tidy(); past = []; next = []; lastKind = ""; own_clear();
 }
-const own_clear = () => { own.clear(); wideBy.clear(); slimBy.clear(); };
+const own_clear = () => { moved = null; own.clear(); wideBy.clear(); slimBy.clear(); };
 // opens a record: r, with its files m. fresh: it isn't kept yet, and is once something in it changes. (One after another: each has the lock of its story)
 let loading = Promise.resolve(); const load = (...a) => { const l = loading.then(() => opens(...a)); loading = l.catch(() => {}); return l; };
 async function opens(r, m, fresh) {
@@ -1378,7 +1429,7 @@ const shortcuts = () => {
     [$t("Map"), ["N", $t("New passage")], ["Enter", $t("Open the selected passage, or both passages of a line")], [[far("↑"), $t("Home")], $t("Start of the story")], [[far("↓"), $t("End")], $t("Furthest ending")], [[far("←"), $t("Page Up")], $t("Previous common point or checkpoint")], [[far("→"), $t("Page Down")], $t("Next common point or checkpoint")], [c("Z"), $t("Undo")], [MAC ? "⇧⌘Z" : c("Y"), $t("Redo")], [c("+"), $t("Zoom in")], [c("−"), $t("Zoom out")], [c("0"), $t("Zoom to fit")],
       [held("⌘", $t("Ctrl"), $t("scroll")), $t("Zoom in or out")], [held("⇧", "Shift", $t("double-click")), $t("Zoom out, on the empty map")], [held("⇧", "Shift", "←↑↓→"), $t("Move the map")], [held("⇧", "Shift", $t("drag")), $t("Move the map")], [$t("Drag"), $t("Select the passages in a box")], [held("⌘", $t("Ctrl")), $t("Select several passages")]],
     [$t("Passage"), [c("S"), $t("Play from here")], [c("J"), $t("Link")], [c("E"), /* name */ $t("Toggle editing title or body")], [c("C"), $t("Toggle between passage and map")], ["Esc", $t("Close")], ["Tab", $t("Next open passage")], [MAC ? "⇧Tab" : "Shift+Tab", $t("Previous open passage")],
-      [held("⌘", $t("Ctrl")), $t("Open target passage")], [held("⌥", "Alt"), $t("Copy link target")], [held("⌥⌘", $t("Ctrl") + "+Alt"), $t("Open link target, inverting “{setting}”", { setting })]]];
+      [held("⌘", $t("Ctrl"), $t("drag")), $t("Move the passage or panel")], [held("⌘", $t("Ctrl")), $t("Open target passage")], [held("⌥", "Alt"), $t("Copy link target")], [held("⌥⌘", $t("Ctrl") + "+Alt"), $t("Open link target, inverting “{setting}”", { setting })]]];
   return `<table class="keys"><caption>${$t("Shortcut keys")}</caption>${l.map(([name, ...keys]) => `<tbody><tr><th colspan="2" scope="rowgroup">${name}</th></tr>${keys.map(([k, what]) => `<tr><td>${[k].flat().map((x) => `<kbd>${x}</kbd>`).join(" ")}</td><td>${what}</td></tr>`).join("")}</tbody>`).join("")}</table>`; };
 $("bHelp").onclick = (e) => { noPrefs(); side($t("Help"), `<div class="stack"><p style="margin:0">${$t("An editor for stories in campfire, a story format for Twine.")}</p>${basics()}${samples()}<a href="${GUIDE}chat-format.md" target="_blank" rel="noopener">${$t("Every line and setting")}</a><a href="${GUIDE}looks.md#a-skin" target="_blank" rel="noopener">${$t("Themes, colours and style sheets")}</a><a href="${GUIDE}first-story.md" target="_blank" rel="noopener">${$t("The writer's guide")}</a>${shortcuts()}<p class="note" style="margin:0">${$t("Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the {license}.", { license: `<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">${$t("Creative Commons 3.0 Attribution License")}</a>` })}</p></div>`); $("bTour").onclick = tour; if (!e.detail) $("close").focus(); };
 const side = (title, html, name = "side") => {
@@ -1400,11 +1451,11 @@ function search() {
   $("look").oninput = go; $("look").onkeydown = (e) => { if (e.key === "Escape") $("pFind").hidden = true; const all = [...$("hits").querySelectorAll("[data-go]")]; if (e.key === "ArrowDown" && all[0]) { e.preventDefault(); all[0].focus(); } if (e.key === "Enter" && !e.isComposing && all[0]) { e.preventDefault(); into(all[0], e); } };
   // up and down go through what was found, the space bar shows one on the map as a click does, and Enter opens it too
   // once on one shows it on the map, twice opens it. Where the panel lies over the map it waits for the second before it goes
-  const show = (p) => { const M = $("map").getBoundingClientRect(), q = box(p); if (covers()) noPanels(); view.x = room() / 2 - q.cx * view.z; view.y = M.height / 2 - q.cy * view.z; sel = new Set([p.id]); draw(); };
+  const show = (p) => { const M = $("map").getBoundingClientRect(), q = box(p); if (covers()) noPanels(); view.x = port() + room() / 2 - q.cx * view.z; view.y = M.height / 2 - q.cy * view.z; sel = new Set([p.id]); draw(); };
   let once_ = [0, 0], soon = 0; const into = (b, e) => { const p = by(+b.dataset.go); if (!p) return; clearTimeout(soon); once_ = [0, 0]; show(p); twiceOn(p, e); win(p.id).text.focus({ preventScroll: true }); };
-  $("hits").onkeydown = (e) => { const b = e.target.closest("[data-go]"), at = (x) => x?.querySelector("[data-go]"), to = b && { ArrowDown: at(b.parentNode.nextElementSibling), ArrowUp: at(b.parentNode.previousElementSibling) || $("look") }; if (!b || e.altKey || (e.ctrlKey || e.metaKey) && e.key !== "Enter") return; if (e.key in to) { e.preventDefault(); to[e.key]?.focus(); } if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) into(b, e); } };
+  $("hits").onkeydown = (e) => { const b = e.target.closest("[data-go]"), at = (x) => x?.querySelector("[data-go]"), to = b && { ArrowDown: at(b.parentNode.nextElementSibling), ArrowUp: at(b.parentNode.previousElementSibling) || $("look") }; if (!b || e.altKey || (e.ctrlKey || e.metaKey) && e.key !== "Enter") return; if (spaced(e, () => { const p = by(+b.dataset.go); if (p) show(p); })) return; if (e.key in to) { e.preventDefault(); to[e.key]?.focus(); } if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) into(b, e); } };
   $("hits").onclick = (e) => { const x = e.target.closest("button"), b = x?.parentNode.querySelector("[data-go]"); const p = b && by(+b.dataset.go); if (!p) return; if ("show" in x.dataset) { show(p); return; } if (e.detail && once_[0] === p.id && Date.now() - once_[1] < 400) { into(b, e); return; } once_ = [p.id, Date.now()]; clearTimeout(soon); if (covers() && e.detail) soon = setTimeout(() => { if (by(p.id)) show(p); }, 400); else show(p); };
-  go(); $("look").select();
+  go(); $("look").select(); $("pFind").scrollTop = 0; // (also when it was open already, and scrolled)
 }
 shows("bFind", search);
 /* Where the routes meet: the passages that every way from the start to the furthest passage goes through and that more than one
@@ -1669,5 +1720,5 @@ if (window.visualViewport) for (const v of ["resize", "scroll"]) visualViewport.
   cloud?.on(() => { tell(); warned(); if ($("mine")?.isConnected && !$("side").hidden) shelved(); if (rec && cloud.asked(rec.id) && askedOf !== rec.id + cloud.asked(rec.id).row.rev) which(rec.id); });
   let wide = 0; new ResizeObserver(() => { const w = map.clientWidth, same = w === wide && matchMedia("(pointer:coarse)").matches; wide = w; sync(); layout(); if (!wins.length && !same) fit(); else if (P.length) place(); }).observe(map);
   // the bar at the top lets the map be moved through its gap, unless there's none: then it scrolls
-  const head = document.querySelector("header"), overflow = new ResizeObserver(() => head.classList.toggle("full", head.scrollWidth > head.clientWidth)); for (const e of [head, ...head.children]) overflow.observe(e);
+  const head = document.querySelector("header"), overflow = new ResizeObserver(() => head.classList.toggle("full", head.scrollWidth > head.clientWidth) || playing() && LIVE.usual !== barWide() && layout()); for (const e of [head, ...head.children]) overflow.observe(e);
 })();

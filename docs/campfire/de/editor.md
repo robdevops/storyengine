@@ -78,7 +78,7 @@ der Regler *Deckkraft* (für Fenster und Leisten) und die Hilfe. Die Sprache ste
 Rand eines Fensters neben der Karte, um seine Breite zu ändern; ein Doppelklick darauf macht es so breit wie möglich, ein weiterer stellt die letzte Breite wieder her. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
 bewegt die Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link
 zu diesem: Klick auf einen, um hinzugehen,
-oder auf den Papierkorb daneben, um seinen Link zu löschen. Die Ortsmarke daneben zeigt ihn auf der Karte. Die Leiste auf der Karte hat den Knopf ebenfalls; in ihrer Liste öffnet der Stift den Abschnitt.
+oder auf den Papierkorb daneben, um seinen Link zu löschen. Die Ortsmarke daneben zeigt ihn auf der Karte. In der Liste öffnet die Eingabetaste einen Abschnitt, die Leertaste zeigt ihn auf der Karte. Die Leiste auf der Karte hat den Knopf ebenfalls; in ihrer Liste öffnet der Stift den Abschnitt.
 Ihr + legt daneben einen neuen Abschnitt an und verbindet ihn. Mit dem Menü
 *Wiedereinstieg* beginnt oder endet die Geschichte bei diesem Abschnitt, oder er bekommt
 einen Wiedereinstieg. *Verbinden* fügt einen Link zu einem weiteren
@@ -126,6 +126,7 @@ der Geschichte. Auch Namen und Befehle markiert sie.
 | Strg+C | ⌘C | Zwischen Abschnitt und Karte wechseln; markierter Text wird stattdessen kopiert |
 | Esc | Esc | Schließt den Abschnitt |
 | Tab, Umschalt+Tab | Tab, ⇧Tab | Zum nächsten oder vorigen offenen Abschnitt |
+| Strg+Ziehen | ⌘ Ziehen | Abschnitt oder Bereich verschieben |
 | Strg+Klick | ⌘ Klick | Zielabschnitt öffnen |
 | Alt+Klick | ⌥ Klick | Linkziel kopieren |
 | Strg+Alt+Klick | ⌥⌘ Klick | Linkziel öffnen, „Abschnitte in neuen Fenstern öffnen“ umgekehrt |
@@ -214,7 +215,8 @@ In einem breiten Fenster können mehrere Abschnitte zugleich offen sein. Sie ste
 und rechts, damit die Mitte der Karte sichtbar bleibt, solange der Platz reicht, und
 werden ab dem dritten schmaler. Zieh einen am Namen oder an der Werkzeugleiste zur
 Seite: Beim Loslassen rückt er an den nächsten Platz. Ist der Platz belegt, tauschen die
-beiden.
+beiden. Mit Strg (⌘) lässt sich ein Abschnitt oder Bereich an jeder Stelle ziehen, auch
+am Text. Ein Umriss zeigt, wo er landen wird.
 
 Der erste öffnet sich links, der nächste rechts und so weiter zur Mitte hin. Auch die
 Live-Vorschau ist ein Fenster und steht immer ganz rechts.
@@ -240,6 +242,10 @@ ordnen sich am rechten Rand von selbst an, untereinander und nebeneinander. Reic
 Platz nicht für alle, schließt sich der zuerst geöffnete. Auf dem Handy ist immer nur
 einer offen.
 
+Zieh einen Bereich am Titel an eine andere Stelle: unter einen anderen, an dessen Platz
+oder an eine der beiden Seiten der Karte. Dort öffnet er sich auch wieder, bis du die
+Geschichte schließt.
+
 In *Figuren* und *Variablen* setzt der Knopf mit dem Pfeil den Eintrag in den offenen
 Abschnitt: eine Figur auf eine neue Zeile, bereit für ihre Worte, eine Variable als
 `$name` an die Stelle des Cursors. Der Knopf daneben kopiert den Namen.
@@ -249,7 +255,7 @@ Ein Klick auf eine leere Stelle der Karte schließt auch einen solchen Bereich, 
 fünf und die offenen Abschnitte aber, wie sie sind.
 
 Klick auf einen Abschnitt, den die Suche findet, und die Karte zeigt ihn, wie auch der
-Knopf daneben; ein Doppelklick öffnet ihn.
+Knopf daneben; ein Doppelklick öffnet ihn. Mit der Tastatur zeigt ihn die Leertaste, und die Eingabetaste öffnet ihn.
 
 ## Auf dem Handy oder Tablet
 

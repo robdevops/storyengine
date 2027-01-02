@@ -70,7 +70,8 @@ The *Opacity* slider and *Help* are there as well. *Language* is in the account 
 beside the map to change its width; a double click there makes it as wide as it can be, and another brings the last width back.
 The map stays where it is. *Show on the tree map*, above the text, moves the map to the passage. *What links here* lists the passages
 that lead to this one: click one to go there, or the bin
-beside it to delete its link, and the pin shows it on the map. The map's toolbar has
+beside it to delete its link, and the pin shows it on the map. In the list, the arrow
+keys go up and down, Enter opens a passage and Space shows it on the map. The map's toolbar has
 the same list, where the pen opens a passage.
 Its + adds a new passage nearby with a link to it. The *Checkpoint* menu starts or
 ends the story at the passage or puts a checkpoint in it. *Link* makes a link to another passage, or changes the one the cursor
@@ -115,6 +116,7 @@ It marks names and commands too.
 | Ctrl+C | ⌘C | Toggle between passage and map; selected words are copied instead |
 | Esc | Esc | Close the passage |
 | Tab, Shift+Tab | Tab, ⇧Tab | Go to the next or the previous open passage |
+| Ctrl+drag | ⌘ drag | Move the passage or panel |
 | Ctrl+click | ⌘ click | Open target passage |
 | Alt+click | ⌥ click | Copy link target |
 | Ctrl+Alt+click | ⌥⌘ click | Open link target, inverting “Passages open in new windows” |
@@ -195,7 +197,8 @@ told in chats.
 On a wide window several passages can be open at once. They stand at the left and the
 right, so that the middle of the map stays in view while there's room for that, and get
 narrower from the third on. Drag one sideways by its name or its toolbar: let go, and it
-settles in the nearest place. If a passage is there, the two change places.
+settles in the nearest place. If a passage is there, the two change places. With Ctrl (⌘) held, drag a
+passage or a panel by any part of it, even its text. An outline shows where it will land.
 
 The first opens on the left, the next on the right, and so on towards the middle. The
 live preview is a window too, always the one furthest right.
@@ -219,6 +222,10 @@ open at once: each is as tall as what is in it, and they arrange themselves at t
 right, under each other and side by side. With too little room for all of them, the one
 opened first closes. On a phone, one is open at a time.
 
+Drag a panel by its title to put it elsewhere: under a second panel, in the place of
+one, or to the left or right of the map. It comes back there when you open it again,
+until you close the story.
+
 In *Characters* and *Variables*, the arrow button puts that one into the open passage: a
 character on a new line, ready for their words, and a variable as `$name` at the cursor.
 The button beside it copies the name.
@@ -228,7 +235,7 @@ empty spot of the map closes such a panel too, but leaves those five and the ope
 passages as they are.
 
 Click a passage that a search finds and the map shows it, as the button beside it does;
-double-click it and it opens.
+double-click it and it opens. With the keyboard, Space shows it and Enter opens it.
 
 ## On a phone or tablet
 
