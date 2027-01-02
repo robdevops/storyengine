@@ -62,12 +62,13 @@ barre d’espace à celui où conduit le tout premier choix. Échap ferme le pas
 passage n’est sélectionné, elles la déplacent même sans cette touche. Un double clic sur
 une zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 
-Double-cliquez sur un passage de la carte ou, dans un texte, sur le nom où mène un
-lien : ce passage s’ouvre dans sa propre fenêtre. Cela marche aussi avec les noms en bas
+Double-cliquez sur un passage de la carte : il s’ouvre dans sa propre fenêtre. Cela marche aussi avec les noms en bas
 à gauche, où une flèche sélectionnée montre les deux passages qu’elle relie. Avec Ctrl
 enfoncée (⌘ sur un Mac), il s’ouvre en remplaçant l’actuel ; *Retour*, au-dessus du
 texte, ramène alors au précédent. *Ouvrir les passages dans de nouvelles fenêtres*, dans
-le menu de l’engrenage en haut à droite, inverse les deux. *Copier le titre*, dans
+le menu de l’engrenage en haut à droite, inverse les deux. Dans un
+texte, double-cliquez avec Ctrl ou ⌘ enfoncée sur le nom où mène un lien : ce passage s’ouvre
+là où ce réglage l’indique. Un simple clic avec la touche enfoncée copie le nom. *Copier le titre*, dans
 le champ du titre et dans la barre de la carte, copie le titre du passage. Le curseur *Opacité* des fenêtres et des panneaux, la langue et
 l’aide se trouvent aussi dans ce menu. Faites glisser le bord
 d’une fenêtre, côté carte, pour changer sa largeur ; un double-clic rétablit la
