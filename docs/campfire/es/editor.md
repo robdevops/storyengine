@@ -121,7 +121,7 @@ del relato. También marca nombres y comandos.
 | Ctrl+C | ⌘C | Cambiar entre el pasaje y el mapa; si hay texto seleccionado, lo copia |
 | Esc | Esc | Cierra el pasaje |
 | Tab, Shift+Tab | Tab, ⇧Tab | Va al siguiente pasaje abierto o al anterior |
-| Ctrl+arrastrar | ⌘ arrastrar | Mover el pasaje o el panel |
+| Ctrl+arrastrar | ⌘ arrastrar | Mover el pasaje, el panel o la vista previa |
 | Ctrl+clic | ⌘ clic | Abrir el pasaje de destino |
 | Alt+clic | ⌥ clic | Copiar el destino del enlace |
 | Ctrl+Alt+clic | ⌥⌘ clic | Abrir el destino del enlace, con “Abrir pasajes en ventanas nuevas” al revés |
@@ -210,9 +210,11 @@ Si ahí hay otro pasaje, los dos cambian de lugar. Con Ctrl (⌘) puedes arrastr
 panel desde cualquier parte, incluso desde el texto. Un contorno muestra dónde va a quedar.
 
 El primero se abre a la izquierda, el siguiente a la derecha y así hacia el centro. La
-vista previa en vivo también es una ventana, siempre en el extremo derecho.
+vista previa en vivo también es una ventana, a la derecha hasta que la muevas.
+Arrástrala por el borde superior o inferior del teléfono, o con Ctrl (⌘) desde cualquier parte,
+hacia uno u otro borde lateral del mapa; este navegador recuerda cuál.
 
-Arrastra el borde izquierdo de la vista previa para cambiar su ancho, el inferior para
+Arrastra el borde de la vista previa que da al mapa para cambiar su ancho, justo debajo de ella para
 cambiar su alto o la esquina para cambiar ambos. El teléfono toma esa forma, y con doble
 clic en un borde vuelve el tamaño habitual. Al pellizcarlo con dos dedos cambia de tamaño
 y conserva su forma.
@@ -231,7 +233,7 @@ abiertos a la vez: cada uno es tan alto como su contenido, y se acomodan solos a
 derecha, uno debajo de otro y en columnas. Si no caben todos, se cierra el que se abrió
 primero. En un teléfono solo hay uno abierto a la vez.
 
-Arrastra un panel por su título para ponerlo en otro sitio: debajo de otro, en el lugar
+Arrastra un panel por su título, o por el espacio de encima, para ponerlo en otro sitio: debajo de otro, en el lugar
 de otro o a cualquiera de los dos lados del mapa. Ahí vuelve a abrirse hasta que cierres
 la historia.
 

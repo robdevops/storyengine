@@ -158,7 +158,7 @@ const tools = (p, many = false) => [["play", "play", $t("Play from here"), !many
 const beginHere = (p) => { step(); start = p.id; draw(); begin(); }, endHere = (p) => { step(); p.text = (p.text.trim() ? p.text.trimEnd() + "\n" : "") + "[ending Title: What becomes of them.]"; draw(); replay(); };
 // (a checkpoint set from the map is the passage's first line, and has its name)
 // a new passage near this one, which leads to it; it is then the one selected, so that another can follow
-const growHere = (p) => { step(); const b = add("", p); link(p, b); sel = new Set([b.id]); draw(); replay(); const q = box(b), x = view.x + q.x * view.z, y = view.y + q.y * view.z; if (x < 8 || y < over() + 60 || x + q.w * view.z > broad() - 8 || y + q.h * view.z > $("map").clientHeight - 60) visit(b); toast($t("\"{from}\" now leads to \"{title}\". Change the choice's words in \"{from}\".", { from: p.title, title: b.title })); };
+const growHere = (p) => { step(); const b = add("", p); link(p, b); sel = new Set([b.id]); draw(); replay(); const q = box(b), x = view.x + q.x * view.z, y = view.y + q.y * view.z; if (x < west() + 8 || y < over() + 60 || x + q.w * view.z > west() + broad() - 8 || y + q.h * view.z > $("map").clientHeight - 60) visit(b); toast($t("\"{from}\" now leads to \"{title}\". Change the choice's words in \"{from}\".", { from: p.title, title: b.title })); };
 const markHere = (p) => { step(); p.text = `[checkpoint ${p.title.replace(/[[\]|{}]/g, "").trim()}]\n${p.text}`; draw(); replay(); }, marked2 = (p) => /^\s*\[checkpoint /m.test(live(p.text));
 // what the Checkpoint button offers, in a passage's window and on the map
 const rowsOf = (m, p, map = false) => m.map((x, i) => `<button data-m="${i}"${(x[2].act === "first" && p.id === start) || (x[2].act === "end" && ends(p)) || (map && !x[2].act && marked2(p)) ? " disabled" : ""}>${svg(x[1])}${esc($t(x[0]))}</button>`).join("");
@@ -167,17 +167,17 @@ function place() {
   const bar = $("bar"), p = sel.size && by([...sel].at(-1)); bar.hidden = !p || !!joining || !!tug?.moved || !!drag?.box?.on || (sel.size === 1 && open === p.id && !!win(p.id)); /* (its window has the same buttons; clicked on the map, open is 0) */ if (bar.hidden) { $("pop").hidden = true; return; }
   const many = sel.size > 1, b = [["grow", "plus", $t("Link a new passage from here"), !many, !ends(p)], ["edit", "pen", $t("Edit"), !many, 1], ["copy", "copy", $t("Copy title"), !many, 1], ...tools(p, many)].filter((x) => x[3]);
   const html = b.map(([k, i, t, , on]) => ib(i, t, `data-do="${k}"${on ? "" : " disabled"}`) + (k === "copy" ? "<hr>" : "")).join(""); if (html !== barred) bar.innerHTML = barred = html; const M = $("map").getBoundingClientRect(), q = box(p); bar.style.maxWidth = broad() - 16 + "px"; bar.style.overflowX = "auto";
-  const w = bar.offsetWidth / 2, top = view.y + q.y * view.z - 10, under = top < 60 + over(), x = Math.max(w + 8, Math.min(broad() - w - 8, view.x + q.cx * view.z)), y = under ? view.y + (q.y + q.h) * view.z + 62 : top; bar.style.left = x + "px"; bar.style.top = y + "px";
-  const pop = $("pop"); if (pop.dataset.into && (pop.dataset.into !== (many ? "" : p.id + "") || view.y + q.y * view.z > M.height || view.y + (q.y + q.h) * view.z < over() || view.x + q.x * view.z > broad() || view.x + (q.x + q.w) * view.z < 0)) pop.hidden = true; /* (a list doesn't stay without its passage) */ for (const k of ["into", "mark"]) bar.querySelector(`[data-do=${k}]`)?.setAttribute("aria-expanded", !pop.hidden && !!pop.dataset.into && pop.dataset.kind === k);
+  const w = bar.offsetWidth / 2, top = view.y + q.y * view.z - 10, under = top < 60 + over(), x = Math.max(west() + w + 8, Math.min(west() + broad() - w - 8, view.x + q.cx * view.z)), y = under ? view.y + (q.y + q.h) * view.z + 62 : top; bar.style.left = x + "px"; bar.style.top = y + "px";
+  const pop = $("pop"); if (pop.dataset.into && (pop.dataset.into !== (many ? "" : p.id + "") || view.y + q.y * view.z > M.height || view.y + (q.y + q.h) * view.z < over() || view.x + q.x * view.z > west() + broad() || view.x + (q.x + q.w) * view.z < west())) pop.hidden = true; /* (a list doesn't stay without its passage) */ for (const k of ["into", "mark"]) bar.querySelector(`[data-do=${k}]`)?.setAttribute("aria-expanded", !pop.hidden && !!pop.dataset.into && pop.dataset.kind === k);
   pop.style.left = Math.max(8, x - 145) + "px"; pop.style.top = (pop.dataset.into ? Math.max(over() + 2, Math.min(y + 8, M.height - pop.offsetHeight - 8)) : y + 8) + "px";
 }
 // how much of the map lies under the bar at the top
 const over = () => document.querySelector("header").offsetHeight;
 // where the whole story lies, and how large it can be shown
 function extent() { const M = $("map").getBoundingClientRect(), b = P.map(box), x = Math.min(...b.map((q) => q.x)), y = Math.min(...b.map((q) => q.y)), w = Math.max(...b.map((q) => q.x + q.w)) - x, h = Math.max(...b.map((q) => q.y + q.h)) - y; return { M, x, y, w, h, z: Math.min(1.15, (broad() - 50) / w, (M.height - over() - 120) / h) }; }
-function fit() { const { M, x, y, w, h, z } = extent(); if (!M.width) return; view = { z, x: (broad() - w * z) / 2 - x * z, y: over() + Math.max(24, (M.height - over() - 60 - h * z) / 2) - y * z }; place(); }
+function fit() { const { M, x, y, w, h, z } = extent(); if (!M.width) return; view = { z, x: west() + (broad() - w * z) / 2 - x * z, y: over() + Math.max(24, (M.height - over() - 60 - h * z) / 2) - y * z }; place(); }
 const least = () => Math.min(.25, Math.max(.02, extent().z)); // (as far off as the whole story needs)
-function zoom(f, cx, cy) { const M = $("map").getBoundingClientRect(); cx ??= broad() / 2; cy ??= (M.height + over()) / 2; const z = Math.max(least(), Math.min(2, view.z * f)); view.x = cx - (cx - view.x) * z / view.z; view.y = cy - (cy - view.y) * z / view.z; view.z = z; place(); }
+function zoom(f, cx, cy) { const M = $("map").getBoundingClientRect(); cx ??= west() + broad() / 2; cy ??= (M.height + over()) / 2; const z = Math.max(least(), Math.min(2, view.z * f)); view.x = cx - (cx - view.x) * z / view.z; view.y = cy - (cy - view.y) * z / view.z; view.z = z; place(); }
 // a new passage takes the palette's next colour, after the newest one that has a colour of the palette
 const nextHue = () => COLOURS[(COLOURS.indexOf(P.findLast((p) => COLOURS.includes(p.colour))?.colour) + 1) % COLOURS.length];
 function add(title, near) { let t = title || "New passage", n = 2; while (named(t)) t = `${title || "New passage"} ${n++}`; const M = $("map").getBoundingClientRect(); let x = near ? near.x + 40 : (gap() - view.x) / view.z - 85, y = near ? near.y + SIZE[near.size][1] + 70 : (M.height / 2 - view.y) / view.z - 56; // (the nearest free place)
@@ -213,7 +213,7 @@ function wired() {
 const marks = (p) => { for (const e of document.querySelectorAll(".card,.edit")) e.classList.toggle("to", !!p && +(e.dataset.id || e.dataset.win) === p.id); };
 function unwire() { tug = null; $("wire").toggleAttribute("hidden", true); $("map").classList.remove("wiring"); marks(null); draw(); }
 function nudge(now) {
-  if (!tug?.moved) return; if (tug.out) { tug.at = now; requestAnimationFrame(nudge); return; } const M = $("map").getBoundingClientRect(), s = Math.min(50, now - (tug.at || now)) / 1000, x = tug.x - M.left, y = tug.y - M.top, near = (d) => Math.max(0, Math.min(1, (36 - d) / 36)) * 700 * s, dx = near(x) - near(broad() - x), dy = near(y - over()) - near(M.height - y);
+  if (!tug?.moved) return; if (tug.out) { tug.at = now; requestAnimationFrame(nudge); return; } const M = $("map").getBoundingClientRect(), s = Math.min(50, now - (tug.at || now)) / 1000, x = tug.x - M.left, y = tug.y - M.top, near = (d) => Math.max(0, Math.min(1, (36 - d) / 36)) * 700 * s, dx = near(x - west()) - near(west() + broad() - x), dy = near(y - over()) - near(M.height - y);
   tug.at = now; if (dx || dy) { view.x += dx; view.y += dy; place(); } requestAnimationFrame(nudge);
 }
 function wiredUp(e) {
@@ -398,8 +398,8 @@ let pressing = false, tallest = [0, 0]; for (const [type, on] of [["pointerdown"
 function squeezed() { const W = map.clientWidth, H = map.clientHeight; tallest = [W, Math.max(H, tallest[0] === W ? tallest[1] : 0)]; return matchMedia("(pointer:coarse)").matches && H < tallest[1] - 120; }
 function grown(w) { if (pressing) { setTimeout(() => grown(w), 60); return; } if (!wins.includes(w) || always() || w.el.classList.contains("held")) return; const free = w.el.offsetHeight - needs(w), full = !w.high; if (w.below && roomy() ? free < SPARES[0] && !w.short || free > SPARES[2] : full ? high() - needs(w) > SPARES[1] : free < SPARES[0] || free > SPARES[2]) layout(); }
 // where a column begins; l, r: what the columns left and right of it take, with the gaps
-// (port: the width of the panels that were moved to the left side, where the windows begin)
-const port = () => cols.reduce((n, c) => n + (c.left && c.has.some((x) => !$(x).hidden) ? c.w + GAP : 0), 0);
+// (port: the width of what was moved to the left side, the preview and panels, where the windows begin)
+const port = () => west() + cols.reduce((n, c) => n + (c.left && !c.live && c.has.some((x) => !$(x).hidden) ? c.w + GAP : 0), 0);
 const standsAt = (side, l, r, wide) => { const R = room(), last = R - r - wide - GAP; return port() + (side === LEFT ? GAP + l : side === RIGHT ? last : Math.max(GAP + l, Math.min(last, (R - wide) / 2))); };
 let wins = [], tray = [], trayed = "", tucked = null; // open windows, the one not used for longest first; passages in the task bar; the windows that Minimise all put there
 const map = $("map"), win = (n) => wins.find((w) => w.id === n), frameOf = (w) => [w.el.offsetLeft, w.el.offsetTop, w.el.offsetWidth, w.el.offsetHeight];
@@ -408,6 +408,8 @@ const chipOf = (n) => { const c = $("tray").querySelector(`[data-up="${n}"]`); i
 // the width there is beside an open side panel, and how many windows fit in it
 // (the live preview stands furthest right, over the map, unless the window is so narrow that it has the whole of it)
 const slim = matchMedia("(max-width:860px)"), playing = () => !slim.matches && !document.body.classList.contains("fold"), pane = () => (playing() ? (below().length ? paneWide() : $("live").offsetWidth) + GAP : 0), broad = () => map.clientWidth - pane();
+// (the preview stands at the right, or at the left once it was moved there; west: what it takes of the map's left side. paneAt: where it begins, and what stands under it)
+const west = () => (LIVE.left ? pane() : 0), paneAt = (w = paneWide()) => (LIVE.left ? GAP : map.clientWidth - GAP - w);
 const room = () => broad() - (broad() > 700 ? cols.reduce((n, c) => n + (!c.live && c.has.some((x) => !$(x).hidden) ? c.w + GAP : 0), 0) : 0), holds = (w) => Math.floor((room() - GAP) / (w + GAP)), most = () => Math.max(1, Math.min(3, holds(LEAST)), holds(EASY)); // (up to three can be narrow; a wide screen takes more)
 // The panels: those with DOCKS' names stay open side by side, and "side" shows one of all the others. Each is as tall as what is in it, at most as the map.
 // They stand from the right, one under the other in a column (the live preview is the first) while they fit there, then in a new column left of it.
@@ -420,19 +422,19 @@ const panels = () => order.filter((n) => !$(n).hidden), noPanels = () => { for (
 function tile() {
   const up = panels(); if (!up.length) { cols = []; kept_ = ""; return; } const live = $("live"), first = over() + 2, H = map.clientHeight - first - (document.body.classList.contains("short") ? 14 : foot());
   const tall = (n, w) => { const s = $(n); s.style.width = w + "px"; return s.scrollHeight + s.offsetHeight - s.clientHeight; }, likely = (n, w) => Math.max(tall(n, w), n === "pFind" ? 320 : 0); // (a search that has found nothing yet will need more)
-  const plan = (names) => { const cols = playing() ? [{ live, w: pane() - GAP, at: GAP, used: below().length ? Infinity : live.offsetHeight, has: [] }] : []; cols.tight = false;
+  const plan = (names) => { const cols = playing() ? [{ live, left: LIVE.left, w: pane() - GAP, at: GAP, used: below().length ? Infinity : live.offsetHeight, has: [] }] : []; cols.tight = false;
     // those that were moved, in their places, while the map keeps room beside them
     const put = new Set(), wish = (n) => Math.min(n === "side" ? 400 : 348, broad() - 2 * GAP), fill = (c, l) => { for (const n of l) if (wish(n) <= c.w && c.used + GAP + likely(n, c.w) <= H) { c.has.push(n); c.used += GAP + likely(n, c.w); put.add(n); } };
     if (moved && broad() > 700) { const here = (l) => l.filter((n) => names.includes(n)); if (cols[0]) fill(cols[0], here(moved.under));
       for (const [left, l] of [[false, moved.right], [true, moved.left]]) for (const g of l) { const has = here(g); if (!has.length) continue; const w = Math.max(...has.map(wish)), last = cols.findLast((c) => !!c.left === left), at = last ? last.at + last.w + GAP : GAP; if (map.clientWidth - cols.reduce((a, c) => a + c.w + GAP, GAP) - w < SPARE) continue; const c = { w, at, left, used: -GAP, has: [] }; cols.push(c); fill(c, has); } }
     for (const n of names) { if (put.has(n)) continue;
-      const w = Math.min(n === "side" || slim.matches ? 400 : 348, broad() - 2 * GAP), last = cols.findLast((c) => !c.left), at = last ? last.at + last.w + GAP : GAP, own = cols.filter((c) => !c.live && !c.left), port = cols.reduce((n, c) => n + (c.left ? c.w + GAP : 0), 0); let c = cols.find((c) => !c.left && c.w >= w && c.used + GAP + likely(n, c.w) <= H);
+      const w = Math.min(n === "side" || slim.matches ? 400 : 348, broad() - 2 * GAP), last = cols.findLast((c) => !c.left), at = last ? last.at + last.w + GAP : GAP, own = cols.filter((c) => !c.live && !c.left), port = cols.reduce((n, c) => n + (c.left ? c.w + GAP : 0), 0); let c = cols.find((c) => (!c.left || c.live) && c.w >= w && c.used + GAP + likely(n, c.w) <= H);
       if (!c && (!own.length || map.clientWidth - port - at - w >= SPARE)) cols.push(c = { w, at, used: -GAP, has: [] }); if (!c) { c = own.at(-1); cols.tight = true; } c.w = Math.max(c.w, w); c.has.push(n); c.used += GAP + likely(n, c.w);
     } return cols; };
   // as they were opened; if that doesn't fit, the tallest first, which often does
-  if (!LIVE.now) LIVE.stood = [live.offsetWidth, LIVE.high]; const key = [up, playing(), below().length > 0, map.clientWidth, map.clientHeight, LIVE.stood, JSON.stringify(moved)].join(), fresh = key !== kept_; kept_ = key;
+  if (!LIVE.now) LIVE.stood = [live.offsetWidth, LIVE.high]; const key = [up, playing(), below().length > 0, map.clientWidth, map.clientHeight, LIVE.stood, LIVE.left, JSON.stringify(moved)].join(), fresh = key !== kept_; kept_ = key;
   if (fresh) cols = plan(up); if (fresh && cols.tight) { const other = plan([...up].sort((a, b) => likely(b, 348) - likely(a, 348))); if (!other.tight) cols = other; }
-  if (cols[0]?.live) { const more = pane() - GAP - cols[0].w; for (const c of cols) if (c.live) c.w += more; else if (!c.left) c.at += more; } // (while the preview is being resized they only move along with its edge)
+  if (cols[0]?.live) { const more = pane() - GAP - cols[0].w; for (const c of cols) if (c.live) c.w += more; else if (!!c.left === !!LIVE.left) c.at += more; } // (while the preview is being resized they only move along with its edge)
   for (const c of cols) { if (!c.has.length) continue; let y = first + (c.live ? live.offsetHeight + GAP : 0), left = first + H - y - GAP * (c.has.length - 1), k = c.has.length; const high = new Map(c.has.map((n) => [n, tall(n, c.w)])), gets = new Map();
     for (const n of [...c.has].sort((a, b) => high.get(a) - high.get(b))) { const h = Math.min(high.get(n), Math.floor(left / k--)); gets.set(n, h); left -= h; }
     if (fresh && c.has.length > 1 && c.has.some((n) => gets.get(n) < Math.min(high.get(n), LOW))) { const least = up.slice(0, -1).find((n) => c.has.includes(n) && !$(n).contains(document.activeElement)); if (least) { $(least).hidden = true; tile(); return; } }
@@ -478,7 +480,7 @@ function edges(e) {
 function layout() {
   if (pull && !wins.includes(pull)) pull = null; // (closed while its edge was held)
   for (const [b, n] of Object.entries(SHOWS)) $(b).setAttribute("aria-pressed", !$(n).hidden); $("bPlay").setAttribute("aria-pressed", playing());
-  const under = below(); for (let k = 0; k < 2; k++) { for (const w of under) { w.el.style.width = paneWide() + "px"; w.el.style.left = map.clientWidth - GAP - paneWide() + "px"; } sized(); if (!under.length) break; }
+  const under = below(); for (let k = 0; k < 2; k++) { for (const w of under) { w.el.style.width = paneWide() + "px"; w.el.style.left = paneAt() + "px"; } sized(); if (!under.length) break; }
   map.style.setProperty("--pane", pane() + "px"); if (!map.clientWidth) return; tile(); const max = most(), R = room(); const tight = squeezed(); while (!LIVE.now && !pull && stacks().length > max) lower((wins.find((w) => w.id !== open && !under.includes(w)) || stacks()[0][0]).id); row = row.filter((w) => wins.includes(w));
   const all = stacks(), n = all.length, wide = widths(all), take = (from, to) => wide.slice(from, to).reduce((a, b) => a + b + GAP, 0);
   all.forEach((g, nth) => { for (const w of g) { w.el.style.width = wide[nth] + "px"; w.el.style.zIndex = ""; w.el.style.left = standsAt(w.side, take(0, nth), take(nth + 0x01), wide[nth]) + "px"; w.el.dataset.side = "lrm"[w.side]; w.placed = true; } });
@@ -492,12 +494,12 @@ function layout() {
     layout(); return; }
   gap(); there(); fitTray();
 }
-// the preview's size: its left edge changes the width, its lower edge the height, that corner both, as far as there's room and the map keeps some for a
+// the preview's size: its edge towards the map changes the width, its lower edge the height, that corner both, as far as there's room and the map keeps some for a
 // passage. The phone in it has the same shape. Until one is moved it has the usual width and a phone's shape. The size is kept for this browser, and a
 // double click on an edge brings back the usual one
 // (shape: how much taller than wide the preview is, so that the screen in its frame has an iPhone Pro's proportions. usual: as wide as the toolbars above it)
 const SHAPE = 2.13, barWide = () => { const w = Math.round(map.getBoundingClientRect().right - GAP - $("shows").getBoundingClientRect().left); return $("shows").offsetWidth ? Math.max(324, Math.min(430, w)) : 324; };
-const LIVE = { usual: 378, least: 160, low: 240, own: 0, now: 0 }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; } catch (e) { /* no storage: the usual one */ }
+const LIVE = { usual: 378, least: 160, low: 240, own: 0, now: 0, left: false }; const sided = (left) => { LIVE.left = left; document.body.classList.toggle("west", left); }; try { const m = /^(\d+)(?:x(\d+))?$/.exec(localStorage.getItem("campfires-preview")); if (m) LIVE.own = [+m[1], +(m[2] || 0)]; sided(localStorage.getItem("campfires-preview-side") === "left"); } catch (e) { /* no storage: the usual one */ }
 // want: the phone's width, and its height or 0 for a phone's shape.
 function sized(want = LIVE.now || LIVE.own) {
   const a = $("live"); if (slim.matches || !a.offsetWidth) return; LIVE.usual = barWide(); const top = parseFloat(getComputedStyle(a).marginTop), all = map.clientHeight - top - foot(), [W, H] = want || [], held2 = squeezed() ? [] : below(), its = H ? Math.round(Math.max(LIVE.low, H)) : Math.round(Math.max(LIVE.least, W || LIVE.usual) * SHAPE); LIVE.free = all - its - GAP;
@@ -548,10 +550,10 @@ for (const g of document.querySelectorAll(".grip")) {
   // the side that isn't moved keeps the size it's meant to have, also while there's less room for it
   const kept2 = ([w, h], x, y) => { const [W, H] = LIVE.own || [LIVE.usual, 0]; return [x ? w : W, y ? h : H || Math.round(W * SHAPE)]; };
   g.onpointerdown = (e) => { if (e.button || !e.isPrimary) return; e.preventDefault(); g.setPointerCapture(e.pointerId); d = { x: e.clientX, y: e.clientY, w: LIVE.wide, h: $("hold").offsetHeight }; $("live").classList.add("sizing"); };
-  g.onpointermove = (e) => { if (!d) return; const x = d.x - e.clientX, y = e.clientY - d.y; if (!LIVE.now && Math.hypot(x, y) < 3) return; LIVE.now = sized([d.w + (way === "y" ? 0 : x), d.h + (way === "x" ? 0 : y)]); };
+  g.onpointermove = (e) => { if (!d) return; const x = (d.x - e.clientX) * (LIVE.left ? -0x01 : 1), y = e.clientY - d.y; if (!LIVE.now && Math.hypot(x, y) < 3) return; LIVE.now = sized([d.w + (way === "y" ? 0 : x), d.h + (way === "x" ? 0 : y)]); };
   g.onpointerup = g.onpointercancel = () => { if (!d) return; const size = LIVE.now; d = null; $("live").classList.remove("sizing"); if (size) keepSize(kept2(size, way !== "y", way !== "x")); };
   g.ondblclick = () => keepSize(0);
-  g.onkeydown = (e) => { const n = { ArrowLeft: [20, 0], ArrowRight: [-20, 0], ArrowDown: [0, 20], ArrowUp: [0, -20] }[e.key]; if (!n && e.key !== "Home" || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); keepSize(n ? by2(...n) : 0); };
+  g.onkeydown = (e) => { const wide = LIVE.left ? -20 : 20, n = { ArrowLeft: [wide, 0], ArrowRight: [-wide, 0], ArrowDown: [0, 20], ArrowUp: [0, -20] }[e.key]; if (!n && e.key !== "Home" || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); keepSize(n ? by2(...n) : 0); };
 }
 // a window has come or gone, so the others share the width anew. They are in their new places at once; only their pictures slide, which costs no layout
 function settle(but) {
@@ -587,7 +589,7 @@ function dragging(e, n) {
     d.can ||= d.row.map(([q, , c], nth) => nth === me || c === d.row[me][2] || swap(c, q, w) && swap(d.row[me][2], w, q)); d.under ||= [...new Set(d.row.map((q) => q[2]))].filter((c) => c !== d.row[me][2] && !d.row.some((q) => q[2] === c && q[1] < 0) && together([...group(c), w]));
     const top = over() + 2, spots = d.row.map(([, , , x, y], nth) => [nth, x, y]).filter(([nth]) => d.can[nth]); for (const c of d.under) { const g = d.row.filter((q) => q[2] === c), z = g.at(-1); spots.push(["u" + c, z[3], z[4] + (z[0].high || high()) + GAP]); }
     const low = d.down.includes(w), others = new Set(d.row.filter((q) => q[1] >= 0 && q[0] !== w).map((q) => q[2])).size; // (columns beside this one)
-    if (roomy() && !squeezed() && !low) { const z = d.down.at(-1); if (!z || (d.low ??= fits([...d.down, w]))) spots.push(["b", map.clientWidth - GAP - paneWide(), z ? z.el.offsetTop + z.el.offsetHeight + GAP : Math.min(d.at ??= under0(), top + high() / 2)]); }
+    if (roomy() && !squeezed() && !low) { const z = d.down.at(-1); if (!z || (d.low ??= fits([...d.down, w]))) spots.push(["b", paneAt(), z ? z.el.offsetTop + z.el.offsetHeight + GAP : Math.min(d.at ??= under0(), top + high() / 2)]); }
     if (others + 1 <= most() && (!alone || low || had.length - d.down.length < most()) && (d.free ??= alone && !low || (() => { // (one more column makes them all narrower, so a stack can stop fitting)
       const cols_ = stacks().map((g) => g.filter((q) => q !== w)), was = row.map((q) => [q, q.el.style.width]); widths([...cols_, [w]]).forEach((x, i) => { for (const q of cols_[i] || []) q.el.style.width = x + "px"; }); const ok = cols_.every((g) => together(g)); for (const [q, x] of was) q.el.style.width = x; return ok; })())) { if (mine !== LEFT || !alone) spots.push(["l", standsAt(LEFT, take(LEFT), 0, d.wide), top]); if (mine !== RIGHT || !alone) spots.push(["r", standsAt(RIGHT, 0, take(RIGHT), d.wide), top]); if (!count(MIDDLE)) spots.push(["m", standsAt(MIDDLE, take(LEFT) - (alone && mine === LEFT ? d.wide + GAP : 0), take(RIGHT) - (alone && mine === RIGHT ? d.wide + GAP : 0), d.wide), top]); }
     const far = (q) => Math.hypot(q[1] - d.left - dx, (q[2] - d.top - dy) / 2), to = spots.reduce((a, b) => (far(b) < far(a) ? b : a))[0]; // (sideways counts for more)
@@ -605,12 +607,12 @@ function carrying(n) {
   // what is where now, and the places there are: each is tried, which shows nothing yet
   const places = () => {
     const was = moved, stood = [cols, kept_], first = [e.offsetLeft, e.offsetTop], shut_ = (l) => l.map((g) => g.filter((p) => $(p).hidden)).filter((g) => g.length), copy = (a) => ({ under: [...a.under], right: a.right.map((g) => [...g]), left: a.left.map((g) => [...g]) });
-    const now = { under: [...(cols.find((c) => c.live)?.has || [])], right: cols.filter((c) => !c.live && !c.left).map((c) => c.has), left: cols.filter((c) => c.left).map((c) => c.has) }, of = (a) => [a.under, ...a.right, ...a.left], l = [];
+    const now = { under: [...(cols.find((c) => c.live)?.has || [])], right: cols.filter((c) => !c.live && !c.left).map((c) => c.has), left: cols.filter((c) => c.left && !c.live).map((c) => c.has) }, of = (a) => [a.under, ...a.right, ...a.left], l = [];
     const swap = (q) => { const a = copy(now); for (const g of of(a)) g.forEach((p, i) => { g[i] = p === n ? q : p === q ? n : p; }); return a; }, without = () => { const a = copy(now); for (const g of of(a)) if (g.includes(n)) g.splice(g.indexOf(n), 1); return a; };
     l.push(copy(now)); for (const q of panels()) if (q !== n) l.push(swap(q)); of(now).forEach((g, i) => { if (g.includes(n) || !i && !playing()) return; const a = without(); of(a)[i].push(n); l.push(a); }); for (const side of ["right", "left"]) { const a = without(); a[side].push([n]); l.push(a);
       // (with no room for one more column, the others arrange themselves anew, but for those that were moved)
       const b = { under: [], right: [], left: [], ...was && copy(was) }; for (const g of of(b)) if (g.includes(n)) g.splice(g.indexOf(n), 1); b[side].push([n]); b.loose = side; l.push(b); }
-    const up = panels(), shown = () => JSON.stringify([cols.find((c) => c.live)?.has || [], cols.filter((c) => !c.live && !c.left).map((c) => c.has), cols.filter((c) => c.left).map((c) => c.has)]), held = [], windows = stacks().length;
+    const up = panels(), shown = () => JSON.stringify([cols.find((c) => c.live)?.has || [], cols.filter((c) => !c.live && !c.left).map((c) => c.has), cols.filter((c) => c.left && !c.live).map((c) => c.has)]), held = [], windows = stacks().length;
     for (const a of l) { a.right = a.right.filter((g) => g.length); a.left = a.left.filter((g) => g.length); const loose = a.loose, want = loose || JSON.stringify([a.under, a.right, a.left]); delete a.loose; if (loose && held.some((h) => h.a[loose].some((g) => g[0] === n && !g[1]))) continue; if (held.some((h) => h.want === want)) continue; moved = a; tile(); const fits = up.every((p) => !$(p).hidden) && (loose ? cols.some((c) => !c.live && !!c.left === (loose === "left") && c.has[0] === n) : shown() === want) && !cols.tight && (most() >= windows || !held.length);
       if (fits || !held.length) held.push({ a, want, x: held.length ? e.offsetLeft : first[0], y: held.length ? e.offsetTop : first[1] }); for (const p of up) $(p).hidden = false; }
     for (const h of held) { h.a.under.push(...(was?.under || []).filter((p) => $(p).hidden)); h.a.right.push(...shut_(was?.right || [])); h.a.left.push(...shut_(was?.left || [])); } // (a closed one comes back where it was put)
@@ -628,6 +630,26 @@ function carrying(n) {
   e.addEventListener("pointerup", drop); e.addEventListener("pointercancel", drop);
 }
 for (const n of order) carrying(n);
+// The preview is dragged by the top or the lower border of its phone, or with Ctrl (⌘) held anywhere on it, and lands left or right on the map. What
+// stands under it goes along. The side is kept for this browser. on: the preview, or the page in its phone, which gets what is pressed there
+let haul = null;
+function unhaul() {
+  const was = haul, live = $("live"); haul = null; live.classList.remove("hauled"); if (!was?.on) return; live.style.transform = ""; live.classList.remove("held"); landing(); slide({ el: live }, was.dx, was.dy);
+  try { if (LIVE.left) localStorage.setItem("campfires-preview-side", "left"); else localStorage.removeItem("campfires-preview-side"); } catch (e) { /* no storage: until the page closes */ } layout(); dragged = true; setTimeout(() => { dragged = false; });
+}
+function hauls(on) {
+  const live = $("live"), inner = !!on.document, tap = { capture: true }, no = () => slim.matches || desked() || !playing();
+  const at = (m) => { if (!inner) return [m.clientX, m.clientY]; const f = $("frame"), r = f.getBoundingClientRect(), s = r.width / f.offsetWidth || 1; return [r.left + m.clientX * s, r.top + m.clientY * s]; };
+  on.addEventListener("pointerdown", (m) => { if (m.button || !m.isPrimary || no() || m.target.matches?.(".grip") || !cmdOf(m) && !m.target.matches?.(".carry")) return; const [x, y] = at(m); haul = { x, y, left: live.offsetLeft, top: live.offsetTop, on: false }; if (!inner) live.classList.add("hauled"); /* (or the page in the phone would get what comes next) */ }, tap);
+  on.addEventListener("mousedown", (m) => { if (haul && !m.button && !m.target.closest?.("input,textarea,select")) m.preventDefault(); }, tap); // (no text is selected on the way)
+  on.addEventListener("dragstart", (m) => { if (haul) m.preventDefault(); }, tap);
+  on.addEventListener("pointermove", (m) => { const d = haul; if (!d) return; const [x, y] = at(m), dx = x - d.x, dy = y - d.y; if (!d.on) { if (Math.hypot(dx, dy) < 6) return; d.on = true; (inner ? on.document.documentElement : live).setPointerCapture(m.pointerId); live.classList.add("held"); } m.stopImmediatePropagation();
+    const left = d.left + dx < (map.clientWidth - live.offsetWidth) / 2; if (left !== !!LIVE.left) { const was = [...panels().map((n) => $(n)), ...below().map((w) => w.el)].map((e) => [e, e.offsetLeft, e.offsetTop]); sided(left); settle(); for (const [e, a, b] of was) slide({ el: e }, a - e.offsetLeft, b - e.offsetTop); }
+    d.dx = d.left + dx - live.offsetLeft; d.dy = d.top + dy - live.offsetTop; live.style.transform = `translate(${d.dx}px,${d.dy}px)`; landing(live); }, tap);
+  for (const k of ["pointerup", "pointercancel"]) on.addEventListener(k, unhaul, tap);
+  on.addEventListener("click", (m) => { if (dragged) { m.preventDefault(); m.stopImmediatePropagation(); } }, tap);
+}
+hauls($("live"));
 // the windows and the task bar follow the story, whoever changed it: another window, undo, the bar over the map
 function sync() {
   if (open) lately = open; { const w = win(open); if (w && w !== wins.at(-1)) wins = [...wins.filter((q) => q !== w), w]; }
@@ -1100,13 +1122,16 @@ function keys(e) {
   const near = cmd && { "+": "zIn", "=": "zIn", "-": "zOut", _: "zOut", 0: "zFit" }[e.code === "Digit0" ? 0 : k]; if (near) { e.preventDefault(); $(near).click(); return; }
   if (!go) return; e.preventDefault(); if (e.repeat && k !== "z" && k !== "y") return; $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", false); noPrefs(); go();
 }
+// what is selected on the map has the strong colour while the keys go to the map, and a quiet one while they go to an open passage, a panel or the preview
+function aims() { const a = document.activeElement; map.classList.toggle("off", !!a && (a === $("frame") || !!a.closest("input,textarea,select,[contenteditable],.edit,#side,.dock"))); }
+for (const k of ["focusin", "focusout", "focus", "blur"]) addEventListener(k, () => setTimeout(aims));
 player.then(() => { if (P.length) draw(); }); // (now the loops can be told)
-addEventListener("keydown", keys); { const f = () => { const w = $("frame").contentWindow; [keys, steer].forEach((g) => w.addEventListener("keydown", (e) => { if (!desked()) g(e); })); if (w.playStory && !w.pinched) { w.pinched = true; pinches(w); } }; $("frame").addEventListener("load", f); player.then(f); }
+addEventListener("keydown", keys); { const f = () => { const w = $("frame").contentWindow; [keys, steer].forEach((g) => w.addEventListener("keydown", (e) => { if (!desked()) g(e); })); if (w.playStory && !w.pinched) { w.pinched = true; pinches(w); hauls(w); } }; $("frame").addEventListener("load", () => { unhaul(); f(); }); player.then(f); }
 $("menu").addEventListener("keydown", (e) => { const all = [...$("menu").querySelectorAll("button")], i = all.indexOf(document.activeElement), to = { ArrowDown: all[i + 1] || all[0], ArrowUp: all[i - 1] || all.at(-1) }[e.key]; if (to && !e.ctrlKey && !e.metaKey) { e.preventDefault(); to.focus(); } });
 // Tab goes from one open passage's text to the next, as they lie from the left, and with Shift the other way. From a button in one it goes on as usual
 addEventListener("keydown", (e) => {
   if (e.key !== "Tab" || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
-  const up = row.filter((w) => wins.includes(w)), at = up.findIndex((w) => w.text === e.target), onMap = e.target === document.body || e.target === document.documentElement || !!e.target.closest?.(".card"); if (!up.length || (at < 0 ? !onMap : up.length < 2)) return;
+  const up = row.filter((w) => wins.includes(w)).sort((a, b) => (LIVE.left ? !!b.below - !!a.below : 0)), at = up.findIndex((w) => w.text === e.target), onMap = e.target === document.body || e.target === document.documentElement || !!e.target.closest?.(".card"); if (!up.length || (at < 0 ? !onMap : up.length < 2)) return;
   e.preventDefault(); const w = up.at(e.shiftKey ? (at < 0 ? up.length : at) - 1 : (at + 1) % up.length); use(w.id); w.text.focus({ preventScroll: true });
 });
 // Escape: out of a choice that is being joined, then out of what is open over the map, then of the passage they are in, and then of the selection
@@ -1432,7 +1457,7 @@ const shortcuts = () => {
     [$t("Map"), ["N", $t("New passage")], ["Enter", $t("Open the selected passage, or both passages of a line")], [[far("↑"), $t("Home")], $t("Start of the story")], [[far("↓"), $t("End")], $t("Furthest ending")], [[far("←"), $t("Page Up")], $t("Previous common point or checkpoint")], [[far("→"), $t("Page Down")], $t("Next common point or checkpoint")], [c("Z"), $t("Undo")], [MAC ? "⇧⌘Z" : c("Y"), $t("Redo")], [c("+"), $t("Zoom in")], [c("−"), $t("Zoom out")], [c("0"), $t("Zoom to fit")],
       [held("⌘", $t("Ctrl"), $t("scroll")), $t("Zoom in or out")], [held("⇧", "Shift", $t("double-click")), $t("Zoom out, on the empty map")], [held("⇧", "Shift", "←↑↓→"), $t("Move the map")], [held("⇧", "Shift", $t("drag")), $t("Move the map")], [$t("Drag"), $t("Select the passages in a box")], [held("⌘", $t("Ctrl")), $t("Select several passages")]],
     [$t("Passage"), [c("S"), $t("Play from here")], [c("J"), $t("Link")], [c("E"), /* name */ $t("Toggle editing title or body")], [c("C"), $t("Toggle between passage and map")], ["Esc", $t("Close")], ["Tab", $t("Next open passage")], [MAC ? "⇧Tab" : "Shift+Tab", $t("Previous open passage")],
-      [held("⌘", $t("Ctrl"), $t("drag")), $t("Move the passage or panel")], [held("⌘", $t("Ctrl")), $t("Open target passage")], [held("⌥", "Alt"), $t("Copy link target")], [held("⌥⌘", $t("Ctrl") + "+Alt"), $t("Open link target, inverting “{setting}”", { setting })]]];
+      [held("⌘", $t("Ctrl"), $t("drag")), $t("Move the passage, panel or preview")], [held("⌘", $t("Ctrl")), $t("Open target passage")], [held("⌥", "Alt"), $t("Copy link target")], [held("⌥⌘", $t("Ctrl") + "+Alt"), $t("Open link target, inverting “{setting}”", { setting })]]];
   return `<table class="keys"><caption>${$t("Shortcut keys")}</caption>${l.map(([name, ...keys]) => `<tbody><tr><th colspan="2" scope="rowgroup">${name}</th></tr>${keys.map(([k, what]) => `<tr><td>${[k].flat().map((x) => `<kbd>${x}</kbd>`).join(" ")}</td><td>${what}</td></tr>`).join("")}</tbody>`).join("")}</table>`; };
 $("bHelp").onclick = (e) => { noPrefs(); side($t("Help"), `<div class="stack"><p style="margin:0">${$t("An editor for stories in campfire, a story format for Twine.")}</p>${basics()}${samples()}<a href="${GUIDE}chat-format.md" target="_blank" rel="noopener">${$t("Every line and setting")}</a><a href="${GUIDE}looks.md#a-skin" target="_blank" rel="noopener">${$t("Themes, colours and style sheets")}</a><a href="${GUIDE}first-story.md" target="_blank" rel="noopener">${$t("The writer's guide")}</a>${shortcuts()}<p class="note" style="margin:0">${$t("Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the {license}.", { license: `<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">${$t("Creative Commons 3.0 Attribution License")}</a>` })}</p></div>`); $("bTour").onclick = tour; if (!e.detail) $("close").focus(); };
 const side = (title, html, name = "side") => {
@@ -1483,14 +1508,14 @@ function meets() {
 function hop(step) {
   tab(false);
   const M = $("map").getBoundingClientRect(), { over, stops, mark } = meets(), nearest = (l, x, y) => l.map((p) => [p, Math.hypot(box(p).cx - x, box(p).cy - y)]).sort((a, b) => a[1] - b[1])[0][0];
-  const here = by(sel.size === 1 ? [...sel][0] : open) || nearest(P, (broad() / 2 - view.x) / view.z, (M.height / 2 - view.y) / view.z), had = over(here.id).find((n) => stops.includes(n)), at = stops.indexOf(had);
+  const here = by(sel.size === 1 ? [...sel][0] : open) || nearest(P, (west() + broad() / 2 - view.x) / view.z, (M.height / 2 - view.y) / view.z), had = over(here.id).find((n) => stops.includes(n)), at = stops.indexOf(had);
   const to = !had ? nearest(stops.map(by), box(here).cx, box(here).cy) : by(mark(here.id, step) || stops[step > 0 ? at + 1 : had === here.id ? at - 1 : at]);
   if (!to) { toast(step > 0 ? $t("The story goes no further.") : $t("This is where the story starts.")); return; }
   arrive(to);
 }
 // shows a passage, selected. On a phone a window hides the map, so the passage opens in it, or with bare the windows make way; so they do where they leave no room
 function arrive(to, bare) {
-  tab(false); const small = broad() < 700; if (covers()) noPanels(); if (small && wins.length && !joining && !bare) { const b = box(to); view.x = broad() / 2 - b.cx * view.z; view.y = map.clientHeight / 2 - b.cy * view.z; openIt(to.id); return; }
+  tab(false); const small = broad() < 700; if (covers()) noPanels(); if (small && wins.length && !joining && !bare) { const b = box(to); view.x = west() + broad() / 2 - b.cx * view.z; view.y = map.clientHeight / 2 - b.cy * view.z; openIt(to.id); return; }
   gap(); const aside2 = () => wins.find((w) => !below().includes(w)); while (bare && aside2() && (small || !clear.wide)) { lower(aside2().id); settle(); gap(); } visit(to);
 }
 // to the ending that is the most choices away from the passage selected, or from the start
@@ -1676,10 +1701,10 @@ const LINES = { picture: [[$n("Add as picture"), "picture", "@: [picture FILE]"]
 // writes a line from a panel into the passage in use, after the line the cursor is in; how "within": at the cursor itself. A panel that covers the passage goes
 function writeLine(line, at = win(open) || wins.at(-1), how = "put") { if (at) { if (covers()) noPanels(); at[how](line); return; } if (sel.size === 1) { openIt([...sel][0]); win(open)[how](line); return; } toast($t("Open the passage it goes into first.")); }
 function filesPanel() {
-  const names = [...media.keys()].sort((a, b) => a.localeCompare(b)), no = idle(), s = side($t("Pictures and sounds"), `<div class="stack"><button class="edge" id="fAdd" style="min-height:44px">${$t("Add files …")}</button><p class="note" style="margin:0">${$t("Or drop them anywhere on this page. On an open passage, the line for it is written too. Large photos are made smaller.")}</p>${no.size ? `<button class="edge" id="fIdle" style="min-height:44px">${$t("Delete unused media")}</button>` : ""}${names.map((n, i) => { const k = kindIs(n); return `<div class="file" data-f="${i}">${k === "picture" ? `<img class="thumb" src="${url(n)}" alt="">` : `<span class="thumb">${svg({ sound: "sound", video: "film", font: "type", style: "palette" }[k] || "note")}</span>`}<b>${esc(n)}</b>${(LINES[k] || []).map((l, j) => ib(l[1], $t(l[0]), `data-l="${j}"`)).join("")}${ib("put", $t("Put into the passage"), "data-put")}${ib("copy", $t("Copy filename"), "data-copy")}${ib("trash", $t("Delete"), "data-gone")}<small>${!no.has(n) ? big(media.get(n).size) : $t("{size}. Not used", { size: big(media.get(n).size) })}</small></div>`; }).join("")}<p class="note" style="margin:0">${names.length ? $t("{used} of {most}.", { used: big(weight()), most: big(FULL) }) : ""}</p></div>`, "pFiles");
+  const names = [...media.keys()].sort((a, b) => a.localeCompare(b)), no = idle(), s = side($t("Pictures and sounds"), `<div class="stack"><button class="edge" id="fAdd" style="min-height:44px">${$t("Add files …")}</button><p class="note" style="margin:0">${$t("Or drop them anywhere on this page. On an open passage, the line for it is written too. Large photos are made smaller.")}</p>${no.size ? `<button class="edge" id="fIdle" style="min-height:44px">${$t("Delete unused media")}</button>` : ""}${names.map((n, i) => { const k = kindIs(n); return `<div class="file" data-f="${i}">${k === "picture" ? `<img class="thumb" src="${url(n)}" alt="">` : `<span class="thumb">${svg({ sound: "sound", video: "film", font: "type", style: "palette" }[k] || "note")}</span>`}<b>${esc(n)}</b>${(LINES[k] || []).map((l, j) => ib(l[1], $t(l[0]), `data-l="${j}"`)).join("")}${ib("copy", $t("Copy filename"), "data-copy")}${ib("trash", $t("Delete"), "data-gone")}<small>${!no.has(n) ? big(media.get(n).size) : $t("{size}. Not used", { size: big(media.get(n).size) })}</small></div>`; }).join("")}<p class="note" style="margin:0">${names.length ? $t("{used} of {most}.", { used: big(weight()), most: big(FULL) }) : ""}</p></div>`, "pFiles");
   $("fAdd").onclick = async () => { await addFiles(await choosing("image/*,audio/mpeg,video/mp4,.mp3,.mp4,.woff2,.woff,.ttf,.otf,.css", true)); filesPanel(); };
   if (no.size) $("fIdle").onclick = () => { const l = names.filter((n) => no.has(n)), few = l.slice(0, 12).join(", ") + (l.length > 12 ? " …" : ""); sure($t("Delete {n} unused file ({size})?|Delete {n} unused files ({size})?", { n: l.length, size: big(spare()) }), `${few}\n${$t("This can't be undone.")}`, () => tried(async () => { for (const n of l) await dropMedia(n); show(true); filesPanel(); })); };
-  s.querySelectorAll("[data-f]").forEach((d) => { const n = names[d.dataset.f], k = kindIs(n); d.querySelectorAll("[data-l]").forEach((b) => { b.onclick = () => writeLine(LINES[k][b.dataset.l][2].replace("FILE", () => n)); }); d.querySelector("[data-put]").onclick = () => writeLine(n, undefined, "within"); d.querySelector("[data-copy]").onclick = () => copied(n); d.querySelector("[data-gone]").onclick = () => { sure($t("Delete {file}?", { file: n }), goneSays(n), () => tried(async () => { await dropMedia(n); draw(); show(true); filesPanel(); })); }; });
+  s.querySelectorAll("[data-f]").forEach((d) => { const n = names[d.dataset.f], k = kindIs(n); d.querySelectorAll("[data-l]").forEach((b) => { b.onclick = () => writeLine(LINES[k][b.dataset.l][2].replace("FILE", () => n)); }); d.querySelector("[data-copy]").onclick = () => copied(n); d.querySelector("[data-gone]").onclick = () => { sure($t("Delete {file}?", { file: n }), goneSays(n), () => tried(async () => { await dropMedia(n); draw(); show(true); filesPanel(); })); }; });
 }
 shows("bFiles", filesPanel);
 for (const v of ["dragenter", "dragover"]) addEventListener(v, (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); document.body.classList.add("over"); } });

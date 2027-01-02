@@ -126,7 +126,7 @@ der Geschichte. Auch Namen und Befehle markiert sie.
 | Strg+C | ⌘C | Zwischen Abschnitt und Karte wechseln; markierter Text wird stattdessen kopiert |
 | Esc | Esc | Schließt den Abschnitt |
 | Tab, Umschalt+Tab | Tab, ⇧Tab | Zum nächsten oder vorigen offenen Abschnitt |
-| Strg+Ziehen | ⌘ Ziehen | Abschnitt oder Bereich verschieben |
+| Strg+Ziehen | ⌘ Ziehen | Abschnitt, Bereich oder Vorschau verschieben |
 | Strg+Klick | ⌘ Klick | Zielabschnitt öffnen |
 | Alt+Klick | ⌥ Klick | Linkziel kopieren |
 | Strg+Alt+Klick | ⌥⌘ Klick | Linkziel öffnen, „Abschnitte in neuen Fenstern öffnen“ umgekehrt |
@@ -220,9 +220,11 @@ beiden. Mit Strg (⌘) lässt sich ein Abschnitt oder Bereich an jeder Stelle zi
 am Text. Ein Umriss zeigt, wo er landen wird.
 
 Der erste öffnet sich links, der nächste rechts und so weiter zur Mitte hin. Auch die
-Live-Vorschau ist ein Fenster und steht immer ganz rechts.
+Live-Vorschau ist ein Fenster und steht rechts, bis du sie verschiebst.
+Zieh sie am oberen oder unteren Rand des Telefons, oder mit Strg (⌘) an jeder Stelle, auf die
+linke oder rechte Seite der Karte; in diesem Browser bleibt sie dort.
 
-Zieh die linke Kante der Vorschau, um ihre Breite zu ändern, die untere für die Höhe oder
+Zieh die Kante der Vorschau zur Karte hin, um ihre Breite zu ändern, knapp darunter für die Höhe oder
 die Ecke für beides. Das Telefon darin nimmt diese Form an, und ein Doppelklick auf eine
 Kante stellt die übliche Größe wieder her. Mit zwei Fingern wird es größer oder kleiner
 und behält seine Form.
@@ -243,7 +245,7 @@ ordnen sich am rechten Rand von selbst an, untereinander und nebeneinander. Reic
 Platz nicht für alle, schließt sich der zuerst geöffnete. Auf dem Handy ist immer nur
 einer offen.
 
-Zieh einen Bereich am Titel an eine andere Stelle: unter einen anderen, an dessen Platz
+Zieh einen Bereich am Titel oder am Streifen darüber an eine andere Stelle: unter einen anderen, an dessen Platz
 oder an eine der beiden Seiten der Karte. Dort öffnet er sich auch wieder, bis du die
 Geschichte schließt.
 

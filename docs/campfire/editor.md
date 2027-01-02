@@ -116,7 +116,7 @@ It marks names and commands too.
 | Ctrl+C | ⌘C | Toggle between passage and map; selected words are copied instead |
 | Esc | Esc | Close the passage |
 | Tab, Shift+Tab | Tab, ⇧Tab | Go to the next or the previous open passage |
-| Ctrl+drag | ⌘ drag | Move the passage or panel |
+| Ctrl+drag | ⌘ drag | Move the passage, panel or preview |
 | Ctrl+click | ⌘ click | Open target passage |
 | Alt+click | ⌥ click | Copy link target |
 | Ctrl+Alt+click | ⌥⌘ click | Open link target, inverting “Passages open in new windows” |
@@ -202,9 +202,11 @@ settles in the nearest place. If a passage is there, the two change places. With
 passage or a panel by any part of it, even its text. An outline shows where it will land.
 
 The first opens on the left, the next on the right, and so on towards the middle. The
-live preview is a window too, always the one furthest right.
+live preview is a window too, at the right until you move it. Drag it by the top or
+lower border of its phone, or with Ctrl (⌘) held by any part of it, to the left or right
+of the map; it stays on that side in this browser.
 
-Drag the preview's left edge to change its width, its lower edge for the height, or the
+Drag the preview's edge towards the map to change its width, just below it for the height, or the
 corner for both. The phone in it takes that shape, and a double click on an edge brings
 back the usual size. Pinching it with two fingers changes its size and keeps its shape.
 
@@ -223,7 +225,7 @@ open at once: each is as tall as what is in it, and they arrange themselves at t
 right, under each other and side by side. With too little room for all of them, the one
 opened first closes. On a phone, one is open at a time.
 
-Drag a panel by its title to put it elsewhere: under a second panel, in the place of
+Drag a panel by its title, or the space above it, to put it elsewhere: under a second panel, in the place of
 one, or to the left or right of the map. It comes back there when you open it again,
 until you close the story.
 
