@@ -110,7 +110,15 @@ function moveCards(moved) {
   lines.forEach(([a, b], n) => { if (ids.has(a.id) || ids.has(b.id)) { const d = line(a, b); paths[n].setAttribute("d", d); hits[n].setAttribute("d", d); } });
 }
 let lastOn = 0; // the passage they were last at
-function draw() { lastOn = picked()?.id || lastOn; for (const w of wins) if (w.text.lang !== D.lang) w.text.lang = D.lang; /* (for the spell checker) */ found = {}; try { redraw(); const pop = $("pop"), n = !pop.hidden && +pop.dataset.into, at = n && pop.contains(document.activeElement) && document.activeElement.dataset.from; if (n && by(n) && pop.dataset.kind === "into" && !linked(by(n))) pop.hidden = true; else if (n && by(n)) { const h = popList(n); if (h !== intoWas) { pop.innerHTML = intoWas = h; if (at) (pop.querySelector(`[data-from="${at}"]`) || pop.querySelector("button") || $("bar").querySelector(`[data-do=${pop.dataset.kind}]`))?.focus({ preventScroll: true }); } } } finally { found = null; } }
+// what was selected, the last at the end: {open: the window they were in, or 0, ids}. A deletion goes back to it
+let trail = []; const trod = () => { if (!sel.size || drag?.box) return; const ids = [...sel], t = { open, ids }, was = trail.at(-1); if (!was || was.open !== open || was.ids.join() !== ids.join()) trail = [...trail.slice(-99), t]; };
+// back to where they were before some were deleted. shutOnes: the windows those had
+function goBack(shutOnes) {
+  trail = trail.filter((t) => t.ids.every(by) && (!t.open || by(t.open))); const t = trail.at(-1), to = t?.open, w = to && !win(to) && shutOnes.findLast((q) => q.past.includes(to)); sel.clear(); if (open && !by(open)) open = 0; for (const q of shutOnes) if (q !== w) q.el.remove(); wins = wins.filter((q) => q === w || !shutOnes.includes(q));
+  if (!t) draw(); else if (w) takeOver(w.id, to, w.past.slice(0, w.past.lastIndexOf(to))); else if (to && (win(to) || tray.includes(to))) openIt(to); else if (t.ids.length === 1) visit(by(t.ids[0])); else { sel = new Set(t.ids); open = 0; draw(); }
+  if (to && win(to) && !matchMedia("(pointer:coarse)").matches) win(to).text.focus({ preventScroll: true });
+}
+function draw() { trod(); lastOn = picked()?.id || lastOn; for (const w of wins) if (w.text.lang !== D.lang) w.text.lang = D.lang; /* (for the spell checker) */ found = {}; try { redraw(); const pop = $("pop"), n = !pop.hidden && +pop.dataset.into, at = n && pop.contains(document.activeElement) && document.activeElement.dataset.from; if (n && by(n) && pop.dataset.kind === "into" && !linked(by(n))) pop.hidden = true; else if (n && by(n)) { const h = popList(n); if (h !== intoWas) { pop.innerHTML = intoWas = h; if (at) (pop.querySelector(`[data-from="${at}"]`) || pop.querySelector("button") || $("bar").querySelector(`[data-do=${pop.dataset.kind}]`))?.focus({ preventScroll: true }); } } } finally { found = null; } }
 function redraw() {
   note(); sync(); follow(); const bad = faults(), folks = cast(), prose = isPlain(), says = (t) => !prose && (t.split("\n").some((l) => mine(SPEAKS.exec(l)?.[1].trim())) || /\[\[[^\]|]*[^\s\]|][^\]|]*\|/.test(t)), many = folks.length > 1, sets = groupsOf(); // (says: the reader does, or answers. With one character, nearly every label would say the same: the reader isn't counted)
   const told = new Map(); for (const n of jots()) { const p = jotAt(n); if (p) told.set(p.id, (told.get(p.id) || 0) + 1); }
@@ -598,14 +606,14 @@ function openIt(n) {
     const g = below(); if (!wins.length || !roomy() || squeezed() || cols.some((c) => c.live && c.has.some((x) => !$(x).hidden))) return false; const was = w.el.style.width; w.el.style.width = paneWide() + "px"; sized(); if (sumOf([...g, w], SPARES[0]) > LIVE.free) { w.el.style.width = was; return false; } w.side = RIGHT; w.below = true; w.col = g[0]?.col || colNext++; row.push(w); return true; };
   // else on the left unless more are there than on the right, next to the middle; so they fill up from both edges. No room: the oldest one's place
   for (;;) { if (under()) break; w.col = colNext++; if (stacks().length < max) { const l = on(LEFT), r = on(RIGHT), many = (s) => row.filter((q) => q.side === s).length; w.side = l > r ? RIGHT : LEFT; row.splice(w.side === LEFT ? many(LEFT) : row.length - many(RIGHT), 0, w); break; }
-    const old = wins.find((q) => !below().includes(q)) || wins[0], own = stackOf(old).length < 2; if (own) { w.side = old.side; row.splice(row.indexOf(old) + 1, 0, w); } lower(old.id); row = row.filter((q) => q === w || wins.includes(q)); if (own) break; }
+    const old = wins.find((q) => !below().includes(q)) || wins[0], own = stackOf(old).length < 2; if (own) { w.side = old.side; row.splice(row.indexOf(old) + 1, 0, w); } const were = trail; lower(old.id); trail = were; /* (they didn't put it there) */ row = row.filter((q) => q === w || wins.includes(q)); if (own) break; }
   w.el.style.visibility = "";
   wins.push(w); open = n; sel = new Set([n]); draw(); settle(w); place(); fly(p, frameOf(w), from, w.el);
 }
 // a passage takes the place of the one in this window, which remembers those it had, for its button back. One that is open elsewhere is only turned to
 function takeOver(n, to, past) {
   const w = win(n), on = document.activeElement, keyed = on.matches(".wback"); if (!w) return; if (w.el.contains(on)) on.blur(); if (!by(to) || win(to)) { if (by(to)) use(to); return; }
-  tucked = null; if (covers()) noPanels(); remake(by(n)); tray = tray.filter((id) => id !== to); if (wideBy.has(n)) wideBy.set(to, wideBy.get(n)); else wideBy.delete(to); if (slimBy.has(n)) slimBy.set(to, slimBy.get(n)); else slimBy.delete(to); // (the window keeps its width)
+  tucked = null; if (covers()) noPanels(); if (by(n)) remake(by(n)); tray = tray.filter((id) => id !== to); if (wideBy.has(n)) wideBy.set(to, wideBy.get(n)); else wideBy.delete(to); if (slimBy.has(n)) slimBy.set(to, slimBy.get(n)); else slimBy.delete(to); // (the window keeps its width)
   const v = Object.assign(make(by(to)), { side: w.side, col: w.col, below: w.below, past }), b = v.el.querySelector(".wback"); row[row.indexOf(w)] = v; wins = [...wins.filter((q) => q !== w), v]; w.el.remove(); open = to; sel = new Set([to]); draw(); layout(); place(); if (keyed) (b.disabled ? v.text : b).focus({ preventScroll: true });
 }
 // whether twice on a passage opens a window of its own: as the gear menu says (it does unless that was switched off), and with Ctrl or ⌘ the other way
@@ -735,7 +743,7 @@ function ask(ids) {
 $("sureNo").onclick = () => $("sure").close(); $("sureYes").onclick = () => { $("sure").close(); const f = surely; surely = null; if (f) f(); else remove(doomed); };
 // a story starts with its topmost passage when none is said to be the start (the first in the file, where they have no places yet)
 const highestUp = () => P.reduce((a, b) => (b.y < a.y || (b.y === a.y && b.x < a.x) ? b : a)).id;
-function remove(ids) { if (ids.length >= P.length) { toast($t("A story needs a passage.")); return; } step(); const gone = (to) => ids.includes(named(to)?.id), left = P.filter((p) => !ids.includes(p.id)), n = left.flatMap((p) => links(p.text)).filter((l) => gone(l.to)).length; for (const p of left) p.text = unlink(p.text, gone); P = left; if (!by(start)) start = highestUp(); sel.clear(); draw(); replay(); toast(ids.length === 1 ? n ? $t("Deleted, with {n} choice that led there. Undo brings it back.|Deleted, with {n} choices that led there. Undo brings it back.", { n }) : $t("Deleted. Undo brings it back.") : $t("{n} deleted. Undo brings them back.", { n: ids.length })); }
+function remove(ids) { if (ids.length >= P.length) { toast($t("A story needs a passage.")); return; } step(); const gone = (to) => ids.includes(named(to)?.id), left = P.filter((p) => !ids.includes(p.id)), n = left.flatMap((p) => links(p.text)).filter((l) => gone(l.to)).length; for (const p of left) p.text = unlink(p.text, gone); const here = ids.includes(open) || [...sel].some((n) => ids.includes(n)), shutOnes = wins.filter((w) => ids.includes(w.id)); P = left; if (!by(start)) start = highestUp(); if (here) goBack(shutOnes); else draw(); replay(); toast(ids.length === 1 ? n ? $t("Deleted, with {n} choice that led there. Undo brings it back.|Deleted, with {n} choices that led there. Undo brings it back.", { n }) : $t("Deleted. Undo brings it back.") : $t("{n} deleted. Undo brings them back.", { n: ids.length })); }
 
 /* the live preview: the player itself (play.html), given the story anew at each change, at the place it was at,
    and this page's $t, for what it says of the story.
@@ -1088,7 +1096,7 @@ function understood(text) {
 function lay(text) {
   if (document.activeElement?.closest(".edit")) document.activeElement.blur(); // (a window that is left tidies its passage: the one it had, not one of the new story)
   const s = understood(text); D = { ...D, title: s.title, rest: s.rest, data: s.data }; P = s.passages; id = P.length; ({ start, folk, extra } = s); if (!by(start)) start = highestUp();
-  for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = null; tucked = null; open = joining = 0; sel = new Set(); way = null; lastOn = 0; own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, within: {}, through: [], left: [], last: "" }); run.fresh.clear();
+  for (const w of wins) w.el.remove(); wins = []; row = []; tray = []; trayed = null; tucked = null; open = joining = 0; sel = new Set(); way = null; lastOn = 0; trail = []; own_clear(); Object.assign(run, { at: 0, from: 0, forced: {}, within: {}, through: [], left: [], last: "" }); run.fresh.clear();
   if (s.placed < P.length) tidy(); past = []; next = []; lastKind = ""; own_clear();
 }
 const own_clear = () => { own.clear(); wideBy.clear(); slimBy.clear(); };
