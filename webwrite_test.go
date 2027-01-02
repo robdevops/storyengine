@@ -1616,3 +1616,26 @@ func TestWriteUnder(t *testing.T) {
 		t.Errorf("got  %v\nwant %v", got, want)
 	}
 }
+
+// An arrow clicked on the map shows its two names and a bin beside the pointer. They stay there while one of the names moves the
+// map, move with the map after that, and go with the arrow.
+func TestWriteLineBar(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Fatal(err)
+	}
+	const script = `
+  while (!run.at) await new Promise((r) => setTimeout(r, 20)); HTMLElement.prototype.setPointerCapture = () => {};
+  lay(":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\n[[Path]]\n\n:: Path\nAlice: Light."); draw(); fit();
+  const got = [], b = $("lineBar"), nap = (n) => new Promise((r) => setTimeout(r, n)), l = $("linehits").children[0], m = l.getPointAtLength(l.getTotalLength() / 2).matrixTransform(l.getScreenCTM()), at = (n) => l.isConnected && l.dispatchEvent(new PointerEvent(n, { bubbles: true, pointerId: 1, clientX: m.x, clientY: m.y }));
+  got.push(b.hidden); at("pointerdown"); map.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, clientX: m.x, clientY: m.y }));
+  const r = () => b.getBoundingClientRect(), a = r(); got.push(b.textContent, a.left <= m.x && a.right >= m.x, Math.min(Math.abs(a.bottom - m.y), Math.abs(a.top - m.y)) < 30);
+  b.querySelectorAll("[data-go]")[1].click(); await nap(900); got.push(Math.abs(r().left - a.left) < 1, [...sel].join() === named("Path").id + ""); view.x += 20; place(); got.push(Math.round(r().left - a.left));
+  b.querySelector("[data-cut]").click(); got.push(b.hidden, links(named("Gate").text).length);
+  return got.map(String);`
+	var got []string
+	sitePage(t, out, "write", script, &got, "--window-size=1400,900")
+	if strings.Join(got, "|") != "true|Gate → Path|true|true|true|true|20|true|0" {
+		t.Errorf("got %q", got)
+	}
+}
