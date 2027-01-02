@@ -43,7 +43,7 @@ Mauszeiger auf eines, um zu lesen, was es ist.
 Klicke auf eine Linie, und neben dem Mauszeiger steht, welche beiden Abschnitte sie verbindet;
 ein Klick auf einen Namen hebt den Abschnitt auf der Karte hervor. Ein Doppelklick auf die Linie oder Enter öffnet beide. Der Papierkorb neben den Namen oder die
 Entf-Taste löscht die Linie samt der Antwort, aus der sie entsteht. Der Abspielknopf in der oberen Leiste spielt die Geschichte von
-Anfang an; noch einmal gedrückt, schließt er die Vorschau. Eine Änderung am laufenden Abschnitt erscheint dort sofort; eine an anderer Stelle lässt die Vorschau in Ruhe und kommt hinzu, sobald du in sie klickst oder die Geschichte dort ankommt.
+Anfang an; noch einmal gedrückt, schließt er die Vorschau. Eine Änderung am laufenden Abschnitt erscheint dort sofort; eine an anderer Stelle lässt die Vorschau in Ruhe und kommt hinzu, sobald die Geschichte dort ankommt, oder mit deinem nächsten Klick in die Vorschau, wenn der Abschnitt schon gespielt wurde.
 
 Ein rotes Schild an einem Abschnitt ist eine Warnung. *Endlosschleife* steht an
 Abschnitten, die immer wieder zueinander führen, ohne dass eine Auswahl, eine Frage, ein

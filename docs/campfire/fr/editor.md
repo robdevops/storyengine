@@ -43,7 +43,7 @@ Cliquez sur une ligne pour voir, à côté du pointeur, quels passages elle reli
 sur un nom met ce passage en évidence sur la carte. Un double clic sur la ligne, ou Entrée, ouvre
 les deux. La corbeille à côté des noms, ou la
 touche Suppr, supprime la ligne et le choix qui la crée. Le bouton de lecture de la barre du haut joue l’histoire depuis le début ;
-un second appui ferme l’aperçu. Un changement dans le passage en cours y apparaît aussitôt ; un changement ailleurs laisse l’aperçu tel quel, et s’y applique quand vous cliquez dedans ou que l’histoire y arrive.
+un second appui ferme l’aperçu. Un changement dans le passage en cours y apparaît aussitôt ; un changement ailleurs laisse l’aperçu tel quel, et s’y applique quand l’histoire y arrive, ou à votre prochain clic dans l’aperçu si ce passage a déjà été joué.
 
 Une étiquette rouge sur un passage est un avertissement. *Boucle infinie* signale des
 passages qui se renvoient en rond, sans choix, question, fin ni `[if]` pour en sortir.

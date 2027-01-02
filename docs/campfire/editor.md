@@ -37,7 +37,7 @@ uses (a fork) and who speaks. Rest the pointer on one to read what it is.
 Click a line to see which two passages it joins, named beside the pointer; click a name and that passage is highlighted on the map. A double click on the line, or Enter, opens both. The bin beside the names, or the
 Delete key, deletes the line, with the choice that makes it. The
 play button in the top bar plays the story from its start; pressed again, it closes
-the preview. An edit to the passage that plays shows there at once; one elsewhere leaves the preview as it is, and comes in when you next click in it or the story gets there.
+the preview. An edit to the passage that plays shows there at once; one elsewhere leaves the preview as it is, and comes in when the story gets there, or with your next click in the preview if that passage was played already.
 
 A red label on a passage is a warning. *Infinite loop* marks passages that lead to each
 other round and round, with no choice, question, ending or `[if]` to get out by. The
