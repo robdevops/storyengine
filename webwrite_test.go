@@ -946,9 +946,9 @@ func TestWriteDrafts(t *testing.T) {
   library.putBit = async (at, key, name, data) => { bits.set(name, data); }; library.getBit = async (at, who, name) => bits.get(name) || Promise.reject(no(404));
   let rowId; const add = async (line) => { P[0].text += "\n" + line; await flush(); }, at = (k) => [...document.querySelectorAll("#mine button")].find((b) => b.dataset[k] === rowId), clouds = () => [...document.querySelectorAll("[data-cloud]")].map((b) => b.className).join();
   await load(shelf.record(":: StoryTitle\nThe gate\n\n:: Start\n[chat Bob]\nBob: Hello?\n", "gate_en.twee"), new Map([["a.png", new Blob([new Uint8Array([1, 2, 3])])]]), true);
-  await add("Bob: One"); await stories(); got.out = clouds();
+  await add("Bob: One"); await stories(); const told = () => [...document.querySelectorAll("[data-cloud]")].map((b) => b.getAttribute("aria-label")).join(); got.out = clouds() + told();
   const seed = await crypto.subtle.importKey("raw", new Uint8Array(32), "HKDF", false, ["deriveKey", "deriveBits"]), who = { by: "Alice", spki: new Uint8Array(1), seed };
-  await account.enter({ who }); await drafts.sync(); await stories(); got.first = clouds(); const id = rowId = rec.id; got.files = bits.size;
+  await account.enter({ who }); await drafts.sync(); await stories(); got.first = clouds() + told(); const id = rowId = rec.id; got.files = bits.size;
   got.locked = ![...bits.values()].some((b) => new TextDecoder().decode(b).includes("Hello")) && !rows.get(id).head.includes("gate");
 
   // another device: the same story, changed there
@@ -975,9 +975,12 @@ func TestWriteDrafts(t *testing.T) {
   // what one author kept here at the log out isn't the next one's
   rec = null; await load(await shelf.get(other), await shelf.files(other)); await drafts.claim(); await shelf.keep(shelf.record(":: Start\nHi\n", "own_en.twee"), new Map()); rows.clear();
   await account.enter({ who: { by: "Bob", spki: new Uint8Array(2), seed } }); await drafts.sync(); got.next = drafts.of(other) + rows.has(other) + rows.size; await account.enter({ who }); rows.clear(); await drafts.sync(); got.next += drafts.of(other);
+  // the dialog at the log out says so when there are older versions, which no account has
+  const leaving = async () => { $("account").click(); [...document.querySelectorAll(".accMenu button")].find((b) => b.textContent === $t("Log out")).click(); const d = await until(() => [...document.querySelectorAll("dialog[open]")].find((x) => x.querySelector(".both"))), b = [...d.querySelectorAll(".both button")].map((x) => x.textContent).join(), older = d.textContent.includes("Their older versions are stored only in this browser."); d.close(); await until(() => !d.isConnected || !d.open); await new Promise((r) => setTimeout(r, 50)); return b + older; };
+  for (const r of await drafts.mine()) await shelf.past.drop(r.id); got.leave = await leaving(); const [first1] = await drafts.mine(); await shelf.past.add(first1, new Map(), true); got.leave += " " + await leaving();
   got.mine = (await drafts.mine()).length; await drafts.clear(); got.cleared = (await shelf.list()).length; got.rows = rows.size;
   return got;`, &got)
-	want := map[string]any{"out": "out", "first": "ok", "files": 2.0, "locked": true, "pulled": true, "media": 1.0, "asked": "ask", "both": "newtruefalse,samefalsetrue", "kept": 2.0, "back": true, "again": 1.0, "late": "waitok", "stays": true, "newer": "ask1ok", "whole": true, "newest": true, "tabs": "1 closed", "next": "offfalse1ok", "mine": 1.0, "cleared": 1.0, "rows": 1.0}
+	want := map[string]any{"out": "outThe gate: Saved in this browser only", "first": "okThe gate: Saved to your account", "leave": "Keep local copies,Delete local copiesfalse Keep local copies,Delete local copiestrue", "files": 2.0, "locked": true, "pulled": true, "media": 1.0, "asked": "ask", "both": "newtruefalse,samefalsetrue", "kept": 2.0, "back": true, "again": 1.0, "late": "waitok", "stays": true, "newer": "ask1ok", "whole": true, "newest": true, "tabs": "1 closed", "next": "offfalse1ok", "mine": 1.0, "cleared": 1.0, "rows": 1.0}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
 	}
@@ -1781,14 +1784,14 @@ func TestWriteOlder(t *testing.T) {
   // changed: a story of its own
   await lookAt(id, +at.dataset.at); await write("five"); say("changed", $("older").hidden, rec.id !== id, D.title === "The gate (" + new Date(+at.dataset.at).toLocaleDateString(REGION, { dateStyle: "medium" }) + ")", (await shelf.get(rec.id)).title === D.title, (await shelf.get(id)).title, await now(), (await shelf.list()).length); await stories(); say("told", $("mine").textContent.includes("Made from an older version"));
   // gone back to: the one before it is a version too
-  await lookAt(id, +at.dataset.at); $("olderBack").click(); await until(() => rec?.id === id && stored); say("restored", $("older").hidden, await now(), await all(id), media.size, (await shelf.list()).length, D.title);
+  await lookAt(id, +at.dataset.at); $("olderBack").click(); await until(() => rec?.id === id && stored && $("older").hidden); say("restored", $("older").hidden, await now(), await all(id), media.size, (await shelf.list()).length, D.title);
   // another version that comes from the account or the library takes its place: always put by, within the hour too
   const n0 = (await shelf.past.list(id)).length; await shelf.keep({ ...await shelf.get(id), changed: Date.now() + 5 }, media); say("replaced", (await shelf.past.list(id)).length - n0);
   // thinned out: after a week the last of each day
   const t0 = new Date(2026, 0, 5, 9).getTime(), r = { ...rec, id: "x" }; for (const h of [0, 2, 4, 30, 32]) await shelf.past.add({ ...r, changed: t0 + h * 36e5 }, media, true, t0 + h * 36e5 + 1); const kept = async () => (await shelf.past.list("x")).map((v) => (v.changed - t0) / 36e5).join(); say("five", await kept());
   await shelf.past.add({ ...r, changed: t0 + 2400 * 36e5 }, media, true, t0 + 2400 * 36e5); say("thinned", await kept());
   await dropHere(id); say("deleted", (await shelf.past.list(id)).length, (await shelf.past.ids()).has("x")); return { got };`, &got)
-	want := []string{"new||true|No older versions yet", "an hour on|two", "files|four+gate.png,four,two|a", "button|false|Older versions of The gate", "list|4|0",
+	want := []string{"new||true|No older versions yet", "an hour on|two", "files|four+gate.png,four,two|a", "button|false|Older versions (stored only in your browser)", "list|4|0",
 		"look|true|four|1|false|0", "back|true|true|1", "changed|true|true|true|true|The gate|four|2", "told|true", "restored|true|two|four+gate.png,four+gate.png,four,two|0|2|The gate",
 		"replaced|1", "five|32,30,4,2,0", "thinned|2400,32,4", "deleted|0|true"}
 	if !reflect.DeepEqual(got.Got, want) {

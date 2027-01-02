@@ -153,7 +153,8 @@ another. Endings are always black, and black is only for them.
   leaves the story as it is now; change the older one, and it becomes a story of its own.
   *Restore this version* makes it the story again, and the one it replaces joins the
   older versions. Each of them stays for a week, then the last of each day, up to 200.
-  They are only in the browser you wrote in, and go when you delete the story there.
+  They are only in the browser you wrote in, and go when you delete the story there
+  or choose *Delete local copies* as you log out.
 - *Import* opens everything the editor gives out: the project zip, a `.twee`
   file (also one from Twine or a text editor), an exported web page (`.html`) and
   the Android app (`.apk`) made of a story. *Export Twee* gives a file for

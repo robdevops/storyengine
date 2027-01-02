@@ -161,7 +161,7 @@ finales siempre son negros, y el negro es solo para ellos.
   aparte. *Recuperar esta versión* la convierte de nuevo en la historia, y la que sustituye
   queda entre las anteriores. Cada una se conserva una semana; después, la última de cada
   día, hasta 200. Están solo en el navegador donde escribiste, y se van al borrar allí la
-  historia.
+  historia o al elegir *Eliminar las copias locales* cuando cierras sesión.
 - *Importar* abre todo lo que el editor produce: el zip del proyecto, un archivo `.twee`
   (también de Twine o de un editor de texto), una página web exportada (`.html`) y la app de
   Android (`.apk`) de una historia. *Exportar Twee* crea un archivo para Twine, que muestra

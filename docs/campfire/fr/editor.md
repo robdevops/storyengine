@@ -168,7 +168,8 @@ en donne une autre. Les fins sont toujours noires, et le noir leur est réservé
   modifiez l’ancienne, elle devient une histoire à part. *Revenir à cette version* en refait
   l’histoire, et celle qu’elle remplace rejoint les anciennes versions. Chacune reste une
   semaine, puis la dernière de chaque jour, jusqu’à 200. Elles sont seulement dans le
-  navigateur où vous avez écrit, et disparaissent quand vous y supprimez l’histoire.
+  navigateur où vous avez écrit, et disparaissent quand vous y supprimez l’histoire
+  ou choisissez *Supprimer les copies locales* à la déconnexion.
 - *Importer* ouvre tout ce que produit l’éditeur : le zip du projet, un fichier `.twee`
   (même s’il vient de Twine ou d’un éditeur de texte), une page web exportée (`.html`)
   et l’appli Android (`.apk`) d’une histoire. *Exporter en Twee* donne un fichier pour

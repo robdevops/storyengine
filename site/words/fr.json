@@ -1151,12 +1151,7 @@
  "This story can't be shown here. Open the page in an up-to-date browser, or get the file again.": "Cette histoire ne peut pas s’afficher ici. Ouvrez la page dans un navigateur à jour, ou récupérez de nouveau le fichier.",
  "Your stories are only in this browser, and clearing its data deletes them. Log in, and they are kept in your account too.": "Vos histoires ne sont que dans ce navigateur, et effacer ses données les supprime. Connectez-vous pour les garder aussi dans votre compte.",
  "Your stories are only in this browser. Clearing its data deletes them.": "Vos histoires ne sont que dans ce navigateur. Effacer ses données les supprime.",
- "In your account, as it is here": "Dans votre compte, telle qu’ici",
- "Not in your account yet": "En attente d’envoi vers votre compte",
- "Not synced. Press to sync it": "Non synchronisée. Appuyez pour la synchroniser",
  "Changed on two devices. Press to choose": "Modifiée sur deux appareils. Appuyez pour choisir",
- "Not synced": "Non synchronisée",
- "Log in to sync your stories": "Connectez-vous pour synchroniser vos histoires",
  "{when}. In your account": "{when}. Dans votre compte",
  "This story isn't in your account any more.": "Cette histoire n’est plus dans votre compte.",
  "Stop syncing \"{title}\"?": "Ne plus synchroniser « {title} » ?",
@@ -1179,8 +1174,6 @@
  "That didn't work. Open My stories, and press the cloud once more.": "Cela n’a pas marché. Ouvrez Mes histoires et appuyez encore sur le nuage.",
  "The version from your other device is open.": "La version de votre autre appareil est ouverte.",
  "Checking which of them are in your account …": "Vérification de celles qui sont dans votre compte …",
- "Keep them": "Les garder",
- "Remove them": "Les supprimer",
  "Also remove your stories from this browser? Kept, they can be opened by anyone who uses it.": "Supprimer aussi vos histoires de ce navigateur ? Si vous les gardez, toute personne qui l’utilise peut les ouvrir.",
  "Not in your account as they are here: {titles}. Removed, they are gone for good.": "Votre compte n’a pas la version actuelle de : {titles}. Si vous les supprimez, elle sera définitivement perdue.",
  "They are all in your account, and there when you log in again.": "Elles sont toutes dans votre compte, et vous les retrouverez à la prochaine connexion.",
@@ -1261,5 +1254,9 @@
  "If you change it, it becomes a story of its own.": "Si vous la modifiez, elle devient une histoire à part.",
  "Back to the story now": "Retour à l'histoire actuelle",
  "Restore this version": "Revenir à cette version",
- "This version isn't here any more.": "Cette version n'est plus là."
+ "This version isn't here any more.": "Cette version n'est plus là.",
+ "Older versions (stored only in your browser)": "Versions précédentes (enregistrées seulement dans votre navigateur)",
+ "Keep local copies": "Garder les copies locales",
+ "Delete local copies": "Supprimer les copies locales",
+ "Their older versions are stored only in this browser. If you choose the delete option, the older versions are gone for good.": "Leurs versions précédentes sont enregistrées seulement dans ce navigateur. Si vous choisissez de supprimer, elles seront définitivement perdues."
 }
