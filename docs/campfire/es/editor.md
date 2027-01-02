@@ -63,9 +63,9 @@ Haz doble clic en un pasaje del mapa y se abre en su propia ventana. También fu
 la izquierda, donde una flecha seleccionada muestra los dos pasajes que une. Con Ctrl
 presionada (⌘ en una Mac), se abre en lugar del actual; *Volver*, encima del texto,
 regresa entonces al anterior. *Abrir pasajes en ventanas nuevas*, en el menú del
-engranaje de arriba a la derecha, lo invierte. En el texto, haz doble clic con Ctrl
+engranaje de arriba a la derecha, lo invierte. En el texto, haz clic con Ctrl
 o ⌘ presionada en el nombre al que lleva un enlace, y ese pasaje se abre donde indica
-este ajuste. Un solo clic con la tecla presionada copia el nombre. *Copiar el título*, en el campo del título y en la
+este ajuste; con Alt (⌥) además, al revés. Un clic solo con Alt (⌥) copia el nombre. *Copiar el título*, en el campo del título y en la
 barra del mapa, copia el título del pasaje. En ese menú están también
 el control *Opacidad* de ventanas y paneles, el idioma y la ayuda. Arrastra el
 borde de una ventana junto al mapa para cambiar su ancho; con doble clic vuelve el

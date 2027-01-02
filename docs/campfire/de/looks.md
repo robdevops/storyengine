@@ -57,7 +57,7 @@ Eine Geschichte behält das Design, mit dem sie beginnt: In den Einstellungen de
 fehlt *Design*, und ein vorher gewähltes gilt nicht. Das betrifft auch die eigenen Farben
 der Geschichte und `skin.css`, denn sie liegen über `skin`, und den `mode`, falls es einen
 gibt: Dann fehlt in den Einstellungen auch *Nachtmodus*. Mit `lock skin: off` lässt sich
-das Design beim Lesen wählen. Im Editor ist das *Design lässt sich beim Lesen wechseln*
+das Design beim Lesen wählen. Im Editor ist das *Design lässt sich beim Lesen wechseln (größere Dateien)*
 unter *Design*.
 
 ```

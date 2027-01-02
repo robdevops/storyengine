@@ -57,7 +57,7 @@ Una historia mantiene el tema con el que empieza: los ajustes del reproductor no
 *Tema*, y no se usa uno que el lector haya elegido antes. Lo mismo vale para los colores
 propios de la historia y `skin.css`, porque van encima de `skin`, y para el `mode`, si lo
 hay: los ajustes tampoco tienen entonces *Modo noche*. `lock skin: off` deja elegir al
-lector. En el editor es *Los lectores pueden elegir el tema*, en *Tema*.
+lector. En el editor es *Los lectores pueden elegir el tema (archivos más grandes)*, en *Tema*.
 
 ```
 skin: neon

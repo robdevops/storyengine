@@ -67,8 +67,9 @@ Double-cliquez sur un passage de la carte : il s’ouvre dans sa propre fenêtr
 enfoncée (⌘ sur un Mac), il s’ouvre en remplaçant l’actuel ; *Retour*, au-dessus du
 texte, ramène alors au précédent. *Ouvrir les passages dans de nouvelles fenêtres*, dans
 le menu de l’engrenage en haut à droite, inverse les deux. Dans un
-texte, double-cliquez avec Ctrl ou ⌘ enfoncée sur le nom où mène un lien : ce passage s’ouvre
-là où ce réglage l’indique. Un simple clic avec la touche enfoncée copie le nom. *Copier le titre*, dans
+texte, cliquez avec Ctrl ou ⌘ enfoncée sur le nom où mène un lien : ce passage s’ouvre
+là où ce réglage l’indique, ou à l’inverse avec Alt (⌥) en plus. Un clic avec Alt (⌥)
+seule copie le nom. *Copier le titre*, dans
 le champ du titre et dans la barre de la carte, copie le titre du passage. Le curseur *Opacité* des fenêtres et des panneaux, la langue et
 l’aide se trouvent aussi dans ce menu. Faites glisser le bord
 d’une fenêtre, côté carte, pour changer sa largeur ; un double-clic rétablit la

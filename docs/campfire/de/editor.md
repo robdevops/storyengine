@@ -66,10 +66,10 @@ Doppelklick auf einen Abschnitt auf der Karte, und er öffnet sich in einem eige
 den Namen unten links, wo ein ausgewählter Pfeil die beiden Abschnitte zeigt, die er
 verbindet. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich an Stelle des
 jetzigen; *Zurück* über dem Text führt dann zum vorigen. *Abschnitte in neuen Fenstern
-öffnen*, im Menü mit dem Zahnrad oben rechts, tauscht beides. Doppelklick im
+öffnen*, im Menü mit dem Zahnrad oben rechts, tauscht beides. Klick im
 Text mit gedrückter Strg-Taste (⌘) auf den Namen, zu dem ein Link führt, und dieser
-Abschnitt öffnet sich dort, wo diese Einstellung es vorgibt. Ein einfacher Klick mit
-gedrückter Taste kopiert den Namen. *Titel kopieren*, im
+Abschnitt öffnet sich dort, wo diese Einstellung es vorgibt, mit Alt (⌥) dazu
+umgekehrt. Ein Klick nur mit Alt (⌥) kopiert den Namen. *Titel kopieren*, im
 Titelfeld und in der Leiste auf der Karte, kopiert den Titel des Abschnitts. In diesem Menü sind auch
 der Regler *Deckkraft* (für Fenster und Leisten), die Sprache und die Hilfe. Zieh den
 Rand eines Fensters neben der Karte, um seine Breite zu ändern; ein Doppelklick darauf
