@@ -41,7 +41,7 @@ Haz clic en una línea para ver junto al puntero qué dos pasajes une; un clic e
 nombre resalta ese pasaje en el mapa. Con doble clic en la línea, o con Enter, se abren los dos. La papelera junto a los nombres,
 o la tecla Supr, elimina la línea y la opción que la crea. El
 botón de reproducir de la barra superior muestra la historia desde el inicio; si
-lo pulsas otra vez, cierra la vista previa. Un cambio en el pasaje que se reproduce aparece ahí enseguida; un cambio en otro no mueve la vista previa, y se aplica cuando haces clic en ella o la historia llega a él.
+lo pulsas otra vez, cierra la vista previa. Un cambio en el pasaje que se reproduce aparece ahí enseguida; un cambio en otro no mueve la vista previa, y se aplica cuando la historia llega a él, o con tu próximo clic en la vista previa si ese pasaje ya se reprodujo.
 
 Una etiqueta roja en un pasaje es una advertencia. *Bucle infinito* señala pasajes que
 llevan de uno a otro sin parar, sin opción, pregunta, final ni `[if]` que permita salir.

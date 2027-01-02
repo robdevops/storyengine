@@ -771,7 +771,7 @@ let due = 0;
 const replay = () => { clearTimeout(due); due = setTimeout(show, 400); };
 // An edit to a passage that isn't on the preview leaves it as it is: the new text is played once somebody does something there, or the story
 // comes to what was changed. had: what plays now, each passage's text by its title, and under "" all that isn't a passage's
-let had = null, stale = false;
+let had = null, stale = false, latest = null;
 const textsOf = (s) => new Map([["", JSON.stringify([rec.id, run.lang, s.start, s.title, s.data, s.rest])], ...s.passages.map((q) => [q.title, JSON.stringify([q.text, q.tags])])]);
 // (the passage it is on, with those that one shows in its own)
 const onNow = () => { const l = [by(run.at)]; for (const p of l) if (p) for (const [, , n] of p.text.matchAll(/<<\s*display\s+(["\x27])(.+?)\1/g)) { const q = named(n); if (!q || !l.includes(q)) l.push(q); } return l; };
@@ -779,14 +779,16 @@ const calm = (now) => !!run.last && !!had && !!by(run.at) && $("sorry").hidden &
 async function show(force) {
   if (run.busy) { replay(); return; } if (!P.length || document.body.classList.contains("fold") && !slim.matches && !force) return; if (run.from && !by(run.from)) run.from = 0; if (run.been && run.been.id !== (run.from || start)) { run.been = null; run.again = true; }
   const round = loops()[0]; if (round) { clearTimeout(due); run.last = ""; $("sorry").textContent = looped(round); $("sorry").hidden = false; (await player).hushStory(); return; } // (and nothing plays until it is mended)
-  const s = preview(), text = twee.write(s), again = run.again, now = textsOf(s), same = text === run.last; if (!force && !again && !run.fresh.size) { if (same) { stale = false; return; } if (calm(now)) { stale = true; facts(); return; } } run.last = text; had = now; stale = false; run.again = false; run.busy = true;
+  const s = preview(), text = twee.write(s), again = run.again, now = textsOf(s), same = text === run.last; if (!force && !again && !run.fresh.size) { if (same) { stale = false; return; } if (calm(now)) { stale = true; latest = now; facts(); return; } } run.last = text; had = now; stale = false; run.again = false; run.busy = true;
   try { const w = await player, hand = [...run.left, ...[...run.fresh].map((k) => [k, run.forced[k]])]; run.fresh.clear(); run.left = []; await w.playStory([{ name: "story_" + (run.lang || D.lang) + ".twee", blob: new Blob([text]) }, ...[...media].map(([n, blob]) => ({ name: "media/" + n, blob }))], { again, skip: lit("skip"), hold: lit("survive"), of: rec.id, night: run.night, loud: run.loud, been: run.been, hand }); $("sorry").hidden = true; }
   catch (e) { $("sorry").textContent = String(e.message || e).replace(/^story_\w*\.twee: /, ""); $("sorry").hidden = false; } finally { run.busy = false; }
 }
-// What is pressed in the preview after an edit elsewhere waits for the new text, which plays from the same place, and is then pressed there
+// What is pressed in the preview after an edit to a passage that was played already waits for the new text, which plays from the same place, and is
+// then pressed there: a value set there can decide what comes. (One that is still ahead comes in when the story gets to it)
+const behind = () => run.through.some((id) => { const p = by(id); return !p || had.get(p.title) !== latest.get(p.title); });
 const pressable = "button,a,[role=button],summary", saysOn = (b) => b.id + "|" + (b.getAttribute("aria-label") || "") + "|" + b.textContent.trim();
 async function freshen(e) {
-  if (!stale || run.busy || !$("frame").contentDocument.contains(e.target)) return; const doc = $("frame").contentDocument, all = (says) => [...doc.querySelectorAll(pressable)].filter((b) => b.getClientRects().length && saysOn(b) === says), b = e.target.closest(pressable), says = b && saysOn(b), nth = b && all(says).indexOf(b);
+  if (!stale || run.busy || !behind() || !$("frame").contentDocument.contains(e.target)) return; const doc = $("frame").contentDocument, all = (says) => [...doc.querySelectorAll(pressable)].filter((b) => b.getClientRects().length && saysOn(b) === says), b = e.target.closest(pressable), says = b && saysOn(b), nth = b && all(says).indexOf(b);
   if (b) { e.preventDefault(); e.stopImmediatePropagation(); } clearTimeout(due); await show(true); if (!b) return; for (let i = 0; i < 40; i++) { const to = all(says); if (to.length) { (to[nth] || to[0]).click(); return; } await new Promise((r) => setTimeout(r, 25)); }
 }
 { const f = () => $("frame").contentWindow.addEventListener("click", freshen, true); $("frame").addEventListener("load", f); player.then(f); }
@@ -1134,7 +1136,8 @@ const keeps = () => {
 };
 const later = () => { relist(); clearTimeout(soon); soon = setTimeout(save, 500); };
 const save = () => (saving = saving.then(async () => {
-  clearTimeout(soon); if (!rec || readOnly || !P.length) return; const text = whole(), words = JSON.stringify(rec.tr || ""), sum = text + "\0" + JSON.stringify([rec.about]) + words; if (text === rec.text && rec.title === D.title && stored && sum === rec.sum) return; if (!stored && text === rec.text && words === toldWas) return;
+  clearTimeout(soon); if (!rec || readOnly || !P.length) return; let text = whole(); const words = JSON.stringify(rec.tr || ""), summed = () => text + "\0" + JSON.stringify([rec.about]) + words; let sum = summed(); if (text === rec.text && rec.title === D.title && stored && sum === rec.sum) return; if (!stored && text === rec.text && words === toldWas) return;
+  if (!stored && older?.id === rec.id && D.title === older.title) { D.title = `${D.title} (${new Date(older.changed).toLocaleDateString(REGION, { dateStyle: "medium" })})`; text = whole(); sum = summed(); titled(); } // (an older version that was changed: its name tells it from the story)
   const now = Date.now(), changed = text !== rec.text || words !== toldWas; if (!rec.out && !rec.web) rec.file = naming(); toldWas = words; rec.others = othersOf(rec.file); const first = !stored; Object.assign(rec, { text, title: D.title, sum }); if (changed) { rec.changed = now; rec.dirty ||= now; rec.webDirty ||= now; }
   try { const put = first ? null : await shelf.get(rec.id), all = first || !put; if (put) for (const k of ["web", "webTitle", "webFile", "webSha", "key", "app", "by"]) if (put[k]) rec[k] = put[k]; if (!all) { await shelf.put(rec); if (changed) shelf.past.add(put).catch(() => {}); } else { await shelf.hold(rec, media); stored = true; shelf.past.fresh(rec.id); localStorage.setItem("campfires-editor", rec.id); navigator.storage?.persist?.(); } trouble = ""; cloud?.changed(rec.id); }
   catch (e) { trouble = $t("NOT saved: {why}. Export the project now", { why: e.message || e }); }
@@ -1256,7 +1259,7 @@ async function versions(id) {
 }
 async function lookAt(id, changed) {
   const [was, m] = await shelf.past.get(id, changed), r = { ...was, id: crypto.randomUUID(), changed, past: changed }; r.others ||= {}; older = { of: id, id: r.id, changed };
-  await load(r, m, true); if (broad() > 700) await versions(id);
+  await load(r, m, true); if (older?.id === r.id) older.title = D.title; if (broad() > 700) await versions(id);
 }
 const asNow = async (id) => { const r = await shelf.get(id); if (!r) throw new Error($t("This story isn't in this browser any more.")); await load(r, await shelf.files(id)); };
 // the version that is looked at takes the story's place, which goes among the older ones itself

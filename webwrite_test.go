@@ -1686,13 +1686,15 @@ func TestWriteCalmPreview(t *testing.T) {
     count(); await write("Hall", a + "New hall\n[[Out|Yard]]\n[[Stop|Exit]]"); got.push(count(), stale); await write("Gate", chat + "Hi there\n[[Go in|Hall]]\n[[Leave|Exit]]"); got.push(count(), stale, /Hi there/.test(body()));
     await write("Yard", a + "New yard\n[[Back|Gate]]\n[[Stop|Exit]]"); got.push(count()); await tap(/Go in/); await until(() => by(run.at).title === "Hall" && /New hall/.test(body())); got.push(count(), stale, /Old hall/.test(body()));
     await nap(300); await write("Yard", a + "Last yard\n[[Back|Gate]]\n[[Stop|Exit]]"); got.push(count()); await tap(/Out/); await until(() => /Last yard/.test(body())); got.push(count(), by(run.at).title);
+    // one that was played already comes in with the next click
+    await nap(300); await write("Hall", a + "Third hall\n[[Out|Yard]]\n[[Stop|Exit]]"); got.push(count(), stale); await tap(/Back/); await until(() => by(run.at).title === "Gate" && !run.busy); got.push(count(), stale);
   }
   while (wins.length) shut(wins[0].id); document.activeElement.blur(); getSelection().removeAllRanges(); const key = (k, more) => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...more })); return [...sel].map((n) => by(n).title).join(); }, same = (k, arrow) => { sel = new Set([named("Hall").id]); draw(); const x = key(k); sel = new Set([named("Hall").id]); draw(); return x === key(arrow, MAC ? { metaKey: true } : { altKey: true }) && x; };
   named("Yard").text = "Bye\n[ending Done: Bye.]"; draw(); got.push(same("Home", "ArrowUp"), same("End", "ArrowDown"), same("PageUp", "ArrowLeft") !== false, same("PageDown", "ArrowRight") !== false);
   return got.map(String);`
 	var got []string
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	one := "0|true|1|false|true|0|1|false|false|0|1|Yard|"
+	one := "0|true|1|false|true|0|0|true|false|0|1|Yard|0|true|1|false|"
 	if s := strings.Join(got, "|"); s != one+one+"Gate|Exit|true|true" {
 		t.Errorf("got %q", s)
 	}
@@ -1726,7 +1728,7 @@ func TestWriteOlder(t *testing.T) {
   const at = [...$("side").querySelectorAll("[data-at]")].pop(); at.click(); await until(() => !$("older").hidden); await flush(); say("look", named("Gate").text.includes("two"), await now(), (await shelf.list()).length, stored, media.size);
   $("olderNow").click(); await until(() => rec?.id === id && stored); say("back", $("older").hidden, named("Gate").text.includes("four"), media.size);
   // changed: a story of its own
-  await lookAt(id, +at.dataset.at); await write("five"); say("changed", $("older").hidden, rec.id !== id, await now(), (await shelf.list()).length); await stories(); say("told", $("mine").textContent.includes("Made from an older version"));
+  await lookAt(id, +at.dataset.at); await write("five"); say("changed", $("older").hidden, rec.id !== id, D.title === "The gate (" + new Date(+at.dataset.at).toLocaleDateString(REGION, { dateStyle: "medium" }) + ")", (await shelf.get(rec.id)).title === D.title, (await shelf.get(id)).title, await now(), (await shelf.list()).length); await stories(); say("told", $("mine").textContent.includes("Made from an older version"));
   // gone back to: the one before it is a version too
   await lookAt(id, +at.dataset.at); $("olderBack").click(); await until(() => rec?.id === id && stored); say("restored", $("older").hidden, await now(), await all(id), media.size, (await shelf.list()).length, D.title);
   // another version that comes from the account or the library takes its place: always put by, within the hour too
@@ -1736,7 +1738,7 @@ func TestWriteOlder(t *testing.T) {
   await shelf.past.add({ ...r, changed: t0 + 2400 * 36e5 }, media, true, t0 + 2400 * 36e5); say("thinned", await kept());
   await dropHere(id); say("deleted", (await shelf.past.list(id)).length, (await shelf.past.ids()).has("x")); return { got };`, &got)
 	want := []string{"new||true|No older versions yet", "an hour on|two", "files|four+gate.png,four,two|a", "button|false|Older versions of The gate", "list|4|0",
-		"look|true|four|1|false|0", "back|true|true|1", "changed|true|true|four|2", "told|true", "restored|true|two|four+gate.png,four+gate.png,four,two|0|2|The gate",
+		"look|true|four|1|false|0", "back|true|true|1", "changed|true|true|true|true|The gate|four|2", "told|true", "restored|true|two|four+gate.png,four+gate.png,four,two|0|2|The gate",
 		"replaced|1", "five|32,30,4,2,0", "thinned|2400,32,4", "deleted|0|true"}
 	if !reflect.DeepEqual(got.Got, want) {
 		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Got, want)
