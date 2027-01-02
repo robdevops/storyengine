@@ -82,6 +82,7 @@ window.readStory = async (list, choose, $t) => { // ($t: the page's own, so that
 function preview(player) {
   const end = "\nboot();\n})();\n</script>";
   if (player.split(end).length !== 2) throw new Error("web/player.html doesn't end as it did");
+  for (const [was, now] of [["window.parent.campfireLook(M.", "window.parent.roomLook(M."], ["window.parent.campfireSheet()", "window.parent.roomSheet()"]]) { if (player.split(was).length !== 2) throw new Error("web/player.html doesn't tell its look as it did"); player = player.replace(was, now); }
   return player.replace(end, () => `
 const mem = new Map(); lsGet = (k) => mem.get(k) ?? null; lsSet = (k, v) => { mem.set(k, String(v)); return true; }; lsDel = (k) => { mem.delete(k); };
 toast = () => {}; tabTakes = () => {}; tabKeeps = () => true; notifyLines = () => {}; notifyLate = () => {}; unsaved = () => {};
@@ -90,6 +91,8 @@ for (const k of Object.keys(prefs)) delete prefs[k]; Object.assign(prefs, { musi
 const ID = "editor-preview"; G.only = true; G.tw = { id: ID, trial: false, quick: false, async beside() {}, keep() {}, foot: [] };
 const heard = (now) => parent.heard(now);
 ${WATCH}window.looks = LOOKS;
+// dressed: the editor's desktop mode has the theme's room around this page, and so asks what it looks like, by names of its own:
+// with web/phone.html's, the player would take the editor for that page
 // sheer(share): the editor's map shows through behind a chat. The theme's own background, with what its open chat or list of chats
 // lays over it, is drawn again on a sheet of its own, which lets some light through, less where the theme is dark and the editor light
 // or the other way round
@@ -101,7 +104,7 @@ const thin = () => {
   sheet.style.opacity = (getComputedStyle(chatEl).colorScheme === "dark") === outside.matches ? 1 - share : 1 - share * .45; root.classList.add("sheer");
 };
 new MutationObserver(thin).observe(chatEl, { attributes: true, attributeFilter: ["class", "style", "hidden"] }); { const o = new ResizeObserver(thin); for (const n of ["cs", "csChat", "csList", "csLog"]) o.observe(of(n)); }
-{ const own = skinSheet; skinSheet = (...a) => { setTimeout(thin); return own(...a); }; } // (a story's own style sheet comes later)
+{ const own = skinSheet; skinSheet = (...a) => { setTimeout(() => { thin(); parent.furnish(); }); return own(...a); }; } // (a story's own style sheet comes later)
 outside.addEventListener("change", thin); window.sheer = (n) => { share = n; thin(); };
 // the skin that a story keeps to, "" when the reader can choose. files: [{name, text}]
 window.lockedLook = (files) => { try { const l = CHATS.stories(files).stories.map((s) => chatSkinLock(s.langs)); return l.every((x) => x === l[0]) ? l[0] || "" : ""; } catch (e) { return ""; } };
@@ -170,6 +173,13 @@ async function unpack() {
 // A page that can run its own code only, and send to nowhere but this site and the library: for the pages where an author
 // chooses a key file, the reader inside them, and those that show what others wrote. (GitHub Pages sends no headers.)
 // play: for the player where stories are opened: it can also fetch what a reader pastes the address of.
+// the themes' rooms and phones, for the editor's desktop mode: web/phone.html's style and drawings, without its script
+function rooms(phone) {
+  const m = /<style>[^]*?<\/style>/.exec(phone), at = phone.indexOf("\n<template id=") + 1, end = phone.lastIndexOf("</template>");
+  if (!m || !at || end < at) throw new Error("web/phone.html is not as it was");
+  return m[0] + "\n" + phone.slice(at, end + 11) + "\n";
+}
+
 function lock(html, library, play = false) {
   const mine = [...html.matchAll(/<script(?: type="module")?>([^]*?)<\/script>/g)].map((m) => ` 'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'`).join("");
   const top = '<meta charset="utf-8">\n';
@@ -197,7 +207,7 @@ function build(out, base, library) {
       const html = page(WORDS.pageIn(read(`site/${name}.html`), name, lang)); put(dir + at + "index.html", name === "index" ? html : lock(html, library));
     }
   }
-  put("write/play.html", lock(preview(noInk(player)), library)); put("write/page.html", single(inPhone(noInk(player))));
+  put("write/play.html", lock(preview(noInk(player)), library)); put("write/rooms.txt", rooms(read("web/phone.html"))); put("write/page.html", single(inPhone(noInk(player))));
   if (library) for (const [name, from] of [["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
   for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "hint.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js", "passkey.js", "account.js", "drafts.js", "cards.js", "own.js", "qr.js"] : [])]) put(f, read("site/" + f));
   if (library) put("play/keep.html", lock(page(read("site/keep.html")), library)); // (in a hidden frame of a published story: web/player.html, libLink)

@@ -27,6 +27,11 @@ lo empujas hasta la barra, se ocultan solo ellas; si lo empujas hasta arriba o h
 clic en él, se cierra todo, y el siguiente clic lo abre como estaba. El último botón, `{x}`
 (*Variables*), también muestra y oculta las variables.
 
+El botón de la pantalla, *Modo de escritorio*, llena la página con el fondo y el
+teléfono del tema, como se ve una historia publicada en un ordenador, y la historia
+sigue en marcha. Se cierra con la × de la esquina, o con Esc tras hacer clic en el
+fondo. En pantallas pequeñas no aparece.
+
 En el mapa, los íconos de un pasaje muestran lo que contiene: imágenes, videos, mensajes
 de voz, ubicaciones, sonidos, música, esperas y puntos de regreso, las variables que
 define (`{x}`) o usa (una bifurcación) y qué personajes hablan. Deja el puntero sobre
@@ -73,7 +78,7 @@ habitual.
 El mapa no se mueve. *Mostrar en el árbol de la historia*, encima del texto, lleva el
 mapa hasta el pasaje. *Qué lleva aquí* muestra los pasajes que enlazan con este: haz
 clic en uno para ir a él, o en la papelera de al lado para eliminar
-su enlace. La barra del mapa tiene ese mismo botón. Su +
+su enlace. El marcador de al lado lo muestra en el mapa. La barra del mapa tiene ese mismo botón; en su lista, el lápiz abre el pasaje. Su +
 crea cerca un pasaje nuevo ya conectado. Con el menú *Punto de regreso*
 la historia empieza o termina en el pasaje, o se le añade un punto de regreso. *Conectar* crea un enlace a otro pasaje o cambia el enlace
 donde está el cursor: escribe unas letras de un nombre y presiona Tab para completar la

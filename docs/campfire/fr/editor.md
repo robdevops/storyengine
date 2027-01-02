@@ -29,6 +29,11 @@ que les variables ; repoussée jusqu’en haut, ou d’un clic, elle referme tou
 suivant rouvre le tout tel quel. Le dernier bouton, `{x}` (*Variables*), affiche et masque
 aussi les variables.
 
+Le bouton en forme d’écran, *Mode ordinateur*, remplit la page avec le fond et le
+téléphone du thème, comme on voit une histoire publiée sur un ordinateur, et l’histoire
+continue. La × dans le coin le ferme, tout comme Échap après un clic sur le fond. Il
+n’apparaît pas sur un petit écran.
+
 Sur la carte, les icônes d’un passage montrent ce qu’il contient : images, vidéos,
 messages vocaux, positions, sons, musiques, attentes et points de reprise, avec les
 variables qu’il définit (`{x}`) ou utilise (une fourche) et qui y parle. Laissez le
@@ -76,7 +81,7 @@ d’une fenêtre, côté carte, pour changer sa largeur ; un double-clic rétabl
 largeur habituelle. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
 texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un
 lien vers celui-ci : cliquez sur l’un d’eux pour y aller, ou sur la
-corbeille à côté pour supprimer son lien. La barre de la carte a aussi ce bouton.
+corbeille à côté pour supprimer son lien. Le repère à côté le montre sur la carte. La barre de la carte a aussi ce bouton ; dans sa liste, le crayon ouvre le passage.
 Son + crée tout près un nouveau passage déjà relié. Le menu *Point de reprise* fait commencer ou finir l’histoire à ce passage,
 ou y ajoute un point de reprise. *Relier* crée un lien vers un
 autre passage, ou change celui où se trouve le curseur : tapez quelques lettres d’un

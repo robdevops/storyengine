@@ -30,6 +30,11 @@ Rand geschoben oder angeklickt, schließt er alles, und der nächste Klick öffn
 wieder wie zuvor. Auch die letzte Taste, `{x}` (*Variablen*), blendet die Variablen
 ein und aus.
 
+Die Taste mit dem Bildschirm, *Desktop-Modus*, füllt die Seite mit dem Hintergrund und
+dem Handy des Designs, wie man eine veröffentlichte Geschichte am Computer sieht; die
+Geschichte läuft dabei weiter. Das × in der Ecke schließt ihn, ebenso Esc nach einem
+Klick auf den Hintergrund. Auf kleinen Bildschirmen gibt es ihn nicht.
+
 Auf der Karte zeigen die Symbole an einem Abschnitt, was darin steckt: Bilder, Videos,
 Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, dazu die
 Variablen, die er setzt (`{x}`) oder nutzt (eine Gabelung), und wer spricht. Halt den
@@ -76,7 +81,7 @@ Rand eines Fensters neben der Karte, um seine Breite zu ändern; ein Doppelklick
 stellt die übliche wieder her. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
 bewegt die Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link
 zu diesem: Klick auf einen, um hinzugehen,
-oder auf den Papierkorb daneben, um seinen Link zu löschen. Die Leiste auf der Karte hat den Knopf ebenfalls.
+oder auf den Papierkorb daneben, um seinen Link zu löschen. Die Ortsmarke daneben zeigt ihn auf der Karte. Die Leiste auf der Karte hat den Knopf ebenfalls; in ihrer Liste öffnet der Stift den Abschnitt.
 Ihr + legt daneben einen neuen Abschnitt an und verbindet ihn. Mit dem Menü
 *Wiedereinstieg* beginnt oder endet die Geschichte bei diesem Abschnitt, oder er bekommt
 einen Wiedereinstieg. *Verbinden* fügt einen Link zu einem weiteren
