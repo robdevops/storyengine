@@ -26,6 +26,11 @@ Pushed back up as far as the toolbar, it puts only them away; pushed all the way
 clicked, it closes everything, and the next click opens it again as it was. The
 last button, `{x}` (*Variables*), shows and hides the variables too.
 
+The screen button, *Desktop mode*, fills the page with the theme's own background and
+phone, as readers see a published story on a computer, while the story plays on. The ×
+in the corner closes it, and so does Esc after a click on the background. It isn't
+there on a small screen.
+
 On the map, the icons on a passage show what is in it: pictures, videos, voice memos,
 locations, sounds, music, waits and checkpoints, with the variables it sets (`{x}`) or
 uses (a fork) and who speaks. Rest the pointer on one to read what it is.
@@ -68,7 +73,8 @@ The *Opacity* slider, *Language* and *Help* are there as well. Drag a window's e
 beside the map to change its width; a double click there brings the usual one back.
 The map stays where it is. *Show on the tree map*, above the text, moves the map to the passage. *What links here* lists the passages
 that lead to this one: click one to go there, or the bin
-beside it to delete its link. The map's toolbar has it as well.
+beside it to delete its link, and the pin shows it on the map. The map's toolbar has
+the same list, where the pen opens a passage.
 Its + adds a new passage nearby with a link to it. The *Checkpoint* menu starts or
 ends the story at the passage or puts a checkpoint in it. *Link* makes a link to another passage, or changes the one the cursor
 is in: type a few letters of a name and press Tab to fill in the topmost match. Or point at a passage on the map with the mouse, and drag the
