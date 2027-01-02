@@ -197,7 +197,7 @@ function build(out, base, library) {
       const html = page(WORDS.pageIn(read(`site/${name}.html`), name, lang)); put(dir + at + "index.html", name === "index" ? html : lock(html, library));
     }
   }
-  put("write/play.html", lock(preview(player), library)); put("write/page.html", single(inPhone(noInk(player))));
+  put("write/play.html", lock(preview(noInk(player)), library)); put("write/page.html", single(inPhone(noInk(player))));
   if (library) for (const [name, from] of [["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
   for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "hint.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js", "passkey.js", "account.js", "drafts.js", "cards.js", "own.js", "qr.js"] : [])]) put(f, read("site/" + f));
   if (library) put("play/keep.html", lock(page(read("site/keep.html")), library)); // (in a hidden frame of a published story: web/player.html, libLink)

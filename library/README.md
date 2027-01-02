@@ -173,7 +173,8 @@ is locked with the author's own key, so one passkey opens them all.
 - Addresses are kept only as salted hashes: for the limits, one that changes
   every day, and for a report, one that fits only that story.
 - Stories run in the story-only player under a Content-Security-Policy that
-  lets it run only its own code and load nothing from elsewhere.
+  lets it run only its own code and load nothing from elsewhere. The page has the
+  player of ink only for a story in ink, as the names in its zip tell.
 
 The pages made here (a story's own page, the form to report it, the question for
 adults, and what is said when something is missing or refused) are in the
