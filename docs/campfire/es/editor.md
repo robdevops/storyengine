@@ -245,6 +245,7 @@ Los demás paneles, como *Tema*, también aparecen ahí. Cada uno se cierra con 
 clic en un espacio vacío del mapa también cierra un panel de estos, pero deja como están
 los cinco y los pasajes abiertos.
 
+El resultado que señalas con el ratón o las flechas se ilumina en el mapa.
 Haz clic en un pasaje que encuentre la búsqueda y el mapa lo muestra, igual que el botón
 de al lado; con doble clic se abre. Con el teclado, la barra espaciadora lo muestra e Intro lo abre.
 

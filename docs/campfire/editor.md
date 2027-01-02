@@ -237,6 +237,7 @@ Any other panel, like *Theme*, stands there too. Each closes with its ×. A clic
 empty spot of the map closes such a panel too, but leaves those five and the open
 passages as they are.
 
+The search result you point at, with the mouse or the arrow keys, lights up on the map.
 Click a passage that a search finds and the map shows it, as the button beside it does;
 double-click it and it opens. With the keyboard, Space shows it and Enter opens it.
 

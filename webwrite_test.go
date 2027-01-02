@@ -1423,6 +1423,8 @@ func TestWriteListKeys(t *testing.T) {
   const got = [], rest = (ms = 60) => new Promise((r) => setTimeout(r, ms)); while (!run.at) await rest(20);
   lay(":: Gate\n[[Hall]]\n[[Shed]]\n\n:: Hall\nA lamp.\n[[Shed]]\n\n:: Shed\nA lamp.\n"); draw(); await rest(); const [gate, hall, shed] = P.map((p) => p.id), key = (k) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })), on = () => [...sel].map((n) => by(n).title).join(), open2 = () => wins.map((w) => by(w.id).title).join("+");
   $("bFind").click(); await rest(); $("look").value = "lamp"; $("look").oninput(); const at = (n) => $("hits").querySelector("[data-go='" + n + "']");
+  const lit = () => [...document.querySelectorAll(".card.lit")].map((c) => by(+c.dataset.id).title).join(), mouse = (e, k, x) => e.dispatchEvent(new PointerEvent(k, { bubbles: k === "pointermove", pointerType: "mouse", clientX: x, clientY: 5 }));
+  const lamps = [lit()]; at(hall).focus(); lamps.push(lit()); key("ArrowDown"); lamps.push(lit()); mouse(at(hall), "pointermove", 5); lamps.push(lit()); at(shed).blur(); at(shed).focus(); mouse(at(hall), "pointermove", 5); lamps.push(lit()); mouse(at(hall), "pointermove", 6); draw(); await rest(); lamps.push(lit()); mouse($("hits"), "pointerleave", 0); lamps.push(lit()); $("look").focus(); lamps.push(lit()); got.push(lamps.join("/"));
   at(hall).focus(); let taken = !key(" "); got.push(taken, on(), open2()); $("look").oninput(); at(shed).focus(); key(" "); got.push(on(), open2()); key("Enter"); got.push(open2());
   $("pFind").style.maxHeight = "90px"; $("pFind").scrollTop = 50; const down = $("pFind").scrollTop; window.dispatchEvent(new Event("blur")); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "f", code: "KeyF", bubbles: true, cancelable: true, ...MAC ? { metaKey: true } : { ctrlKey: true } })); got.push(down > 20, $("pFind").scrollTop, document.activeElement === $("look")); $("pFind").hidden = true;
   const q = (x) => win(shed).el.querySelector(x), row = (n) => q(".pinto [data-from='" + n + "']"); q(".winto").click(); row(gate).focus(); taken = !key(" "); got.push(taken, on(), open2(), q(".pinto").hidden); row(hall).focus(); key("Enter"); got.push(open2());
@@ -1430,7 +1432,7 @@ func TestWriteListKeys(t *testing.T) {
   return got.map(String);`
 	var got []string
 	sitePage(t, out, "write", script, &got, "--window-size=1700,1000")
-	if s := strings.Join(got, "|"); s != "true|Hall||Shed||Shed|true|0|true|true|Gate|Shed|false|Shed+Hall|Gate|" {
+	if s := strings.Join(got, "|"); s != "/Hall/Shed/Hall/Shed/Hall/Shed/|true|Hall||Shed||Shed|true|0|true|true|Gate|Shed|false|Shed+Hall|Gate|" {
 		t.Errorf("got %q", s)
 	}
 }

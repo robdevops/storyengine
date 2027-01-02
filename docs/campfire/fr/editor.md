@@ -257,6 +257,7 @@ Les autres panneaux, comme *Thème*, s’affichent là aussi. Chacun se ferme av
 (×). Un clic sur une zone vide de la carte ferme aussi un tel panneau, mais ne touche ni
 à ces cinq-là ni aux passages ouverts.
 
+Le résultat désigné à la souris ou avec les flèches s’illumine sur la carte.
 Cliquez sur un passage trouvé par la recherche et la carte le montre, comme le fait le
 bouton d’à côté ; un double-clic l’ouvre. Au clavier, Espace le montre et Entrée l’ouvre.
 
