@@ -1228,7 +1228,7 @@
  "Copy link target": "复制链接目标",
  "Drag": "拖动",
  "Open link target, inverting “{setting}”": "以与“{setting}”相反的方式打开链接目标",
- "Move the passage or panel": "移动片段或面板",
+ "Move the passage, panel or preview": "移动片段、面板或预览",
  "Open target passage": "打开目标片段",
  "Open the selected passage, or both passages of a line": "打开选中的片段；选中连线时打开它的两个片段",
  "Passages open in new windows": "在新窗口中打开片段",

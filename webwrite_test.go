@@ -1386,6 +1386,32 @@ func TestWriteMovePanels(t *testing.T) {
 	}
 }
 
+// The preview is dragged by its phone's top or lower border, or with Ctrl by any part of it, its page too, and lands left or right on the map, where it stays. What
+// is selected on the map has a quiet colour while the keys go to a passage
+func TestWriteMovePreview(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Fatal(err)
+	}
+	const script = `
+  const got = [], rest = (ms = 90) => new Promise((r) => setTimeout(r, ms)); while (!run.at) await rest(20); HTMLElement.prototype.setPointerCapture = () => {}; const cmd = MAC ? { metaKey: true } : { ctrlKey: true }, live = $("live");
+  const drag = async (on, to, more, w = window) => { const ev = (k, X) => on.dispatchEvent(new w.PointerEvent("pointer" + k, { bubbles: true, cancelable: true, pointerId: 5, isPrimary: true, button: 0, clientX: X, clientY: 200, ...more })); ev("down", 200); for (let k = 1; k < 7; k++) ev("move", 200 + to * k / 6); const shown = !$("land").hidden; ev("up", 200 + to); await rest(300); return shown; };
+  const side = () => (live.offsetLeft === GAP ? "left" : live.offsetLeft + live.offsetWidth === map.clientWidth - GAP ? "right" : "?"), edge = (a) => document.querySelector(".carry[data-at=" + a + "]"), apart = () => { const r = [live, ...wins.map((w) => w.el), ...panels().map((n) => $(n))].map((e) => e.getBoundingClientRect()); return r.every((a, i) => r.every((b, j) => j <= i || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); };
+  openIt(start); $("bCast").click(); $("bVars").click(); await rest(); got.push(side(), apart());
+  got.push(await drag(edge("t"), -1200), side(), apart(), win(start).el.offsetLeft === live.offsetWidth + 2 * GAP, localStorage.getItem("campfires-preview-side"));
+  const wide = live.offsetWidth; { const g = $("gripX"), at = (k, x) => g.dispatchEvent(new PointerEvent(k, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, clientX: x, clientY: 300 })); at("pointerdown", 500); at("pointermove", 530); at("pointerup", 530); await rest(); } got.push(live.offsetWidth - wide, side(), apart()); keepSize(0);
+  got.push(await drag(live.querySelector(".phone"), 1200), side()); got.push(await drag(edge("b"), 1200), side(), localStorage.getItem("campfires-preview-side"));
+  const w = $("frame").contentWindow; got.push(await drag(w.document.body, -1500, {}, w), side()); got.push(await drag(w.document.body, -1500, cmd, w), side()); got.push(await drag(edge("t"), 60), side(), live.style.transform === "", $("land").hidden);
+  const look = (n) => getComputedStyle(document.querySelector(".card[data-id='" + n + "']")).boxShadow, t = win(start).text; t.focus(); await rest(); const typing = look(start); t.blur(); await rest(); const onMap = look(start); got.push(typing !== onMap, onMap.includes("240, 138, 60"), typing.includes("240, 138, 60"));
+  for (const n of ["pCast", "pVars"]) { const e = $(n).getBoundingClientRect(), at = document.elementFromPoint(e.left + e.width / 2, e.top + 5); got.push(at === $(n).firstElementChild); }
+  return got.map(String);`
+	var got []string
+	sitePage(t, out, "write", script, &got, "--window-size=1900,1000")
+	if s := strings.Join(got, "|"); s != "right|true|true|left|true|true|left|30|left|true|false|left|true|right|null|false|right|true|left|true|left|true|true|true|true|false|true|true" {
+		t.Errorf("got %q", s)
+	}
+}
+
 // In the lists of passages (Search, What links here) the space bar shows one on the map and Enter opens it, also when the list is made anew
 // while the space bar is down
 func TestWriteListKeys(t *testing.T) {
@@ -1713,7 +1739,7 @@ func TestWriteMapKeys(t *testing.T) {
   empty(); openIt(path); win(path).text.focus(); key("c", { ctrlKey: true }); got.toggle = [document.activeElement.closest(".edit") === null]; key("c", { ctrlKey: true }); got.toggle = [...got.toggle, document.activeElement === win(path).text, open === path].join();
   empty(); sel = new Set([shed]); draw(); const into = () => $("bar").querySelector("[data-do=into]"); into().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); key("ArrowDown"); const one = +document.activeElement.dataset.from; key("ArrowDown"); const two = +document.activeElement.dataset.from; key("Enter"); got.into = [one !== two, [gate, path].includes(one), !!win(two), $("pop").hidden].join();
   empty(); sel = new Set([shed]); draw(); got.grey = [into().disabled]; sel = new Set([gate]); draw(); got.grey.push(into().disabled); openIt(gate); openIt(shed); got.grey = [...got.grey, win(gate).el.querySelector(".winto").disabled, win(shed).el.querySelector(".winto").disabled].join();
-  filesPanel(); use(shed); win(shed).text.setSelectionRange(0, 0); document.querySelector("#pFiles [data-put]").click(); got.put = String(named("Shed").text.includes("a.png"));
+  filesPanel(); use(shed); got.put = String(!document.querySelector("#pFiles [data-put]"));
   return got;`
 	var got map[string]string
 	want := map[string]string{"box": "true,true,true,Gate,true", "more": "true,true", "pan": "false,40,2", "line": "true,3", "toggle": "true,true,true", "into": "true,true,true,true", "grey": "false,true,true,false", "put": "true"}

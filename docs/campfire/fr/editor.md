@@ -125,7 +125,7 @@ la langue de l’histoire. Il marque aussi les noms et les commandes.
 | Ctrl+C | ⌘C | Basculer entre le passage et la carte ; si du texte est sélectionné, le copie |
 | Esc | Esc | Ferme le passage |
 | Tab, Maj+Tab | Tab, ⇧Tab | Va au passage ouvert suivant ou précédent |
-| Ctrl+glisser | ⌘ glisser | Déplacer le passage ou le panneau |
+| Ctrl+glisser | ⌘ glisser | Déplacer le passage, le panneau ou l’aperçu |
 | Ctrl+clic | ⌘ clic | Ouvrir le passage cible |
 | Alt+clic | ⌥ clic | Copier la cible du lien |
 | Ctrl+Alt+clic | ⌥⌘ clic | Ouvrir la cible du lien, en inversant « Ouvrir les passages dans de nouvelles fenêtres » |
@@ -221,9 +221,11 @@ trouve, les deux échangent leurs places. Avec Ctrl (⌘), un passage ou un pann
 déplace en le saisissant n’importe où, même par son texte. Un contour montre où il va se placer.
 
 Le tout premier s’ouvre à gauche, le suivant à droite, et ainsi de suite vers le milieu.
-L’aperçu en direct est lui aussi une fenêtre, toujours la plus à droite.
+L’aperçu en direct est lui aussi une fenêtre, à droite tant que vous ne la déplacez pas.
+Faites-la glisser par le bord supérieur ou inférieur du téléphone, ou n’importe où avec Ctrl (⌘),
+vers le bord gauche ou droit de la carte ; ce navigateur retient votre choix.
 
-Tirez le bord gauche de l’aperçu pour changer sa largeur, le bord inférieur pour sa
+Tirez le bord de l’aperçu côté carte pour changer sa largeur, juste en dessous pour sa
 hauteur, ou le coin pour les deux. Le téléphone prend cette forme, et un double clic sur
 un bord rétablit la taille habituelle. Pincez-le avec deux doigts pour changer sa taille
 sans changer sa forme.
@@ -243,7 +245,7 @@ ouverts ensemble : chacun est aussi haut que son contenu, et ils se rangent d�
 à droite, les uns sous les autres et en colonnes. Si la place manque, celui qui était
 ouvert avant les autres se ferme. Sur un téléphone, un seul est ouvert à la fois.
 
-Faites glisser un panneau par son titre pour le placer ailleurs : sous un autre, à la
+Faites glisser un panneau par son titre, ou par l’espace au-dessus, pour le placer ailleurs : sous un autre, à la
 place d’un autre ou contre le bord gauche ou droit de la carte. Il s’y rouvre tant que vous ne
 fermez pas l’histoire.
 
