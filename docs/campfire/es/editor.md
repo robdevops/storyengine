@@ -110,11 +110,22 @@ del relato. También marca nombres y comandos.
 | Ctrl+Y o Ctrl+Shift+Z | ⇧⌘Z | Rehacer |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Acerca o aleja el mapa |
 | Ctrl+0 | ⌘0 | Ajusta a la ventana |
+| Ctrl+desplazar | ⌘ desplazar | Acercar o alejar |
+| Shift+doble clic | ⇧ doble clic | Alejar, en el mapa vacío |
+| Ctrl+clic | ⌘ clic | Seleccionar varios pasajes |
 | **Pasaje** | | |
 | Ctrl+S | ⌘S | Reproduce desde el pasaje |
 | Ctrl+J | ⌘J | Une el pasaje con otro |
 | Ctrl+E | ⌘E | En un pasaje abierto: cambia entre su nombre y su texto; Enter en el nombre lleva al texto |
 | Tab, Shift+Tab | Tab, ⇧Tab | Va al siguiente pasaje abierto o al anterior |
+| **Destino de un enlace, en el texto** | | |
+| Ctrl+clic | ⌘ clic | Abrir el pasaje |
+| Alt+clic | ⌥ clic | Copiar el título |
+| **Abrir al revés (ventana nueva o la misma)** | | |
+| Ctrl+doble clic | ⌘ doble clic | Un pasaje del mapa, su nombre junto a una flecha o un resultado de búsqueda |
+| Ctrl+Enter | ⌘ Enter | El pasaje seleccionado o un resultado de búsqueda |
+| Ctrl+clic | ⌘ clic | Editar, Volver, un error de la lista o un pasaje de Qué lleva aquí |
+| Ctrl+Alt+clic | ⌥⌘ clic | Destino de un enlace, en el texto |
 
 Cada pasaje nuevo toma el siguiente color de la paleta. *Tamaño y color* le da otro. Los
 finales siempre son negros, y el negro es solo para ellos.

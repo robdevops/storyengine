@@ -114,11 +114,22 @@ la langue de l’histoire. Il marque aussi les noms et les commandes.
 | Ctrl+Y ou Ctrl+Maj+Z | ⇧⌘Z | Rétablir |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom avant ou arrière sur la carte |
 | Ctrl+0 | ⌘0 | Ajuste à la fenêtre |
+| Ctrl+défilement | ⌘ défilement | Zoom avant ou arrière |
+| Maj+double-clic | ⇧ double-clic | Zoom arrière, sur la carte vide |
+| Ctrl+clic | ⌘ clic | Sélectionner plusieurs passages |
 | **Passage** | | |
 | Ctrl+S | ⌘S | Joue à partir du passage |
 | Ctrl+J | ⌘J | Relie le passage à un autre |
 | Ctrl+E | ⌘E | Dans un passage ouvert : bascule entre son nom et son texte ; Entrée dans le nom mène au texte |
 | Tab, Maj+Tab | Tab, ⇧Tab | Va au passage ouvert suivant ou précédent |
+| **Cible d’un lien, dans le texte** | | |
+| Ctrl+clic | ⌘ clic | Ouvrir le passage |
+| Alt+clic | ⌥ clic | Copier le titre |
+| **Ouvrir à l’inverse (nouvelle fenêtre ou même fenêtre)** | | |
+| Ctrl+double-clic | ⌘ double-clic | Un passage sur la carte, son nom à côté d’une flèche, un résultat de recherche |
+| Ctrl+Enter | ⌘ Enter | Le passage sélectionné ou un résultat de recherche |
+| Ctrl+clic | ⌘ clic | Modifier, Retour, une faute signalée ou un passage cité dans Ce qui mène ici |
+| Ctrl+Alt+clic | ⌥⌘ clic | Cible d’un lien, dans le texte |
 
 Chaque nouveau passage prend la couleur suivante de la palette. *Taille et couleur* lui
 en donne une autre. Les fins sont toujours noires, et le noir leur est réservé.

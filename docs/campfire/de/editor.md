@@ -116,11 +116,22 @@ der Geschichte. Auch Namen und Befehle markiert sie.
 | Strg+Y oder Strg+Umschalt+Z | ⇧⌘Z | Wiederholen |
 | Strg++, Strg+- | ⌘+, ⌘- | Vergrößern oder verkleinern |
 | Strg+0 | ⌘0 | Alles einpassen |
+| Strg+Scrollen | ⌘ Scrollen | Vergrößern oder verkleinern |
+| Umschalt+Doppelklick | ⇧ Doppelklick | Verkleinern, auf der leeren Karte |
+| Strg+Klick | ⌘ Klick | Mehrere Abschnitte auswählen |
 | **Abschnitt** | | |
 | Strg+S | ⌘S | Spielt ab dem Abschnitt |
 | Strg+J | ⌘J | Verbindet den Abschnitt mit einem weiteren |
 | Strg+E | ⌘E | Im offenen Abschnitt: wechselt zwischen Name und Text; Enter im Namen führt in den Text |
 | Tab, Umschalt+Tab | Tab, ⇧Tab | Zum nächsten oder vorigen offenen Abschnitt |
+| **Linkziel im Text** | | |
+| Strg+Klick | ⌘ Klick | Abschnitt öffnen |
+| Alt+Klick | ⌥ Klick | Titel kopieren |
+| **Umgekehrt öffnen (neues oder gleiches Fenster)** | | |
+| Strg+Doppelklick | ⌘ Doppelklick | Ein Abschnitt auf der Karte, sein Name an einem Pfeil oder ein Suchtreffer |
+| Strg+Enter | ⌘ Enter | Der ausgewählte Abschnitt oder ein Suchtreffer |
+| Strg+Klick | ⌘ Klick | Bearbeiten, Zurück, ein angezeigter Fehler oder ein Abschnitt unter Was hierher führt |
+| Strg+Alt+Klick | ⌥⌘ Klick | Linkziel im Text |
 
 Jeder neue Abschnitt bekommt die nächste Farbe der Palette. Mit *Größe und Farbe* gibst
 du ihm eine andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
