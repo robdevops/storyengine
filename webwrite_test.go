@@ -181,7 +181,7 @@ func TestWriteTranslationKept(t *testing.T) {
 
   // the title, a line changed since and one left as it is, out and in again; a translator's new words for a changed line are no longer to look at
   await make({ Start: "[chat Alice]\nAlice: Bring two lamps.\nAlice: Okay.\n[[Go on|Two]]", Two: "Alice: Bye." }); lang(); await show("Start"); type("Start", 0, "Bring zwei Lampen."); box("Start").querySelector('[data-n="1"] [data-same]').click(); change(side.querySelector("[data-title]"), "Das Tor");
-  step(); by(start).text = by(start).text.replace("two", "nine"); draw(); const text = toldText("de"); got.marks = [far()]; await save(); await bring(new File([await packed((await shelf.folder(rec, media)).map((f) => ({ ...f, name: "gate/" + f.name })))], "gate.zip")); got.marks.push(far(), rec.tr.de.title, toldText("de") === text, preview().includes("Das Tor")); langPanel("de"); got.marks.push(preview().includes("Das Tor"), side.querySelector("[data-title]").value);
+  step(); by(start).text = by(start).text.replace("two", "nine"); draw(); const text = toldText("de"); got.marks = [far()]; await save(); await bring(new File([await packed((await shelf.folder(rec, media)).map((f) => ({ ...f, name: "gate/" + f.name })))], "gate.zip")); got.marks.push(far(), rec.tr.de.title, toldText("de") === text, twee.write(preview()).includes("Das Tor")); langPanel("de"); got.marks.push(twee.write(preview()).includes("Das Tor"), side.querySelector("[data-title]").value);
   rec.tr.de = await adopted("gate_de.twee", text.replace("Alice: Bring zwei", "Alice: Bring neun")); got.marks.push(far()); rec.tr.de = await adopted("gate_de.twee", text.replace(/,\s*"editor": \{[^]*?\n {2}\}/, "")); got.marks.push(far()); got.data = twee.read(text).data.editor;
 
   // a variable's new name, in a passage kept as a whole too, and undone
@@ -1666,5 +1666,34 @@ func TestWriteMapKeys(t *testing.T) {
 	sitePage(t, out, "write", script, &got, "--window-size=1900,1000")
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
+// An edit to a passage that the preview isn't on leaves it alone, until something is pressed there, which then plays with the new text, or the
+// story comes to what was changed. Home, End and the page keys go where the arrow keys do with Alt or Command
+func TestWriteCalmPreview(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Fatal(err)
+	}
+	const script = `
+  const got = [], nap = (n) => new Promise((r) => setTimeout(r, n)), until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 250) throw new Error("waited for " + f + got); await nap(20); } };
+  await until(() => run.at); const w = $("frame").contentWindow, doc = w.document; let plays = 0; const plays0 = w.playStory; w.playStory = (...a) => { plays++; return plays0(...a); };
+  const write = async (n, t) => { named(n).text = t; draw(); replay(); await nap(550); await until(() => !run.busy); }, count = () => { const n = plays; plays = 0; return n; }, body = () => doc.body.innerText, tap = async (x) => { const b = () => [...doc.querySelectorAll("button")].find((b) => b.getClientRects().length && x.test(b.textContent)); await until(b); b().click(); };
+  for (const chat of ["[chat Alice]\nAlice: ", ""]) {
+    const a = chat && "Alice: "; while (run.busy) await nap(20);
+    await bring(new File([":: Gate\n" + chat + "Hello\n[[Go in|Hall]]\n[[Leave|Exit]]\n\n:: Hall\n" + a + "Old hall\n[[Out|Yard]]\n[[Stop|Exit]]\n\n:: Yard\n" + a + "Old yard\n[[Back|Gate]]\n[[Stop|Exit]]\n\n:: Exit\n" + a + "Bye\n[ending Done: Bye.]\n"], "walk.twee")); await until(() => run.at && !run.busy); begin(); await until(() => by(run.at)?.title === "Gate" && !run.busy && /Hello/.test(body())); await nap(300);
+    count(); await write("Hall", a + "New hall\n[[Out|Yard]]\n[[Stop|Exit]]"); got.push(count(), stale); await write("Gate", chat + "Hi there\n[[Go in|Hall]]\n[[Leave|Exit]]"); got.push(count(), stale, /Hi there/.test(body()));
+    await write("Yard", a + "New yard\n[[Back|Gate]]\n[[Stop|Exit]]"); got.push(count()); await tap(/Go in/); await until(() => by(run.at).title === "Hall" && /New hall/.test(body())); got.push(count(), stale, /Old hall/.test(body()));
+    await nap(300); await write("Yard", a + "Last yard\n[[Back|Gate]]\n[[Stop|Exit]]"); got.push(count()); await tap(/Out/); await until(() => /Last yard/.test(body())); got.push(count(), by(run.at).title);
+  }
+  while (wins.length) shut(wins[0].id); document.activeElement.blur(); getSelection().removeAllRanges(); const key = (k, more) => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...more })); return [...sel].map((n) => by(n).title).join(); }, same = (k, arrow) => { sel = new Set([named("Hall").id]); draw(); const x = key(k); sel = new Set([named("Hall").id]); draw(); return x === key(arrow, MAC ? { metaKey: true } : { altKey: true }) && x; };
+  named("Yard").text = "Bye\n[ending Done: Bye.]"; draw(); got.push(same("Home", "ArrowUp"), same("End", "ArrowDown"), same("PageUp", "ArrowLeft") !== false, same("PageDown", "ArrowRight") !== false);
+  return got.map(String);`
+	var got []string
+	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
+	one := "0|true|1|false|true|0|1|false|false|0|1|Yard|"
+	if s := strings.Join(got, "|"); s != one+one+"Gate|Exit|true|true" {
+		t.Errorf("got %q", s)
 	}
 }

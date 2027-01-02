@@ -1242,5 +1242,9 @@
  "Toggle between passage and map": "パッセージと地図を切り替え",
  "Toggle editing title or body": "タイトルと本文の編集を切り替え",
  "While opening a passage: invert “{setting}” (on the map, line labels, search results, What links here, links followed, Back)": "パッセージを開くとき、「{setting}」を逆にする（地図、線の名前、検索結果、ここへのリンク元、本文のリンク、戻る）",
- "drag": "ドラッグ"
+ "drag": "ドラッグ",
+ "Home": "Home",
+ "End": "End",
+ "Page Up": "PageUp",
+ "Page Down": "PageDown"
 }

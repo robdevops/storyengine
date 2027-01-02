@@ -1242,5 +1242,9 @@
  "Toggle between passage and map": "구절과 지도 사이를 전환",
  "Toggle editing title or body": "제목과 본문 편집을 전환",
  "While opening a passage: invert “{setting}” (on the map, line labels, search results, What links here, links followed, Back)": "구절을 열 때 ‘{setting}’ 설정을 반대로 적용(지도, 선의 이름, 검색 결과, 여기로 오는 구절, 본문의 링크, 뒤로)",
- "drag": "끌기"
+ "drag": "끌기",
+ "Home": "Home",
+ "End": "End",
+ "Page Up": "Page Up",
+ "Page Down": "Page Down"
 }
