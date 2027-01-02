@@ -15,7 +15,7 @@ const shelf = (() => {
   const put = (rec) => run(["stories"], "readwrite", (t) => t.objectStore("stories").put(rec));
   const putFile = (id, name, blob) => run(["files"], "readwrite", (t) => t.objectStore("files").put(blob, [id, name]));
   const dropFile = (id, name) => run(["files"], "readwrite", (t) => t.objectStore("files").delete([id, name]));
-  const drop = (id) => run(["stories", "files"], "readwrite", (t) => { t.objectStore("stories").delete(id); t.objectStore("files").delete(under(id)); });
+  const drop = async (id) => { await run(["stories", "files"], "readwrite", (t) => { t.objectStore("stories").delete(id); t.objectStore("files").delete(under(id)); }); await past.drop(id).catch(() => {}); };
   async function files(id) {
     let keys, blobs; await run(["files"], "readonly", (t) => { const s = t.objectStore("files"); keys = s.getAllKeys(under(id)); blobs = s.getAll(under(id)); });
     return new Map(keys.result.map((k, i) => [k[1], blobs.result[i]]));
@@ -25,6 +25,47 @@ const shelf = (() => {
     let rec, keys, blobs; await run(["stories", "files"], "readonly", (t) => { const s = t.objectStore("files"); rec = t.objectStore("stories").get(id); keys = s.getAllKeys(under(id)); blobs = s.getAll(under(id)); });
     return [rec.result, new Map(keys.result.map((k, i) => [k[1], blobs.result[i]]))];
   }
+  /* older versions, in this browser only and in a database of their own, so that nothing that goes wrong here stops a story from being kept.
+     A story as it was is put by before a change, once an hour at most; for a week each of them stays, then the last of each day, 200 in all.
+     A file is there once however many versions have it, under the sum of its bytes */
+  const past = (() => {
+    const HOUR = 36e5, DAY = 24 * HOUR, MOST = 200, last = new Map(); let opened = null, line = Promise.resolve();
+    const db = () => (opened ||= new Promise((done, no) => {
+      const r = indexedDB.open("campfires-past", 1); r.onupgradeneeded = () => { for (const n of ["versions", "bodies", "files"]) r.result.createObjectStore(n); };
+      r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); opened = null; }; done(r.result); }; r.onerror = () => { opened = null; no(r.error); };
+    }));
+    const ALL = ["versions", "bodies", "files"], of = (id) => IDBKeyRange.bound([id], [id, []]);
+    const run = async (mode, f) => { const d = await db(); return new Promise((done, no) => { const t = d.transaction(ALL, mode), r = f((n) => t.objectStore(n)); t.oncomplete = () => done(r && r.result); t.onerror = t.onabort = () => no(t.error || new Error($t("The browser couldn't store it."))); }); };
+    const pack = async (text, How) => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new How("deflate-raw"))).arrayBuffer()), open = async (b) => JSON.parse(new TextDecoder().decode(await pack(b, DecompressionStream)));
+    const sum = async (b) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", await b.arrayBuffer()))].map((n) => n.toString(16).padStart(2, "0")).join("");
+    // a story's versions, the newest first: {id, changed: when it was written, at: when it was put by, title, n: its passages, files: {name: sum}}
+    const list = async (id) => (await run("readonly", (s) => s("versions").getAll(of(id)))).sort((a, b) => b.changed - a.changed);
+    const ids = async () => new Set((await run("readonly", (s) => s("versions").getAllKeys())).map((k) => k[0]));
+    // those that stay, of a list that has the newest first
+    const stay = (l, now) => { const days = new Set(); return l.filter((v) => { const d = new Date(v.changed).toDateString(), first = !days.has(d); days.add(d); return first || now - v.changed < 7 * DAY; }).slice(0, MOST); };
+    async function put(rec, media, now) {
+      const files = {}, blobs = new Map(); for (const [n, b] of media || await shelf.files(rec.id)) blobs.set(files[n] = await sum(b), b);
+      const { id, changed, title, text, file, others, tr, about } = rec, v = { id, changed, at: now, title, n: (text.match(/^::/gm) || []).length - (text.match(/^:: ?Story(?:Title|Data)\b/gm) || []).length, files }, body = await pack(JSON.stringify({ title, text, file, others, tr, about }), CompressionStream);
+      const had = await list(id), l = stay([v, ...had.filter((x) => x.changed !== changed)].sort((a, b) => b.changed - a.changed), now), on = new Set(l.map((x) => x.changed)), used = new Set(l.flatMap((x) => Object.values(x.files))), held = new Set(had.flatMap((x) => Object.values(x.files)));
+      await run("readwrite", (s) => {
+        s("versions").put(v, [id, changed]); s("bodies").put(body, [id, changed]); for (const [k, b] of blobs) if (!held.has(k)) s("files").put(b, [id, k]);
+        for (const x of had) if (!on.has(x.changed)) { s("versions").delete([id, x.changed]); s("bodies").delete([id, x.changed]); } for (const k of held) if (!used.has(k)) s("files").delete([id, k]);
+      });
+    }
+    // puts a version by. rec: the story as it was; media: its files, else those it has now; always: also when the last one isn't an hour old
+    const add = (rec, media, always, now = Date.now()) => { const p = line.then(async () => {
+      if (!last.has(rec.id)) last.set(rec.id, (await list(rec.id)).reduce((n, v) => Math.max(n, v.at), 0)); const was = last.get(rec.id);
+      if (!always && was <= now && now - was < HOUR) return; await put(rec, media, now); last.set(rec.id, now);
+    }); line = p.catch(() => {}); return p; };
+    // a story that is new has nothing to go back to yet
+    const fresh = (id) => last.set(id, Date.now());
+    async function get(id, changed) {
+      let v, b; await run("readonly", (s) => { v = s("versions").get([id, changed]); b = s("bodies").get([id, changed]); }); if (!v.result || !b.result) throw new Error($t("This version isn't here any more."));
+      const m = new Map(); for (const [n, k] of Object.entries(v.result.files)) m.set(n, await run("readonly", (s) => s("files").get([id, k]))); return [await open(b.result), m];
+    }
+    const drop = (id) => { const p = line.then(async () => { last.delete(id); await run("readwrite", (s) => { for (const n of ALL) s(n).delete(of(id)); }); }); line = p.catch(() => {}); return p; };
+    return { add, fresh, list, ids, get, drop };
+  })();
   /* the files of names that nothing in the story uses, as a set: text is all it has written, sheet its skin.css. A name that is put
      together while it plays, like face_$mood.png, uses every file it could be; gate_de.png is used where gate.png is, and
      icon.png is the thumbnail the publish and app pages take */
@@ -80,8 +121,9 @@ const shelf = (() => {
     if (icon && ![...m.keys()].some((n) => n.toLowerCase() === "icon.png")) { const b = await icon.blob(), pic = own1 ? b : await png(b).catch(() => null); if (pic) m.set("icon.png", pic); }
     return [r, m];
   }
-  // a record and its files, all or nothing. also: another record that changes with it
-  const keep = (r, m, also) => run(["stories", "files"], "readwrite", (t) => { const s = t.objectStore("stories"), f = t.objectStore("files"); if (also) s.put(also); f.delete(under(r.id)); for (const [n, b] of m) f.put(b, [r.id, n]); s.put(r); });
+  // a record and its files, all or nothing. also: another record that changes with it. What another version of the story takes the place of is put by
+  async function keep(r, m, also) { const [was, files] = await whole(r.id); if (was && was.changed !== r.changed) await past.add(was, files, true).catch(() => {}); return hold(r, m, also); }
+  const hold = (r, m, also) => run(["stories", "files"], "readwrite", (t) => { const s = t.objectStore("stories"), f = t.objectStore("files"); if (also) s.put(also); f.delete(under(r.id)); for (const [n, b] of m) f.put(b, [r.id, n]); s.put(r); });
   // a story that is out, as take() gives it. at: the library's address; s: the story as the library lists it
   async function fetched(at, s) {
     const f = await fetch(`${at}/${s.id}/story.zip`).catch(() => null); if (!f) throw new Error($t("The stories library can't be reached. Check your connection, then press the button once more."));
@@ -89,5 +131,5 @@ const shelf = (() => {
   }
   // whether the library (s) has another version than the one that r came from or was published as
   const behind = (r, s) => (s.sha && r.webSha ? s.sha !== r.webSha : s.changed > (r.out || 0) + 60000); // (kept before versions were: by the time)
-  return { get, list, file, put, putFile, dropFile, drop, files, whole, folder, lean, idle, sheetOf, unzip, inside, record, take, keep, fetched, behind };
+  return { get, list, file, put, putFile, dropFile, drop, files, whole, folder, lean, idle, sheetOf, unzip, inside, record, take, keep, hold, past, fetched, behind };
 })();

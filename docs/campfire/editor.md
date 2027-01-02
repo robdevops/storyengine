@@ -145,6 +145,13 @@ another. Endings are always black, and black is only for them.
   days, under *Deleted* in *My stories*. An account holds up to 100 MB, one story up to
   25 MB. When you log out, the editor asks whether your stories should leave that
   browser, and names those that aren't in your account yet.
+- The editor keeps older versions of each story, in case of an accident: once an hour at
+  most, when something changes, it puts by the story as it was, with its pictures and
+  sounds. In *My stories*, the clock with an arrow beside a story lists them. Opening one
+  leaves the story as it is now; change the older one, and it becomes a story of its own.
+  *Restore this version* makes it the story again, and the one it replaces joins the
+  older versions. Each of them stays for a week, then the last of each day, up to 200.
+  They are only in the browser you wrote in, and go when you delete the story there.
 - *Import* opens everything the editor gives out: the project zip, a `.twee`
   file (also one from Twine or a text editor), an exported web page (`.html`) and
   the Android app (`.apk`) made of a story. *Export Twee* gives a file for

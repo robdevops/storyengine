@@ -160,6 +160,14 @@ en donne une autre. Les fins sont toujours noires, et le noir leur est réservé
   100 Mo, une histoire jusqu’à 25 Mo. À la déconnexion, l’éditeur demande si vos
   histoires doivent quitter ce navigateur, et nomme celles qui manquent dans votre
   compte.
+- En cas d’accident, l’éditeur garde d’anciennes versions de chaque histoire : quand quelque
+  chose change, au plus une fois par heure, il met de côté l’histoire telle qu’elle était,
+  avec ses images et ses sons. Dans *Mes histoires*, l’horloge avec une flèche à côté d’une
+  histoire les affiche. En ouvrir une laisse l’histoire telle qu’elle est maintenant ; si vous
+  modifiez l’ancienne, elle devient une histoire à part. *Revenir à cette version* en refait
+  l’histoire, et celle qu’elle remplace rejoint les anciennes versions. Chacune reste une
+  semaine, puis la dernière de chaque jour, jusqu’à 200. Elles sont seulement dans le
+  navigateur où vous avez écrit, et disparaissent quand vous y supprimez l’histoire.
 - *Importer* ouvre tout ce que produit l’éditeur : le zip du projet, un fichier `.twee`
   (même s’il vient de Twine ou d’un éditeur de texte), une page web exportée (`.html`)
   et l’appli Android (`.apk`) d’une histoire. *Exporter en Twee* donne un fichier pour

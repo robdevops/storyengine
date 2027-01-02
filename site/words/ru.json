@@ -1246,5 +1246,19 @@
  "Home": "Home",
  "End": "End",
  "Page Up": "Page Up",
- "Page Down": "Page Down"
+ "Page Down": "Page Down",
+ "No older versions yet": "Прежних версий пока нет",
+ "{when}. Made from an older version": "{when}. Сделана из прежней версии",
+ "\"{title}\" as it was before changes, once an hour. Opening one leaves the story as it is now.": "«{title}» до изменений, раз в час. Если открыть прежнюю версию, история останется такой, как сейчас.",
+ "As it is now": "Как сейчас",
+ "Older versions are only in this browser. Deleting the story deletes them too.": "Прежние версии есть только в этом браузере. Вместе с историей удаляются и они.",
+ "This story isn't in this browser any more.": "Этой истории больше нет в этом браузере.",
+ "The story is open in another tab. Close that tab first.": "История открыта в другой вкладке. Сначала закройте ту вкладку.",
+ "This version is the story now. The one before it is among the older versions.": "Теперь история — эта версия. Предыдущая — среди прежних версий.",
+ "The older version you changed is a story of its own now.": "Изменённая прежняя версия теперь отдельная история.",
+ "Version from {when}": "Версия от {when}",
+ "If you change it, it becomes a story of its own.": "Если её изменить, она станет отдельной историей.",
+ "Back to the story now": "Назад к нынешней истории",
+ "Restore this version": "Вернуть эту версию",
+ "This version isn't here any more.": "Этой версии здесь больше нет."
 }

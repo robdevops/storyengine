@@ -161,6 +161,14 @@ du ihm eine andere. Enden sind immer schwarz, und Schwarz ist nur für sie.
   zu 100 MB, eine Geschichte bis zu 25 MB. Beim Abmelden fragt der Editor, ob deine
   Geschichten aus diesem Browser verschwinden sollen, und nennt die, deren Stand in
   deinem Konto fehlt.
+- Für den Fall eines Missgeschicks behält der Editor ältere Versionen jeder Geschichte:
+  Ändert sich etwas, legt er höchstens einmal pro Stunde die Geschichte ab, wie sie vorher
+  war, mit ihren Bildern und Tönen. In *Meine Geschichten* zeigt die Uhr mit Pfeil neben
+  einer Geschichte sie an. Eine zu öffnen lässt die jetzige Geschichte, wie sie ist; änderst
+  du die ältere, wird sie eine eigene Geschichte. *Zu dieser Version zurückkehren* macht sie
+  wieder zur Geschichte, und die ersetzte kommt zu den älteren Versionen. Eine Woche lang
+  bleibt jede, danach die letzte jedes Tages, bis zu 200. Sie sind nur in dem Browser, in
+  dem du geschrieben hast, und verschwinden, wenn du die Geschichte dort löschst.
 - *Importieren* öffnet alles, was der Editor ausgibt: die zip eines Projekts, eine
   `.twee`-Datei (auch aus Twine oder einem Texteditor), eine exportierte Webseite
   (`.html`) und die Android-App (`.apk`) einer Geschichte. *Twee exportieren* ergibt eine
