@@ -1742,3 +1742,36 @@ func TestWriteOlder(t *testing.T) {
 		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Got, want)
 	}
 }
+
+// Deleting a passage goes back to what was selected before it: a window, or a passage on the map
+func TestWriteDeleteBack(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	var got struct {
+		Error string
+		Got   []string
+	}
+	sitePage(t, out, "write", `
+  for (let n = 0; !run.at && n < 400; n++) await new Promise((r) => setTimeout(r, 25)); const got = [], at = (n) => named(n).id, pick = (...l) => { sel = new Set(l.map(at)); open = 0; draw(); };
+  const say = (w) => got.push(w + ": " + [[...sel].map((n) => by(n).title).join("+"), "open " + (by(open)?.title || "none"), wins.map((q) => by(q.id).title).join("+"), wins.some((q) => q.text === document.activeElement) ? "typing" : ""].join("|"));
+  const fresh = () => lay(["Ann", "Bea", "Cat", "Dot", "Eve"].map((n, i) => ":: " + n + " {\"position\":\"" + i * 150 + ",100\",\"size\":\"100,100\"}\n[chat Alice]\nAlice: Hello.\n").join("\n")); fresh(); draw();
+  pick("Ann"); pick("Bea"); pick("Cat"); remove([at("Cat")]); say("map"); remove([at("Bea")]); say("twice"); back(past, next); say("undone");
+  fresh(); pick("Ann"); openIt(at("Bea")); openIt(at("Cat")); remove([at("Cat")]); say("window"); remove([at("Bea")]); say("its card");
+  fresh(); openIt(at("Ann")); pick("Dot"); remove([at("Dot")]); say("from the map to the window"); pick("Eve"); shut(at("Ann")); openIt(at("Eve")); remove([at("Eve")]); say("a window that was closed");
+  fresh(); pick("Cat"); openIt(at("Ann")); lower(at("Ann")); openIt(at("Bea")); remove([at("Bea")]); say("one they minimised");
+  fresh(); openIt(at("Ann")); takeOver(at("Ann"), at("Bea"), [at("Ann")]); takeOver(at("Bea"), at("Cat"), [at("Ann"), at("Bea")]); remove([at("Cat")]); say("in place"); got.push("back: " + wins[0].past.map((n) => by(n).title).join());
+  fresh(); pick("Ann", "Bea"); pick("Cat", "Dot"); remove([at("Cat"), at("Dot")]); say("several");
+  fresh(); pick("Ann"); growHere(named("Ann")); const made = [...sel][0]; remove([made]); say("made and deleted");
+  fresh(); pick("Ann"); remove([at("Eve")]); say("not the one selected"); fresh(); pick("Ann"); remove([at("Ann")]); say("no trail"); return { got };`, &got)
+	want := []string{"map: Bea|open none||", "twice: Ann|open none||", "undone: Ann|open none||", "window: Bea|open Bea|Bea|typing", "its card: Ann|open none||",
+		"from the map to the window: Ann|open Ann|Ann|typing", "a window that was closed: Ann|open none||", "one they minimised: Ann|open none||", "in place: Bea|open Bea|Bea|typing", "back: Ann", "several: Ann+Bea|open none||",
+		"made and deleted: Ann|open none||", "not the one selected: Ann|open none||", "no trail: |open none||"}
+	if !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Got, want)
+	}
+}
