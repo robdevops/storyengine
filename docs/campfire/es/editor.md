@@ -72,7 +72,7 @@ engranaje de arriba a la derecha, lo invierte. En el texto, haz clic con Ctrl
 o ⌘ presionada en el nombre al que lleva un enlace, y ese pasaje se abre donde indica
 este ajuste; con Alt (⌥) además, al revés. Un clic solo con Alt (⌥) copia el nombre. *Copiar el título*, en el campo del título y en la
 barra del mapa, copia el título del pasaje. En ese menú están también
-el control *Opacidad* de ventanas y paneles, el idioma y la ayuda. Arrastra el
+el control *Opacidad* de ventanas y paneles y la ayuda. El idioma está al lado, en el menú de la cuenta. Arrastra el
 borde de una ventana junto al mapa para cambiar su ancho; con doble clic vuelve el
 habitual.
 El mapa no se mueve. *Mostrar en el árbol de la historia*, encima del texto, lleva el

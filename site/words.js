@@ -17,7 +17,8 @@ const $n = (text) => text; // one that is given to $t later, in a table for exam
 
 // The same page in another language. What was chosen is kept; until then it is the browser's, for one that comes to the English page
 const inLanguage = (lang) => { const at = location.href.slice(new URL(LANG === "en" ? "./" : `${LANG}/`, HOME).href.length); return `${HOME}${lang === "en" ? "" : lang + "/"}${at}`; };
-const chooseLanguage = (lang) => { try { localStorage.setItem("campfires-language", lang); } catch (e) { /* (then for this page only) */ } if (lang !== LANG) location.href = inLanguage(lang); };
+// (chooseLanguage.first: what a page does before it is left for that, the editor's saving for example; false: it stays)
+const chooseLanguage = async (lang) => { if (lang !== LANG && chooseLanguage.first && !await chooseLanguage.first()) return; try { localStorage.setItem("campfires-language", lang); } catch (e) { /* (then for this page only) */ } if (lang !== LANG) location.href = inLanguage(lang); };
 // (Spanish is Latin America's here, so its flag is Mexico's, where most of its readers are)
 const FLAGS = {
   en: '<path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="M0 0L30 20M30 0L0 20"/><path stroke="#c8102e" stroke-width="1.4" d="M0 0L30 20M30 0L0 20"/><path stroke="#fff" stroke-width="6.6" d="M15 0v20M0 10h30"/><path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/>',
@@ -36,14 +37,15 @@ const flagOf = (lang) => `<svg class="flag" viewBox="0 0 30 20" aria-hidden="tru
 const languageButtons = (pick) => Object.entries(LANGS).map(([k, v]) => {
   const b = document.createElement("button"), name = document.createElement("span"); b.type = "button"; b.lang = k; b.innerHTML = flagOf(k); name.textContent = v; b.append(name); if (k === LANG) b.setAttribute("aria-current", "true"); b.addEventListener("click", () => pick(k)); return b;
 });
-// the letters of this page's language, for the top of a page: it opens a menu with the others
+// the letters of this page's language, and for the top of a page on a site without accounts, a button with them that opens a menu with the others (with accounts it is in the account's menu: account.js)
+const LETTERS = LANG[0].toUpperCase() + LANG.slice(1);
 function languagePicker() {
-  const at = document.createElement("div"), b = document.createElement("button"), menu = document.createElement("div"), open = (on) => { menu.hidden = !on; b.setAttribute("aria-expanded", on); };
-  at.id = "language"; menu.id = "languageMenu"; b.type = "button"; b.textContent = LANG[0].toUpperCase() + LANG.slice(1); b.title = $t("Language"); b.setAttribute("aria-label", `${$t("Language")}: ${LANGS[LANG]}`); b.setAttribute("aria-controls", menu.id); open(false);
-  const all = languageButtons((lang) => { open(false); b.focus(); chooseLanguage(lang); }); menu.append(...all); at.append(b, menu);
+  const at = document.createElement("div"), b = document.createElement("button"), menu = document.createElement("div"), open = (on) => { menu.hidden = !on; b.setAttribute("aria-expanded", on); if (on) { const r = b.getBoundingClientRect(); menu.style.top = `${r.bottom + scrollY + 6}px`; menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`; } };
+  at.id = "language"; menu.id = "languageMenu"; b.type = "button"; b.textContent = LETTERS; b.title = $t("Language"); b.setAttribute("aria-label", `${$t("Language")}: ${LANGS[LANG]}`); b.setAttribute("aria-controls", menu.id); open(false);
+  const all = languageButtons((lang) => { open(false); b.focus(); chooseLanguage(lang); }); menu.append(...all); at.append(b); document.body.append(menu);
   b.addEventListener("click", () => { open(menu.hidden); if (!menu.hidden) (all.find((x) => x.lang === LANG) || all[0]).focus({ focusVisible: false }); });
   menu.addEventListener("keydown", (e) => { const to = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === "Escape") { open(false); b.focus(); } else if (to) { e.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } });
-  addEventListener("pointerdown", (e) => { if (!at.contains(e.target)) open(false); }); return at;
+  addEventListener("pointerdown", (e) => { if (!at.contains(e.target) && !menu.contains(e.target)) open(false); }); addEventListener("resize", () => open(false)); return at;
 }
 if (LANG === "en" && window === top) {
   let to = null; try { to = localStorage.getItem("campfires-language"); } catch (e) { /* (none kept) */ }
