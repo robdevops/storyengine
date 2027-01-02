@@ -222,6 +222,10 @@ function build(out, base, library) {
       const to = at.startsWith("/") ? path.join(out, at) : path.join(path.dirname(f), at); return `${tag}${at}?v=${crypto.createHash("sha256").update(fs.readFileSync(to)).digest("hex").slice(0, 10)}"`;
     }));
   }
+  // and the player in a frame of it, as it is now: a reload of the page alone leaves a browser its older one
+  for (const f of new Set(pages)) {
+    fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/(<iframe [^>]*src=")((?:\.\.\/)*(?:write\/)?(?:play|reader)\.html)"/g, (all, tag, at) => `${tag}${at}?v=${crypto.createHash("sha256").update(fs.readFileSync(path.join(path.dirname(f), at))).digest("hex").slice(0, 10)}"`));
+  }
 }
 
 if (require.main === module) {
