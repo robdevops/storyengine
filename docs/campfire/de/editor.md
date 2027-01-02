@@ -27,7 +27,7 @@ erhalten. Ziehst du den Griff über die Leiste hinaus, erscheinen auch die Varia
 Geschichte, eine pro Zeile; dort lassen sie sich von Hand setzen, und eine lange Liste
 lässt sich scrollen. Schiebst du ihn bis zur Leiste hoch, verschwinden nur sie; bis zum
 Rand geschoben oder angeklickt, schließt er alles, und der nächste Klick öffnet es
-wieder wie zuvor. Auch die letzte Taste, `{x}` (*Variablen*), blendet die Variablen
+wieder wie zuvor. Auch die Taste `{x}` (*Variablen*), blendet die Variablen
 ein und aus.
 
 Die Taste mit dem Bildschirm, *Desktop-Modus*, füllt die Seite mit dem Hintergrund und
@@ -40,9 +40,8 @@ Sprachnachrichten, Standorte, Töne, Musik, Wartezeiten und Wiedereinstiege, daz
 Variablen, die er setzt (`{x}`) oder nutzt (eine Gabelung), und wer spricht. Halt den
 Mauszeiger auf eines, um zu lesen, was es ist.
 
-Klicke auf eine Linie, und unten links steht, welche beiden Abschnitte sie verbindet;
-ein Klick auf einen Namen hebt den Abschnitt auf der Karte hervor. Ein Doppelklick auf
-die Linie öffnet beide. Der Papierkorb neben den Namen oder die
+Klicke auf eine Linie, und neben dem Mauszeiger steht, welche beiden Abschnitte sie verbindet;
+ein Klick auf einen Namen hebt den Abschnitt auf der Karte hervor. Ein Doppelklick auf die Linie oder Enter öffnet beide. Der Papierkorb neben den Namen oder die
 Entf-Taste löscht die Linie samt der Antwort, aus der sie entsteht. Der Abspielknopf in der oberen Leiste spielt die Geschichte von
 Anfang an; noch einmal gedrückt, schließt er die Vorschau.
 
@@ -64,12 +63,11 @@ Wiedereinstieg. Los geht es beim ausgewählten Abschnitt, sonst in der Mitte der
 Die Pfeiltasten der Tastatur springen zum nächsten Abschnitt in ihrer Richtung, die
 Leertaste zu dem, zu dem die erste Auswahl führt. Escape schließt den Abschnitt, in dem
 du bist. Mit gedrückter Umschalt- oder Steuerungstaste bewegen die Pfeile die Karte; ist
-kein Abschnitt ausgewählt, tun sie das ohnehin. Ein Doppelklick auf eine leere Stelle
+kein Abschnitt ausgewählt, tun sie das ohnehin. Zieh auf der leeren Karte mit der Maus einen Rahmen auf, um die Abschnitte darin auszuwählen, mit Strg (⌘) zusätzlich zu den schon ausgewählten; mit der Umschalttaste oder der mittleren Maustaste ziehst du die Karte. Auf einem Touchscreen bewegt sie der Finger. Ein Doppelklick auf eine leere Stelle
 der Karte vergrößert sie, mit der Umschalttaste verkleinert er sie.
 
 Doppelklick auf einen Abschnitt auf der Karte, und er öffnet sich in einem eigenen Fenster. Das geht auch mit
-den Namen unten links, wo ein ausgewählter Pfeil die beiden Abschnitte zeigt, die er
-verbindet. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich an Stelle des
+den Namen neben einer ausgewählten Linie, die die beiden Abschnitte zeigen, die sie verbindet. Mit gedrückter Strg-Taste (⌘ auf dem Mac) öffnet er sich an Stelle des
 jetzigen; *Zurück* über dem Text führt dann zum vorigen. *Abschnitte in neuen Fenstern
 öffnen*, im Menü mit dem Zahnrad oben rechts, tauscht beides. Klick im
 Text mit gedrückter Strg-Taste (⌘) auf den Namen, zu dem ein Link führt, und dieser
@@ -77,8 +75,7 @@ Abschnitt öffnet sich dort, wo diese Einstellung es vorgibt, mit Alt (⌥) dazu
 umgekehrt. Ein Klick nur mit Alt (⌥) kopiert den Namen. *Titel kopieren*, im
 Titelfeld und in der Leiste auf der Karte, kopiert den Titel des Abschnitts. In diesem Menü sind auch
 der Regler *Deckkraft* (für Fenster und Leisten) und die Hilfe. Die Sprache steht im Kontomenü daneben. Zieh den
-Rand eines Fensters neben der Karte, um seine Breite zu ändern; ein Doppelklick darauf
-stellt die übliche wieder her. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
+Rand eines Fensters neben der Karte, um seine Breite zu ändern; ein Doppelklick darauf macht es so breit wie möglich, ein weiterer stellt die letzte Breite wieder her. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
 bewegt die Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link
 zu diesem: Klick auf einen, um hinzugehen,
 oder auf den Papierkorb daneben, um seinen Link zu löschen. Die Ortsmarke daneben zeigt ihn auf der Karte. Die Leiste auf der Karte hat den Knopf ebenfalls; in ihrer Liste öffnet der Stift den Abschnitt.
@@ -105,13 +102,16 @@ der Geschichte. Auch Namen und Befehle markiert sie.
 | Strg+F | ⌘F | Öffnet die Suche |
 | Strg+P oder Umschalt+P | ⌘P oder ⇧P | Blendet die Vorschau ein oder aus |
 | Strg+E | ⌘E | Exportiert die Webseite |
+| Strg | ⌘ | Beim Öffnen eines Abschnitts: „Abschnitte in neuen Fenstern öffnen“ umkehren (auf der Karte, bei Namen an Linien, Suchtreffern, Was hierher führt, Links im Text, Zurück) |
 | **Karte** | | |
 | N | N | Legt einen neuen Abschnitt an |
-| Strg+C | ⌘C | Zurück zur Karte; der zuletzt benutzte Abschnitt ist dort ausgewählt. Markierter Text wird stattdessen kopiert |
+| Enter | Enter | Den ausgewählten Abschnitt öffnen, oder beide Abschnitte einer Linie |
 | Alt+↑ | ⌘↑ | Zum Anfang der Geschichte |
 | Alt+↓ | ⌘↓ | Zum fernsten Ende, das vom Abschnitt aus erreichbar ist |
 | Alt+←, Alt+→ | ⌘←, ⌘→ | Zum vorigen oder nächsten gemeinsamen Punkt oder Wiedereinstieg |
 | Umschalt oder Strg mit den Pfeiltasten | ⇧ oder ⌃ mit den Pfeiltasten | Bewegen die Karte |
+| Ziehen | Ziehen | Die Abschnitte in einem Rahmen auswählen |
+| Umschalt+Ziehen oder Ziehen mit der mittleren Maustaste | ⇧ Ziehen oder Ziehen mit der mittleren Maustaste | Bewegt die Karte |
 | Strg+Z | ⌘Z | Rückgängig |
 | Strg+Y oder Strg+Umschalt+Z | ⇧⌘Z | Wiederholen |
 | Strg++, Strg+- | ⌘+, ⌘- | Vergrößern oder verkleinern |
@@ -122,16 +122,13 @@ der Geschichte. Auch Namen und Befehle markiert sie.
 | **Abschnitt** | | |
 | Strg+S | ⌘S | Spielt ab dem Abschnitt |
 | Strg+J | ⌘J | Verbindet den Abschnitt mit einem weiteren |
-| Strg+E | ⌘E | Im offenen Abschnitt: wechselt zwischen Name und Text; Enter im Namen führt in den Text |
+| Strg+E | ⌘E | Zwischen Titel und Text wechseln; Enter im Titel führt in den Text |
+| Strg+C | ⌘C | Zwischen Abschnitt und Karte wechseln; markierter Text wird stattdessen kopiert |
+| Esc | Esc | Schließt den Abschnitt |
 | Tab, Umschalt+Tab | Tab, ⇧Tab | Zum nächsten oder vorigen offenen Abschnitt |
-| **Linkziel im Text** | | |
-| Strg+Klick | ⌘ Klick | Abschnitt öffnen |
-| Alt+Klick | ⌥ Klick | Titel kopieren |
-| **Umgekehrt öffnen (neues oder gleiches Fenster)** | | |
-| Strg+Doppelklick | ⌘ Doppelklick | Ein Abschnitt auf der Karte, sein Name an einem Pfeil oder ein Suchtreffer |
-| Strg+Enter | ⌘ Enter | Der ausgewählte Abschnitt oder ein Suchtreffer |
-| Strg+Klick | ⌘ Klick | Bearbeiten, Zurück, ein angezeigter Fehler oder ein Abschnitt unter Was hierher führt |
-| Strg+Alt+Klick | ⌥⌘ Klick | Linkziel im Text |
+| Strg+Klick | ⌘ Klick | Zielabschnitt öffnen |
+| Alt+Klick | ⌥ Klick | Linkziel kopieren |
+| Strg+Alt+Klick | ⌥⌘ Klick | Linkziel öffnen, „Abschnitte in neuen Fenstern öffnen“ umgekehrt |
 
 Jeder neue Abschnitt bekommt die nächste Farbe der Palette. Mit *Größe und Farbe* gibst
 du ihm eine andere. Enden sind immer schwarz, und Schwarz ist nur für sie.

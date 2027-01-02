@@ -23,8 +23,7 @@ tree map. In the second group, the first skips the waits, and the next lets the
 variables survive a restart. Pulled further down than the toolbar, the handle shows the
 story's variables as well, one to a line, for setting them by hand; a long list scrolls.
 Pushed back up as far as the toolbar, it puts only them away; pushed all the way up, or
-clicked, it closes everything, and the next click opens it again as it was. The
-last button, `{x}` (*Variables*), shows and hides the variables too.
+clicked, it closes everything, and the next click opens it again as it was. The `{x}` button (*Variables*), shows and hides the variables too.
 
 The screen button, *Desktop mode*, fills the page with the theme's own background and
 phone, as readers see a published story on a computer, while the story plays on. The ×
@@ -35,8 +34,7 @@ On the map, the icons on a passage show what is in it: pictures, videos, voice m
 locations, sounds, music, waits and checkpoints, with the variables it sets (`{x}`) or
 uses (a fork) and who speaks. Rest the pointer on one to read what it is.
 
-Click a line to see which two passages it joins, named at the bottom left; click a name
-and that passage is highlighted on the map. A double click on the line opens both. The bin beside the names, or the
+Click a line to see which two passages it joins, named beside the pointer; click a name and that passage is highlighted on the map. A double click on the line, or Enter, opens both. The bin beside the names, or the
 Delete key, deletes the line, with the choice that makes it. The
 play button in the top bar plays the story from its start; pressed again, it closes
 the preview.
@@ -58,11 +56,10 @@ selected, or else from the middle of the map.
 
 The arrow keys on a keyboard go to the next passage that way, and the space bar to the
 one that the first choice leads to. Escape closes the passage you are in. Hold Shift or
-Control to move the map with the arrows; with no passage selected they move it anyway. A
+Control to move the map with the arrows; with no passage selected they move it anyway. Drag on the empty map to draw a box that selects the passages in it, with Ctrl (⌘) as well as those already selected; drag with Shift or the middle button to move the map. On a touch screen, a finger moves it. A
 double click on the empty map zooms in, and with Shift it zooms out.
 
-Double-click a passage on the map, and it opens in a window of its own. So does a name at the bottom left, where a selected
-arrow shows the two passages it joins. Hold Ctrl, or ⌘ on a Mac, and it opens in place
+Double-click a passage on the map, and it opens in a window of its own. So does a name beside a selected line, which shows the two passages it joins. Hold Ctrl, or ⌘ on a Mac, and it opens in place
 of the passage you are in; *Back*, above the text, then returns to the one before.
 *Passages open in new windows*, under the gear at the top right, swaps the two.
 In a passage's text, click the name a link leads to with Ctrl or ⌘ held, and that
@@ -70,7 +67,7 @@ passage opens where this setting says; hold Alt (⌥) as well for the other way.
 with only Alt (⌥) held copies the name.
 *Copy title*, in a passage's title field and on the map's toolbar, copies the title.
 The *Opacity* slider and *Help* are there as well. *Language* is in the account menu beside it. Drag a window's edge
-beside the map to change its width; a double click there brings the usual one back.
+beside the map to change its width; a double click there makes it as wide as it can be, and another brings the last width back.
 The map stays where it is. *Show on the tree map*, above the text, moves the map to the passage. *What links here* lists the passages
 that lead to this one: click one to go there, or the bin
 beside it to delete its link, and the pin shows it on the map. The map's toolbar has
@@ -94,13 +91,16 @@ It marks names and commands too.
 | Ctrl+F | ⌘F | Opens the search |
 | Ctrl+P or Shift+P | ⌘P or ⇧P | Shows or hides the live preview |
 | Ctrl+E | ⌘E | Exports the web page |
+| Ctrl | ⌘ | While opening a passage: invert “Passages open in new windows” (on the map, line labels, search results, What links here, links followed, Back) |
 | **Map** | | |
 | N | N | Makes a new passage |
-| Ctrl+C | ⌘C | Goes back to the map and selects the passage you were in last; if words are selected in a text, it copies them |
+| Enter | Enter | Open the selected passage, or both passages of a line |
 | Alt+↑ | ⌘↑ | Selects the start |
 | Alt+↓ | ⌘↓ | Goes to the furthest ending that can be reached from the passage |
 | Alt+←, Alt+→ | ⌘←, ⌘→ | Go to the previous or the next common point or checkpoint |
 | Shift or Ctrl with the arrows | ⇧ or ⌃ with the arrows | Move the map |
+| Drag | Drag | Select the passages in a box |
+| Shift+drag or middle button and drag | ⇧ drag or middle button and drag | Move the map |
 | Ctrl+Z | ⌘Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | ⇧⌘Z | Redo |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom the map in or out |
@@ -111,16 +111,13 @@ It marks names and commands too.
 | **Passage** | | |
 | Ctrl+S | ⌘S | Play from the passage |
 | Ctrl+J | ⌘J | Link the passage to another |
-| Ctrl+E | ⌘E | In an open passage: switch between its name and its text; Enter in the name leads to the text |
+| Ctrl+E | ⌘E | Toggle editing title or body; Enter in the title leads to the text |
+| Ctrl+C | ⌘C | Toggle between passage and map; selected words are copied instead |
+| Esc | Esc | Close the passage |
 | Tab, Shift+Tab | Tab, ⇧Tab | Go to the next or the previous open passage |
-| **A link's target, in the text** | | |
-| Ctrl+click | ⌘ click | Open the passage |
-| Alt+click | ⌥ click | Copy title |
-| **Open the other way (new or same window)** | | |
-| Ctrl+double-click | ⌘ double-click | A passage on the map, its name beside an arrow, or a search result |
-| Ctrl+Enter | ⌘ Enter | The selected passage, or a search result |
-| Ctrl+click | ⌘ click | Edit, Back, a listed mistake, or a passage in What links here |
-| Ctrl+Alt+click | ⌥⌘ click | A link's target, in the text |
+| Ctrl+click | ⌘ click | Open target passage |
+| Alt+click | ⌥ click | Copy link target |
+| Ctrl+Alt+click | ⌥⌘ click | Open link target, inverting “Passages open in new windows” |
 
 Each new passage takes the next colour of the palette. *Size and colour* gives it
 another. Endings are always black, and black is only for them.

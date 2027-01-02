@@ -24,7 +24,7 @@ grupo, el primero salta las esperas y el siguiente conserva las variables al rei
 Si tiras del tirador más abajo que la barra, aparecen también las variables de la
 historia, una por línea, para cambiarlas a mano; si la lista es larga, se desplaza. Si
 lo empujas hasta la barra, se ocultan solo ellas; si lo empujas hasta arriba o haces
-clic en él, se cierra todo, y el siguiente clic lo abre como estaba. El último botón, `{x}`
+clic en él, se cierra todo, y el siguiente clic lo abre como estaba. El botón `{x}`
 (*Variables*), también muestra y oculta las variables.
 
 El botón de la pantalla, *Modo de escritorio*, llena la página con el fondo y el
@@ -37,8 +37,8 @@ de voz, ubicaciones, sonidos, música, esperas y puntos de regreso, las variable
 define (`{x}`) o usa (una bifurcación) y qué personajes hablan. Deja el puntero sobre
 uno para leer qué es.
 
-Haz clic en una línea para ver abajo a la izquierda qué dos pasajes une; un clic en un
-nombre resalta ese pasaje en el mapa. Con doble clic en la línea se abren los dos. La papelera junto a los nombres,
+Haz clic en una línea para ver junto al puntero qué dos pasajes une; un clic en un
+nombre resalta ese pasaje en el mapa. Con doble clic en la línea, o con Enter, se abren los dos. La papelera junto a los nombres,
 o la tecla Supr, elimina la línea y la opción que la crea. El
 botón de reproducir de la barra superior muestra la historia desde el inicio; si
 lo pulsas otra vez, cierra la vista previa.
@@ -61,11 +61,10 @@ Parten del pasaje seleccionado o, si no hay ninguno, del centro del mapa.
 Las teclas de flecha del teclado llevan al siguiente pasaje en esa dirección, y la barra
 espaciadora, al pasaje al que lleva la primera opción. Escape cierra el pasaje en el que
 estás. Con la tecla Shift o Control presionada, las flechas mueven el mapa; si no hay
-ningún pasaje seleccionado, lo mueven incluso sin ella. Un doble clic en un espacio
+ningún pasaje seleccionado, lo mueven incluso sin ella. Arrastra con el ratón en un espacio vacío del mapa para dibujar un recuadro que selecciona los pasajes que toca, y con Ctrl (⌘) los añade a los ya seleccionados; arrastra con Shift o con el botón central para mover el mapa. En una pantalla táctil, lo mueve el dedo. Un doble clic en un espacio
 vacío del mapa lo acerca, y con Shift lo aleja.
 
-Haz doble clic en un pasaje del mapa y se abre en su propia ventana. También funciona con los nombres de abajo a
-la izquierda, donde una flecha seleccionada muestra los dos pasajes que une. Con Ctrl
+Haz doble clic en un pasaje del mapa y se abre en su propia ventana. También funciona con los nombres junto a una línea seleccionada, que son los dos pasajes que une. Con Ctrl
 presionada (⌘ en una Mac), se abre en lugar del actual; *Volver*, encima del texto,
 regresa entonces al anterior. *Abrir pasajes en ventanas nuevas*, en el menú del
 engranaje de arriba a la derecha, lo invierte. En el texto, haz clic con Ctrl
@@ -73,8 +72,7 @@ o ⌘ presionada en el nombre al que lleva un enlace, y ese pasaje se abre donde
 este ajuste; con Alt (⌥) además, al revés. Un clic solo con Alt (⌥) copia el nombre. *Copiar el título*, en el campo del título y en la
 barra del mapa, copia el título del pasaje. En ese menú están también
 el control *Opacidad* de ventanas y paneles y la ayuda. El idioma está al lado, en el menú de la cuenta. Arrastra el
-borde de una ventana junto al mapa para cambiar su ancho; con doble clic vuelve el
-habitual.
+borde de una ventana junto al mapa para cambiar su ancho; un doble clic le da el máximo, y otro le devuelve el último.
 El mapa no se mueve. *Mostrar en el árbol de la historia*, encima del texto, lleva el
 mapa hasta el pasaje. *Qué lleva aquí* muestra los pasajes que enlazan con este: haz
 clic en uno para ir a él, o en la papelera de al lado para eliminar
@@ -99,13 +97,16 @@ del relato. También marca nombres y comandos.
 | Ctrl+F | ⌘F | Abre la búsqueda |
 | Ctrl+P o Shift+P | ⌘P o ⇧P | Muestra u oculta la vista previa |
 | Ctrl+E | ⌘E | Exporta la página web |
+| Ctrl | ⌘ | Al abrir un pasaje: invierte “Abrir pasajes en ventanas nuevas” (en el mapa, los nombres de una línea, los resultados de búsqueda, Qué lleva aquí, los enlaces del texto y Volver) |
 | **Mapa** | | |
 | N | N | Crea un pasaje nuevo |
-| Ctrl+C | ⌘C | Vuelve al mapa y selecciona el último pasaje usado; si hay texto seleccionado, lo copia |
+| Enter | Enter | Abrir el pasaje seleccionado, o los dos pasajes de una línea |
 | Alt+↑ | ⌘↑ | Va al inicio de la historia |
 | Alt+↓ | ⌘↓ | Va al final más lejano al que se llega desde el pasaje |
 | Alt+←, Alt+→ | ⌘←, ⌘→ | Va al punto común o de regreso anterior o siguiente |
 | Shift o Ctrl con las flechas | ⇧ o ⌃ con las flechas | Mueven el mapa |
+| Arrastrar | Arrastrar | Seleccionar los pasajes dentro de un recuadro |
+| Shift+arrastrar o arrastrar con el botón central | ⇧ arrastrar o arrastrar con el botón central | Mueve el mapa |
 | Ctrl+Z | ⌘Z | Deshacer |
 | Ctrl+Y o Ctrl+Shift+Z | ⇧⌘Z | Rehacer |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Acerca o aleja el mapa |
@@ -116,16 +117,13 @@ del relato. También marca nombres y comandos.
 | **Pasaje** | | |
 | Ctrl+S | ⌘S | Reproduce desde el pasaje |
 | Ctrl+J | ⌘J | Une el pasaje con otro |
-| Ctrl+E | ⌘E | En un pasaje abierto: cambia entre su nombre y su texto; Enter en el nombre lleva al texto |
+| Ctrl+E | ⌘E | Cambiar entre editar el título y el texto; Enter en el título lleva al texto |
+| Ctrl+C | ⌘C | Cambiar entre el pasaje y el mapa; si hay texto seleccionado, lo copia |
+| Esc | Esc | Cierra el pasaje |
 | Tab, Shift+Tab | Tab, ⇧Tab | Va al siguiente pasaje abierto o al anterior |
-| **Destino de un enlace, en el texto** | | |
-| Ctrl+clic | ⌘ clic | Abrir el pasaje |
-| Alt+clic | ⌥ clic | Copiar el título |
-| **Abrir al revés (ventana nueva o la misma)** | | |
-| Ctrl+doble clic | ⌘ doble clic | Un pasaje del mapa, su nombre junto a una flecha o un resultado de búsqueda |
-| Ctrl+Enter | ⌘ Enter | El pasaje seleccionado o un resultado de búsqueda |
-| Ctrl+clic | ⌘ clic | Editar, Volver, un error de la lista o un pasaje de Qué lleva aquí |
-| Ctrl+Alt+clic | ⌥⌘ clic | Destino de un enlace, en el texto |
+| Ctrl+clic | ⌘ clic | Abrir el pasaje de destino |
+| Alt+clic | ⌥ clic | Copiar el destino del enlace |
+| Ctrl+Alt+clic | ⌥⌘ clic | Abrir el destino del enlace, con “Abrir pasajes en ventanas nuevas” al revés |
 
 Cada pasaje nuevo toma el siguiente color de la paleta. *Tamaño y color* le da otro. Los
 finales siempre son negros, y el negro es solo para ellos.

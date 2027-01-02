@@ -26,7 +26,7 @@ attentes et le suivant conserve les variables au redémarrage. Tirée plus bas q
 barre, la poignée affiche aussi les variables de l’histoire, une par ligne, pour les
 régler à la main ; une longue liste défile. Repoussée jusqu’à la barre, elle ne range
 que les variables ; repoussée jusqu’en haut, ou d’un clic, elle referme tout, et le clic
-suivant rouvre le tout tel quel. Le dernier bouton, `{x}` (*Variables*), affiche et masque
+suivant rouvre le tout tel quel. Le bouton `{x}` (*Variables*) affiche et masque
 aussi les variables.
 
 Le bouton en forme d’écran, *Mode ordinateur*, remplit la page avec le fond et le
@@ -39,8 +39,8 @@ messages vocaux, positions, sons, musiques, attentes et points de reprise, avec 
 variables qu’il définit (`{x}`) ou utilise (une fourche) et qui y parle. Laissez le
 pointeur sur une icône pour lire ce que c’est.
 
-Cliquez sur une ligne pour voir, en bas à gauche, quels passages elle relie ; un clic
-sur un nom met ce passage en évidence sur la carte. Un double clic sur la ligne ouvre
+Cliquez sur une ligne pour voir, à côté du pointeur, quels passages elle relie ; un clic
+sur un nom met ce passage en évidence sur la carte. Un double clic sur la ligne, ou Entrée, ouvre
 les deux. La corbeille à côté des noms, ou la
 touche Suppr, supprime la ligne et le choix qui la crée. Le bouton de lecture de la barre du haut joue l’histoire depuis le début ;
 un second appui ferme l’aperçu.
@@ -64,11 +64,10 @@ carte.
 Les touches fléchées du clavier mènent au passage suivant dans leur direction, et la
 barre d’espace à celui où conduit le tout premier choix. Échap ferme le passage où vous
 êtes. Avec la touche Maj ou Ctrl enfoncée, les flèches déplacent la carte ; si aucun
-passage n’est sélectionné, elles la déplacent même sans cette touche. Un double clic sur
+passage n’est sélectionné, elles la déplacent même sans cette touche. Faites glisser la souris sur une zone vide de la carte pour tracer un cadre qui sélectionne les passages qu’il touche, en plus de ceux déjà sélectionnés avec Ctrl (⌘) ; faites glisser avec Maj ou le bouton du milieu pour déplacer la carte. Sur un écran tactile, le doigt la déplace. Un double clic sur
 une zone vide de la carte fait un zoom avant, et avec Maj un zoom arrière.
 
-Double-cliquez sur un passage de la carte : il s’ouvre dans sa propre fenêtre. Cela marche aussi avec les noms en bas
-à gauche, où une flèche sélectionnée montre les deux passages qu’elle relie. Avec Ctrl
+Double-cliquez sur un passage de la carte : il s’ouvre dans sa propre fenêtre. Cela marche aussi avec les noms à côté d’une ligne sélectionnée, qui sont les deux passages qu’elle relie. Avec Ctrl
 enfoncée (⌘ sur un Mac), il s’ouvre en remplaçant l’actuel ; *Retour*, au-dessus du
 texte, ramène alors au précédent. *Ouvrir les passages dans de nouvelles fenêtres*, dans
 le menu de l’engrenage en haut à droite, inverse les deux. Dans un
@@ -77,8 +76,7 @@ là où ce réglage l’indique, ou à l’inverse avec Alt (⌥) en plus. Un cl
 seule copie le nom. *Copier le titre*, dans
 le champ du titre et dans la barre de la carte, copie le titre du passage. Le curseur *Opacité* des fenêtres et des panneaux et
 l’aide se trouvent aussi dans ce menu. La langue est à côté, dans le menu du compte. Faites glisser le bord
-d’une fenêtre, côté carte, pour changer sa largeur ; un double-clic rétablit la
-largeur habituelle. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
+d’une fenêtre, côté carte, pour changer sa largeur ; un double-clic lui donne la plus grande largeur possible, un autre rétablit la dernière. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
 texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un
 lien vers celui-ci : cliquez sur l’un d’eux pour y aller, ou sur la
 corbeille à côté pour supprimer son lien. Le repère à côté le montre sur la carte. La barre de la carte a aussi ce bouton ; dans sa liste, le crayon ouvre le passage.
@@ -103,13 +101,16 @@ la langue de l’histoire. Il marque aussi les noms et les commandes.
 | Ctrl+F | ⌘F | Ouvre la recherche |
 | Ctrl+P ou Maj+P | ⌘P ou ⇧P | Affiche ou masque l’aperçu |
 | Ctrl+E | ⌘E | Exporte la page web |
+| Ctrl | ⌘ | À l’ouverture d’un passage : inverse « Ouvrir les passages dans de nouvelles fenêtres » (sur la carte, les noms d’une ligne, les résultats de recherche, Ce qui mène ici, les liens du texte et Retour) |
 | **Carte** | | |
 | N | N | Crée un nouveau passage |
-| Ctrl+C | ⌘C | Revient à la carte et y sélectionne le dernier passage utilisé ; si du texte est sélectionné, le copie |
+| Enter | Enter | Ouvrir le passage sélectionné, ou les deux passages d’une ligne |
 | Alt+↑ | ⌘↑ | Va au début de l’histoire |
 | Alt+↓ | ⌘↓ | Va à la fin la plus éloignée accessible depuis le passage |
 | Alt+←, Alt+→ | ⌘←, ⌘→ | Va au point commun ou de reprise précédent ou suivant |
 | Maj ou Ctrl avec les flèches | ⇧ ou ⌃ avec les flèches | Déplacent la carte |
+| Glisser | Glisser | Sélectionner les passages dans un cadre |
+| Maj+glisser ou glisser avec le bouton du milieu | ⇧ glisser ou glisser avec le bouton du milieu | Déplace la carte |
 | Ctrl+Z | ⌘Z | Annuler |
 | Ctrl+Y ou Ctrl+Maj+Z | ⇧⌘Z | Rétablir |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom avant ou arrière sur la carte |
@@ -120,16 +121,13 @@ la langue de l’histoire. Il marque aussi les noms et les commandes.
 | **Passage** | | |
 | Ctrl+S | ⌘S | Joue à partir du passage |
 | Ctrl+J | ⌘J | Relie le passage à un autre |
-| Ctrl+E | ⌘E | Dans un passage ouvert : bascule entre son nom et son texte ; Entrée dans le nom mène au texte |
+| Ctrl+E | ⌘E | Basculer entre le titre et le texte ; Entrée dans le titre mène au texte |
+| Ctrl+C | ⌘C | Basculer entre le passage et la carte ; si du texte est sélectionné, le copie |
+| Esc | Esc | Ferme le passage |
 | Tab, Maj+Tab | Tab, ⇧Tab | Va au passage ouvert suivant ou précédent |
-| **Cible d’un lien, dans le texte** | | |
-| Ctrl+clic | ⌘ clic | Ouvrir le passage |
-| Alt+clic | ⌥ clic | Copier le titre |
-| **Ouvrir à l’inverse (nouvelle fenêtre ou même fenêtre)** | | |
-| Ctrl+double-clic | ⌘ double-clic | Un passage sur la carte, son nom à côté d’une flèche, un résultat de recherche |
-| Ctrl+Enter | ⌘ Enter | Le passage sélectionné ou un résultat de recherche |
-| Ctrl+clic | ⌘ clic | Modifier, Retour, une faute signalée ou un passage cité dans Ce qui mène ici |
-| Ctrl+Alt+clic | ⌥⌘ clic | Cible d’un lien, dans le texte |
+| Ctrl+clic | ⌘ clic | Ouvrir le passage cible |
+| Alt+clic | ⌥ clic | Copier la cible du lien |
+| Ctrl+Alt+clic | ⌥⌘ clic | Ouvrir la cible du lien, en inversant « Ouvrir les passages dans de nouvelles fenêtres » |
 
 Chaque nouveau passage prend la couleur suivante de la palette. *Taille et couleur* lui
 en donne une autre. Les fins sont toujours noires, et le noir leur est réservé.
