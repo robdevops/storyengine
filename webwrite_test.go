@@ -1215,8 +1215,8 @@ func TestWritePreviewSize(t *testing.T) {
   return got.map(String);`
 	var got []string
 	sitePage(t, out, "write", script, &got, "--window-size=1600,1500")
-	want := []string{"324x667,true,2.06", "364x667,true,364x667,378px", "364x467,true,433x560", "464x557,true", "764x557,true,773x560", "160x240,true", "true,true", "180x260,true", "324x667,,2.06", "620x3000,true", "3000x520,true", "true,true,true",
-		"194,2.06,false,194x0", "323,323", "240,240", "265,0"}
+	want := []string{"377x803,true,2.13", "417x803,true,417x803,431px", "417x603,true,403x589", "517x693,true", "817x693,true,803x679", "160x240,true", "true,true", "180x260,true", "377x803,,2.13", "620x3000,true", "3000x520,true", "true,true,true",
+		"226,2.13,false,226x0", "377,377", "240,240", "309,0"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -1352,6 +1352,57 @@ func TestWriteStack(t *testing.T) {
 	sitePage(t, out, "write", script, &got, "--window-size=1900,1200")
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+// Panels are dragged by their title to the left or right of the map, under or in place of each other, and return there. With Ctrl a passage or a panel
+// is dragged by any part of it, and what was pressed does nothing
+func TestWriteMovePanels(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Fatal(err)
+	}
+	const script = `
+  let lands = true; const got = [], rest = (ms = 90) => new Promise((r) => setTimeout(r, ms)); while (!run.at) await rest(20); HTMLElement.prototype.setPointerCapture = () => {}; const cmd = MAC ? { metaKey: true } : { ctrlKey: true };
+  const drag = async (on, x, y, more) => { const r = on.getBoundingClientRect(), a = [r.left + 5, r.top + 5], ev = (k, X, Y) => on.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, cancelable: true, pointerId: 5, isPrimary: true, button: 0, clientX: X, clientY: Y, ...more })); on.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, ...more })); ev("down", ...a); for (let k = 1; k < 7; k++) ev("move", a[0] + (x - a[0]) * k / 6, a[1] + (y - a[1]) * k / 6); const l = $("land"), to = [l.hidden, l.offsetLeft, l.offsetTop].join(); ev("up", x, y); { const e = on.closest(".float,.edit"); lands &&= l.hidden && (to.startsWith("true") || to === [false, e.offsetLeft, e.offsetTop].join()); } on.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...more })); await rest(); };
+  const at = (n) => [$(n).offsetLeft, $(n).offsetTop], title = (n) => $(n).querySelector("h2"), side = (n) => ($(n).offsetLeft === GAP ? "left" : $(n).offsetLeft > 600 ? "right" : "middle"), under = (a, b) => at(a)[0] === at(b)[0] && at(b)[1] >= at(a)[1] + $(a).offsetHeight;
+  openIt(start); $("bCast").click(); $("bVars").click(); await rest(); const w = win(start), x0 = w.el.offsetLeft; got.push(side("pCast"), side("pVars"), x0 === GAP);
+  await drag(title("pCast"), 40, 90); got.push(side("pCast"), side("pVars"), w.el.offsetLeft === GAP + $("pCast").offsetWidth + GAP, $("pCast").style.transform === "");
+  await drag(title("pVars"), 40, 600); got.push(under("pCast", "pVars")); await drag(title("pVars"), 40, 70); got.push(under("pVars", "pCast"));
+  $("pCast").hidden = true; await rest(); $("bCast").click(); await rest(); got.push(under("pVars", "pCast"));
+  // by anything in it, with Ctrl, and the button it was dragged by isn't pressed
+  const shut_ = $("pCast").querySelector("[data-shut]"); await drag($("pCast").querySelector(".note"), 1200, 90); got.push(side("pCast")); await drag(shut_, 1200, 90, cmd); got.push(side("pCast"), $("pCast").hidden);
+  w.text.focus(); w.text.setSelectionRange(3, 3); const was = [w.el.offsetLeft, w.el.offsetTop].join(); await drag(w.text, 1150, 600); got.push([w.el.offsetLeft, w.el.offsetTop].join() === was); await drag(w.text, 1150, 600, cmd); got.push([w.el.offsetLeft, w.el.offsetTop].join() === was, w.text.selectionStart, w.text.selectionEnd, wins.length);
+  // another story starts with them where they always were
+  lay(":: Gate\n[chat Alice]\nAlice: Hi.\n"); own_clear(); layout(); got.push(side("pVars"), lands);
+  return got.map(String);`
+	var got []string
+	sitePage(t, out, "write", script, &got, "--window-size=1700,1000")
+	if s := strings.Join(got, "|"); s != "right|right|true|left|right|true|true|true|true|true|left|right|false|true|false|3|3|1|right|true" {
+		t.Errorf("got %q", s)
+	}
+}
+
+// In the lists of passages (Search, What links here) the space bar shows one on the map and Enter opens it, also when the list is made anew
+// while the space bar is down
+func TestWriteListKeys(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Fatal(err)
+	}
+	const script = `
+  const got = [], rest = (ms = 60) => new Promise((r) => setTimeout(r, ms)); while (!run.at) await rest(20);
+  lay(":: Gate\n[[Hall]]\n[[Shed]]\n\n:: Hall\nA lamp.\n[[Shed]]\n\n:: Shed\nA lamp.\n"); draw(); await rest(); const [gate, hall, shed] = P.map((p) => p.id), key = (k) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })), on = () => [...sel].map((n) => by(n).title).join(), open2 = () => wins.map((w) => by(w.id).title).join("+");
+  $("bFind").click(); await rest(); $("look").value = "lamp"; $("look").oninput(); const at = (n) => $("hits").querySelector("[data-go='" + n + "']");
+  at(hall).focus(); let taken = !key(" "); got.push(taken, on(), open2()); $("look").oninput(); at(shed).focus(); key(" "); got.push(on(), open2()); key("Enter"); got.push(open2());
+  $("pFind").style.maxHeight = "90px"; $("pFind").scrollTop = 50; const down = $("pFind").scrollTop; window.dispatchEvent(new Event("blur")); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "f", code: "KeyF", bubbles: true, cancelable: true, ...MAC ? { metaKey: true } : { ctrlKey: true } })); got.push(down > 20, $("pFind").scrollTop, document.activeElement === $("look")); $("pFind").hidden = true;
+  const q = (x) => win(shed).el.querySelector(x), row = (n) => q(".pinto [data-from='" + n + "']"); q(".winto").click(); row(gate).focus(); taken = !key(" "); got.push(taken, on(), open2(), q(".pinto").hidden); row(hall).focus(); key("Enter"); got.push(open2());
+  while (wins.length) shut(wins[0].id); sel = new Set([shed]); draw(); $("bar").querySelector("[data-do=into]").click(); $("pop").querySelector("[data-from='" + gate + "']").focus(); key(" "); got.push(on(), open2());
+  return got.map(String);`
+	var got []string
+	sitePage(t, out, "write", script, &got, "--window-size=1700,1000")
+	if s := strings.Join(got, "|"); s != "true|Hall||Shed||Shed|true|0|true|true|Gate|Shed|false|Shed+Hall|Gate|" {
+		t.Errorf("got %q", s)
 	}
 }
 

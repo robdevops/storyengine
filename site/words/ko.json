@@ -1235,6 +1235,7 @@
  "Copy link target": "링크 대상 복사",
  "Drag": "끌기",
  "Open link target, inverting “{setting}”": "‘{setting}’ 설정과 반대로 링크 대상 열기",
+ "Move the passage or panel": "구절이나 패널 옮기기",
  "Open target passage": "대상 구절 열기",
  "Open the selected passage, or both passages of a line": "선택한 구절 열기. 선을 선택했을 때는 두 구절 모두 열기",
  "Passages open in new windows": "구절을 새 창에서 열기",

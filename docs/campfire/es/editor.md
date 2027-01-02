@@ -76,7 +76,7 @@ borde de una ventana junto al mapa para cambiar su ancho; un doble clic le da el
 El mapa no se mueve. *Mostrar en el árbol de la historia*, encima del texto, lleva el
 mapa hasta el pasaje. *Qué lleva aquí* muestra los pasajes que enlazan con este: haz
 clic en uno para ir a él, o en la papelera de al lado para eliminar
-su enlace. El marcador de al lado lo muestra en el mapa. La barra del mapa tiene ese mismo botón; en su lista, el lápiz abre el pasaje. Su +
+su enlace. El marcador de al lado lo muestra en el mapa. En la lista, Intro abre un pasaje y la barra espaciadora lo muestra en el mapa. La barra del mapa tiene ese mismo botón; en su lista, el lápiz abre el pasaje. Su +
 crea cerca un pasaje nuevo ya conectado. Con el menú *Punto de regreso*
 la historia empieza o termina en el pasaje, o se le añade un punto de regreso. *Conectar* crea un enlace a otro pasaje o cambia el enlace
 donde está el cursor: escribe unas letras de un nombre y presiona Tab para completar la
@@ -121,6 +121,7 @@ del relato. También marca nombres y comandos.
 | Ctrl+C | ⌘C | Cambiar entre el pasaje y el mapa; si hay texto seleccionado, lo copia |
 | Esc | Esc | Cierra el pasaje |
 | Tab, Shift+Tab | Tab, ⇧Tab | Va al siguiente pasaje abierto o al anterior |
+| Ctrl+arrastrar | ⌘ arrastrar | Mover el pasaje o el panel |
 | Ctrl+clic | ⌘ clic | Abrir el pasaje de destino |
 | Alt+clic | ⌥ clic | Copiar el destino del enlace |
 | Ctrl+Alt+clic | ⌥⌘ clic | Abrir el destino del enlace, con “Abrir pasajes en ventanas nuevas” al revés |
@@ -205,7 +206,8 @@ En una ventana ancha puedes tener varios pasajes abiertos a la vez. Se colocan a
 izquierda y a la derecha para que se siga viendo el centro del mapa mientras haya
 espacio, y a partir del tercero se hacen más angostos. Arrastra uno hacia los lados por
 su nombre o su barra de herramientas: al soltarlo, se acomoda en el sitio más próximo.
-Si ahí hay otro pasaje, los dos cambian de lugar.
+Si ahí hay otro pasaje, los dos cambian de lugar. Con Ctrl (⌘) puedes arrastrar un pasaje o un
+panel desde cualquier parte, incluso desde el texto. Un contorno muestra dónde va a quedar.
 
 El primero se abre a la izquierda, el siguiente a la derecha y así hacia el centro. La
 vista previa en vivo también es una ventana, siempre en el extremo derecho.
@@ -229,6 +231,10 @@ abiertos a la vez: cada uno es tan alto como su contenido, y se acomodan solos a
 derecha, uno debajo de otro y en columnas. Si no caben todos, se cierra el que se abrió
 primero. En un teléfono solo hay uno abierto a la vez.
 
+Arrastra un panel por su título para ponerlo en otro sitio: debajo de otro, en el lugar
+de otro o a cualquiera de los dos lados del mapa. Ahí vuelve a abrirse hasta que cierres
+la historia.
+
 En *Personajes* y *Variables*, el botón de la flecha inserta ese elemento en el pasaje
 abierto: un personaje en una línea nueva, lista para lo que dice, y una variable como
 `$name` donde está el cursor. El botón de al lado copia el nombre.
@@ -238,7 +244,7 @@ clic en un espacio vacío del mapa también cierra un panel de estos, pero deja 
 los cinco y los pasajes abiertos.
 
 Haz clic en un pasaje que encuentre la búsqueda y el mapa lo muestra, igual que el botón
-de al lado; con doble clic se abre.
+de al lado; con doble clic se abre. Con el teclado, la barra espaciadora lo muestra e Intro lo abre.
 
 ## En un teléfono o una tablet
 

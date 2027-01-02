@@ -79,7 +79,7 @@ l’aide se trouvent aussi dans ce menu. La langue est à côté, dans le menu d
 d’une fenêtre, côté carte, pour changer sa largeur ; un double-clic lui donne la plus grande largeur possible, un autre rétablit la dernière. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
 texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un
 lien vers celui-ci : cliquez sur l’un d’eux pour y aller, ou sur la
-corbeille à côté pour supprimer son lien. Le repère à côté le montre sur la carte. La barre de la carte a aussi ce bouton ; dans sa liste, le crayon ouvre le passage.
+corbeille à côté pour supprimer son lien. Le repère à côté le montre sur la carte. Dans la liste, Entrée ouvre un passage et Espace le montre sur la carte. La barre de la carte a aussi ce bouton ; dans sa liste, le crayon ouvre le passage.
 Son + crée tout près un nouveau passage déjà relié. Le menu *Point de reprise* fait commencer ou finir l’histoire à ce passage,
 ou y ajoute un point de reprise. *Relier* crée un lien vers un
 autre passage, ou change celui où se trouve le curseur : tapez quelques lettres d’un
@@ -125,6 +125,7 @@ la langue de l’histoire. Il marque aussi les noms et les commandes.
 | Ctrl+C | ⌘C | Basculer entre le passage et la carte ; si du texte est sélectionné, le copie |
 | Esc | Esc | Ferme le passage |
 | Tab, Maj+Tab | Tab, ⇧Tab | Va au passage ouvert suivant ou précédent |
+| Ctrl+glisser | ⌘ glisser | Déplacer le passage ou le panneau |
 | Ctrl+clic | ⌘ clic | Ouvrir le passage cible |
 | Alt+clic | ⌥ clic | Copier la cible du lien |
 | Ctrl+Alt+clic | ⌥⌘ clic | Ouvrir la cible du lien, en inversant « Ouvrir les passages dans de nouvelles fenêtres » |
@@ -215,7 +216,8 @@ Dans une fenêtre large, plusieurs passages peuvent rester ouverts à la fois. I
 placent sur les bords pour laisser voir le milieu de la carte tant que la place le
 permet, et se resserrent à partir du troisième. Faites-en glisser un sur le côté, par
 son nom ou sa barre d’outils : relâchez, et il se place au plus près. Si un passage s’y
-trouve, les deux échangent leurs places.
+trouve, les deux échangent leurs places. Avec Ctrl (⌘), un passage ou un panneau se
+déplace en le saisissant n’importe où, même par son texte. Un contour montre où il va se placer.
 
 Le tout premier s’ouvre à gauche, le suivant à droite, et ainsi de suite vers le milieu.
 L’aperçu en direct est lui aussi une fenêtre, toujours la plus à droite.
@@ -240,6 +242,10 @@ ouverts ensemble : chacun est aussi haut que son contenu, et ils se rangent d�
 à droite, les uns sous les autres et en colonnes. Si la place manque, celui qui était
 ouvert avant les autres se ferme. Sur un téléphone, un seul est ouvert à la fois.
 
+Faites glisser un panneau par son titre pour le placer ailleurs : sous un autre, à la
+place d’un autre ou contre le bord gauche ou droit de la carte. Il s’y rouvre tant que vous ne
+fermez pas l’histoire.
+
 Dans *Personnages* et *Variables*, le bouton en forme de flèche insère l’élément dans le
 passage ouvert : un personnage sur une nouvelle ligne, prête pour ses paroles, une
 variable sous la forme `$name` à l’endroit du curseur. Le bouton voisin copie le nom.
@@ -249,7 +255,7 @@ Les autres panneaux, comme *Thème*, s’affichent là aussi. Chacun se ferme av
 à ces cinq-là ni aux passages ouverts.
 
 Cliquez sur un passage trouvé par la recherche et la carte le montre, comme le fait le
-bouton d’à côté ; un double-clic l’ouvre.
+bouton d’à côté ; un double-clic l’ouvre. Au clavier, Espace le montre et Entrée l’ouvre.
 
 ## Sur téléphone ou tablette
 

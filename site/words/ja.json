@@ -1235,6 +1235,7 @@
  "Copy link target": "リンク先の名前をコピー",
  "Drag": "ドラッグ",
  "Open link target, inverting “{setting}”": "「{setting}」と逆の方法でリンク先を開く",
+ "Move the passage or panel": "パッセージまたはパネルを移動",
  "Open target passage": "リンク先のパッセージを開く",
  "Open the selected passage, or both passages of a line": "選択中のパッセージを開く。線を選択しているときは両方のパッセージを開く",
  "Passages open in new windows": "パッセージを新しいウィンドウで開く",
