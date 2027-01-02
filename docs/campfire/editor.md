@@ -105,11 +105,22 @@ It marks names and commands too.
 | Ctrl+Y or Ctrl+Shift+Z | ⇧⌘Z | Redo |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom the map in or out |
 | Ctrl+0 | ⌘0 | Zoom to fit |
+| Ctrl+scroll | ⌘ scroll | Zoom in or out |
+| Shift+double-click | ⇧ double-click | Zoom out, on the empty map |
+| Ctrl+click | ⌘ click | Select several passages |
 | **Passage** | | |
 | Ctrl+S | ⌘S | Play from the passage |
 | Ctrl+J | ⌘J | Link the passage to another |
 | Ctrl+E | ⌘E | In an open passage: switch between its name and its text; Enter in the name leads to the text |
 | Tab, Shift+Tab | Tab, ⇧Tab | Go to the next or the previous open passage |
+| **A link's target, in the text** | | |
+| Ctrl+click | ⌘ click | Open the passage |
+| Alt+click | ⌥ click | Copy title |
+| **Open the other way (new or same window)** | | |
+| Ctrl+double-click | ⌘ double-click | A passage on the map, its name beside an arrow, or a search result |
+| Ctrl+Enter | ⌘ Enter | The selected passage, or a search result |
+| Ctrl+click | ⌘ click | Edit, Back, a listed mistake, or a passage in What links here |
+| Ctrl+Alt+click | ⌥⌘ click | A link's target, in the text |
 
 Each new passage takes the next colour of the palette. *Size and colour* gives it
 another. Endings are always black, and black is only for them.
