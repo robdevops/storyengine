@@ -257,6 +257,7 @@ Auch die übrigen Bereiche, etwa *Design*, stehen dort. Jeder schließt sich mit
 Ein Klick auf eine leere Stelle der Karte schließt auch einen solchen Bereich, lässt die
 fünf und die offenen Abschnitte aber, wie sie sind.
 
+Der Suchtreffer unter der Maus oder den Pfeiltasten leuchtet auf der Karte auf.
 Klick auf einen Abschnitt, den die Suche findet, und die Karte zeigt ihn, wie auch der
 Knopf daneben; ein Doppelklick öffnet ihn. Mit der Tastatur zeigt ihn die Leertaste, und die Eingabetaste öffnet ihn.
 
