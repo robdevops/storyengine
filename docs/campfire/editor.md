@@ -60,8 +60,9 @@ Double-click a passage on the map, and it opens in a window of its own. So does 
 arrow shows the two passages it joins. Hold Ctrl, or ⌘ on a Mac, and it opens in place
 of the passage you are in; *Back*, above the text, then returns to the one before.
 *Passages open in new windows*, under the gear at the top right, swaps the two.
-In a passage's text, hold Ctrl or ⌘ and double-click the name a link leads to, and that
-passage opens where this setting says. A single click with the key held copies the name.
+In a passage's text, click the name a link leads to with Ctrl or ⌘ held, and that
+passage opens where this setting says; hold Alt (⌥) as well for the other way. A click
+with only Alt (⌥) held copies the name.
 *Copy title*, in a passage's title field and on the map's toolbar, copies the title.
 The *Opacity* slider, *Language* and *Help* are there as well. Drag a window's edge
 beside the map to change its width; a double click there brings the usual one back.

@@ -55,7 +55,7 @@ A story keeps the skin it starts with: the player's settings have no
 story's own colours and `skin.css` too, as those go on top of `skin`, and
 for the `mode` if there is one: the settings then have no *Night mode*
 either. `lock skin: off` lets the reader choose. In the editor, that is
-*Readers can choose the theme*, under *Theme*.
+*Readers can choose the theme (larger files)*, under *Theme*.
 
 ```
 skin: neon

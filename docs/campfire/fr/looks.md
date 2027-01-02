@@ -58,7 +58,7 @@ Une histoire garde son habillage de départ : les réglages du lecteur n’ont 
 un habillage choisi auparavant n’est pas utilisé. Cela vaut aussi pour les couleurs de
 l’histoire et `skin.css`, qui s’ajoutent à `skin`, et pour le `mode` éventuel : les
 réglages n’ont alors pas *Mode nuit* non plus. `lock skin: off` permet de choisir un autre
-habillage. Dans l’éditeur, c’est *Permettre de changer le thème*, sous *Thème*.
+habillage. Dans l’éditeur, c’est *Permettre de changer le thème (fichiers plus lourds)*, sous *Thème*.
 
 ```
 skin: neon

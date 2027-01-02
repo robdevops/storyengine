@@ -376,9 +376,9 @@ func TestExportedPageOpens(t *testing.T) {
 	}
 }
 
-// TestWriteLinks double clicks where a link leads, with Ctrl or ⌘ held: that
-// passage opens and the map stays. Without the key nothing opens, and a single
-// click with it copies the name. It checks that Tab in the box for a link fills in the first name
+// TestWriteLinks clicks where a link leads, with Ctrl or ⌘ held: that passage
+// opens and the map stays. With Alt too it opens the other way, with Alt alone
+// the name is copied, and without a key nothing opens. It checks that Tab in the box for a link fills in the first name
 // that matches, and that a passage's button moves the map to it and is off then.
 func TestWriteLinks(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
@@ -392,7 +392,8 @@ func TestWriteLinks(t *testing.T) {
   localStorage.setItem("campfires-window", "");
   const nap = (n) => new Promise((r) => setTimeout(r, n)), got = {}; while (!run.at) await nap(20);
   await bring(new File([":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\n[[Go in|Hall]]\n[[Again|Gate]]\n\n:: Hall {\"position\":\"900,700\"}\nAlice: Dark.\n\n:: Lamp\nAlice: Lit.\n"], "gate_en.twee"));
-  const close = () => { for (const w of [...wins]) away(w.id); }, gate = named("Gate"), at = () => [view.x, view.y, view.z].join(), dbl = (to, more) => { const t = win(gate.id).text; t.focus(); const n = t.value.indexOf(to) + 1; t.setSelectionRange(n, n); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, ctrlKey: true, ...more })); };
+  const follows = (t, more) => { for (const [k, detail] of [["click", 1], ["click", 2], ["dblclick", 2]]) t.dispatchEvent(new MouseEvent(k, { bubbles: true, detail, ctrlKey: true, ...more })); };
+  const close = () => { for (const w of [...wins]) away(w.id); }, gate = named("Gate"), at = () => [view.x, view.y, view.z].join(), dbl = (to, more) => { const t = win(gate.id).text; t.focus(); const n = t.value.indexOf(to) + 1; t.setSelectionRange(n, n); follows(t, more); };
   localStorage.setItem("campfires-window", "new"); openIt(gate.id); await nap(50); const had = whole(), was = at(); dbl("Hall]]", { ctrlKey: false }); got.plain = [wins.length, open === gate.id, whole() === had]; dbl("Hall]]"); await nap(300); got.open = [$("join").hidden, !!joining, !!win(named("Hall").id), open === named("Hall").id, at() === was, whole() === had];
   dbl("Gate]]"); got.open.push(open === gate.id, whole() === had);
   { const t = win(gate.id).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); document.execCommand("insertText", false, "\n[[Up|Attic]]"); dbl("Attic]]", { ctrlKey: false, metaKey: true }); got.open.push(!!named("Attic"), open === named("Attic")?.id, wins.length); }
@@ -400,13 +401,14 @@ func TestWriteLinks(t *testing.T) {
   // the title is copied from the button beside it and from the map's toolbar
   { const sent = []; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (x) => { sent.push(x); } } });
     close(); openIt(gate.id); const w = win(gate.id).el; w.querySelector(".wcopy").click(); close(); sel = new Set([gate.id]); draw(); $("bar").querySelector("[data-do=copy]").click(); got.copied = [...sent, w.querySelector(".wcopy").nextElementSibling.className, $("bar").querySelector("[data-do=copy]").nextElementSibling.tagName]; openIt(gate.id);
-    // a click with Ctrl or ⌘ copies where a link leads; not one without, on what the link says, with text marked or Shift, nor the second of two
-    sent.length = 0; const t = win(gate.id).text, tap = (of, more = {}, long = 0) => { const n = t.value.indexOf(of) + 1; t.setSelectionRange(n, n + long); t.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, ctrlKey: true, ...more })); };
-    tap("Hall]]", { ctrlKey: false }); tap("Hall]]"); tap("Go in"); tap("Alice"); tap("Hall]]", {}, 2); tap("Hall]]", { detail: 2 }); tap("Hall]]", { shiftKey: true }); tap("Gate]]", { ctrlKey: false, metaKey: true }); got.tapped = [...sent, wins.length, open === gate.id]; }
+    // one click: with Ctrl or ⌘ the passage opens, with Alt too the other way, and Alt alone copies; nothing without a key, on what the link says, with text marked or with Shift
+    sent.length = 0; got.tapped = []; const tap = (of, more, long = 0) => { close(); openIt(gate.id); const t = win(gate.id).text, n = t.value.indexOf(of) + 1, had = sent.length; t.focus(); t.setSelectionRange(n, n + long); t.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, ...more })); got.tapped.push(wins.map((w) => by(w.id).title).join("+") + (sent.length > had ? "=" + sent.at(-1) : "")); }, ctrlKey = true, metaKey = true, altKey = true;
+    for (const own of ["", "new"]) { localStorage.setItem("campfires-window", own); for (const more of [{ ctrlKey }, { metaKey }, { ctrlKey, altKey }, { metaKey, altKey }, { altKey }, {}]) tap("Hall]]", more); } localStorage.setItem("campfires-window", "");
+    tap("Go in", { ctrlKey }); tap("Go in", { altKey }); tap("Hall]]", { ctrlKey }, 2); tap("Hall]]", { ctrlKey, shiftKey: true }); tap("Hall]]", { altKey, detail: 2 }); close(); openIt(gate.id); }
   // with the gear menu's switch off it takes this one's place, and the button back goes the way it came
   { const ids = () => wins.map((w) => by(w.id).title).join("+"), back = (n) => win(n.id).el.querySelector(".wback"), hall = named("Hall"), lamp = named("Lamp"), side = () => { const w = wins.at(-1); return [w.side, w.el.offsetLeft, w.el.offsetWidth].join(); };
     close(); openIt(lamp.id); openIt(gate.id); await nap(300); const slot = side(), old = whole(); got.back = [back(gate).ariaLabel, back(gate).disabled]; dbl("Hall]]"); got.back.push(ids(), side() === slot, back(hall).disabled, tray.length, at() === was);
-    { const t = win(hall.id).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); document.execCommand("insertText", false, "\n[[Climb|Attic]]"); const n = t.value.indexOf("Attic") + 1; t.setSelectionRange(n, n); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, ctrlKey: true })); }
+    { const t = win(hall.id).text; t.focus(); t.setSelectionRange(t.value.length, t.value.length); document.execCommand("insertText", false, "\n[[Climb|Attic]]"); const n = t.value.indexOf("Attic") + 1; t.setSelectionRange(n, n); follows(t); }
     const attic = named("Attic"); // (with Ctrl, Back opens a window and leaves this one)
     back(attic).dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); got.apart = [ids(), back(hall).disabled]; shut(hall.id); use(attic.id);
     got.back.push(ids(), hall.text.includes("Climb")); back(attic).click(); got.back.push(ids(), side() === slot); openIt(attic.id); back(hall).click(); got.back.push(ids(), back(gate).disabled);
@@ -437,7 +439,7 @@ func TestWriteLinks(t *testing.T) {
 	want := []string{
 		"plain 1,true,true",
 		"open true,false,true,true,true,true,true,true,true,true,3",
-		"copied Gate,Gate,min,HR", "tapped Hall,Gate,1,true",
+		"copied Gate,Gate,min,HR", "tapped Hall,Hall,Gate+Hall,Gate+Hall,Gate=Hall,Gate,Gate+Hall,Gate+Hall,Hall,Hall,Gate=Hall,Gate,Gate,Gate,Gate,Gate,Gate",
 		"back Back,true,Lamp+Hall,true,false,0,true,Lamp+Attic,true,Lamp+Hall,true,Lamp+Attic+Gate,true,true,false,true",
 		"apart Lamp+Attic+Hall,false", "into false,GateGo in,true,true,Gate,false,Hall,Hall+Gate",
 		"map2 Gate,true,Gate+Lamp,Lamp+Hall,false,true,true,0,Hall+Lamp,true,Lamp+Gate",
