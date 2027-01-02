@@ -103,7 +103,7 @@ del relato. También marca nombres y comandos.
 | Ctrl+Z | ⌘Z | Deshacer |
 | Ctrl+Y o Ctrl+Shift+Z | ⇧⌘Z | Rehacer |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Acerca o aleja el mapa |
-| Ctrl+0 | ⌘0 | Muestra toda la historia |
+| Ctrl+0 | ⌘0 | Ajusta a la ventana |
 | **Pasaje** | | |
 | Ctrl+S | ⌘S | Reproduce desde el pasaje |
 | Ctrl+J | ⌘J | Une el pasaje con otro |
@@ -132,7 +132,7 @@ finales siempre son negros, y el negro es solo para ellos.
   aparece en *Mis historias*. Si la cambiaste en dos dispositivos antes de que se
   sincronizaran, el editor pregunta qué versión conservar, o si las dos. El ícono junto
   al engranaje, arriba a la derecha, muestra dónde está guardada la historia abierta: un
-  disquete, solo en este navegador; una nube con un disquete, también en tu cuenta.
+  disquete, solo en este navegador; una nube con una marca, también en tu cuenta.
 - Una historia eliminada en un dispositivo se borra de todos, y se puede recuperar
   durante 30 días, en *Eliminadas*, dentro de *Mis historias*. Una cuenta guarda hasta
   100 MB, y cada historia puede tener hasta 25 MB. Al cerrar sesión, el editor pregunta

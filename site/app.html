@@ -223,8 +223,8 @@ $("make").addEventListener("click", async () => {
   now.busy = true; changed(); say("made", $t("Making the app …"));
   try {
     if (!base) base = await readyMade(".apk");
-    const page = skin ? (p) => oneSkin(p, skin) : null, files = []; for (const f of story) files.push({ name: f.name, data: await bytes(f.blob) });
-    const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: first, skin, page });
+    const files = []; for (const f of story) files.push({ name: f.name, data: await bytes(f.blob) }); const ink = inkIn(files), page = storyPage({ skin, ink });
+    const r = await apkbuild.build({ base, files, name, icon, keyFile: old, story: first, skin, ink, page });
     const same = () => { if (turn !== now.turn || name !== $("name").value.trim() || icon !== now.icon || up !== update() || (up && key !== now.key)) throw new Error($t("Something was changed meanwhile. Make the app again.")); }; same();
     const file = fileName(name) || "app";
     save($("saveApp"), r.apk, "application/vnd.android.package-archive", file + ".apk");

@@ -17,7 +17,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), zlib = require("zlib"), crypto = require("crypto");
 const WORDS = require("./words.js");
-const { cut } = require("./storyonly.js"), { inPhone } = require("./phone.js"), { format } = require("./twineformat.js"), { WATCH } = require("./watch.js");
+const { cut, inkAt } = require("./storyonly.js"), { noInk } = require("../site/oneskin.js"), { inPhone } = require("./phone.js"), { format } = require("./twineformat.js"), { WATCH } = require("./watch.js");
 const ROOT = path.join(__dirname, ".."), HOME = "https://campfires.ink/";
 
 // A zip of a folder's story and media, in a folder of its name.
@@ -183,6 +183,7 @@ function build(out, base, library) {
   const read = (name) => fs.readFileSync(path.join(ROOT, name), "utf8"), whole = read("web/player.html");
   const player = cut(whole).replace('content="og.png"', `content="${HOME}og.png"`);
   const AT = '\nlet LIBRARY = "";'; if (player.split(AT).length !== 2) throw new Error("web/player.html has no LIBRARY, or more than one"); const online = player.replace(AT, () => `\nlet LIBRARY = ${JSON.stringify(library || "")};`); // (the start page's Top and New)
+  const own = (html, story) => (inkAt(path.join(ROOT, story)) ? html : noInk(html)); // (the page of one story)
   const icon = /<link rel="icon"[^>]*>/.exec(whole), font = /\n  ChatFig: \["300 900", "([^"]+)"/.exec(whole);
   if (!icon || !font) throw new Error("web/player.html has no icon, or no Figtree, where they were");
   const home = read("site/index.html"), flame = /<svg viewBox="24 [^]*?<\/svg>/.exec(home)[0];
@@ -196,7 +197,7 @@ function build(out, base, library) {
       const html = page(WORDS.pageIn(read(`site/${name}.html`), name, lang)); put(dir + at + "index.html", name === "index" ? html : lock(html, library));
     }
   }
-  put("write/play.html", lock(preview(player), library)); put("write/page.html", single(inPhone(player)));
+  put("write/play.html", lock(preview(player), library)); put("write/page.html", single(inPhone(noInk(player))));
   if (library) for (const [name, from] of [["admin/index.html", "admin.html"], ["404.html", "404.html"]]) put(name, lock(page(read("site/" + from)), library));
   for (const f of ["site.css", "make.css", "story.js", "apk.js", "oneskin.js", "write.css", "write.js", "hint.js", "twee.js", "translate.js", "shelf.js", ...(library ? ["library.js", "passkey.js", "account.js", "drafts.js", "cards.js", "own.js", "qr.js"] : [])]) put(f, read("site/" + f));
   if (library) put("play/keep.html", lock(page(read("site/keep.html")), library)); // (in a hidden frame of a published story: web/player.html, libLink)
@@ -208,7 +209,7 @@ function build(out, base, library) {
   put("og.png", fs.readFileSync(path.join(ROOT, "web/og.png")));
   for (const [name, story] of [["play"], ["starter", "starter"], ["example", "testdata/between-floors"]]) {
     // (the starter, which the home page shows, leads on to the library at its end)
-    put(name + "/index.html", lock(story ? inPhone(name === "starter" ? online.replace("\n<title>", '\n<meta name="campfire-more" content="../play/">\n<title>') : player) : online.replace("\n<title>", '\n<link rel="manifest" href="player.webmanifest">\n<link rel="apple-touch-icon" href="icon-192.png">\n<meta name="theme-color" content="#121B35">\n<title>'), library, true));
+    put(name + "/index.html", lock(story ? inPhone(own(name === "starter" ? online.replace("\n<title>", '\n<meta name="campfire-more" content="../play/">\n<title>') : player, story)) : online.replace("\n<title>", '\n<link rel="manifest" href="player.webmanifest">\n<link rel="apple-touch-icon" href="icon-192.png">\n<meta name="theme-color" content="#121B35">\n<title>'), library, true));
     if (story) put(name + "/story.zip", zipOf(path.join(ROOT, story)));
   }
   // play/'s service worker: notifications, and it opens without a connection (keepPage in the player)

@@ -504,9 +504,9 @@ test("a story with its Android app", async (t) => {
   const phone = await (await L.go(at, android)).text(), link = /href="(intent:[^"]+)"/.exec(phone)[1]; assert.ok(phone.includes('id="get"')); assert.ok(link.includes(`//story/${id}&#35;Intent;`) || link.includes(`//story/${id}#Intent;`));
   assert.match(await (await L.go(at + "?app=none", android)).text(), /didn&#39;t open|didn't open/);
   assert.equal(await (await L.go(`${AT}/app/${sum}.apk`)).text(), "a ready-made app"); assert.equal((await L.go(`${AT}/app/${"0".repeat(64)}.apk`)).status, 404); assert.equal((await L.go(`${AT}/open.js`)).status, 200);
-  await library.publish(AT, alice, { ...story({ words: "More." }), app: { ...app, version: 8 }, id }); assert.equal(asked, 1); // (kept from the first time)
+  await library.publish(AT, alice, { ...story({ words: "More." }), app: { ...app, ink: false, version: 8 }, id }); assert.equal(asked, 1); // (kept from the first time)
   const w = await L.mf.getWorker(); await w.scheduled({ cron: "17 16 * * *" }); assert.ok((await L.keys()).includes(`base/${sum}.apk`));
-  for (const bad of [{ id: "org.example.app" }, { version: 0 }, { base: "x" }, { block: "AAAA" }, { name: "" }, { skin: "<b>" }]) await assert.rejects(library.publish(AT, alice, { ...story(), app: { ...app, ...bad }, id }), says(/app/));
+  for (const bad of [{ id: "org.example.app" }, { version: 0 }, { base: "x" }, { block: "AAAA" }, { name: "" }, { skin: "<b>" }, { ink: "no" }]) await assert.rejects(library.publish(AT, alice, { ...story(), app: { ...app, ...bad }, id }), says(/app/));
   await assert.rejects(library.publish(AT, alice, { ...story(), app: { ...app, base: "0".repeat(64) }, id }), says(/newer app builder/));
   // an update without it: the link has no app any more, and what it was made from goes
   await library.publish(AT, alice, { ...story({ words: "Bare." }), id }); assert.ok(!(await (await L.go(at)).text()).includes('id="get"'));

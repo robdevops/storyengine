@@ -5,14 +5,14 @@
      node scripts/strip.js web/player.html > index.html
 
    What is kept as it is: strings, regular expressions, the text of a template (`...`), blocks that are no script (the
-   licences, in <script type="text/plain">), and the marks CS-BEGIN, CS-END, PHONE-BEGIN and PHONE-END, between
+   licences, in <script type="text/plain">), and the marks CS-, PHONE- and INK-BEGIN and -END, between
    which site/oneskin.js reads. */
 "use strict";
 const vm = require("vm");
 
 // after these a "/" begins a regular expression, and after another word it divides
 const BEFORE_RE = new Set("return typeof case do else in of instanceof new void delete throw await yield".split(" "));
-const HEADED = new Set(["if", "while", "for", "with"]), MARK = /^\/\* (?:CS|PHONE)-(?:BEGIN|END) \*\/$/;
+const HEADED = new Set(["if", "while", "for", "with"]), MARK = /^\/\* (?:CS|PHONE|INK)-(?:BEGIN|END) \*\/$/;
 
 // What takes its place: a line's end where it held one, a space where two words would else be one, or nothing.
 const gap = (out, note, next) => (note.includes("\n") ? "\n" : /[\w$+\-/*<]$/.test(out) && /^[\w$+\-/*>]/.test(next) ? " " : "");

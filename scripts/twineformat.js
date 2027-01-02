@@ -14,8 +14,8 @@ const NAME = "campfire", VERSION = "1.0.0"; // (the same version is read again f
 
 // The page Twine fills in: the story's name, and its data.
 function source(page) {
-  const { cut } = require("./storyonly.js");
-  let s = cut(page);
+  const { cut } = require("./storyonly.js"), { noInk } = require("../site/oneskin.js");
+  let s = noInk(cut(page));
   if (/\{\{STORY_(?:NAME|DATA)\}\}/.test(s)) throw new Error("the player has a name that Twine would replace");
   const swap = (from, to) => { if (s.split(from).length !== 2) throw new Error("the player has not one " + from); s = s.replace(from, () => to); };
   const end = "\nboot();\n})();\n</script>";

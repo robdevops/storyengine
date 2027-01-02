@@ -21511,6 +21511,7 @@ function dayBack(d) {
 /* ---------- chat stories: a player of compiled ink (inkVersion 16 to 21), a port of storyengine's internal/ink ----------
    As there: no functions, tunnels, threads or lists. Tags are left out of the text, and each
    line stops at its end, so that a variable set then is seen by all that comes after. */
+/* INK-BEGIN */
 const INKPLAY = (() => {
   const CMD = new Set(["ev", "out", "/ev", "du", "pop", "~ret", "->->", "str", "/str", "nop", "choiceCnt", "turns", "turn", "readc", "rnd", "srnd", "visit", "seq", "thread", "done", "end", "listInt", "range", "lrnd", "#", "/#", "void"]);
   const NATIVE = new Set(["+", "-", "*", "/", "%", "_", "==", ">", "<", ">=", "<=", "!=", "!", "&&", "||", "MAX", "MIN", "?", "!?", "^", "LIST_INVERT", "LIST_ALL", "LIST_MIN", "LIST_MAX", "LIST_COUNT", "LIST_VALUE", "POW", "FLOOR", "CEILING", "INT", "FLOAT"]);
@@ -21948,6 +21949,7 @@ const INKPLAY = (() => {
   }
   return { parseJson, load, topTags, Play, floatText, DECL, INT, FLOAT, STR };
 })();
+/* INK-END */
 /* ---------- chat stories: the player's own words, in the story's language ----------
    One list for the chats' screens, their settings and the lines storyengine adds by itself (busy and waiting are its
    chatBusy and chatWaiting, story/chat.go). Each word is in the order of LANGS; Spanish is one for both. A word with a
@@ -22586,6 +22588,7 @@ const CHATS = (() => {
   }
 
   /* an ink story, exported to JSON, as a source of lines */
+  /* INK-BEGIN */
   function ink(doc, title) {
     const p = INKPLAY.load(doc), tags = INKPLAY.topTags(p);
     for (const t of tags) { const [k, v] = cut(t, ":"); if (k.trim().toLowerCase() === "title" && v.trim()) title = v.trim(); }
@@ -22659,6 +22662,7 @@ const CHATS = (() => {
     }
   }
 
+  /* INK-END */
   // The settings of a story's look, which chatSkinRead reads.
   const SKIN = /^(?:(?:lock )?skin|skin name|mode|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|layout|(?:light|dark) .+)$/;
 
@@ -23019,6 +23023,7 @@ const CHATS = (() => {
     return out;
   }
   // doc is a story's own copy, changed in place; of the one the fixes' ids are of.
+  /* INK-BEGIN */
   function translateInk(doc, of, fixes) {
     const to = inkKnots(doc), from = of === doc ? to : inkKnots(of);
     const { out, seen } = usable(fixes, (k, n) => { const l = from.get(k); return l && n < l.length ? pieceText(l[n]).trim() : undefined; });
@@ -23033,6 +23038,7 @@ const CHATS = (() => {
     for (const [p, t] of edits) p.at[p.i] = t;
     return doc;
   }
+  /* INK-END */
 
   // The stories of a set of files, [{name, text}]: [{id, title, langs: [{code, name: its file, make(): a Story}]}], and
   // notes on the files left out. A Twee file is taken before an ink one of its name.
@@ -23202,10 +23208,10 @@ const chatIcon = (n, w = 23) => `<svg class="ki" width="${w}" height="${w}" view
    A row is {label, note, on, set(on)}, a switch; {label, value, page: {title, groups}}, a page of its own;
    {label, picked, pick(), icon: a picture before it}, one of several; or {label, act(), danger}. The rows are asked for again after each change. */
 const THIRD_PARTY = [ // what is in this page by others: its name and the id of the block with its licence, whose line "NAME: Copyright ..." is shown
-  { name: "Figtree", text: "ofl" },
-  { name: "Bricolage Grotesque", text: "ofl" },
-  { name: "Inter", text: "ofl" },
-  { name: "ink", text: "inklicence" },
+  { name: "Figtree", text: "ofl", font: "ChatFig" }, // (a page with one skin has only its fonts: site/oneskin.js)
+  { name: "Bricolage Grotesque", text: "ofl", font: "ChatBri" },
+  { name: "Inter", text: "ofl", font: "ChatInt" },
+  { name: "ink", text: "inklicence" }, // (not in a page whose story isn't ink: noInk there)
   { name: "Capacitor", text: "capacitorlicence" }, // (this and the next: in the mobile app only, put in by mobile/www.sh; an iPhone has the last alone of these three)
   ...["AndroidX", "Kotlin", "Apache Cordova"].map((name) => ({ name, text: "apachelicence" })),
 ];
@@ -23215,7 +23221,7 @@ const PANEL = (() => {
   // to its copyright and licence, with a button to the licence's text on a page of its own.
   const licence = (id) => { const e = document.getElementById(id); return e ? e.textContent.trim() : ""; };
   function sources() {
-    const l = THIRD_PARTY.filter((x) => licence(x.text) && (x.text !== "apachelicence" || licence(x.text).includes(x.name + ": "))); if (!l.length) return "";
+    const l = THIRD_PARTY.filter((x) => licence(x.text) && (!x.font || CHAT_FONTS[x.font]) && (x.text !== "apachelicence" || licence(x.text).includes(x.name + ": "))); if (!l.length) return "";
     const more = (k, t) => `<button data-src="${k}" aria-expanded="${src.has(k)}">${escHtml(t)}${chatIcon("next", 14)}</button>`;
     const about = (x) => { const t = licence(x.text), by = t.split("\n").find((s) => s.startsWith(x.name + ": ")) || "", under = /licensed under the (.+?)\.?$/m.exec(t); return `<p lang="en">${escHtml(by.slice(x.name.length + 2))}${under ? "<br>" + escHtml(under[1]) : ""}</p><button data-src="text:${x.text}:${escHtml(x.name)}">${escHtml(word("licence"))}</button>`; };
     return `<div class="psrc">${more("all", word("thirdParty"))}${src.has("all") ? `<ul>${l.map((x) => `<li>${more(x.name, x.name)}${src.has(x.name) ? about(x) : ""}</li>`).join("")}</ul>` : ""}</div>`;
