@@ -1141,7 +1141,7 @@ $("bStory").onclick = () => { const m = $("menu"); noTongues(); m.hidden = !m.hi
   m.innerHTML = part($t("Library"), it("new", "plus", $t("New story")), it("open", "books", $t("My stories …")), it("in", "folder", $t("Import (zip, Twee, app, web page) …")))
     + part($t("Story"), it("about", "tag", `${$t("Info")} …`), it("theme", "palette", `${$t("Theme")} …`), Object.keys(rec.tr || {}).length ? it("langs", "tongues", $t("Translations …")) : "")
     + part($t("Export"), AT ? it("pub", "up", $t("Publish to campfires.ink")) : "", it("zip", "box", $t("Export the project (zip) …")), it("twee", "code", $t("Export Twee …")), it("page", "globe", $t("Export web page ({size}) …", { size: big(pageSize()) })), it("app", "android", $t("Export Android …")))
-    + (AT ? part($t("Developers"), it("jots", "note", jots().length ? $t("Test notes ({n}) …", { n: jots().length }) : $t("Test notes …"))) : ""); };
+    + (AT ? part($t("Collaboration"), it("jots", "note", jots().length ? $t("Test notes ({n}) …", { n: jots().length }) : $t("Test notes …"))) : ""); };
 // the editor in another language is another page, so what is written is kept first; when that fails, the page stays
 // the gear menu: how the editor itself is. Its language list takes the menu's place, and Escape goes back to the button
 { const g = $("bGear"), menu = $("prefs"), b = $("bLang"), m = $("tongues"), help = $("bHelp"), box = $("apart"), clear2 = $("glass"), says = `${$t("Language of the editor")}: ${LANGS[LANG]}`, at = (e) => { const r = g.getBoundingClientRect(); e.style.right = Math.max(12, Math.min(innerWidth - r.right, innerWidth - e.offsetWidth - 12)) + "px"; }, set = (on) => { m.hidden = !on; b.setAttribute("aria-expanded", on); };
