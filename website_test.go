@@ -50,6 +50,16 @@ func testSite(t *testing.T, library string, names ...string) {
 			t.Errorf("%s: something of the library is left in it", name)
 		}
 	}
+	// ink is played where any story can come, and nowhere else
+	for name, want := range map[string]bool{"play/index.html": true, "reader.html": true, "write/play.html": false, "starter/index.html": false, "example/index.html": false} {
+		b, err := os.ReadFile(filepath.Join(out, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(b), `id="inklicence"`); got != want || strings.Contains(string(b), "const INKPLAY = null;") == want {
+			t.Errorf("%s: plays ink %v, want %v", name, got, want)
+		}
+	}
 	page := pages["index.html"]
 	for name, page := range pages {
 		ids := map[string]bool{} // (a script finds only the first of two parts with one id)

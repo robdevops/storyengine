@@ -166,7 +166,10 @@ licence. [Its notice](../internal/ink/LICENSE) is in the page too. A page
 made for one story has both only if the story is ink: `noInk` in
 `site/oneskin.js` takes out what lies between the `INK-BEGIN` and `INK-END`
 marks. `mobile/base.sh`'s ready-made app keeps them, and the app builder
-takes them out of an app whose story isn't ink.
+takes them out of an app whose story isn't ink. A story's page in the library
+has them only for an ink story (`isInk` in `library/worker.js`). The editor's
+preview and the Twine format, which take only Twee, have none. The site's player
+keeps them, as any story can be dropped on it.
 
 **In the code**, these parts lie together near the end of the page's script:
 `INKPLAY` (ink), `CHATWORDS` (the player's words, one table: a test checks each

@@ -21,7 +21,7 @@ const read = (f) => fs.readFileSync(path.join(HERE, f), "utf8");
 async function open(extra = {}) {
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: [{ type: "ESModule", path: path.join(HERE, "worker.js"), contents: read("worker.js") }, { type: "ESModule", path: path.join(HERE, "out/page.js"), contents: read("out/page.js").replace(/^export const (WORDS|OPENS) = .*$/gm, (x, k) => `export const ${k} = ${JSON.stringify((extra[k.toLowerCase()]) || {})};`) },
-      { type: "Data", path: path.join(HERE, "out/player.bin"), contents: fs.readFileSync(path.join(HERE, "out/player.bin")) }, { type: "Data", path: path.join(HERE, "out/open.bin"), contents: fs.readFileSync(path.join(HERE, "out/open.bin")) }, { type: "Data", path: path.join(HERE, "out/sw.bin"), contents: fs.readFileSync(path.join(HERE, "out/sw.bin")) }], modulesRoot: HERE,
+      { type: "Data", path: path.join(HERE, "out/player.bin"), contents: fs.readFileSync(path.join(HERE, "out/player.bin")) }, { type: "Data", path: path.join(HERE, "out/noink.bin"), contents: fs.readFileSync(path.join(HERE, "out/noink.bin")) }, { type: "Data", path: path.join(HERE, "out/open.bin"), contents: fs.readFileSync(path.join(HERE, "out/open.bin")) }, { type: "Data", path: path.join(HERE, "out/sw.bin"), contents: fs.readFileSync(path.join(HERE, "out/sw.bin")) }], modulesRoot: HERE,
     compatibilityDate: "2026-12-01", d1Databases: ["DB"], r2Buckets: ["FILES"],
     durableObjects: { BELLS: { className: "Bell", useSQLite: true } }, outboundService: extra.outside || (() => new Response(null, { status: 500 })),
     bindings: { SITE: "https://site.test", SALT: "0123456789abcdef0123456789abcdef", ADMIN_KEY: await library.fingerprint(owner), ...extra.vars },
@@ -40,6 +40,21 @@ const story = (o = {}) => ({ title: "The gate", author: "Alice", about: "Who lef
 const where = ({ sha, ...r }) => r; // (what publishing says, without the version's mark)
 const says = (re) => (e) => { assert.match(e.message, re); return true; };
 const admin = (m) => library.call(AT, "admin", owner, m);
+
+test("a story's page plays ink only if the story is ink", async (t) => {
+  const L = await open(); t.after(() => L.mf.dispose()); const f = (name, text) => ({ name, data: enc.encode(text) });
+  const twee = story().files[0], ink = f("gate_en.json", '\ufeff{"inkVersion":21,"root":[],"listDefs":{}}'), fix = f("gate_en.fix.zh-tw.json", "{}");
+  const many = Array.from({ length: 900 }, (_, i) => f(`media/a rather long name of a picture, so that the list at the end is long ${i}.css`, ""));
+  let id; const has = async (files) => {
+    ({ id } = await library.publish(AT, alice, { ...story({ words: String(files.length) }), ...(id && { id }), files })); const r = await L.go(`${AT}/${id}/play/`), html = await r.text();
+    assert.match(html, /<title>The gate<\/title>[^]*<\/html>\s*$/); const with_ = html.includes('id="inklicence"'); assert.equal(html.includes("const INKPLAY = null;"), !with_);
+    for (const [, s] of html.matchAll(/<script(?: type="module")?>([^]*?)<\/script>/g)) assert.ok(r.headers.get("content-security-policy").includes(createHash("sha256").update(s).digest("base64"))); // (the browser runs it)
+    return with_;
+  };
+  assert.equal(await has([twee]), false); assert.equal(await has([ink]), true); assert.equal(await has([twee, fix]), false); assert.equal(await has([fix, ink, f("media/skin.css", "")]), true);
+  assert.equal(await has([f("media/notes.json", "{}"), twee]), false); assert.equal(await has([twee, ...many]), true); // (too long a list to tell: it can be ink)
+  await L.db.prepare("UPDATE stories SET file = 1 WHERE id = ?").bind(id).run(); assert.match(await (await L.go(`${AT}/${id}/play/`)).text(), /id="inklicence"/); // (its file can't be read)
+});
 
 test("publish, read, update, delete", async (t) => {
   const L = await open(); t.after(() => L.mf.dispose());
@@ -412,7 +427,7 @@ test("the daily cleaning", async (t) => {
 test("takes only what a story is made of", async (t) => {
   const L = await open({ vars: { AUTO_APPROVE: "yes" } }); t.after(() => L.mf.dispose()); let n = 0;
   const send = async (zip) => { await L.db.prepare("DELETE FROM hits").run(); return library.publish(AT, alice, { ...story({ said: { title: "Gate " + ++n } }), files: undefined, zip }); }, text = { name: "gate_en.twee", data: enc.encode(":: Start\n[chat Alice]\nAlice: Hello.\n") }, f = (name, ...data) => ({ name, data: new Uint8Array(data) }), long = { name: "media/long.png", data: new Uint8Array(700000).fill(7) }, has = (...files) => apkbuild.pack([text, ...files]);
-  long.data.set([0x89, 80, 78, 71]); const good = has(long, f("skin.css", 97), f("gate_en.fix.de.json", 123), f("media/a b é.png", 0x89, 80, 78, 71, ...Array(70000).fill(7)), f("media/a.JPG", 0xff, 0xd8, 0xff, 0), f("media/faces/a.png", 0x89, 80, 78, 71), f("media/png.jpg", 0x89, 80, 78, 71), f("media/\u{1f469}\u200d\u{1f52c}.png", 0x89, 80, 78, 71), f("media/a.mp3", 73, 68, 51), f("media/a.mp4", 0, 0, 0, 9, 102, 116, 121, 112), f("media/a.woff2", 119, 79, 70, 50), f("media/a.ttf", 0, 1, 0, 0), f("icon.png", 0x89, 80, 78, 71)), { id } = await send(good);
+  long.data.set([0x89, 80, 78, 71]); const good = has(long, f("skin.css", 97), f("gate_en.fix.zh-tw.json", 123), f("media/a b é.png", 0x89, 80, 78, 71, ...Array(70000).fill(7)), f("media/a.JPG", 0xff, 0xd8, 0xff, 0), f("media/faces/a.png", 0x89, 80, 78, 71), f("media/png.jpg", 0x89, 80, 78, 71), f("media/\u{1f469}\u200d\u{1f52c}.png", 0x89, 80, 78, 71), f("media/a.mp3", 73, 68, 51), f("media/a.mp4", 0, 0, 0, 9, 102, 116, 121, 112), f("media/a.woff2", 119, 79, 70, 50), f("media/a.ttf", 0, 1, 0, 0), f("icon.png", 0x89, 80, 78, 71)), { id } = await send(good);
   assert.deepEqual(new Uint8Array(await (await L.go(`${AT}/${id}/story.zip`)).arrayBuffer()), good);
   const png = [0x89, 80, 78, 71];
   for (const [name, ...data] of [["READ ME.html", 60], ["media/a.svg", 60], ["a.js", 1], ["The gate.exe", 77, 90], ["../a.png", ...png], ["media/../a.png", ...png], ["/a.png", ...png], ["media/b/../a.png", ...png], ["b/a.png", ...png], ["media\\a.png", ...png], ["C:a.png", ...png], [".a.png", ...png], ["a\u202egnp.png", ...png], ["a\n.png", ...png], ["media/a.png", 60, 115, 118, 103], ["b.twee", 77, 90, 1], ["b.txt", 80, 0, 1], ["GATE_en.twee", 1]])

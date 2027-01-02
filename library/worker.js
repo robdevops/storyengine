@@ -32,6 +32,7 @@
    the owner, whose own key (ADMIN_KEY) is a file of theirs that is never kept here, not even locked. */
 import { BEFORE, HASHES, GENRES, TAGS, FLAME, LINKS, WORDS, OPENS, speak } from "./out/page.js";
 import REST from "./out/player.bin";
+import NOINK from "./out/noink.bin";
 import OPEN from "./out/open.bin";
 import SW from "./out/sw.bin";
 
@@ -703,6 +704,20 @@ async function report(req, env, s, lang) {
   return page(lang, 200, $t("Report this story"), `<p>${$t("{title}, by {author}", { title: esc(s.title), author: esc(s.author) })}</p><form method="post">${Object.entries(REASONS).map(([k, t]) => `<label><input type="radio" name="reason" value="${k}" required> ${esc($t(t))}</label>`).join("")}<label>${$t("Anything else we should know?")}<textarea name="words" maxlength="500"></textarea></label><button>${$t("Send")}</button></form>`);
 }
 
+// Whether a story's zip holds ink, for which its page needs the player of ink: a .json file beside the text that is no translation.
+// The names stand in the list at the zip's end (looked made sure of its form). What can't be told counts as ink, so that it plays.
+const INKS = new Map(); // by the zip, which never changes
+async function isInk(env, at) {
+  if (INKS.has(at)) return INKS.get(at);
+  try {
+    const f = await env.FILES.get(at, { range: { suffix: 1 << 16 } }); if (!f) return true;
+    const b = new Uint8Array(await f.arrayBuffer()), v = new DataView(b.buffer), end = b.length - 22, utf = new TextDecoder(); if (v.getUint32(end, true) !== 0x06054b50) return true;
+    let p = end - v.getUint32(end + 12, true), ink = p < 0; // (a list longer than what was read)
+    while (!ink && p < end) { const n = v.getUint16(p + 28, true), name = utf.decode(b.subarray(p + 46, p + 46 + n)); if (v.getUint32(p, true) !== 0x02014b50) return true; ink = /^[^/]+\.json$/i.test(name) && !/\.fix\.[a-z0-9-]+\.json$/i.test(name); p += 46 + n; }
+    if (INKS.size >= 1000) INKS.clear(); INKS.set(at, ink); return ink;
+  } catch (e) { console.log("ink: " + e.message); return true; }
+}
+
 async function read(req, env, ctx, url, lang) {
   const $t = TALK[lang], m = /^\/([A-Za-z0-9-]{1,80})(?:~(\d{13})\.([0-9a-f]{64}))?(?:\/(play|(?:play\/)?(?:story\.zip|report)|play\/|play\/sw\.js|story\.json|cover|app\.webmanifest)?)?$/.exec(url.pathname);
   // (the Campfires app's page is at this address on the phone)
@@ -744,7 +759,7 @@ async function read(req, env, ctx, url, lang) {
   const t = esc(s.title), about = esc(s.about || $t("A chat story by {author}", { author: s.author })), tag = (k, v) => `<meta property="og:${k}" content="${v}">\n`;
   const head = `${BEFORE}<title>${t}</title>\n${till ? "" : homeOf(req, env, s, id)}<meta name="description" content="${about}">\n<meta name="campfire-story" content="${id}">\n${till ? "" : `<meta name="campfire-site" content="${esc(env.SITE)}">\n`}${tag("type", "website")}${tag("title", t)}${tag("description", about)}${tag("image", s.pic ? `${esc(url.origin)}/${id}/cover` : `${esc(env.SITE)}/og.png`)}<meta name="twitter:card" content="summary">\n`;
   const { readable, writable } = new TransformStream();
-  ctx.waitUntil((async () => { const w = writable.getWriter(); await w.write(enc.encode(head)); await w.write(new Uint8Array(REST)); await w.close(); })().catch(() => {})); // (a reader can leave before the end)
+  ctx.waitUntil((async () => { const w = writable.getWriter(); await w.write(enc.encode(head)); await w.write(new Uint8Array(await isInk(env, `${id}/${s.file}`) ? REST : NOINK)); await w.close(); })().catch(() => {})); // (a reader can leave before the end)
   return new Response(readable, { headers: { ...SAFE, "x-frame-options": "SAMEORIGIN", "content-type": "text/html; charset=utf-8", "content-security-policy": player(env), vary: "accept-language, user-agent", "cache-control": "private, max-age=60" } });
 }
 
