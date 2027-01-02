@@ -112,13 +112,13 @@ const account = (() => {
   const fetch_ = (file) => new Promise((done, no) => { const s = el("script"); s.src = HOME + file; s.onload = done; s.onerror = () => no(new Error(file)); document.head.append(s); });
   let busy = false;
   async function goodbye() {
-    if (busy) return; busy = true; let mine = [];
-    try { if (typeof shelf === "undefined") await fetch_("shelf.js"); if (typeof drafts === "undefined") await fetch_("drafts.js"); mine = await drafts.mine(); } catch (e) { /* (nothing can be said of them, and they stay) */ }
+    if (busy) return; busy = true; let mine = [], older = false;
+    try { if (typeof shelf === "undefined") await fetch_("shelf.js"); if (typeof drafts === "undefined") await fetch_("drafts.js"); mine = await drafts.mine(); const had = await shelf.past.ids(); older = mine.some((r) => had.has(r.id)); } catch (e) { /* (nothing can be said of them, and they stay) */ }
     if (!mine.length) { busy = false; return out(); }
     await dialog($t("Log out"), (d, close) => {
       const said = speaker(), told = el("p", "", $t("Checking which of them are in your account …")), go = async (gone) => { await (gone ? drafts.clear() : drafts.claim().catch(() => {})); await out(); close(true); };
-      const both = el("div", "both", press($t("Keep them"), doing(d, said, () => go(false)), "main"), press($t("Remove them"), doing(d, said, () => go(true)))); told.setAttribute("role", "status"); both.lastChild.disabled = true;
-      d.append(el("p", "", $t("Also remove your stories from this browser? Kept, they can be opened by anyone who uses it.")), told, both, said);
+      const both = el("div", "both", press($t("Keep local copies"), doing(d, said, () => go(false)), "main"), press($t("Delete local copies"), doing(d, said, () => go(true)))); told.setAttribute("role", "status"); both.lastChild.disabled = true;
+      d.append(el("p", "", $t("Also remove your stories from this browser? Kept, they can be opened by anyone who uses it.")), told, ...(older ? [el("p", "bad", $t("Their older versions are stored only in this browser. If you choose the delete option, the older versions are gone for good."))] : []), both, said);
       Promise.race([drafts.sync(), new Promise((r) => setTimeout(r, 20000))]).catch(() => {}).then(async () => {
         const l = (await drafts.mine().catch(() => mine)).filter((r) => drafts.of(r.id) !== "ok").map((r) => r.title || "?"); if (!d.isConnected) return;
         told.className = l.length ? "bad" : ""; told.textContent = l.length ? $t("Not in your account as they are here: {titles}. Removed, they are gone for good.", { titles: new Intl.ListFormat(LANG, { style: "narrow", type: "conjunction" }).format(l) }) : $t("They are all in your account, and there when you log in again."); both.lastChild.disabled = false;

@@ -1151,12 +1151,7 @@
  "This story can't be shown here. Open the page in an up-to-date browser, or get the file again.": "Esta historia no se puede mostrar aquí. Abre la página en un navegador actualizado o consigue el archivo de nuevo.",
  "Your stories are only in this browser, and clearing its data deletes them. Log in, and they are kept in your account too.": "Tus historias están solo en este navegador, y si borras sus datos se pierden. Inicia sesión y se guardarán también en tu cuenta.",
  "Your stories are only in this browser. Clearing its data deletes them.": "Tus historias están solo en este navegador. Si borras sus datos, se pierden.",
- "In your account, as it is here": "En tu cuenta, igual que aquí",
- "Not in your account yet": "Pendiente de pasar a tu cuenta",
- "Not synced. Press to sync it": "Sin sincronizar. Presiona para sincronizarla",
  "Changed on two devices. Press to choose": "Cambiada en dos dispositivos. Presiona para elegir",
- "Not synced": "Sin sincronizar",
- "Log in to sync your stories": "Inicia sesión para sincronizar tus historias",
  "{when}. In your account": "{when}. En tu cuenta",
  "This story isn't in your account any more.": "Esta historia ya no está en tu cuenta.",
  "Stop syncing \"{title}\"?": "¿Dejar de sincronizar «{title}»?",
@@ -1179,8 +1174,6 @@
  "That didn't work. Open My stories, and press the cloud once more.": "No funcionó. Abre Mis historias y presiona la nube otra vez.",
  "The version from your other device is open.": "Está abierta la versión de tu otro dispositivo.",
  "Checking which of them are in your account …": "Comprobando cuáles están en tu cuenta …",
- "Keep them": "Conservarlas",
- "Remove them": "Quitarlas",
  "Also remove your stories from this browser? Kept, they can be opened by anyone who uses it.": "¿Quitar también tus historias de este navegador? Si las conservas, podrá abrirlas cualquiera que lo use.",
  "Not in your account as they are here: {titles}. Removed, they are gone for good.": "Tu cuenta no tiene la versión actual de: {titles}. Si las quitas, se perderá para siempre.",
  "They are all in your account, and there when you log in again.": "Todas están en tu cuenta, y las tendrás cuando vuelvas a iniciar sesión.",
@@ -1261,5 +1254,9 @@
  "If you change it, it becomes a story of its own.": "Si la cambias, pasa a ser una historia aparte.",
  "Back to the story now": "Volver a la historia actual",
  "Restore this version": "Recuperar esta versión",
- "This version isn't here any more.": "Esta versión ya no está aquí."
+ "This version isn't here any more.": "Esta versión ya no está aquí.",
+ "Older versions (stored only in your browser)": "Versiones anteriores (guardadas solo en tu navegador)",
+ "Keep local copies": "Conservar las copias locales",
+ "Delete local copies": "Eliminar las copias locales",
+ "Their older versions are stored only in this browser. If you choose the delete option, the older versions are gone for good.": "Sus versiones anteriores están guardadas solo en este navegador. Si eliges eliminar, las versiones anteriores se perderán definitivamente."
 }

@@ -1151,12 +1151,7 @@
  "This story can't be shown here. Open the page in an up-to-date browser, or get the file again.": "Эту историю нельзя показать здесь. Откройте страницу в современном браузере или получите файл заново.",
  "Your stories are only in this browser, and clearing its data deletes them. Log in, and they are kept in your account too.": "Ваши истории есть только в этом браузере и пропадут, если очистить его данные. Войдите, и они будут храниться и в аккаунте.",
  "Your stories are only in this browser. Clearing its data deletes them.": "Ваши истории есть только в этом браузере. Если очистить его данные, они пропадут.",
- "In your account, as it is here": "В аккаунте, та же версия",
- "Not in your account yet": "Ждёт отправки в аккаунт",
- "Not synced. Press to sync it": "Синхронизация выключена. Нажмите, чтобы включить",
  "Changed on two devices. Press to choose": "Изменена на двух устройствах. Нажмите, чтобы выбрать",
- "Not synced": "Не синхронизирована",
- "Log in to sync your stories": "Войдите, чтобы синхронизировать истории",
  "{when}. In your account": "{when}. В аккаунте",
  "This story isn't in your account any more.": "Этой истории больше нет в вашем аккаунте.",
  "Stop syncing \"{title}\"?": "Отключить синхронизацию «{title}»?",
@@ -1179,8 +1174,6 @@
  "That didn't work. Open My stories, and press the cloud once more.": "Не получилось. Откройте «Мои истории» и нажмите на облако ещё раз.",
  "The version from your other device is open.": "Открыта версия с другого вашего устройства.",
  "Checking which of them are in your account …": "Проверяем, какие из них есть в аккаунте …",
- "Keep them": "Оставить",
- "Remove them": "Удалить",
  "Also remove your stories from this browser? Kept, they can be opened by anyone who uses it.": "Удалить ваши истории и из этого браузера? Если оставить, их сможет открыть любой, кто им пользуется.",
  "Not in your account as they are here: {titles}. Removed, they are gone for good.": "В аккаунте нет нынешней версии: {titles}. Если удалить, она пропадёт навсегда.",
  "They are all in your account, and there when you log in again.": "Все они есть в аккаунте и появятся, когда вы снова войдёте.",
@@ -1261,5 +1254,9 @@
  "If you change it, it becomes a story of its own.": "Если её изменить, она станет отдельной историей.",
  "Back to the story now": "Назад к нынешней истории",
  "Restore this version": "Вернуть эту версию",
- "This version isn't here any more.": "Этой версии здесь больше нет."
+ "This version isn't here any more.": "Этой версии здесь больше нет.",
+ "Older versions (stored only in your browser)": "Прежние версии (хранятся только в вашем браузере)",
+ "Keep local copies": "Оставить локальные копии",
+ "Delete local copies": "Удалить локальные копии",
+ "Their older versions are stored only in this browser. If you choose the delete option, the older versions are gone for good.": "Их прежние версии хранятся только в этом браузере. Если выбрать удаление, прежние версии пропадут навсегда."
 }

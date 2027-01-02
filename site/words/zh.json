@@ -1151,12 +1151,7 @@
  "This story can't be shown here. Open the page in an up-to-date browser, or get the file again.": "这里无法显示这个故事。请用最新版浏览器打开，或重新获取文件。",
  "Your stories are only in this browser, and clearing its data deletes them. Log in, and they are kept in your account too.": "你的故事只在此浏览器中，清除浏览器数据就会丢失。登录后，也会保存在你的账号中。",
  "Your stories are only in this browser. Clearing its data deletes them.": "你的故事只在此浏览器中，清除浏览器数据就会丢失。",
- "In your account, as it is here": "已在账号中，与这里一致",
- "Not in your account yet": "等待存入账号",
- "Not synced. Press to sync it": "未同步。点按即可同步",
  "Changed on two devices. Press to choose": "在两台设备上都有改动。点按选择",
- "Not synced": "未同步",
- "Log in to sync your stories": "登录以同步你的故事",
  "{when}. In your account": "{when}。在账号中",
  "This story isn't in your account any more.": "这个故事已不在你的账号中。",
  "Stop syncing \"{title}\"?": "要停止同步“{title}”吗？",
@@ -1179,8 +1174,6 @@
  "That didn't work. Open My stories, and press the cloud once more.": "没有成功。请打开“我的故事”，再点按一次云朵。",
  "The version from your other device is open.": "已打开你另一台设备上的版本。",
  "Checking which of them are in your account …": "正在检查哪些故事已在账号中…",
- "Keep them": "保留",
- "Remove them": "移除",
  "Also remove your stories from this browser? Kept, they can be opened by anyone who uses it.": "要同时从此浏览器中移除你的故事吗？如果保留，使用此浏览器的任何人都能打开。",
  "Not in your account as they are here: {titles}. Removed, they are gone for good.": "账号中没有这些故事的当前版本：{titles}。移除后将永久丢失。",
  "They are all in your account, and there when you log in again.": "它们都在你的账号中，再次登录后就能看到。",
@@ -1261,5 +1254,9 @@
  "If you change it, it becomes a story of its own.": "如果更改它，它会成为一个单独的故事。",
  "Back to the story now": "回到现在的故事",
  "Restore this version": "恢复到这个版本",
- "This version isn't here any more.": "这个版本已不在这里。"
+ "This version isn't here any more.": "这个版本已不在这里。",
+ "Older versions (stored only in your browser)": "旧版本（只保存在你的浏览器中）",
+ "Keep local copies": "保留本地副本",
+ "Delete local copies": "删除本地副本",
+ "Their older versions are stored only in this browser. If you choose the delete option, the older versions are gone for good.": "它们的旧版本只保存在这个浏览器中。如果选择删除，旧版本将永久丢失。"
 }

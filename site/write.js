@@ -1177,13 +1177,17 @@ const tried = async (f) => { try { await f(); } catch (e) { toast(e.message || S
 
 /* saved as it is typed */
 let soon = 0, saving = Promise.resolve();
+// where a story is kept: the icon, its look and the words. My stories has the same words
+const syncs = (id) => {
+  const at = id && cloud?.of(id), only = $t("Saved in this browser only"), why = id && cloud?.why(id);
+  if (at === "ok") return ["cloudok", "", $t("Saved to your account")]; if (at === "ask") return ["cloudbad", "warn", $t("Changed on two devices. Press to choose")];
+  if (at === "bad" || at === "wait" && cloud.broken) return ["cloudoff", "warn", at === "bad" && !cloud.broken && why ? `${only}. ${why}` : $t("Saved in this browser only. Couldn't reach your account")];
+  return at === "wait" ? ["cloudwait", "", $t("Saving to your account …")] : ["disk", "", at === "off" && why && !cloud.broken ? `${only}. ${why}` : only]; // (off with a reason: another account's)
+};
 // where the open story is kept: the icon, its look ("bad" red, "warn" amber, "idle" faint) and the words
 const keeps = () => {
   if (readOnly) return ["padlock", "warn", $t("Read only: open in another tab")]; if (trouble) return ["diskbad", "bad", trouble]; if (!stored) return ["disk", "idle", $t("Nothing to save yet")];
-  const at = rec && cloud?.of(rec.id), only = $t("Saved in this browser only");
-  if (at === "ok") return ["cloudok", "", $t("Saved to your account")]; if (at === "ask") return ["cloudbad", "warn", $t("Changed on two devices. Press to choose")];
-  if (at === "bad" || at === "wait" && cloud.broken) return ["cloudoff", "warn", at === "bad" && !cloud.broken && cloud.why(rec.id) ? `${only}. ${cloud.why(rec.id)}` : $t("Saved in this browser only. Couldn't reach your account")];
-  return at === "wait" ? ["cloudwait", "", $t("Saving to your account …")] : ["disk", "", only];
+  return syncs(rec?.id);
 };
 const later = () => { relist(); clearTimeout(soon); soon = setTimeout(save, 500); };
 const save = () => (saving = saving.then(async () => {
@@ -1271,7 +1275,6 @@ const safeSay = () => (cloud?.of("") !== "out" && cloud ? "" : cloud ? $t("Your 
 async function stories() {
   await flush(); const s = side($t("My stories"), `<div class="stack"><div class="stack" id="mine"></div><p class="note" id="mineSay" style="margin:0"></p>${AT ? '<div class="stack" id="out"></div>' : ""}<div id="binned"></div></div>`), all = await shelved(); if (AT) tried(() => published(s, all));
 }
-const CLOUD = { ok: () => $t("In your account, as it is here"), wait: () => $t("Not in your account yet"), off: () => $t("Not synced. Press to sync it"), ask: () => $t("Changed on two devices. Press to choose"), bad: () => $t("Not synced"), out: () => $t("Log in to sync your stories") };
 // a story's thumbnail: its own icon.png, else the one it has in the library, else the fire. A place for it is drawn at once, and picsIn() fills it. web: the library's id
 const thumb = (id, web, at = "") => `<i class="thumb" aria-hidden="true" data-pic="${esc(id)}"${web && AT ? ` data-web="${esc(`${AT}/${web}/cover?${at}`)}"` : ""}></i>`;
 const picsIn = (box) => box.querySelectorAll("[data-pic]").forEach(async (e) => {
@@ -1281,8 +1284,8 @@ const picsIn = (box) => box.querySelectorAll("[data-pic]").forEach(async (e) => 
 let listing_ = 0; async function shelved() {
   const turn = ++listing_, all = await shelf.list(), had = await shelf.past.ids().catch(() => new Set()), at = $("mine"); if (!at || turn !== listing_) return all;
   const away = (cloud?.away || []).filter((x) => !all.some((r) => r.id === x.id)), one = (id, title, note, on, more, pic) => `<div class="shelf"><button data-open="${id}"${on ? ' class="on"' : ""}>${pic}<span><b>${esc(title)}</b><small>${note}</small></span></button>${more}</div>`, bin = (id, title) => ib("trash", $t("Delete {title}", { title }), `data-drop="${id}"`);
-  const histories = (r) => ib("past", had.has(r.id) ? $t("Older versions of {title}", { title: r.title }) : $t("No older versions yet"), `data-past="${r.id}"${had.has(r.id) ? "" : " disabled"}`);
-  const clouded = (r) => { const h = cloud.of(r.id), why = cloud.why(r.id), words = h === "wait" && cloud.broken ? `${CLOUD.wait()}: ${cloud.broken}` : why && h !== "ok" && h !== "wait" ? `${CLOUD[h]()}: ${why}` : CLOUD[h](); return ib({ ask: "cloudbad" }[h] || "cloud" + h, `${r.title}: ${words}`, `data-cloud="${r.id}" class="${h}"`); };
+  const histories = (r) => ib("past", had.has(r.id) ? $t("Older versions (stored only in your browser)") : $t("No older versions yet"), `data-past="${r.id}"${had.has(r.id) ? "" : " disabled"}`);
+  const clouded = (r) => { const h = cloud.of(r.id); return ib({ ask: "cloudbad" }[h] || "cloud" + h, `${r.title}: ${syncs(r.id)[2]}`, `data-cloud="${r.id}" class="${h}"`); };
   at.innerHTML = all.map((r) => one(r.id, r.title, r.web ? $t("{when}. Published", { when: whenOf(r.changed) }) : r.past ? $t("{when}. Made from an older version", { when: whenOf(r.changed) }) : r.aside ? $t("{when}. Your version, not published", { when: whenOf(r.changed) }) : whenOf(r.changed), r.id === rec?.id, (cloud ? clouded(r) : "") + histories(r) + bin(r.id, r.title), thumb(r.id, r.web, r.out))).join("")
     + away.map((x) => one(x.id, x.title, $t("{when}. In your account", { when: whenOf(x.changed) }), false, bin(x.id, x.title), thumb("", x.web, x.changed))).join("") || `<p>${$t("None yet. A story is kept once you change it.")}</p>`; $("mineSay").textContent = safeSay(); picsIn(at);
   at.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => tried(async () => { const id = b.dataset.open; if (id === rec?.id) { $("side").hidden = true; return; } if (!all.some((r) => r.id === id)) { toast($t("Opening …")); clearTimeout(toast.t); await cloud.fetched(id); $("toast").hidden = true; } const r = await shelf.get(id); if (!r) throw new Error(cloud.broken || $t("This story isn't in your account any more.")); await load(r, await shelf.files(id)); }); });

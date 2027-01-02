@@ -1151,12 +1151,7 @@
  "This story can't be shown here. Open the page in an up-to-date browser, or get the file again.": "여기서는 이 이야기를 표시할 수 없어요. 최신 브라우저에서 열거나 파일을 다시 받아 주세요.",
  "Your stories are only in this browser, and clearing its data deletes them. Log in, and they are kept in your account too.": "이야기가 이 브라우저에만 있어요. 브라우저 데이터를 지우면 함께 사라져요. 로그인하면 계정에도 보관돼요.",
  "Your stories are only in this browser. Clearing its data deletes them.": "이야기가 이 브라우저에만 있어요. 브라우저 데이터를 지우면 함께 사라져요.",
- "In your account, as it is here": "계정에 있음, 여기와 같음",
- "Not in your account yet": "계정에 저장 대기 중",
- "Not synced. Press to sync it": "동기화 꺼짐. 누르면 동기화해요",
  "Changed on two devices. Press to choose": "두 기기에서 바뀌었어요. 눌러서 고르세요",
- "Not synced": "동기화되지 않음",
- "Log in to sync your stories": "로그인해서 이야기 동기화하기",
  "{when}. In your account": "{when}. 계정에 있음",
  "This story isn't in your account any more.": "이 이야기는 이제 계정에 없어요.",
  "Stop syncing \"{title}\"?": "“{title}” 동기화를 그만할까요?",
@@ -1179,8 +1174,6 @@
  "That didn't work. Open My stories, and press the cloud once more.": "잘되지 않았어요. ‘내 이야기’를 열고 구름을 다시 누르세요.",
  "The version from your other device is open.": "다른 기기의 버전을 열었어요.",
  "Checking which of them are in your account …": "계정에 있는 이야기를 확인하는 중 …",
- "Keep them": "남기기",
- "Remove them": "삭제하기",
  "Also remove your stories from this browser? Kept, they can be opened by anyone who uses it.": "이 브라우저에서 이야기도 삭제할까요? 남겨 두면 이 브라우저를 쓰는 누구나 열 수 있어요.",
  "Not in your account as they are here: {titles}. Removed, they are gone for good.": "지금 내용이 계정에 없는 이야기: {titles}. 삭제하면 영영 사라져요.",
  "They are all in your account, and there when you log in again.": "모두 계정에 있어요. 다시 로그인하면 볼 수 있어요.",
@@ -1261,5 +1254,9 @@
  "If you change it, it becomes a story of its own.": "변경하면 별도의 이야기가 됩니다.",
  "Back to the story now": "지금 이야기로 돌아가기",
  "Restore this version": "이 버전으로 되돌리기",
- "This version isn't here any more.": "이 버전은 더 이상 없습니다."
+ "This version isn't here any more.": "이 버전은 더 이상 없습니다.",
+ "Older versions (stored only in your browser)": "이전 버전 (이 브라우저에만 저장됨)",
+ "Keep local copies": "로컬 사본 남기기",
+ "Delete local copies": "로컬 사본 삭제하기",
+ "Their older versions are stored only in this browser. If you choose the delete option, the older versions are gone for good.": "이전 버전은 이 브라우저에만 저장되어 있어요. 삭제를 선택하면 이전 버전은 영영 사라져요."
 }
