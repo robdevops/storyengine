@@ -112,7 +112,7 @@ It marks names and commands too.
 | **Passage** | | |
 | Ctrl+S | ⌘S | Play from the passage |
 | Ctrl+J | ⌘J | Link the passage to another |
-| Ctrl+E | ⌘E | Toggle editing title or body; Enter in the title leads to the text |
+| Ctrl+E | ⌘E | Toggle editing title or body; Enter or Tab in the title leads to the text |
 | Ctrl+C | ⌘C | Toggle between passage and map; selected words are copied instead |
 | Esc | Esc | Close the passage |
 | Tab, Shift+Tab | Tab, ⇧Tab | Go to the next or the previous open passage |

@@ -121,7 +121,7 @@ la langue de l’histoire. Il marque aussi les noms et les commandes.
 | **Passage** | | |
 | Ctrl+S | ⌘S | Joue à partir du passage |
 | Ctrl+J | ⌘J | Relie le passage à un autre |
-| Ctrl+E | ⌘E | Basculer entre le titre et le texte ; Entrée dans le titre mène au texte |
+| Ctrl+E | ⌘E | Basculer entre le titre et le texte ; Entrée ou Tab dans le titre mène au texte |
 | Ctrl+C | ⌘C | Basculer entre le passage et la carte ; si du texte est sélectionné, le copie |
 | Esc | Esc | Ferme le passage |
 | Tab, Maj+Tab | Tab, ⇧Tab | Va au passage ouvert suivant ou précédent |
