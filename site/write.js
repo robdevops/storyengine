@@ -11,7 +11,7 @@ const face = (b, icon, words) => { b.dataset.i = icon; b.innerHTML = svg(icon); 
 const $ = (i) => document.getElementById(i), esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt()};`);
 const SIZE = { Small: [170, 112], Wide: [270, 112], Tall: [170, 220], Large: [270, 200] }, SIZED = { Small: $n("Small"), Wide: $n("Wide"), Tall: $n("Tall"), Large: $n("Large") }, COLOURS = ["#dfe6f7", "#2f5fd0", "#f08a3c", "#f3c64e", "#3e9c77", "#c2548a", "#7b5cc4", "#4b5670"];
 let hovered = 0; // (the passage the mouse is over on the map)
-let id = 0, P = [], start = 0, sel = new Set(), open = 0, joining = 0, aiming = false, chosen = null;
+let id = 0, P = [], start = 0, sel = new Set(), open = 0, joining = 0, chosen = null;
 let past = [], next = [], lastKind = "", lastAt = 0, view = { x: 0, y: 0, z: 1 };
 // the passages by their number and by their name, looked up in lists that are made anew when P is another list or longer, or a name changes (rename)
 let index = null; const indexed = () => { if (index?.of === P && index.n === P.length) return index; index = { of: P, n: P.length, ids: new Map(), names: new Map() }; for (const p of P) { index.ids.set(p.id, p); const k = p.title.toLowerCase(); if (!index.names.has(k)) index.names.set(k, p); } return index; };
@@ -163,16 +163,16 @@ function remake(p) { for (const l of links(p.text)) if (!named(l.to)) { add(l.to
 // the link that a place in the words is in, and where its target begins
 function linkAt(t, at) { for (const m of t.matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g)) if (at >= m.index && at <= m.index + m[0].length) return { at: m.index, end: m.index + m[0].length, say: m[1], to: (m[2] || m[1]).trim(), target: m.index + 2 + (m[2] ? m[1].length + 1 : 0) }; return null; }
 // asks where a passage leads. l: a link in it that is to lead elsewhere, else one is added
-function join(a, l = null) { joining = a.id; chosen = l; aim(false); $("join").hidden = false; $("joinSay").textContent = l ? $t("\"{choice}\" leads to", { choice: l.say.trim() }) : $t("Link \"{title}\" to", { title: a.title }); $("joinTo").value = l && named(l.to) ? l.to : ""; $("joinTo").setAttribute("list", "names"); place(); $("joinTo").focus(); $("joinTo").select(); }
-function aim(on) { aiming = on; $("map").classList.toggle("pick", !!joining); $("map").classList.toggle("aim", on); $("joinRow").hidden = $("joinTip").hidden = on; if (on) $("joinSay").textContent = $t("Click the passage it leads to"); }
+function join(a, l = null) { joining = a.id; chosen = l; picking(); $("join").hidden = false; $("joinSay").textContent = l ? $t("\"{choice}\" leads to", { choice: l.say.trim() }) : $t("Link \"{title}\" to", { title: a.title }); $("joinTo").value = l && named(l.to) ? l.to : ""; $("joinTo").setAttribute("list", "names"); place(); if (matchMedia("(pointer:coarse)").matches) document.activeElement?.blur(); /* (the keyboard would cover the map) */ else { $("joinTo").focus(); $("joinTo").select(); } }
+// picking the passage a link leads to, on the map: its pointer is a crosshair, and a narrow map hides the open windows
+function picking() { map.classList.toggle("pick", !!joining); map.classList.toggle("aim", !!joining && broad() < 700); }
 function joined(b) {
-  const a = by(joining), l = chosen; joining = 0; chosen = null; aim(false); $("join").hidden = true; let at = -1;
+  const a = by(joining), l = chosen; joining = 0; chosen = null; picking(); $("join").hidden = true; let at = -1;
   if (a && b) { step(); if (typeof b === "string") { b = b.replace(/[[\]|]/g, "").trim() || a.title; b = named(b) || add(b, a); }
     if (l) { const w = l.say.trim() === b.title ? `[[${b.title}]]` : `[[${l.say}|${b.title}]]`; a.text = a.text.slice(0, l.at) + w + a.text.slice(l.end); at = l.at + w.length; toast($t("\"{choice}\" now leads to \"{title}\".", { choice: l.say.trim(), title: b.title })); }
     else { link(a, b); at = a.text.length; toast($t("\"{from}\" now leads to \"{title}\". Change the choice's words in \"{from}\".", { from: a.title, title: b.title })); } }
   else if (a && l) at = l.end; if (a) remake(a); draw(); replay(); if (at >= 0 && win(a.id)) setTimeout(() => { const w = win(a.id); if (w) { w.text.focus(); w.text.setSelectionRange(at, at); } }, 30); // (after the click that picked it)
 }
-$("aim").onclick = () => aim(true);
 // The dot under a passage on the map: a line dragged from it to another passage, or to its window, links the two. Clicked,
 // the line follows the mouse until the next click. Let go or clicked anywhere else, or with Escape, nothing changes. At the map's edge the map moves along
 let tug = null; const led = () => { const at = document.elementFromPoint(tug.x, tug.y), e = at?.closest("#cards .card,#knobs i,.edit"), p = e && by(+(e.dataset.id || e.dataset.from || e.dataset.win)); return p && p.id !== tug.id ? p : null; };
@@ -865,7 +865,7 @@ const TWICE = 400; let drag = null, tap = {}; const free = (e) => e.target.close
 const both2 = (l) => { for (const n of l) openIt(n); };
 // (twice on one opens it, as on the map)
 // the line that is picked goes, with every choice that makes it
-const cutLine = (a = by(way[0]), b = by(way[1])) => { if (joining) { joining = 0; chosen = null; aim(false); $("join").hidden = true; } /* (the place of the choice being linked would be off) */ step(); a.text = unlink(a.text, (to) => named(to) === b); draw(); replay(); toast($t("Deleted. Undo brings it back.")); };
+const cutLine = (a = by(way[0]), b = by(way[1])) => { if (joining) { joining = 0; chosen = null; picking(); $("join").hidden = true; } /* (the place of the choice being linked would be off) */ step(); a.text = unlink(a.text, (to) => named(to) === b); draw(); replay(); toast($t("Deleted. Undo brings it back.")); };
 let named3 = {}; $("state").onclick = (e) => { if (e.target.closest("[data-cut]")) { if (way) cutLine(); return; } const p = by(+e.target.closest("[data-go]")?.dataset.go), twice = p && named3.id === p.id && e.timeStamp - named3.at < TWICE; named3 = p && !twice ? { id: p.id, at: e.timeStamp } : {}; if (twice) { twiceOn(p, e); return; } if (p && way) { way.on = p.id; sel = new Set([p.id]); open = 0; draw(); sail(...centred(p)); } };
 map.addEventListener("pointerdown", (e) => { if (tug) { unwire(); return; } const dot = e.button === 0 && !joining && !fingers.size && e.target.closest("#knobs i"); if (dot) { const on = document.activeElement; tug = { id: +dot.dataset.from, n: e.pointerId, x: e.clientX, y: e.clientY, moved: false }; tap = {}; $("pop").hidden = true; map.setPointerCapture(e.pointerId); if (on?.closest(".edit")) on.blur(); return; }
   if (free(e)) return; const hit = lineAt(e) /* (before what follows draws the lines anew) */, c = e.button === 0 && e.target.closest(".card"), p = c && by(+c.dataset.id), idle = e.button !== 0 || !$("menu").hidden || !$("pop").hidden; $("pop").hidden = true; if (document.activeElement && document.activeElement.closest(".edit")) document.activeElement.blur();
@@ -993,7 +993,7 @@ function keys(e) {
   else if (cmd ? !e.shiftKey && !(typing && (k === "v" || (k === "c" && e.target.selectionStart !== e.target.selectionEnd))) && !(k === "c" && marked(here ? window : $("frame").contentWindow)) : here && (e.shiftKey ? k === "p" : k === "n")) go = Object.hasOwn(KEYS, k) && (k !== "t" || document.activeElement?.closest(".edit")) ? KEYS[k] : null;
   // the browser's own keys for its zoom are the map's here, in a text too
   const near = cmd && { "+": "zIn", "=": "zIn", "-": "zOut", _: "zOut", 0: "zFit" }[e.code === "Digit0" ? 0 : k]; if (near) { e.preventDefault(); $(near).click(); return; }
-  if (!go) return; e.preventDefault(); if (e.repeat && k !== "z" && k !== "y") return; $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", false); noTongues(); go();
+  if (!go) return; e.preventDefault(); if (e.repeat && k !== "z" && k !== "y") return; $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", false); noPrefs(); go();
 }
 player.then(() => { if (P.length) draw(); }); // (now the loops can be told)
 addEventListener("keydown", keys); { const f = () => { const w = $("frame").contentWindow; [keys, steer].forEach((g) => w.addEventListener("keydown", (e) => { if (!desked()) g(e); })); if (w.playStory && !w.pinched) { w.pinched = true; pinches(w); } }; $("frame").addEventListener("load", f); player.then(f); }
@@ -1006,14 +1006,14 @@ addEventListener("keydown", (e) => {
 });
 // Escape: out of a choice that is being joined, then out of what is open over the map, then of the passage they are in, and then of the selection
 function leave(e, typing) {
-  if (e.defaultPrevented || document.querySelector("dialog[open]")) return; const w = wins.find((q) => q.el.contains(e.target)) || (!typing && open && win(open)), over = ["menu", "prefs", "tongues", "pop", ...order].some((n) => !$(n).hidden);
+  if (e.defaultPrevented || document.querySelector("dialog[open]")) return; const w = wins.find((q) => q.el.contains(e.target)) || (!typing && open && win(open)), over = ["menu", "prefs", "pop", ...order].some((n) => !$(n).hidden);
   if (tug) { unwire(); return; } if (joining) { joined(); return; } const pop = w && [...w.el.querySelectorAll(".pop")].find((q) => !q.hidden); if (pop) { pop.hidden = true; w.el.querySelector(".winto").setAttribute("aria-expanded", "false"); return; }
   if (over && !(w && w.el.contains(e.target))) { if (!typing) shutAll(); return; }
   if (w) { const n = w.id; document.activeElement?.blur(); away(n); sel = new Set([n]); draw(); onCard(n); } else if (!typing && sel.size) { sel.clear(); open = 0; draw(); document.activeElement?.closest?.(".card")?.blur(); }
 }
-const noTongues = () => { $("prefs").hidden = $("tongues").hidden = true; for (const k of ["bGear", "bLang"]) $(k).setAttribute("aria-expanded", false); };
+const noPrefs = () => { $("prefs").hidden = true; $("bGear").setAttribute("aria-expanded", false); };
 $("kept").onclick = () => tried(stories); slim.addEventListener("change", replay);
-const shutAll = () => { $("menu").hidden = true; noTongues(); noPanels(); $("pop").hidden = true; };
+const shutAll = () => { $("menu").hidden = true; noPrefs(); noPanels(); $("pop").hidden = true; };
 const tab = (play) => { document.body.classList.toggle("play", play); $("tPlay").classList.toggle("on", play); $("tMap").classList.toggle("on", !play); if (!play) place(); }; $("tMap").onclick = () => tab(false); $("tPlay").onclick = () => { tab(true); replay(); };
 // plays the story from its start, in the preview, which comes back for it; while it is there, the button closes it
 $("bPlay").onclick = () => { if (playing()) { paned(false); return; } if (!by(start)) { toast($t("The story has no start. Click a passage, then “Checkpoint” and “Start the story here”.")); return; } if (slim.matches) tab(true); else paned(true); begin(); };
@@ -1135,7 +1135,7 @@ const exportPage = () => {
 async function bring(file) { file = await shelf.inside(file) || file; if (/\.zip$/i.test(file.name)) { const [r, m] = await takeZip(file); await load(r, m, true); } else if (/\.(?:twee|tw)$/i.test(file.name)) await load(record(await file.text(), file.name.replace(/\.tw$/i, ".twee")), new Map(), true); else throw new Error($t("The editor opens projects (.zip), Twee files, and the apps (.apk) and web pages (.html) made with it.")); rec.dirty = 0; rec.text = ""; await save(); rec.dirty = 0; rec.sum = ""; await save(); }
 
 const choosing = (accept, many) => new Promise((done) => { const f = $("pickFile"); f.value = ""; f.accept = accept; f.multiple = !!many; f.onchange = () => done([...f.files]); f.oncancel = () => done([]); f.click(); });
-$("bStory").onclick = () => { const m = $("menu"); noTongues(); m.hidden = !m.hidden; $("bStory").setAttribute("aria-expanded", !m.hidden); const it = (k, icon, words) => `<button data-t="${k}">${svg(icon)}<span>${words}</span></button>`;
+$("bStory").onclick = () => { const m = $("menu"); noPrefs(); m.hidden = !m.hidden; $("bStory").setAttribute("aria-expanded", !m.hidden); const it = (k, icon, words) => `<button data-t="${k}">${svg(icon)}<span>${words}</span></button>`;
   const part = (name, ...l) => `<b>${name}</b>` + l.join("");
   // (translations are out of sight until their format is settled, but for a story that has some already)
   m.innerHTML = part($t("Library"), it("new", "plus", $t("New story")), it("open", "books", $t("My stories …")), it("in", "folder", $t("Import (zip, Twee, app, web page) …")))
@@ -1143,9 +1143,9 @@ $("bStory").onclick = () => { const m = $("menu"); noTongues(); m.hidden = !m.hi
     + part($t("Export"), AT ? it("pub", "up", $t("Publish to campfires.ink")) : "", it("zip", "box", $t("Export the project (zip) …")), it("twee", "code", $t("Export Twee …")), it("page", "globe", $t("Export web page ({size}) …", { size: big(pageSize()) })), it("app", "android", $t("Export Android …")))
     + (AT ? part($t("Collaboration"), it("jots", "note", jots().length ? $t("Test notes ({n}) …", { n: jots().length }) : $t("Test notes …"))) : ""); };
 // the editor in another language is another page, so what is written is kept first; when that fails, the page stays
-// the gear menu: how the editor itself is. Its language list takes the menu's place, and Escape goes back to the button
-{ const g = $("bGear"), menu = $("prefs"), b = $("bLang"), m = $("tongues"), help = $("bHelp"), box = $("apart"), clear2 = $("glass"), says = `${$t("Language of the editor")}: ${LANGS[LANG]}`, at = (e) => { const r = g.getBoundingClientRect(); e.style.right = Math.max(12, Math.min(innerWidth - r.right, innerWidth - e.offsetWidth - 12)) + "px"; }, set = (on) => { m.hidden = !on; b.setAttribute("aria-expanded", on); };
-  b.innerHTML = `${svg("tongues")}<span>${esc($t("Language"))}</span><b>${LANG[0].toUpperCase() + LANG.slice(1)}</b>`; b.setAttribute("aria-label", says); help.innerHTML = `${svg("help")}<span>${esc($t("Help"))}</span>`;
+// the gear menu: how the editor itself is. Escape goes back to its button
+{ const g = $("bGear"), menu = $("prefs"), help = $("bHelp"), box = $("apart"), clear2 = $("glass"), at = (e) => { const r = g.getBoundingClientRect(); e.style.right = Math.max(12, Math.min(innerWidth - r.right, innerWidth - e.offsetWidth - 12)) + "px"; };
+  help.innerHTML = `${svg("help")}<span>${esc($t("Help"))}</span>`;
   g.onclick = (e) => { const on = menu.hidden; shutAll(); menu.hidden = !on; g.setAttribute("aria-expanded", on); if (on) { box.checked = windowed(); at(menu); if (!e.detail) box.focus(); } };
   box.onchange = () => { try { localStorage.setItem("campfires-window", box.checked ? "new" : ""); } catch (e) { box.checked = true; /* no storage: always new ones */ } };
   // see-through, unless switched off here or the device asks for less of that
@@ -1154,11 +1154,10 @@ $("bStory").onclick = () => { const m = $("menu"); noTongues(); m.hidden = !m.hi
   { let v = null; try { v = localStorage.getItem("campfires-glass"); } catch (e) { /* no storage: as the device says */ } seen(+v ? Math.max(10, Math.min(100, +v)) : v === "off" || (!v && matchMedia("(prefers-reduced-transparency:reduce)").matches) ? 100 : 70); // (on, off: kept by the switch this once was)
  } slim.addEventListener("change", () => seen(+clear2.value));
   clear2.oninput = () => { seen(+clear2.value); try { localStorage.setItem("campfires-glass", clear2.value); } catch (e) { /* no storage: until the page closes */ } };
-  m.append(...languageButtons(async (to) => { set(false); await flush(); if (trouble || readOnly && (whole() !== rec.text || JSON.stringify(rec.tr || "") !== toldWas)) { toast(trouble || $t("This story is open in another tab. Go on from there.")); return; } chooseLanguage(to); }));
-  b.onclick = () => { noTongues(); set(true); at(m); m.querySelector("[aria-current]")?.focus({ focusVisible: false }); };
-  menu.onkeydown = (e) => { const all = [box, clear2, b, help], to = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === "Escape") { e.stopPropagation(); noTongues(); g.focus(); } else if (to) { e.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } };
-  m.onkeydown = (e) => { const all = [...m.children], to = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === "Escape") { e.stopPropagation(); noTongues(); g.focus(); } else if (to) { e.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } };
-  document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#prefs,#tongues,#bGear,#tour")) noTongues(); }); }
+  // (another language is another page: the story is saved first)
+  chooseLanguage.first = async () => { await flush(); if (trouble || readOnly && (whole() !== rec.text || JSON.stringify(rec.tr || "") !== toldWas)) { toast(trouble || $t("This story is open in another tab. Go on from there.")); return false; } return true; };
+  menu.onkeydown = (e) => { const all = [box, clear2, help], to = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === "Escape") { e.stopPropagation(); noPrefs(); g.focus(); } else if (to) { e.preventDefault(); all[(all.indexOf(document.activeElement) + to + all.length) % all.length].focus(); } };
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#prefs,#bGear,#tour")) noPrefs(); }); }
 $("menu").onclick = (e) => { const t = e.target.closest("button")?.dataset.t; if (t) menuDo(t); };
 const menuDo = (t) => { $("menu").hidden = true; ({ pub: () => tried(publishing), about: aboutPanel, theme: () => tried(() => themePanel()), langs: langsPanel, jots: jotsPanel, new: () => tried(async () => { await load(...blank(), true); toast($t("A new story. Change it, and it is saved.")); }), open: () => tried(stories), in: () => tried(async () => { const [f] = await choosing(matchMedia("(pointer:coarse)").matches ? "" : ".zip,.twee,.tw,.apk,.html,.htm"); if (f) await bring(f); }), zip: () => exporting("zip"), twee: () => exporting("twee"), page: () => exportPage(), app: () => handOver("app") })[t](); };
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu,#bStory,#tour")) $("menu").hidden = true; });
@@ -1276,7 +1275,7 @@ const SAYS = "Alice: Are you awake?", TOUR = [
 const basics = () => `<table class="keys says firsts"><caption>${$t("First steps")}</caption>${BASICS.map(([icon, name, what]) => `<tr><td>${svg(icon)}</td><td><b>${$t(name)}</b><br>${$t(what, { line: `<code>${LINEOF}</code>` })}</td></tr>`).join("")}</table><button id="bTour" class="edge">${$t("Show interactive tutorial")}</button>`;
 // a ring around each button in turn, with a word on it. What is behind waits until it is over
 function tour() {
-  const d = $("tour"); let n = 0, at = null; const stood = stoodAs(), p = by(open) || by(start); noTongues(); $("menu").hidden = true; $("side").hidden = true; tab(false); if (covers()) noPanels();
+  const d = $("tour"); let n = 0, at = null; const stood = stoodAs(), p = by(open) || by(start); noPrefs(); $("menu").hidden = true; $("side").hidden = true; tab(false); if (covers()) noPanels();
   const stand = () => { if (rec !== stood.rec) { d.close(); return; } const seen = (e) => { const r = e?.getBoundingClientRect(); return !!r && r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
     at = TOUR[n][4](p).find(seen) || null; const r = at?.getBoundingClientRect(), t = $("tourTip"), s = $("tourRing"), say = $("tourSay"), read = say.scrollTop; t.style.maxHeight = ""; const w = t.offsetWidth; let h = t.offsetHeight; say.scrollTop = read; s.hidden = !r; t.style.left = t.style.top = ""; if (!r) { t.style.left = (innerWidth - w) / 2 + "px"; t.style.top = (innerHeight - h) / 2 + "px"; return; }
     Object.assign(s.style, { left: r.x - 6 + "px", top: r.y - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" }); const under = r.bottom + 18 + h < innerHeight, over = r.y - h - 18 > 0, large = r.height > h + 90, low = !under && !over && !large && r.right + 18 + w >= innerWidth && r.x - w - 18 <= 0, side = !under && !over && !low, x = !side ? r.x + r.width / 2 - w / 2 : r.right + 18 + w < innerWidth ? r.right + 18 : r.x - w - 18, above = r.y - 30, below = innerHeight - r.bottom - 30; if (low) { h = Math.min(h, Math.max(above, below)); t.style.maxHeight = h + "px"; say.scrollTop = read; } const y = under || low && below > above ? r.bottom + 18 : over || low ? r.y - h - 18 : large ? r.bottom - h - 12 : r.y + r.height / 2 - h / 2; // (beside it on a low screen, or at the end of a big one; no room there: as high as there is room for, and its list scrolls)
@@ -1284,18 +1283,19 @@ function tour() {
   const show = () => { if (!d.open) return; const [, name, what, before] = TOUR[n]; before(p); TOUR[n][4](p).find((e) => e?.getClientRects().length)?.scrollIntoView({ block: "nearest", inline: "nearest" }); $("tourName").textContent = $t(name); $("tourSay").innerHTML = what ? $t(what, { line: `<code>${n === 3 ? SAYS : LINEOF}</code>` }) : INSERT.map(([word, icon], k) => `<span>${svg(icon)}<span><b>${$t(word)}</b> ${$t(PUTS[k])}</span></span>`).join(""); $("tourAt").textContent = `${n + 0x01}/${TOUR.length}`; $("tourOn").textContent = n < TOUR.length - 0x01 ? $t("Next") : $t("Done"); $("tourNo").hidden = n >= TOUR.length - 0x01; stand(); };
   const again = new ResizeObserver(stand), slow = setInterval(stand, 200); // (the map slides there)
   $("tourOn").onclick = () => { if (++n < TOUR.length) setTimeout(show); else d.close(); }; $("tourNo").onclick = () => d.close();
-  d.onclose = () => { clearInterval(slow); again.disconnect(); $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", "false"); noTongues(); standAgain(stood); }; d.showModal(); show(); again.observe(document.body); $("tourOn").focus();
+  d.onclose = () => { clearInterval(slow); again.disconnect(); $("menu").hidden = true; $("bStory").setAttribute("aria-expanded", "false"); noPrefs(); standAgain(stood); }; d.showModal(); show(); again.observe(document.body); $("tourOn").focus();
 }
 // what a first chat needs, in the colours it has in a passage
 const samples = () => `<table class="keys says"><caption>${$t("Examples")}</caption>${[
   ["[chat Alice]", $t("Opens a private chat")], ["Alice: Hello!", $t("A message")], ["[[Go in|Hall]]", $t("A choice, and the passage it leads to")]].map(([l, what]) => `<tr><td><code>${paint(l).trimEnd()}</code></td><td>${what}</td></tr>`).join("")}</table>`;
 const shortcuts = () => {
-  const c = (k) => (MAC ? (k === "M" ? "⌃" : "⌘") + k : $t("Ctrl") + "+" + k), far = (k) => (MAC ? "⌘" : "Alt+") + k, l = [
+  const c = (k) => (MAC ? (k === "M" ? "⌃" : "⌘") + k : $t("Ctrl") + "+" + k), far = (k) => (MAC ? "⌘" : "Alt+") + k, held = (mac, pc) => (MAC ? mac + " " : pc + "+") + $t("click"), l = [
     [$t("Menu"), [c("L"), $t("My stories")], [c("K"), $t("Characters")], [c("V"), $t("Variables")], [c("M"), $t("Pictures, sounds and videos")], [c("F"), $t("Search")], [c("P"), $t("Live preview")], [c("E"), /* page */ $t("Export web page")]],
     [$t("Map"), ["N", $t("New passage")], [c("C"), $t("Back to the map")], [far("↑"), $t("Start of the story")], [far("↓"), $t("Furthest ending")], [far("←"), $t("Previous common point or checkpoint")], [far("→"), $t("Next common point or checkpoint")], [c("Z"), $t("Undo")], [MAC ? "⇧⌘Z" : c("Y"), $t("Redo")], [c("+"), $t("Zoom in")], [c("−"), $t("Zoom out")], [c("0"), $t("Zoom to fit")]],
-    [$t("Passage"), [c("S"), $t("Play from here")], [c("J"), $t("Link")], [c("E"), /* name */ $t("Between name and text")], ["Tab", $t("Next open passage")], [MAC ? "⇧Tab" : "Shift+Tab", $t("Previous open passage")]]];
+    [$t("Passage"), [c("S"), $t("Play from here")], [c("J"), $t("Link")], [c("E"), /* name */ $t("Between name and text")], ["Tab", $t("Next open passage")], [MAC ? "⇧Tab" : "Shift+Tab", $t("Previous open passage")]],
+    [$t("A link's target, in the text"), [held("⌘", $t("Ctrl")), $t("Open the passage")], [held("⌥⌘", $t("Ctrl") + "+Alt"), $t("Open it the other way (new or same window)")], [held("⌥", "Alt"), $t("Copy title")]]];
   return `<table class="keys"><caption>${$t("Shortcut keys")}</caption>${l.map(([name, ...keys]) => `<tbody><tr><th colspan="2" scope="rowgroup">${name}</th></tr>${keys.map(([k, what]) => `<tr><td><kbd>${k}</kbd></td><td>${what}</td></tr>`).join("")}</tbody>`).join("")}</table>`; };
-$("bHelp").onclick = (e) => { noTongues(); side($t("Help"), `<div class="stack"><p style="margin:0">${$t("An editor for stories in campfire, a story format for Twine.")}</p>${basics()}${samples()}<a href="${GUIDE}chat-format.md" target="_blank" rel="noopener">${$t("Every line and setting")}</a><a href="${GUIDE}looks.md#a-skin" target="_blank" rel="noopener">${$t("Themes, colours and style sheets")}</a><a href="${GUIDE}first-story.md" target="_blank" rel="noopener">${$t("The writer's guide")}</a>${shortcuts()}<p class="note" style="margin:0">${$t("Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the {license}.", { license: `<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">${$t("Creative Commons 3.0 Attribution License")}</a>` })}</p></div>`); $("bTour").onclick = tour; if (!e.detail) $("close").focus(); };
+$("bHelp").onclick = (e) => { noPrefs(); side($t("Help"), `<div class="stack"><p style="margin:0">${$t("An editor for stories in campfire, a story format for Twine.")}</p>${basics()}${samples()}<a href="${GUIDE}chat-format.md" target="_blank" rel="noopener">${$t("Every line and setting")}</a><a href="${GUIDE}looks.md#a-skin" target="_blank" rel="noopener">${$t("Themes, colours and style sheets")}</a><a href="${GUIDE}first-story.md" target="_blank" rel="noopener">${$t("The writer's guide")}</a>${shortcuts()}<p class="note" style="margin:0">${$t("Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the {license}.", { license: `<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">${$t("Creative Commons 3.0 Attribution License")}</a>` })}</p></div>`); $("bTour").onclick = tour; if (!e.detail) $("close").focus(); };
 const side = (title, html, name = "side") => {
   const s = $(name), was = !s.hidden, own = name === "side", all = `<div class="row"><h2>${title}</h2>${ib("x", $t("Close"), own ? 'id="close"' : "data-shut")}</div>${html}`, at = own || !was ? 0 : s.scrollTop;
   if (!redoing) tab(false); if (!was) order = [...order.filter((n) => n !== name), name]; 
@@ -1351,7 +1351,7 @@ function hop(step) {
 }
 // shows a passage, selected. On a phone a window hides the map, so the passage opens in it, or with bare the windows make way; so they do where they leave no room
 function arrive(to, bare) {
-  tab(false); const small = broad() < 700; if (covers()) noPanels(); if (small && wins.length && !aiming && !bare) { const b = box(to); view.x = broad() / 2 - b.cx * view.z; view.y = map.clientHeight / 2 - b.cy * view.z; openIt(to.id); return; }
+  tab(false); const small = broad() < 700; if (covers()) noPanels(); if (small && wins.length && !joining && !bare) { const b = box(to); view.x = broad() / 2 - b.cx * view.z; view.y = map.clientHeight / 2 - b.cy * view.z; openIt(to.id); return; }
   gap(); const aside2 = () => wins.find((w) => !below().includes(w)); while (bare && aside2() && (small || !clear.wide)) { lower(aside2().id); settle(); gap(); } visit(to);
 }
 // to the ending that is the most choices away from the passage selected, or from the start

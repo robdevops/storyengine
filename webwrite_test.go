@@ -69,7 +69,7 @@ func TestWritePage(t *testing.T) {
   // the bar adds after the line the cursor is in, also when the last line is a name left alone; a toast over the bar lets a tap through
   const was = w.text.value; w.text.value = "Alice: One.\nAlice: Two.\nBob: "; w.text.setSelectionRange(3, 3); const q = (c) => w.el.querySelector(c); click(q('.wmark')); got.push(q(".pmark").offsetWidth > 0); click(q('.pmark [data-m="2"]')); click(q('.ins [aria-label="Wait"]')); click(q('.pmedia [data-m="1"]')); got.push(q(".pmedia").hidden, w.text.value); const rule = (n) => { click(q(".ins [aria-label='" + n + "']")); return !q(".pform").hidden && q(".pform").textContent; }, one = rule("If"), other = rule("Set variable"); got.push(!!one && !!other && one !== other, rule("Set variable")); click(q(".wlooks")); got.push(q(".sw").offsetWidth > 0, q(".ppal .note").offsetWidth); w.text.value = "[ending The gate: Shut.]"; w.text.dispatchEvent(new Event("input")); got.push(q(".sw").offsetWidth, q(".ppal .note").offsetWidth > 0, q(".ppal .wrap").offsetWidth > 0); w.text.value = was; w.text.dispatchEvent(new Event("input")); got.push(getComputedStyle($("toast")).pointerEvents); away(w.id);
   // a finger that moves the map while a passage is picked to join to picks none; a tap does, and its click is for nothing
-  const lines = () => links(by(p.id).text).length, had2 = lines(); openIt(p.id); join(p); aim(true); touch("down", 7, 300, 300, card("Shut")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(lines() - had2, !!joining); touch("down", 7, 300, 300, card("Shut")); got.push(lines() - had2); touch("up", 7, 300, 300); click(win(p.id).el.querySelector(".wdel")); got.push(lines() - had2, !!joining, $("sure").open); away(p.id);
+  const lines = () => links(by(p.id).text).length, had2 = lines(); openIt(p.id); join(p); touch("down", 7, 300, 300, card("Shut")); touch("move", 7, 340, 300); touch("up", 7, 340, 300); got.push(lines() - had2, !!joining); touch("down", 7, 300, 300, card("Shut")); got.push(lines() - had2); touch("up", 7, 300, 300); click(win(p.id).el.querySelector(".wdel")); got.push(lines() - had2, !!joining, $("sure").open); away(p.id);
   // on a touch screen a new height leaves the view alone, and a new width fits the story
   const media2 = window.matchMedia, frames = () => new Promise((r) => setTimeout(r, 150)); window.matchMedia = (m) => (m === "(pointer:coarse)" ? { matches: true } : media2(m)); await frames(); view = { z: 1.2, x: -300, y: -300 }; place(); map.style.height = "300px"; await frames(); got.push(view.x); map.style.width = "350px"; await frames(); got.push(view.x === -300);
   return { got, text };
@@ -288,7 +288,7 @@ func TestWritePageExport(t *testing.T) {
   // a click on the empty map leaves the open passages; the labels are icons
   map.setPointerCapture = () => {}; step(); by(start).text += "\n[wait 5s]\n[if seen]\nAlice: Hi.\n[end if]"; remake(by(start)); map.style.width = "1600px"; await new Promise((r) => setTimeout(r, 150)); for (const q of P.slice(0, 2)) openIt(q.id); const had = wins.length; for (const k of ["down", "up"]) map.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, pointerId: 7, isPrimary: true, clientX: 5, clientY: 5 }));
   got.push(had, wins.length, tray.length, [...$("cards").querySelector("[data-id=\"" + start + "\"] footer").children].map((x) => x.title || x.textContent).join());
-  $("bStory").click(); got.push([...$("menu").querySelectorAll("button[data-t]")].every((x) => x.querySelector("svg path")) && !$("menu").querySelector("[data-t=langs]") && $("bLang").getAttribute("aria-label").includes("English")); $("menu").hidden = true;
+  $("bStory").click(); got.push([...$("menu").querySelectorAll("button[data-t]")].every((x) => x.querySelector("svg path")) && !$("menu").querySelector("[data-t=langs]")); $("menu").hidden = true;
   // a press that only closes the menu, or a right click, leaves the passages up; a stray page beside a project is skipped
   { const go = (o, button) => { for (const q of P.slice(0, 2)) openIt(q.id); $("menu").hidden = !o; for (const k of ["down", "up"]) map.dispatchEvent(new PointerEvent("pointer" + k, { bubbles: true, button, pointerId: 7, isPrimary: true, clientX: 5, clientY: 5 })); $("menu").hidden = true; return wins.length; }; got.push([go(true, 0), go(false, 2), go(false, 0)].map((x) => !x).join()); }
   // new passages go round the palette from the newest one's colour; black is for endings
@@ -1248,6 +1248,68 @@ func TestWriteDesktopMode(t *testing.T) {
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("got %q, want %q", got, want)
 	}
+}
+
+// Link, above a passage's text, lets its target be picked on the map: the
+// pointer is a crosshair until then. A narrow map hides the passage's window
+// for that, a wide one keeps it.
+func TestWritePick(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Fatal(err)
+	}
+	const script = `
+  while (!run.at) await new Promise((r) => setTimeout(r, 20));
+  lay(":: StoryData\n{\"format\":\"campfire\",\"start\":\"Gate\"}\n\n:: Gate\n[chat Alice]\nAlice: Hi.\n[[Path]]\n\n:: Path\nAlice: Light.\n\n:: Well\nBob: Wet."); draw();
+  const got = [], card = (n) => $("cards").querySelector("[data-id=\"" + named(n).id + "\"]"), look = () => { const w = win(named("Gate").id).el; return [getComputedStyle(map).cursor.startsWith("url("), getComputedStyle(card("Well")).cursor.startsWith("url("), getComputedStyle(w).display !== "none"].join(); };
+  openIt(named("Gate").id); got.push(look()); const t = win(named("Gate").id).text; t.focus(); t.setSelectionRange(0, 0);
+  const link = () => win(named("Gate").id).el.querySelector(".wjoin").click(); link(); got.push(look(), !!joining, $("join").hidden); joined(); got.push(look());
+  link(); joined(named("Well")); got.push(look(), links(named("Gate").text).map((l) => l.to).join());
+  return got.map(String);`
+	for size, picking := range map[string]string{"1400,900": "true,true,true", "520,900": "true,true,false"} {
+		var got []string
+		sitePage(t, out, "write", script, &got, "--window-size="+size)
+		want := []string{"false,false,true", picking, "true", "false", "false,false,true", "false,false,true", "Path,Well"}
+		if strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Errorf("%s: got %q, want %q", size, got, want)
+		}
+	}
+}
+
+// The language is in the account's menu, in the editor as on the site's other
+// pages: the story is saved before the page is left for another language, and
+// the page stays if that fails. A site without accounts has a button for it.
+func TestWriteLanguageMenu(t *testing.T) {
+	const press = `
+  const until = async (f) => { for (let n = 0; !f(); n++) { if (n > 300) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 30)); } }, got = [], kept = () => localStorage.getItem("campfires-language") || "", shown = (e) => !e.hidden;`
+	const menu = press + `
+  const top = document.getElementById("account"), list = document.getElementById("accountMenu"), row = () => list.querySelector("[aria-label^='Language:']"); top.click();
+  got.push([row().textContent, row().getAttribute("aria-label"), !document.getElementById("language")].join()); row().click(); got.push([list.querySelectorAll("button[lang]").length, document.activeElement.lang, shown(list)].join());
+  list.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); got.push([shown(list), document.activeElement.id].join());
+  top.click(); got.push(!!row()); row().click(); list.querySelector("[lang=en]").click(); got.push([shown(list), kept()].join());`
+	run := func(page, script, library string, want ...string) {
+		t.Helper()
+		out := t.TempDir()
+		cmd := exec.Command("node", "scripts/site.js", out)
+		cmd.Env = append(os.Environ(), "LIBRARY="+library)
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, b)
+		}
+		var got []string
+		sitePage(t, out, page, script+"\n  return got.map(String);", &got, "--lang=en-US")
+		if strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Errorf("%s: got %q, want %q", page, got, want)
+		}
+	}
+	all := []string{"LanguageEn,Language: English,true", "8,en,true", "false,account", "true", "false,en"}
+	run("stories", menu, "https://stories.test", all...)
+	run("write", `while (!run.at) await new Promise((r) => setTimeout(r, 20));`+menu+`
+  step(); by(start).text += "\nAlice: Over here."; draw(); got.push(await chooseLanguage.first(), (await shelf.get(rec.id)).text.includes("Over here."));
+  trouble = "No room left."; await chooseLanguage("de"); got.push($("toast").textContent, kept(), location.pathname);`, "https://stories.test",
+		append(all, "true", "true", "No room left.", "en", "/write/")...)
+	run("write", press+`
+  await until(() => run.at); const b = document.querySelector("#language button"), list = document.getElementById("languageMenu"); b.click(); got.push([b.textContent, shown(list), list.children.length, document.activeElement.lang].join());
+  list.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); got.push([shown(list), document.activeElement === b, !document.getElementById("account")].join());`, "", "En,true,8,en", "false,true,true")
 }
 
 // A passage's window is as tall as its text and some white space, and two of

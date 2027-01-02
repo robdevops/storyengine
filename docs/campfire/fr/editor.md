@@ -75,8 +75,8 @@ le menu de l’engrenage en haut à droite, inverse les deux. Dans un
 texte, cliquez avec Ctrl ou ⌘ enfoncée sur le nom où mène un lien : ce passage s’ouvre
 là où ce réglage l’indique, ou à l’inverse avec Alt (⌥) en plus. Un clic avec Alt (⌥)
 seule copie le nom. *Copier le titre*, dans
-le champ du titre et dans la barre de la carte, copie le titre du passage. Le curseur *Opacité* des fenêtres et des panneaux, la langue et
-l’aide se trouvent aussi dans ce menu. Faites glisser le bord
+le champ du titre et dans la barre de la carte, copie le titre du passage. Le curseur *Opacité* des fenêtres et des panneaux et
+l’aide se trouvent aussi dans ce menu. La langue est à côté, dans le menu du compte. Faites glisser le bord
 d’une fenêtre, côté carte, pour changer sa largeur ; un double-clic rétablit la
 largeur habituelle. La carte reste en place. *Voir dans l’arbre de l’histoire*, au-dessus du
 texte, amène la carte jusqu’au passage. *Ce qui mène ici* montre les passages qui ont un

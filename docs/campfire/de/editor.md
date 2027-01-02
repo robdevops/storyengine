@@ -76,7 +76,7 @@ Text mit gedrückter Strg-Taste (⌘) auf den Namen, zu dem ein Link führt, und
 Abschnitt öffnet sich dort, wo diese Einstellung es vorgibt, mit Alt (⌥) dazu
 umgekehrt. Ein Klick nur mit Alt (⌥) kopiert den Namen. *Titel kopieren*, im
 Titelfeld und in der Leiste auf der Karte, kopiert den Titel des Abschnitts. In diesem Menü sind auch
-der Regler *Deckkraft* (für Fenster und Leisten), die Sprache und die Hilfe. Zieh den
+der Regler *Deckkraft* (für Fenster und Leisten) und die Hilfe. Die Sprache steht im Kontomenü daneben. Zieh den
 Rand eines Fensters neben der Karte, um seine Breite zu ändern; ein Doppelklick darauf
 stellt die übliche wieder her. Die Karte bleibt, wo sie ist. *Im Geschichtenbaum zeigen* über dem Text
 bewegt die Karte zum Abschnitt. *Was hierher führt* zeigt die Abschnitte mit einem Link

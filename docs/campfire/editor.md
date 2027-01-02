@@ -69,7 +69,7 @@ In a passage's text, click the name a link leads to with Ctrl or ⌘ held, and t
 passage opens where this setting says; hold Alt (⌥) as well for the other way. A click
 with only Alt (⌥) held copies the name.
 *Copy title*, in a passage's title field and on the map's toolbar, copies the title.
-The *Opacity* slider, *Language* and *Help* are there as well. Drag a window's edge
+The *Opacity* slider and *Help* are there as well. *Language* is in the account menu beside it. Drag a window's edge
 beside the map to change its width; a double click there brings the usual one back.
 The map stays where it is. *Show on the tree map*, above the text, moves the map to the passage. *What links here* lists the passages
 that lead to this one: click one to go there, or the bin
