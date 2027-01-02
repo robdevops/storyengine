@@ -153,6 +153,14 @@ finales siempre son negros, y el negro es solo para ellos.
   100 MB, y cada historia puede tener hasta 25 MB. Al cerrar sesión, el editor pregunta
   si quieres quitar tus historias de ese navegador, y nombra las que faltan en tu
   cuenta.
+- Por si hay un accidente, el editor guarda versiones anteriores de cada historia: cuando
+  algo cambia, como mucho una vez por hora, aparta la historia como estaba, con sus imágenes
+  y sonidos. En *Mis historias*, el reloj con una flecha junto a una historia las muestra.
+  Abrir una deja la historia como está ahora; si cambias la anterior, pasa a ser una historia
+  aparte. *Recuperar esta versión* la convierte de nuevo en la historia, y la que sustituye
+  queda entre las anteriores. Cada una se conserva una semana; después, la última de cada
+  día, hasta 200. Están solo en el navegador donde escribiste, y se van al borrar allí la
+  historia.
 - *Importar* abre todo lo que el editor produce: el zip del proyecto, un archivo `.twee`
   (también de Twine o de un editor de texto), una página web exportada (`.html`) y la app de
   Android (`.apk`) de una historia. *Exportar Twee* crea un archivo para Twine, que muestra

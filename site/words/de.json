@@ -1246,5 +1246,19 @@
  "Home": "Pos1",
  "End": "Ende",
  "Page Up": "Bild ↑",
- "Page Down": "Bild ↓"
+ "Page Down": "Bild ↓",
+ "No older versions yet": "Noch keine älteren Versionen",
+ "{when}. Made from an older version": "{when}. Aus einer älteren Version",
+ "\"{title}\" as it was before changes, once an hour. Opening one leaves the story as it is now.": "„{title}“, wie es vor Änderungen war, einmal pro Stunde. Eine zu öffnen lässt die Geschichte, wie sie jetzt ist.",
+ "As it is now": "Wie es jetzt ist",
+ "Older versions are only in this browser. Deleting the story deletes them too.": "Ältere Versionen sind nur in diesem Browser. Mit der Geschichte werden auch sie gelöscht.",
+ "This story isn't in this browser any more.": "Die Geschichte fehlt inzwischen in diesem Browser.",
+ "The story is open in another tab. Close that tab first.": "Die Geschichte ist in einem anderen Tab offen. Schließe zuerst diesen Tab.",
+ "This version is the story now. The one before it is among the older versions.": "Diese Version ist jetzt die Geschichte. Die vorherige ist bei den älteren Versionen.",
+ "The older version you changed is a story of its own now.": "Die geänderte ältere Version ist jetzt eine eigene Geschichte.",
+ "Version from {when}": "Version vom {when}",
+ "If you change it, it becomes a story of its own.": "Wenn du sie änderst, wird sie eine eigene Geschichte.",
+ "Back to the story now": "Zurück zur jetzigen Geschichte",
+ "Restore this version": "Zu dieser Version zurückkehren",
+ "This version isn't here any more.": "Diese Version fehlt inzwischen."
 }

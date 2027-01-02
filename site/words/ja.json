@@ -1246,5 +1246,19 @@
  "Home": "Home",
  "End": "End",
  "Page Up": "PageUp",
- "Page Down": "PageDown"
+ "Page Down": "PageDown",
+ "No older versions yet": "古い版はまだありません",
+ "{when}. Made from an older version": "{when}。古い版から作成",
+ "\"{title}\" as it was before changes, once an hour. Opening one leaves the story as it is now.": "変更前の「{title}」を1時間ごとに保存しています。古い版を開いても、今の物語は変わりません。",
+ "As it is now": "今の状態",
+ "Older versions are only in this browser. Deleting the story deletes them too.": "古い版はこのブラウザーだけにあります。物語を削除すると、古い版も削除されます。",
+ "This story isn't in this browser any more.": "この物語はもうこのブラウザーにありません。",
+ "The story is open in another tab. Close that tab first.": "この物語は別のタブで開いています。先にそのタブを閉じてください。",
+ "This version is the story now. The one before it is among the older versions.": "この版が今の物語になりました。その前の版は古い版の中にあります。",
+ "The older version you changed is a story of its own now.": "変更した古い版は、別の物語になりました。",
+ "Version from {when}": "{when}の版",
+ "If you change it, it becomes a story of its own.": "変更すると、別の物語になります。",
+ "Back to the story now": "今の物語に戻る",
+ "Restore this version": "この版に戻す",
+ "This version isn't here any more.": "この版はもうありません。"
 }

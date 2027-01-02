@@ -1697,3 +1697,48 @@ func TestWriteCalmPreview(t *testing.T) {
 		t.Errorf("got %q", s)
 	}
 }
+
+// Older versions of a story: put by before a change, once an hour; looked at without touching the story, and gone back to
+func TestWriteOlder(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no Node")
+	}
+	out := t.TempDir()
+	if b, err := exec.Command("node", "scripts/site.js", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	var got struct {
+		Error string
+		Got   []string
+	}
+	sitePage(t, out, "write", `
+  const until = async (f) => { for (let n = 0; !await f(); n++) { if (n > 400) throw new Error("waited for " + f); await new Promise((r) => setTimeout(r, 25)); } };
+  await until(() => run.at); const got = [], real = Date.now; let gone = 0; Date.now = () => real() + gone; const say = (...a) => got.push(a.join("|"));
+  const write = async (w) => { named("Gate").text = "Alice: " + w; draw(); await flush(); await shelf.past.ids(); await new Promise((r) => setTimeout(r, 60)); }, all = async (id) => { const o = []; for (const v of await shelf.past.list(id)) { const [b, m] = await shelf.past.get(id, v.changed); o.push(b.text.match(/Alice: (\w+)/)[1] + [...m.keys()].map((n) => "+" + n).join("")); } return o.join(); };
+  const button = () => $("mine").querySelector("[data-past=\"" + id + "\"]"), now = async () => (await shelf.get(id)).text.match(/Alice: (\w+)/)[1];
+  await bring(new File([":: StoryTitle\nThe gate\n\n:: Gate\n[chat Alice]\nAlice: none\n[ending Done: Bye.]\n"], "gate_en.twee")); const id = rec.id;
+  await write("one"); await write("two"); await stories(); say("new", await all(id), button().disabled, button().getAttribute("aria-label"));
+  gone += 37e5; await write("three"); await write("four"); say("an hour on", await all(id));
+  // a picture that is replaced is in the version before it
+  gone += 37e5; await keepFile("gate.png", new Blob(["a"])); gone += 37e5; await keepFile("gate.png", new Blob(["b"])); say("files", await all(id), await (await shelf.past.get(id, (await shelf.past.list(id))[0].changed))[1].get("gate.png").text());
+  await stories(); say("button", button().disabled, button().getAttribute("aria-label")); button().click(); await until(() => $("side").querySelector("[data-at]")); say("list", $("side").querySelectorAll("[data-at]").length, $("side").querySelector(".on").dataset.at);
+  // looked at: the story stays as it is, and nothing is kept
+  const at = [...$("side").querySelectorAll("[data-at]")].pop(); at.click(); await until(() => !$("older").hidden); await flush(); say("look", named("Gate").text.includes("two"), await now(), (await shelf.list()).length, stored, media.size);
+  $("olderNow").click(); await until(() => rec?.id === id && stored); say("back", $("older").hidden, named("Gate").text.includes("four"), media.size);
+  // changed: a story of its own
+  await lookAt(id, +at.dataset.at); await write("five"); say("changed", $("older").hidden, rec.id !== id, await now(), (await shelf.list()).length); await stories(); say("told", $("mine").textContent.includes("Made from an older version"));
+  // gone back to: the one before it is a version too
+  await lookAt(id, +at.dataset.at); $("olderBack").click(); await until(() => rec?.id === id && stored); say("restored", $("older").hidden, await now(), await all(id), media.size, (await shelf.list()).length, D.title);
+  // another version that comes from the account or the library takes its place: always put by, within the hour too
+  const n0 = (await shelf.past.list(id)).length; await shelf.keep({ ...await shelf.get(id), changed: Date.now() + 5 }, media); say("replaced", (await shelf.past.list(id)).length - n0);
+  // thinned out: after a week the last of each day
+  const t0 = new Date(2026, 0, 5, 9).getTime(), r = { ...rec, id: "x" }; for (const h of [0, 2, 4, 30, 32]) await shelf.past.add({ ...r, changed: t0 + h * 36e5 }, media, true, t0 + h * 36e5 + 1); const kept = async () => (await shelf.past.list("x")).map((v) => (v.changed - t0) / 36e5).join(); say("five", await kept());
+  await shelf.past.add({ ...r, changed: t0 + 2400 * 36e5 }, media, true, t0 + 2400 * 36e5); say("thinned", await kept());
+  await dropHere(id); say("deleted", (await shelf.past.list(id)).length, (await shelf.past.ids()).has("x")); return { got };`, &got)
+	want := []string{"new||true|No older versions yet", "an hour on|two", "files|four+gate.png,four,two|a", "button|false|Older versions of The gate", "list|4|0",
+		"look|true|four|1|false|0", "back|true|true|1", "changed|true|true|four|2", "told|true", "restored|true|two|four+gate.png,four+gate.png,four,two|0|2|The gate",
+		"replaced|1", "five|32,30,4,2,0", "thinned|2400,32,4", "deleted|0|true"}
+	if !reflect.DeepEqual(got.Got, want) {
+		t.Errorf("%s\n got %q\nwant %q", got.Error, got.Got, want)
+	}
+}

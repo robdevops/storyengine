@@ -1246,5 +1246,19 @@
  "Home": "Home",
  "End": "End",
  "Page Up": "Page Up",
- "Page Down": "Page Down"
+ "Page Down": "Page Down",
+ "No older versions yet": "还没有旧版本",
+ "{when}. Made from an older version": "{when}。由旧版本而来",
+ "\"{title}\" as it was before changes, once an hour. Opening one leaves the story as it is now.": "“{title}”在更改之前的样子，每小时保存一次。打开旧版本不会改变现在的故事。",
+ "As it is now": "现在的样子",
+ "Older versions are only in this browser. Deleting the story deletes them too.": "旧版本只在这个浏览器中。删除故事时，旧版本也会一起删除。",
+ "This story isn't in this browser any more.": "这个故事已不在这个浏览器中。",
+ "The story is open in another tab. Close that tab first.": "这个故事在另一个标签页中打开着。请先关闭那个标签页。",
+ "This version is the story now. The one before it is among the older versions.": "这个版本现在就是故事。之前的版本在旧版本中。",
+ "The older version you changed is a story of its own now.": "你更改的旧版本现在是一个单独的故事。",
+ "Version from {when}": "{when} 的版本",
+ "If you change it, it becomes a story of its own.": "如果更改它，它会成为一个单独的故事。",
+ "Back to the story now": "回到现在的故事",
+ "Restore this version": "恢复到这个版本",
+ "This version isn't here any more.": "这个版本已不在这里。"
 }

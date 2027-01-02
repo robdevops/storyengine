@@ -1246,5 +1246,19 @@
  "Home": "Home",
  "End": "End",
  "Page Up": "Page Up",
- "Page Down": "Page Down"
+ "Page Down": "Page Down",
+ "No older versions yet": "아직 이전 버전이 없습니다",
+ "{when}. Made from an older version": "{when}. 이전 버전에서 만듦",
+ "\"{title}\" as it was before changes, once an hour. Opening one leaves the story as it is now.": "변경하기 전의 \"{title}\"을(를) 한 시간에 한 번 남겨 둡니다. 이전 버전을 열어도 지금 이야기는 그대로입니다.",
+ "As it is now": "지금 상태",
+ "Older versions are only in this browser. Deleting the story deletes them too.": "이전 버전은 이 브라우저에만 있습니다. 이야기를 삭제하면 함께 삭제됩니다.",
+ "This story isn't in this browser any more.": "이 이야기는 더 이상 이 브라우저에 없습니다.",
+ "The story is open in another tab. Close that tab first.": "이야기가 다른 탭에 열려 있습니다. 먼저 그 탭을 닫으세요.",
+ "This version is the story now. The one before it is among the older versions.": "이제 이 버전이 이야기입니다. 그 전 버전은 이전 버전에 있습니다.",
+ "The older version you changed is a story of its own now.": "변경한 이전 버전은 이제 별도의 이야기입니다.",
+ "Version from {when}": "{when} 버전",
+ "If you change it, it becomes a story of its own.": "변경하면 별도의 이야기가 됩니다.",
+ "Back to the story now": "지금 이야기로 돌아가기",
+ "Restore this version": "이 버전으로 되돌리기",
+ "This version isn't here any more.": "이 버전은 더 이상 없습니다."
 }
