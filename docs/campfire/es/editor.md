@@ -89,24 +89,24 @@ del relato. También marca nombres y comandos.
 
 | Atajo | En una Mac | Qué hace |
 |---|---|---|
-| **Menú** | | |
-| Ctrl+L | ⌘L | Abre *Mis historias* |
-| Ctrl+K | ⌘K | Abre los personajes |
+| **General** | | |
+| Ctrl+O | ⌘O | Abre *Mis historias* |
+| Ctrl+C | ⌃C | Abre los personajes; si hay texto seleccionado, lo copia |
 | Ctrl+V | ⌘V | Abre las variables |
 | Ctrl+M | ⌃M | Abre las imágenes, los sonidos y los videos |
 | Ctrl+F | ⌘F | Abre la búsqueda |
 | Ctrl+P o Shift+P | ⌘P o ⇧P | Muestra u oculta la vista previa |
 | Ctrl+E | ⌘E | Exporta la página web |
-| Ctrl | ⌘ | Al abrir un pasaje: invierte “Abrir pasajes en ventanas nuevas” (en el mapa, los nombres de una línea, los resultados de búsqueda, Qué lleva aquí, los enlaces del texto y Volver) |
+| Ctrl | ⌘ | Mantén presionada para invertir la preferencia de “ventanas nuevas” al abrir un pasaje |
 | **Mapa** | | |
-| N | N | Crea un pasaje nuevo |
+| Alt+N | ⌃N | Crea un pasaje nuevo |
 | Enter | Enter | Abrir el pasaje seleccionado, o los dos pasajes de una línea |
 | Alt+↑ o Inicio | ⌘↑ o Inicio | Va al inicio de la historia |
 | Alt+↓ o Fin | ⌘↓ o Fin | Va al final más lejano al que se llega desde el pasaje |
 | Alt+←, Alt+→ o RePág, AvPág | ⌘←, ⌘→ o RePág, AvPág | Va al punto común o de regreso anterior o siguiente |
-| Shift o Ctrl con las flechas | ⇧ o ⌃ con las flechas | Mueven el mapa |
+| Shift o Ctrl con las flechas | ⇧ o ⌃ con las flechas | Desplazar el lienzo |
 | Arrastrar | Arrastrar | Seleccionar los pasajes dentro de un recuadro |
-| Shift+arrastrar o arrastrar con el botón central | ⇧ arrastrar o arrastrar con el botón central | Mueve el mapa |
+| Shift+arrastrar o arrastrar con el botón central | ⇧ arrastrar o arrastrar con el botón central | Desplazar el lienzo |
 | Ctrl+Z | ⌘Z | Deshacer |
 | Ctrl+Y o Ctrl+Shift+Z | ⇧⌘Z | Rehacer |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Acerca o aleja el mapa |
@@ -116,9 +116,12 @@ del relato. También marca nombres y comandos.
 | Ctrl+clic | ⌘ clic | Seleccionar varios pasajes |
 | **Pasaje** | | |
 | Ctrl+S | ⌘S | Reproduce desde el pasaje |
-| Ctrl+J | ⌘J | Une el pasaje con otro |
-| Ctrl+E | ⌘E | Cambiar entre editar el título y el texto; Enter o Tab en el título lleva al texto |
-| Ctrl+C | ⌘C | Cambiar entre el pasaje y el mapa; si hay texto seleccionado, lo copia |
+| Ctrl+L | ⌘L | Une el pasaje con otro |
+| Ctrl+R o Ctrl+E | ⌃R o ⌘E | Cambiar entre editar el título y el texto; Enter o Tab en el título lleva al texto |
+| Alt+T | ⌃T | Cambiar entre el pasaje y el mapa |
+| Ctrl+B, I | ⌘B, I | Pone en negrita o en cursiva las palabras seleccionadas, o la palabra donde está el cursor |
+| Ctrl+Shift+X | ⇧⌘X | Las tacha |
+| Inicio, Fin | Inicio, Fin | Van al inicio o al fin de la línea, aunque ocupe varias filas |
 | Esc | Esc | Cierra el pasaje |
 | Tab, Shift+Tab | Tab, ⇧Tab | Va al siguiente pasaje abierto o al anterior |
 | Ctrl+arrastrar | ⌘ arrastrar | Mover el pasaje, el panel o la vista previa |
@@ -263,6 +266,6 @@ Mientras tanto, la barra inferior del mapa se oculta.
 *Tema* define los colores, las fuentes y los sonidos, que [un archivo de
 tema](looks.md#a-theme-file) lleva a otra historia.
 
-*Información*, en el menú, tiene el título de la historia, su miniatura, su idioma y sus
+*Información*, en el menú, tiene el título de la historia, su miniatura, sus etiquetas, su idioma y sus
 [ajustes](chat-format.md#settings): recordatorios, el estado ocupado y más. Una imagen
 llamada `icon`, agregada en *Imágenes y sonidos*, pasa a ser la miniatura.

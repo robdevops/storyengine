@@ -84,24 +84,24 @@ It marks names and commands too.
 
 | Shortcut | On a Mac | What it does |
 |---|---|---|
-| **Menu** | | |
-| Ctrl+L | ⌘L | Opens *My stories* |
-| Ctrl+K | ⌘K | Opens the characters |
+| **General** | | |
+| Ctrl+O | ⌘O | Opens *My stories* |
+| Ctrl+C | ⌃C | Opens the characters; selected words are copied instead |
 | Ctrl+V | ⌘V | Opens the variables |
 | Ctrl+M | ⌃M | Opens the pictures, sounds and videos |
 | Ctrl+F | ⌘F | Opens the search |
 | Ctrl+P or Shift+P | ⌘P or ⇧P | Shows or hides the live preview |
 | Ctrl+E | ⌘E | Exports the web page |
-| Ctrl | ⌘ | While opening a passage: invert “Passages open in new windows” (on the map, line labels, search results, What links here, links followed, Back) |
+| Ctrl | ⌘ | Hold to invert the “new window” preference when opening a passage |
 | **Map** | | |
-| N | N | Makes a new passage |
+| Alt+N | ⌃N | Makes a new passage |
 | Enter | Enter | Open the selected passage, or both passages of a line |
 | Alt+↑ or Home | ⌘↑ or Home | Selects the start |
 | Alt+↓ or End | ⌘↓ or End | Goes to the furthest ending that can be reached from the passage |
 | Alt+←, Alt+→ or Page Up, Page Down | ⌘←, ⌘→ or Page Up, Page Down | Go to the previous or the next common point or checkpoint |
-| Shift or Ctrl with the arrows | ⇧ or ⌃ with the arrows | Move the map |
+| Shift or Ctrl with the arrows | ⇧ or ⌃ with the arrows | Pan the canvas |
 | Drag | Drag | Select the passages in a box |
-| Shift+drag or middle button and drag | ⇧ drag or middle button and drag | Move the map |
+| Shift+drag or middle button and drag | ⇧ drag or middle button and drag | Pan the canvas |
 | Ctrl+Z | ⌘Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | ⇧⌘Z | Redo |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom the map in or out |
@@ -111,9 +111,12 @@ It marks names and commands too.
 | Ctrl+click | ⌘ click | Select several passages |
 | **Passage** | | |
 | Ctrl+S | ⌘S | Play from the passage |
-| Ctrl+J | ⌘J | Link the passage to another |
-| Ctrl+E | ⌘E | Toggle editing title or body; Enter or Tab in the title leads to the text |
-| Ctrl+C | ⌘C | Toggle between passage and map; selected words are copied instead |
+| Ctrl+L | ⌘L | Link the passage to another |
+| Ctrl+R or Ctrl+E | ⌃R or ⌘E | Toggle editing title or body; Enter or Tab in the title leads to the text |
+| Alt+T | ⌃T | Toggle between passage and map |
+| Ctrl+B, I | ⌘B, I | Makes the selected words bold or italic, or the word at the cursor |
+| Ctrl+Shift+X | ⇧⌘X | Strikes them through |
+| Home, End | Home, End | Go to the start or the end of the line, however many rows it takes |
 | Esc | Esc | Close the passage |
 | Tab, Shift+Tab | Tab, ⇧Tab | Go to the next or the previous open passage |
 | Ctrl+drag | ⌘ drag | Move the passage, panel or preview |
@@ -254,6 +257,6 @@ buttons under the text stay in view, and the map's lower bar is hidden.
 *Theme* sets the colours, fonts and sounds, which [a theme
 file](looks.md#a-theme-file) takes to another story.
 
-*Info*, in the menu, has the story's title, thumbnail and language, and its
+*Info*, in the menu, has the story's title, thumbnail, tags and language, and its
 [settings](chat-format.md#settings): reminders, the busy line and more. A picture named
 `icon`, added under *Pictures and sounds*, becomes the thumbnail.

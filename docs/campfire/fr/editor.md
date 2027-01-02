@@ -93,24 +93,24 @@ la langue de l’histoire. Il marque aussi les noms et les commandes.
 
 | Raccourci | Sur un Mac | Effet |
 |---|---|---|
-| **Menu** | | |
-| Ctrl+L | ⌘L | Ouvre *Mes histoires* |
-| Ctrl+K | ⌘K | Ouvre les personnages |
+| **Général** | | |
+| Ctrl+O | ⌘O | Ouvre *Mes histoires* |
+| Ctrl+C | ⌃C | Ouvre les personnages ; si du texte est sélectionné, le copie |
 | Ctrl+V | ⌘V | Ouvre les variables |
 | Ctrl+M | ⌃M | Ouvre les images, les sons et les vidéos |
 | Ctrl+F | ⌘F | Ouvre la recherche |
 | Ctrl+P ou Maj+P | ⌘P ou ⇧P | Affiche ou masque l’aperçu |
 | Ctrl+E | ⌘E | Exporte la page web |
-| Ctrl | ⌘ | À l’ouverture d’un passage : inverse « Ouvrir les passages dans de nouvelles fenêtres » (sur la carte, les noms d’une ligne, les résultats de recherche, Ce qui mène ici, les liens du texte et Retour) |
+| Ctrl | ⌘ | Maintenir pour inverser la préférence « nouvelles fenêtres » à l’ouverture d’un passage |
 | **Carte** | | |
-| N | N | Crée un nouveau passage |
+| Alt+N | ⌃N | Crée un nouveau passage |
 | Enter | Enter | Ouvrir le passage sélectionné, ou les deux passages d’une ligne |
 | Alt+↑ ou Début | ⌘↑ ou Début | Va au début de l’histoire |
 | Alt+↓ ou Fin | ⌘↓ ou Fin | Va à la fin la plus éloignée accessible depuis le passage |
 | Alt+←, Alt+→ ou Page préc., Page suiv. | ⌘←, ⌘→ ou Page préc., Page suiv. | Va au point commun ou de reprise précédent ou suivant |
-| Maj ou Ctrl avec les flèches | ⇧ ou ⌃ avec les flèches | Déplacent la carte |
+| Maj ou Ctrl avec les flèches | ⇧ ou ⌃ avec les flèches | Déplacer le canevas |
 | Glisser | Glisser | Sélectionner les passages dans un cadre |
-| Maj+glisser ou glisser avec le bouton du milieu | ⇧ glisser ou glisser avec le bouton du milieu | Déplace la carte |
+| Maj+glisser ou glisser avec le bouton du milieu | ⇧ glisser ou glisser avec le bouton du milieu | Déplacer le canevas |
 | Ctrl+Z | ⌘Z | Annuler |
 | Ctrl+Y ou Ctrl+Maj+Z | ⇧⌘Z | Rétablir |
 | Ctrl++, Ctrl+- | ⌘+, ⌘- | Zoom avant ou arrière sur la carte |
@@ -120,9 +120,12 @@ la langue de l’histoire. Il marque aussi les noms et les commandes.
 | Ctrl+clic | ⌘ clic | Sélectionner plusieurs passages |
 | **Passage** | | |
 | Ctrl+S | ⌘S | Joue à partir du passage |
-| Ctrl+J | ⌘J | Relie le passage à un autre |
-| Ctrl+E | ⌘E | Basculer entre le titre et le texte ; Entrée ou Tab dans le titre mène au texte |
-| Ctrl+C | ⌘C | Basculer entre le passage et la carte ; si du texte est sélectionné, le copie |
+| Ctrl+L | ⌘L | Relie le passage à un autre |
+| Ctrl+R ou Ctrl+E | ⌃R ou ⌘E | Basculer entre le titre et le texte ; Entrée ou Tab dans le titre mène au texte |
+| Alt+T | ⌃T | Basculer entre le passage et la carte |
+| Ctrl+B, I | ⌘B, I | Met en gras ou en italique les mots sélectionnés, ou le mot où se trouve le curseur |
+| Ctrl+Maj+X | ⇧⌘X | Les barre |
+| Début, Fin | Début, Fin | Vont aux deux bouts de la ligne, même si elle occupe plusieurs rangées |
 | Esc | Esc | Ferme le passage |
 | Tab, Maj+Tab | Tab, ⇧Tab | Va au passage ouvert suivant ou précédent |
 | Ctrl+glisser | ⌘ glisser | Déplacer le passage, le panneau ou l’aperçu |
@@ -275,6 +278,6 @@ boutons sous le texte restent visibles. La barre en bas de la carte est alors ma
 *Thème* règle les couleurs, les polices et les sons, qu’[un fichier de
 thème](looks.md#a-theme-file) permet de reprendre dans une autre histoire.
 
-*Infos*, dans le menu, contient le titre, la vignette et la langue de l’histoire, ainsi
+*Infos*, dans le menu, contient le titre, la vignette, les tags et la langue de l’histoire, ainsi
 que ses [réglages](chat-format.md#settings) : rappels, statut occupé, etc. Une image
 nommée `icon`, ajoutée dans *Images et sons*, devient la vignette.

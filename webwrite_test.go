@@ -831,17 +831,17 @@ func TestWriteShortcuts(t *testing.T) {
   localStorage.setItem("campfires-window", ""); while (!run.at) await new Promise((r) => setTimeout(r, 20));
   const out = [], rest = (ms) => new Promise((r) => setTimeout(r, ms)), press = (key, more = { ctrlKey: true }, on = document.body) => { const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }); on.dispatchEvent(e); return e.defaultPrevented; };
   const head = () => (panels().length ? $(panels().at(-1)).querySelector("h2")?.textContent : "shut"), off = () => shutAll();
-  for (const k of ["k", "v", "m"]) { out.push(press(k), head()); off(); }
+  for (const k of ["c", "v", "m"]) { out.push(press(k), head()); off(); }
   out.push(press("f"), head(), document.activeElement === $("look")); off(); $("bStory").click(); const first = $("menu").querySelector("button"); first.focus(); press("ArrowDown", {}, first); out.push(document.activeElement === $("menu").querySelectorAll("button")[1]); off();
   // another alphabet's letter counts by its key
-  out.push(press("\u043b", { ctrlKey: true, code: "KeyK" }), head()); off();
-  const n = P.length; press("n", {}); press("n"); out.push(P.length - n); press("z"); out.push(P.length - n); press("Z", { ctrlKey: true, shiftKey: true }); out.push(P.length - n); press("z"); press("z"); press("y"); out.push(P.length - n); press("z");
+  out.push(press("\u0441", { ctrlKey: true, code: "KeyC" }), head()); off();
+  const n = P.length; press("n", {}); press("n", { altKey: true }); out.push(P.length - n); press("z"); out.push(P.length - n); press("Z", { ctrlKey: true, shiftKey: true }); out.push(P.length - n); press("z"); press("z"); press("y"); out.push("again " + (P.length - n)); press("z");
   const folded = () => document.body.classList.contains("fold"); press("P", { shiftKey: true }); out.push(folded()); press("p"); out.push(folded());
   sel = new Set([start]); open = 0; draw(); press("ArrowRight", { altKey: true }); out.push(sel.has(start)); press("ArrowLeft", { altKey: true }); out.push(sel.has(start));
   // in a text
   openIt(P[0].id); const t = win(P[0].id).text, had = P.length; t.focus(); out.push(t.spellcheck, t.lang === D.lang); t.setSelectionRange(0, 3); out.push(press("c", undefined, t), press("v", undefined, t), press("n", {}, t), press("P", { shiftKey: true }, t), press("ArrowLeft", undefined, t), head(), P.length - had); out.push(press("m", undefined, t), head()); off();
   // with nothing marked, C goes from the text to the map, and back to that passage once nothing is selected
-  t.focus(); t.setSelectionRange(0, 0); out.push("map " + press("c", undefined, t), document.activeElement === t, [...sel].join() === P[0].id + ""); sel = new Set(); open = 0; draw(); press("c"); out.push([...sel].join() === P[0].id + "");
+  t.focus(); t.setSelectionRange(0, 0); out.push("map " + press("t", { altKey: true }, t), document.activeElement === t, [...sel].join() === P[0].id + ""); sel = new Set(); open = 0; draw(); press("t", { altKey: true }); out.push([...sel].join() === P[0].id + "");
   // twice on the empty map: closer, and with Shift away again. The open passage stays
   HTMLElement.prototype.setPointerCapture = () => {}; const at = { bubbles: true, pointerId: 9, pointerType: "mouse", button: 0, clientX: map.getBoundingClientRect().left + 30, clientY: map.getBoundingClientRect().bottom - 90 }, click = (more) => { for (const k of ["pointerdown", "pointerup"]) map.dispatchEvent(new PointerEvent(k, { ...at, ...more })); };
   await rest(500); const z = view.z; click(); click(); out.push(view.z > z); await rest(500); out.push(wins.length); click({ shiftKey: true }); click({ shiftKey: true }); out.push(Math.abs(view.z - z) < .001); await rest(500); out.push(wins.length); click(); await rest(500); out.push("up " + wins.length + ", down " + tray.length);
@@ -865,10 +865,10 @@ func TestWriteShortcuts(t *testing.T) {
   const [one, two] = P; wins.slice().forEach((w) => away(w.id)); document.activeElement?.blur(); out.push(press("Tab", {})); openIt(one.id); openIt(two.id); const text = () => row.findIndex((w) => w.text === document.activeElement), tabs = (more = {}) => { press("Tab", more, document.activeElement); return text() + (open === row[text()]?.id ? "ok" : "no"); };
   document.activeElement?.blur(); out.push(tabs(), tabs(), tabs(), tabs({ shiftKey: true }), tabs({ shiftKey: true }), press("Tab", {}, row[0].el.querySelector(".min"))); away(two.id); win(one.id).text.focus(); out.push(press("Tab", {}, document.activeElement));
   // in a passage: between its name and its text, play from it, and join it
-  const name = win(one.id).el.querySelector(".name"), it = () => (document.activeElement === name ? "name" : document.activeElement === win(one.id).text ? "text" : "none"); for (const k of ["t", "T", "e"]) { press(k, undefined, document.activeElement); out.push(it()); } press("e", undefined, document.activeElement); name.focus(); out.push(press("Tab", {}, name), it()); name.focus(); out.push(press("Tab", { shiftKey: true }, name), it()); win(one.id).text.focus();
-  press("e", undefined, document.activeElement); name.select(); document.execCommand("insertText", false, "Renamed"); press("Enter", {}, name); out.push(it(), by(one.id).title); let played = 0; win(one.id).el.querySelector(".wplay").addEventListener("click", () => played++); out.push(press("s", undefined, document.activeElement), played, it(), press("j", undefined, document.activeElement), joining === one.id); joined();
-  // from the map, the same letters export the story; T by itself as well, but not in a text
-  const files = [], save = window.showSaveFilePicker; saveAs = (kind) => { files.push(kind); return false; }; const typed = win(one.id).text; typed.blur(); out.push(press("t", {}), press("t")); press("e"); for (let n = 0; !files.length && n < 200; n++) await rest(20); await rest(50); out.push(files.join("+"), press("l")); await rest(200); out.push(head()); off(); window.showSaveFilePicker = save;
+  const name = win(one.id).el.querySelector(".name"), it = () => (document.activeElement === name ? "name" : document.activeElement === win(one.id).text ? "text" : "none"); for (const k of ["r", "R", "e"]) { press(k, undefined, document.activeElement); out.push(it()); } press("e", undefined, document.activeElement); name.focus(); out.push(press("Tab", {}, name), it()); name.focus(); out.push(press("Tab", { shiftKey: true }, name), it()); win(one.id).text.focus();
+  press("e", undefined, document.activeElement); name.select(); document.execCommand("insertText", false, "Renamed"); press("Enter", {}, name); out.push(it(), by(one.id).title); let played = 0; win(one.id).el.querySelector(".wplay").addEventListener("click", () => played++); out.push(press("s", undefined, document.activeElement), played, it(), press("l", undefined, document.activeElement), joining === one.id); joined();
+  // from the map, the same letters export the story; R is the browser's own there
+  const files = [], save = window.showSaveFilePicker; saveAs = (kind) => { files.push(kind); return false; }; const typed = win(one.id).text; typed.blur(); out.push(press("r", {}), press("r")); press("e"); for (let n = 0; !files.length && n < 200; n++) await rest(20); await rest(50); out.push(files.join("+"), press("o")); await rest(200); out.push(head()); off(); window.showSaveFilePicker = save;
   // the browser's zoom is the map's, in a text too
   const was = view.z, field = win(one.id).text; out.push(press("=", undefined, field), view.z > was, press("-", undefined, field), Math.abs(view.z - was) < .001, press("0"), press("=", {}, field)); fit();
   // from the preview too; and nothing behind a question
@@ -876,7 +876,7 @@ func TestWriteShortcuts(t *testing.T) {
   return { out: out.join() };`
 	var got struct{ Error, Out string }
 	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
-	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,2,1,2,1,true,false,false,true,true,true,false,false,false,false,false,shut,0,true,Pictures and sounds,map true,false,true,true,true,1,true,1,up 1, down 0,preview true true 0 true 0 true true 0 2 Restore all true 2 false true,canvas 0 2 Restore all true 0 Minimise all 1 Minimise all left 1 back 1 in all 10 with the button at 9  dots 38 true true false true true false,left 1,true,true,shut,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,true,text,false,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,shut,false,shut"; got.Error != "" || got.Out != want {
+	if want := "true,Characters,true,Variables,true,Pictures and sounds,true,Search,true,true,true,Characters,1,0,1,again 1,true,false,false,true,true,true,false,false,false,false,false,shut,0,true,Pictures and sounds,map true,false,true,true,true,1,true,1,up 1, down 0,preview true true 0 true 0 true true 0 2 Restore all true 2 false true,canvas 0 2 Restore all true 0 Minimise all 1 Minimise all left 1 back 1 in all 10 with the button at 9  dots 38 true true false true true false,left 1,true,true,Characters,true,false,0ok,1ok,0ok,1ok,0ok,false,false,name,text,name,true,text,false,name,text,Renamed,true,1,text,true,true,false,false,page,true,My stories,true,true,true,true,true,false,true,Characters,false,shut"; got.Error != "" || got.Out != want {
 		t.Errorf("%s\n got %s\nwant %s", got.Error, got.Out, want)
 	}
 }
@@ -1386,8 +1386,59 @@ func TestWriteMovePanels(t *testing.T) {
 	}
 }
 
+// What is marked where: the passage in use has an orange outline, thinner while its text has the keys and none while a panel or the preview has them, and
+// the passages a line leads to are blue. Writing starts after the last word of the text, Home and End go by whole lines, and words are made bold, italic or struck through
+func TestWriteMarks(t *testing.T) {
+	out := t.TempDir()
+	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
+		t.Fatal(err)
+	}
+	const script = `
+  const got = {}, rest = (ms = 90) => new Promise((r) => setTimeout(r, ms)); while (!run.at) await rest(20); const put = (title, text) => { const p = P.find((q) => q.title === title) || add(title, 0, P.length * 200); p.text = text; return p.id; };
+  const long = "Alice: " + "many words in a row ".repeat(20) + "end", gate = put("Gate", "Alice: Hello Bob.\n[[Path]]\n" + long + "\nAlice: Last."); put("Path", "Alice: Mud."); P.sort((a, b) => (a.id === gate ? -1 : b.id === gate ? 1 : 0)); start = gate; draw();
+  while (wins.length) shut(wins[0].id); const cards = (c) => [...document.querySelectorAll(".card." + c)].map((e) => by(+e.dataset.id).title).join(), ring = () => { const s = getComputedStyle(document.querySelector(".card[data-id='" + gate + "']")).boxShadow; return s.includes("240, 138, 60") && +s.match(/0px 0px 0px ([\d.]+)px/)[1]; };
+  const key = (k, more, on = t) => { const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...more }); on.dispatchEvent(e); return e.defaultPrevented; }, cmd = MAC ? { metaKey: true } : { ctrlKey: true };
+  sel = new Set([gate]); open = 0; draw(); $("bar").querySelector("[data-do=edit]").click(); await rest(); const t = win(gate).text; got.edit = [document.activeElement === t, t.selectionStart === t.value.length].join();
+  const typing = ring(); t.blur(); await rest(); const onMap = ring(); $("bCast").click(); ($("pCast").querySelector("input,button")).focus(); await rest(); got.rings = [typing > 0, onMap > typing, ring()].join(); $("pCast").querySelector("[data-x],.x")?.click();
+  const at = async (n) => { t.focus(); t.setSelectionRange(n, n); document.dispatchEvent(new Event("selectionchange")); await rest(); return cards("led"); }; got.leads = [await at(t.value.indexOf("Path")), await at(2)].join("|");
+  const a = t.value.indexOf(long), z = a + long.length, mid = a + 150; t.setSelectionRange(mid, mid); key("Home"); const l = [t.selectionStart === a]; t.setSelectionRange(mid, mid); key("End"); l.push(t.selectionStart === z); t.setSelectionRange(mid, mid); key("Home", { shiftKey: true }); l.push(t.selectionStart === a, t.selectionEnd === mid, t.selectionDirection); got.ends = l.join();
+  t.setSelectionRange(9, 9); const was = t.value, line = () => t.value.split("\n")[0], f = []; for (const [k, more] of ["b", "i", "X"].flatMap((c) => Array(2).fill([c, c === "X" ? { shiftKey: true } : {}]))) { key(k, { ...cmd, ...more }); f.push(line()); } got.words = f.join("|"); got.same = String(t.value === was);
+  t.setSelectionRange(0, 30); key("b", cmd); got.several = t.value.split("\n").slice(0, 2).join("|"); key("z", cmd); got.undone = String(t.value === was);
+  const all = (v, x = 0, y = v.length) => { const r = restyled(v, x, y, "**", "en"); return r ? v.slice(0, r.from) + r.text + v.slice(r.to) : "none"; }; got.choices = [all("[[Go in|Path]]"), all("[[Path]]"), all("[[Go in|Path]]", 4, 4), all("[wait 5s]\n// a note\nAlice: Mud\nMore mud"), all("Mud [[Go|Path]]")].join(" ; ");
+  return got;`
+	var got map[string]string
+	want := map[string]string{"edit": "true,true", "rings": "true,true,false", "leads": "Path|", "ends": "true,true,true,true,backward", "same": "true", "undone": "true", "several": "Alice: **Hello Bob.**|[[Path]]",
+		"words":   "Alice: **Hello** Bob.|Alice: Hello Bob.|Alice: *Hello* Bob.|Alice: Hello Bob.|Alice: ~~Hello~~ Bob.|Alice: Hello Bob.",
+		"choices": "[[**Go in**|Path]] ; none ; [[**Go** in|Path]] ; [wait 5s]\n// a note\nAlice: **Mud**\n**More mud** ; **Mud** [[Go|Path]]"}
+	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
+// My stories by its keys: the open one has the focus, the arrows go through them and Enter opens one. And the tags written in Info are kept for publishing
+func TestWriteStoriesKeys(t *testing.T) {
+	out := t.TempDir()
+	cmd := exec.Command("node", "scripts/site.js", out)
+	cmd.Env = append(os.Environ(), "LIBRARY=https://stories.test")
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	const script = `
+  const got = [], rest = (ms = 90) => new Promise((r) => setTimeout(r, ms)); while (!run.at) await rest(20); for (const n of ["Mud", "Snow"]) { await load(...blank(), true); D.title = n; touched(); await flush(); await rest(); }
+  const key = (k, more) => { const on = document.activeElement || document.body, e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...more }); if (on.dispatchEvent(e) && k === "Enter") on.click(); }, at = () => document.activeElement.querySelector?.("b")?.textContent || document.activeElement.tagName;
+  document.activeElement?.blur(); key("o", MAC ? { metaKey: true } : { ctrlKey: true }); for (let n = 0; at() !== "Snow" && n < 50; n++) await rest(20); got.push(at()); key("ArrowDown"); got.push(at()); key("ArrowUp"); got.push(at()); key("ArrowDown"); await shelved(); await rest(); got.push(at()); key("Enter"); for (let n = 0; D.title !== "Mud" && n < 50; n++) await rest(20); got.push(D.title, panels().length);
+  menuDo("about"); await rest(); const t = $("aTags"); t.value = "ghosts, snow , "; for (const k of ["input", "change"]) t.dispatchEvent(new Event(k, { bubbles: true })); await rest(); got.push(rec.about.tags, $("aWith").closest("details").open);
+  return got.map(String);`
+	var got []string
+	sitePage(t, out, "write", script, &got, "--window-size=1500,900")
+	if s := strings.Join(got, "|"); s != "Snow|Mud|Snow|Mud|Mud|0|ghosts,snow|false" {
+		t.Errorf("got %q", s)
+	}
+}
+
 // The preview is dragged by its phone's top or lower border, or with Ctrl by any part of it, its page too, and lands left or right on the map, where it stays. What
-// is selected on the map has a quiet colour while the keys go to a passage
+// is selected on the map has a thinner line while the keys go to a passage, and none while they go to a panel
 func TestWriteMovePreview(t *testing.T) {
 	out := t.TempDir()
 	if err := exec.Command("node", "scripts/site.js", out).Run(); err != nil {
@@ -1402,12 +1453,12 @@ func TestWriteMovePreview(t *testing.T) {
   const wide = live.offsetWidth; { const g = $("gripX"), at = (k, x) => g.dispatchEvent(new PointerEvent(k, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, clientX: x, clientY: 300 })); at("pointerdown", 500); at("pointermove", 530); at("pointerup", 530); await rest(); } got.push(live.offsetWidth - wide, side(), apart()); keepSize(0);
   got.push(await drag(live.querySelector(".phone"), 1200), side()); got.push(await drag(edge("b"), 1200), side(), localStorage.getItem("campfires-preview-side"));
   const w = $("frame").contentWindow; got.push(await drag(w.document.body, -1500, {}, w), side()); got.push(await drag(w.document.body, -1500, cmd, w), side()); got.push(await drag(edge("t"), 60), side(), live.style.transform === "", $("land").hidden);
-  const look = (n) => getComputedStyle(document.querySelector(".card[data-id='" + n + "']")).boxShadow, t = win(start).text; t.focus(); await rest(); const typing = look(start); t.blur(); await rest(); const onMap = look(start); got.push(typing !== onMap, onMap.includes("240, 138, 60"), typing.includes("240, 138, 60"));
+  const look = (n) => getComputedStyle(document.querySelector(".card[data-id='" + n + "']")).boxShadow, t = win(start).text; t.focus(); await rest(); const typing = look(start); t.blur(); await rest(); const onMap = look(start); got.push(typing !== onMap, onMap.includes("240, 138, 60"), typing.includes("240, 138, 60")); $("pCast").querySelector("input,button").focus(); await rest(); got.push(look(start).includes("240, 138, 60"));
   for (const n of ["pCast", "pVars"]) { const e = $(n).getBoundingClientRect(), at = document.elementFromPoint(e.left + e.width / 2, e.top + 5); got.push(at === $(n).firstElementChild); }
   return got.map(String);`
 	var got []string
 	sitePage(t, out, "write", script, &got, "--window-size=1900,1000")
-	if s := strings.Join(got, "|"); s != "right|true|true|left|true|true|left|30|left|true|false|left|true|right|null|false|right|true|left|true|left|true|true|true|true|false|true|true" {
+	if s := strings.Join(got, "|"); s != "right|true|true|left|true|true|left|30|left|true|false|left|true|right|null|false|right|true|left|true|left|true|true|true|true|true|false|true|true" {
 		t.Errorf("got %q", s)
 	}
 }
@@ -1738,7 +1789,7 @@ func TestWriteMapKeys(t *testing.T) {
   { const p = card(path); got.more = [haul(p.left + 20, p.bottom + 12, p.left + 30, p.bottom - 9, { ctrlKey: true }), ids() === [gate, path].sort().join()].join(); }
   { const x = view.x; got.pan = [haul(r.left - 20, r.top - 9, r.left + 20, r.top - 9, { shiftKey: true }), Math.round(view.x - x), sel.size].join(); view.x = x; place(); }
   empty(); way = [gate, shed]; openIt(path); openIt(gate); sel.clear(); open = 0; draw(); way = [gate, shed]; document.activeElement.blur(); key("Enter"); got.line = [row.map((w) => by(w.id).title).join(">").includes("Gate>Shed"), wins.length].join();
-  empty(); openIt(path); win(path).text.focus(); key("c", { ctrlKey: true }); got.toggle = [document.activeElement.closest(".edit") === null]; key("c", { ctrlKey: true }); got.toggle = [...got.toggle, document.activeElement === win(path).text, open === path].join();
+  empty(); openIt(path); win(path).text.focus(); key("t", { altKey: true }); got.toggle = [document.activeElement.closest(".edit") === null]; key("t", { altKey: true }); got.toggle = [...got.toggle, document.activeElement === win(path).text, open === path].join();
   empty(); sel = new Set([shed]); draw(); const into = () => $("bar").querySelector("[data-do=into]"); into().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); key("ArrowDown"); const one = +document.activeElement.dataset.from; key("ArrowDown"); const two = +document.activeElement.dataset.from; key("Enter"); got.into = [one !== two, [gate, path].includes(one), !!win(two), $("pop").hidden].join();
   empty(); sel = new Set([shed]); draw(); got.grey = [into().disabled]; sel = new Set([gate]); draw(); got.grey.push(into().disabled); openIt(gate); openIt(shed); got.grey = [...got.grey, win(gate).el.querySelector(".winto").disabled, win(shed).el.querySelector(".winto").disabled].join();
   filesPanel(); use(shed); got.put = String(!document.querySelector("#pFiles [data-put]"));
