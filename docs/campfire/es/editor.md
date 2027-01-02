@@ -41,7 +41,7 @@ Haz clic en una línea para ver junto al puntero qué dos pasajes une; un clic e
 nombre resalta ese pasaje en el mapa. Con doble clic en la línea, o con Enter, se abren los dos. La papelera junto a los nombres,
 o la tecla Supr, elimina la línea y la opción que la crea. El
 botón de reproducir de la barra superior muestra la historia desde el inicio; si
-lo pulsas otra vez, cierra la vista previa.
+lo pulsas otra vez, cierra la vista previa. Un cambio en el pasaje que se reproduce aparece ahí enseguida; un cambio en otro no mueve la vista previa, y se aplica cuando haces clic en ella o la historia llega a él.
 
 Una etiqueta roja en un pasaje es una advertencia. *Bucle infinito* señala pasajes que
 llevan de uno a otro sin parar, sin opción, pregunta, final ni `[if]` que permita salir.
@@ -101,9 +101,9 @@ del relato. También marca nombres y comandos.
 | **Mapa** | | |
 | N | N | Crea un pasaje nuevo |
 | Enter | Enter | Abrir el pasaje seleccionado, o los dos pasajes de una línea |
-| Alt+↑ | ⌘↑ | Va al inicio de la historia |
-| Alt+↓ | ⌘↓ | Va al final más lejano al que se llega desde el pasaje |
-| Alt+←, Alt+→ | ⌘←, ⌘→ | Va al punto común o de regreso anterior o siguiente |
+| Alt+↑ o Inicio | ⌘↑ o Inicio | Va al inicio de la historia |
+| Alt+↓ o Fin | ⌘↓ o Fin | Va al final más lejano al que se llega desde el pasaje |
+| Alt+←, Alt+→ o RePág, AvPág | ⌘←, ⌘→ o RePág, AvPág | Va al punto común o de regreso anterior o siguiente |
 | Shift o Ctrl con las flechas | ⇧ o ⌃ con las flechas | Mueven el mapa |
 | Arrastrar | Arrastrar | Seleccionar los pasajes dentro de un recuadro |
 | Shift+arrastrar o arrastrar con el botón central | ⇧ arrastrar o arrastrar con el botón central | Mueve el mapa |

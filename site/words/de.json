@@ -1242,5 +1242,9 @@
  "Toggle between passage and map": "Zwischen Abschnitt und Karte wechseln",
  "Toggle editing title or body": "Zwischen Titel und Text wechseln",
  "While opening a passage: invert “{setting}” (on the map, line labels, search results, What links here, links followed, Back)": "Beim Öffnen eines Abschnitts: „{setting}“ umkehren (auf der Karte, bei Namen an Linien, Suchtreffern, Was hierher führt, Links im Text, Zurück)",
- "drag": "Ziehen"
+ "drag": "Ziehen",
+ "Home": "Pos1",
+ "End": "Ende",
+ "Page Up": "Bild ↑",
+ "Page Down": "Bild ↓"
 }

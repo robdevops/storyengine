@@ -37,7 +37,7 @@ uses (a fork) and who speaks. Rest the pointer on one to read what it is.
 Click a line to see which two passages it joins, named beside the pointer; click a name and that passage is highlighted on the map. A double click on the line, or Enter, opens both. The bin beside the names, or the
 Delete key, deletes the line, with the choice that makes it. The
 play button in the top bar plays the story from its start; pressed again, it closes
-the preview.
+the preview. An edit to the passage that plays shows there at once; one elsewhere leaves the preview as it is, and comes in when you next click in it or the story gets there.
 
 A red label on a passage is a warning. *Infinite loop* marks passages that lead to each
 other round and round, with no choice, question, ending or `[if]` to get out by. The
@@ -95,9 +95,9 @@ It marks names and commands too.
 | **Map** | | |
 | N | N | Makes a new passage |
 | Enter | Enter | Open the selected passage, or both passages of a line |
-| Alt+↑ | ⌘↑ | Selects the start |
-| Alt+↓ | ⌘↓ | Goes to the furthest ending that can be reached from the passage |
-| Alt+←, Alt+→ | ⌘←, ⌘→ | Go to the previous or the next common point or checkpoint |
+| Alt+↑ or Home | ⌘↑ or Home | Selects the start |
+| Alt+↓ or End | ⌘↓ or End | Goes to the furthest ending that can be reached from the passage |
+| Alt+←, Alt+→ or Page Up, Page Down | ⌘←, ⌘→ or Page Up, Page Down | Go to the previous or the next common point or checkpoint |
 | Shift or Ctrl with the arrows | ⇧ or ⌃ with the arrows | Move the map |
 | Drag | Drag | Select the passages in a box |
 | Shift+drag or middle button and drag | ⇧ drag or middle button and drag | Move the map |

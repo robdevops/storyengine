@@ -43,7 +43,7 @@ Mauszeiger auf eines, um zu lesen, was es ist.
 Klicke auf eine Linie, und neben dem Mauszeiger steht, welche beiden Abschnitte sie verbindet;
 ein Klick auf einen Namen hebt den Abschnitt auf der Karte hervor. Ein Doppelklick auf die Linie oder Enter öffnet beide. Der Papierkorb neben den Namen oder die
 Entf-Taste löscht die Linie samt der Antwort, aus der sie entsteht. Der Abspielknopf in der oberen Leiste spielt die Geschichte von
-Anfang an; noch einmal gedrückt, schließt er die Vorschau.
+Anfang an; noch einmal gedrückt, schließt er die Vorschau. Eine Änderung am laufenden Abschnitt erscheint dort sofort; eine an anderer Stelle lässt die Vorschau in Ruhe und kommt hinzu, sobald du in sie klickst oder die Geschichte dort ankommt.
 
 Ein rotes Schild an einem Abschnitt ist eine Warnung. *Endlosschleife* steht an
 Abschnitten, die immer wieder zueinander führen, ohne dass eine Auswahl, eine Frage, ein
@@ -106,9 +106,9 @@ der Geschichte. Auch Namen und Befehle markiert sie.
 | **Karte** | | |
 | N | N | Legt einen neuen Abschnitt an |
 | Enter | Enter | Den ausgewählten Abschnitt öffnen, oder beide Abschnitte einer Linie |
-| Alt+↑ | ⌘↑ | Zum Anfang der Geschichte |
-| Alt+↓ | ⌘↓ | Zum fernsten Ende, das vom Abschnitt aus erreichbar ist |
-| Alt+←, Alt+→ | ⌘←, ⌘→ | Zum vorigen oder nächsten gemeinsamen Punkt oder Wiedereinstieg |
+| Alt+↑ oder Pos1 | ⌘↑ oder Pos1 | Zum Anfang der Geschichte |
+| Alt+↓ oder Ende | ⌘↓ oder Ende | Zum fernsten Ende, das vom Abschnitt aus erreichbar ist |
+| Alt+←, Alt+→ oder Bild ↑, Bild ↓ | ⌘←, ⌘→ oder Bild ↑, Bild ↓ | Zum vorigen oder nächsten gemeinsamen Punkt oder Wiedereinstieg |
 | Umschalt oder Strg mit den Pfeiltasten | ⇧ oder ⌃ mit den Pfeiltasten | Bewegen die Karte |
 | Ziehen | Ziehen | Die Abschnitte in einem Rahmen auswählen |
 | Umschalt+Ziehen oder Ziehen mit der mittleren Maustaste | ⇧ Ziehen oder Ziehen mit der mittleren Maustaste | Bewegt die Karte |

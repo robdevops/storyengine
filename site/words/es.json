@@ -1242,5 +1242,9 @@
  "Toggle between passage and map": "Cambiar entre el pasaje y el mapa",
  "Toggle editing title or body": "Cambiar entre editar el título y el texto",
  "While opening a passage: invert “{setting}” (on the map, line labels, search results, What links here, links followed, Back)": "Al abrir un pasaje: invierte “{setting}” (en el mapa, los nombres de una línea, los resultados de búsqueda, Qué lleva aquí, los enlaces del texto y Volver)",
- "drag": "arrastrar"
+ "drag": "arrastrar",
+ "Home": "Inicio",
+ "End": "Fin",
+ "Page Up": "RePág",
+ "Page Down": "AvPág"
 }

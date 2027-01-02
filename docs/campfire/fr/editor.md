@@ -43,7 +43,7 @@ Cliquez sur une ligne pour voir, à côté du pointeur, quels passages elle reli
 sur un nom met ce passage en évidence sur la carte. Un double clic sur la ligne, ou Entrée, ouvre
 les deux. La corbeille à côté des noms, ou la
 touche Suppr, supprime la ligne et le choix qui la crée. Le bouton de lecture de la barre du haut joue l’histoire depuis le début ;
-un second appui ferme l’aperçu.
+un second appui ferme l’aperçu. Un changement dans le passage en cours y apparaît aussitôt ; un changement ailleurs laisse l’aperçu tel quel, et s’y applique quand vous cliquez dedans ou que l’histoire y arrive.
 
 Une étiquette rouge sur un passage est un avertissement. *Boucle infinie* signale des
 passages qui se renvoient en rond, sans choix, question, fin ni `[if]` pour en sortir.
@@ -105,9 +105,9 @@ la langue de l’histoire. Il marque aussi les noms et les commandes.
 | **Carte** | | |
 | N | N | Crée un nouveau passage |
 | Enter | Enter | Ouvrir le passage sélectionné, ou les deux passages d’une ligne |
-| Alt+↑ | ⌘↑ | Va au début de l’histoire |
-| Alt+↓ | ⌘↓ | Va à la fin la plus éloignée accessible depuis le passage |
-| Alt+←, Alt+→ | ⌘←, ⌘→ | Va au point commun ou de reprise précédent ou suivant |
+| Alt+↑ ou Début | ⌘↑ ou Début | Va au début de l’histoire |
+| Alt+↓ ou Fin | ⌘↓ ou Fin | Va à la fin la plus éloignée accessible depuis le passage |
+| Alt+←, Alt+→ ou Page préc., Page suiv. | ⌘←, ⌘→ ou Page préc., Page suiv. | Va au point commun ou de reprise précédent ou suivant |
 | Maj ou Ctrl avec les flèches | ⇧ ou ⌃ avec les flèches | Déplacent la carte |
 | Glisser | Glisser | Sélectionner les passages dans un cadre |
 | Maj+glisser ou glisser avec le bouton du milieu | ⇧ glisser ou glisser avec le bouton du milieu | Déplace la carte |

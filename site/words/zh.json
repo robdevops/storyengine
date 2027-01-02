@@ -1242,5 +1242,9 @@
  "Toggle between passage and map": "在片段和地图之间切换",
  "Toggle editing title or body": "在编辑标题和正文之间切换",
  "While opening a passage: invert “{setting}” (on the map, line labels, search results, What links here, links followed, Back)": "打开片段时：反转“{setting}”（适用于地图、连线上的名称、搜索结果、哪些片段链接到这里、正文中的链接和返回）",
- "drag": "拖动"
+ "drag": "拖动",
+ "Home": "Home",
+ "End": "End",
+ "Page Up": "Page Up",
+ "Page Down": "Page Down"
 }
